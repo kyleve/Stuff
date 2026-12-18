@@ -8,13 +8,13 @@ There are two independent questions to answer. Which CloudKit operations belong 
 
 ## How do we know an event belongs to Where?
 
-Apple includes a store identifier with each CloudKit event. We need to establish whether we can match that identifier to the SwiftData store Where has actually opened after checking account and data compatibility.
+The [observer in #723](https://github.com/kyleve/Stuff/blob/add3d87476145008d3aec11fd218b8f53efb38f3/Where/WhereCore/Sources/Persistence/CloudKitImportReadiness.swift) matches the event’s store identifier to the open SwiftData store. It also rejects attempts that started before this opening. Reopening the same file can reuse the identifier.
 
 Consider an account switch. An import for the old account could finish after Where opens a store for the new account. If we display the last successful import we heard about, the new account could look healthy before it has downloaded anything.
 
 ### Verify the match on a device
 
-The onboarding plan needs the same evidence. Start with its phase 00 results if they’re available. Otherwise capture one real event and check whether Apple’s public identifiers let us connect it to the open Where store. Record the OS, build and how we made the match. [Onboarding plan](https://github.com/kyleve/Stuff/pull/627) · [Apple event properties](https://developer.apple.com/documentation/coredata/nspersistentcloudkitcontainer/event)
+Use the [Settings device check](03-settings-sync-status.md#resume-point) or the onboarding trial if it already documents the match. Otherwise capture a real event and compare its store identifier and start time with the open store and its opening time. Record the OS, build and result. [Onboarding plan](https://github.com/kyleve/Stuff/pull/627) · [Apple event properties](https://developer.apple.com/documentation/coredata/nspersistentcloudkitcontainer/event)
 
 Try the same check with a different store. Then replace the first store and deliver a late completion from its previous opening. Both cases should leave the current store’s status alone. Repeat across relaunch to see which observations we can still identify. Share the result with the onboarding work.
 
@@ -22,7 +22,9 @@ If we can’t establish the match, record what failed and leave Where’s CloudK
 
 ### Keep watching while the store is open
 
-[Phase 03](03-settings-sync-status.md) extends the observer introduced for onboarding in [#720](https://github.com/kyleve/Stuff/pull/720). It keeps the latest attempt in each direction for the lifetime of the open store. Developer Logs needs the individual transitions, including earlier attempts that the Settings page no longer shows. Use that same observer and confirm its match on a signed phone before attributing operations to Where.
+If a retry succeeds before we open Logs, reading the latest Settings value would hide the first failure. Record each matched start and completion as the observer receives it. Keep the existing rules for choosing the latest transfer in Settings and remembering a successful import for onboarding.
+
+The observer currently ignores CloudKit setup events. Include them in the Development timeline only when they pass the same store and time checks. A setup event must never advance onboarding or appear as a download or upload in Settings.
 
 Tie ongoing observation to the lifetime of the store Where opens at launch. Opening the viewer should read the observations already available. Closing it should leave collection running. Reuse the open store throughout. Demo data, a local-only store and a store Where refuses to open cannot produce a successful iCloud status for this session. [Launch and store setup](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift)
 
@@ -87,7 +89,7 @@ Track which interval each source can account for. If the app restarts, replaces 
 
 Use an isolated log system and supply events directly so the tests can exercise failures on demand. Extend the existing [store change tests](../../Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift) and [launch tests](../../Where/WhereUI/Tests/WhereLaunchTests.swift) alongside tests for the two typed events.
 
-- **Attempts.** Supply duplicate starts and completions, a completion alone, an unfinished attempt and a failure followed by a successful retry. Check the logged phases and times against the input. Each transition should appear once. Restart during an attempt, then switch accounts with an event still outstanding. The old event must never complete the new store’s attempt.
+- **Attempts.** Send a matched setup event and verify that only the log records it. Supply duplicate starts and completions, a completion alone, an unfinished attempt and a failure followed by a successful retry. Check the logged phases and times against the input. Each transition should appear once. Restart during an attempt, then switch accounts with an event still outstanding. The old event must never complete the new store’s attempt.
 - **Counts.** Reproduce the mixed batch above, add a deletion and deliver a single notification for the saves. Compare the counts with the scripted operations. A write from a second store sharing the database can appear without a CloudKit event. Conversely, an import can succeed with no observed local changes. Fail the next history read and verify that the import still appears and the missing counts are clear.
 - **Failures in diagnostics.** Fail the summary for a batch written entirely by this store, then commit an external change. Only the second batch should trigger a refresh. Verify that a missing or failing log destination cannot delay data writes or readiness, and that Periscope’s own writes never trigger the Where observer.
 
@@ -99,4 +101,4 @@ Edit a known test day on A. Look for A’s export, B’s import and B’s local 
 
 ## Resume point
 
-Implementation and device testing are pending. Begin with the store match and the mixed batch above. Once we can read both kinds of event in Logs, use them to refine the [viewer and export](02-focus-and-export.md).
+The observer is in place. The event log and record counts are still pending. Start with the [device check](#verify-the-match-on-a-device) and the mixed batch above. Once we can read both kinds of event in Logs, use them to refine the [viewer and export](02-focus-and-export.md).
