@@ -12,6 +12,40 @@ import WhereCore
 /// Component snapshots own authored appearance.
 struct WhereStylesheetTests {
     @MainActor
+    @Test func elsewhereRowUsesAQuietOutlineAndHonorsIncreaseContrast() throws {
+        var context = BContext(traits: .system)
+        context.traitOverrides.accessibility = BAccessibility()
+        let regular = try context.stylesheets.get(WhereStylesheet.self)
+        let paper = regular.card.elsewherePaper
+        let outline = regular.elsewherePanel.rowOutline
+        #expect(outline.opacity < paper.surface.outline.opacity)
+        #expect(outline.width < paper.surface.outline.width)
+        context.traitOverrides.accessibility = BAccessibility(isDarkerSystemColorsEnabled: true)
+        let contrast = try context.stylesheets.get(WhereStylesheet.self).elsewherePanel.rowOutline
+        #expect(contrast.opacity > outline.opacity)
+        #expect(contrast.width > outline.width)
+    }
+
+    @Test func elsewhereDragRequiresDeliberateMovementTowardsTheOtherState() {
+        let style = WhereStylesheet.ElsewherePanelStyle()
+        let upward = CGSize(width: 0, height: -40)
+        #expect(!style.shouldToggle(translation: upward, panelHeight: 0, isExpanded: false))
+        #expect(style.shouldToggle(translation: upward, panelHeight: 100, isExpanded: false))
+        #expect(!style.shouldToggle(translation: upward, panelHeight: 100, isExpanded: true))
+        #expect(!style.shouldToggle(translation: upward, panelHeight: 600, isExpanded: false))
+        #expect(!style.shouldToggle(
+            translation: .init(width: 100, height: -70),
+            panelHeight: 600,
+            isExpanded: false,
+        ))
+        #expect(style.shouldToggle(
+            translation: .init(width: 0, height: 70),
+            panelHeight: 600,
+            isExpanded: true,
+        ))
+    }
+
+    @MainActor
     @Test(arguments: [false, true])
     func tooltipMaterialRespectsTransparencySeparatelyFromMotion(reducedMotion: Bool) throws {
         var context = BContext(traits: .system)
@@ -142,6 +176,7 @@ struct WhereStylesheetTests {
     }
 
     @Test func interactiveTargetsMeetMinimumSize() {
+        #expect(style.elsewherePanel.minimumRowHeight >= 44)
         #expect(style.flightReviewPoint.minimumActionHeight >= 44)
         #expect(style.locationWelcome.accessory.minimumActionHeight >= 44)
         #expect(style.calendar.day.minHeight >= 44)
@@ -190,6 +225,9 @@ struct WhereStylesheetTests {
         let reduced = try context.stylesheets.get(WhereStylesheet.self)
         #expect(reduced.card.dayCount.transition(days: 148) == .opacity)
         #expect(reduced.locationsDetail.calendarScale == nil)
+        #expect(regular.elsewherePanel.recessionScale != nil)
+        #expect(reduced.elsewherePanel.recessionScale == nil)
+        #expect(reduced.elsewherePanel.animation == reduced.motion.reducedReveal)
         #expect(reduced.locationWelcome.motion.usesSpatialMotion == false)
         #expect(reduced.onboarding.welcome.reveal == .crossfade)
         #expect(reduced.onboarding.welcome.revealAnimation == reduced.motion.reducedReveal)

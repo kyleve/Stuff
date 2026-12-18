@@ -13,7 +13,8 @@ struct LocationsCompactNavigation: View {
     var body: some View {
         NavigationSplitView(
             columnVisibility: .constant(.all),
-            preferredCompactColumn: $navigation.compactColumn,
+            preferredCompactColumn: navigation
+                .isElsewhereExpanded ? .constant(.sidebar) : $navigation.compactColumn,
         ) {
             browse
                 .containerBackground(.clear, for: .navigation)
@@ -27,6 +28,13 @@ struct LocationsCompactNavigation: View {
                 title: title,
                 calendarTransition: calendarTransition,
             )
+        }
+        // Only a fold with Elsewhere still open should replace the selected calendar.
+        // Keep browsing when the user closes the panel on the compact screen.
+        .onAppear {
+            if navigation.isElsewhereExpanded {
+                navigation.compactColumn = .sidebar
+            }
         }
         .navigationSplitViewStyle(.balanced)
         .environment(\.horizontalSizeClass, .compact)

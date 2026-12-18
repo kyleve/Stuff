@@ -2,12 +2,12 @@
 
 ## Navigation
 
-The logged-in shell is `MainTabs`. Its tabs are Locations, optional Elsewhere,
-Your Year, and Settings, in that order. Show Elsewhere only when the selected
-year has visits outside the configured primary set. Keep it available during
-same-year refreshes; return to Locations if its last visit disappears. New
-screens use a pushed destination, a sheet, or a Settings row inside this shape. `MainTabs` passes the
-scene-scoped `YearReportModel` by explicit init injection. The always-on
+The logged-in shell is `MainTabs`. Its tabs are Locations, Your Year, and
+Settings, in that order. Locations owns the Elsewhere panel and presents each
+region’s day list in a sheet. Keep the panel available during same-year refreshes
+and close it when the last visit outside the configured primary set disappears.
+New screens use a pushed destination, a sheet, or a Settings row inside this shape.
+`MainTabs` passes the scene-scoped `YearReportModel` by explicit init injection. The always-on
 `WhereSession` coordinator travels in the environment. Settings is a
 typed-route list (`SettingsSearch.swift`. Every switch is exhaustive). A
 new drill-in is a set of compile errors to fill in. About stays the last

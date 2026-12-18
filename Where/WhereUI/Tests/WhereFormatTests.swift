@@ -81,6 +81,11 @@ struct WhereFormatTests {
         #expect(String(localized: .primaryElsewhereOnlyTitle) == "No days in your primary regions")
     }
 
+    @Test func elsewhereValueAnnouncesTheCountAndDisclosureState() {
+        #expect(WhereFormat.elsewhereValue(days: 1, isExpanded: false) == "1 day, Collapsed")
+        #expect(WhereFormat.elsewhereValue(days: 3, isExpanded: true) == "3 days, Expanded")
+    }
+
     @Test func elsewhereOnlyDescriptionUsesPluralVariations() {
         #expect(
             WhereFormat.primaryElsewhereOnlyDescription(count: 1)

@@ -13,7 +13,6 @@ struct LocationsScreen: View {
     let isCardSurfaceUncovered: Bool
     @Binding var isCardSurfaceVisible: Bool
     let openPlanning: () -> Void
-    let openElsewhere: (() -> Void)?
 
     var body: some View {
         switch report.loadState {
@@ -22,7 +21,6 @@ struct LocationsScreen: View {
                     report: report,
                     planningAction: openPlanning,
                     openReview: { navigation.flightReview = $0 },
-                    openElsewhere: openElsewhere,
                 )
             case .idle, .loaded, .loading, .failed:
                 if report.locationRegions.isEmpty {
@@ -30,7 +28,6 @@ struct LocationsScreen: View {
                         report: report,
                         planningAction: openPlanning,
                         openReview: { navigation.flightReview = $0 },
-                        openElsewhere: openElsewhere,
                     )
                 } else {
                     LocationsCardsView(
@@ -56,7 +53,6 @@ struct LocationsStateView: View {
     let report: YearReportModel
     let planningAction: () -> Void
     var openReview: ((GPSCorrectionReview) -> Void)?
-    var openElsewhere: (() -> Void)?
 
     @Environment(\.stylesheet.spacing) private var spacing
 
@@ -67,7 +63,6 @@ struct LocationsStateView: View {
                 LocationsStateContent(
                     report: report,
                     planningAction: planningAction,
-                    openElsewhere: openElsewhere,
                 )
             }
             .padding()
@@ -91,7 +86,6 @@ struct LocationsStateView: View {
 struct LocationsStateContent: View {
     let report: YearReportModel
     let planningAction: () -> Void
-    var openElsewhere: (() -> Void)?
 
     var body: some View {
         switch report.loadState {
@@ -107,7 +101,6 @@ struct LocationsStateContent: View {
                     LocationsElsewhereOnlyState(
                         report: report,
                         planningAction: planningAction,
-                        openElsewhere: openElsewhere,
                     )
                 }
         }
@@ -164,12 +157,11 @@ private struct LocationsElsewhereOnlyState: View {
     let report: YearReportModel
     let planningAction: () -> Void
     @Environment(\.stylesheet.spacing) private var spacing
-    let openElsewhere: (() -> Void)?
 
     var body: some View {
         ScrollView {
             VStack(spacing: spacing.large) {
-                LocationsElsewhereMessage(report: report, openElsewhere: openElsewhere)
+                LocationsElsewhereMessage(report: report)
                 LocationsEstimatePanel(report: report, planningAction: planningAction)
             }
             .padding()
@@ -179,7 +171,6 @@ private struct LocationsElsewhereOnlyState: View {
 
 private struct LocationsElsewhereMessage: View {
     let report: YearReportModel
-    let openElsewhere: (() -> Void)?
 
     var body: some View {
         ContentUnavailableView {
@@ -189,11 +180,6 @@ private struct LocationsElsewhereMessage: View {
             )
         } description: {
             Text(WhereFormat.primaryElsewhereOnlyDescription(count: report.trackedDayCount))
-        } actions: {
-            if report.hasElsewhere, let openElsewhere {
-                Button(String(localized: .primaryElsewhereOnlyOpen), action: openElsewhere)
-                    .buttonStyle(.borderedProminent)
-            }
         }
     }
 }

@@ -15,20 +15,21 @@ import SwiftUI
 /// subscribe + pull, background → cancel — closing the headless-relaunch rescan
 /// leak).
 ///
-/// Locations, optional Elsewhere, Your Year, and Settings. Resolve stays in
-/// the Locations toolbar; the
-/// data screens (attachments, logged days, regions) live in the Settings "Data"
-/// group. The tabs receive the report by explicit init injection (compile-
-/// checked wiring); the always-on `WhereSession` coordinator stays in the
-/// environment.
+/// Locations owns the Elsewhere panel so new visits never move the tabs.
+/// Each tab receives the report directly and the always-on `WhereSession`
+/// coordinator through the environment.
 struct MainTabs: View {
-    typealias TabID = MainTabSelection.TabID
+    enum TabID: Hashable, CaseIterable {
+        case locations
+        case year
+        case settings
+    }
 
     @State private var report: YearReportModel
     @State private var recordingWarning: RecordingConfigurationWarningModel
     @State private var welcome: LocationWelcomeModel
     @State private var planningDestination: PlannedStaysDestination?
-    @State private var selection = MainTabSelection()
+    @State private var selection: TabID = .locations
     private var previewConfiguration = PreviewConfiguration()
 
     #if DEBUG
@@ -41,6 +42,7 @@ struct MainTabs: View {
     /// Initial tab content for lab and snapshot fixtures; each tab owns its live state.
     private struct PreviewConfiguration {
         var region: Region?
+        var initiallyShowingElsewhere = false
         var settingsRoute: SettingsRoute?
         var yearMode: YearMode = .calendar
     }
@@ -77,14 +79,11 @@ struct MainTabs: View {
     }
 
     private func isCalendarActive(in tab: TabID) -> Bool {
-        switch selection.selected {
-            case .locations, .year: selection.selected == tab && welcomePresentation == nil
-            case .elsewhere, .settings: false
-        }
+        selection == tab && welcomePresentation == nil
     }
 
     var body: some View {
-        TabView(selection: $selection.selected) {
+        TabView(selection: $selection) {
             Tab(
                 String(localized: .tabLocations),
                 systemSymbol: .locationFill,
@@ -93,21 +92,10 @@ struct MainTabs: View {
                 LocationsView(
                     report: report,
                     initialRegion: previewConfiguration.region,
-                    openElsewhere: { selection.selected = .elsewhere },
+                    initiallyShowingElsewhere: previewConfiguration.initiallyShowingElsewhere,
                 )
                 .environment(\.calendarActive, isCalendarActive(in: .locations))
                 .reportingDeveloperTabBarInset()
-            }
-
-            if report.hasElsewhere {
-                Tab(
-                    String(localized: .tabElsewhere),
-                    systemSymbol: .globeAmericas,
-                    value: TabID.elsewhere,
-                ) {
-                    ElsewhereView(report: report, isSelected: selection.selected == .elsewhere)
-                        .reportingDeveloperTabBarInset()
-                }
             }
 
             Tab(String(localized: .tabYear), systemSymbol: .calendar, value: TabID.year) {
@@ -136,9 +124,6 @@ struct MainTabs: View {
         .bScrollRestorationScope()
         .whereTooltipContainer()
         .accessibilityHidden(welcomePresentation != nil)
-        .onChange(of: report.hasElsewhere, initial: true) { _, hasElsewhere in
-            selection.reconcile(hasElsewhere: hasElsewhere)
-        }
         .tabViewBottomAccessory(isEnabled: welcomeAccessory != nil) {
             if let welcomeAccessory {
                 LocationWelcomeStatusAccessory(accessory: welcomeAccessory)
@@ -231,6 +216,7 @@ struct MainTabs: View {
             report: YearReportModel,
             welcome: LocationWelcomeModel,
             selection: TabID,
+            initiallyShowingElsewhere: Bool = false,
             snapshotReadiness: MainTabsSnapshotReadiness? = nil,
         ) {
             let recordingWarningSource = RecordingConfigurationWarningModel.Source(session: session)
@@ -241,7 +227,8 @@ struct MainTabs: View {
                 preferences: recordingWarningSource.preferences,
             ))
             _welcome = State(initialValue: welcome)
-            _selection = State(initialValue: MainTabSelection(selected: selection))
+            _selection = State(initialValue: selection)
+            previewConfiguration.initiallyShowingElsewhere = initiallyShowingElsewhere
             self.snapshotReadiness = snapshotReadiness
         }
 
@@ -287,6 +274,10 @@ struct MainTabs: View {
             let largeTypeConfigurations = [
                 SnapshotConfiguration(dynamicType: .accessibility5, device: .iPhone),
             ]
+            let panelConfigurations: [SnapshotConfiguration] =
+                .fullContentPhoneLightDarkWithAX5AndAnnotations + [
+                    SnapshotConfiguration(device: .iPadFullContent),
+                ]
             return fastConfigurations.flatMap { configuration in
                 snapshotCases(
                     configurations: [configuration],
@@ -300,7 +291,13 @@ struct MainTabs: View {
                     settle: .settledAtLeast(minDuration: 1.0),
                     includeWelcomeYear: false,
                 )
-            } + [elsewhereSnapshot()]
+            } + [
+                elsewhereSnapshot(.collapsed),
+                elsewhereSnapshot(.single),
+                elsewhereSnapshot(.withAccessory),
+                elsewhereSnapshot(theme: .alternate),
+            ]
+                + panelConfigurations.map { elsewhereSnapshot(configuration: $0) }
                 + adaptiveSnapshots(includingEquivalentPoses: false, buildWorld: buildWorld)
         }
 
@@ -312,105 +309,129 @@ struct MainTabs: View {
                     settle: .settled,
                     includeWelcomeYear: true,
                 )
+                MainTabs.elsewhereSnapshot(.collapsed, isPreview: true)
+                MainTabs.elsewhereSnapshot(.single, isPreview: true)
                 MainTabs.elsewhereSnapshot(isPreview: true)
                 MainTabs.elsewhereSnapshot(theme: .alternate, isPreview: true)
                 MainTabs.adaptiveSnapshots(includingEquivalentPoses: true, includingTraits: false)
             }
         }
 
+        private enum ElsewhereScenario: String {
+            case collapsed = "ElsewhereCollapsed"
+            case expanded = "Elsewhere"
+            case single = "ElsewhereSingle"
+            case withAccessory = "ElsewhereWithAccessory"
+        }
+
         private static func elsewhereSnapshot(
+            _ scenario: ElsewhereScenario = .expanded,
+            configuration: SnapshotConfiguration = .init(device: .iPhoneFullContent),
             theme: WhereTheme = .standard,
             isPreview: Bool = false,
         ) -> SnapshotCase {
-            let cache = PreviewSupport.snapshotArtworkCache
-            let session = PreviewSupport.loadedSession()
-            session.preferences.regionWelcomeScope = .none
-            let report = YearReportModel(
+            let fixture = ElsewhereFixture(scenario: scenario)
+            return whereSnapshot(
+                name: theme == .standard ? scenario.rawValue : "FlatElsewhere",
+                configurations: [configuration],
+                theme: theme,
+                onReadyToMeasure: { await fixture.prepare() },
+                prepareForCapture: { await fixture.prepareArtwork() },
+            ) {
+                PreparedElsewhereSnapshot(fixture: fixture)
+                    .task {
+                        // SnapshotCase previews do not invoke capture readiness hooks.
+                        if isPreview {
+                            await fixture.prepare()
+                            await fixture.prepareArtwork()
+                        }
+                    }
+            }
+        }
+
+        /// Each capture gets its own store. Listing the preview cases should open none of them.
+        @MainActor
+        private final class ElsewhereFixture {
+            let scenario: ElsewhereScenario
+            lazy var session = PreviewSupport.loadedSession()
+            lazy var report = YearReportModel(
                 services: session.services,
                 selectedYear: PreviewSupport.year,
                 preferences: session.preferences,
                 now: session.now,
             )
-            let welcome = LocationWelcomeModel(
+            lazy var welcome = LocationWelcomeModel(
                 services: session.services,
                 preferences: session.preferences,
                 now: session.now,
             )
-            let prepare: @MainActor () async -> Void = {
+
+            var expanded: Bool {
+                switch scenario {
+                    case .collapsed: false
+                    case .expanded, .single, .withAccessory: true
+                }
+            }
+
+            init(scenario: ElsewhereScenario) {
+                self.scenario = scenario
+            }
+
+            func prepare() async {
+                switch scenario {
+                    case .withAccessory: welcome.showPreciseLocationActionForTesting()
+                    case .collapsed, .expanded,
+                         .single: session.preferences.regionWelcomeScope = .none
+                }
                 try! await session.services.setPrimaryRegions([
                     PrimaryRegion(region: .california, appearance: nil, order: 0),
                     PrimaryRegion(region: .newYork, appearance: nil, order: 1),
                 ])
                 let nevada = Region(rawValue: "us-NV")!
                 let oregon = Region(rawValue: "us-OR")!
-                for day in [
-                    DayPresence(
-                        day: CalendarDay(year: PreviewSupport.year, month: 6, day: 1),
-                        regions: [nevada],
-                    ),
-                    DayPresence(
-                        day: CalendarDay(year: PreviewSupport.year, month: 6, day: 2),
-                        regions: [nevada, oregon],
-                    ),
-                ] {
+                // The last day contributes to two cards but counts once in the row.
+                var visits: [Set<Region>] = [[.newYork], [.california], [nevada]]
+                switch scenario {
+                    case .single: break
+                    case .collapsed, .expanded, .withAccessory:
+                        visits.append([.ontario])
+                        visits.append([nevada, oregon])
+                }
+                for (index, regions) in visits.enumerated() {
+                    let day = CalendarDay(year: PreviewSupport.year, month: 6, day: index + 1)
                     try! await session.services.journal.addManualDay(
-                        date: day.day.startOfDay(in: report.calendar),
-                        regions: day.regions,
+                        date: day.startOfDay(in: report.calendar),
+                        regions: regions,
                         audit: nil,
                     )
                 }
-                await report.refresh()
-                if let input = report.elsewhereInput {
+                await report.refreshAll(forceDataIssueCount: true)
+                if expanded, let input = report.elsewhereInput {
                     await report.elsewhere.refresh(input)
                 }
             }
-            return whereSnapshot(
-                name: theme == .standard ? "Elsewhere" : "FlatElsewhere",
-                configurations: isPreview ? [SnapshotConfiguration(device: .iPhoneFullContent)] :
-                    .fullContentPhoneLightDarkWithAX5AndAnnotations + [
-                        SnapshotConfiguration(device: .iPadFullContent),
-                    ],
-                theme: theme,
-                onReadyToMeasure: prepare,
-                prepareForCapture: {
-                    await PreviewSupport.loadCardArtwork(
-                        for: report.elsewhere.content(for: report.selectedYear)?.regions
-                            .map(\.region) ?? [],
-                        cache: cache,
-                    )
-                },
-            ) {
-                PreparedElsewhereSnapshot(session: session, report: report, welcome: welcome)
-                    .environment(\.regionOutlinePathCache, cache)
-                    .task {
-                        // SnapshotCase previews do not invoke capture readiness hooks.
-                        if isPreview {
-                            await prepare()
-                            await PreviewSupport.loadCardArtwork(
-                                for: report.elsewhere.content(for: report.selectedYear)?.regions
-                                    .map(\.region) ?? [],
-                                cache: cache,
-                            )
-                        }
-                    }
+
+            func prepareArtwork() async {
+                await PreviewSupport.loadCardArtwork(
+                    for: LocationsBackgroundArtwork.regions(in: report.ranking),
+                    cache: PreviewSupport.snapshotArtworkCache,
+                )
             }
         }
 
-        /// Observe readiness in a View body, not in the one-time SnapshotCase factory.
         private struct PreparedElsewhereSnapshot: View {
-            let session: WhereSession
-            let report: YearReportModel
-            let welcome: LocationWelcomeModel
+            let fixture: ElsewhereFixture
 
             var body: some View {
-                if report.loadState == .loaded {
+                if fixture.report.loadState == .loaded {
                     MainTabs(
-                        session: session,
-                        report: report,
-                        welcome: welcome,
-                        selection: .elsewhere,
+                        session: fixture.session,
+                        report: fixture.report,
+                        welcome: fixture.welcome,
+                        selection: .locations,
+                        initiallyShowingElsewhere: fixture.expanded,
                     )
-                    .environment(session)
+                    .environment(fixture.session)
                     .environment(\.scenePhase, .inactive)
                 } else {
                     ProgressView()
@@ -426,7 +447,7 @@ struct MainTabs: View {
             buildWorld: @escaping @MainActor () async throws
                 -> WhereFlyoverWorld = WhereFlyoverWorld.build,
         ) -> [SnapshotCase] {
-            let tabs: [MainTabSelection.TabID] = [.locations, .year, .settings]
+            let tabs = TabID.allCases
             var cases = tabs.flatMap { tab in
                 SnapshotConfiguration.DuoPose.allCases.filter { pose in
                     // These surfaces render identically at the same viewport size.
@@ -437,7 +458,7 @@ struct MainTabs: View {
                     return switch tab {
                         case .year: pose != .tabletop
                         case .settings: pose != .tabletop && pose != .book
-                        case .locations, .elsewhere: true
+                        case .locations: true
                     }
                 }.map { pose in
                     adaptiveSnapshot(
@@ -503,7 +524,7 @@ struct MainTabs: View {
         }
 
         private static func adaptiveSnapshot(
-            tab: MainTabSelection.TabID,
+            tab: TabID,
             pose: SnapshotConfiguration.DuoPose,
             configuration: SnapshotConfiguration,
             selection: DuoLayoutSnapshotFixture.Selection,
@@ -511,7 +532,6 @@ struct MainTabs: View {
         ) -> SnapshotCase {
             let tabName = switch tab {
                 case .locations: "Locations"
-                case .elsewhere: "Elsewhere"
                 case .year: "Year"
                 case .settings: "Settings"
             }

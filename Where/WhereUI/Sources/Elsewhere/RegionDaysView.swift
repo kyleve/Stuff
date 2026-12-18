@@ -5,6 +5,26 @@ import SnapshotKit
 import SwiftUI
 import WhereCore
 
+/// The presenter lives above the adaptive layout so folding keeps a correction draft mounted.
+struct ElsewhereDaysSheet: View {
+    let region: Region
+    let report: YearReportModel
+    let model: ElsewhereModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            RegionDaysView(region: region, report: report, model: model)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(String(localized: .commonDone)) { dismiss() }
+                    }
+                }
+        }
+        .whereScreenBoundary()
+    }
+}
+
 /// A named region's resolved visits. Cards, day lists, and map pins use the same
 /// projection; corrections receive the original day rather than the inferred name.
 struct RegionDaysView: View {
@@ -108,9 +128,7 @@ private struct EmptyRegionDays: View {
                     }
                 },
             ) {
-                NavigationStack {
-                    RegionDaysView(region: Region(rawValue: "us-NV")!, report: report, model: model)
-                }
+                ElsewhereDaysSheet(region: Region(rawValue: "us-NV")!, report: report, model: model)
             }
         }
     }
