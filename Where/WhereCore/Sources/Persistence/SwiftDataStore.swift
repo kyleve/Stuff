@@ -2427,7 +2427,8 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
 
 /// Installation-scoped commit proof for the backup import two-phase protocol.
 @Model
-final class SDBackupImportReceipt {
+final class SDBackupImportReceipt: StoreRecord {
+    var minimumDataVersion: Int?
     var id: UUID?
     var installationID: UUID?
     var generationID: UUID?
@@ -2456,7 +2457,8 @@ final class SDBackupImportReceipt {
 /// Append-only account-wide logical-generation change. Revision zero is synthesized in Core;
 /// only destructive rotations are persisted here.
 @Model
-final class SDWhereDataGeneration {
+final class SDWhereDataGeneration: StoreRecord {
+    var minimumDataVersion: Int?
     var id: UUID?
     /// Legacy scalar parent. New multi-parent rows leave this nil so delivery of the new array
     /// cannot be mistaken for a complete one-parent command before all CloudKit fields arrive.
@@ -2514,7 +2516,8 @@ final class SDWhereDataGeneration {
 }
 
 @Model
-final class SDLocationSample {
+final class SDLocationSample: GenerationScopedRecord {
+    var minimumDataVersion: Int?
     private static let logger = WhereLog.root(SwiftDataStoreLog.self)
 
     /// Nil belongs to the implicit initial generation, preserving rows from builds before
@@ -2638,7 +2641,8 @@ final class SDLocationSample {
 /// Immutable, generation-scoped correction revision. An optional array preserves
 /// all three values: nil reset, empty exclusion, and explicit replacement regions.
 @Model
-final class SDSampleAttributionRevision {
+final class SDSampleAttributionRevision: GenerationScopedRecord {
+    var minimumDataVersion: Int?
     var generationID: UUID?
     var id: UUID?
     var sampleID: UUID?
@@ -2680,7 +2684,8 @@ final class SDSampleAttributionRevision {
 }
 
 @Model
-final class SDEvidence {
+final class SDEvidence: GenerationScopedRecord {
+    var minimumDataVersion: Int?
     var generationID: UUID?
     var id: UUID?
     /// `EvidenceKind.discriminator` ("planeTicket", "other", etc.).
@@ -2752,7 +2757,8 @@ final class SDEvidence {
 }
 
 @Model
-final class SDManualDay {
+final class SDManualDay: GenerationScopedRecord {
+    var minimumDataVersion: Int?
     var generationID: UUID?
     /// Canonical, timezone-independent identity: the day's `CalendarDay` ISO
     /// string (`YYYY-MM-DD`). Optional only because the CloudKit mirror requires
@@ -2845,7 +2851,8 @@ final class SDManualDay {
 }
 
 @Model
-final class SDDismissedIssue {
+final class SDDismissedIssue: GenerationScopedRecord {
+    var minimumDataVersion: Int?
     var generationID: UUID?
     /// The dismissed issue's identity, stored as its `DataIssueID` `store://`
     /// URL string (`id.storeURL.absoluteString`). A plain string column so
@@ -2893,7 +2900,8 @@ final class SDDismissedIssue {
 /// chosen look yet (the default set, or a legacy row); a resolved appearance
 /// needs all three style fields present.
 @Model
-final class SDTrackedRegion {
+final class SDTrackedRegion: GenerationScopedRecord {
+    var minimumDataVersion: Int?
     var changedByDeviceID: UUID?
     var generationID: UUID?
     var regionID: String?
@@ -2931,7 +2939,8 @@ final class SDTrackedRegion {
 /// One revision for a stable stay identity. A fully absent payload is a tombstone;
 /// a partial payload is corrupt and never becomes an inferred plan.
 @Model
-final class SDPlannedStay {
+final class SDPlannedStay: GenerationScopedRecord {
+    var minimumDataVersion: Int?
     var generationID: UUID?
     var id: UUID?
     var stayID: UUID?
@@ -3003,7 +3012,8 @@ final class SDPlannedStay {
 /// A CloudKit-compatible revision of the forecast home choice. Nil region means historical
 /// estimates; an unknown region or missing revision metadata is a corrupt row.
 @Model
-final class SDHomeRegion {
+final class SDHomeRegion: GenerationScopedRecord {
+    var minimumDataVersion: Int?
     var generationID: UUID?
     var id: UUID?
     var regionID: String?
@@ -3046,7 +3056,8 @@ final class SDHomeRegion {
 
 /// Registration identity, hardware, and the editable synced name for an installation.
 @Model
-final class SDRecordingDeviceProfile {
+final class SDRecordingDeviceProfile: StoreRecord {
+    var minimumDataVersion: Int?
     var id: UUID?
     var systemName: String?
     var nickname: String?
@@ -3096,7 +3107,8 @@ final class SDRecordingDeviceProfile {
 /// Target-owned status/check-in row. No other installation writes this row during
 /// normal operation, so a whole-value update cannot clobber user metadata.
 @Model
-final class SDRecordingDeviceCheckIn {
+final class SDRecordingDeviceCheckIn: GenerationScopedRecord {
+    var minimumDataVersion: Int?
     var generationID: UUID?
     var deviceID: UUID?
     var revision: Int64?
@@ -3138,7 +3150,8 @@ final class SDRecordingDeviceCheckIn {
 
 /// Irreversible installation removal tombstone.
 @Model
-final class SDRecordingDeviceRemoval {
+final class SDRecordingDeviceRemoval: StoreRecord {
+    var minimumDataVersion: Int?
     var generationID: UUID?
     var id: UUID?
     var deviceID: UUID?

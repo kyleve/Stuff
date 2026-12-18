@@ -1,6 +1,6 @@
 # 01 — Protect every record a save can affect
 
-- Status: ready
+- Status: executing
 - Depends on: None
 - [Overview and decisions](README.md#what-must-be-known-locally) · [STU-379](https://linear.app/kve/issue/STU-379)
 
@@ -82,8 +82,9 @@ Keep this groundwork off distributed builds until [04](04-device-publication.md)
 
 ## Progress and resume point
 
-- [ ] Add the version contract, fixtures and checked access.
+- [x] Add the version contract and the pre-change schema fixture.
+- [ ] Route reads through checked access.
 - [ ] Protect complete transactions and exercise backup and share callers.
 - [ ] Record test counts, measured scan costs, findings, review and publication.
 
-No implementation or verification yet. On authorization, start with the two-region failing case and registry inventory. Record results here and carry any unprotected write window into 02.
+December 18 · [PR #738](https://github.com/kyleve/Stuff/pull/738), proposal `24250e0e-16fe-4a79-a189-a61848be3877`. Added optional minimums to all 13 registered models. The first focused store and remote-change command above passed 68 tests on iOS 27.2, including migration of the pre-change v6 file, after correcting a test harness initializer. Next, enforce the requirements at the store boundary.

@@ -1,6 +1,6 @@
 # 02 — Can an offline edit reach the wrong account?
 
-- Status: ready
+- Status: executing
 - Depends on: None for the experiment. Recheck the mapping against [01](01-record-access.md) before adopting a result.
 - [Overview](README.md) · [STU-379](https://linear.app/kve/issue/STU-379)
 

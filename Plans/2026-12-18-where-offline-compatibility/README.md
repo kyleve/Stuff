@@ -14,8 +14,8 @@ For a compatible installation with permission to use its local history, the trip
 
 - December 18, 2026 · initial proposal against [d74ee65e4](https://github.com/kyleve/Stuff/tree/d74ee65e4f401c895c6b675833c8292546738ef1) · [STU-379](https://linear.app/kve/issue/STU-379).
 - The owner requested a plan in chat after the December 17–18 discussion. They asked us to explore replacing the control zone and naming the device responsible for an upgrade. Implementation awaits a separate request.
-- December 18 revision in [PR #738](https://github.com/kyleve/Stuff/pull/738) · the owner requested a plan update only. [Q-07](#q-07) sets the order within 02. The [revision review](#plan-review) is complete. Execution awaits a separate request. No experiments have run.
-- Resume at [01's record protections](01-record-access.md#progress-and-resume-point) and [02's automated checks](02-protocol-evidence.md#progress-and-resume-point). [Q-04](#q-04) and [Q-06](#q-06) need experiment results. [Q-03](#q-03) needs a rollout inventory before release.
+- December 18 · after the [Q-07](#q-07) revision, the owner approved execution of 01 and 02 in chat. [PR #738](https://github.com/kyleve/Stuff/pull/738) at `aff98d4b1` had no feedback at 20:49 UTC. No deployment or changes to launch policy.
+- Executing [record protection](01-record-access.md#progress-and-resume-point) and [automated experiments](02-protocol-evidence.md#progress-and-resume-point) in the same checkout on `codex/where-offline-compatibility-plan`. The primary agent owns the store, integration, checks and publication. The publication, handoff and Swift experiment agents report files, evidence and gaps to the primary agent before integration. Simulator and device work follow the automated results.
 
 ## What must be known locally
 
