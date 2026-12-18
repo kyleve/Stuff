@@ -78,9 +78,12 @@ struct MainTabsTests {
         }
     }
 
-    @Test func elsewhereTabAppearsForAVisitAndFallsBackAfterItsRemoval() async throws {
+    @Test func visitsChangeTheElsewhereRowWithoutRearrangingTabs() async throws {
         let session = PreviewSupport.loadedSession()
         session.preferences.regionWelcomeScope = .none
+        try await session.services.setPrimaryRegions([
+            PrimaryRegion(region: .california, appearance: nil, order: 0),
+        ])
         let root = MainTabs(
             session: session,
             initialDetails: nil,
@@ -91,27 +94,47 @@ struct MainTabsTests {
         .environment(\.scenePhase, .active)
         .whereBroadwayRoot()
         try await show(UIHostingController(rootView: root)) { host in
-            try await waitForUpdateScene { findTabController(in: host)?.tabs.count == 3 }
+            let titles = ["Locations", "Your Year", "Settings"]
+            let elsewhere = String(localized: .primaryElsewhere)
+            try await waitForUpdateScene { findTabController(in: host)?.tabs.count == titles.count }
             let tabs = try #require(findTabController(in: host))
+            #expect(tabs.tabs.map(\.title) == titles)
+            #expect(!HostedAccessibility.isVisible(elsewhere, in: host.view))
             let date = PreviewSupport.referenceNow
             try await session.services.journal.addManualDay(
                 date: date,
                 regions: [.other],
                 audit: nil,
             )
-            try await waitForUpdateScene { tabs.tabs.count == 4 }
-            #expect(tabs.tabs.map(\.title) == ["Locations", "Elsewhere", "Your Year", "Settings"])
-            tabs.selectedIndex = 1
-            if let selected = tabs.selectedViewController {
-                tabs.delegate?.tabBarController?(tabs, didSelect: selected)
+            try await waitForHostedState("Elsewhere row for the first visit", in: host.view) {
+                HostedAccessibility.isVisible(elsewhere, in: host.view)
+            }
+            #expect(tabs.tabs.map(\.title) == titles)
+            #expect(tabs.selectedIndex == 0)
+            try await activateHostedButton(elsewhere, in: host.view) { $0 == elsewhere }
+            let other = WhereFormat.regionDaysAccessibility(
+                region: Region.other.localizedName,
+                days: 1,
+            )
+            try await activateHostedButton(other, in: host.view) { $0 == other }
+            try await waitForUpdateScene {
+                guard let sheet = host.presentedViewController else { return false }
+                return !sheet.isBeingPresented && sheet.transitionCoordinator == nil
             }
             try await session.services.journal.addManualDay(
                 date: date,
                 regions: [.california],
                 audit: nil,
             )
-            try await waitForUpdateScene { tabs.tabs.count == 3 && tabs.selectedIndex == 0 }
-            #expect(tabs.tabs.map(\.title) == ["Locations", "Your Year", "Settings"])
+            try await waitForHostedState("California replaces the last visit", in: host.view) {
+                host.presentedViewController == nil
+                    && !HostedAccessibility.isVisible(elsewhere, in: host.view)
+                    && HostedAccessibility.objects(in: host.view).contains {
+                        $0.accessibilityHint == String(localized: .primaryCardCalendarHint)
+                    }
+            }
+            #expect(tabs.tabs.map(\.title) == titles)
+            #expect(tabs.selectedIndex == 0)
         }
     }
 

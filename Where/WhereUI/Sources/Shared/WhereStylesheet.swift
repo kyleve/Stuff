@@ -21,6 +21,7 @@ struct WhereStylesheet: BStylesheet {
     var card = CardStyles.standard
     var locationsBackground = LocationsBackgroundStyle()
     var locationsDetail = LocationsDetailStyle.standard
+    var elsewherePanel = ElsewherePanelStyle()
     var locationCardStack = LocationCardStackStyle.standard
     var locationWelcome = LocationWelcomeStyle.standard
     var flightStatus = FlightStatusStyle()
@@ -158,6 +159,7 @@ struct WhereStylesheet: BStylesheet {
 
         if traits.accessibility.isDarkerSystemColorsEnabled {
             regionPicker.backgroundDarkening = 0.25
+            elsewherePanel.rowOutline = .init(opacity: 0.32, width: 1)
             locationForecast.ink = .increasedContrast
             openSourceStamp.ink = .increasedContrast
             plannedStayWarningStamp.ink = .increasedContrast
@@ -177,6 +179,8 @@ struct WhereStylesheet: BStylesheet {
             card.dayCount = .reducedMotion
             locationCardStack.overtake = .reducedMotion
             locationsDetail = .reducedMotion
+            elsewherePanel.recessionScale = nil
+            elsewherePanel.animation = motion.reducedReveal
             locationWelcome.motion = .reduced
             developerOverlay.menu.motion = .reduced
         }
@@ -396,6 +400,34 @@ extension WhereStylesheet {
 // MARK: - Locations detail
 
 extension WhereStylesheet {
+    struct ElsewherePanelStyle: Equatable {
+        var animation = Animation.smooth(duration: 0.32)
+        var recessionScale: CGFloat? = 0.965
+        var primaryOpacity = 0.48
+        var fadeHeight: CGFloat = 76
+        var rowOutline = MatteSurface.Outline(opacity: 0.12, width: 0.5)
+        var minimumRowHeight: CGFloat = 48
+        var dragThreshold: CGFloat = 56
+        var cornerRadius: CGFloat = 22
+
+        func rowSurface(paper: CardStyle.Paper) -> SurfaceTreatment {
+            var surface = paper.surface
+            surface.outline = rowOutline
+            return .matte(surface)
+        }
+
+        var transition: AnyTransition {
+            recessionScale == nil ? .opacity : .move(edge: .bottom)
+        }
+
+        func shouldToggle(translation: CGSize, panelHeight: CGFloat, isExpanded: Bool) -> Bool {
+            // The first drag can end before SwiftUI measures the list.
+            let threshold = panelHeight > 0 ? min(dragThreshold, panelHeight / 3) : dragThreshold
+            let distance = isExpanded ? translation.height : -translation.height
+            return distance > max(threshold, abs(translation.width))
+        }
+    }
+
     struct LocationsDetailStyle: Equatable {
         var animation: Animation
         var calendarScale: CGFloat?

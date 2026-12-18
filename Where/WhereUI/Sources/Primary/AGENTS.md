@@ -6,18 +6,24 @@ Read the [module contract](../../AGENTS.md) and the [repository contract](../../
   named view boundaries. Preserve presentation state and the calendar namespace
   at the screen root. Guard their body sizes with the colocated view tests.
 - Keep the Locations background on the selected year’s complete visited-region set,
-  and reuse that renderer in Elsewhere with its resolved visited-region set.
+  including while Elsewhere is expanded. Its standalone preview uses the resolved visited-region set.
   Keep both in catalog order independent of card rank. Omit the catch-all Other
   entry from the print. Use the injected outline cache.
-- Split Locations and Elsewhere by the configured primary set, not `RegionRanking`'s
-  top two. Exclude zero-day cards and sort ties in catalog order.
+- Split primary cards and Elsewhere by the configured primary set, independent of
+  `RegionRanking`'s top two. Exclude zero-day cards and sort ties in catalog order.
+  Count each day with any non-primary visit once in the Elsewhere row, even if
+  that day also appears on a primary card or several Elsewhere cards.
+- Pin the Elsewhere row below the Locations browse content for every nonzero
+  count, including years with no primary visits. Present its day list above
+  the adaptive layout so a fold preserves unsaved corrections.
+  Guard: `LocationsViewTestsDuo.elsewhereCorrectionKeepsItsUnsavedRegionAcrossFolds`.
 - Keep Elsewhere cards, day lists, and map pins on the same resolved snapshot.
   Refresh from complete evidence identity. Reject cancelled or superseded results,
   retain successful same-year content on failure, and provide retry. Day actions
   pass the original calendar day into the existing correction flow.
 - Keep Locations-card points on `YearReportModel`'s loaded
   `YearReportDetails`. Elsewhere cards use their resolved report's locations through
-  the shared `RegionCardLocations` identity and constellation renderer. Both tabs
+  the shared `RegionCardLocations` identity and constellation renderer. Both card types
   honor the recorded-location-dot preference.
 - Hide the Locations calendar estimate only when browsing and calendar panes are displayed together. Keep it in the compact calendar push, without disabling planned-day content or other calendars. Guard: `LocationsViewTestsDuo.estimateCardFollowsVisibleLocationsPanes`.
 - Show Locations selection indicators only when browsing and calendar panes are displayed together. Guard: `LocationsViewTestsDuo.selectedRegionIsIndicatedOnlyBesideItsCalendar`.

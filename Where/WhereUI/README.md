@@ -17,20 +17,29 @@ the feature [`Where/AGENTS.md`](../AGENTS.md) and this module's
 ## What you get
 
 Locations shows every configured primary region with recorded days.
-Elsewhere appears beside Locations when the selected year has other visits.
-Its compact cards name visited US jurisdictions, Canadian provinces and territories, and 12 European countries
-from the existing catalog. Unknown visits stay under Other. Each card shows
-distinct recorded days and can show an optional place label. A multi-region
-day can appear on more than one card.
-The tab starts with the cards, over the shared region-outline background,
-without a separate heading or subheading.
-Short content is centered vertically. Longer content scrolls from the top,
-with bounce enabled only when it exceeds the viewport.
+If the selected year includes visits outside those regions, **Elsewhere**
+appears at the bottom of the Locations browse pane. The row stays pinned above
+the tab bar and its location status accessory as the cards scroll. If all visits
+were elsewhere, Locations explains why there are no primary cards and keeps the
+same row.
 
-Elsewhere cards open a day list and map from the same resolved snapshot. Day actions
-open the existing correction flow. These inferred names do not change calendar,
-report, or widget totals. Catalog names and counts work offline. Failed
-refreshes retain successful same-year content and offer retry.
+The row counts distinct days with a visit outside the primary regions. A day
+spent in a primary region and two other regions counts once in the row and
+once on each of the three region cards.
+
+Tap the row to reveal compact cards, even for a single region. A light haptic
+accompanies the opening. The primary cards fade as the Elsewhere cards rise
+on the same background. The list scrolls when the cards exceed the available
+height. Tap the row again or tap above the list to close it. You can also drag
+the row up or down. Reduce Motion disables dragging and uses a fade alone.
+
+The catalog covers US jurisdictions, Canadian provinces and territories, and
+12 European countries. Unknown visits stay under Other. Each card shows
+distinct recorded days and can include a place label. Selecting a card opens
+its day list in a sheet. The list and map use the same resolved visits as
+the card. Day actions open the existing correction flow. Inferred names do
+not change calendar, report, or widget totals. Catalog names and counts work
+offline. Failed refreshes retain successful same-year content and offer retry.
 
 Completed flights appear in both history views. The calendar shows an airplane on each local flight day. Attachments and flights share one badge at the top-right of the day. The badge widens when both icons are present.
 Each calendar month is one accessibility element. Its label gives regional totals; its value reads chronological stay spans with dated attachment and flight cues.
@@ -171,8 +180,7 @@ The reusable panes also support iPad layouts. There is no HomeView target.
 - **`RootView`** — the app root: the typed launch plan (via
   [`LifecycleKit`](../../Shared/LifecycleKit), rendered by
   [`LifecycleKitUI`](../../Shared/LifecycleKitUI)'s container) gated in front of
-  `MainTabs`, the Liquid Glass tab bar with Locations, optional Elsewhere,
-  Your Year, and Settings. Elsewhere has its own navigation stack. Resolve is
+  `MainTabs`, the Liquid Glass tab bar with Locations, Your Year, and Settings. Resolve is
   a Locations toolbar button, and the data screens (attachments, logged days, regions) sit in the
   Settings list. **Alerts** holds notification choices. **Data resolution** follows Alerts and contains the drift threshold and manual issue scan.
   **Data** and **Privacy & Diagnostics** sit directly above **Explore Features**, which starts with Your Places & Your Year
@@ -749,11 +757,11 @@ Its cards omit annual progress bars. Compact primary specimens in theme pickers
 and galleries retain the selected Locations theme. Elsewhere uses the shared
 matte renderer in both themes. Flat supplies its outline and shadow and
 preserves the white or neutral-dark fill.
-Regions without geometry retain the symbol treatment. On both tabs, recorded
+Regions without geometry retain the symbol treatment. On primary and Elsewhere cards, recorded
 fixes for the selected year are projected through that same geometry and
 reduced to a clipped, static constellation of glowing pinpricks. Manually logged days add no invented
 points. Elsewhere uses the same resolved coordinates as its day list and map.
-Settings > Appearance can hide or restore these dots on both tabs without
+Settings > Appearance can hide or restore these dots on both card types without
 altering the recorded data. Security-print layers use normal compositing in
 light mode. On glass, dark mode mixes the region tint 65% toward white and uses luminosity
 blending, which keeps the ink legible without oversaturating it when interactive
@@ -934,7 +942,8 @@ Planned stays, its editor, and Resolve use the same pattern. Apply
 `.visitedRegionsSheetBackground(report)` to the root content inside a sheet's
 navigation stack to print the pattern on the system's grouped background behind
 a native list or form.
-Elsewhere reuses the same renderer with its resolved non-primary regions.
+The Elsewhere cards share the Locations background. Their standalone preview
+uses the same renderer with its resolved non-primary regions.
 The catch-all Other entry is omitted because it has no geographic outline.
 Catalog order keeps the pattern stable when card rankings change. Planned stays
 do not contribute. The shared outline cache supplies the region paths. Full-view
@@ -943,7 +952,7 @@ regions receive a bounded size adjustment to balance their visual weight. The
 monochrome ink uses faint strokes without a shadow or blur. Appearance belongs
 to `WhereStylesheet.locationsBackground`; Reduce Transparency hides the ink.
 Without resolved regions, the background shows only the full-view rosette texture.
-Elsewhere keeps its outlines with retained content during same-year refresh failures.
+The standalone preview keeps its outlines with retained content during same-year refresh failures.
 
 ## Testing
 

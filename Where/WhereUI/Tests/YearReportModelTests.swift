@@ -11,15 +11,23 @@ import Testing
 @MainActor
 struct YearReportModelTests {
     @Test func locationsUsesAllVisitedConfiguredRegionsWithStableTies() {
+        let days = [
+            DayPresence(
+                day: Self.cday(2026, 6, 1),
+                regions: [.other, .ontario, .newYork, .california],
+            ),
+            DayPresence(day: Self.cday(2026, 6, 2), regions: [.other, .ontario]),
+            DayPresence(day: Self.cday(2026, 6, 3), regions: [.other]),
+        ]
         let model = YearReportModel(
             services: PreviewSupport.previewServices(),
             details: YearReportDetails(
                 primaryRegions: [.california, .newYork, .ontario, .france],
-                report: YearReport(year: 2026, days: [], totals: [
-                    .other: 40,
-                    .ontario: 10,
-                    .newYork: 8,
-                    .california: 8,
+                report: YearReport(year: 2026, days: days, totals: [
+                    .other: 3,
+                    .ontario: 2,
+                    .newYork: 1,
+                    .california: 1,
                     .france: 0,
                 ]),
                 primaryRegionLocations: [:],
@@ -28,9 +36,10 @@ struct YearReportModelTests {
             preferences: makePreferences(),
         )
         #expect(model.locationRegions.map(\.region) == [.ontario, .california, .newYork])
-        #expect(model.locationRegions.map(\.days) == [10, 8, 8])
+        #expect(model.locationRegions.map(\.days) == [2, 1, 1])
         #expect(model.ranking.primary.count == 2)
         #expect(model.hasElsewhere)
+        #expect(model.elsewhereDayCount == 3)
     }
 
     @Test func estimateRowsFollowSavedRegionsWhileEveryStayCountsTowardTimeAway() async throws {
@@ -135,6 +144,7 @@ struct YearReportModelTests {
 
         await model.select(year: 2025)
         #expect(!model.hasElsewhere)
+        #expect(model.elsewhereDayCount == 0)
         await model.select(year: 2026)
         #expect(model.hasElsewhere)
         try await services.journal.addManualDay(
@@ -154,6 +164,7 @@ struct YearReportModelTests {
         await store.failSamples()
         await model.refresh()
         #expect(model.hasElsewhere)
+        #expect(model.elsewhereDayCount == 1)
         guard case .failed = model.loadState else {
             Issue.record("Expected a failed report refresh")
             return
