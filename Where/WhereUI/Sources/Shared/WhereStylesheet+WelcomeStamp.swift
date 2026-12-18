@@ -105,5 +105,9 @@ extension WhereStylesheet.LocationWelcomeStyle.Motion {
         var lift: CGFloat = 0.52
         var press: CGFloat = 1.09
         var turn = 14.0
+
+        var impact: TimeInterval {
+            delay + drop
+        }
     }
 }

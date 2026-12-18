@@ -47,6 +47,12 @@ struct MainTabsTests {
             }
 
             try await present(.newYork)
+            let replay = String(localized: .locationWelcomeReplayBurst)
+            for _ in 0 ..< 2 {
+                try await activateHostedButton(replay, in: view) { $0 == replay }
+                #expect(welcome.presentation?.region == .newYork)
+                #expect(window.rootViewController?.presentedViewController == nil)
+            }
             let close = String(localized: .locationWelcomeDismiss)
             try await activateHostedButton(close, in: view) { $0 == close }
             // Reopen as soon as SwiftUI sees the dismissal. Reopening synchronously in the

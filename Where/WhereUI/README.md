@@ -373,6 +373,7 @@ journal intent.
   flips into view letter by letter using the localized title's native text layout.
   The arrival stamp carries the region's emoji and symbol. On impact, tiny silhouettes
   of the region scatter in its ink color, with a brief foil glint on Standard.
+  Tapping the round stamp replays just the burst. Reduce Motion leaves the stamp static.
   The page tilts away on dismissal. The scrim fades independently.
   Reduce Motion shows the finished page and uses a short fade for both layers.
   In **Settings → Regions**, **Region welcome cards** offers **All regions**, **My regions** and **None**.

@@ -1,11 +1,8 @@
 import SwiftUI
 
-/// The handoff from falling stamp to flying ink stays on one animation clock.
-/// Nothing waits for the animation to finish before the card can be used.
+/// Press the stamp and sweep the foil once per arrival.
 struct RegionWelcomeImpression: ViewModifier {
     let welcome: WhereStylesheet.LocationWelcomeStyle
-    let tint: Color
-    let outline: Path?
     @MotionIsStatic private var isStatic
     @State private var hasAppeared = false
 
@@ -13,7 +10,7 @@ struct RegionWelcomeImpression: ViewModifier {
         // If a change to Reduce Motion recreates the animator after the card
         // appeared, the mark must stay visible without another trigger.
         var drop: CGFloat = 1
-        var burst: CGFloat = 0
+        var sheen: CGFloat = 0
     }
 
     func body(content: Content) -> some View {
@@ -27,29 +24,21 @@ struct RegionWelcomeImpression: ViewModifier {
                         let distance = 1 - frame.drop
                         mark
                             .overlay {
-                                if welcome.surface.usesReflection, frame.burst > 0,
-                                   frame.burst < 1
+                                if welcome.surface.usesReflection, frame.sheen > 0,
+                                   frame.sheen < 1
                                 {
                                     FoilSweep(
-                                        progress: frame.burst,
+                                        progress: frame.sheen,
                                         opacity: welcome.stamp.sheenOpacity,
                                     )
                                     .mask(mark)
+                                    .allowsHitTesting(false)
+                                    .accessibilityHidden(true)
                                 }
                             }
                             .opacity(min(1, frame.drop * 2))
                             .scaleEffect(1 + motion.lift * distance)
                             .rotationEffect(.degrees(motion.turn * distance))
-                            .overlay {
-                                if let outline, frame.burst > 0, frame.burst < 1 {
-                                    RegionWelcomeBurst(
-                                        progress: frame.burst,
-                                        tint: tint,
-                                        style: welcome.stamp,
-                                        outline: outline,
-                                    )
-                                }
-                            }
                     } keyframes: { _ in
                         KeyframeTrack(\.drop) {
                             MoveKeyframe(0)
@@ -57,8 +46,8 @@ struct RegionWelcomeImpression: ViewModifier {
                             CubicKeyframe(motion.press, duration: motion.drop)
                             SpringKeyframe(1, duration: motion.settle, spring: .bouncy)
                         }
-                        KeyframeTrack(\.burst) {
-                            LinearKeyframe(0, duration: motion.delay + motion.drop)
+                        KeyframeTrack(\.sheen) {
+                            LinearKeyframe(0, duration: motion.impact)
                             LinearKeyframe(1, duration: motion.burst)
                         }
                     }

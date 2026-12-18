@@ -7,6 +7,7 @@ struct RegionWelcomeStamp: View {
     let regionStyle: RegionStyle
     let outline: Path?
     @Environment(\.stylesheet) private var stylesheet
+    @State private var replayCount = 0
 
     var body: some View {
         let welcome = stylesheet.locationWelcome
@@ -14,18 +15,68 @@ struct RegionWelcomeStamp: View {
         let ink = welcome.ink.apply(to: regionStyle.tint)
         HStack(spacing: stamp.lines.gap) {
             CancellationLines(style: stamp.lines, ink: ink)
-            ArrivalSeal(style: stamp, ink: ink, regionStyle: regionStyle)
+            let seal = ArrivalSeal(style: stamp, ink: ink, regionStyle: regionStyle)
+            if welcome.motion.usesSpatialMotion, outline?.isEmpty == false {
+                ReplayStampButton(seal: seal) { replayCount += 1 }
+            } else {
+                seal.accessibilityHidden(true)
+            }
             CancellationLines(style: stamp.lines, ink: ink)
                 .scaleEffect(x: -1, y: 1)
         }
         .frame(height: stamp.diameter)
-        .modifier(RegionWelcomeImpression(
-            welcome: welcome,
-            tint: regionStyle.tint,
-            outline: outline,
-        ))
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        .modifier(RegionWelcomeImpression(welcome: welcome))
+        .overlay {
+            // Only the first burst waits for the stamp to land. A tap replaces
+            // the running burst without restarting the stamp or greeting.
+            StampBurstOverlay(
+                welcome: welcome,
+                tint: regionStyle.tint,
+                outline: outline,
+                delay: replayCount == 0 ? welcome.motion.stamp.impact : 0,
+            )
+            .id(replayCount)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+}
+
+private struct ReplayStampButton: View {
+    let seal: ArrivalSeal
+    let replay: () -> Void
+
+    var body: some View {
+        Button(action: replay) {
+            seal.contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(.locationWelcomeReplayBurst))
+        // Announce the destination and the card's primary actions before the extra effect.
+        .accessibilitySortPriority(-1)
+    }
+}
+
+private struct StampBurstOverlay: View {
+    let welcome: WhereStylesheet.LocationWelcomeStyle
+    let tint: Color
+    let outline: Path?
+    let delay: TimeInterval
+
+    var body: some View {
+        let duration = welcome.motion.stamp.burst
+        RegionWelcomeReveal(motion: welcome.motion, duration: delay + duration) { elapsed in
+            ZStack {
+                if let outline, elapsed > delay, elapsed < delay + duration {
+                    RegionWelcomeBurst(
+                        progress: (elapsed - delay) / duration,
+                        tint: tint,
+                        style: welcome.stamp,
+                        outline: outline,
+                    )
+                }
+            }
+        }
     }
 }
 
