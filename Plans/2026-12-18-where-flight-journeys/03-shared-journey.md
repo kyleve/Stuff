@@ -1,6 +1,6 @@
 # 03 — Show one journey on both phones
 
-- **Status** · executing
+- **Status** · complete
 - **Depends on** · [02 · Match recordings](02-match-recordings.md)
 - **Shared context** · [One flight across recording devices](README.md)
 
@@ -94,7 +94,7 @@ If a rescan changes membership mid-edit, discard stale presentation selections a
 
 - [x] Integrate shared summaries, live notices and completed history.
 - [x] Verify behavior, accessibility, snapshots, guidance and correction safety.
-- [ ] Review and publish with evidence.
+- [x] Review and publish with evidence.
 
 December 18, 2026 · Starting from [the verified phase 02 scan](https://github.com/kyleve/Stuff/commit/912ace8e821ee0f89eef876e0863e44e04ee48d3). The merged banner shows endpoint regions and the route. The shared banner preserves that presentation.
 
@@ -111,4 +111,4 @@ December 18, 2026 · Starting from [the verified phase 02 scan](https://github.c
 
 ## Resume point
 
-Publish the reviewed changes to [PR #739](https://github.com/kyleve/Stuff/pull/739) and link the implementation revision here.
+Complete on [PR #739](https://github.com/kyleve/Stuff/pull/739) at [ef72681a2](https://github.com/kyleve/Stuff/commit/ef72681a2e8a0ebb6f78a9ab3046ac187401a475). The implementation follows [the reviewed plan](https://github.com/kyleve/Stuff/tree/58487e399ae9b3e59c2855db20ab02a2640065da/Plans/2026-12-18-where-flight-journeys). The lead rechecked conversation, review and inline feedback at 20:33 UTC on December 18, 2026, against `912ace8e8` before pushing. No feedback was outstanding.
