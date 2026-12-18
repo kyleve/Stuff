@@ -214,6 +214,33 @@ struct WhereStylesheetTests {
     }
 
     @MainActor
+    @Test(arguments: [WhereTheme.standard, .alternate])
+    func flightBannerRespectsAccessibilityAcrossThemes(theme: WhereTheme) throws {
+        var themes = BThemes()
+        themes[WhereTheme.self] = theme
+        var context = BContext(traits: .system, themes: themes)
+        context.traitOverrides.accessibility = BAccessibility()
+        let regular = try context.stylesheets.get(WhereStylesheet.self).flightStatus
+        #expect(regular.surface.usesReflection == (theme == .standard))
+        #expect(regular.motion.planeTravel > 0)
+
+        context.traitOverrides.accessibility = BAccessibility(isReduceMotionEnabled: true)
+        let still = try context.stylesheets.get(WhereStylesheet.self).flightStatus
+        #expect(still.motion.planeTravel == 0)
+        #expect(still.motion.planePitch == 0)
+        #expect(still.motion.lift == 0)
+        #expect(still.motion.hiddenScale == 1)
+        #expect(still.motion.layoutAnimation(showing: false) == nil)
+        #expect(still.surface == regular.surface)
+
+        context.traitOverrides.accessibility = BAccessibility(isReduceTransparencyEnabled: true)
+        let opaque = try context.stylesheets.get(WhereStylesheet.self)
+        #expect(opaque.flightStatus.usesOpaquePaper)
+        #expect(!opaque.locationsBackground.showsInk)
+        #expect(opaque.flightStatus.motion == regular.motion)
+    }
+
+    @MainActor
     @Test func reduceMotionRemovesSpatialTransitions() throws {
         var context = BContext(traits: .system)
         context.traitOverrides.accessibility = BAccessibility()

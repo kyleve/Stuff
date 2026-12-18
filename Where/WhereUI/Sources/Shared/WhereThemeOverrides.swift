@@ -9,6 +9,7 @@ struct WhereThemeOverrides: Equatable {
     var tooltip: BTooltipStyle?
     var card = Card()
     var elsewhere = Elsewhere()
+    var flightStatusSurface: WhereStylesheet.SurfaceTreatment?
     var welcome = Welcome()
     var privacy = Privacy()
     var forecast = Forecast()
@@ -96,6 +97,9 @@ struct WhereThemeOverrides: Equatable {
         }
         if let value = elsewhere.surface {
             sheet.card.elsewherePaper.surface = value
+        }
+        if let flightStatusSurface {
+            sheet.flightStatus.surface = flightStatusSurface
         }
         if let value = welcome.surface {
             sheet.locationWelcome.surface = value

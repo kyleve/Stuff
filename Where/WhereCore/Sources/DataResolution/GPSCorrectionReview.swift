@@ -11,12 +11,23 @@ public struct GPSCorrectionReview: Identifiable, Hashable, Sendable {
         case completed(FlightAssessment)
     }
 
+    /// Either endpoint can be unknown, and both can be in the same region.
+    public struct FlightRegions: Hashable, Sendable {
+        public let departure: Region?
+        public let arrival: Region?
+
+        public var distinctRegions: [Region] {
+            [departure, arrival == departure ? nil : arrival].compactMap(\.self)
+        }
+    }
+
     public let id: DataIssueID
     public let day: DayPresence
     public let points: [SampleCorrectionPoint]
     public let state: State
     public let flights: [FlightAssessment]
     public let pointCorrections: [FlightPointCorrection]
+    private let regionsByFlight: [FlightAssessment.ID: FlightRegions]
 
     public init(
         id: DataIssueID,
@@ -26,19 +37,52 @@ public struct GPSCorrectionReview: Identifiable, Hashable, Sendable {
         flights: [FlightAssessment] = [],
         pointCorrections: [FlightPointCorrection] = [],
     ) {
+        var assessedFlights = flights
+        if assessedFlights.isEmpty {
+            switch state {
+                case let .pending(flight), let .completed(flight): assessedFlights = [flight]
+                case let .ready(_, flight): assessedFlights = flight.map { [$0] } ?? []
+            }
+        }
+        let samples = points
+            .map { AttributedLocationSample(sample: $0.sample, regions: $0.regions) }
+        self.init(
+            id: id,
+            day: day,
+            points: points,
+            state: state,
+            flights: assessedFlights,
+            pointCorrections: pointCorrections,
+            regionsByFlight: Self.endpointRegions(
+                for: assessedFlights,
+                samplesByID: Dictionary(grouping: samples, by: \.sample.id),
+            ),
+        )
+    }
+
+    init(
+        id: DataIssueID,
+        day: DayPresence,
+        points: [SampleCorrectionPoint],
+        state: State,
+        flights: [FlightAssessment],
+        pointCorrections: [FlightPointCorrection],
+        regionsByFlight: [FlightAssessment.ID: FlightRegions],
+    ) {
         self.id = id
         self.day = day
         self.points = points
         self.state = state
+        self.flights = flights
         self.pointCorrections = pointCorrections
-        if flights.isEmpty {
-            switch state {
-                case let .pending(flight), let .completed(flight): self.flights = [flight]
-                case let .ready(_, flight): self.flights = flight.map { [$0] } ?? []
-            }
-        } else {
-            self.flights = flights
+        self.regionsByFlight = flights.reduce(into: [:]) { result, flight in
+            result[flight.id] = regionsByFlight[flight.id]
         }
+    }
+
+    /// Effective attribution for the flight, even across local midnight.
+    public func flightRegions(for flight: FlightAssessment) -> FlightRegions {
+        regionsByFlight[flight.id] ?? FlightRegions(departure: nil, arrival: nil)
     }
 
     public var flight: FlightAssessment? {
@@ -74,6 +118,58 @@ public struct GPSCorrectionReview: Identifiable, Hashable, Sendable {
             state: .pending(pending),
             flights: flights,
             pointCorrections: pointCorrections,
+            regionsByFlight: regionsByFlight,
         )
+    }
+}
+
+extension GPSCorrectionReview {
+    static func endpointRegions(
+        for flights: [FlightAssessment],
+        samplesByID: [LocationSample.ID: [AttributedLocationSample]],
+    ) -> [FlightAssessment.ID: FlightRegions] {
+        flights.reduce(into: [:]) { result, flight in
+            func observation(_ id: LocationSample.ID) -> AttributedLocationSample? {
+                guard !flight.airborneSampleIDs.contains(id),
+                      let rows = samplesByID[id], let entry = rows.first,
+                      rows.allSatisfy({ $0 == entry }),
+                      entry.sample.source.isGPS else { return nil }
+                let source = entry.sample.recordingDeviceID
+                    .map(FlightAssessment.RecordingSource.device) ?? .legacy
+                return source == flight.id.recordingSource ? entry : nil
+            }
+
+            // The analyzer can retain a previous stop hours before takeoff. Prefer
+            // the starting fix and only fall back to ground near the takeoff leg.
+            let start = observation(flight.id.departureSampleID)?.regions ?? []
+            let takeoffWindow = GPSCorrectionPolicy.Trajectory.maximumTransitionDuration
+            let end = flight.lastSupportedTravelAt
+            var nearbyGround: Set<Region> = []
+            var arrival: Set<Region> = []
+            for id in flight.groundSampleIDs {
+                guard let entry = observation(id) else { continue }
+                if entry.sample.timestamp < end {
+                    if abs(entry.sample.timestamp.timeIntervalSince(flight.startedAt)) <=
+                        takeoffWindow
+                    {
+                        nearbyGround.formUnion(entry.regions)
+                    }
+                } else if flight.progress.arrival?.isTimingUncertain == false {
+                    // A stop after a long gap proves travel ended, but the person
+                    // may have left the arrival region by the time GPS resumed.
+                    arrival.formUnion(entry.regions)
+                }
+            }
+            let departure = start.isEmpty || start == [.other] ? nearbyGround : start
+            result[flight.id] = FlightRegions(
+                departure: namedRegion(in: departure),
+                arrival: namedRegion(in: arrival),
+            )
+        }
+    }
+
+    private static func namedRegion(in regions: Set<Region>) -> Region? {
+        guard regions.count == 1, let region = regions.first, region != .other else { return nil }
+        return region
     }
 }

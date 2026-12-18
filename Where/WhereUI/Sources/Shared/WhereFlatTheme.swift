@@ -60,6 +60,12 @@ enum WhereFlatTheme {
             shadow: .init(color: shadow.color, radius: 8, offsetY: 3),
             pressedTintOpacity: 0.08,
         )
+        overrides.flightStatusSurface = .matte(WhereStylesheet.MatteSurface(
+            fill: paper,
+            outline: outline,
+            shadow: .init(color: shadow.color, radius: 8, offsetY: 3),
+            pressedTintOpacity: 0.08,
+        ))
         overrides.welcome.surface = .matte(WhereStylesheet.MatteSurface(
             fill: paper,
             outline: outline,

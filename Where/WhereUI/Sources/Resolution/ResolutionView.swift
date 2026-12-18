@@ -147,7 +147,11 @@ private struct NoResolutionIssues: View {
                     )
                 }
             }
-            regionSheetSnapshot(name: "FlightHistory", configurations: .fullContentPhoneLightDark) {
+            // Cover a wrapped route and one accessible navigation action per review.
+            regionSheetSnapshot(
+                name: "FlightHistory",
+                configurations: .fullContentPhoneLightDarkWithAX5AndAnnotations,
+            ) {
                 ResolutionView(
                     report: PreviewSupport.loadedYearReportModel(),
                     resolve: PreviewSupport.flightHistoryResolveModel(),

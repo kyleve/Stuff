@@ -145,6 +145,7 @@ struct WhereStylesheet: BStylesheet {
         // Reduce Transparency flattens the cards: drop the decorative rim-glow
         // layer (the translucent halo) on both card variants.
         if traits.accessibility.isReduceTransparencyEnabled {
+            flightStatus.usesOpaquePaper = true
             onboarding.usesOpaqueSurfaces = true
             onboarding.showsArtwork = false
             onboarding.footer.backgroundOpacity = 1
@@ -158,6 +159,7 @@ struct WhereStylesheet: BStylesheet {
         }
 
         if traits.accessibility.isDarkerSystemColorsEnabled {
+            flightStatus.explanationOpacity = 1
             regionPicker.backgroundDarkening = 0.25
             elsewherePanel.rowOutline = .init(opacity: 0.32, width: 1)
             locationForecast.ink = .increasedContrast
@@ -168,6 +170,7 @@ struct WhereStylesheet: BStylesheet {
         // Reduce Motion stops the cards' day count rolling its digits; it
         // crossfades to the new number instead.
         if traits.accessibility.isReduceMotionEnabled {
+            flightStatus.motion = .reduced
             regionPicker.selectionAnimation = nil
             calendar.overview.usesSpatialMotion = false
             launch.reveal = .crossfade
@@ -217,12 +220,63 @@ struct WhereStylesheet: BStylesheet {
 
 extension WhereStylesheet {
     struct FlightStatusStyle: Equatable {
-        var padding: CGFloat = 14
+        var padding: CGFloat = 18
+        var driftInset: CGFloat = 14
+        var explanationOpacity: Double = 0.75
         var spacing: CGFloat = 8
-        var cornerRadius: CGFloat = 14
-        var titleFont = Font.headline
+        var cornerRadius: CGFloat = 26
+        var titleFont = Font.system(.title3, design: .serif, weight: .bold)
         var bodyFont = Font.subheadline
-        var background = Color(uiColor: .secondarySystemGroupedBackground)
+        var surface = SurfaceTreatment.reflective
+        var usesOpaquePaper = false
+        var paper = Color(uiColor: .secondarySystemGroupedBackground)
+        var ink = Color.primary
+        var route = Route()
+        var motion = Motion()
+
+        var shape: RoundedRectangle {
+            RoundedRectangle(cornerRadius: cornerRadius)
+        }
+
+        struct Route: Equatable {
+            var font = Font.system(size: 21, weight: .medium)
+            var spacing: CGFloat = 4
+            var endpointFont = Font.system(.caption, design: .rounded, weight: .bold)
+            var endpointWidth: CGFloat = 20
+            var endpointHorizontalInset: CGFloat = 7
+            var endpointVerticalInset: CGFloat = 4
+            var endpointOpacity: Double = 0.22
+            var dashSize = CGSize(width: 4, height: 1.5)
+            var dashCount = 3
+            var dashOpacity: Double = 0.4
+        }
+
+        struct Motion: Equatable {
+            var usesSpatialMotion = true
+            var reveal: Animation = .smooth(duration: 0.38)
+            var departure: Animation = .easeIn(duration: 0.4)
+            var planeArrival: Animation = .spring(duration: 0.62, bounce: 0.13).delay(0.12)
+            var planeDeparture: Animation = .easeInOut(duration: 0.32)
+            var hiddenScale: CGFloat = 0.95
+            var lift: CGFloat = 12
+            var planeTravel: CGFloat = 50
+            var planePitch: Double = 15
+
+            func layoutAnimation(showing: Bool) -> Animation? {
+                guard usesSpatialMotion else { return nil }
+                return showing ? reveal : departure
+            }
+
+            static let reduced = Self(
+                usesSpatialMotion: false,
+                reveal: .easeOut(duration: 0.2),
+                departure: .easeOut(duration: 0.2),
+                hiddenScale: 1,
+                lift: 0,
+                planeTravel: 0,
+                planePitch: 0,
+            )
+        }
     }
 
     struct FlightReviewPointStyle: Equatable {

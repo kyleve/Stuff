@@ -15,6 +15,11 @@
     }
 
     extension PreviewSupport {
+        @MainActor
+        static func prepareFlightArtwork() async {
+            await snapshotArtworkCache.prewarm([.california, .newYork], at: [.small])
+        }
+
         /// A short visit interrupts a longer stay before a shared flight day.
         @MainActor
         static func interruptedStayYearReportModel() -> YearReportModel {

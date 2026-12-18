@@ -88,9 +88,11 @@ struct LocationsCardsView: View {
             }
             .padding()
             .whereContentRoot()
+            .modifier(LocationsFlightNoticeAnimation(report: report))
         }
         .defaultScrollAnchor(.top, for: .initialOffset)
         .defaultScrollAnchor(report.liveFlightReview == nil ? .center : .top, for: .alignment)
+        .modifier(LocationsFlightNoticeAnimation(report: report))
         .scrollPosition($position)
         .onChange(of: report.selectedYear, initial: true) {
             _position.initialize(edge: .top)

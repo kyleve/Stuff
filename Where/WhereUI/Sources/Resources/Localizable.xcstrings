@@ -4187,17 +4187,6 @@
         }
       }
     },
-    "flight.status.lastObservation" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Last GPS reading: %@"
-          }
-        }
-      }
-    },
     "flight.status.likely.description" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4249,6 +4238,39 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Ready to review"
+          }
+        }
+      }
+    },
+    "flight.status.route" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "From %@ to %@"
+          }
+        }
+      }
+    },
+    "flight.status.route.arrival" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "To %@"
+          }
+        }
+      }
+    },
+    "flight.status.route.departure" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "From %@"
           }
         }
       }

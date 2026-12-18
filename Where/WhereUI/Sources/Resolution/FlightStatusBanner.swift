@@ -3,115 +3,104 @@ import SnapshotKit
 import SwiftUI
 import WhereCore
 
-/// Shared, static flight status used on Locations and in correction review.
+/// The standalone card on Locations and Flight Day.
 struct FlightStatusBanner: View {
     let review: GPSCorrectionReview
-    let deviceLabel: String?
     private let flight: FlightAssessment?
 
-    init(review: GPSCorrectionReview, deviceLabel: String?, flight: FlightAssessment? = nil) {
+    init(review: GPSCorrectionReview, flight: FlightAssessment? = nil) {
         self.review = review
-        self.deviceLabel = deviceLabel
         self.flight = flight ?? review.flight
     }
 
-    @Environment(\.stylesheet) private var stylesheet
+    @Environment(\.stylesheet.flightStatus) private var style
 
     var body: some View {
-        let style = stylesheet.flightStatus
+        let regions = flight.map(review.flightRegions(for:))
+        let status = WhereFormat.flightStatus(review.state, flight: flight)
+        let title = String(localized: status.title)
         VStack(alignment: .leading, spacing: style.spacing) {
-            Label(title, systemSymbol: flight == nil ? .locationCircle : .airplane)
-                .font(style.titleFont)
-            Text(explanation)
-                .font(style.bodyFont)
-                .foregroundStyle(.secondary)
-            if let flight {
-                FlightObservationCaption(flight: flight, deviceLabel: deviceLabel)
+            if let regions {
+                FlightBannerHeading(title: title, regions: regions)
+                    .font(style.titleFont)
+            } else {
+                Label(title, systemSymbol: .locationCircle).font(.headline)
             }
+            Text(status.explanation)
+                .font(style.bodyFont)
+                .foregroundStyle(flight == nil ? Color.secondary : style.ink
+                    .opacity(style.explanationOpacity))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(style.padding)
-        .background(style.background, in: RoundedRectangle(cornerRadius: style.cornerRadius))
+        .padding(flight == nil ? style.driftInset : style.padding)
+        .background {
+            if let regions {
+                FlightBannerSurface(regions: regions.distinctRegions)
+            } else {
+                RoundedRectangle(cornerRadius: style.driftInset).fill(style.paper)
+            }
+        }
+        .contentShape(style.shape)
         .accessibilityElement(children: .combine)
-    }
-
-    private var title: String {
-        if let flight {
-            switch flight.progress {
-                case .flightLikely: return String(localized: .flightStatusLikelyTitle)
-                case .awaitingArrival: return String(localized: .flightStatusWaitingTitle)
-                case let .completed(arrival):
-                    if arrival
-                        .isTimingUncertain
-                    {
-                        return String(localized: .flightStatusUncertainTitle)
-                    }
-            }
-        }
-        return switch review.state {
-            case .pending: String(localized: .flightStatusArrivalTitle)
-            case .ready: String(localized: .flightStatusReadyTitle)
-            case .completed: String(localized: .flightStatusCompletedTitle)
-        }
-    }
-
-    private var explanation: String {
-        if let flight {
-            switch flight.progress {
-                case .flightLikely: return String(localized: .flightStatusLikelyDescription)
-                case .awaitingArrival: return String(localized: .flightStatusWaitingDescription)
-                case let .completed(arrival):
-                    if arrival
-                        .isTimingUncertain
-                    {
-                        return String(localized: .flightStatusUncertainDescription)
-                    }
-            }
-        }
-        return switch review.state {
-            case .pending: String(localized: .flightStatusArrivalDescription)
-            case .ready: String(localized: .flightStatusReadyDescription)
-            case .completed: String(localized: .flightStatusCompletedDescription)
-        }
+        .modifier(FlightBannerReveal(hasFlight: flight != nil))
     }
 }
 
-private struct FlightObservationCaption: View {
-    let flight: FlightAssessment
-    let deviceLabel: String?
+extension EnvironmentValues {
+    @Entry var flightBannerPhase: TransitionPhase = .identity
+}
 
-    var body: some View {
-        if let deviceLabel {
-            Text(deviceLabel)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        Text(String(localized: .flightStatusLastObservation(
-            flight.lastObservationAt
-                .formatted(.dateTime.month(.abbreviated).day().hour().minute()),
-        )))
-        .font(.caption)
-        .foregroundStyle(.secondary)
+/// A review can already be visible when its screen mounts, before there is an
+/// insertion transaction. Reveal the row or card and its plane together.
+struct FlightBannerReveal: ViewModifier {
+    let hasFlight: Bool
+    @Environment(\.stylesheet.flightStatus.motion) private var motion
+    @Environment(\.flightBannerPhase) private var phase
+    @MotionIsStatic private var motionIsStatic
+    @State private var hasAppeared = false
+
+    func body(content: Content) -> some View {
+        let arrived = hasAppeared || motionIsStatic || !hasFlight
+        content
+            .environment(\.flightBannerPhase, arrived ? phase : .willAppear)
+            .opacity(arrived ? 1 : 0)
+            .scaleEffect(arrived ? 1 : motion.hiddenScale, anchor: .top)
+            .offset(y: arrived ? 0 : -motion.lift)
+            .animation(motion.reveal, value: arrived)
+            .onAppear { hasAppeared = true }
+    }
+}
+
+/// Keep the outgoing plane moving inside the disappearing control, while a
+/// replacement notice immediately takes over taps and accessibility focus.
+struct FlightBannerTransition: Transition {
+    let motion: WhereStylesheet.FlightStatusStyle.Motion
+
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        let leaving = phase == .didDisappear
+        content
+            .environment(\.flightBannerPhase, leaving ? .didDisappear : .identity)
+            .allowsHitTesting(!leaving)
+            .accessibilityHidden(leaving)
+            .opacity(leaving ? 0 : 1)
+            .scaleEffect(leaving ? motion.hiddenScale : 1, anchor: .top)
+            .offset(y: leaving ? -motion.lift : 0)
     }
 }
 
 #if DEBUG
     extension FlightStatusBanner: SnapshotProviding {
         static var snapshots: [SnapshotCase] {
-            // NoPresence has identical banner content to Ready; the detail screen owns its
-            // differences.
-            for state in FlightReviewPreviewState.allCases where state != .noPresence {
-                whereSnapshot(
+            for state in FlightReviewPreviewState.allCases {
+                whereThemeSnapshot(
                     name: state.rawValue,
                     configurations: state == .uncertainArrival ? .componentRepresentative :
                         .componentLightDark,
-                    // The fixture's text and layout are synchronous, with no native chrome.
                     measurementReadiness: .immediate,
-                    settle: .immediate,
+                    prepareForCapture: PreviewSupport.prepareFlightArtwork,
                 ) {
                     FlightStatusBanner(
                         review: PreviewSupport.flightReview(state: state),
-                        deviceLabel: String(localized: .flightStatusDeviceCurrent),
                     )
                     .padding()
                     .background(.background)
@@ -119,19 +108,18 @@ private struct FlightObservationCaption: View {
             }
             let mixed = PreviewSupport.mixedFlightReview()
             for review in [mixed, mixed.dismissingProposal()].compactMap(\.self) {
-                whereSnapshot(
+                whereThemeSnapshot(
                     name: review.proposal == nil ? "MixedFlightsDismissed" : "MixedFlights",
                     // Multiple banners have a distinct wrapping and accessibility layout.
                     configurations: review
                         .proposal == nil ? .componentLightDark : .componentRepresentative,
                     measurementReadiness: .immediate,
-                    settle: .immediate,
+                    prepareForCapture: PreviewSupport.prepareFlightArtwork,
                 ) {
                     VStack {
                         ForEach(review.flights) { flight in
                             FlightStatusBanner(
                                 review: review,
-                                deviceLabel: String(localized: .flightStatusDeviceCurrent),
                                 flight: flight,
                             )
                         }

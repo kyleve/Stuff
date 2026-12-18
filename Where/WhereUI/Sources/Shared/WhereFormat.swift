@@ -46,6 +46,31 @@ enum WhereFormat {
         Duration.seconds(duration.timeInterval).formatted(.units(allowed: [.hours], width: .wide))
     }
 
+    /// US and Canadian subdivision IDs include the two-letter postal abbreviation.
+    struct SubdivisionCode {
+        let country: String
+        let subdivision: String
+
+        init?(_ region: Region) {
+            let parts = region.rawValue.split(separator: "-", maxSplits: 1)
+            guard parts.count == 2, parts[0] == "us" || parts[0] == "ca", parts[1].count == 2
+            else { return nil }
+            country = parts[0].uppercased()
+            subdivision = String(parts[1])
+        }
+    }
+
+    static func flightRegionCode(_ region: Region) -> String? {
+        guard let node = RegionCatalog.shared.node(for: region) else { return nil }
+        switch node.kind {
+            case .country:
+                let code = node.id.rawValue.uppercased()
+                return code.wholeMatch(of: #/[A-Z]{2}/#) == nil ? nil : code
+            case .state, .federalDistrict, .territory, .province:
+                return SubdivisionCode(region)?.subdivision
+        }
+    }
+
     /// Recorded sensor context with its reported uncertainty. Invalid values
     /// have no presentable measurement; neither value supplies arrival status.
     static func recordedFlightSpeed(_ speed: LocationMotion.Speed?) -> String? {
@@ -660,6 +685,64 @@ enum WhereFormat {
             .formatted(.measurement(width: .abbreviated, usage: .general))
         let removedNames = removed.map(\.localizedName).sorted().joined(separator: ", ")
         return String(localized: .resolutionFlightDetailExplanation(speed, removedNames))
+    }
+
+    struct FlightStatusText {
+        let title: LocalizedStringResource
+        let explanation: LocalizedStringResource
+    }
+
+    static func flightStatus(
+        _ state: GPSCorrectionReview.State,
+        flight: FlightAssessment?,
+    ) -> FlightStatusText {
+        if let flight {
+            switch flight.progress {
+                case .flightLikely:
+                    return .init(
+                        title: .flightStatusLikelyTitle,
+                        explanation: .flightStatusLikelyDescription,
+                    )
+                case .awaitingArrival:
+                    return .init(
+                        title: .flightStatusWaitingTitle,
+                        explanation: .flightStatusWaitingDescription,
+                    )
+                case let .completed(arrival):
+                    if arrival.isTimingUncertain {
+                        return .init(
+                            title: .flightStatusUncertainTitle,
+                            explanation: .flightStatusUncertainDescription,
+                        )
+                    }
+            }
+        }
+        return switch state {
+            case .pending:
+                .init(
+                    title: .flightStatusArrivalTitle,
+                    explanation: .flightStatusArrivalDescription,
+                )
+            case .ready:
+                .init(title: .flightStatusReadyTitle, explanation: .flightStatusReadyDescription)
+            case .completed:
+                .init(
+                    title: .flightStatusCompletedTitle,
+                    explanation: .flightStatusCompletedDescription,
+                )
+        }
+    }
+
+    static func flightRouteAccessibility(_ regions: GPSCorrectionReview.FlightRegions) -> String? {
+        switch (regions.departure, regions.arrival) {
+            case let (from?, to?):
+                String(localized: .flightStatusRoute(from.localizedName, to.localizedName))
+            case let (from?, nil):
+                String(localized: .flightStatusRouteDeparture(from.localizedName))
+            case let (nil, to?):
+                String(localized: .flightStatusRouteArrival(to.localizedName))
+            case (nil, nil): nil
+        }
     }
 
     static func resolutionFlightApply(regions: Set<Region>) -> String {
