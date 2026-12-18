@@ -44,6 +44,12 @@ unchanged before returning.
   suspended completions, repeated lockouts during recovery, and scope/GPS retirement.
 - [CompatibilityPublication](CompatibilityPublication/README.md) checks recording eligibility,
   monotonic conditional writes, uncertain saves, and account-bound offline receipts.
+- [CompatibilityHandoff](CompatibilityHandoff/README.md) checks whether an old authorization
+  can restore access or move offline edits across accounts after a switch.
+- [CompatibilityCheckpoint](CompatibilityCheckpoint/README.md) checks what a scan may acknowledge
+  when an import races a local read or save, including when identity lookup stalls.
+- [CompatibilityPublicationEvidence](CompatibilityPublicationEvidence/README.md) checks fresh
+  readers, deleted publishers, conflicting offline edits and attribution under reordered delivery.
 
 ## PlusCal migration result
 

@@ -13,6 +13,13 @@ The model checks when Where requests verification. CloudKit can still be unreach
 ./tla-check CompatibilityRefresh
 ```
 
+The 2026-12-18 baseline rerun at `aff98d4b1fe823ac375ac4be0dd84813a98813bb`
+matched all 15 expectations and the recorded counts below
+(`.build/tla/runs/CompatibilityRefresh.3x8uJF/`).
+[CompatibilityCheckpoint](../CompatibilityCheckpoint/README.md) extends this
+check to local progress with no fairness for identity lookup and to racing
+history imports. Run `./tla-check CompatibilityCheckpoint` separately.
+
 ## Where the decision happens
 
 The model follows [the Swift changes at `7bdcb2ed0`](https://github.com/kyleve/Stuff/commit/7bdcb2ed078d0b9df0677efab079bc7dbc00fe46).
