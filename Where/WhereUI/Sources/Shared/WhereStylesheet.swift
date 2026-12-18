@@ -172,6 +172,7 @@ struct WhereStylesheet: BStylesheet {
         if traits.accessibility.isReduceMotionEnabled {
             flightStatus.motion = .reduced
             regionPicker.selectionAnimation = nil
+            regionPicker.preview.usesSpatialMotion = false
             calendar.overview.usesSpatialMotion = false
             launch.reveal = .crossfade
             launch.revealAnimation = motion.reducedReveal
@@ -2023,7 +2024,18 @@ extension WhereStylesheet {
             stroke: .init(opacity: 1, width: 0.5),
         )
 
-        // Appearance editor tiles stay fixed at every text size.
+        /// Appearance editor tiles stay fixed at every text size.
+        struct Preview: Equatable {
+            var usesSpatialMotion = true
+            var sealDiameter: CGFloat = 68
+            var liftedScale: CGFloat = 1.24
+            var pressedScale: CGFloat = 0.88
+            var press: TimeInterval = 0.09
+            var settle: TimeInterval = 0.18
+            var spread: TimeInterval = 0.33
+        }
+
+        var preview = Preview()
         var emojiFontSize: CGFloat = 22
         var symbolFontSize: CGFloat = 20
         var selectionAnimation: Animation? = .smooth(duration: 0.4)

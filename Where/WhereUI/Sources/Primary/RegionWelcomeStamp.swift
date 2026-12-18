@@ -82,10 +82,11 @@ private struct StampBurstOverlay: View {
     }
 }
 
-private struct ArrivalSeal: View {
+struct ArrivalSeal: View {
     let style: WhereStylesheet.LocationWelcomeStyle.Stamp
     let ink: Color
     let regionStyle: RegionStyle
+    var preview: WhereStylesheet.RegionPickerStyle.Preview?
 
     var body: some View {
         ZStack {
@@ -98,7 +99,8 @@ private struct ArrivalSeal: View {
             )
             Text(verbatim: regionStyle.emoji)
                 .font(style.emojiFont)
-            SealSymbols(style: style, symbol: regionStyle.symbol)
+                .modifier(SealPress(value: regionStyle.emoji, preview: preview))
+            SealSymbols(style: style, symbol: regionStyle.symbol, preview: preview)
         }
         .foregroundStyle(ink)
         .frame(width: style.diameter, height: style.diameter)
@@ -125,6 +127,7 @@ private struct SealRings: View {
 private struct SealSymbols: View {
     let style: WhereStylesheet.LocationWelcomeStyle.Stamp
     let symbol: SFSymbol
+    let preview: WhereStylesheet.RegionPickerStyle.Preview?
 
     var body: some View {
         ForEach([-1.0, 1.0], id: \.self) { side in
@@ -134,7 +137,29 @@ private struct SealSymbols: View {
         }
         Image(systemSymbol: symbol)
             .font(style.symbolFont)
+            .modifier(SealPress(value: symbol, preview: preview))
             .offset(y: style.symbolRadius)
+    }
+}
+
+/// Only the editor opts in. The real arrival presses its entire impression once.
+private struct SealPress<Value: Equatable>: ViewModifier {
+    let value: Value
+    let preview: WhereStylesheet.RegionPickerStyle.Preview?
+    @MotionIsStatic private var isStatic
+
+    func body(content: Content) -> some View {
+        if let preview, preview.usesSpatialMotion, !isStatic {
+            content.keyframeAnimator(initialValue: CGFloat(1), trigger: value) { glyph, scale in
+                glyph.scaleEffect(scale)
+            } keyframes: { _ in
+                MoveKeyframe(preview.liftedScale)
+                CubicKeyframe(preview.pressedScale, duration: preview.press)
+                SpringKeyframe(1, duration: preview.settle, spring: .snappy)
+            }
+        } else {
+            content
+        }
     }
 }
 

@@ -1,5 +1,7 @@
 # Motion in Where
 
+- [01 · Linked stays](01-region-ink.md#execution-record) · [PR #746](https://github.com/kyleve/Stuff/pull/746) · [`7afcb3766`](https://github.com/kyleve/Stuff/commit/7afcb376616dfc9fb7cde13b7e7aca673d0eed5f) from [the revised plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63).
+
 ## Outcome and scope
 
 A traveler switches from Calendar to Timeline. They can follow October’s colors into the ribbon and spot the particular visit they’re reading. When editing a trip, they can tell that changing New York’s last day also moved California’s arrival. Finishing the last correction gets a single, satisfying stamp.
@@ -40,9 +42,9 @@ These six proposals extend the care already given to the flight banner, arrivals
 
 ## Planning checkpoint
 
-- December 18, 2026 · revision and guidance delivery from [091c6cbd9](https://github.com/kyleve/Stuff/commit/091c6cbd9774b53a6f54ef2e1066ac130d5d558e) · phase 00 complete.
-- The owner asked to split the motion principles out of 01 and do them first. The [original choices](#questions-and-resolutions) stand. Only phase 00 is authorized for implementation.
-- [Phase 00](00-motion-principles.md#execution-record) passed review and verification and is published on [PR #745](https://github.com/kyleve/Stuff/pull/745). The six app phases are ready and await a separate request. If requested in order, resume at [01](01-region-ink.md#resume-point).
+- December 18, 2026 · the owner requested all six ready app phases, one PR per step. [Phase 00](00-motion-principles.md#execution-record) is complete. This delivery order replaces the original single-PR plan.
+- Published through [01](01-region-ink.md#execution-record). Next, integrate phase 02 on top of [PR #746](https://github.com/kyleve/Stuff/pull/746).
+- Codex owns integration, checks and publication in the original checkout. Parallel helpers prepare isolated changes for linked stays, inspection, Resolve and Timeline. Their work enters its own phase after review and local checks. See the [delivery record](#review-and-delivery).
 
 ## Planning horizon
 
@@ -108,7 +110,7 @@ For guidance checks, see [phase 00](00-motion-principles.md#acceptance-and-verif
 
 - Run the numbered commands from the repository root. Extend the named suites with the stated cases. Use mounted Swift Testing fixtures and observable conditions for transitions. Avoid fixed sleeps. Run `./swiftformat --lint` for Swift changes, `./sf-symbols --lint` for symbol changes and `./xcstrings --lint` for catalog changes.
 - For R-08 and X-01 through X-04, compare matched fixtures before and after in Standard and Flat, light and dark, with large text, Reduce Motion and Differentiate Without Color. Check VoiceOver labels, order, focus and actions. Interrupt each effect, leave and reopen. Confirm the latest state is correct and no input or duplicate feedback is pending.
-- Review snapshots for layout and settled states. Record matched normal and reduced-motion runs with the same device, data, scale and framing for motion review. Check haptics on device. Document settings, revisions, results and remaining gaps in the numbered record. Review the completed diff and publish through the existing series PR while open.
+- Review snapshots for layout and settled states. Record matched normal and reduced-motion runs with the same device, data, scale and framing for motion review. Check haptics on device. Document settings, revisions, results and remaining gaps in the numbered record. Review the completed diff and publish one PR for each application phase.
 
 ## Questions and resolutions
 
@@ -130,8 +132,8 @@ An independent reader prompted a direct comparison of recorded and planned visit
 
 ## Review and delivery
 
-[Planning PR #745](https://github.com/kyleve/Stuff/pull/745) introduces plans 01–06 at [`d94352dc890164ad06b4a3e8d4a4048587568625`](https://github.com/kyleve/Stuff/commit/d94352dc890164ad06b4a3e8d4a4048587568625). The [revised plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63) separates phase 00 from 01 and guides the first delivery. The PR includes phase 00 in [`847aa7ee4`](https://github.com/kyleve/Stuff/commit/847aa7ee47813f6aa0a4c2e13f83d37549fe79df). Keep implementation and verification on that PR while open. If it has merged, link the next delivery back to this proposal.
+[Planning PR #745](https://github.com/kyleve/Stuff/pull/745) introduces plans 01–06 at [`d94352dc890164ad06b4a3e8d4a4048587568625`](https://github.com/kyleve/Stuff/commit/d94352dc890164ad06b4a3e8d4a4048587568625). The [revised plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63) separates phase 00 from 01 and guides the first delivery. The PR includes phase 00 in [`847aa7ee4`](https://github.com/kyleve/Stuff/commit/847aa7ee47813f6aa0a4c2e13f83d37549fe79df). On December 18 the owner requested one PR per application step. Each delivery builds on the prior branch, starting above #745.
 
 ## Outcome
 
-Phase 00 delivered the motion principles and Where examples for review. No app behavior changed.
+Phase 00 delivered the shared guidance. The linked application phases describe the behavior, simulator results and remaining device checks for each PR.

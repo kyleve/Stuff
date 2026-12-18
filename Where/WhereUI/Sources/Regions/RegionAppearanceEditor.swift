@@ -26,6 +26,7 @@ struct RegionAppearanceEditor<SectionStyle: ViewModifier>: WhereScreen {
     /// Matches the Locations card's live sheen response while this editor is
     /// visible; the card uses its static pose until the first sample arrives.
     @State private var tilt = TiltProvider()
+    @State private var inkChange: RegionInkChange?
 
     @Environment(\.stylesheet) private var stylesheet
 
@@ -35,22 +36,34 @@ struct RegionAppearanceEditor<SectionStyle: ViewModifier>: WhereScreen {
 
     var content: some View {
         VStack(spacing: stylesheet.spacing.xLarge) {
-            RegionAppearanceCardPreview(region: region, appearance: appearance, tilt: tilt)
+            RegionAppearanceCardPreview(
+                region: region,
+                appearance: appearance,
+                tilt: tilt,
+                inkChange: inkChange,
+            )
 
             RegionAppearanceSection(
                 title: String(localized: .regionCustomizeColor),
             ) {
-                RegionColorChoices(appearance: $appearance)
+                RegionColorChoices(selected: appearance.color) { token in
+                    guard let change = RegionInkChange(from: appearance.color, to: token)
+                    else { return }
+                    inkChange = change
+                    appearance.color = token
+                }
             }
             .modifier(sectionStyle)
             RegionAppearanceSection(
                 title: String(localized: .regionCustomizeEmoji),
+                sample: appearance,
             ) {
                 RegionEmojiChoices(appearance: $appearance)
             }
             .modifier(sectionStyle)
             RegionAppearanceSection(
                 title: String(localized: .regionCustomizeSymbol),
+                sample: appearance,
             ) {
                 RegionSymbolChoices(appearance: $appearance)
             }
@@ -66,29 +79,35 @@ private struct RegionAppearanceCardPreview: View {
     let region: Region
     let appearance: RegionAppearance
     let tilt: TiltProvider
+    let inkChange: RegionInkChange?
 
     var body: some View {
         GlassEffectContainer(spacing: stylesheet.spacing.xxLarge) {
             RegionSummaryCard(
                 regionDays: RegionDays(region: region, days: 128),
                 caption: WhereFormat.regionCustomizeSubtitle(region: region.localizedName),
+                renderPurpose: .appearancePreview,
+                previewInk: inkChange,
                 tilt: tilt,
                 styleOverride: RegionStyle(appearance),
             )
         }
-        .animation(stylesheet.motion.captionFade, value: appearance)
     }
 }
 
 private struct RegionAppearanceSection<Content: View>: View {
     @Environment(\.stylesheet) private var stylesheet
     let title: String
+    var sample: RegionAppearance?
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: stylesheet.spacing.medium) {
-            Text(title)
-                .font(.headline)
+            if let sample {
+                RegionSealHeading(title: title, appearance: sample)
+            } else {
+                Text(title).font(.headline)
+            }
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -116,7 +135,8 @@ private struct GlyphSelectionBackground: View {
 
 private struct RegionColorChoices: View {
     @Environment(\.stylesheet) private var stylesheet
-    @Binding var appearance: RegionAppearance
+    let selected: RegionColorToken
+    let select: (RegionColorToken) -> Void
 
     private var style: WhereStylesheet.RegionPickerStyle {
         stylesheet.regionPicker
@@ -132,7 +152,7 @@ private struct RegionColorChoices: View {
     var body: some View {
         LazyVGrid(columns: colorColumns, spacing: stylesheet.spacing.medium) {
             ForEach(RegionAppearanceCatalog.colors, id: \.self) { token in
-                RegionColorButton(appearance: $appearance, token: token, style: style)
+                RegionColorButton(selected: selected, select: select, token: token, style: style)
             }
         }
     }

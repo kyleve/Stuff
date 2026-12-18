@@ -1,6 +1,6 @@
 # 01 — Try a new ink and see the arrival seal
 
-- Status: ready
+- Status: executing
 - Depends on: None
 - Shared context: [Overview](README.md) · [STU-384](https://linear.app/kve/issue/STU-384/show-region-appearance-changes-in-the-card-ink-and-arrival-seal) · Audit idea 2
 
@@ -45,17 +45,31 @@ The owner selected idea 2 on December 18, 2026. The owner subsequently moved the
 
 ## Progress
 
-- [ ] Connect the editor-only ink and seal to both hosts.
-- [ ] Verify acceptance, record evidence, review and publish.
+- [x] Connect the editor-only ink and seal to both hosts.
+- [x] Record simulator evidence, review and publish.
+- [ ] Finish the hands-on acceptance checks below.
 
 ## Execution record
 
-No implementation or runtime checks yet.
+December 18, 2026 · implementing on `codex/motion-01-region-ink` from [the reviewed plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63).
+
+- `./test --only WhereUITests/PrimaryRegionSelectionModelTests --only WhereUITests/RegionSummaryCardTests --only WhereUITests/TiltObservationModifierTests --only WhereUITests/WhereStylesheetTests --skip-rule-tests` — 43 tests passed on iPhone 17 with iOS 27.2.
+- `./test --snapshots --only WhereUISnapshotTests/RegionCustomizeViewSnapshotTests --only WhereUISnapshotTests/OnboardingViewSnapshotTests --record failed --no-build --no-generate --skip-architecture --skip-host-tests` — Updated the ten reviewed editor and onboarding references for the new seal headings.
+- `./test --snapshots --only WhereUISnapshotTests/RegionCustomizeViewSnapshotTests --only WhereUISnapshotTests/OnboardingViewSnapshotTests --only WhereUISnapshotTests/RegionSummaryCardSnapshotTests --only WhereUISnapshotTests/RegionWelcomeCardSnapshotTests --only WhereUISnapshotTests/PlannedStayEditorSnapshotTests --review --timings --record never --skip-architecture --skip-host-tests --no-generate` — All 151 images passed in the combined editor, card, arrival and linked-stay run.
+- `./test --snapshots --only WhereUISnapshotTests/RegionCustomizeViewSnapshotTests --only WhereUISnapshotTests/OnboardingViewSnapshotTests --review --timings --record never --skip-architecture --skip-host-tests --no-generate` — 51 images passed after the missing-artwork guard and sample view extraction.
+- `./test --only WhereUITests/PrimaryRegionSelectionModelTests --only WhereUITests/RegionSummaryCardTests --only WhereUITests/TiltObservationModifierTests --only WhereUITests/WhereStylesheetTests --skip-architecture --skip-host-tests --no-generate` — All 43 passed again, including the Broadway Reduce Motion override and rapid draft selections.
+- `./swiftformat --lint (changed Swift files) and ./sf-symbols --lint` — Passed on the phase 01 changes.
+
+The editor reuses the arrival seal and draws the two inks with complementary masks. Review found that missing artwork can produce non-nil but empty paths. The spread now requires both paths and respects Reduce Motion from SwiftUI and Broadway. The arrival card keeps its existing press.
+
+Still to check by hand in Settings and onboarding are rapid glyph changes across regions, save and cancel, matched regular and reduced-motion recordings, and VoiceOver focus.
+
+Reviewed the changes against `codex/where-motion-plan` and published [`7afcb3766`](https://github.com/kyleve/Stuff/commit/7afcb376616dfc9fb7cde13b7e7aca673d0eed5f) in [PR #746](https://github.com/kyleve/Stuff/pull/746). The linked issue remains in review.
 
 ## Resume point
 
-When requested, trace the draft binding and card preview in both hosts before adding the ink effect.
+Use [PR #746](https://github.com/kyleve/Stuff/pull/746) for the remaining hands-on checks above. Record the result here before marking the phase complete.
 
 ## Outcome
 
-Pending implementation.
+Choosing a color changes the region card immediately. A short ink spread starts at the stamp and reveals the new print while the count stays still. Small arrival seals beside the emoji and symbol grids show how those choices will look even after the card scrolls away.

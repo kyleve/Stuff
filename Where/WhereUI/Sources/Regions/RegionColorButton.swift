@@ -6,14 +6,15 @@ import WhereCore
 import WherePresentation
 
 struct RegionColorButton: View {
-    @Binding var appearance: RegionAppearance
+    let selected: RegionColorToken
+    let select: (RegionColorToken) -> Void
     let token: RegionColorToken
     let style: WhereStylesheet.RegionPickerStyle
 
     var body: some View {
-        let isSelected = appearance.color == token
+        let isSelected = selected == token
         Button {
-            appearance.color = token
+            select(token)
         } label: {
             Circle()
                 .fill(token.color)

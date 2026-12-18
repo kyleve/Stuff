@@ -1,12 +1,44 @@
+import AccessibilitySnapshotParser
 import RegionKit
 import SwiftUI
 import TestHostSupport
 import Testing
+import WhereCore
 import WherePresentation
 @testable import WhereUI
 
 @MainActor
 struct RegionSummaryCardTests {
+    @Test func colorSpreadReachesTheOppositeCornerAndSkipsReselecting() {
+        #expect(RegionInkChange(from: .orange, to: .orange) == nil)
+        let size = CGSize(width: 350, height: 240)
+        for center in [CGPoint(x: 300, y: 40), CGPoint(x: 50, y: 200)] {
+            let radius = RegionInkChange.radius(from: center, in: size)
+            #expect(abs(radius - hypot(CGFloat(300), CGFloat(200))) < 0.001)
+        }
+    }
+
+    @Test func rapidSwatchesReplaceOnlyTheCurrentDraftColor() async throws {
+        @Bindable var draft = PreviewSupport.primaryRegionDraft()
+        let original = draft[appearanceFor: .california]
+        let other = draft[appearanceFor: .newYork]
+        let root = RegionAppearanceEditor(
+            region: .california,
+            appearance: $draft[appearanceFor: .california],
+        ).whereBroadwayRoot()
+        try await show(UIHostingController(rootView: root)) { host in
+            let colors: [RegionColorToken] = [.indigo, .blue, .blue]
+            for token in colors {
+                let label = WhereFormat.regionColorAccessibility(token)
+                try await activateHostedButton(label, in: host.view) { $0 == label }
+                var expected = original
+                expected.color = token
+                #expect(draft[appearanceFor: .california] == expected)
+            }
+            #expect(draft[appearanceFor: .newYork] == other)
+        }
+    }
+
     @Test func artworkLoadIDSeparatesStaticArtworkFromPointRefreshes() throws {
         let recordedPointsID = try #require(
             PreviewSupport.loadedYearReportModel().primaryRegionLocations?.id,
