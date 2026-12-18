@@ -6,7 +6,7 @@ For a compatible installation with permission to use its local history, the trip
 
 ## Review focus
 
-- [Where the local save can lose a newer edit](02-protocol-evidence.md#automated-findings) Can any proposed storage mechanism close the interval between checking for a conflict and committing the delete? The existing guard leaves that interval open.
+- [Which edits can overwrite each other?](#which-edits-can-overwrite-each-other) Which risks already exist on `main`, and which might increase with offline access? That distinction determines what should block release.
 - [What must be known locally](#what-must-be-known-locally) Can the phone keep offline edits out of the wrong account if it missed a switch while closed? This affects whose history it shows and where edits can go.
 - [Who raised the requirement](#who-raised-the-requirement) Can a new installation learn the right minimum after the publishing device is gone? A fresh installation still needs trustworthy evidence after the hard cutover.
 - [A save can delete an unseen row](01-record-access.md#a-save-can-delete-an-unseen-row) Does an older app preserve another device's edit when someone only changes a color?
@@ -16,8 +16,34 @@ For a compatible installation with permission to use its local history, the trip
 - December 18, 2026 · initial proposal against [d74ee65e4](https://github.com/kyleve/Stuff/tree/d74ee65e4f401c895c6b675833c8292546738ef1) · [STU-379](https://linear.app/kve/issue/STU-379).
 - The owner requested a plan in chat after the December 17–18 discussion. They asked us to explore replacing the control zone and naming the device responsible for an upgrade. The initial request covered planning only.
 - December 18 · after the [Q-07](#q-07) revision, the owner approved execution of 01 and 02 in chat. [PR #738](https://github.com/kyleve/Stuff/pull/738) at `aff98d4b1` had no feedback at 20:49 UTC. No deployment or changes to launch policy.
-- December 18 · [01 implemented](01-record-access.md#progress-and-resume-point) and [02 stage 1 checked](02-protocol-evidence.md#automated-findings) on `codex/where-offline-compatibility-plan`. The primary agent integrated the publication, handoff and Swift experiment agents' evidence. Independent review covered the store, probes and all 122 compatibility model results. A competing writer erased a newer edit during save. This blocks rollout even with the new guard.
+- December 18 · [01 implemented](01-record-access.md#progress-and-resume-point) and [02 stage 1 checked](02-protocol-evidence.md#automated-findings) on `codex/where-offline-compatibility-plan`. The primary agent integrated the publication, handoff and Swift experiment agents' evidence. Independent review covered the store, probes and all 122 compatibility model results. A competing deletion erased an incompatible edit during save. That failure still blocks rollout under R-03.
 - [02 stage 2 paused by the owner](02-protocol-evidence.md#simulator-preparation) pending a dedicated iCloud test account. Two unused Simulators have the signed Development validation build installed and shut down. On a new request rebuild at the delivery revision before sign-in and first recorder enrollment. No live CloudKit or phone evidence yet. Leave the separate zone and startup protection in place. No authorization for 03, 04, deployment or merging.
+- December 18 · The owner asked to record [the conflict discussion](#which-edits-can-overwrite-each-other) and return to it later. [Q-08](#q-08) records the deferred decision. This update changes no launch or sync behavior.
+
+## Which edits can overwrite each other?
+
+**An edit can already be overwritten on `main` while both devices are online.** Suppose a phone and an iPad have synced the same manual day for New York. The phone changes it to California. Before that edit reaches the iPad, the iPad changes it to France. Both can save successfully. One correction can disappear when the copies converge. This example is illustrative.
+
+On [`main` at ed870e06b](https://github.com/kyleve/Stuff/blob/ed870e06bc5077e0dc301b52918dc8d4c05f8bf2/Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L1858-L1899), Where updates an existing manual day in place. [SwiftData uses Core Data for CloudKit sync](https://developer.apple.com/documentation/swiftdata/syncing-model-data-across-a-persons-devices). [Saves are local and transfers happen later](https://developer.apple.com/documentation/technotes/tn3163-understanding-the-synchronization-of-nspersistentcloudkitcontainer). Apple describes [last writer wins for competing values](https://developer.apple.com/videos/play/wwdc2019/202/?time=912). We haven't verified which edit wins in Where, how separate fields merge, or what happens when an edit races a deletion. Reconnection order alone cannot tell us.
+
+**What offline launch changes.** Checking the account's required version at startup cannot certify that every edit has arrived. In the same example, suppose the iPad still has the New York copy when the user tries to change it to France.
+
+| Illustrative timing | Today on `main` | Proposed offline launch |
+| --- | --- | --- |
+| Both apps are open and the phone's correction is still in transit | The iPad can save France | The same conflict is possible |
+| The previously verified iPad cold starts with no account ID available and no sign of a switch | The [identity check](02-protocol-evidence.md#automated-findings) blocks the edit | The iPad can save France locally. Sync waits for a matching ID. |
+
+The second case can extend the time someone works from an older copy. The size of that increase is unknown. If the account ID matches and only the version fetch fails temporarily, [today's coordinator already allows access with a matching verified receipt and version floor](https://github.com/kyleve/Stuff/blob/ed870e06bc5077e0dc301b52918dc8d4c05f8bf2/Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift#L286-L301).
+
+A **data version** answers “Can this build understand this record?” A **revision** answers “Is this still the copy I edited?” Two different revisions can both require v6.
+
+| Situation | Decision for this plan |
+| --- | --- |
+| Both devices understand both edits | Keep today's conflict behavior. Preserving both ordinary edits is outside this launch change. |
+| The stored row already requires a newer reader | Reject the whole operation. For example, [saving a stale region list](01-record-access.md#a-save-can-delete-an-unseen-row) could delete a newer France entry just because it was missing from the list. |
+| Another writer saved a newer format the phone has yet to see | Protect the incompatible edit under [R-03](#requirements). [How to do that and how much risk offline use adds](#q-08) remain open. |
+
+**What we reproduced.** In [the on-disk test](../../Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L72-L109), a second container saved a simulated v7 New York row after the v6 writer's final history check. The v6 delete then erased that row. This local race involved two writers on one Simulator. The separate [two-device experiments](02-protocol-evidence.md#automated-findings) simulated delivery orders. Whether live CloudKit sync loses a newer-format edit remains unverified.
 
 ## What must be known locally
 
@@ -81,7 +107,7 @@ The next step in [02](02-protocol-evidence.md#experiment-design) is testing the 
 | ID | Need |
 | --- | --- |
 | US-01 | A traveler can view and change known history underground and trust an enabled phone to keep recording. |
-| US-02 | Someone using different builds never loses a visit through a stale edit, backup or misleading total. |
+| US-02 | Someone using an older build can trust it to stop an edit, backup or report that would discard or misrepresent a visit saved in a newer format. |
 | US-03 | Someone asked to update understands why and, where known, which device published the change. |
 | US-04 | A maintainer can introduce a future data format without depending on every feature author to remember compatibility checks. |
 
@@ -132,7 +158,7 @@ The owner chose full local use on a previously verified installation when the ID
 
 ### Q-04
 
-**Open · R-03, R-04, R-06 · blocks selecting protocols in 03–04.** December 18, [02's automated checks](02-protocol-evidence.md#automated-findings) reproduced stale grants after a failed receipt write, a lost v7 edit after the last history check, and unsafe admission from partial publications. Reject a live mirror based on cached identity and mutable check-ins as an authority. Before choosing a successor, demonstrate atomic account binding, durable withdrawal, protection for concurrent writes and a complete first read. Keep launch and the separate zone unchanged.
+**Open · R-03, R-04, R-06 · blocks selecting protocols in 03–04.** December 18, [02's automated checks](02-protocol-evidence.md#automated-findings) reproduced stale grants after a failed receipt write, a lost v7 edit after the last history check, and unsafe admission from partial publications. Reject a live mirror based on cached identity and mutable check-ins as an authority. Before choosing a successor, demonstrate atomic account binding, durable withdrawal, protection for incompatible concurrent writes under [Q-08](#q-08) and a complete first read. Keep launch and the separate zone unchanged.
 
 ### Q-05
 
@@ -146,6 +172,14 @@ The owner chose full local use on a previously verified installation when the ID
 
 **Closed · R-01, R-03, R-04, R-06 · experiment order in 02.** On December 18 the owner agreed in chat to [run automation and then Simulator before physical testing](02-protocol-evidence.md#experiment-design). This replaces the combined device pass. No account is needed to start. [Apple supports iCloud sign-in in Simulator](https://developer.apple.com/documentation/cloudkit/enabling-cloudkit-in-your-app). Where's [standard test host and local builds](../../Where/Where/Sources/WhereBuildEnvironment.swift#L22-L41) do not exercise CloudKit. Establish a working Development sync path before counting Simulator evidence. Keep [Q-04](#q-04) and [Q-06](#q-06) open where physical behavior remains unverified. [Reviewed on December 18](#plan-review).
 
+### Q-08
+
+**Deferred · R-02, R-03, R-05 · blocks rollout, can be investigated in 02.** How should we protect an incompatible edit that was invisible when the older client wrote? On December 18 the owner agreed to keep existing behavior for ordinary compatible conflicts and revisit the additional exposure later. This clarifies [US-02](#user-stories). The existing protections for newer-format data and account isolation remain requirements.
+
+When [02's live sync checks](02-protocol-evidence.md#stage-2--verify-real-sync-in-simulator) resume, ask which stale edits today's launch check would actually prevent. Compare [the same day in an open session and a cold launch](#which-edits-can-overwrite-each-other). Separately, test two compatible edits, then a v7-only edit against a v6 edit or delete. Both prepared Simulator builds support only up to v6, so the latter case needs a synthetic v7 writer. Try both reconnection orders and record actual delivery order. Inspect the payload and minimum together on both peers and a fresh reader.
+
+Before refining [03](03-offline-launch.md) or [04](04-device-publication.md), revisit the risk with the owner. Compare rejecting stale writes at commit with keeping immutable revisions and recording a deletion as its own revision. No replacement protocol has been selected.
+
 ## Plan review
 
 December 18, 2026 · source [d74ee65e4](https://github.com/kyleve/Stuff/commit/d74ee65e4f401c895c6b675833c8292546738ef1). Reviewed all five pages for scope and dependencies, with executable detail in 01 and 02.
@@ -155,6 +189,8 @@ December 18, 2026 · source [d74ee65e4](https://github.com/kyleve/Stuff/commit/d
 - Cross-checked the owner's choices in Q-01, Q-02 and Q-05 against requirements, exclusions and acceptance. Verified local references, dependencies and suite names. That review marked 01 and 02 ready and left 03 and 04 as outlines. No app tests, model checks or device experiments ran during planning.
 
 **December 18 revision** · [267e3dcc9](https://github.com/kyleve/Stuff/commit/267e3dcc9584f2603847077a8ebdc0abda2b7578) · overview and 02, with the rest of the series checked for consistency. An independent reader flagged ambiguity between the two experiments, two accounts and three stages. Separated the setup sequence from the scenarios and clarified the two ways to protect an offline edit. An independent technical reviewer identified the fresh account's enrollment prerequisite. Added it before the two-way sync check and distinguished a fresh installation from an empty account. Both reviewers rechecked the changes. 02 returns to ready. Simulator setup and actual transfers remain untested.
+
+**December 18 conflict recap** · [29ceb33c1](https://github.com/kyleve/Stuff/commit/29ceb33c1e113eda10d8732b678a70d886de2b29) and [main at ed870e06b](https://github.com/kyleve/Stuff/commit/ed870e06bc5077e0dc301b52918dc8d4c05f8bf2). An independent reader flagged unclear deletion behavior. The recap now gives a stale region list example. Independent technical review separated the exposure added by a cold launch from the effect of a conflict. Rechecked the comparison against the existing receipt fallback and the 02 evidence. No new experiment or release decision.
 
 ## Review and delivery
 
