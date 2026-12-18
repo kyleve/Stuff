@@ -1,6 +1,6 @@
 # 03 — Let the inspected date settle on release
 
-- Status: ready
+- Status: executing
 - Depends on: None
 - Shared context: [Overview](README.md) · [STU-386](https://linear.app/kve/issue/STU-386/mark-the-date-pinned-when-a-calendar-scrub-ends) · Audit idea 8
 
@@ -42,18 +42,31 @@ The owner selected idea 8 on December 18, 2026. [Q-01](README.md#questions-and-r
 
 ## Progress
 
-- [ ] Expose a successful lift on the live inspection.
-- [ ] Settle the highlight and fire one tick.
-- [ ] Verify acceptance, record evidence, review and publish.
+- [x] Expose a successful lift on the live inspection.
+- [x] Settle the highlight and fire one tick.
+- [x] Record simulator evidence, review and publish.
+- [ ] Finish the hands-on acceptance checks below.
 
 ## Execution record
 
-No implementation or runtime checks yet.
+December 18, 2026 · implementing on `codex/motion-03-day-inspection` from [the reviewed plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63).
+
+- `./test --only WhereUITests/CalendarInspectionTests --only WhereUITests/CalendarContentViewTests --only WhereUITests/CalendarDayInspectionTests --only WhereUITests/WhereStylesheetTests --skip-architecture --skip-host-tests --no-generate` — 47 of 48 passed on iPhone 17 with iOS 27.2. The new month-boundary test held on to coordinates from before initial scrolling settled.
+- `./test --only 'WhereUITests/CalendarContentViewTests/liftInAMonthGapPinsTheLastDayUntilDeactivation(reduceMotion:)' --skip-architecture --skip-host-tests --no-generate` — After measuring again for the second gesture, both motion settings passed. Reviewed the simulator recording of the two runs.
+- `./test --snapshots --only WhereUISnapshotTests/CalendarInspectionSnapshotTests --only WhereUISnapshotTests/CalendarContentViewSnapshotTests --review --timings --record never --skip-architecture --skip-host-tests --no-generate` — All 67 images passed. Overview differences remained within comparison tolerances. No references changed.
+- `./test --architecture-only` — Architecture checks passed.
+- `./swiftformat --lint (changed Swift files) and ./sf-symbols --lint` — Passed on the phase 03 changes.
+
+Only the change from a tracked finger to a pinned date fires the release event. A repeat lift, cancellation, tap or accessibility action cannot replay it. The mounted test remeasures after the initial scroll and exercises a drag through the June–July gap in both motion settings.
+
+The mounted test drives inspection state directly. Confirm recognizer delivery, one light impact per release and VoiceOver focus on a phone.
+
+Reviewed the changes against `codex/motion-02-linked-stays` and published [`7e5f24a9f`](https://github.com/kyleve/Stuff/commit/7e5f24a9f8507e4c74479b8d6174451f1b3a4e21) in [PR #749](https://github.com/kyleve/Stuff/pull/749). The linked issue remains in review.
 
 ## Resume point
 
-After authorization, start with the active, pinned and cancelled lift cases in CalendarInspectionTests.
+Use [PR #749](https://github.com/kyleve/Stuff/pull/749) for the remaining hands-on checks above. Record the result here before marking the phase complete.
 
 ## Outcome
 
-Pending implementation.
+After a hold and drag, the tooltip stays pinned to the last valid date. Let the day outline settle once and mark the successful release with a single light impact. Taps, VoiceOver navigation, cancelled presses and crossing cells during a drag stay quiet.

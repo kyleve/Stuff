@@ -43,7 +43,7 @@ offline. Failed refreshes retain successful same-year content and offer retry.
 
 Completed flights appear in both history views. The calendar shows an airplane on each local flight day. Attachments and flights share one badge at the top-right of the day. The badge widens when both icons are present.
 Each calendar month is one accessibility element. Its label gives regional totals; its value reads chronological stay spans with dated attachment and flight cues.
-Tap any detailed date to inspect it, or hold briefly and slide across visible dates. Lifting keeps the last card open. Ordinary swipes scroll. VoiceOver's **Inspect days** action starts on a visible day. Previous and next actions reveal rows in adjacent months using the existing month scroll targets.
+Tap any detailed date to inspect it, or hold briefly and slide across visible dates. Lifting keeps the last card open, even between dates. The date outline contracts once on release with a light haptic. Reduce Motion keeps the outline steady and retains the haptic. Ordinary swipes scroll. VoiceOver's **Inspect days** action starts on a visible day. Previous and next actions reveal rows in adjacent months using the existing month scroll targets.
 
 `MainTabs` places the BroadwayUI tooltip container above the tab content and below the welcome overlay. The calendar and any visible Locations cards keep updating underneath. The Standard theme uses a short blur to let calendar colors show through. The blur increases at accessibility text sizes to keep larger month headings from competing with the controls. The system background tint stays at 10%, or 80% with Reduce Transparency. Flat uses opaque paper. Reduce Motion switches to a fade and immediate repositioning.
 

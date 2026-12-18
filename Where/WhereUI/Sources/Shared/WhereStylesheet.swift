@@ -176,6 +176,7 @@ struct WhereStylesheet: BStylesheet {
             regionPicker.selectionAnimation = nil
             regionPicker.preview.usesSpatialMotion = false
             calendar.overview.usesSpatialMotion = false
+            calendar.inspection.lift = nil
             launch.reveal = .crossfade
             launch.revealAnimation = motion.reducedReveal
             onboarding.welcome.reveal = .crossfade
@@ -1622,6 +1623,13 @@ extension WhereStylesheet {
         var inspection = Inspection()
 
         struct Inspection: Equatable {
+            struct Lift: Equatable {
+                var inset: CGFloat = 1.5
+                var press: TimeInterval = 0.07
+                var settle: TimeInterval = 0.15
+            }
+
+            var lift: Lift? = Lift()
             var abbreviatesDate = false
             var minimumDetailsHeight: CGFloat = 44
             var closeTargetSize: CGFloat = 44
