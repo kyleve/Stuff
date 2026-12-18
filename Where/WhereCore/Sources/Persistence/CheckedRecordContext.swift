@@ -17,6 +17,9 @@ final class CheckedRecordContext {
     private var checkedFamilies: Set<ObjectIdentifier> = []
     private var originals: [PersistentIdentifier: DataModelVersion] = [:]
     private var rejection: (any Error)?
+    #if DEBUG
+        var access: LocalStoreAccess.Operation?
+    #endif
 
     init(_ container: ModelContainer, purpose: Purpose) throws {
         let context = ModelContext(container)
@@ -42,6 +45,9 @@ final class CheckedRecordContext {
         if let rejection {
             throw rejection
         }
+        #if DEBUG
+            try access?.check()
+        #endif
         return try historyAdvanced()
     }
 
@@ -51,7 +57,16 @@ final class CheckedRecordContext {
         try Self.historyHead(in: context) != startingHistory
     }
 
-    func selectGeneration(_ id: WhereDataGenerationID) {
+    func selectGeneration(_ id: WhereDataGenerationID) throws {
+        #if DEBUG
+            do {
+                try access?.checkGeneration(id)
+            } catch {
+                // A caller can catch a rejected rotation after it has staged deletes.
+                reject(error)
+                throw error
+            }
+        #endif
         guard id != generation else { return }
         generation = id
         checkedFamilies.removeAll()
@@ -77,6 +92,9 @@ final class CheckedRecordContext {
             throw rejection
         }
         do {
+            #if DEBUG
+                try access?.check()
+            #endif
             // A future shape can put the date, id or other filter key somewhere this build
             // cannot see. Check the family before applying those predicates. Only reuse that
             // check within a single operation bracketed by the same durable history head.
@@ -108,6 +126,9 @@ final class CheckedRecordContext {
 
     func reject(_ error: any Error) {
         if rejection == nil {
+            #if DEBUG
+                access?.reject(error)
+            #endif
             rejection = error
         }
     }
@@ -155,7 +176,12 @@ final class CheckedRecordContext {
     }
 
     func save() throws {
-        try prepareSave()
+        do {
+            try prepareSave()
+        } catch {
+            reject(error)
+            throw error
+        }
         guard try !historyChanged() else {
             throw WhereStoreReadConflictError.changedDuringTransaction
         }

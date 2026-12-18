@@ -100,6 +100,12 @@ one it belongs to rather than to a god-object:
   global records in one serialized inspection. It discards even an update verdict
   if another commit crossed the scan. The returned opening, generation and history
   head describe that observation only. They grant no access to an account.
+
+  In DEBUG, [the isolated launch tests](Tests/OfflineHandoffTests.swift) supply
+  explicit evidence of account and store ownership. A suspended inspection
+  denies retained service calls. A checked record failure revokes access even
+  if GPS replay queues the failed write for retry. Only a fresh decision can
+  recover. The test path cannot turn a local result into a shared receipt.
 - **`CloudKitImportReadiness`** starts before a mirrored store opens and
   matches imports and exports to SwiftData’s store identifier. Setup and
   recording discovery share the first successful import. A timeout or a

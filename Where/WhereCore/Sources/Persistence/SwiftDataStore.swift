@@ -783,6 +783,24 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
         )
     }
 
+    #if DEBUG
+        private var localAccess: LocalStoreAccess?
+
+        func attachLocalAccess(_ access: LocalStoreAccess, allowTemporaryFile: Bool) throws {
+            // Only Core's file-reopen fixture gets a disk store. The launch SPI
+            // accepts in-memory stores exclusively, never an App Group opening.
+            guard localAccess == nil || localAccess === access,
+                  modelContainer.configurations.allSatisfy({ configuration in
+                      configuration.isStoredInMemoryOnly || (allowTemporaryFile
+                          && configuration.url.standardizedFileURL.resolvingSymlinksInPath().path
+                          .hasPrefix(FileManager.default.temporaryDirectory
+                              .resolvingSymlinksInPath().path + "/"))
+                  })
+            else { throw StoreRecordCompatibilityError.uncheckedRecord }
+            localAccess = access
+        }
+    #endif
+
     /// Inspect a complete committed generation. A nested readSnapshot would reuse the
     /// caller's staged view and could bless work that never reaches disk.
     func inspectCompatibility() async throws -> StoreCompatibilitySnapshot {
@@ -836,14 +854,24 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
         }
     }
 
+    /// Re-resolve the graph with a fresh context under the same access decision
+    /// as the original read or write, including failures in the closing fetch.
+    private func closingGeneration(
+        for peer: CheckedRecordContext,
+        purpose: CheckedRecordContext.Purpose,
+    ) throws -> WhereDataGeneration {
+        let context = try CheckedRecordContext(modelContainer, purpose: purpose)
+        #if DEBUG
+            context.access = peer.access
+        #endif
+        return try Self.resolvedDataGeneration(in: context)
+    }
+
     private func validateSnapshot(
         _ peer: CheckedRecordContext,
         generationID: WhereDataGenerationID,
     ) throws {
-        let current = try Self.resolvedDataGeneration(in: CheckedRecordContext(
-            modelContainer,
-            purpose: .read,
-        ))
+        let current = try closingGeneration(for: peer, purpose: .read)
         guard current.id == generationID, try !peer.historyChanged() else {
             throw RecordingPersistenceError.dataGenerationChanged
         }
@@ -852,6 +880,9 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
     public func readSnapshot<T: Sendable>(
         _ block: @Sendable () async throws -> T,
     ) async throws -> T {
+        #if DEBUG
+            let access = try localAccess?.capture(for: openingID)
+        #endif
         let storeID = ObjectIdentifier(self)
         if Self.activeTransactionStores.contains(storeID) {
             return try await block()
@@ -862,6 +893,10 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
 
         return try await withExclusiveStoreOperation {
             let peer = try CheckedRecordContext(modelContainer, purpose: .snapshot)
+            #if DEBUG
+                try access?.check()
+                peer.access = access
+            #endif
             // A persistent-store transaction becomes fetch-visible atomically with
             // its history row, but SwiftData may signal the observer later.
             // Bracket every table fetch with the
@@ -934,6 +969,10 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
             !Self.activeSnapshotStores.contains(ObjectIdentifier(self)),
             "A read snapshot cannot start a store mutation.",
         )
+        #if DEBUG
+            // Only the scripted import seam can commit while readers are suspended.
+            let access = try sendsChange ? localAccess?.capture(for: openingID) : nil
+        #endif
         // Genuine nested call on this task: a write transaction is already in
         // flight for this store. Reuse its peer so nested writes coalesce into
         // the same save / discard decision; only the outermost perform decides
@@ -962,6 +1001,15 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
                 modelContainer,
                 purpose: .transaction(author: localTransactionAuthor),
             )
+            #if DEBUG
+                try access?.check()
+                // A scripted import can reach the writer after a new inspection
+                // started. Retire that inspection before touching the rows.
+                if !sendsChange {
+                    localAccess?.suspend()
+                }
+                peer.access = access
+            #endif
             let generation = try Self.resolvedDataGenerationResolution(in: peer)
             activeTransaction = ActiveTransaction(
                 context: peer,
@@ -992,9 +1040,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
                     try peer.save()
                 } catch WhereStoreReadConflictError.changedDuringTransaction {
                     // Preserve the reset-specific recovery path for a losing generation.
-                    let current = try Self.resolvedDataGeneration(
-                        in: CheckedRecordContext(modelContainer, purpose: .read),
-                    )
+                    let current = try closingGeneration(for: peer, purpose: .read)
                     guard current.id == generation.current.id else {
                         throw RecordingPersistenceError.dataGenerationChanged
                     }
@@ -1014,9 +1060,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
                 // Only the generation from this single fetch matters now. An unrelated
                 // writer crossing the fetch must not turn a committed save into a
                 // changedDuringTransaction error, which tells callers we rolled back.
-                let currentGeneration = try Self.resolvedDataGeneration(
-                    in: CheckedRecordContext(modelContainer, purpose: .snapshot),
-                )
+                let currentGeneration = try closingGeneration(for: peer, purpose: .snapshot)
                 guard currentGeneration.id == committedGenerationID else {
                     throw RecordingPersistenceError.dataGenerationChanged
                 }
@@ -1072,7 +1116,11 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
             }
             return context
         }
-        return try CheckedRecordContext(modelContainer, purpose: .read)
+        let peer = try CheckedRecordContext(modelContainer, purpose: .read)
+        #if DEBUG
+            peer.access = try localAccess?.capture(for: openingID)
+        #endif
+        return peer
     }
 
     public func dataGeneration() async throws -> WhereDataGeneration {
@@ -1159,7 +1207,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
                 "A complete generation join must resolve to its new persisted node.",
             )
         }
-        context.selectGeneration(next.id)
+        try context.selectGeneration(next.id)
         activeTransaction?.generation = nextResolution
         return next
     }
@@ -1269,7 +1317,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
         in context: CheckedRecordContext,
     ) throws -> WhereDataGeneration.Resolution {
         let resolution = try WhereDataGeneration.resolve(in: dataGenerationHistory(in: context))
-        context.selectGeneration(resolution.current.id)
+        try context.selectGeneration(resolution.current.id)
         return resolution
     }
 

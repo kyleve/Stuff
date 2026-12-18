@@ -405,3 +405,141 @@ private func firstPing(_ stream: AsyncStream<Void>, within budget: Duration) asy
         return result
     }
 }
+
+@MainActor
+extension StoreRemoteChangeSourceTests {
+    /// Recreate every owner. Only the temporary file and the fixture's verified origin survive.
+    @Test func offlineCorrectionAndMissedImportAcrossRestarts() async throws {
+        let fixture = try TemporaryHistoryStore()
+        defer { fixture.remove() }
+        let installation = InstallationRecordingContext.testing
+        let binding = LocalStoreBinding(
+            domain: .cloud(.init(containerIdentifier: "iCloud.test", userRecordName: "account-a")),
+            installation: installation.currentDevice.id,
+            store: .init(),
+            environment: .development,
+        )
+        let day = CalendarDay(year: 2025, month: 1, day: 2)
+        let date = WhereCoreTestSupport.iso("2025-01-02T12:00:00-08:00")
+        weak var previous: SwiftDataStore?
+
+        enum Visit {
+            case correct
+            case verify
+            case blocked
+        }
+        @MainActor func visit(_ step: Visit) async throws {
+            let transport = ScriptedDataCompatibilityTransport(version: 6)
+            let receipts = InMemoryDataCompatibilityReceipt()
+            let coordinator = DataCompatibilityCoordinator(
+                transport: transport,
+                receipts: receipts,
+                version: .current,
+            )
+            var opened: SwiftDataStore?
+            var scans = 0
+            coordinator.enableLocalInspection(
+                evidence: .verified(binding, .init(rawValue: 6)),
+                expected: binding,
+                open: {
+                    let store = try SwiftDataStore(modelContainer: fixture.makeContainer())
+                    opened = store
+                    previous = store
+                    return store
+                },
+                afterScan: { scans += 1 },
+                allowTemporaryFile: true,
+            )
+            let hold = RecordingRetirementSuspension()
+            await transport.holdNextLookup(hold)
+            let identity = Task { try await transport.domain() }
+            var services: WhereServices?
+            do {
+                try await waitForCompatibility { await hold.isHeld }
+                await coordinator.refresh { .disabled }
+                switch step {
+                    case .correct, .verify:
+                        let admission = try coordinator.requireAccess()
+                        #expect(admission.domain == binding.domain)
+                        #expect(scans == 1)
+                        let store = try #require(opened)
+                        let session = WhereServices.forTesting(
+                            store: store,
+                            locationSource: ScriptedLocationSource(authorizationStatus: .denied),
+                            installationContext: installation,
+                            aggregator: DayAggregator(timeZone: WhereCoreTestSupport.pacific),
+                            now: { date },
+                        )
+                        services = session
+                        let report = try await session.reports.yearReport(for: day.year)
+                        #expect(report.days.map(\.day) == [day])
+                        if step == .correct {
+                            #expect(report.totals == [.newYork: 1])
+                            try await session.journal.overrideDay(
+                                date: date,
+                                regions: [.france],
+                                audit: nil,
+                            )
+                        } else {
+                            #expect(report.totals == [.france: 1])
+                        }
+                    case .blocked:
+                        #expect(throws: DataCompatibilityFailure.self) {
+                            try coordinator.requireAccess()
+                        }
+                        let reader = try ReportReader(
+                            store: #require(opened),
+                            aggregator: DayAggregator(timeZone: WhereCoreTestSupport.pacific),
+                            attributor: RegionAttributor.shared,
+                        )
+                        await #expect(throws: DataCompatibilityFailure.self) {
+                            try await reader.yearReport(for: day.year)
+                        }
+                        if case let .blocked(.updateRequired(version, _)) = coordinator.state {
+                            #expect(version.rawValue == 7)
+                        } else {
+                            Issue
+                                .record("A missed import outside the report year must block access")
+                        }
+                }
+                #expect(await hold.isHeld)
+                #expect(await transport.lookupCount == 1)
+                #expect(await transport.readCount == 0)
+                #expect(await transport.saveCount == 0)
+                #expect(receipts.receipt == nil)
+            } catch {
+                await hold.release()
+                await services?.shutdown()
+                throw error
+            }
+            await hold.release()
+            await services?.shutdown()
+            let resolved = try await identity.value
+            #expect(resolved == binding.domain)
+        }
+
+        do {
+            let seed = try ModelContext(fixture.makeContainer())
+            seed.insert(SDManualDay(value: DayPresence(
+                day: day,
+                regions: [.newYork],
+                changedByDeviceID: installation.currentDevice.id,
+            ), generationID: .initial))
+            try seed.save()
+        }
+        try await visit(.correct)
+        try await waitForCompatibility { previous == nil }
+        try await visit(.verify)
+        try await waitForCompatibility { previous == nil }
+        do {
+            let importer = try ModelContext(fixture.makeContainer())
+            let future = SDManualDay()
+            future.dayKey = CalendarDay(year: 2024, month: 12, day: 31).iso8601
+            future.minimumDataVersion = 7
+            importer.insert(future)
+            try importer.save()
+        }
+        try await visit(.blocked)
+        try await waitForCompatibility { previous == nil }
+    }
+}

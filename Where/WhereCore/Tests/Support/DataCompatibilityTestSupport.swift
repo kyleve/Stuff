@@ -13,6 +13,7 @@ actor ScriptedDataCompatibilityTransport: DataCompatibilityTransport {
     var readError: (any Error)?
     var saveError: (any Error)?
     var saveCount = 0
+    private(set) var lookupCount = 0
     var readCount = 0
     var conflictVersion: DataModelVersion?
     private var heldRead: CheckedContinuation<Void, Never>?
@@ -26,6 +27,7 @@ actor ScriptedDataCompatibilityTransport: DataCompatibilityTransport {
     }
 
     func domain() async throws -> DataCompatibilityDomain {
+        lookupCount += 1
         let lookup = nextLookup
         nextLookup = nil
         let captured = currentDomain

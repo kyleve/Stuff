@@ -127,11 +127,15 @@ Release held tasks and join observers before deleting only the fixture directory
 December 18 · The owner requested build planning. This split uses the [completed automated evidence](02-protocol-evidence.md#automated-findings) while live checks remain paused. [Q-04](README.md#q-04), [Q-06](README.md#q-06) and [Q-08](README.md#q-08) still govern [03a](03a-production-handoff.md). Execution requested against revision `7b914bef-66f8-4128-b9bf-7e68d5a2baeb` on PR #738.
 
 - [x] Build the full local inspection and verify family coverage.
-- [ ] Exercise the local decision, invalidation and recovery.
+- [x] Exercise the local decision, invalidation and recovery.
 - [ ] Demonstrate the foreground and headless journeys, record checks and costs, review and publish.
 
 **Step 1 · December 18.** The store resolves the generation graph and checks each family in the schema. A crossing commit discards a success or a rejection, including an unsupported graph record. `./test --no-generate --only WhereCoreTests/SwiftDataStoreTests --only WhereCoreTests/StoreRemoteChangeSourceTests` ran 85 tests on iPhone 17 / iOS 27.2 Simulator. The only known issue was `commitAfterHistoryCheck`. This count includes a temporary timing test, removed after measurement. The focused rerun passed all 84 remaining tests with the same known issue.
 
 In Debug on Xcode 27.2, the full scan of a temporary file containing 8,760 hourly v6 samples starting January 1, 2025 UTC returned the initial generation four times. The first run took 38.99 ms and repeats took 38.44, 37.42 and 37.16 ms (median across all four 37.93 ms). This measures inspection only. [01's timings](01-record-access.md#progress-and-resume-point) measured a filtered sample query.
 
-Next, implement the local decision in step 2. Completing 03 supplies the local checks for 03a. It leaves release and [04's cutover](04-device-publication.md) pending.
+**Step 2 · December 18.** Built on `52a329d8c`. Recreated the coordinator and reopened a temporary file with identity held. The January 2 correction from New York to France survived. An incompatible import outside the report year denied the next report before feature reads. A held save lost access, a caught GPS failure reached the coordinator and an upgraded viewer preserved v6.
+
+Independent review found a stale minimum could lower a previous account requirement, a cancelled check could report an upgrade, a caught rotation could commit staged deletes and a closing graph failure could escape retirement. All four regressions failed before correction and passed after. Also bound store calls to the inspected opening and kept notification tasks outside the caller's transaction.
+
+After `./ide --no-open`, the step 1 command with `--only WhereCoreTests/OfflineHandoffTests --only WhereCoreTests/DataCompatibilityCoordinatorTests --skip-architecture --skip-host-tests` ran 126 tests in four suites per Swift Testing, including the known failure. Next, exercise launch in step 3 and run the integration checks. Completing 03 supplies the local checks for 03a. It leaves release and [04's cutover](04-device-publication.md) pending.

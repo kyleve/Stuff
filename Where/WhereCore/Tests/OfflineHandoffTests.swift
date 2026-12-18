@@ -404,3 +404,452 @@ private actor ImportSidecar: BackupImportRecoveryPersisting {
         self.completion = completion
     }
 }
+
+extension OfflineHandoffTests {
+    private func makeCoordinator(_ transport: ScriptedDataCompatibilityTransport)
+        -> DataCompatibilityCoordinator
+    {
+        DataCompatibilityCoordinator(
+            transport: transport,
+            receipts: InMemoryDataCompatibilityReceipt(),
+            version: .current,
+        )
+    }
+
+    @Test func bindingAndMinimumPrecedeInspection() async {
+        let expected = LocalStoreBinding(
+            domain: otherAccount,
+            installation: device,
+            store: .init(),
+            environment: .development,
+        )
+        let candidates: [LocalStoreEvidence] = [
+            .unverified,
+            .withdrawn,
+            .verified(.init(
+                domain: .local,
+                installation: device,
+                store: expected.store,
+                environment: .development,
+            ), .current),
+            .verified(.init(
+                domain: otherAccount,
+                installation: device,
+                store: .init(),
+                environment: .development,
+            ), .current),
+            .verified(.init(
+                domain: otherAccount,
+                installation: device,
+                store: expected.store,
+                environment: .production,
+            ), .current),
+            .verified(.init(
+                domain: otherAccount,
+                installation: .init(rawValue: UUID()),
+                store: expected.store,
+                environment: .development,
+            ), .current),
+        ]
+        let transport = ScriptedDataCompatibilityTransport(version: 6)
+        let coordinator = makeCoordinator(transport)
+        var opens = 0
+        let future = DataModelVersion(rawValue: 7)
+        for evidence in candidates + [.verified(expected, future)] {
+            coordinator.enableLocalInspection(
+                evidence: evidence,
+                expected: expected,
+                open: {
+                    opens += 1
+                    return try SwiftDataStore.inMemory()
+                },
+                afterScan: {},
+                allowTemporaryFile: false,
+            )
+            await coordinator.refresh { .disabled }
+            if case let .verified(_, minimum) = evidence, minimum == future {
+                guard case .blocked(.updateRequired(future, _)) = coordinator.state
+                else {
+                    Issue.record("A higher known account minimum must require an update"); return
+                }
+            } else {
+                guard case .blocked(.verificationRequired) = coordinator.state
+                else { Issue.record("Missing authority is not an update requirement"); return }
+            }
+        }
+        #expect(opens == 0)
+        #expect(await transport.lookupCount == 0)
+    }
+
+    @Test func viewerUpgradePreservesOrdinaryWriteMinimum() async throws {
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        let store = SwiftDataStore(modelContainer: container)
+        let transport = ScriptedDataCompatibilityTransport(version: 6)
+        let coordinator = DataCompatibilityCoordinator(
+            transport: transport,
+            receipts: InMemoryDataCompatibilityReceipt(),
+            version: .init(rawValue: 7),
+        )
+        await coordinator.enableLocalInspection(
+            domain: transport.currentDomain,
+            installation: device,
+            minimum: .current,
+            open: { store },
+            afterScan: {},
+        )
+        await coordinator.refresh { .disabled }
+        let day = DayPresence(
+            day: CalendarDay(year: 2025, month: 1, day: 2),
+            regions: [.france],
+            changedByDeviceID: device,
+        )
+        try await store.perform { try await store.setManualDay(day) }
+        let rows = try ModelContext(container).fetch(FetchDescriptor<SDManualDay>())
+        #expect(rows.map(\.minimumDataVersion) == [6])
+        #expect(await transport.saveCount == 0)
+        #expect(await transport.readCount == 0)
+    }
+
+    @Test(arguments: [false, true])
+    func aCrossedScanRetriesOnlyOnce(crossesAgain: Bool) async {
+        let coordinator = makeCoordinator(.init(version: 6))
+        var attempts = 0
+        coordinator.enableLocalInspection(
+            domain: otherAccount,
+            installation: device,
+            minimum: .current,
+            open: { try SwiftDataStore.inMemory() },
+            afterScan: {
+                attempts += 1
+                if attempts == 1 {
+                    throw RecordingPersistenceError.dataGenerationChanged
+                }
+                if crossesAgain {
+                    throw WhereStoreReadConflictError.changedDuringTransaction
+                }
+            },
+        )
+        await coordinator.refresh { .disabled }
+        #expect(attempts == 2)
+        #expect(coordinator.isLocalAccessActive == !crossesAgain)
+        if crossesAgain {
+            guard case .blocked(.verificationRequired) = coordinator.state else {
+                Issue.record("Repeated history changes require a fresh verification")
+                return
+            }
+        }
+    }
+
+    @Test func accountMinimumSurvivesAStaleReverification() async {
+        let coordinator = makeCoordinator(.init(version: 6))
+        for minimum in [7, 6] {
+            coordinator.enableLocalInspection(
+                domain: otherAccount,
+                installation: device,
+                minimum: .init(rawValue: minimum),
+                open: {
+                    Issue.record("Must check the known minimum before opening")
+                    return try SwiftDataStore.inMemory()
+                },
+                afterScan: {},
+            )
+            await coordinator.refresh { .disabled }
+            guard case let .blocked(.updateRequired(version, _)) = coordinator.state else {
+                Issue.record("A stale verification lowered the known account requirement")
+                return
+            }
+            #expect(version.rawValue == 7)
+        }
+        coordinator.enableLocalInspection(
+            domain: .local,
+            installation: device,
+            minimum: .current,
+            open: { try SwiftDataStore.inMemory() },
+            afterScan: {},
+        )
+        await coordinator.refresh { .disabled }
+        #expect(coordinator.isLocalAccessActive)
+    }
+
+    @Test(arguments: [false, true])
+    func replacementWinsOverRetiredScan(oldIsNewer: Bool) async throws {
+        let coordinator = makeCoordinator(.init(version: 6))
+        let suspended = RecordingRetirementSuspension()
+        let future = StoreRecordCompatibilityError.requiresUpdate(.init(rawValue: 7))
+        let first = try SwiftDataStore.inMemory()
+        coordinator.enableLocalInspection(
+            domain: otherAccount,
+            installation: device,
+            minimum: .current,
+            open: { first },
+            afterScan: {
+                await suspended.hold()
+                if oldIsNewer {
+                    throw future
+                }
+            },
+        )
+        let pending = Task { await coordinator.refresh { .disabled } }
+        try await waitForCompatibility { await suspended.isHeld }
+        let replacement = try SwiftDataStore.inMemory()
+        coordinator.enableLocalInspection(
+            domain: otherAccount,
+            installation: device,
+            minimum: .current,
+            open: { replacement },
+            afterScan: {
+                if !oldIsNewer {
+                    throw future
+                }
+            },
+        )
+        await coordinator.refresh { .disabled }
+        let decision = coordinator.state.admission
+        await suspended.release()
+        await pending.value
+        #expect(coordinator.state.admission == decision)
+        #expect(coordinator.isLocalAccessActive == oldIsNewer)
+        await #expect(throws: DataCompatibilityFailure.self) { try await first.trackedRegions() }
+        if oldIsNewer {
+            #expect(try await replacement.allManualDays().isEmpty)
+        } else {
+            guard case .blocked(.updateRequired) = coordinator.state
+            else { Issue.record("The retired inspection reopened the replacement"); return }
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func importSupersedesHeldScan(firstIsNewer: Bool) async throws {
+        let store = try SwiftDataStore.inMemory()
+        let coordinator = makeCoordinator(.init(version: 6))
+        let suspended = RecordingRetirementSuspension()
+        var scans = 0
+        coordinator.enableLocalInspection(
+            domain: otherAccount,
+            installation: device,
+            minimum: .current,
+            open: { store },
+            afterScan: {
+                scans += 1
+                let first = scans == 1
+                if first {
+                    await suspended.hold()
+                }
+                if first ==
+                    firstIsNewer
+                {
+                    throw StoreRecordCompatibilityError.requiresUpdate(.init(rawValue: 7))
+                }
+            },
+        )
+        let pending = Task { await coordinator.refresh { .disabled } }
+        try await waitForCompatibility { await suspended.isHeld }
+        coordinator.suspendLocalAccess()
+        try await store.simulateRemoteDayImport(samples: [], manualDays: [.init(
+            day: CalendarDay(year: 2025, month: 1, day: 2),
+            regions: [.france],
+            changedByDeviceID: device,
+        )])
+        await coordinator.refresh { .disabled }
+        await suspended.release()
+        await pending.value
+        #expect(scans == 2)
+        #expect(coordinator.isLocalAccessActive == firstIsNewer)
+        if firstIsNewer {
+            #expect(try await store.allManualDays().count == 1)
+        } else {
+            guard case .blocked(.updateRequired) = coordinator.state
+            else { Issue.record("The old result must not clear an upgrade"); return }
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func cancelledOrSwitchedInspectionCannotGrantAccess(switched: Bool) async throws {
+        let transport = ScriptedDataCompatibilityTransport(version: 6)
+        let coordinator = makeCoordinator(transport)
+        let suspended = RecordingRetirementSuspension()
+        await coordinator.enableLocalInspection(
+            domain: transport.currentDomain,
+            installation: device,
+            minimum: .current,
+            open: { try SwiftDataStore.inMemory() },
+            afterScan: {
+                await suspended.hold()
+                throw StoreRecordCompatibilityError.requiresUpdate(.init(rawValue: 7))
+            },
+        )
+        let pending = Task { await coordinator.refresh { .disabled } }
+        try await waitForCompatibility { await suspended.isHeld }
+        if switched {
+            await transport.changeAccount()
+            try await waitForCompatibility {
+                if case .blocked = coordinator.state {
+                    return true
+                }
+                return false
+            }
+        } else {
+            pending.cancel()
+        }
+        await suspended.release()
+        await pending.value
+        await coordinator.refresh { .disabled }
+        guard case .blocked(.verificationRequired) = coordinator.state else {
+            Issue.record("A cancelled scan cannot supply a confirmed upgrade")
+            return
+        }
+        let recovered = try SwiftDataStore.inMemory()
+        await coordinator.enableLocalInspection(
+            domain: transport.currentDomain,
+            installation: device,
+            minimum: .current,
+            open: { recovered },
+            afterScan: {},
+        )
+        await coordinator.refresh { .disabled }
+        #expect(coordinator.isLocalAccessActive)
+        #expect(try await recovered.allManualDays().isEmpty)
+    }
+
+    @Test func caughtRotationCannotCommitARejectedGeneration() async throws {
+        let coordinator = makeCoordinator(.init(version: 6))
+        let store = try SwiftDataStore.inMemory()
+        let author = device
+        let day = DayPresence(
+            day: CalendarDay(year: 2025, month: 1, day: 2),
+            regions: [.newYork],
+            changedByDeviceID: author,
+        )
+        try await store.perform { try await store.setManualDay(day) }
+        coordinator.enableLocalInspection(
+            domain: otherAccount,
+            installation: device,
+            minimum: .current,
+            open: { store },
+            afterScan: {},
+        )
+        await coordinator.refresh { .disabled }
+        await #expect(throws: RecordingPersistenceError.dataGenerationChanged) {
+            try await store.perform {
+                do {
+                    _ = try await store.rotateDataGeneration(
+                        reason: .accountReset,
+                        changedBy: author,
+                        at: .now,
+                    )
+                    Issue.record("Rotation unexpectedly succeeded")
+                } catch RecordingPersistenceError.dataGenerationChanged {
+                    // Swallow the failure to check rollback at the outer commit.
+                }
+            }
+        }
+        #expect(try await store.dataGeneration().id == .initial)
+        #expect(try await store.allManualDays() == [day])
+    }
+
+    @Test func closingGraphFailureRevokesAccess() async throws {
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        let store = SwiftDataStore(modelContainer: container)
+        let coordinator = makeCoordinator(.init(version: 6))
+        coordinator.enableLocalInspection(
+            domain: otherAccount,
+            installation: device,
+            minimum: .current,
+            open: { store },
+            afterScan: {},
+        )
+        await coordinator.refresh { .disabled }
+        await #expect(throws: StoreRecordCompatibilityError.requiresUpdate(.init(rawValue: 7))) {
+            try await store.readSnapshot {
+                let writer = ModelContext(container)
+                let future = SDWhereDataGeneration()
+                future.minimumDataVersion = 7
+                writer.insert(future)
+                try writer.save()
+            }
+        }
+        #expect(!coordinator.isLocalAccessActive)
+    }
+
+    @Test func rescanInvalidatesHeldWrite() async throws {
+        let coordinator = makeCoordinator(.init(version: 6))
+        let store = try SwiftDataStore.inMemory()
+        coordinator.enableLocalInspection(
+            domain: otherAccount,
+            installation: device,
+            minimum: .current,
+            open: { store },
+            afterScan: {},
+        )
+        await coordinator.refresh { .disabled }
+        let held = RecordingRetirementSuspension()
+        let day = DayPresence(
+            day: CalendarDay(year: 2025, month: 1, day: 2),
+            regions: [.newYork],
+            changedByDeviceID: device,
+        )
+        let write = Task {
+            try await store.perform {
+                try await store.setManualDay(day)
+                await held.hold()
+            }
+        }
+        try await waitForCompatibility { await held.isHeld }
+        coordinator.suspendLocalAccess()
+        await held.release()
+        await #expect(throws: DataCompatibilityFailure.self) { try await write.value }
+        await coordinator.refresh { .disabled }
+        #expect(try await store.allManualDays().isEmpty)
+    }
+
+    /// The retry queue catches the row error. The process must still retire
+    /// the active session before any other consumer can make progress.
+    @Test func gpsReplayReportsCaughtIncompatibility() async throws {
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        let store = SwiftDataStore(modelContainer: container)
+        let coordinator = makeCoordinator(.init(version: 6))
+        coordinator.enableLocalInspection(
+            domain: otherAccount,
+            installation: device,
+            minimum: .current,
+            open: { store },
+            afterScan: {},
+        )
+        await coordinator.refresh { .disabled }
+        let sample = try LocationSample(
+            timestamp: WhereCoreTestSupport.iso("2025-01-02T12:00:00-08:00"),
+            coordinate: .init(latitude: 37, longitude: -122),
+            horizontalAccuracy: 5,
+            source: .gpsSignificantChange,
+        ).recorded(by: device)
+        let outbox = ScriptedLocationOutbox([sample])
+        let writer = ModelContext(container)
+        let future = SDLocationSample()
+        future.minimumDataVersion = 7
+        writer.insert(future)
+        try writer.save()
+        let ingestor = LocationIngestor(
+            store: store,
+            locationSource: ScriptedLocationSource(authorizationStatus: .always),
+            recordingDeviceID: device,
+            calendar: WhereCoreTestSupport.calendar(),
+            outbox: outbox,
+            welcome: nil,
+            onPersisted: { _ in },
+        )
+        await #expect(throws: DataCompatibilityFailure.self) {
+            try await ingestor.start(effectiveAt: .distantPast, dataGenerationID: .initial)
+        }
+        await ingestor.shutdown()
+        try await waitForCompatibility { !coordinator.state.allowsStore }
+        guard case let .blocked(.updateRequired(minimum, _)) = coordinator.state else {
+            Issue.record("A caught GPS write must still revoke the session")
+            return
+        }
+        #expect(minimum.rawValue == 7)
+        #expect(await outbox.persistedSamples == [sample])
+        await coordinator.refresh { .disabled }
+        #expect(!coordinator.isLocalAccessActive)
+        #expect(try writer.fetchCount(FetchDescriptor<SDLocationSample>()) == 1)
+    }
+}
