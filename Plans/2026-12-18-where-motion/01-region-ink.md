@@ -46,7 +46,8 @@ The owner selected idea 2 on December 18, 2026. The owner subsequently moved the
 ## Progress
 
 - [x] Connect the editor-only ink and seal to both hosts.
-- [ ] Verify acceptance, record evidence, review and publish.
+- [x] Record simulator evidence, review and publish.
+- [ ] Finish the hands-on acceptance checks below.
 
 ## Execution record
 
@@ -63,10 +64,12 @@ The editor reuses the arrival seal and draws the two inks with complementary mas
 
 Still to check by hand in Settings and onboarding are rapid glyph changes across regions, save and cancel, matched regular and reduced-motion recordings, and VoiceOver focus.
 
+Reviewed the changes against `codex/where-motion-plan` and published [`7afcb3766`](https://github.com/kyleve/Stuff/commit/7afcb376616dfc9fb7cde13b7e7aca673d0eed5f) in [PR #746](https://github.com/kyleve/Stuff/pull/746). The linked issue remains in review.
+
 ## Resume point
 
-Publish this step on its own PR and record the reviewed revision.
+Use [PR #746](https://github.com/kyleve/Stuff/pull/746) for the remaining hands-on checks above. Record the result here before marking the phase complete.
 
 ## Outcome
 
-Implemented. Remaining verification is listed above.
+Choosing a color changes the region card immediately. A short ink spread starts at the stamp and reveals the new print while the count stays still. Small arrival seals beside the emoji and symbol grids show how those choices will look even after the card scrolls away.

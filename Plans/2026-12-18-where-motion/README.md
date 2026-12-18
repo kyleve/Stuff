@@ -1,5 +1,7 @@
 # Motion in Where
 
+- [01 · Linked stays](01-region-ink.md#execution-record) · [PR #746](https://github.com/kyleve/Stuff/pull/746) · [`7afcb3766`](https://github.com/kyleve/Stuff/commit/7afcb376616dfc9fb7cde13b7e7aca673d0eed5f) from [the revised plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63).
+
 ## Outcome and scope
 
 A traveler switches from Calendar to Timeline. They can follow October’s colors into the ribbon and spot the particular visit they’re reading. When editing a trip, they can tell that changing New York’s last day also moved California’s arrival. Finishing the last correction gets a single, satisfying stamp.
@@ -41,7 +43,7 @@ These six proposals extend the care already given to the flight banner, arrivals
 ## Planning checkpoint
 
 - December 18, 2026 · the owner requested all six ready app phases, one PR per step. [Phase 00](00-motion-principles.md#execution-record) is complete. This delivery order replaces the original single-PR plan.
-- Implementing [01](01-region-ink.md#resume-point) on `codex/motion-01-region-ink`. Verify the interaction and publish its PR before advancing.
+- Published through [01](01-region-ink.md#execution-record). Next, integrate phase 02 on top of [PR #746](https://github.com/kyleve/Stuff/pull/746).
 - Codex owns integration, checks and publication in the original checkout. Parallel helpers prepare isolated changes for linked stays, inspection, Resolve and Timeline. Their work enters its own phase after review and local checks. See the [delivery record](#review-and-delivery).
 
 ## Planning horizon
@@ -134,4 +136,4 @@ An independent reader prompted a direct comparison of recorded and planned visit
 
 ## Outcome
 
-Phase 00 delivered the motion principles and Where examples for review. No app behavior changed.
+Phase 00 delivered the shared guidance. The linked application phases describe the behavior, simulator results and remaining device checks for each PR.
