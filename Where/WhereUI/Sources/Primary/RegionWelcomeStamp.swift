@@ -27,17 +27,19 @@ struct RegionWelcomeStamp: View {
         .frame(height: stamp.diameter)
         .modifier(RegionWelcomeImpression(welcome: welcome))
         .overlay {
-            // Only the first burst waits for the stamp to land. A tap replaces
-            // the running burst without restarting the stamp or greeting.
-            StampBurstOverlay(
-                welcome: welcome,
-                tint: regionStyle.tint,
-                outline: outline,
-                delay: replayCount == 0 ? welcome.motion.stamp.impact : 0,
-            )
-            .id(replayCount)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+            // A cold cache can take longer than the burst. Start its clock
+            // once there is ink to draw, and restart only this layer on tap.
+            if let outline, !outline.isEmpty {
+                StampBurstOverlay(
+                    welcome: welcome,
+                    tint: regionStyle.tint,
+                    outline: outline,
+                    delay: replayCount == 0 ? welcome.motion.stamp.impact : 0,
+                )
+                .id(replayCount)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
         }
     }
 }
@@ -60,14 +62,14 @@ private struct ReplayStampButton: View {
 private struct StampBurstOverlay: View {
     let welcome: WhereStylesheet.LocationWelcomeStyle
     let tint: Color
-    let outline: Path?
+    let outline: Path
     let delay: TimeInterval
 
     var body: some View {
         let duration = welcome.motion.stamp.burst
         RegionWelcomeReveal(motion: welcome.motion, duration: delay + duration) { elapsed in
             ZStack {
-                if let outline, elapsed > delay, elapsed < delay + duration {
+                if elapsed > delay, elapsed < delay + duration {
                     RegionWelcomeBurst(
                         progress: (elapsed - delay) / duration,
                         tint: tint,
