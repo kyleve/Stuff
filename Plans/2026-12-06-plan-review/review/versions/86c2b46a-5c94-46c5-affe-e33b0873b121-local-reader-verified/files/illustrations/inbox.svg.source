@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="570" viewBox="0 0 1100 570" role="img" aria-labelledby="title desc">
+  <title id="title">Mr Review opens at the inbox</title>
+  <desc id="desc">Illustrative wide layout. The selected reply opens at the original question in the offline guides plan. Reading it leaves the decision with the owner. Separate groups show a batch awaiting a request, unread work in a PR, an agent answering and a snoozed reminder.</desc>
+  <style>
+    text {font: 19px Arial,sans-serif;fill:#1c3541}
+    .heading {font:bold 30px Georgia,serif}
+    .label {font:bold 15px Arial,sans-serif;letter-spacing:1px;fill:#526873}
+    .name {font-weight:bold}
+    .detail {font-size:17px;fill:#47606e}
+    .link {font:bold 17px Arial,sans-serif;fill:#185899}
+    .copy {font:21px Georgia,serif}
+  </style>
+  <rect width="1100" height="570" rx="16" fill="#eff4f7"/>
+  <rect x="19" y="19" width="1062" height="532" rx="12" fill="#fff" stroke="#cbd7df"/>
+  <path d="M455 20V550" stroke="#cbd7df"/>
+  <text x="44" y="64" class="heading">Inbox</text>
+  <text x="428" y="63" text-anchor="end" class="link">All reviews</text>
+  <text x="45" y="104" class="label">WAITING ON ME</text>
+  <rect x="33" y="115" width="407" height="66" rx="8" fill="#e5f0ff"/>
+  <rect x="33" y="120" width="4" height="56" rx="2" fill="#2065ad"/>
+  <text x="47" y="142" class="name">Offline guides</text>
+  <text x="47" y="166" class="detail">Plan   ·   Agent replied   ·   Decision open</text>
+  <text x="47" y="208" class="name">Backup redesign</text>
+  <text x="47" y="232" class="detail">Plan   ·   3 edits ready to send as a batch</text>
+  <text x="45" y="273" class="label">READY FOR REVIEW</text>
+  <text x="47" y="301" class="name">Calendar navigation</text>
+  <text x="47" y="325" class="detail">PR #721   ·   2 changes and 1 unseen test file</text>
+  <text x="45" y="367" class="label">WAITING ON THE AGENT</text>
+  <text x="47" y="395" class="name">Search results</text>
+  <text x="47" y="419" class="detail">PR #722   ·   Answering a private question</text>
+  <text x="45" y="461" class="label">SNOOZED</text>
+  <text x="47" y="489" class="name">Map downloads</text>
+  <text x="47" y="513" class="detail">Plan   ·   Remind me tomorrow at 9 AM</text>
+  <text x="493" y="62" class="label">TRAVEL   /   OFFLINE GUIDES   /   PLAN V2</text>
+  <text x="1043" y="62" text-anchor="end" class="label">ILLUSTRATION</text>
+  <text x="493" y="115" class="heading">Replacing a saved guide</text>
+  <rect x="493" y="144" width="550" height="79" rx="6" fill="#fff5d9"/>
+  <text x="510" y="176" class="copy">Keep the saved guide until the new copy passes</text>
+  <text x="510" y="204" class="copy">verification.</text>
+  <text x="493" y="268" class="label">YOUR QUESTION</text>
+  <text x="493" y="301">What happens if the train goes through a tunnel?</text>
+  <text x="493" y="354" class="label">AGENT   ·   REPLY READ</text>
+  <text x="493" y="387">The old guide stays available if the connection drops.</text>
+  <text x="493" y="416">I added that path to the diagram in this revision.</text>
+  <path d="M493 453H1043" stroke="#d4dfe5"/>
+  <text x="493" y="492" class="name">Still open</text>
+  <text x="493" y="519" class="detail">Reading the reply leaves the decision with you.</text>
+  <text x="904" y="492" class="link">Reply</text>
+  <text x="1043" y="492" text-anchor="end" class="link">Resolve</text>
+</svg>

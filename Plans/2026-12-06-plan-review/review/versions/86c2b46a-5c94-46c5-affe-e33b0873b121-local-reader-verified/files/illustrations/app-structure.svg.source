@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="626" viewBox="0 0 1200 626" role="img" aria-labelledby="title desc">
+  <title id="title">How Mr Review opens two windows</title>
+  <desc id="desc">Proposed iOS and Mac Catalyst app structure. The app selects the regular runtime or the debug Inspector at launch. One LifecycleKit runner starts the regular session. MrReviewUI presents its phase through LifecycleKitUI. Two example windows have independent navigation and selection. Both use native Liquid Glass controls, Broadway content styles and the same MrReviewCore services. The core pairs and syncs with the Hummingbird service on the Mac mini. The Mac CLI can record revisions. The app and Mac tools share Swift API values and portable review rules.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10Z" fill="#256496"/>
+    </marker>
+  </defs>
+  <style>
+    text { font: 19px Arial, sans-serif; fill: #193543 }
+    .title { font: bold 31px Georgia, serif }
+    .name { font-size: 23px; font-weight: bold }
+    .label { font-size: 15px; font-weight: bold; letter-spacing: 1.2px; fill: #506675 }
+    .light { fill: white }
+    .small { font-size: 17px }
+    .wire { fill: none; stroke: #256496; stroke-width: 2.3 }
+    .card { fill: white; stroke: #c8d7df }
+  </style>
+  <rect width="1200" height="626" rx="16" fill="#eff4f7"/>
+  <text x="34" y="49" class="title">Two windows share one app session</text>
+  <text x="1166" y="46" class="label" text-anchor="end">PROPOSED APP STRUCTURE</text>
+
+  <text x="34" y="95" class="label">iOS AND MAC CATALYST</text>
+  <rect x="32" y="111" width="714" height="112" rx="12" fill="#193543"/>
+  <text x="56" y="147" class="name light">MrReview</text>
+  <text x="720" y="146" class="label" text-anchor="end" style="fill:#c4dbe5">ONCE PER PROCESS</text>
+  <text x="56" y="179" class="light">The app chooses the regular runtime or the debug Inspector at launch.</text>
+  <text x="56" y="205" class="light">One LifecycleKit runner starts the regular session.</text>
+
+  <path d="M389 223V243" class="wire"/>
+  <rect x="32" y="243" width="714" height="172" rx="12" fill="#e1ecf9" stroke="#bed1e5"/>
+  <text x="56" y="278" class="name">MrReviewUI</text>
+  <text x="720" y="277" class="label" text-anchor="end">NAVIGATION PER WINDOW</text>
+  <text x="56" y="309">LifecycleKitUI shows launch progress. Observable models drive each view.</text>
+  <text x="56" y="335">Broadway styles the content. Native Liquid Glass controls handle navigation.</text>
+  <rect x="50" y="354" width="330" height="45" rx="7" class="card"/>
+  <text x="66" y="383" class="label">WINDOW 1</text>
+  <text x="171" y="383">Plan · Phase 01</text>
+  <rect x="398" y="354" width="330" height="45" rx="7" class="card"/>
+  <text x="414" y="383" class="label">WINDOW 2</text>
+  <text x="519" y="383">PR · Selected hunk</text>
+
+  <path d="M215 415V435M563 415V435" class="wire"/>
+  <rect x="32" y="435" width="714" height="84" rx="12" fill="#d8efe8" stroke="#acd4c7"/>
+  <text x="56" y="470" class="name">MrReviewCore</text>
+  <text x="56" y="500">Both windows use the same pairing, SwiftData cache and sync services.</text>
+
+  <text x="904" y="95" class="label">MAC MINI</text>
+  <rect x="902" y="111" width="266" height="408" rx="12" class="card"/>
+  <text x="926" y="147" class="name">Swift CLI</text>
+  <text x="926" y="181">Agents can record</text>
+  <text x="926" y="207">revisions directly in</text>
+  <text x="926" y="233">the checkout.</text>
+  <path d="M1035 249V283M1035 337V371" fill="none" stroke="#87a1af" stroke-width="2"/>
+  <rect x="922" y="283" width="226" height="54" rx="7" fill="#eff4f7"/>
+  <text x="1035" y="317" text-anchor="middle">Git checkout</text>
+  <text x="926" y="400" class="name">Hummingbird</text>
+  <text x="926" y="435">The service reads</text>
+  <text x="926" y="461">reviews and handles</text>
+  <text x="926" y="487">authorized writes.</text>
+  <text x="824" y="452" text-anchor="middle" class="small" style="fill:#195986">REST</text>
+  <path d="M756 467H892" class="wire" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path d="M892 484H756" class="wire" stroke-dasharray="6 4" marker-end="url(#arrow)"/>
+  <text x="824" y="510" text-anchor="middle" class="small" style="fill:#195986">WebSocket hints</text>
+
+  <rect x="32" y="545" width="1136" height="55" rx="10" class="card"/>
+  <text x="54" y="579" class="label">SHARED SWIFT CODE</text>
+  <text x="260" y="579">The app and Mac tools use the same API values, review identifiers and portable validation rules.</text>
+</svg>
