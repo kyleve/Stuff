@@ -7,11 +7,7 @@ struct LocationsBackground: View {
     let regions: [Region]
     var paper: WhereStylesheet.LocationsBackgroundStyle.Paper = .standard
 
-    @Environment(\.stylesheet) private var stylesheet
-
-    private var style: WhereStylesheet.LocationsBackgroundStyle {
-        stylesheet.locationsBackground
-    }
+    @Environment(\.stylesheet.locationsBackground) private var style
 
     var body: some View {
         ZStack {

@@ -211,14 +211,14 @@ struct LocationsBrowsePane: View {
 
 /// Measures one bounded destination. Navigation and presentation owners stay outside it.
 struct AdaptivePaneContainer<Content: View>: View {
-    @Environment(\.stylesheet) private var stylesheet
+    @Environment(\.stylesheet.adaptivePane) private var paneStyle
     @ViewBuilder var content: (AdaptivePaneArrangement) -> Content
 
     var body: some View {
         AdaptivePaneGeometryReader { geometry in
             content(AdaptivePaneArrangement.resolve(
                 geometry: geometry,
-                style: stylesheet.adaptivePane,
+                style: paneStyle,
             ))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
