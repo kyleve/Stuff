@@ -25,6 +25,7 @@ enum DayRelabelReason: Hashable {
 /// the day was flagged.
 struct DayRelabelView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.resolutionAction) private var resolutionAction
 
     let day: DayPresence
     let report: YearReportModel
@@ -122,6 +123,7 @@ struct DayRelabelView: View {
     private func save() {
         pending = .saving
         saveError.message = nil
+        let submission = resolutionAction?.submit()
         Task {
             do {
                 try await report.overrideDay(
@@ -129,8 +131,10 @@ struct DayRelabelView: View {
                     regions: regionSelection.selectedRegions,
                     note: note,
                 )
+                submission?.finish(success: true)
                 dismiss()
             } catch {
+                submission?.finish(success: false)
                 // Keep the form up so the user can retry; the save didn't land.
                 saveError.message = error.localizedDescription
                 pending = nil
@@ -141,11 +145,14 @@ struct DayRelabelView: View {
     private func reset() {
         pending = .resetting
         saveError.message = nil
+        let submission = resolutionAction?.submit()
         Task {
             do {
                 try await report.clearManualDay(date: day.startOfDay(in: report.calendar))
+                submission?.finish(success: true)
                 dismiss()
             } catch {
+                submission?.finish(success: false)
                 // Keep the form up so the user can retry; nothing was cleared.
                 saveError.message = error.localizedDescription
                 pending = nil

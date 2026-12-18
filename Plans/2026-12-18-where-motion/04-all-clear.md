@@ -1,6 +1,6 @@
 # 04 — Press the seal when Resolve reaches All clear
 
-- Status: ready
+- Status: executing
 - Depends on: None
 - Shared context: [Overview](README.md) · [STU-387](https://linear.app/kve/issue/STU-387/stamp-all-clear-after-the-last-issue-is-resolved) · Audit idea 4
 
@@ -58,18 +58,28 @@ The owner selected idea 4 on December 18, 2026. [Q-01](README.md#questions-and-r
 
 ## Progress
 
-- [ ] Cover the two completion orders and invalidation cases.
-- [ ] Connect Resolve-only submissions and the visible seal.
+- [x] Cover the two completion orders and invalidation cases.
+- [x] Connect Resolve-only submissions and the visible seal.
 - [ ] Verify acceptance, record evidence, review and publish.
 
 ## Execution record
 
-No implementation or runtime checks yet.
+December 18, 2026 · implementing on `codex/motion-04-all-clear` from [the reviewed plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63).
+
+- `./test --only WhereUITests/ResolutionViewTests --skip-architecture --skip-host-tests --no-generate` — Passed the recorded iPhone 17 simulator run on iOS 27.2, including all three result sequences for swipe and nested relabel.
+- `./test --only WhereUITests/ResolveModelTests --only WhereUITests/ResolutionViewTests --only WhereUITests/YearReportModelTests --only WhereUITests/FlightReviewModelTests --only WhereUITests/WhereStylesheetTests --only WhereUITests/FlightReviewPresentationTests --only WhereUITests/DataResolutionSettingsViewTests --skip-architecture --skip-host-tests --no-generate --no-build` — All 91 tests across seven suites passed with the corrected destination context and explicit active-scene host.
+- `./test --snapshots --only WhereUISnapshotTests/ResolutionViewSnapshotTests --review --timings --record never --skip-architecture --skip-host-tests --no-generate` — All 22 Resolve images passed with existing references.
+- `./test --architecture-only` — No architecture violations.
+- `./swiftformat --lint (changed Swift files) and ./sf-symbols --lint` — Passed on the phase 04 changes.
+
+The first distinct scan and a successful write must agree in the same opening of Resolve. Tests caught the day editor losing its action on the second navigation push. Both routes now forward the action. The nested test observes a redraw behind the detail before checking that the seal waits for the empty root. A failed scan or remaining review cancels the pending confirmation even if a later scan is empty.
+
+The simulator verified the ordering and the final state. Confirm the impact at contact, VoiceOver focus, the full press at normal speed and its reduced-motion counterpart on a phone.
 
 ## Resume point
 
-After authorization, start with a controlled sheet opening, target and scan revision in ResolveModelTests.
+Publish this step on its own PR and record the reviewed revision.
 
 ## Outcome
 
-Pending implementation.
+Implemented. Remaining verification is listed above.

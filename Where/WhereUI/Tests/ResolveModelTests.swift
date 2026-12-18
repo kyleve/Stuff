@@ -238,4 +238,120 @@ struct ResolveModelTests {
         #expect(resolve.dataIssues.isEmpty)
         #expect(resolve.reviews.isEmpty)
     }
+
+    @Test(arguments: [true, false])
+    func allClearRequiresBothResultsAndConsumesThePairOnce(scanFirst: Bool) throws {
+        let report = PreviewSupport.flightYearReportModel(state: .ready)
+        let scan = try #require(report.dataIssueScan)
+        let issue = try #require(scan.issues.first)
+        let stamp = ResolutionStamp(report: report)
+        let submission = try #require(stamp.action(for: issue.id).submit())
+
+        report.setDataIssueScan(scan)
+        if scanFirst {
+            report.setDataIssueScan(ResolutionTestSupport.scan())
+        } else {
+            submission.finish(success: true)
+        }
+        #expect(stamp.ready == nil)
+
+        if scanFirst {
+            submission.finish(success: true)
+        } else {
+            report.setDataIssueScan(ResolutionTestSupport.scan())
+        }
+        // Completed flights can remain in history after all reviews are gone.
+        let flight = try #require(PreviewSupport.flightReview(state: .completed).flight)
+        report.setDataIssueScan(ResolutionTestSupport.scan(history: [flight]))
+        #expect(stamp.ready == submission.id)
+        stamp.consume(submission.id)
+        #expect(stamp.lastPress == submission.id)
+        report.setDataIssueScan(ResolutionTestSupport.scan())
+        #expect(stamp.ready == nil)
+    }
+
+    @Test(arguments: [true, false])
+    func skippedResultInvalidatesAnAttemptEvenBeforeItsWriteReturns(failed: Bool) throws {
+        let report = PreviewSupport.flightYearReportModel(state: .ready)
+        let target = try #require(report.correctionReviews.first?.id)
+        let stamp = ResolutionStamp(report: report)
+        let submission = try #require(stamp.action(for: target).submit())
+        if failed {
+            report.setDataIssueScanFailure(SampleReadFailure())
+        } else {
+            let retained = try #require(PreviewSupport.mixedFlightReview().dismissingProposal())
+            report.setDataIssueScan(ResolutionTestSupport.scan(reviews: [retained]))
+        }
+        report.setDataIssueScan(ResolutionTestSupport.scan())
+        submission.finish(success: true)
+        #expect(stamp.ready == nil)
+    }
+
+    @Test func sameYearReopeningAndNewerSubmissionsIgnoreOldCallbacks() throws {
+        let report = PreviewSupport.flightYearReportModel(state: .waiting)
+        let target = try #require(report.correctionReviews.first?.id)
+        let resolve = ResolveModel(services: report.services, source: report)
+        resolve.setActiveSheet(report)
+        let first = try #require(resolve.stamp)
+        let old = try #require(first.action(for: target).submit())
+        resolve.setActiveSheet(nil)
+        resolve.setActiveSheet(report)
+        let reopened = try #require(resolve.stamp)
+        let action = reopened.action(for: target)
+        let superseded = try #require(action.submit())
+        let latest = try #require(action.submit())
+        report.setDataIssueScan(ResolutionTestSupport.scan())
+        old.finish(success: true)
+        superseded.finish(success: true)
+        #expect(first.ready == nil)
+        #expect(reopened.ready == nil)
+        latest.finish(success: true)
+        reopened.consume(old.id)
+        #expect(reopened.ready == latest.id)
+    }
+
+    @Test func failedOrCancelledWriteCannotBeRevivedBySync() async throws {
+        let report = PreviewSupport.flightYearReportModel(state: .ready)
+        let scan = try #require(report.dataIssueScan)
+        let target = try #require(scan.issues.first?.id)
+        let stamp = ResolutionStamp(report: report)
+        let action = stamp.action(for: target)
+        let failed = try #require(action.submit())
+        failed.finish(success: false)
+        report.setDataIssueScan(ResolutionTestSupport.scan())
+        #expect(stamp.ready == nil)
+        report.setDataIssueScan(scan)
+        let cancelled = try #require(action.submit())
+        let task = Task { @MainActor in cancelled.finish(success: true) }
+        task.cancel()
+        await task.value
+        report.setDataIssueScan(ResolutionTestSupport.scan())
+        #expect(stamp.ready == nil)
+        report.setDataIssueScan(scan)
+        let retry = try #require(action.submit())
+        retry.finish(success: true)
+        report.setDataIssueScan(ResolutionTestSupport.scan())
+        #expect(stamp.ready == retry.id)
+    }
+
+    @Test func backfillMustStillTargetCurrentMissingDays() throws {
+        let report = PreviewSupport.loadedYearReportModel()
+        let start = CalendarDay(year: report.selectedYear, month: 4, day: 1)
+        let end = start.adding(days: 2)
+        let issue = MissingDaysIssue(range: MissingDayRange(start: start, end: end, dayCount: 3))
+        let stamp = ResolutionStamp(report: report)
+        let action = stamp.action(for: issue.id)
+        #expect(action.submit(backfill: start ... end) == nil)
+        report.setDataIssueScan(ResolutionTestSupport.scan(issues: [issue]))
+        let related = try #require(action.submit(backfill: end ... end))
+        let unrelated = end.adding(days: 1)
+        #expect(action.submit(backfill: unrelated ... unrelated) == nil)
+        related.finish(success: true)
+        report.setDataIssueScan(ResolutionTestSupport.scan())
+        #expect(stamp.ready == nil)
+        #expect(action.submit(backfill: start ... end) == nil)
+        report.setDataIssueScan(ResolutionTestSupport.scan(issues: [issue]))
+        report.setDataIssueScanFailure(SampleReadFailure())
+        #expect(action.submit(backfill: start ... end) == nil)
+    }
 }

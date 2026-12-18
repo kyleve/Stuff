@@ -203,6 +203,30 @@ struct YearReportModelTests {
         )
     }
 
+    @Test func resolutionValidityChangesAtPublicationBeforeAnotherScanCanHideIt() async {
+        let report = PreviewSupport.loadedYearReportModel()
+        let issue = ResolutionTestSupport.change
+        let initial = ResolutionTestSupport.scan(issues: [issue])
+        report.setDataIssueScan(initial)
+        let baseline = report.resolutionValidity
+        report.setDataIssueScan(initial)
+        report.setDataIssueScan(ResolutionTestSupport.scan())
+        #expect(report.resolutionValidity == baseline)
+        report.setDataIssueScan(ResolutionTestSupport.scan(issues: [issue]))
+        report.setDataIssueScan(ResolutionTestSupport.scan())
+        let afterWork = report.resolutionValidity
+        #expect(afterWork != baseline)
+        report.setDataIssueScanFailure(SampleReadFailure())
+        report.setDataIssueScan(ResolutionTestSupport.scan())
+        let afterFailure = report.resolutionValidity
+        #expect(afterFailure != afterWork)
+        report.deactivate()
+        let afterExit = report.resolutionValidity
+        #expect(afterExit != afterFailure)
+        await report.select(year: report.selectedYear - 1)
+        #expect(report.resolutionValidity != afterExit)
+    }
+
     @Test func historicalFlightsRefreshWithoutChangingTheReportOrRestoringReviews() throws {
         let report = PreviewSupport.loadedYearReportModel()
         let original = report.report
@@ -398,7 +422,9 @@ struct YearReportModelTests {
             preferences: makePreferences(),
         )
 
+        let validity = report.resolutionValidity
         await report.refresh()
+        #expect(report.resolutionValidity != validity)
 
         guard case let .failed(.reportUnavailable(message)) = report.loadState else {
             Issue.record("expected .failed(.reportUnavailable), got \(report.loadState)")

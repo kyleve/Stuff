@@ -9,6 +9,7 @@ import WhereCore
 struct FlightDayDetailView: View {
     let report: YearReportModel
     @State private var model: FlightReviewModel
+    @Environment(\.resolutionAction) private var resolutionAction
 
     init(review: GPSCorrectionReview, report: YearReportModel) {
         self.report = report
@@ -64,7 +65,8 @@ struct FlightDayDetailView: View {
             presenting: model.pointConfirmation,
         ) { correction in
             Button(correction.action.title) {
-                Task { await model.applyPointCorrection(correction) }
+                let submission = resolutionAction?.submit()
+                Task { await model.applyPointCorrection(correction, submission: submission) }
             }
         } message: { correction in
             Text(correction.action.confirmationMessage)
@@ -196,12 +198,14 @@ private struct RecordedFlightPointsSection: View {
 
 private struct ApplyFlightReviewButton: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.resolutionAction) private var resolutionAction
     let model: FlightReviewModel
 
     var body: some View {
         Button(String(localized: .flightReviewApply)) {
+            let submission = resolutionAction?.submit()
             Task {
-                await model.apply()
+                await model.apply(submission: submission)
                 if model.saveState == .applied {
                     dismiss()
                 }
@@ -213,6 +217,7 @@ private struct ApplyFlightReviewButton: View {
 }
 
 private struct FlightManualEditSection: View {
+    @Environment(\.resolutionAction) private var resolutionAction
     let model: FlightReviewModel
     let report: YearReportModel
 
@@ -220,6 +225,7 @@ private struct FlightManualEditSection: View {
         Section {
             NavigationLink {
                 DayRelabelView(day: model.review?.day ?? model.initialDay, report: report)
+                    .environment(\.resolutionAction, resolutionAction)
             } label: {
                 Text(String(localized: .flightReviewManualEdit))
             }

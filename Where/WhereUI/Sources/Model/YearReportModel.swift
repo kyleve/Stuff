@@ -121,7 +121,12 @@ public final class YearReportModel {
         loadedYear?.primaryRegionLocations
     }
 
-    public private(set) var loadState: LoadState = .idle
+    public private(set) var loadState: LoadState = .idle {
+        didSet {
+            guard oldValue != loadState, case .failed = loadState else { return }
+            resolutionValidity = ResolutionValidity()
+        }
+    }
 
     /// Markers, counts and rows share one publication. A failed refresh can
     /// retain the current year's records, including a confirmed empty year.
@@ -184,9 +189,23 @@ public final class YearReportModel {
         isActive ? attachmentRevision : nil
     }
 
+    /// Two scans can publish before Resolve renders again. A failed refresh
+    /// or a scan with remaining work rules out the earlier submission even
+    /// if a subsequent sync leaves the list empty.
+    struct ResolutionValidity: Hashable {
+        private let value = UUID()
+    }
+
+    private(set) var resolutionValidity = ResolutionValidity()
+
     /// One coherent assessment drives Locations, the review list, and actionable badges.
     public private(set) var dataIssueScan: DataIssueScanResult? {
         didSet {
+            if oldValue?.revision != dataIssueScan?.revision,
+               dataIssueScan?.issues.isEmpty != true || dataIssueScan?.reviews.isEmpty != true
+            {
+                resolutionValidity = ResolutionValidity()
+            }
             guard oldValue?.completedFlights != dataIssueScan?.completedFlights else { return }
             // Timing can change without changing a badge. Refresh details once per
             // assessment so a finger moving across days only needs a dictionary lookup.
@@ -198,7 +217,13 @@ public final class YearReportModel {
     }
 
     private(set) var calendarFlights: [CalendarDay: [FlightAssessment]] = [:]
-    public private(set) var dataIssueScanError: String?
+    public private(set) var dataIssueScanError: String? {
+        didSet {
+            guard oldValue != dataIssueScanError, dataIssueScanError != nil else { return }
+            resolutionValidity = ResolutionValidity()
+        }
+    }
+
     private var recordingDeviceNames: [RecordingDeviceID: String] = [:]
     public private(set) var dataIssueCount = 0
 
@@ -498,6 +523,7 @@ public final class YearReportModel {
     /// `activate()` re-subscribes and pulls (covering the background→foreground
     /// gap).
     public func deactivate() {
+        resolutionValidity = ResolutionValidity()
         lifecycleRevision = UUID()
         isActive = false
         scanRequestID = UUID()
@@ -532,6 +558,7 @@ public final class YearReportModel {
         guard year != selectedYear else { return }
         Self.logger.selectedYear(year: .restricted(.domainValue, year))
         selectedYear = year
+        resolutionValidity = ResolutionValidity()
         elsewhere.invalidate()
         // Drop the previous year's report so views fall back to their loading
         // state instead of rendering stale data under the new year's label.
@@ -916,8 +943,12 @@ public final class YearReportModel {
             evidenceState = .loaded(records)
         }
 
-        /// Inject a badge count for previews/tests without seeding raw samples.
+        public func setDataIssueScanFailure(_ error: any Error) {
+            dataIssueScanError = error.localizedDescription
+        }
+
         public func setDataIssueScan(_ scan: DataIssueScanResult) {
+            dataIssueScanError = nil
             dataIssueScan = scan
             dataIssueCount = scan.issues.count
             scheduleFlightNoticeExpiry()

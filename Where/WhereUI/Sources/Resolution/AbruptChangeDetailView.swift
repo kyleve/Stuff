@@ -60,6 +60,7 @@ struct AbruptChangeDetailView: View {
 }
 
 private struct AdjacentTravelDaySection: View {
+    @Environment(\.resolutionAction) private var resolutionAction
     let title: String
     let linkTitle: String
     let day: DayPresence
@@ -76,6 +77,7 @@ private struct AdjacentTravelDaySection: View {
                     initialRegions: suggested,
                     reason: .travelDay,
                 )
+                .environment(\.resolutionAction, resolutionAction)
             } label: {
                 Text(linkTitle)
             }
@@ -99,13 +101,15 @@ private struct TravelDaySummary: View {
 
 private struct ConfirmTravelDaysButton: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.resolutionAction) private var resolutionAction
     let issue: any DataIssue
     let resolve: ResolveModel
 
     var body: some View {
         Button(String(localized: .resolutionAbruptDetailBothRight)) {
+            let submission = resolutionAction?.submit()
             Task {
-                await resolve.dismiss(issue)
+                await resolve.dismiss(issue, submission: submission)
                 dismiss()
             }
         }
