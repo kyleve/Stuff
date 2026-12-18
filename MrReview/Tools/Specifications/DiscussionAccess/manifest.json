@@ -1,0 +1,58 @@
+{
+  "source": "pluscal",
+  "module": "DiscussionAccess.tla",
+  "cases": [
+    {
+      "name": "Broken",
+      "config": "Broken.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoUnauthorizedReply is violated."
+    },
+    {
+      "name": "BrokenScope",
+      "config": "BrokenScope.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant ExactDenialScope is violated."
+    },
+    {
+      "name": "Fallback",
+      "config": "Fallback.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoIsolatedFallback is violated."
+    },
+    {
+      "name": "Reenabled",
+      "config": "Reenabled.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoLateViewerChange is violated."
+    },
+    {
+      "name": "Peer",
+      "config": "Peer.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoLatePeerReply is violated."
+    },
+    {
+      "name": "Stopped",
+      "config": "Stopped.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoLateShutdownReply is violated."
+    },
+    {
+      "name": "NewJournal",
+      "config": "NewJournal.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoFreshJournal is violated."
+    },
+    {
+      "name": "Current",
+      "config": "Current.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "Repeated",
+      "config": "Repeated.cfg",
+      "expect": "pass"
+    }
+  ]
+}

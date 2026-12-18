@@ -1,5 +1,7 @@
 # Develop an initial plan
 
+At the proposal handoff, [name the reviewed result](../../../../Plans/AGENTS.md#naming-a-review-revision) and return the pinned comparison and captured source links. Keep ordinary progress edits in the draft. Check the actual comparison before describing the change.
+
 Follow the [Plans contract](../../../../Plans/AGENTS.md) for record structure and lifecycle.
 For revisions, repeat only stages affected by new requirements, evidence, or decisions.
 

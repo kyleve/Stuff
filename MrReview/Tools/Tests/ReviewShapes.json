@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "reviews": [
+    {
+      "name": "large",
+      "title": "Split the reader into smaller files",
+      "groups": [
+        { "count": 512, "lines": 24 },
+        { "count": 24, "lines": 500 },
+        { "count": 3, "lines": 24000 }
+      ],
+      "stack": [],
+      "threads": [],
+      "planComment": null,
+      "codeDraft": null
+    },
+    {
+      "name": "stack",
+      "title": "Save reading progress",
+      "groups": [{ "count": 6, "lines": 24 }],
+      "stack": [1, 2, 3],
+      "threads": [],
+      "planComment": null,
+      "codeDraft": null
+    },
+    {
+      "name": "busy",
+      "title": "Review the storage migration",
+      "groups": [{ "count": 8, "lines": 24 }],
+      "stack": [],
+      "threads": [
+        { "outdated": false, "messages": ["Use SwiftData", "How should we handle migration?", "Keep a backup until verification."] },
+        { "outdated": true, "messages": ["Use SwiftData", "This code has moved."] },
+        { "outdated": false, "messages": ["Can we retry?", "Only after verifying the receipt."] },
+        { "outdated": false, "messages": ["Use SwiftData"] }
+      ],
+      "planComment": null,
+      "codeDraft": null
+    },
+    {
+      "name": "plan",
+      "title": "Keep drafts private",
+      "groups": [{ "count": 3, "lines": 24 }],
+      "stack": [],
+      "threads": [],
+      "planComment": "Document the migration plan.",
+      "codeDraft": "Keep the old store until verification."
+    }
+  ]
+}

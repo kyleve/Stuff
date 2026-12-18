@@ -1,5 +1,35 @@
 # frozen_string_literal: true
 
+require_relative 'Tests/world_checks'
+
+# The service exercises the real Apple transport against a disposable checkout.
+# Keep local affected runs and the required Mac job on the same package pins.
 Dir.chdir(File.expand_path('../..', __dir__))
+system('npx', '--no-install', 'playwright', 'install', '--only-shell', 'chromium', exception: true)
+system('node', '--test', 'MrReview/Tools/Render/render.test.mjs', 'MrReview/Tools/Render/syntax.test.mjs', exception: true)
 system('swift', 'test', '--package-path', 'MrReview/API', exception: true)
 system('swift', 'test', '--package-path', 'MrReview/Portable', '--disable-automatic-resolution', exception: true)
+
+# The syntax worker has a three-second request deadline. On small runners,
+# concurrent Git tests can stall even a warm worker.
+tools = %w[swift test --package-path MrReview/Tools --disable-automatic-resolution]
+live_syntax = 'SyntaxRendererTests|pullSyntax|progressSyntax'
+# Two worlds stalled during setup alongside the Git-heavy tests on the Mac
+# runner. Run them separately to reduce contention. Keep the worlds parallel
+# with each other so they still exercise isolation.
+world_tests = 'ReviewTestWorldTests'
+# The Mac job collects test-output-host on failure. Keep reports outside
+# the disposable checkout so a later step can retrieve them after teardown.
+if ENV['GITHUB_ACTIONS'] == 'true'
+  ENV['MR_REVIEW_RECORDINGS'] ||= File.expand_path('test-output-host/mr-review')
+end
+system(*tools, '--skip', "#{live_syntax}|#{world_tests}", exception: true)
+WorldChecks.run(tools, world_tests)
+system(*tools, '--skip-build', '--filter', live_syntax, '--no-parallel', exception: true)
+system('ruby', 'MrReview/Tools/Tests/world_recording.rb', 'verify', exception: true)
+
+system('python3', '-I', 'MrReview/Tools/ACP/test.py', exception: true)
+system('python3', '-I', '-m', 'unittest', 'discover', '-s', 'MrReview/Tools/MacUpdates', exception: true)
+system('python3', '-I', '-m', 'unittest', 'discover', '-s', 'MrReview/Tools/ServerApp/Tests', exception: true)
+system('ruby', 'MrReview/Tools/Tests/launch_agent_test.rb', exception: true)
+system('ruby', 'MrReview/Tools/Tests/command_test.rb', exception: true)
