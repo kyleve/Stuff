@@ -53,3 +53,14 @@ view/model placement, reuse, Broadway styling, layout, accessibility,
 localization, previews, and image coverage. WhereUI previews use
 [`PreviewSupport`](../WhereUI/Sources/Preview/PreviewSupport.swift). Use
 synchronous, in-memory fixtures. Never use disk, CloudKit, or CoreLocation.
+
+## Motion in Where
+
+Apply the [shared motion principles](../../.agents/skills/building-ui/SKILL.md#motion-principles) when choosing what moves and what stays still.
+
+- **Emphasis.** A tap on an unavailable month gives feedback on [that tile](../WhereUI/Sources/Primary/CalendarOverviewFeedback.swift). A [change of leader](../WhereUI/Sources/Primary/LocationCardsPresentationModel.swift) earns a larger gesture when the same two regions trade places during a visible session in one year. Opening a different year sets the order quietly.
+- **Interruption.** If someone switches years during a [calendar zoom](../WhereUI/Sources/Primary/CalendarContentView.swift), discard the old overlay. Its completion must never move focus in the new year.
+- **Reduce Motion.** Keep the [arrival stamp](../WhereUI/Sources/Primary/RegionWelcomeImpression.swift) visible in its final position. Skip the press and foil sweep.
+- **Spatial continuity.** In [Calendar](../WhereUI/Sources/Primary/CalendarZoomTransitionState.swift), follow the tapped month from overview into detail once the destination settles. If the mode change finishes before the destination is measured, fade the old tiles into the live calendar.
+
+In the proposed [Calendar-to-Timeline transition](../../Plans/2026-12-18-where-motion/06-calendar-timeline.md#which-marks-can-move-together), carry recorded days to their dates on the ribbon. Keep a shared travel day in one column and leave gaps where nothing was recorded. A plan has no matching mark on the ribbon, so it fades with the grid.
