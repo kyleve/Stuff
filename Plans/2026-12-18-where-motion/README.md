@@ -40,9 +40,9 @@ These six proposals extend the care already given to the flight banner, arrivals
 
 ## Planning checkpoint
 
-- December 18, 2026 · revision and guidance delivery from [091c6cbd9](https://github.com/kyleve/Stuff/commit/091c6cbd9774b53a6f54ef2e1066ac130d5d558e) · verifying phase 00.
+- December 18, 2026 · revision and guidance delivery from [091c6cbd9](https://github.com/kyleve/Stuff/commit/091c6cbd9774b53a6f54ef2e1066ac130d5d558e) · phase 00 complete.
 - The owner asked to split the motion principles out of 01 and do them first. The [original choices](#questions-and-resolutions) stand. Only phase 00 is authorized for implementation.
-- Checked [PR #745](https://github.com/kyleve/Stuff/pull/745) at 23:14 UTC. No outstanding discussion or review threads. The split passed both reviews. Both guides passed their checks. Next, [review and publish](00-motion-principles.md#resume-point) the guidance.
+- [Phase 00](00-motion-principles.md#execution-record) passed review and verification and is published on [PR #745](https://github.com/kyleve/Stuff/pull/745). The six app phases are ready and await a separate request. If requested in order, resume at [01](01-region-ink.md#resume-point).
 
 ## Planning horizon
 
@@ -126,12 +126,12 @@ December 18, 2026 · source `ed870e06b` · overview and all six detailed plans.
 
 ### December 18 guidance split
 
-An independent reader prompted a direct comparison of recorded and planned visits in 00. The card and seal distinction now precedes the editor example in 01. A separate technical reviewer confirmed the guidance routes and R-07 ownership. Rechecked the examples and corrected the entry stamp’s fallback against `EntryStamp` and `RegionSummaryCard`. Verified links and dependencies at `091c6cbd9` with this revision. Phases 00 and 01 are ready. Phases 02–06 retain the original review.
+An independent reader prompted a direct comparison of recorded and planned visits in 00. The card and seal distinction now precedes the editor example in 01. A separate technical reviewer confirmed the guidance routes and R-07 ownership. Rechecked the examples and corrected the entry stamp’s fallback against `EntryStamp` and `RegionSummaryCard`. Verified links and dependencies at `091c6cbd9` with this revision. Both phases passed the revised plan review. Phases 02–06 retain the original review.
 
 ## Review and delivery
 
-[Planning PR #745](https://github.com/kyleve/Stuff/pull/745) introduces plans 01–06 at [`d94352dc890164ad06b4a3e8d4a4048587568625`](https://github.com/kyleve/Stuff/commit/d94352dc890164ad06b4a3e8d4a4048587568625). The [revised plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63) separates phase 00 from 01 and guides the first delivery. Keep implementation and verification on that PR while open. If it has merged, link the next delivery back to this proposal.
+[Planning PR #745](https://github.com/kyleve/Stuff/pull/745) introduces plans 01–06 at [`d94352dc890164ad06b4a3e8d4a4048587568625`](https://github.com/kyleve/Stuff/commit/d94352dc890164ad06b4a3e8d4a4048587568625). The [revised plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63) separates phase 00 from 01 and guides the first delivery. The PR includes phase 00 in [`847aa7ee4`](https://github.com/kyleve/Stuff/commit/847aa7ee47813f6aa0a4c2e13f83d37549fe79df). Keep implementation and verification on that PR while open. If it has merged, link the next delivery back to this proposal.
 
 ## Outcome
 
-Guidance verification passed. Publication pending. App implementation awaits a separate request.
+Phase 00 delivered the motion principles and Where examples for review. No app behavior changed.

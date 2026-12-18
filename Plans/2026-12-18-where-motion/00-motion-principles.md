@@ -1,6 +1,6 @@
 # 00 — Teach the four motion principles
 
-- Status: executing
+- Status: complete
 - Depends on: None
 - Shared context: [Overview](README.md) · [STU-383](https://linear.app/kve/issue/STU-383/use-motion-to-keep-dates-in-view-and-confirm-changes-in-where)
 
@@ -40,7 +40,7 @@ On December 18, 2026 the owner asked to deliver the principles first, separately
 ## Progress
 
 - [x] Write the four principles and Where examples.
-- [ ] Check both routes, review and publish the changes.
+- [x] Check both routes, review and publish the changes.
 
 ## Execution record
 
@@ -48,10 +48,12 @@ December 18, 2026 · started from [the reviewed split](https://github.com/kyleve
 
 The shared skill and Where examples passed `./sync-agents`, `./sync-agents --check` and `git diff --check`. Verified both guidance routes and their local links. The checker covered 59 instruction files and 13 owned skills. The UI skill uses 5,191 of 12,288 bytes. No Swift or app behavior changed.
 
+Independent review found no remaining issues. Published [`847aa7ee4`](https://github.com/kyleve/Stuff/commit/847aa7ee47813f6aa0a4c2e13f83d37549fe79df) on [PR #745](https://github.com/kyleve/Stuff/pull/745). Checked the PR at that revision on December 18 at 23:18 UTC. There were no review threads or comments. STU-383 remains In Review while the six app issues remain in Todo.
+
 ## Resume point
 
-Review the guidance diff and publish it on the existing PR.
+Complete in [PR #745](https://github.com/kyleve/Stuff/pull/745). No app work started.
 
 ## Outcome
 
-Pending guidance delivery.
+Contributors can find the [motion principles](../../.agents/skills/building-ui/SKILL.md#motion-principles) and the [Where examples](../../Where/Guidance/presentation.md#motion-in-where) through the existing UI guidance routes.
