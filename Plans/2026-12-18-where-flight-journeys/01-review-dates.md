@@ -78,8 +78,8 @@ If a protected sample becomes editable or an unrelated proposal disappears, comp
 - Ran `./test --only WhereCoreTests/SampleCorrectionAssessmentTests --only WhereCoreTests/DataIssueScannerTests --only WhereCoreTests/SampleCorrectionCoordinatorTests --only WhereCoreTests/FlightPointCorrectionAssessmentTests --only WhereCoreTests/GPSCorrectionReviewTests --only WhereCoreTests/FlightAssessmentTests`. Before the fix, three of 65 tests failed. One travel day created three reviews, including on direct lookup. Added separate checks for year rollover and a completed trip inside an unresolved observation window.
 
 - The independent code review caught an expiring hidden assessment near New Year, a skipped-midnight boundary and a fixture that sorted away the reversed order. Preserved deadlines from protected evidence, used the next local day boundary for visibility and retained input order in the fixture. The reviewer rechecked the changes.
-- The same six suites with `--no-generate` passed all 68 tests on iOS 27.2, including direct lookup, protected edits, dismissal and deadline expiry. The architecture and host checks, `./swiftformat --lint` and `git diff --check` passed. The delivery is the phase 01 commit on PR #739. This covers synthetic and existing fixtures, without a device or live sync.
+- The same six suites with `--no-generate` passed all 68 tests on iOS 27.2, including direct lookup, protected edits, dismissal and deadline expiry. The architecture and host checks, `./swiftformat --lint` and `git diff --check` passed. Delivered as [0be705274](https://github.com/kyleve/Stuff/commit/0be705274bf282a40daaed3bcbb8826421aa8666) on PR #739. This covers synthetic and existing fixtures, without a device or live sync.
 
 ## Resume point
 
-Continue at [phase 02](02-match-recordings.md#resume-point).
+Complete. [Phase 02](02-match-recordings.md#progress-and-execution-record) consumed these day and evidence rules.

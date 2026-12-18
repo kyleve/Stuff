@@ -41,7 +41,7 @@ the card. Day actions open the existing correction flow. Inferred names do
 not change calendar, report, or widget totals. Catalog names and counts work
 offline. Failed refreshes retain successful same-year content and offer retry.
 
-Completed flights appear in both history views. The calendar shows an airplane on each local flight day. Attachments and flights share one badge at the top-right of the day. The badge widens when both icons are present.
+Completed journeys appear once in each history view. The calendar shows an airplane on each local day supported by a completed recording. Gaps between periods stay empty. Attachments and flights share one badge at the top-right of the day. The badge widens when both icons are present.
 Each calendar month is one accessibility element. Its label gives regional totals; its value reads chronological stay spans with dated attachment and flight cues.
 Tap any detailed date to inspect it, or hold briefly and slide across visible dates. Lifting keeps the last card open. Ordinary swipes scroll. VoiceOver's **Inspect days** action starts on a visible day. Previous and next actions reveal rows in adjacent months using the existing month scroll targets.
 
@@ -330,9 +330,10 @@ confirmation, and the process reporting model applies and discloses the resultin
 
 ### Flight status and GPS corrections
 
-Locations shows a quiet notice for this installation's recent flight evidence.
-Settings → Data Resolution → Flight banner duration controls how long the notice
-stays visible after the flight's last observation. The device-local default is 24 hours.
+Locations shows a notice when this installation recorded part of a recent journey and a review remains visible.
+The most recent confirmation on any matched phone supplies the arrival. Until then, recent cruise evidence on either phone takes precedence over waiting.
+Settings → Data Resolution → Flight banner duration starts at confirmation or the last supported travel while arrival is pending.
+The device-local default is 24 hours. A later ordinary reading or delayed sync cannot restart it.
 The flight banner places the plane between two region pills. They show postal
 abbreviations or country codes, with full names for VoiceOver. A question mark
 holds the place of a missing endpoint. If neither endpoint is known, only the
@@ -347,12 +348,12 @@ Pending and completed rows show the route beside the date when it fits, with
 the status below. Opening the row shows the full explanation on Flight Day.
 Pending and completed reviews do not count as actionable issues. Historical device
 labels use the latest saved name, including after device removal.
-Reviews show flight evidence and the exact sample edits. Device labels appear
-above the banners only when the review includes another device or legacy data.
+The same scan supplies one summary per journey and the day's exact sample edits.
+Shared reviews distinguish each device's evidence and label the recording before point actions and Apply.
 Apply includes only flights with positive ground confirmation.
 Uncertain arrival timing permits exclusions only for independently supported airborne points.
 Completed flights remain correctable when another flight on the same day is pending.
-Each banner shows its flight's progress. Applying or dismissing the proposal retains pending flight information.
+Applying or dismissing a proposal preserves pending evidence. A matched confirmation can explain the journey even when no edits remain.
 Manual day editing stays available.
 The recorded-point list explains flight evidence and uncertain endpoints.
 Each point includes a map centered on its recorded coordinate and a text coordinate label.

@@ -1,6 +1,6 @@
 # 03 — Show one journey on both phones
 
-- **Status** · ready
+- **Status** · executing
 - **Depends on** · [02 · Match recordings](02-match-recordings.md)
 - **Shared context** · [One flight across recording devices](README.md)
 
@@ -92,12 +92,23 @@ If a rescan changes membership mid-edit, discard stale presentation selections a
 
 ## Progress and execution record
 
-- [ ] Integrate shared summaries, live notices and completed history.
-- [ ] Verify behavior, accessibility, snapshots, guidance and correction safety.
+- [x] Integrate shared summaries, live notices and completed history.
+- [x] Verify behavior, accessibility, snapshots, guidance and correction safety.
 - [ ] Review and publish with evidence.
 
-No implementation or acceptance checks yet.
+December 18, 2026 · Starting from [the verified phase 02 scan](https://github.com/kyleve/Stuff/commit/912ace8e821ee0f89eef876e0863e44e04ee48d3). The merged banner shows endpoint regions and the route. The shared banner preserves that presentation.
+
+- Connected the scene, standalone scanner, day detail and history. Matching stays in Core. A visible review and local participation select the latest notice. History derives one event from the completed periods. A scan that crosses the cruise deadline immediately rechecks the evidence in the foreground.
+- The first build found a missing main-actor annotation on an accessibility test helper. After fixing it, the 13 selected suites passed 151 tests on iOS 27.2. The mounted Locations test opened a wait, imported a second recording while the sheet was visible, applied the proposal and reopened the shared arrival. Only the confirming phone’s samples had attribution revisions.
+- Initial image review covered the same invented tracks as separate and shared recordings. The first four suites reported 14 new captures and 16 changed references. The changes were the duration footer and the evidence shown below each journey on a mixed day.
+- The expanded run passed 165 tests across 13 suites with `./test --only WhereCoreTests/DataIssueScannerTests --only WhereCoreTests/DayAggregatorTests --only WhereCoreTests/SampleCorrectionCoordinatorTests --only WhereUITests/YearReportModelTests --only WhereUITests/ResolveModelTests --only WhereUITests/ResolutionViewTests --only WhereUITests/FlightReviewModelTests --only WhereUITests/FlightReviewPresentationTests --only WhereUITests/CalendarDayInspectionTests --only WhereUITests/PresenceJourneyItemTests --only WhereUITests/PresenceTimelineListTests --only WhereUITests/LocationsFlightNoticeTests --only WhereUITests/LocationsViewTests`. Both local identities handled an overdue cruise update. Both write types handled replacement scans in either order, failed reads and errors after newer evidence. Mounted Resolve followed a match, dismissal and split without losing the open day. The same-second accessibility check activated the one eligible button. A final case checks that navigation prefers the latest travel date over later restoration access.
+- A fresh review across all phases found a ready edit could conceal the shared arrival. Changed the headline while retaining the actionable row. Kept the scene’s committed dismissal through a failed scan and the detail mounted when its row changes. Disambiguated identical device names and prevented a due refresh from cancelling its own name lookup. Invalidated requests on a year change. The reviewer rechecked these paths. Corrected the synthetic Apply example to retain the pending recorder’s regions.
+- Ran `./test --snapshots --review` with `--record missing` for settings, Locations, Resolve and Flight Day, then `--record failed` for settings, Flight Day and point rows. These deliberate recording runs reported differences. Inspected light, dark, increased contrast, large type and accessibility examples across the affected screens. Strengthened the device label on Apply. The final set has 18 new images and 16 revised references.
+- Final verification on iPhone 17 with iOS 27.2 used `./test --review --record never` across the seven affected bundles. The six unit bundles passed (1,054 Core, 849 UI, 112 across the other four, from Swift Testing’s per-bundle summaries). All 84 snapshot tests passed, including the eight specified suites. The image checks use the repository’s comparison tolerance. A previous accessibility annotation for the synthetic region list was inside that tolerance. Re-recorded just that image and checked the corrected labels.
+- `./sync-agents`, `./sync-agents --check`, `./xcstrings --lint`, `./sf-symbols --lint`, `./swiftformat --lint`, `git diff --check`, the architecture rules and host checks passed. This keeps the existing foreground scheduler and scanner ownership. No new synchronization protocol or persistence boundary was introduced.
+- Coverage uses simulator accessibility elements, mounted actions and synthetic observations. Physical device VoiceOver, live cross-device sync and the original private data on hardware were not exercised. No personal recordings or exports are included.
+- The final eight suites listed above passed all ten tests with `./test --snapshots --review --no-build --record never` and their listed `--only` selectors. No differences were reported for the new shared journey or same-second examples.
 
 ## Resume point
 
-After an execution request and verified phase 02, inspect the actual group output and current banner code. Start with the mounted two-phone scenario. Record the revision, results, limitations and delivery link here.
+Publish the reviewed changes to [PR #739](https://github.com/kyleve/Stuff/pull/739) and link the implementation revision here.

@@ -15,7 +15,7 @@ public enum PlannedStayStart: String, Sendable, CaseIterable {
     case endOfLastStay
 }
 
-/// How long a flight remains eligible for the Locations banner after its last observation.
+/// Banner duration from confirmation or, while pending, the last supported travel.
 public enum FlightNoticeDuration: Int, Sendable, CaseIterable {
     case hour1 = 1
     case hours3 = 3

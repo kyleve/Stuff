@@ -3,8 +3,7 @@ import SwiftUI
 import WhereCore
 
 struct FlightJourneyDetails: View {
-    let flight: FlightAssessment
-    let arrival: FlightAssessment.Arrival
+    let flight: FlightHistory.Journey
     let calendar: Calendar
     var showsObservationTimes = false
     @Environment(\.stylesheet) private var stylesheet
@@ -19,9 +18,9 @@ struct FlightJourneyDetails: View {
             }
             FlightJourneyObservations(
                 flight: flight,
-                arrival: arrival,
                 calendar: calendar,
-                showsTimes: showsObservationTimes,
+                // Dates alone would make two periods on the same day look identical.
+                showsTimes: showsObservationTimes || flight.periods.count > 1,
             )
             .font(showsObservationTimes ? .footnote : .caption)
             .foregroundStyle(showsObservationTimes ? .primary : .secondary)
@@ -31,13 +30,12 @@ struct FlightJourneyDetails: View {
 }
 
 private struct FlightJourneyObservations: View {
-    let flight: FlightAssessment
-    let arrival: FlightAssessment.Arrival
+    let flight: FlightHistory.Journey
     let calendar: Calendar
     let showsTimes: Bool
 
     var body: some View {
-        ForEach(Array(flight.supportedPeriods.enumerated()), id: \.offset) { _, period in
+        ForEach(flight.periods, id: \.self) { period in
             Text(showsTimes
                 ? WhereFormat.calendarFlightPeriod(period, calendar: calendar)
                 : DateRangeFormatting.abbreviated(
@@ -46,10 +44,10 @@ private struct FlightJourneyObservations: View {
                     calendar: calendar,
                 ))
         }
-        if arrival.isTimingUncertain {
+        if flight.arrival.isTimingUncertain {
             Text(.flightStatusUncertainTitle)
             Text(String(localized: .flightStatusGroundObserved(
-                WhereFormat.calendarFlightTime(arrival.firstGroundAt, calendar: calendar),
+                WhereFormat.calendarFlightTime(flight.arrival.firstGroundAt, calendar: calendar),
             )))
         }
     }

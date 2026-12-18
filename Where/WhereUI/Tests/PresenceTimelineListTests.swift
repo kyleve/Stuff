@@ -8,6 +8,50 @@ import WhereCore
 
 @MainActor
 struct PresenceTimelineListTests {
+    @Test func sharedArrivalHasOneAnchorAndAnnouncesBothPeriodsAndUncertainty() async throws {
+        let report = PreviewSupport.loadedYearReportModel()
+        let calendar = report.calendar
+        let trip = FlightHistoryFixture(
+            overnightInto: CalendarDay(year: report.selectedYear, month: 10, day: 14),
+            calendar: calendar,
+        )
+        let recorded = PresenceJourneyItem.items(
+            stints: [],
+            flightHistory: FlightHistory([trip.journey], calendar: calendar),
+            year: report.selectedYear,
+            calendar: calendar,
+        )
+        let items = recorded.map(PresenceTimelineRows.Item.recorded)
+        #expect(items.map(\.id) == [.flight(trip.journey.id)])
+        let rows = PresenceTimelineRows(
+            items: items,
+            report: report,
+            forecasts: [],
+            openPlanning: nil,
+        )
+        let host = UIHostingController(rootView: rows.whereBroadwayRoot())
+        try await show(host) { _ in
+            let title = String(localized: .historyFlight)
+            @MainActor func announcements() -> [String] {
+                HostedAccessibility.objects(in: host.view)
+                    .compactMap(\.accessibilityLabel)
+                    .filter { $0.contains(title) }
+            }
+            try await waitForHostedState("Find the journey row", in: host.view) {
+                !announcements().isEmpty
+            }
+            let labels = announcements()
+            try #require(labels.count == 1)
+            for period in trip.periods {
+                #expect(labels[0].contains(WhereFormat.calendarFlightPeriod(
+                    period,
+                    calendar: calendar,
+                )))
+            }
+            #expect(labels[0].contains(String(localized: .flightStatusUncertainTitle)))
+        }
+    }
+
     @Test(arguments: [false, true])
     func estimateFollowsOnlyTheCurrentCardAndItsJoinedPlan(joins: Bool) throws {
         let today = PlanningModelTestSupport.today
@@ -54,7 +98,7 @@ struct PresenceTimelineListTests {
         let report = try #require(model.report)
         let items = PresenceJourneyItem.items(
             stints: PresenceTimeline.stints(from: report, calendar: model.calendar),
-            flights: model.completedFlights,
+            flightHistory: model.flightHistory,
             year: report.year,
             calendar: model.calendar,
         )

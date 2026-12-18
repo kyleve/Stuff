@@ -111,7 +111,7 @@ If a candidate is unsafe, leave it separate and add the counterexample alongside
 - [x] Publish journeys with the scan. Verify reuse, invalidation, reconstruction and unchanged source data and edits.
 - [x] Review, document the limits and publish.
 
-December 18, 2026 · Built on [phase 01](https://github.com/kyleve/Stuff/commit/0be705274bf282a40daaed3bcbb8826421aa8666) and integrated [the new banners](https://github.com/kyleve/Stuff/pull/735) at `58b3edafa`. [PR #739](https://github.com/kyleve/Stuff/pull/739) carries the implementation. The merge keeps the endpoint regions and the protected day calculation.
+December 18, 2026 · Built on [phase 01](https://github.com/kyleve/Stuff/commit/0be705274bf282a40daaed3bcbb8826421aa8666) and integrated [the new banners](https://github.com/kyleve/Stuff/pull/735) at `58b3edafa`. [PR #739](https://github.com/kyleve/Stuff/pull/739) carries [the implementation at 912ace8e8](https://github.com/kyleve/Stuff/commit/912ace8e821ee0f89eef876e0863e44e04ee48d3). The merge keeps the endpoint regions and the protected day calculation.
 
 - Verified the proposed limits on invented tracks. The shorter 3 h 50 min recording matched the six-hour recording at noon and overnight. Pairwise agreement, a 50% overlap on each track and GPS agreement at both ends within two minutes and 2 km are deliberately conservative. Sparse endpoints, weak accuracy and ambiguous chains can leave real flights separate.
 - `./test WhereCoreTests WhereUITests` passed 1,874 tests on iOS 27.2. Scanner and service tests cover reuse, a fresh scanner, forced reads, invalidation during a read, removal and simulated imports. The scanner keeps both assessments and all correction inputs. No saved match, migration or new sync operation.
@@ -120,4 +120,4 @@ December 18, 2026 · Built on [phase 01](https://github.com/kyleve/Stuff/commit/
 
 ## Resume point
 
-Continue with [phase 03](03-shared-journey.md#resume-point).
+Complete. [Phase 03](03-shared-journey.md#progress-and-execution-record) adopted the scan’s journey collection.

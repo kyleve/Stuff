@@ -179,8 +179,22 @@ public actor DataIssueScanner: WhereShutdownable {
                 let completed = assessment.flights.filter {
                     $0.completedDays(in: calendar).contains { $0.year == year }
                 }
-                let relevant = Set((reviews.flatMap(\.flights) + completed)
-                    .map(FlightJourney.MemberID.init))
+                let visible = Set(reviews.flatMap(\.flights).map(FlightJourney.MemberID.init))
+                let relevant = visible.union(completed.map(FlightJourney.MemberID.init))
+                // A recorder outside this report year can supply a visible
+                // journey's only recent cruise evidence. Expire it on time.
+                var nextReassessmentAt = assessment.nextReassessmentAt
+                for journey in journeys where journey.isPending && journey.members.contains(
+                    where: { visible.contains(FlightJourney.MemberID($0)) },
+                ) {
+                    for member in journey.members {
+                        if let date = member.reassessment.scheduledDate, date > currentDate,
+                           date < (nextReassessmentAt ?? .distantFuture)
+                        {
+                            nextReassessmentAt = date
+                        }
+                    }
+                }
                 return DataIssueScanResult(
                     revision: UUID(),
                     issues: issues,
@@ -189,7 +203,7 @@ public actor DataIssueScanner: WhereShutdownable {
                     journeys: journeys.filter { journey in
                         journey.members.contains { relevant.contains(FlightJourney.MemberID($0)) }
                     },
-                    nextReassessmentAt: assessment.nextReassessmentAt,
+                    nextReassessmentAt: nextReassessmentAt,
                 )
             }
             guard revision == invalidationRevision,

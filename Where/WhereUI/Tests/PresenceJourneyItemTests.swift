@@ -20,9 +20,10 @@ struct PresenceJourneyItemTests {
         month: Int = 1,
         hour: Int = 12,
         pending: Bool = false,
+        departureSampleID: UUID = UUID(),
     ) -> FlightAssessment {
         FlightAssessment(
-            id: .init(recordingSource: .legacy, departureSampleID: UUID()),
+            id: .init(recordingSource: .legacy, departureSampleID: departureSampleID),
             startedAt: date(day, month: month, hour: hour),
             lastObservationAt: date(
                 day,
@@ -46,7 +47,7 @@ struct PresenceJourneyItemTests {
         )
     }
 
-    @Test func uncertainArrivalKeepsTheFlightWithoutSplittingUnobservedDays() {
+    @Test func uncertainArrivalKeepsTheFlightWithoutSplittingUnobservedDays() throws {
         let original = flight(day: 3)
         let uncertain = FlightAssessment(
             id: original.id,
@@ -64,32 +65,36 @@ struct PresenceJourneyItemTests {
             inferredEndpoints: [],
             supportedIntervals: original.supportedIntervals,
         )
-        #expect(uncertain.completedDays(in: calendar) == [CalendarDay(
+        let history = FlightHistory([FlightJourney(uncertain)], calendar: calendar)
+        let journey = try #require(history.journeys.first)
+        #expect(journey.days == [CalendarDay(
             year: 2026,
             month: 1,
             day: 3,
         )])
         #expect(PresenceJourneyItem.items(
             stints: [],
-            flights: [uncertain],
+            flightHistory: history,
             year: 2026,
             calendar: calendar,
-        ) == [.flight(uncertain)])
+        ) == [.flight(journey)])
     }
 
-    @Test func splitsOverlappingStaysWithoutChangingAnyRegionDay() {
+    @Test func splitsOverlappingStaysWithoutChangingAnyRegionDay() throws {
         let stints = [Region.california, .newYork].map {
             RegionStint(region: $0, start: date(1), end: date(5), dayCount: 5)
         }
-        let flight = flight(day: 3)
+        let flight = FlightJourney(flight(day: 3))
+        let history = FlightHistory([flight, flight], calendar: calendar)
+        let journey = try #require(history.journeys.first)
         let items = PresenceJourneyItem.items(
             stints: stints,
-            flights: [flight, flight],
+            flightHistory: history,
             year: 2026,
             calendar: calendar,
         )
-        #expect(items.count == 5)
-        #expect(items[2] == .flight(flight))
+        try #require(items.count == 5)
+        #expect(items[2] == .flight(journey))
         for region in [Region.california, .newYork] {
             let segments = items.compactMap { item -> RegionStint? in
                 if case let .stay(stint) = item, stint.region == region {
@@ -146,9 +151,11 @@ struct PresenceJourneyItemTests {
             supportedIntervals: [.init(start: departedAt, end: arrivedAt, kind: .observedMotion)],
         )
 
+        let history = FlightHistory([FlightJourney(flight)], calendar: calendar)
+        let journey = try #require(history.journeys.first)
         let items = PresenceJourneyItem.items(
             stints: stints,
-            flights: [flight],
+            flightHistory: history,
             year: 2026,
             calendar: calendar,
         )
@@ -166,7 +173,7 @@ struct PresenceJourneyItemTests {
                 end: departure.startOfDay(in: calendar),
                 dayCount: 25,
             )),
-            .flight(flight),
+            .flight(journey),
             .stay(RegionStint(
                 region: .newYork,
                 start: departure.startOfDay(in: calendar),
@@ -178,7 +185,7 @@ struct PresenceJourneyItemTests {
     }
 
     @Test(arguments: [false, true])
-    func shorterVisitInterruptsNewYorkBeforeTheSeptember20Flight(reversed: Bool) {
+    func shorterVisitInterruptsNewYorkBeforeTheSeptember20Flight(reversed: Bool) throws {
         let days = (13 ... 23).map { day in
             var regions: Set<Region> = []
             if day <= 20 {
@@ -194,10 +201,11 @@ struct PresenceJourneyItemTests {
         }
         let report = YearReport(year: 2026, days: days, totals: [:])
         let stints = PresenceTimeline.stints(from: report, calendar: calendar)
-        let flight = flight(day: 20, month: 9)
+        let history = FlightHistory([FlightJourney(flight(day: 20, month: 9))], calendar: calendar)
+        let journey = try #require(history.journeys.first)
         let items = PresenceJourneyItem.items(
             stints: reversed ? stints.reversed() : stints,
-            flights: [flight],
+            flightHistory: history,
             year: 2026,
             calendar: calendar,
         )
@@ -221,7 +229,7 @@ struct PresenceJourneyItemTests {
                 end: date(20, month: 9),
                 dayCount: 7,
             )),
-            .flight(flight),
+            .flight(journey),
             .stay(RegionStint(
                 region: .california,
                 start: date(20, month: 9),
@@ -232,19 +240,23 @@ struct PresenceJourneyItemTests {
         #expect(Set(items.map(\.id)).count == items.count)
     }
 
-    @Test func flightOnlyHistoryIsChronologicalAndExcludesPendingAndOtherYears() {
-        let morning = flight(day: 3, hour: 8)
-        let evening = flight(day: 3, hour: 18)
+    @Test(arguments: [false, true])
+    func conflictingDepartureIDsKeepSeparateEventsAndExcludePendingAndOtherYears(reversed: Bool) {
+        let sampleID = UUID()
+        let morning = FlightJourney(flight(day: 3, hour: 8, departureSampleID: sampleID))
+        let evening = FlightJourney(flight(day: 3, hour: 18, departureSampleID: sampleID))
+        let groups = [morning, FlightJourney(flight(day: 4, pending: true)), evening]
+        let history = FlightHistory(reversed ? groups.reversed() : groups, calendar: calendar)
         let items = PresenceJourneyItem.items(
             stints: [],
-            flights: [evening, flight(day: 4, pending: true), morning],
+            flightHistory: history,
             year: 2026,
             calendar: calendar,
         )
-        #expect(items == [.flight(morning), .flight(evening)])
+        #expect(items.map(\.id) == [.flight(morning.id), .flight(evening.id)])
         #expect(PresenceJourneyItem.items(
             stints: [],
-            flights: [morning],
+            flightHistory: history,
             year: 2027,
             calendar: calendar,
         ).isEmpty)
@@ -273,13 +285,19 @@ struct PresenceJourneyItemTests {
         )
         let forward = PresenceJourneyItem.items(
             stints: [],
-            flights: [first, second],
+            flightHistory: FlightHistory(
+                [first, second].map(FlightJourney.init),
+                calendar: calendar,
+            ),
             year: 2026,
             calendar: calendar,
         )
         let reverse = PresenceJourneyItem.items(
             stints: [],
-            flights: [second, first],
+            flightHistory: FlightHistory(
+                [second, first].map(FlightJourney.init),
+                calendar: calendar,
+            ),
             year: 2026,
             calendar: calendar,
         )
@@ -287,14 +305,65 @@ struct PresenceJourneyItemTests {
         #expect(forward == reverse)
     }
 
-    @Test func flightCrossingNewYearPrecedesFirstStay() {
-        let crossing = flight(day: 0, hour: 23)
+    @Test(arguments: [false, true])
+    func onlyCompletedRecordingsSplitAStayAtTheFirstSupportedDeparture(bothComplete: Bool) throws {
+        let trip = FlightHistoryFixture(
+            overnightInto: CalendarDay(year: 2026, month: 1, day: 4),
+            calendar: calendar,
+        )
+        let group = FlightJourney(members: [trip.second, bothComplete ? trip.first : trip.waiting])
+        let history = FlightHistory([group], calendar: calendar)
+        let journey = try #require(history.journeys.first)
+        let boundary = bothComplete ? 3 : 4
+        let departureDay = CalendarDay(year: 2026, month: 1, day: 3)
+        #expect(history.byDay.keys.contains(departureDay) == bothComplete)
+        let stint = RegionStint(region: .california, start: date(1), end: date(6), dayCount: 6)
+        let items = PresenceJourneyItem.items(
+            stints: [stint],
+            flightHistory: history,
+            year: 2026,
+            calendar: calendar,
+        )
+        #expect(items == [
+            .stay(RegionStint(
+                region: .california,
+                start: date(1),
+                end: date(boundary - 1),
+                dayCount: boundary - 1,
+            )),
+            .flight(journey),
+            .stay(RegionStint(
+                region: .california,
+                start: date(boundary),
+                end: date(6),
+                dayCount: 7 - boundary,
+            )),
+        ])
+        try #require(items.count == 3)
+        #expect(items[1].start == (bothComplete ? trip.first.startedAt : trip.second.startedAt))
+        #expect(journey.periods == (bothComplete ? trip.periods : trip.second.supportedPeriods))
+        #expect(journey.arrival == trip.second.progress.arrival)
+    }
+
+    @Test func flightCrossingNewYearPrecedesFirstStay() throws {
+        let trip = FlightHistoryFixture(
+            overnightInto: CalendarDay(year: 2026, month: 1, day: 1),
+            calendar: calendar,
+        )
+        let history = FlightHistory([trip.journey], calendar: calendar)
+        let crossing = try #require(history.journeys.first)
         let stint = RegionStint(region: .california, start: date(1), end: date(3), dayCount: 3)
         #expect(PresenceJourneyItem.items(
             stints: [stint],
-            flights: [crossing],
+            flightHistory: history,
             year: 2026,
             calendar: calendar,
         ) == [.flight(crossing), .stay(stint)])
+        #expect(PresenceJourneyItem.items(
+            stints: [],
+            flightHistory: history,
+            year: 2025,
+            calendar: calendar,
+        ) == [.flight(crossing)])
     }
 }

@@ -4,6 +4,47 @@ import Testing
 @_spi(Testing) @testable import WhereCore
 
 struct DataIssueScannerTests {
+    @Test func priorYearMemberCanChangeAJourneyWithoutChangingTheVisibleReview() async throws {
+        let store = try SwiftDataStore.inMemory()
+        let route = FlightTrajectoryFixtures.self
+        let clock = MutableClock(route.date(minutes: 2))
+        let second = FlightTrajectoryFixtures.PairedFlight().secondDevice
+        let samples = [
+            route.sample(1, minutes: -10.25, east: 0),
+            route.sample(2, minutes: -5.25, east: 75),
+            route.sample(3, minutes: -0.25, east: 150),
+            route.sample(4, minutes: 0.25, east: 157.5),
+            route.sample(101, minutes: -10.25, east: 0, deviceID: second),
+            route.sample(102, minutes: -5.25, east: 75, deviceID: second),
+            route.sample(103, minutes: 0.25, east: 157.5, deviceID: second),
+            route.sample(104, minutes: 1.25, east: 157.5, deviceID: second),
+        ]
+        try await store.perform {
+            for sample in samples {
+                try await store.add(sample: sample)
+            }
+        }
+        let scanner = makeReviewScanner(store: store, now: { clock.now })
+        func scan() async throws -> DataIssueScanResult {
+            try await scanner.scan(
+                year: 2026,
+                primaryRegions: [],
+                driftThresholdMeters: 1000,
+                force: false,
+            )
+        }
+        let initial = try await scan()
+        #expect(initial.reviews.flatMap(\.flights).map(\.progress) == [.awaitingArrival])
+        #expect(initial.journeys.map(\.progress) == [.flightLikely])
+        #expect(initial.journeys.first?.members.count == 2)
+        #expect(initial.nextReassessmentAt == route.date(minutes: 30.25))
+        clock.advance(by: 28.25 * 60)
+        let expired = try await scan()
+        #expect(expired.reviews == initial.reviews)
+        #expect(expired.journeys.map(\.progress) == [.awaitingArrival])
+        #expect(expired.nextReassessmentAt == nil)
+    }
+
     @Test func hiddenPriorYearCruiseStillExpiresProtectedEvidence() async throws {
         let store = try SwiftDataStore.inMemory()
         let clock = MutableClock(FlightTrajectoryFixtures.date(minutes: 1))

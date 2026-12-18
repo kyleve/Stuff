@@ -5,6 +5,48 @@ import Testing
 @testable import WhereUI
 
 struct FlightReviewPresentationTests {
+    @Test func sameSecondReadingsKeepDistinctRoutesAndOnlyConfirmedActions() throws {
+        let scan = PreviewSupport.pairedFlightScan(ready: true)
+        let review = try #require(scan.reviews.first)
+        let display = FlightReviewPresentation(review: review, journeys: scan.journeys)
+        let remote = FlightAssessment.RecordingSource.device(PreviewSupport.secondFlightDevice)
+        let local = FlightAssessment.RecordingSource.device(CurrentRecordingDevice.preview.id)
+        #expect(display.journeys.count == 1)
+        #expect(display.recordingSources == [local, remote])
+        #expect(display.editedSources == [remote])
+        #expect(display.editedPoints.allSatisfy { $0.recordingSource == remote })
+        let proposal = try #require(review.proposal)
+        #expect(proposal.resultingRegions == [.california, .newYork, .other])
+        #expect(review.pointCorrections.allSatisfy { $0.resultingRegions.contains(.other) })
+        #expect(Set(display.editedPoints.map(\.sample.id)) == Set(proposal.edits.map(\.sampleID)))
+        let edit = try #require(display.editedPoints.first)
+        let sameSecond = display.recordedPoints.filter {
+            $0.point.sample.timestamp == edit.sample.timestamp
+        }
+        #expect(Set(sameSecond.map(\.point.recordingSource)) == [local, remote])
+        #expect(sameSecond.compactMap(\.correction).map(\.sampleID) == [edit.sample.id])
+        #expect(Set(display.map.routes.map(\.id)) == [local, remote])
+        for route in display.map.routes {
+            #expect(route.coordinates == review.points.filter {
+                $0.recordingSource == route.id
+            }.map(\.sample.coordinate))
+        }
+    }
+
+    @Test func anAdjacentDayMemberSuppliesStatusWithoutAddingPointsOrEdits() throws {
+        let scan = PreviewSupport.pairedFlightScan()
+        let local = PreviewSupport.flightReview(state: .waiting)
+        let completed = try #require(scan.completedFlights.first)
+        let journey = FlightJourney(members: local.flights + [completed])
+        let display = FlightReviewPresentation(review: local, journeys: [journey])
+        #expect(display.journeys.first?.isPending == false)
+        #expect(display.recordingSources.contains(completed.id.recordingSource))
+        #expect(display.map.routes.count == 1)
+        #expect(display.recordedPoints.map(\.id) == local.points.map(\.sample.id))
+        #expect(display.editedSources.isEmpty)
+        #expect(display.recordedPoints.compactMap(\.correction).isEmpty)
+    }
+
     @Test func uncertainArrivalPreviewOffersOnlySupportedPoints() throws {
         let review = PreviewSupport.flightReview(state: .uncertainArrival)
         let flight = try #require(review.flight)

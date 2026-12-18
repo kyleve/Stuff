@@ -77,7 +77,11 @@ private struct ResolutionFlightMonthSection: View {
             ForEach(month.rows) { row in
                 switch row {
                     case let .notice(review):
-                        FlightReviewLink(review: review, report: report)
+                        FlightReviewLink(
+                            review: review,
+                            journeys: resolve.journeys(for: review),
+                            report: report,
+                        )
                     case let .issue(issue):
                         IssueRow(issue: issue, report: report, resolve: resolve)
                 }
@@ -89,10 +93,10 @@ private struct ResolutionFlightMonthSection: View {
     }
 
     /// An actionable issue can replace a banner while retaining the same day ID.
-    private var noticeIDs: [FlightAssessment.ID] {
+    private var noticeIDs: [FlightJourney.ID] {
         month.rows.compactMap { row in
             switch row {
-                case let .notice(review): review.flight?.id
+                case let .notice(review): resolve.journeys(for: review).first?.id
                 case .issue: nil
             }
         }
@@ -109,22 +113,21 @@ private struct ResolutionFlightMonthSection: View {
 
 private struct FlightReviewLink: View {
     let review: GPSCorrectionReview
+    let journeys: [FlightJourney]
     let report: YearReportModel
     @Environment(\.stylesheet.flightStatus.motion) private var motion
 
     var body: some View {
-        let flight = review.flight
-        let status = WhereFormat.flightStatus(review.state, flight: flight)
-        NavigationLink {
-            FlightDayDetailView(review: review, report: report)
-        } label: {
+        let journey = journeys.first
+        let status = WhereFormat.flightStatus(review, journey: journey)
+        NavigationLink(value: ResolutionReviewRoute.review(review, journeys: journeys)) {
             ResolutionIssueLabel(
                 title: WhereFormat.resolutionReviewDate(review.day.day, calendar: report.calendar),
                 subtitle: String(localized: status.title),
-                route: flight.map(review.flightRegions(for:)),
+                route: journey.map(review.flightRegions(for:)),
             )
-            .modifier(FlightBannerReveal(hasFlight: flight != nil))
-            .id(flight?.id)
+            .modifier(FlightBannerReveal(hasFlight: journey != nil))
+            .id(journey?.id)
             .transition(FlightBannerTransition(motion: motion))
         }
     }
@@ -135,19 +138,42 @@ private struct IssueRow: View {
     let report: YearReportModel
     let resolve: ResolveModel
 
-    @Environment(\.stylesheet) private var stylesheet
+    var body: some View {
+        IssueLink(issue: issue, report: report, resolve: resolve)
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                if issue.isDismissible {
+                    DismissIssueButton(issue: issue, resolve: resolve)
+                }
+            }
+    }
+}
+
+private struct IssueLink: View {
+    let issue: any DataIssue
+    let report: YearReportModel
+    let resolve: ResolveModel
 
     var body: some View {
-        NavigationLink {
-            ResolutionIssueDestination(issue: issue, report: report, resolve: resolve)
-        } label: {
-            ResolutionIssueLabel(title: title, subtitle: subtitle)
+        let label = ResolutionIssueLabel(title: title, subtitle: subtitle)
+        switch issue.resolution {
+            case let .backfill(range):
+                NavigationLink {
+                    ManualDayView(report: report, mode: .add(prefill: range))
+                } label: { label }
+            case .markTravelDay:
+                NavigationLink {
+                    AbruptChangeDetailView(issue: issue, report: report, resolve: resolve)
+                } label: { label }
+            case let .correctSamples(proposal):
+                NavigationLink(value: route(for: proposal)) { label }
         }
-        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            if issue.isDismissible {
-                DismissIssueButton(issue: issue, resolve: resolve)
-            }
+    }
+
+    private func route(for proposal: SampleCorrectionProposal) -> ResolutionReviewRoute {
+        guard let review = resolve.review(for: issue) else {
+            return .missing(id: issue.id, day: proposal.day)
         }
+        return .review(review, journeys: resolve.journeys(for: review))
     }
 
     private var title: String {
@@ -213,23 +239,45 @@ private struct DismissIssueButton: View {
     }
 }
 
-private struct ResolutionIssueDestination: View {
-    let issue: any DataIssue
+/// Keep the original day mounted even if a scan removes the row during a save.
+/// The detail owns subsequent scan updates and any outstanding write.
+enum ResolutionReviewRoute: Hashable {
+    case review(GPSCorrectionReview, journeys: [FlightJourney])
+    case missing(id: DataIssueID, day: DayPresence)
+
+    private var id: DataIssueID {
+        switch self {
+            case let .review(review, _): review.id
+            case let .missing(id, _): id
+        }
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.id == rhs.id
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+    }
+}
+
+struct ResolutionReviewDestination: View {
+    let route: ResolutionReviewRoute
     let report: YearReportModel
     let resolve: ResolveModel
 
     var body: some View {
-        switch issue.resolution {
-            case let .backfill(range):
-                ManualDayView(report: report, mode: .add(prefill: range))
-            case .markTravelDay:
-                AbruptChangeDetailView(issue: issue, report: report, resolve: resolve)
-            case let .correctSamples(proposal):
-                if let review = resolve.review(for: issue) {
-                    FlightDayDetailView(review: review, report: report)
-                } else {
-                    MissingFlightReview(day: proposal.day, report: report)
-                }
+        switch route {
+            case let .review(review, journeys):
+                let scan = resolve.latestScan
+                let current = scan?.reviews.first { $0.id == review.id }
+                FlightDayDetailView(
+                    review: current ?? review,
+                    journeys: current.flatMap { scan?.journeys(for: $0) } ?? journeys,
+                    report: report,
+                )
+            case let .missing(_, day):
+                MissingFlightReview(day: day, report: report)
         }
     }
 }

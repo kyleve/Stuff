@@ -3845,6 +3845,17 @@
         }
       }
     },
+    "flight.review.point.actionAtSource" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ at %2$@. %3$@"
+          }
+        }
+      }
+    },
     "flight.review.point.airborne" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4055,6 +4066,28 @@
         }
       }
     },
+    "flight.review.recording.confirmed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Arrival confirmed"
+          }
+        }
+      }
+    },
+    "flight.review.recording.waiting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Not enough readings to confirm arrival"
+          }
+        }
+      }
+    },
     "flight.review.refreshed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4176,6 +4209,17 @@
         }
       }
     },
+    "flight.status.device.qualified" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Recorded on %1$@ (%2$@)"
+          }
+        }
+      }
+    },
     "flight.status.groundObserved" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4271,6 +4315,17 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "From %@"
+          }
+        }
+      }
+    },
+    "flight.status.sharedArrival.description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Ground readings from a device on this flight confirm arrival. Each device’s readings determine which GPS points you can edit."
           }
         }
       }
@@ -12000,7 +12055,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Measured from the flight’s last GPS reading."
+            "value" : "Measured from arrival confirmation or, while waiting, the last GPS evidence of flight."
           }
         }
       }

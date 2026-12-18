@@ -8,13 +8,11 @@ struct LocationsFlightNotice: View {
     @Environment(\.stylesheet.flightStatus) private var style
 
     var body: some View {
-        if let review = report.liveFlightReview,
-           let flight = report.liveFlightAssessment(in: review)
-        {
+        if let notice = report.liveFlightNotice {
             LocationsFlightLink(
                 report: report,
-                review: review,
-                flight: flight,
+                review: notice.review,
+                journey: notice.journey,
                 openReview: openReview,
             )
             .buttonStyle(CardSurfaceButtonStyle(
@@ -24,7 +22,7 @@ struct LocationsFlightNotice: View {
             ))
             .accessibilityHint(String(localized: .flightStatusOpenReview))
             .zIndex(1)
-            .id(flight.id)
+            .id(notice.journey.id)
             .transition(FlightBannerTransition(motion: style.motion))
         }
     }
@@ -37,7 +35,7 @@ struct LocationsFlightNoticeAnimation: ViewModifier {
     @Environment(\.stylesheet.flightStatus.motion) private var motion
 
     func body(content: Content) -> some View {
-        let id = report.liveFlightReview.flatMap(report.liveFlightAssessment(in:))?.id
+        let id = report.liveFlightNotice?.journey.id
         content.animation(motion.layoutAnimation(showing: id != nil), value: id)
     }
 }
@@ -45,13 +43,13 @@ struct LocationsFlightNoticeAnimation: ViewModifier {
 private struct LocationsFlightLink: View {
     let report: YearReportModel
     let review: GPSCorrectionReview
-    let flight: FlightAssessment
+    let journey: FlightJourney
     let openReview: ((GPSCorrectionReview) -> Void)?
 
     var body: some View {
         let banner = FlightStatusBanner(
             review: review,
-            flight: flight,
+            journey: journey,
         )
         if let openReview {
             Button { openReview(review) } label: { banner }

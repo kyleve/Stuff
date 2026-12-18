@@ -6,12 +6,17 @@ import WhereCore
 /// The information shared by actionable and informational GPS point rows.
 struct FlightReviewPointContent: View {
     let point: FlightReviewPresentation.Point
+    let deviceLabel: String?
     @Environment(\.stylesheet) private var stylesheet
 
     var body: some View {
         VStack(alignment: .leading) {
             Text(point.point.sample.timestamp, format: .dateTime.hour().minute().second())
                 .font(stylesheet.flightReviewPoint.titleFont)
+            if let deviceLabel {
+                Text(deviceLabel)
+                    .font(stylesheet.flightReviewPoint.detailFont)
+            }
             Text(point.point.regions.isEmpty
                 ? String(localized: .flightReviewPointExcluded)
                 : point.point.regions.map(\.localizedName).sorted().joined(separator: ", "))

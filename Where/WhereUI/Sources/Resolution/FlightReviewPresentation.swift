@@ -2,7 +2,14 @@ import Foundation
 import RegionKit
 import WhereCore
 
-/// Builds map geometry and edit lookups once for each accepted review value.
+extension SampleCorrectionPoint {
+    var recordingSource: FlightAssessment.RecordingSource {
+        sample.recordingDeviceID.map(FlightAssessment.RecordingSource.device) ?? .legacy
+    }
+}
+
+/// A scan can change which recordings agree without changing the day's edits.
+/// Build the summaries, map geometry and action lookups from one publication.
 struct FlightReviewPresentation {
     struct Point: Identifiable {
         enum Evidence: Equatable {
@@ -43,6 +50,9 @@ struct FlightReviewPresentation {
     }
 
     let review: GPSCorrectionReview
+    let journeys: [FlightJourney]
+    let recordingSources: Set<FlightAssessment.RecordingSource>
+    let editedSources: [FlightAssessment.RecordingSource]
     let map: RecordedMapData
     let editedPoints: [SampleCorrectionPoint]
     let replacements: [LocationSample.ID: Set<Region>]
@@ -50,7 +60,12 @@ struct FlightReviewPresentation {
     let inferredEndpoints: [LocationSample.ID: FlightEndpointInference.Reason]
 
     init(review: GPSCorrectionReview) {
+        self.init(review: review, journeys: review.flights.map(FlightJourney.init))
+    }
+
+    init(review: GPSCorrectionReview, journeys: [FlightJourney]) {
         self.review = review
+        self.journeys = review.orderedJourneys(journeys)
         let points = review.points.sorted {
             if $0.sample.timestamp != $1.sample
                 .timestamp
@@ -63,8 +78,7 @@ struct FlightReviewPresentation {
         var tracks: [FlightAssessment.RecordingSource: [Coordinate]] = [:]
         var trackOrder: [FlightAssessment.RecordingSource] = []
         for point in points where point.sample.source.isGPS {
-            let source = point.sample.recordingDeviceID
-                .map(FlightAssessment.RecordingSource.device) ?? .legacy
+            let source = point.recordingSource
             if tracks[source] == nil {
                 trackOrder.append(source)
             }
@@ -73,6 +87,10 @@ struct FlightReviewPresentation {
         map = RecordedMapData(points: mapPoints, routes: trackOrder.map {
             RecordedMapData.Route(id: $0, coordinates: tracks[$0] ?? [])
         })
+        // A recording just across midnight may contribute the arrival but have
+        // no points on this day. Its label still belongs with the summary.
+        recordingSources = Set(trackOrder)
+            .union(journeys.flatMap(\.members).map(\.id.recordingSource))
         let edits = review.proposal?.edits ?? []
         replacements = Dictionary(
             edits.map { ($0.sampleID, $0.replacementRegions) },
@@ -80,6 +98,8 @@ struct FlightReviewPresentation {
         )
         var remaining = Set(edits.map(\.sampleID))
         editedPoints = points.filter { remaining.remove($0.sample.id) != nil }
+        let correctedSources = Set(editedPoints.map(\.recordingSource))
+        editedSources = trackOrder.filter(correctedSources.contains)
         let inferred = Dictionary(
             review.flights.flatMap(\.inferredEndpoints).map { ($0.sampleID, $0.reason) },
             uniquingKeysWith: { first, _ in first },

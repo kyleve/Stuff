@@ -1,4 +1,5 @@
 import Foundation
+import RegionKit
 import Synchronization
 import TestHostSupport
 import Testing
@@ -207,15 +208,16 @@ struct YearReportModelTests {
         let report = PreviewSupport.loadedYearReportModel()
         let original = report.report
         let flight = try #require(PreviewSupport.flightReview(state: .completed).flight)
+        let journey = FlightJourney(flight)
         report.setDataIssueScan(DataIssueScanResult(
             revision: UUID(),
             issues: [],
             reviews: [],
             completedFlights: [flight],
-            journeys: [flight].map(FlightJourney.init),
+            journeys: [journey],
             nextReassessmentAt: nil,
         ))
-        #expect(report.completedFlights == [flight])
+        #expect(report.flightHistory.journeys.map(\.id) == [journey.id])
         #expect(report.flightDayKeys == flight.completedDays(in: report.calendar))
         #expect(report.correctionReviews.isEmpty)
         #expect(report.dataIssueCount == 0)
@@ -746,6 +748,50 @@ struct YearReportModelTests {
             String(localized: .flightStatusDeviceNamed("iPad (10th generation)")))
     }
 
+    @Test func identicalDeviceLabelsStayDistinctAcrossScans() throws {
+        let report = PreviewSupport.pairedFlightReport()
+        let first = PreviewSupport.secondFlightDevice
+        let other =
+            try RecordingDeviceID(
+                rawValue: #require(UUID(uuidString: "00000000-0000-0000-0000-000000010809")),
+            )
+        let scan = PreviewSupport.pairedFlightScan()
+        report.setDataIssueScan(scan, deviceNames: [first: "Phone", other: "Phone"])
+        let label = report.flightDeviceLabel(.device(first))
+        #expect(label != report.flightDeviceLabel(.device(other)))
+        report.setDataIssueScan(scan, deviceNames: [other: "Phone", first: "Phone"])
+        #expect(report.flightDeviceLabel(.device(first)) == label)
+        report.setDataIssueScan(scan, deviceNames: [first: "this device"])
+        #expect(report
+            .flightDeviceLabel(.device(first)) != String(localized: .flightStatusDeviceCurrent))
+    }
+
+    @Test(arguments: [true, false])
+    func dismissalSurvivesRemountAndScanFailure(hasWait: Bool) async throws {
+        let store = try TestStore()
+        let report = flightReport(store: store, local: CurrentRecordingDevice.preview.id) {
+            PreviewSupport.referenceNow
+        }
+        let scan = hasWait ? PreviewSupport.pairedFlightScan(ready: true) : PreviewSupport
+            .flightScan(state: .ready)
+        report.setDataIssueScan(scan)
+        let resolve = ResolveModel(services: report.services, source: report)
+        let issue = try #require(resolve.dataIssues.first)
+        await resolve.dismiss(issue)
+        #expect(report.dataIssueCount == 0)
+        #expect(report.liveFlightNotice?.journey.isPending == (hasWait ? false : nil))
+        await store.failSamples()
+        await report.rescanForIssues()
+        let reopened = ResolveModel(services: report.services, source: report)
+        #expect(reopened.loadError != nil)
+        #expect(reopened.dataIssues.isEmpty)
+        #expect(reopened.reviews == resolve.reviews)
+        #expect(reopened.reviews.count == (hasWait ? 1 : 0))
+        #expect(reopened.reviews.first?.proposal == nil)
+        #expect(report.dataIssueScan?.journeys == scan.journeys)
+        #expect(report.liveFlightNotice?.journey.isPending == (hasWait ? false : nil))
+    }
+
     @Test func liveFlightNoticeIsCurrentDeviceOnlyAndExpiresWithoutRemovingHistory() throws {
         let report = PreviewSupport.loadedYearReportModel()
         let current = PreviewSupport.flightReview(state: .flightLikely)
@@ -803,10 +849,7 @@ struct YearReportModelTests {
             nextReassessmentAt: nil,
         ))
         #expect(report.liveFlightReview == shared)
-        #expect(report.liveFlightAssessment(in: shared) == flight)
-        #expect(report.showsFlightDevices(in: shared))
-        #expect(report.showsFlightDevices(in: remote))
-        #expect(!report.showsFlightDevices(in: current))
+        #expect(report.liveFlightNotice?.journey.representative == flight)
 
         report.setDataIssueScan(DataIssueScanResult(
             revision: UUID(),
@@ -821,7 +864,7 @@ struct YearReportModelTests {
         let expiredFlight = FlightAssessment(
             id: flight.id,
             startedAt: flight.startedAt.addingTimeInterval(-24 * 60 * 60),
-            lastObservationAt: flight.lastObservationAt.addingTimeInterval(-24 * 60 * 60),
+            lastObservationAt: flight.lastObservationAt,
             lastFlightAt: flight.lastFlightAt.addingTimeInterval(-24 * 60 * 60),
             airborneSampleIDs: flight.airborneSampleIDs,
             groundSampleIDs: flight.groundSampleIDs,
@@ -850,6 +893,187 @@ struct YearReportModelTests {
         ))
         #expect(report.liveFlightReview == nil)
         #expect(report.correctionReviews == [expired])
+    }
+
+    @Test(arguments: [false, true])
+    func sharedArrivalCanJoinAndSplitWithoutChangingReviews(localConfirmed: Bool) throws {
+        let matched = PreviewSupport.pairedFlightScan()
+        let split = PreviewSupport.pairedFlightScan(matched: false)
+        let now = PreviewSupport.referenceNow
+        let device = localConfirmed ? PreviewSupport.secondFlightDevice : CurrentRecordingDevice
+            .preview.id
+        let report = try flightReport(store: TestStore(), local: device, now: { now })
+        #expect(matched.reviews == split.reviews)
+        #expect(matched.completedFlights == split.completedFlights)
+        for scan in [split, matched, split, matched] {
+            report.setDataIssueScan(scan)
+            let notice = try #require(report.liveFlightNotice)
+            #expect(notice.review == scan.reviews.first)
+            #expect(notice.journey.members.count == (scan.journeys.count == 1 ? 2 : 1))
+            #expect(notice.journey.isPending == (!localConfirmed && scan.journeys.count == 2))
+        }
+        let ready = PreviewSupport.pairedFlightScan(ready: true)
+        let dismissed = try #require(ready.reviews.first?.dismissingProposal())
+        report.setDataIssueScan(DataIssueScanResult(
+            revision: UUID(),
+            issues: [],
+            reviews: [dismissed],
+            completedFlights: ready.completedFlights,
+            journeys: ready.journeys,
+            nextReassessmentAt: nil,
+        ))
+        #expect(report.liveFlightNotice?.journey.isPending == false)
+        #expect(report.liveFlightReview?.proposal == nil)
+        report.setDataIssueScan(DataIssueScanResult(
+            revision: UUID(),
+            issues: [],
+            reviews: [],
+            completedFlights: ready.completedFlights,
+            journeys: ready.journeys,
+            nextReassessmentAt: nil,
+        ))
+        #expect(report.liveFlightNotice == nil)
+    }
+
+    private func flightReport(
+        store: TestStore,
+        local: RecordingDeviceID,
+        now: @escaping @Sendable () -> Date,
+    ) -> YearReportModel {
+        let services = WhereServices.forTesting(
+            store: store,
+            locationSource: ScriptedLocationSource(),
+            installationContext: InstallationRecordingContext(
+                currentDevice: CurrentRecordingDevice(id: local, systemName: "Phone", kind: .phone),
+                registeredAt: .distantPast,
+                recordingChoice: .on(enabledAt: .distantPast),
+                isRejoining: false,
+            ),
+            now: now,
+        )
+        return YearReportModel(
+            services: services,
+            selectedYear: 2026,
+            preferences: makePreferences(),
+            now: now,
+        )
+    }
+
+    @Test(arguments: [false, true], [false, true])
+    func cruiseExpiresDuringAReadAcrossNewYear(localFirst: Bool, deactivate: Bool) async throws {
+        let store = try TestStore()
+        let midnight = Self.day(2026, 1, 1)
+        let first = CurrentRecordingDevice.preview.id
+        let second = PreviewSupport.secondFlightDevice
+        let remote = localFirst ? second : first
+        let fixes: [(RecordingDeviceID, Double, Double)] = [
+            (first, -10.25, 0),
+            (first, -5.25, 75),
+            (first, -0.25, 150),
+            (first, 0.25, 157.5),
+            (second, -10.25, 0),
+            (second, -5.25, 75),
+            (second, 0.25, 157.5),
+            (second, 1.25, 157.5),
+        ]
+        try await store.perform {
+            try await store.addRecordingDeviceProfile(RecordingDeviceProfile(
+                id: remote,
+                systemName: "Phone",
+                kind: .phone,
+                registeredAt: midnight,
+                registrationGenerationID: .initial,
+                nickname: "Travel phone",
+            ))
+            for (device, minutes, east) in fixes {
+                try await store.add(sample: LocationSample(
+                    timestamp: midnight.addingTimeInterval(minutes * 60),
+                    coordinate: Coordinate(latitude: 0, longitude: east / 111.195),
+                    horizontalAccuracy: 5,
+                    source: .gpsSignificantChange,
+                    recordingDeviceID: device,
+                ))
+            }
+        }
+        let clock = Mutex(midnight.addingTimeInterval(120))
+        let report = flightReport(store: store, local: localFirst ? first : second) {
+            clock.withLock { $0 }
+        }
+        await report.activate()
+        defer { report.deactivate() }
+        let initial = try #require(report.dataIssueScan)
+        #expect(initial.reviews.flatMap(\.flights).map(\.progress) == [.awaitingArrival])
+        try #require(report.liveFlightNotice?.journey.progress == .flightLikely)
+        report.setDataIssueScan(initial, deviceNames: [:])
+        let names = TestStore.OperationGate()
+        if !deactivate {
+            await store.gateNextProfileRead(with: names)
+        }
+        let gate = TestStore.OperationGate()
+        await store.gateNextSamplesRead(with: gate)
+        let reads = await store.sampleReadCount
+        let request = Task { await report.refreshDataIssueCount(force: true) }
+        await gate.waitUntilReached()
+        clock.withLock { $0 = midnight.addingTimeInterval(31 * 60) }
+        if deactivate {
+            report.deactivate()
+        }
+        await gate.release()
+        if !deactivate {
+            await names.waitUntilReached()
+            await names.release()
+        }
+        await request.value
+        if deactivate {
+            #expect(report.dataIssueScan?.revision == initial.revision)
+            #expect(await store.sampleReadCount == reads + 1)
+        } else {
+            try await waitForAsync { report.liveFlightNotice?.journey.progress == .awaitingArrival }
+            #expect(report.dataIssueScan?.nextReassessmentAt == nil)
+            #expect(report.correctionReviews == initial.reviews)
+            #expect(await store.sampleReadCount == reads + 2)
+            try await waitForAsync {
+                report
+                    .flightDeviceLabel(.device(remote)) ==
+                    String(localized: .flightStatusDeviceNamed("Travel phone"))
+            }
+        }
+    }
+
+    @Test func sharedNoticeNavigatesToLatestVisibleTravelDayInEitherOrder() throws {
+        let day = Self.cday(2026, 3, 15)
+        let trip = FlightHistoryFixture(overnightInto: day, calendar: Self.calendar)
+        guard case let .device(local) = trip.first.id.recordingSource else {
+            Issue.record("Expected a local recording")
+            return
+        }
+        let now = trip.journey.noticeDate
+        let report = try flightReport(store: TestStore(), local: local, now: { now })
+        func review(_ date: CalendarDay, _ flight: FlightAssessment) -> GPSCorrectionReview {
+            GPSCorrectionReview(
+                id: .flightDay(day: date),
+                day: DayPresence(day: date, regions: []),
+                points: [],
+                state: .completed(flight),
+            )
+        }
+        let departure = review(day.adding(days: -1), trip.first)
+        let arrival = review(day, trip.second)
+        let restoration = review(day.adding(days: 2), trip.second)
+        for reviews in [[departure, arrival, restoration], [restoration, arrival, departure]] {
+            report.setDataIssueScan(DataIssueScanResult(
+                revision: UUID(),
+                issues: [],
+                reviews: reviews,
+                completedFlights: [trip.first, trip.second],
+                journeys: [trip.journey],
+                nextReassessmentAt: nil,
+            ))
+            let notice = try #require(report.liveFlightNotice)
+            #expect(notice.review == arrival)
+            #expect(notice.journey.progress.arrival?.isTimingUncertain == true)
+            #expect(notice.journey.noticeDate == now)
+        }
     }
 
     @Test func changingFlightNoticeDurationUpdatesTheCurrentBannerAndPreservesItsReview() throws {

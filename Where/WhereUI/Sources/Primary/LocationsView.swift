@@ -380,6 +380,11 @@ private struct ResolveIssueCountBadge: View {
                 report: PreviewSupport.loadedYearReportModel(),
                 configurations: .fullContentScreenRepresentative,
             )
+            artworkSnapshot(
+                name: "Flight-SharedArrival",
+                report: PreviewSupport.pairedFlightReport(),
+                configurations: .fullContentPhoneLightDark,
+            )
             for state in [FlightReviewPreviewState.flightLikely, .stale, .ready, .completed] {
                 artworkSnapshot(
                     name: "Flight-" + state.rawValue,

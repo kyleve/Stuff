@@ -138,6 +138,56 @@
             return report
         }
 
+        static let secondFlightDevice = RecordingDeviceID(
+            rawValue: UUID(uuidString: "00000000-0000-0000-0000-000000000809")!,
+        )
+
+        @MainActor
+        static func pairedFlightReport(
+            matched: Bool = true,
+            ready: Bool = false,
+        ) -> YearReportModel {
+            let report = loadedYearReportModel()
+            report.setDataIssueScan(
+                pairedFlightScan(matched: matched, ready: ready),
+                deviceNames: [secondFlightDevice: "Travel phone"],
+            )
+            return report
+        }
+
+        /// Identical sample times on purpose. Only the second phone has a confirmed arrival.
+        static func pairedFlightScan(
+            matched: Bool = true,
+            ready: Bool = false,
+        ) -> DataIssueScanResult {
+            let local = flightReview(state: .waiting, date: referenceNow, fullRoute: true)
+            let remote = flightReview(
+                state: ready ? .ready : .completed,
+                date: referenceNow,
+                sampleIDBase: 400,
+                device: secondFlightDevice,
+                retainedRegions: Set(local.points.flatMap(\.regions)),
+            )
+            let flights = local.flights + remote.flights
+            let review = GPSCorrectionReview(
+                id: local.id,
+                day: local.day,
+                points: zip(local.points, remote.points).flatMap { [$0, $1] },
+                state: ready ? remote.state : local.state,
+                flights: flights,
+                pointCorrections: remote.pointCorrections,
+            )
+            return DataIssueScanResult(
+                revision: UUID(),
+                issues: review.proposal.map { [SampleCorrectionIssue(proposal: $0)] } ?? [],
+                reviews: [review],
+                completedFlights: remote.flights,
+                journeys: matched ? [FlightJourney(members: flights)] : flights
+                    .map(FlightJourney.init),
+                nextReassessmentAt: nil,
+            )
+        }
+
         static func flightScan(state: FlightReviewPreviewState) -> DataIssueScanResult {
             let review = flightReview(state: state)
             var issues: [any DataIssue] = []
@@ -283,6 +333,9 @@
             state: FlightReviewPreviewState,
             date: Date,
             sampleIDBase: Int = 300,
+            device: RecordingDeviceID = CurrentRecordingDevice.preview.id,
+            fullRoute: Bool = false,
+            retainedRegions: Set<Region> = [],
         ) -> GPSCorrectionReview {
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = .current
@@ -294,7 +347,7 @@
                 Coordinate(latitude: 40.6413, longitude: -73.7781),
             ]
             let visibleIndices: [Int] = switch state {
-                case .flightLikely, .waiting, .stale: [0, 1, 2]
+                case .flightLikely, .waiting, .stale: fullRoute ? [0, 1, 2, 3, 4] : [0, 1, 2]
                 case .noPresence: [1, 2, 3]
                 case .ready, .completed, .uncertainArrival: [0, 1, 2, 3, 4]
             }
@@ -314,7 +367,7 @@
                         coordinate: coordinates[index],
                         horizontalAccuracy: 30,
                         source: .gpsSignificantChange,
-                        recordingDeviceID: CurrentRecordingDevice.preview.id,
+                        recordingDeviceID: device,
                     ),
                     regions: state == .completed && region == .other ? [] : [region],
                 )
@@ -340,16 +393,17 @@
                         confirmedAt: date,
                     ))
             }
+            let lastTravel = date.addingTimeInterval(state == .stale ? -2 * 3600 : -15 * 60)
             let flight = FlightAssessment(
                 id: .init(
-                    recordingSource: .device(CurrentRecordingDevice.preview.id),
+                    recordingSource: .device(device),
                     departureSampleID: points[0].sample.id,
                 ),
                 startedAt: date.addingTimeInterval(-5 * 60 * 60),
                 lastObservationAt: state == .uncertainArrival ? date
                     .addingTimeInterval(3 * 86400 + 600) : date
                     .addingTimeInterval(state == .stale ? -2 * 60 * 60 : 0),
-                lastFlightAt: date.addingTimeInterval(-15 * 60),
+                lastFlightAt: lastTravel,
                 airborneSampleIDs: airborne,
                 groundSampleIDs: Set(points.map(\.sample.id)).subtracting(airborne),
                 peakSpeedKMH: 1040,
@@ -357,7 +411,7 @@
                 inferredEndpoints: [],
                 supportedIntervals: [.init(
                     start: date.addingTimeInterval(-5 * 60 * 60),
-                    end: date.addingTimeInterval(-15 * 60),
+                    end: lastTravel,
                     kind: .observedMotion,
                 )],
             )
@@ -368,7 +422,10 @@
                     .ready(SampleCorrectionProposal(
                         kind: .flight,
                         day: day,
-                        resultingRegions: state == .noPresence ? [] : [.california, .newYork],
+                        resultingRegions: retainedRegions.union(state == .noPresence ? [] : [
+                            .california,
+                            .newYork,
+                        ]),
                         edits: points.filter { airborne.contains($0.sample.id) }.map {
                             .init(sampleID: $0.sample.id, replacementRegions: [])
                         },
@@ -385,7 +442,8 @@
                         day: day.day,
                         resultingRegions: Set(points.filter { $0.sample.id != point.sample.id }
                             .flatMap(\.regions))
-                            .union(point.regions.isEmpty ? [.other] : []),
+                            .union(point.regions.isEmpty ? [.other] : [])
+                            .union(retainedRegions),
                     )
                 }
             return GPSCorrectionReview(

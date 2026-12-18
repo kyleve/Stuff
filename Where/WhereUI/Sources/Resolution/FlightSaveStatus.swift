@@ -13,6 +13,14 @@ struct FlightSaveStatus: View {
                 EmptyView()
             case .applying:
                 Section { SavingStatusRow(text: String(localized: .manualSavingStatus)) }
+            case .refreshing:
+                Section {
+                    if let error = model.refreshError {
+                        Label(error, systemSymbol: .exclamationmarkTriangle)
+                    } else {
+                        SavingStatusRow(text: String(localized: .manualSavingStatus))
+                    }
+                }
             case .refreshed:
                 Section {
                     Label(
