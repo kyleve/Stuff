@@ -1,4 +1,4 @@
-import WhereCore
+@_spi(Testing) import WhereCore
 
 /// Scope composition selects whether events describe the real installation or a demo world.
 @MainActor
@@ -16,18 +16,35 @@ struct InstallationCompatibilityEvents: ScopeCompatibilityEvents {
     let coordinator: DataCompatibilityCoordinator
     let admission: DataCompatibilityAdmission
     var syncsWithICloud: Bool {
-        admission.domain.usesCloudKit
+        #if DEBUG
+            // Keeping the original cloud identity in an isolated test never enables transfers.
+            if coordinator.usesLocalInspection {
+                return false
+            }
+        #endif
+        return admission.domain.usesCloudKit
     }
 
     var isAdmitted: Bool {
-        coordinator.state.admission == admission
+        #if DEBUG
+            if coordinator.usesLocalInspection, !coordinator.isLocalAccessActive {
+                return false
+            }
+        #endif
+        return coordinator.state.admission == admission
     }
 
     func requireAccess() throws {
         try coordinator.requireAccess(admission)
     }
 
-    let permitsVersionPublication = true
+    #if DEBUG
+        var permitsVersionPublication: Bool {
+            !coordinator.usesLocalInspection
+        }
+    #else
+        let permitsVersionPublication = true
+    #endif
 
     func changes() -> AsyncStream<Void> {
         services.remoteDataChangeUpdates()

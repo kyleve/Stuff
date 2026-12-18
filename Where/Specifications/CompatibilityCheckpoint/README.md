@@ -10,7 +10,7 @@ This extends [CompatibilityRefresh](../CompatibilityRefresh/README.md) for [expe
 
 ## Boundary
 
-The [baseline](https://github.com/kyleve/Stuff/tree/aff98d4b1fe823ac375ac4be0dd84813a98813bb/Where) is `aff98d4b1fe823ac375ac4be0dd84813a98813bb`. An established A installation has verified v6 history. A scheduled request reads and edits one day, then records one authorized sample. Identity can stay pending forever. The durable compatibility checkpoint is [proposed](../../../Plans/2026-12-18-where-offline-compatibility/03-offline-launch.md), separate from the current observer.
+The [baseline](https://github.com/kyleve/Stuff/tree/aff98d4b1fe823ac375ac4be0dd84813a98813bb/Where) is `aff98d4b1fe823ac375ac4be0dd84813a98813bb`. An established A installation has verified v6 history. A scheduled request reads and edits one day, then records one authorized sample. Identity can stay pending forever. The durable compatibility checkpoint remains an [option in 03a](../../../Plans/2026-12-18-where-offline-compatibility/03a-production-handoff.md#known-design-and-assumptions). [CompatibilityLocalInspection](../CompatibilityLocalInspection/README.md) checks 03's full local scans with no persisted cursor, including results that arrive after the inspection is superseded.
 
 | Model facts and labels | Source or proposed boundary |
 | --- | --- |

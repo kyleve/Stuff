@@ -48,6 +48,8 @@ unchanged before returning.
   can restore access or move offline edits across accounts after a switch.
 - [CompatibilityCheckpoint](CompatibilityCheckpoint/README.md) checks what a scan may acknowledge
   when an import races a local read or save, including when identity lookup stalls.
+- [CompatibilityLocalInspection](CompatibilityLocalInspection/README.md) checks whether a delayed
+  local scan can grant or withdraw access after an import or a replacement opening.
 - [CompatibilityPublicationEvidence](CompatibilityPublicationEvidence/README.md) checks fresh
   readers, deleted publishers, conflicting offline edits and attribution under reordered delivery.
 

@@ -47,13 +47,16 @@ actor LaunchCompatibilityTransport: DataCompatibilityTransport {
     var version: DataModelVersion
     private var firstLookup: CompatibilityWorkHold?
     private var domainError: DataCompatibilityTransportError?
+    private(set) var lookups = 0
     private(set) var reads = 0
+    private(set) var advances = 0
     private var firstRead: CompatibilityWorkHold?
     private var readError: DataCompatibilityTransportError?
-    private var currentDomain = DataCompatibilityDomain.cloud(.init(
+    static let originalDomain = DataCompatibilityDomain.cloud(.init(
         containerIdentifier: "iCloud.test",
         userRecordName: "launch-test",
     ))
+    private var currentDomain = LaunchCompatibilityTransport.originalDomain
     private nonisolated let stream: AsyncStream<Void>
     private nonisolated let continuation: AsyncStream<Void>.Continuation
 
@@ -82,6 +85,7 @@ actor LaunchCompatibilityTransport: DataCompatibilityTransport {
     }
 
     func domain() async throws -> DataCompatibilityDomain {
+        lookups += 1
         let captured = currentDomain
         let hold = firstLookup
         firstLookup = nil
@@ -108,6 +112,7 @@ actor LaunchCompatibilityTransport: DataCompatibilityTransport {
         from _: PersistedDataModelVersion?,
         to version: DataModelVersion,
     ) async throws -> PersistedDataModelVersion {
+        advances += 1
         self.version = max(self.version, version)
         return .init(version: self.version, revision: String(self.version.rawValue))
     }
@@ -144,12 +149,67 @@ final class CompatibilityRecoveryHold: LifecycleStep {
 @MainActor
 final class LaunchCompatibilityReceipt: DataCompatibilityReceiptStoring {
     var value: DataCompatibilityReceipt?
+    private(set) var saves = 0
     func load() throws -> DataCompatibilityReceipt? {
         value
     }
 
     func save(_ receipt: DataCompatibilityReceipt) throws {
+        saves += 1
         value = receipt
+    }
+}
+
+/// A single synthetic history. Core owns the store being inspected. Preparing services over
+/// another store would exercise the launch steps against a different view of the data.
+@MainActor
+final class LocalLaunchInspection {
+    let remote = ScriptedStoreRemoteChangeSource()
+    private(set) weak var coordinator: DataCompatibilityCoordinator?
+    weak var store: SwiftDataStore?
+    var seed: @MainActor (SwiftDataStore) async throws -> Void = { _ in }
+    var afterScan: @MainActor () async throws -> Void = {}
+    var scans = 0
+    private(set) var requests = 0
+    private var opening: Task<SwiftDataStore, any Error>?
+
+    /// Two checks of this fixture must share the opening. Each scripted source
+    /// has just one consumer, and a late opener must not replace the admitted store.
+    private func prepare(_ harness: CompatibilityLaunchHarness) async throws -> SwiftDataStore {
+        requests += 1
+        if let store {
+            return store
+        }
+        if let opening {
+            return try await opening.value
+        }
+        let task = Task {
+            let prepared = try await harness.openStore(inspecting: self)
+            try await seed(prepared)
+            store = prepared
+            return prepared
+        }
+        opening = task
+        defer { opening = nil }
+        return try await task.value
+    }
+
+    func install(
+        on coordinator: DataCompatibilityCoordinator,
+        harness: CompatibilityLaunchHarness,
+    ) {
+        self.coordinator = coordinator
+        harness.inspection = self
+        coordinator.enableLocalInspection(
+            domain: LaunchCompatibilityTransport.originalDomain,
+            installation: InstallationRecordingContext.testing.currentDevice.id,
+            minimum: .init(rawValue: 6),
+            open: { try await self.prepare(harness) },
+            afterScan: {
+                self.scans += 1
+                try await self.afterScan()
+            },
+        )
     }
 }
 
@@ -173,6 +233,9 @@ final class CompatibilityLaunchHarness {
         opening?.resume(); opening = nil
     }
 
+    var inspection: LocalLaunchInspection?
+    var serviceCreations = 0
+    var sessionStarts = 0
     var opens = 0
     var discoveries = 0
     var initialAuthorization = LocationAuthorizationStatus.always
@@ -184,9 +247,13 @@ final class CompatibilityLaunchHarness {
         return source
     }
 
-    func openStore() async throws -> SwiftDataStore {
+    func openStore(inspecting local: LocalLaunchInspection? = nil) async throws -> SwiftDataStore {
         opens += 1
-        let store = try SwiftDataStore.inMemory()
+        let store: SwiftDataStore = if let local {
+            try SwiftDataStore.inMemory(remoteChangeSource: local.remote)
+        } else {
+            try SwiftDataStore.inMemory()
+        }
         stores.append(StoreReference(store))
         if holdNextOpen {
             holdNextOpen = false
@@ -200,14 +267,24 @@ final class CompatibilityLaunchHarness {
 final class CompatibilityLaunchBootstrap: WhereScopeAssembling {
     let harness: CompatibilityLaunchHarness
     let context: any InstallationRecordingContextStoring
+    private let location: InstallationLocation?
     private var prepared: SwiftDataStore?
 
-    init(harness: CompatibilityLaunchHarness, context: any InstallationRecordingContextStoring) {
+    init(
+        harness: CompatibilityLaunchHarness,
+        context: any InstallationRecordingContextStoring,
+        location: InstallationLocation? = nil,
+    ) {
         self.harness = harness
         self.context = context
+        self.location = location
     }
 
     func discoverOnboardingRegions() async throws -> OnboardingRegionState {
+        if let inspection = harness.inspection {
+            guard let store = inspection.store else { throw CancellationError() }
+            return try await store.onboardingRegionState()
+        }
         if let prepared {
             return try await prepared.onboardingRegionState()
         }
@@ -218,16 +295,31 @@ final class CompatibilityLaunchBootstrap: WhereScopeAssembling {
 
     func makeServices() async throws -> WhereServices {
         let store: SwiftDataStore
-        if let prepared {
+        if let inspection = harness.inspection {
+            guard let admitted = inspection.store else { throw CancellationError() }
+            store = admitted
+        } else if let prepared {
             store = prepared
             self.prepared = nil
         } else {
             store = try await harness.openStore()
         }
-        return try WhereServices.forTesting(
+        harness.serviceCreations += 1
+        let installation = try context.resolve()
+        let coordinator = harness.inspection?.coordinator
+        let admission = try coordinator?.requireAccess()
+        return WhereServices.forTesting(
             store: store,
-            locationSource: harness.source,
-            installationContext: context.resolve(),
+            locationSource: location?.source ?? harness.source,
+            installationContext: installation,
+            updateShareAuthor: { @MainActor generation in
+                guard let coordinator, let admission else { return }
+                try coordinator.updateShareAuthor(
+                    deviceID: installation.currentDevice.id,
+                    generationID: generation,
+                    admission: admission,
+                )
+            },
         )
     }
 
@@ -245,8 +337,10 @@ final class CompatibilityLaunchBootstrap: WhereScopeAssembling {
 @MainActor
 final class CompatibilityLocationSource: LocationSource {
     private let scripted: ScriptedLocationSource
+    private(set) var starts = 0
     private(set) var stops = 0
     var holdNextStop: CompatibilityWorkHold?
+    var polledAuthorization: LocationAuthorizationStatus?
     private(set) var permissionRequests = 0
     var nextPermissionDecision: (@MainActor () async -> LocationAuthorizationStatus)?
 
@@ -262,7 +356,14 @@ final class CompatibilityLocationSource: LocationSource {
         scripted.authorizationUpdates
     }
 
-    func start() async {}
+    func emit(_ sample: LocationSample) {
+        scripted.emit(sample)
+    }
+
+    func start() async {
+        starts += 1
+    }
+
     func stop() async {
         stops += 1
         let hold = holdNextStop
@@ -276,8 +377,10 @@ final class CompatibilityLocationSource: LocationSource {
     }
 
     func currentAuthorization() async -> LocationAuthorizationStatus {
-        await scripted
-            .currentAuthorization()
+        if let polledAuthorization {
+            return polledAuthorization
+        }
+        return await scripted.currentAuthorization()
     }
 
     func requestPermission() async throws {

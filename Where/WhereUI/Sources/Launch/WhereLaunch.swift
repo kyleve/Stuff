@@ -144,10 +144,12 @@ public enum WhereLaunch {
     #if DEBUG
         /// Isolated runners have no process-wide App Intents service to install.
         @_spi(Testing)
-        public static func makeLauncherForTesting(model: WhereModel, reason: LifecycleReason)
-            -> LifecycleRunner<WhereSession>
-        {
-            makeLauncher(model: model, reason: reason, onServicesReady: { _ in })
+        public static func makeLauncherForTesting(
+            model: WhereModel,
+            reason: LifecycleReason,
+            onSessionStarted: @escaping @MainActor () -> Void = {},
+        ) -> LifecycleRunner<WhereSession> {
+            makeLauncher(model: model, reason: reason, onServicesReady: { _ in onSessionStarted() })
         }
     #endif
 

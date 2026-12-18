@@ -1,0 +1,70 @@
+{
+  "source": "pluscal",
+  "module": "CompatibilityLocalInspection.tla",
+  "cases": [
+    {
+      "name": "guarded",
+      "config": "Guarded.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "replacement",
+      "config": "Replacement.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "accept-retired",
+      "config": "AcceptRetired.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant OnlyCurrentDecision is violated."
+    },
+    {
+      "name": "opening-only",
+      "config": "OpeningOnly.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant OnlyCurrentDecision is violated."
+    },
+    {
+      "name": "latest-only",
+      "config": "LatestOnly.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant FullHistory is violated."
+    },
+    {
+      "name": "trust-session",
+      "config": "TrustSession.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoUseWhileSuspended is violated."
+    },
+    {
+      "name": "wait-for-id",
+      "config": "WaitForID.cfg",
+      "expect": "fail",
+      "outputContains": "Temporal properties were violated"
+    },
+    {
+      "name": "late-success",
+      "config": "LateSuccess.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NeverDiscardedSuccess is violated."
+    },
+    {
+      "name": "late-failure",
+      "config": "LateFailure.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NeverDiscardedFailure is violated."
+    },
+    {
+      "name": "resume",
+      "config": "Resume.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NeverResumed is violated."
+    },
+    {
+      "name": "retire",
+      "config": "Retire.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NeverRetired is violated."
+    }
+  ]
+}
