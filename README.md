@@ -2,6 +2,8 @@
 
 Random apps and stuff.
 
+[Mr Review](Apple/Apps/MrReview/README.md) opens this checkout’s plans in a native iOS and Mac Catalyst reader.
+
 ## Requirements
 
 - Xcode 27.2 (major.minor version pinned in `.xcode-version`; a full Xcode.app, not the Command Line Tools)
@@ -46,7 +48,7 @@ If you manage `mise` yourself, run `brew install mise` (or the [official install
 Then run `mise install`.
 
 Run tests with `./test` (or open the generated workspace in Xcode).
-With no arguments, `./test` runs only the bundles your changes affect.
+With no arguments, `./test` runs all models, architecture checks, host suites and native tests.
 It uses the simulator this checkout owns.
 `./simulator` creates that device on its first run and boots it on every run.
 It streams progress while tests run:
@@ -55,16 +57,17 @@ It streams progress while tests run:
 ./test                  # all models and native tests
 ./test WhereCoreTests   # one bundle
 ./test PeriscopeMacrosTests # the host-side macro suite, without a simulator
+./test MrReviewHostTests # standalone packages, renderer and service
 ./test --all            # the whole unit suite
 ./test --snapshots      # the image-snapshot suite
-./test --everything     # unit, snapshot, and host macro suites
+./test --everything     # unit, snapshot, and host suites
 ```
 
 See `./test --help` for the rest, including `--timings` and `--review` for reading a snapshot run.
 
 Every PR directly targeting `main` and every push to `main` runs the [full validation matrix](Tools/README.md#continuous-integration).
 GitHub Actions runs lint, tool tests, models, architecture checks and Mac host tests.
-CircleCI runs every website and iOS suite. Upper stacked PRs get guidance and lint.
+CircleCI runs every website and iOS suite. Upper stacked PRs get guidance, review history checks and lint.
 Use [manual full validation](Tools/README.md#manual-full-validation) to check a stack tip early.
 
 On its daily schedule CircleCI also compiles the `Where Beta` and `Where App Store` schemes on two

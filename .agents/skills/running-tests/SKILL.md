@@ -31,7 +31,7 @@ Pick the **narrowest tier that covers the change**:
 | Everything | `./test --everything` | All iOS unit and image bundles plus default host/architecture checks |
 
 Use `--only Bundle/Suite/testName()` to focus on a single test. Plain `./test` works without a diff base. Explicit scopes, including `--everything`, leave models to `./tla-check`. The first model run downloads about 350 MB.
-Reuse products with `--no-build` only when they include every change being validated.
+Reuse products with `--no-build` only when the same scheme was built with every change being validated. Named Mr Review runs use focused schemes.
 Use `--no-generate` only while project-generation inputs remain unchanged.
 
 ## Architecture and host checks
@@ -39,7 +39,9 @@ Use `--no-generate` only while project-generation inputs remain unchanged.
 Native runs include Bumper Bowling. `--architecture-only` selects it alone.
 `--skip-architecture` is for CI jobs whose dedicated Bumper job owns that check.
 
-Ordinary unit scopes include the backup-upgrader regression. Focused Mr Review runs and artifact commands omit it. `--all` and `--everything` also include host-side `PeriscopeMacrosTests`; snapshot-only scopes include neither.
+Use `./test MrReviewHostTests` for the standalone packages, service and renderer after installing the locked npm dependencies. Named Mr Review bundles can run independently.
+
+Ordinary unit scopes include the backup-upgrader regression. Focused Mr Review runs and artifact commands omit it. `--all` and `--everything` also include `PeriscopeMacrosTests` and `MrReviewHostTests`. Snapshot-only scopes omit host tests.
 Use `--skip-host-tests` only when another invocation owns those checks. Artifact consumers and CircleCI delegates follow their CI configuration.
 
 Run `python3 -m Tools.Testing.tool_tests` for both tool languages, or add `--group Reports` for a group. Tool changes also need the applicable [direct/public-command checks](../../../Tools/README.md#testing); shell changes use `./shellcheck`.
