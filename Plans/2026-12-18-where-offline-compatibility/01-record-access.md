@@ -8,7 +8,7 @@ Someone should be able to recolor New York without deleting a region saved on th
 
 ## A save can delete an unseen row
 
-A v6 phone opens Settings with only New York selected and edits its color. Before Save, the other phone adds France with a hypothetical field requiring v7. The first phone knows the country but cannot safely interpret this record. Its editor still contains only New York. [Settings](../../Where/WhereUI/Sources/Regions/RegionsSettingsDraft.swift#L45-L48) submits that complete draft. [The store](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L2334-L2361) deletes any row missing from the submission.
+A v6 phone opens Settings with only New York selected and edits its color. Before Save, the other phone adds France with a hypothetical field requiring v7. The first phone knows the country but cannot safely interpret this record. Its editor still contains only New York. [Settings](../../Where/WhereUI/Sources/Regions/RegionsSettingsDraft.swift#L45-L48) submits that complete draft. [The store](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L2442-L2469) deletes any row missing from the submission.
 
 **Illustrative replay** of the same save on the v6 phone. Both versions of the code see the same two rows on disk.
 
@@ -52,7 +52,7 @@ A date predicate can miss a future record whose date representation changed. Cov
 
 Keep `perform` as the only commit owner. Inspect existing rows before mutation, including rows to be deleted, superseded, deduplicated or hidden by rotation. Set the outgoing minimum to at least the maximum of the preserved requirement and the content's requirement. Verify new, modified and deleted records at the outer save using their original requirements where applicable. Include a production path that cannot accidentally call unchecked bulk deletion.
 
-Keep [history conflict detection](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L897-L942) through save. Start protection before the first compatibility-sensitive read, including generation resolution, and discard the transaction on a crossing commit. Exercise the window between the final history check and the actual save in [02](02-protocol-evidence.md). An adjacent check alone cannot guarantee exclusion of another process. No rollout relies on such exclusion until demonstrated.
+Keep [history conflict detection](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L996-L1048) through save. Start protection before the first compatibility-sensitive read, including generation resolution, and discard the transaction on a crossing commit. Exercise the window between the final history check and the actual save in [02](02-protocol-evidence.md). An adjacent check alone cannot guarantee exclusion of another process. No rollout relies on such exclusion until demonstrated.
 
 This guard protects what the local store can see. A different phone can change the same row while this one is offline. Even a perfectly checked local delete could later erase a higher-version edit during sync. [02 tests the disconnected case](02-protocol-evidence.md#what-if-both-phones-edit-the-same-row) before we can rely on the representation across devices.
 

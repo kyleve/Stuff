@@ -1,6 +1,6 @@
 # 03 — Open compatible history without waiting for iCloud
 
-- Status: executing
+- Status: complete
 - Depends on: [01 — Record access](01-record-access.md)
 - [Overview](README.md#planning-horizon) · [STU-379](https://linear.app/kve/issue/STU-379)
 
@@ -128,7 +128,7 @@ December 18 · The owner requested build planning. This split uses the [complete
 
 - [x] Build the full local inspection and verify family coverage.
 - [x] Exercise the local decision, invalidation and recovery.
-- [ ] Demonstrate the foreground and headless journeys, record checks and costs, review and publish.
+- [x] Demonstrate the foreground and headless journeys, record checks and costs, review and publish.
 
 **Step 1 · December 18.** The store resolves the generation graph and checks each family in the schema. A crossing commit discards a success or a rejection, including an unsupported graph record. `./test --no-generate --only WhereCoreTests/SwiftDataStoreTests --only WhereCoreTests/StoreRemoteChangeSourceTests` ran 85 tests on iPhone 17 / iOS 27.2 Simulator. The only known issue was `commitAfterHistoryCheck`. This count includes a temporary timing test, removed after measurement. The focused rerun passed all 84 remaining tests with the same known issue.
 
@@ -149,3 +149,5 @@ An early sample exposed a race. Suspending the store before pausing ingestion le
 **Combined verification · iPhone 17 / iOS 27.2 Simulator.** `./test --no-generate --only WhereCoreTests --only WhereUITests/WhereCompatibilityModelTests --only WhereUITests/WhereLaunchTests --only WhereTests/WhereRuntimeActivityTests --skip-architecture` passed the host checks and had no unexpected Swift failures. Swift Testing reported 1,070 Core tests in 132 suites, 32 compatibility tests, 21 launch tests and 8 runtime tests. Two opt-in fixture utilities skipped. The known `commitAfterHistoryCheck` issue reproduced. After the final history check a concurrent v7 commit was still erased by a v6 delete. The [release blocker](README.md#q-08) remains open.
 
 The first combined run stopped when the architecture check hit its 60-second configuration timeout. `BUMPER_EVALUATION_TIMEOUT_SECONDS=240 ./test --architecture-only` passed all 36 rule tests with no architecture violations. `./swiftformat --lint`, `./sync-agents --check` and `git diff --check` passed.
+
+**Delivered on [PR #738](https://github.com/kyleve/Stuff/pull/738)** · [inspection](https://github.com/kyleve/Stuff/commit/52a329d8c57cb406c52b576045bb74b0895edbb6) · [local decisions](https://github.com/kyleve/Stuff/commit/213e20be828f4669dca94b2ebe710af2103c9c06) · [launch and model checks](https://github.com/kyleve/Stuff/commit/54b4ed672c6f3934a02c7963b17789f7b6e0c4b4). Independent review rechecked the store and launch fixes. The production gate and separate zone remain in place. Resume [02](02-protocol-evidence.md#simulator-preparation) only on request with a dedicated test account. [03a](03a-production-handoff.md) and [04](04-device-publication.md) still need evidence for real transfers, durable withdrawal and competing writes.
