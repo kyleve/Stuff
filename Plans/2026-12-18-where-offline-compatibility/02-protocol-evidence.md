@@ -10,19 +10,50 @@ A second traveler updates their tablet after the phone that required a new forma
 
 ## Experiment design
 
-Answer [Q-04](README.md#q-04) with two small, separate experiments. Budget one pass at two finite bounds per model and one repeat after fixing a mapping or reducing irrelevant state. Use at most two test devices, two disposable accounts and two runs of each device scenario in an isolated Development environment. Keep test fixtures and compact reproducible results. Remove disposable probe code and private data. No production behavior change, personal history, production deployment or destructive cleanup of the old zone.
+Run both experiments locally before moving surviving designs to [Simulator and then physical devices](README.md#q-07). A reproducible failure can rule out a design before anyone needs to sign into iCloud.
 
-A demonstrated failure is useful. Acceptance requires a supported verdict or a documented limit after exhausting the stated bounds. Inconclusive evidence can finish this investigation but cannot unblock the dependent design. If apparatus is unavailable, record the missing evidence and leave that part pending.
+| Stage | Setup | Evidence to carry forward |
+| --- | --- | --- |
+| 1. Automated checks | No iCloud account or physical device | A failing example for each rejected design and a list of assumptions only real sync can test |
+| 2. Development CloudKit in Simulator | Two disposable simulators, one dedicated test account for shared history, a second only for switches | Observed deliveries, conflicts and account changes. List exactly which conditions could not be reproduced. |
+| 3. Physical validation later | One test phone for offline identity and account changes, a second for cross-device checks | Actual launch, restart, background and sync behavior for the remaining candidates |
+
+### Stage 1 — Eliminate unsafe designs locally
+
+Complete the [protocol checks](#protocol-checks) and [Swift suites](#acceptance-and-recovery) for **both** experiments before requesting any account setup. Use scripted account responses, synthetic location events and temporary stores under the [testing contract](../../Where/Guidance/testing.md). Inject both delivery orders, including lost notifications, missing publications, account switches and interrupted saves. All users, devices and transfers at this stage are simulated. Record what each passing check assumes about CloudKit.
+
+### Stage 2 — Verify real sync in Simulator
+
+[Apple supports testing CloudKit mirroring in Simulator](https://developer.apple.com/documentation/coredata/mirroring-a-core-data-store-with-cloudkit). Establish that Where actually syncs before interpreting results.
+
+1. Check `./simulator --list`. Select two unused models with the same runtime via [the checkout's Simulator helper](../../simulator), for example `./simulator --device 'iPhone 17 Pro' --os 27.2`. Confirm distinct, disposable UDIDs. Avoid shared or existing personal installations.
+2. Use the standalone Where Development app. [Hosted tests run in memory and ordinary local builds default to local storage](../../Where/Where/Sources/WhereBuildEnvironment.swift#L22-L41). The [device installer](../../Where/install#L134-L152) targets physical iOS. There is no equivalent Simulator installer in this checkout. Regenerate with `./ide --no-open`. Establish and record a repeatable Simulator build with inherited Debug conditions plus [`WHERE_CLOUDKIT_VALIDATION`](../../Where/Where/Sources/WhereBuildEnvironment.swift#L106-L110) at build time. Install by UDID and verify the signed app targets [Development CloudKit](../../Where/Where/Sources/RegularApplicationRuntime.swift#L146-L160) and `iCloud.com.stuff.where` before first launch.
+3. Before first launch, [sign both simulators into the same dedicated test account and enable iCloud Drive](https://developer.apple.com/documentation/cloudkit/enabling-cloudkit-in-your-app). For an empty account, capture [first recorder enrollment](#how-does-the-first-recorder-start) before adding data. Today's [coordinator](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift#L239-L281) treats a missing control record as v1. A consenting recorder with Always permission must publish v6 before a viewer can enter. If enrollment fails, report that separately from sync failure. Never bypass that check to admit a viewer.
+4. Write a uniquely tagged synthetic day on one installation and verify the imported values on the other. Repeat in reverse. A successful control-record fetch, local save or quiet log cannot prove history synced. If build setup, sign-in or this control fails, record the gap and leave live checks pending.
+5. Run the same-account cases in both experiments, including conflicting changes and publication order. For the fresh reader, preserve the evidence from both clients and restart one disposable installation with a clean local store and no prior receipt, keeping the account's remote records. Then switch accounts A → B → A and repeat the delivery control within each account. Record actual import order and account ownership independently. If a delivery order or disconnection cannot be forced, report it as unobserved. Keep injected cases in stage 1.
+
+### Stage 3 — Confirm the remaining device behavior
+
+Review the first two reports before arranging hardware. For viable candidates, verify cold launch in airplane mode, reboot and first unlock, background recording wakes, and switching accounts while Where is terminated. Compare identity lookup with account status, marker visibility, pending edits and any purge. Repeat the two-phone conflict and publication checks needed for adoption. Inspect both accounts independently after reconnection using tagged controls.
+
+Follow [device setup](../../Where/Guidance/installation.md) on test hardware. Check `./Where/install --help` and `./Where/install --dry-run --cloudkit --device <name>` before `./Where/install --cloudkit --device <name>`. Record OS, SDK, build revision and environment for each live run.
+
+### Bounds and stopping conditions
+
+Budget one pass at two finite bounds per model and one repeat after fixing a mapping or reducing irrelevant state. Limit live work to two simulators, two test phones, two disposable accounts total and two runs per scenario per live stage. Use synthetic data in Development only. Keep sanitized results and reusable fixtures. Remove temporary probes and test data. No personal history, production changes or destructive cleanup of the old zone.
+
+A supported rejection ends testing for that candidate. After exhausting the bounds an inconclusive result can finish the investigation, but cannot unblock the dependent design. Missing equipment or credentials leave the affected checks pending. Preserve earlier evidence and resume at the first missing check. Simulator results alone cannot settle physical behavior for [Q-04](README.md#q-04) or [Q-06](README.md#q-06).
 
 ## Experiment A — Local access and handoff
 
 [WhereBootstrap](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift#L297-L317) can observe an import before a mirrored opening returns. [The store](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L505-L523) uses the same App Group for local and mirrored configurations. Hiding UI or choosing a different enum case does not create an isolated copy. [Apple documents disabling automatic sync](https://developer.apple.com/documentation/swiftdata/syncing-model-data-across-a-persons-devices), without establishing that switching configurations around this particular store is lossless.
 
 1. Trace every path that can open or retain a store. Include a foreground return, a headless location wake, the share extension, pending onboarding/import recovery, widget file publication and a previously queued export. Start with [launch ownership](../../Where/Guidance/launch.md) and [the runtime](../../Where/Where/Sources/RegularApplicationRuntime.swift). Name the first point where a transfer is possible, including work the system can continue after cancellation.
-2. Test a serialized handoff using the same store with mirroring disabled from construction. Retire the previous owner before changing mode. Compare with keeping a separate account-bound local store and explicitly transferring validated changes only after a match. The first is simpler if supported. [A sign-out can clear unsynced mirrored data](https://developer.apple.com/forums/thread/811294), so a successful local save alone is insufficient. The second introduces replay, conflict and deletion handling. Reject any candidate that can bind an automatic mirror to B between a successful A lookup and actual transfer. If neither is defensible, report the failing order before choosing another sync architecture.
+2. Compare two ways to protect an edit when the phone verifies account A and switches to B before transfer. [Sign-out can clear unsynced mirrored data](https://developer.apple.com/forums/thread/811294). Reject either design if the edit disappears or reaches B. If both fail, report the sequence before choosing another architecture.
+   - **One store.** Open with mirroring disabled. Retire the previous owner before changing mode. Verify that opening the mirror after a match cannot attach A's store to B.
+   - **Separate local store for each account.** Explicitly transfer validated changes after a match. Verify the destination stays bound to A through replay, conflict handling and deletion.
 3. Exercise the following orderings with scripted identity results and held completions. Extend the existing [launch harness](../../Where/WhereUI/Tests/Support/CompatibilityLaunchSupport.swift) and [Core transport fake](../../Where/WhereCore/Tests/Support/DataCompatibilityTestSupport.swift) with an independently failing or stalled identity lookup. A failed version fetch exercises a different branch.
 4. Use temporary on-disk stores as in [StoreRemoteChangeSourceTests](../../Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift). Commit a future row through a second context during opening, immediately before a read returns, across the final history check and save, and before process death without observer delivery. Force an expired checkpoint and a later sibling save. Observe data and emitted publications before any notification. Identify cases where the current context cannot isolate a read or prevent a stale write. A failing trace must change the proposed access method or block it.
-5. On the pinned iOS version, follow [device setup](../../Where/Guidance/installation.md) with disposable devices and synthetic tagged edits. Check `./Where/install --help` and `./Where/install --dry-run --cloudkit --device <name>` before installing with `./Where/install --cloudkit --device <name>`. The default Development build uses local storage. Record OS, SDK and revision. Compare cold launch after airplane mode, after reboot and first unlock, and after a change of account while terminated. Capture whether the ID lookup returns a match, mismatch or error separately from account status. No personal IDs in evidence. On reconnect, inspect both accounts independently and confirm each expected transfer with a positive control. A quiet log or a short wait cannot establish isolation.
 
 | Same initial verified A and offline change | Expected evidence |
 | --- | --- |
@@ -39,7 +70,7 @@ Two accounts can share the same [initial generation](../../Where/WhereCore/Sourc
 
 ### What if both phones edit the same row?
 
-On the same account start with a compatible day at the same record ID on two upgraded phones. Disconnect both. Phone 1, which understands through v6, edits it or deletes it. Phone 2 writes a v7-only value and raises the minimum on that record. Each local check could correctly pass. The risk appears later when the changes meet.
+Start with a compatible day at the same record ID on two installations sharing an account. The two phones in this example are represented by simulated clients in stage 1 and by Simulator instances in stage 2. Disconnect both. Phone 1, which understands through v6, edits it or deletes it. Phone 2 writes a v7-only value and raises the minimum on that record. Each local check could correctly pass. The risk appears later when the changes meet.
 
 Run the edit and deletion separately with each phone reconnecting first. Also inject a merged result with the new payload and old minimum, and the reverse. Inspect the raw minimum, fields, deletion evidence and identity on both phones and a fresh installation after delivery. Simulate this sequence deterministically as well as testing the candidate sync mechanism. A fresh installation may reuse a test device after collecting the original evidence.
 
@@ -82,13 +113,13 @@ Use the [protocol skill](../../.agents/skills/tla-verify-protocol/SKILL.md) and 
 | [CompatibilityRefresh](../../Where/Specifications/CompatibilityRefresh/README.md) · `./tla-check CompatibilityRefresh` | `NoSkippedImport` and local progress despite a stalled request. Advancing a cursor to the end of an in-flight scan must miss a racing import in the broken case. |
 | [CompatibilityPublication](../../Where/Specifications/CompatibilityPublication/README.md) · `./tla-check CompatibilityPublication` | `OnlyEligiblePublisher`, `KnownMinimumNeverFalls`, `FreshReaderSafe`, `AttributionHasEvidence`. Dropping a removed publisher's live check-in must expose a false downgrade. |
 
-Use two accounts and requirements 6 and 7. Vary one then two overlapping attempts for the handoff experiment and two then three installations for the publication experiment, including a fresh reader. For the disconnected edit, vary the delivery order and include a broken unconditional replacement that must falsify `NewerPayloadSurvives` in the publication model. Model physical commits, observation, cursor persistence, permission changes, process death, cancellation, handoff, retry and late completion separately. Distinguish the locally observed maximum from what has been committed remotely. A disconnected established reader can only enforce received evidence. New or restored readers need a justified starting point.
+Model two fictional accounts and requirements 6 and 7. Vary one then two overlapping attempts for the handoff experiment and two then three installations for the publication experiment, including a fresh reader. For the disconnected edit, vary the delivery order and include a broken unconditional replacement that must falsify `NewerPayloadSurvives` in the publication model. Model physical commits, observation, cursor persistence, permission changes, process death, cancellation, handoff, retry and late completion separately. Distinguish the locally observed maximum from what has been committed remotely. A disconnected established reader can only enforce received evidence. New or restored readers need a justified starting point.
 
 Check types, deadlocks and reachability of admission, failure, late delivery and recovery. Assume progress only of explicitly scheduled local steps. No fairness for network responses. Inspect each expected counterexample and translate credible ones into deterministic Swift tests, using barriers rather than sleeps. Revisit [StorePerformSerialization](../../Where/Specifications/StorePerformSerialization/README.md) if the candidate changes transaction isolation.
 
 ## Acceptance and recovery
 
-- **R-01, R-03, R-04** · Run `./test --only WhereCoreTests/StoreRemoteChangeSourceTests --only WhereCoreTests/CloudKitImportReadinessTests --only WhereUITests/WhereCompatibilityModelTests --only WhereTests/WhereRuntimeActivityTests` from root. Record actual schedule coverage, device observations and any gap between a simulated transfer and real CloudKit.
+- **R-01, R-03, R-04** · Run `./test --only WhereCoreTests/StoreRemoteChangeSourceTests --only WhereCoreTests/CloudKitImportReadinessTests --only WhereUITests/WhereCompatibilityModelTests --only WhereTests/WhereRuntimeActivityTests` from root. Record actual schedule coverage. In the later stages report Simulator and hardware observations separately, including any difference from a simulated transfer.
 - **R-06** · Run `./test --only WhereCoreTests/DataCompatibilityCoordinatorTests --only WhereCoreTests/DeviceRecordingControllerTests`. Retain a trace per publication candidate and report exactly which observable authorizations, version and attribution each preserves or violates.
 - **R-03, R-04, R-06** · Confirm discovery with `./tla-check --list`, then run the three commands above. Record bounds, tool versions, counts, assumptions, reachability, verdict per candidate and references to regressions. Unexpected deadlock, timeout or unexercised transitions give no positive result.
 - **X-01–04** · Review [exclusions](README.md#not-required-and-explicitly-avoided) against the final diff. Stop a leaking test, isolate the fixtures, preserve a sanitized failure sequence and restart with fresh synthetic IDs. Do not carry over a prior passing result after a mapping change.
@@ -97,8 +128,9 @@ Check types, deadlocks and reachability of admission, failure, late delivery and
 
 [US-01–04 and requirements](README.md#requirements) · December 18 decisions [Q-01](README.md#q-01) and [Q-02](README.md#q-02) set the cases. The methods and bounds are proposals.
 
-- [ ] Map both experiments and establish failing controls.
-- [ ] Record the candidate runs and the device matrix under [Q-04](README.md#q-04).
+- [ ] Stage 1 · Record both experiments' automated results, failing controls and surviving designs.
+- [ ] Stage 2 · Verify real Simulator transfers and record observed cases and limitations.
+- [ ] Stage 3 · Review the gaps, run targeted device checks and reconcile [Q-04](README.md#q-04) and [Q-06](README.md#q-06).
 - [ ] Reconcile [03](03-offline-launch.md) and [04](04-device-publication.md), review and publish the findings.
 
-No experiments run. On authorization, start with the two-account ordering and the fresh-reader counterexample. Keep a negative or inconclusive result visible in the affected outline until its replacement has evidence.
+No experiments run. On authorization, start with scripted identities and the fresh-reader counterexample in stage 1. Keep a negative or inconclusive result visible in the affected outline until its replacement has evidence.

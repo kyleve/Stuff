@@ -14,7 +14,8 @@ For a compatible installation with permission to use its local history, the trip
 
 - December 18, 2026 · initial proposal against [d74ee65e4](https://github.com/kyleve/Stuff/tree/d74ee65e4f401c895c6b675833c8292546738ef1) · [STU-379](https://linear.app/kve/issue/STU-379).
 - The owner requested a plan in chat after the December 17–18 discussion. They asked us to explore replacing the control zone and naming the device responsible for an upgrade. Implementation awaits a separate request.
-- Planning and [both reviews](#plan-review) complete. Await an execution request. Start with [01's record protections](01-record-access.md#progress-and-resume-point) and [02's experiments](02-protocol-evidence.md#progress-and-resume-point). [Q-04](#q-04) and [Q-06](#q-06) need those results. [Q-03](#q-03) needs a rollout inventory before release.
+- December 18 revision in [PR #738](https://github.com/kyleve/Stuff/pull/738) · the owner requested a plan update only. [Q-07](#q-07) sets the order within 02. The [revision review](#plan-review) is complete. Execution awaits a separate request. No experiments have run.
+- Resume at [01's record protections](01-record-access.md#progress-and-resume-point) and [02's automated checks](02-protocol-evidence.md#progress-and-resume-point). [Q-04](#q-04) and [Q-06](#q-06) need experiment results. [Q-03](#q-03) needs a rollout inventory before release.
 
 ## What must be known locally
 
@@ -65,13 +66,13 @@ When a unique publisher can be established safely, the update screen could say �
 | Order | Plan | Result |
 | --- | --- | --- |
 | 01 | [Protect reads and writes](01-record-access.md) | Shared record checks with the current startup protection intact |
-| 02 | [Test launch and publication order](02-protocol-evidence.md) | Bounded experiment on interrupted imports, account isolation and device publication |
+| 02 | [Test launch and publication order](02-protocol-evidence.md) | Automated checks, then CloudKit in Simulator, then targeted physical checks for the remaining risks |
 | 03 | [Open compatible history offline](03-offline-launch.md) | Full local use and authorized recording, with safe handoff to sync |
 | 04 | [Attribute upgrades and cut over](04-device-publication.md) | One coordinated switch to device publications if 02 establishes safety, with trustworthy attribution |
 
 ## Planning horizon
 
-Detail 01 and 02 now. Start with the record protections the owner selected. In parallel, compare ways to implement the agreed offline access policy without changing production access. Review both results before refining 03. Refine 04 with the publication traces and rollout inventory. 03 and 04 form one release. Do not deploy an intermediate mixture of the two protocols.
+Detail 01 and 02 now. Start with the record protections the owner selected. In parallel, compare ways to implement the agreed offline access policy without changing production access. Within [02](02-protocol-evidence.md#experiment-design), first eliminate unsafe candidates locally. Test surviving candidates against Development CloudKit in Simulator. Review those results before arranging physical devices. Review results from 01 and 02 before refining 03. Refine 04 with the publication traces and rollout inventory. 03 and 04 form one release. Do not deploy an intermediate mixture of the two protocols.
 
 ## User stories
 
@@ -104,7 +105,7 @@ Detail 01 and 02 now. Start with the record protections the owner selected. In p
 
 ## Discovery and evidence
 
-Source inspected December 18 at the revision above. The repository pins [Xcode 27.2](../../.xcode-version) and [iOS 27.1](../../Tuist/ProjectDescriptionHelpers/ProjectSettings.swift). These findings come from source inspection and documentation. Device experiments are pending.
+Source inspected December 18 at the revision above. The repository uses [Xcode 27.2](../../.xcode-version), an [iOS 27.1 deployment minimum](../../Tuist/ProjectDescriptionHelpers/ProjectSettings.swift) and [iOS 27.2 by default in Simulator](../../simulator). These findings come from source inspection and documentation. Device experiments are pending.
 
 - The [coordinator](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift#L214-L303) resolves the account first. Only specific transient failures after identity matches a verified receipt allow offline use. Failure earlier can mark the receipt blocked. [The transport](../../Where/WhereCore/Sources/Compatibility/CloudKitDataCompatibilityTransport.swift) subscribes to and fetches a separate private record. [Apple's remote records guide](https://developer.apple.com/documentation/cloudkit/remote-records) describes app-managed caching for offline use.
 - [Bootstrap](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift#L471-L493) requires admission before opening. An import can finish during opening. [History observation](../../Where/WhereCore/Sources/Persistence/StoreRemoteChangeSource.swift#L120-L152) starts from a fresh baseline and includes sibling processes. [Apple's history guide](https://developer.apple.com/documentation/swiftdata/fetching-and-filtering-time-based-model-changes) supports persisted tokens and documents expiry. [SwiftData sync](https://developer.apple.com/documentation/swiftdata/syncing-model-data-across-a-persons-devices) is automatic for a mirrored container. Opening it and hiding the UI does not isolate sync.
@@ -139,14 +140,23 @@ The owner chose full local use on a previously verified installation when the ID
 
 **Open · R-03, R-04 · blocks relying on a synced marker in 03.** December 18, the owner suggested an app-defined identifier on a synced device or a dedicated record. [The local copy can be stale](#would-our-own-account-identifier-disappear). Test the marker against a receipt-only design in 02. Choose the simpler design unless the extra signal detects a real discrepancy. No marker can substitute for the current ID before sync.
 
+### Q-07
+
+**Closed · R-01, R-03, R-04, R-06 · experiment order in 02.** On December 18 the owner agreed in chat to [run automation and then Simulator before physical testing](02-protocol-evidence.md#experiment-design). This replaces the combined device pass. No account is needed to start. [Apple supports iCloud sign-in in Simulator](https://developer.apple.com/documentation/cloudkit/enabling-cloudkit-in-your-app). Where's [standard test host and local builds](../../Where/Where/Sources/WhereBuildEnvironment.swift#L22-L41) do not exercise CloudKit. Establish a working Development sync path before counting Simulator evidence. Keep [Q-04](#q-04) and [Q-06](#q-06) open where physical behavior remains unverified. [Reviewed on December 18](#plan-review).
+
 ## Plan review
 
 December 18, 2026 · source [d74ee65e4](https://github.com/kyleve/Stuff/commit/d74ee65e4f401c895c6b675833c8292546738ef1). Reviewed all five pages for scope and dependencies, with executable detail in 01 and 02.
 
 - An independent reader flagged the timing of the France edit and ambiguity about local access, extension rights and rollout. Clarified those choices and compared the same partial tablet data under two global requirements. The reader rechecked the series after revisions and found no remaining material ambiguity.
 - A separate technical reviewer identified disconnected deletes, first-recorder enrollment, viewer upgrades, interrupted revocation and queued GPS and import work as missing cases. Added these to 02 and its dependent outlines. Added a real v6 migration fixture requirement and distribution precautions to 01. The reviewer rechecked the corrections against source and found no remaining readiness blocker.
-- Cross-checked the owner's choices in Q-01, Q-02 and Q-05 against requirements, exclusions and acceptance. Verified local references, dependencies and suite names. 01 and 02 are ready. 03 and 04 remain outlines. No app tests, model checks or device experiments ran during planning.
+- Cross-checked the owner's choices in Q-01, Q-02 and Q-05 against requirements, exclusions and acceptance. Verified local references, dependencies and suite names. That review marked 01 and 02 ready and left 03 and 04 as outlines. No app tests, model checks or device experiments ran during planning.
+
+**December 18 revision** · [267e3dcc9](https://github.com/kyleve/Stuff/commit/267e3dcc9584f2603847077a8ebdc0abda2b7578) · overview and 02, with the rest of the series checked for consistency. An independent reader flagged ambiguity between the two experiments, two accounts and three stages. Separated the setup sequence from the scenarios and clarified the two ways to protect an offline edit. An independent technical reviewer identified the fresh account's enrollment prerequisite. Added it before the two-way sync check and distinguished a fresh installation from an empty account. Both reviewers rechecked the changes. 02 returns to ready. Simulator setup and actual transfers remain untested.
 
 ## Review and delivery
 
-[STU-379](https://linear.app/kve/issue/STU-379) tracks this series. The proposal **Offline history and device publications** has revision ID `1de03c82-1d6f-4f5a-a3e3-df1e45aed5be`. The planning PR pins these five pages to its reviewed Git commit. No implementation or device verification yet.
+[STU-379](https://linear.app/kve/issue/STU-379) tracks this series. [PR #738](https://github.com/kyleve/Stuff/pull/738) contains both proposals. No implementation or device verification yet.
+
+- **Offline history and device publications** · [original proposal](https://github.com/kyleve/Stuff/blob/267e3dcc9584f2603847077a8ebdc0abda2b7578/Plans/2026-12-18-where-offline-compatibility/README.md) · `1de03c82-1d6f-4f5a-a3e3-df1e45aed5be`.
+- **Run automated checks and Simulator before device testing** · current revision `24250e0e-16fe-4a79-a189-a61848be3877` · [Q-07](#q-07).
