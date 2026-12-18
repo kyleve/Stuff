@@ -1,0 +1,418 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1152" height="522" viewBox="0 0 1152 522" role="img" aria-labelledby="title description">
+  <title id="title">From calendar to California passport stamp</title>
+  <desc id="description">Three illustrative frames from a fictional 2026 itinerary. A calendar shows five regions and eight flight days. The 231 California days move to their dates on a ring. Long orange ticks show California, short gray ticks show the remaining days. July has no orange ticks.</desc>
+  <defs>
+    <style>
+      text { font-family: "Helvetica Neue", Arial, sans-serif; fill: #211e22 }
+      .titles text { font-family: Georgia, serif; font-size: 30px; font-weight: bold }
+      .captions text { font-size: 21px; fill: #514d54 }
+      .legend text { font-size: 19px; font-weight: 600 }
+      .seal text { font-family: Georgia, serif; fill: #b84b02; font-weight: bold }
+      .months text { font-size: 14px; font-weight: 600; fill: #ab4908 }
+    </style>
+    <g id="plane">
+      <circle r="8.2" fill="#14548b" stroke="#fffefa" stroke-width="1.4"/>
+      <path d="M-5 -2L-3 -1H-1L-3 -5H-1L2 -1H5Q7 0 5 1H2L-1 5H-3L-1 1H-3L-5 2Z" fill="white" transform="rotate(-24)"/>
+    </g>
+    <path id="next" d="M-14 0H14M5 -9L14 0L5 9" stroke="#b84b02" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <rect id="month" x="-51" y="-39" width="102" height="78" rx="11" stroke="#e1dcd6" stroke-width="1" fill="white"/>
+    <!-- Sunday-first. A split cell belongs to both regions on a change of destination. -->
+    <g id="calendar" font-size="15" font-weight="600" stroke-linecap="round" stroke-width="6.8">
+      <g transform="translate(-108 -126)">
+        <use xlink:href="#month"/>
+        <text x="-42" y="-21" stroke="none">Jan</text>
+        <path stroke="#c15306" d="M10.5 -11h3M22.5 -11h3M34.5 -11h3M-37.5 -2.5h3M-25.5 -2.5h3M-13.5 -2.5h3M-1.5 -2.5h3M10.5 -2.5h3M22.5 -2.5h3M34.5 -2.5h3M-37.5 6h3M-25.5 6h3M-13.5 6h3M-1.5 6h3M10.5 6h3M22.5 6h3M34.5 6h3M-37.5 14.5h3M-25.5 14.5h3M-13.5 14.5h3M-1.5 14.5h3M10.5 14.5h3M22.5 14.5h3M34.5 14.5h3M-37.5 23h3M-25.5 23h3M-13.5 23h3M-1.5 23h3M10.5 23h3M22.5 23h3M34.5 23h3"/>
+      </g>
+      <g transform="translate(0 -126)">
+        <use xlink:href="#month"/>
+        <text x="-42" y="-21" stroke="none">Feb</text>
+        <path stroke="#c15306" d="M-37.5 -11h3M-25.5 -11h3M-13.5 -11h3M-1.5 -11h3M10.5 -11h3M22.5 -11h3M34.5 -11h3M-37.5 -2.5h3M-25.5 -2.5h3M-13.5 -2.5h3M-1.5 -2.5h3M10.5 -2.5h3M22.5 -2.5h3M34.5 -2.5h3M-37.5 6h3M-25.5 6h3M-13.5 6h3M-1.5 14.5h3M10.5 14.5h3M22.5 14.5h3M34.5 14.5h3"/>
+        <path stroke="#2863ad" d="M-1.5 6h3M10.5 6h3M22.5 6h3M34.5 6h3M-37.5 14.5h3M-25.5 14.5h3M-13.5 14.5h3"/>
+        <path fill="#c15306" stroke="none" d="M-4.5 8.3v-3.8q0-1.8 2-1.8h7Z"/>
+        <path fill="#2863ad" stroke="none" d="M-4.5 16.8v-3.8q0-1.8 2-1.8h7Z"/>
+      </g>
+      <g transform="translate(108 -126)">
+        <use xlink:href="#month"/>
+        <text x="-42" y="-21" stroke="none">Mar</text>
+        <path stroke="#c15306" d="M-37.5 -11h3M-25.5 -11h3M-13.5 -11h3M-1.5 -11h3M10.5 -11h3M22.5 -11h3M34.5 -11h3M-37.5 -2.5h3M-25.5 -2.5h3M-13.5 -2.5h3M-1.5 -2.5h3M10.5 -2.5h3M22.5 -2.5h3M34.5 -2.5h3M-37.5 6h3M-25.5 6h3M-13.5 6h3M-1.5 6h3M10.5 6h3M22.5 6h3M34.5 6h3M-37.5 14.5h3M-25.5 14.5h3M-13.5 14.5h3M-1.5 14.5h3M10.5 14.5h3M22.5 14.5h3M34.5 14.5h3M-37.5 23h3M-25.5 23h3M-13.5 23h3"/>
+      </g>
+      <g transform="translate(-108 -42)">
+        <use xlink:href="#month"/>
+        <text x="-42" y="-21" stroke="none">Apr</text>
+        <path stroke="#c15306" d="M-1.5 -11h3M10.5 -11h3"/>
+        <path stroke="#007e77" d="M-1.5 6h3M10.5 6h3M22.5 6h3M34.5 6h3M-37.5 14.5h3M-25.5 14.5h3M-13.5 14.5h3M-1.5 14.5h3M10.5 14.5h3M22.5 14.5h3M34.5 14.5h3M-37.5 23h3M-25.5 23h3M-13.5 23h3M-1.5 23h3M10.5 23h3"/>
+        <path stroke="#aa3b65" d="M22.5 -11h3M34.5 -11h3M-37.5 -2.5h3M-25.5 -2.5h3M-13.5 -2.5h3M-1.5 -2.5h3M10.5 -2.5h3M22.5 -2.5h3M34.5 -2.5h3M-37.5 6h3M-25.5 6h3M-13.5 6h3"/>
+        <path fill="#c15306" stroke="none" d="M19.5 -8.7v-3.8q0-1.8 2-1.8h7Z"/>
+        <path fill="#aa3b65" stroke="none" d="M-4.5 8.3v-3.8q0-1.8 2-1.8h7Z"/>
+      </g>
+      <g transform="translate(0 -42)">
+        <use xlink:href="#month"/>
+        <text x="-42" y="-21" stroke="none">May</text>
+        <path stroke="#c15306" d="M-37.5 -2.5h3M-25.5 -2.5h3M-13.5 -2.5h3M-1.5 -2.5h3M10.5 -2.5h3M22.5 -2.5h3M34.5 -2.5h3M-37.5 6h3M-25.5 6h3M-13.5 6h3M-1.5 6h3M10.5 6h3M22.5 6h3M34.5 6h3M-37.5 14.5h3M-25.5 14.5h3M-13.5 14.5h3M-1.5 14.5h3M10.5 14.5h3M22.5 14.5h3M34.5 14.5h3M-37.5 23h3M-25.5 23h3M-13.5 23h3M-1.5 23h3M10.5 23h3M22.5 23h3M34.5 23h3M-37.5 31.5h3"/>
+        <path stroke="#007e77" d="M22.5 -11h3M34.5 -11h3"/>
+        <path fill="#007e77" stroke="none" d="M-40.5 -0.20000000000000018v-3.8q0-1.8 2-1.8h7Z"/>
+      </g>
+      <g transform="translate(108 -42)">
+        <use xlink:href="#month"/>
+        <text x="-42" y="-21" stroke="none">Jun</text>
+        <path stroke="#5141c6" d="M-25.5 -11h3M-13.5 -11h3M-1.5 -11h3M10.5 -11h3M22.5 -11h3M34.5 -11h3M-37.5 -2.5h3M-25.5 -2.5h3M-13.5 -2.5h3M-1.5 -2.5h3M10.5 -2.5h3M22.5 -2.5h3M34.5 -2.5h3M-37.5 6h3M-25.5 6h3M-13.5 6h3M-1.5 6h3M10.5 6h3M22.5 6h3M34.5 6h3M-37.5 14.5h3M-25.5 14.5h3M-13.5 14.5h3M-1.5 14.5h3M10.5 14.5h3M22.5 14.5h3M34.5 14.5h3M-37.5 23h3M-25.5 23h3M-13.5 23h3"/>
+        <path fill="#c15306" stroke="none" d="M-28.5 -8.7v-3.8q0-1.8 2-1.8h7Z"/>
+      </g>
+      <g transform="translate(-108 42)">
+        <use xlink:href="#month"/>
+        <text x="-42" y="-21" stroke="none">Jul</text>
+        <path stroke="#5141c6" d="M-1.5 -11h3M10.5 -11h3M22.5 -11h3M34.5 -11h3M-37.5 -2.5h3M-25.5 -2.5h3M-13.5 -2.5h3M-1.5 -2.5h3M10.5 -2.5h3M22.5 -2.5h3M34.5 -2.5h3M-37.5 6h3M-25.5 6h3M-13.5 6h3M-1.5 6h3M10.5 6h3M22.5 6h3M34.5 6h3M-37.5 14.5h3M-25.5 14.5h3M-13.5 14.5h3M-1.5 14.5h3M10.5 14.5h3M22.5 14.5h3M34.5 14.5h3M-37.5 23h3M-25.5 23h3M-13.5 23h3M-1.5 23h3M10.5 23h3M22.5 23h3"/>
+      </g>
+      <g transform="translate(0 42)">
+        <use xlink:href="#month"/>
+        <text x="-42" y="-21" stroke="none">Aug</text>
+        <path stroke="#c15306" d="M-37.5 -2.5h3M-25.5 -2.5h3M-13.5 -2.5h3M-1.5 -2.5h3M10.5 -2.5h3M22.5 -2.5h3M34.5 -2.5h3M-37.5 6h3M-25.5 6h3M-13.5 6h3M-1.5 6h3M10.5 6h3M22.5 6h3M34.5 6h3M-37.5 14.5h3M-25.5 14.5h3M-13.5 14.5h3M-1.5 14.5h3M10.5 14.5h3M22.5 14.5h3M34.5 14.5h3M-37.5 23h3M-25.5 23h3M-13.5 23h3M-1.5 23h3M10.5 23h3M22.5 23h3M34.5 23h3M-37.5 31.5h3M-25.5 31.5h3"/>
+        <path stroke="#5141c6" d="M34.5 -11h3"/>
+        <path fill="#5141c6" stroke="none" d="M-40.5 -0.20000000000000018v-3.8q0-1.8 2-1.8h7Z"/>
+      </g>
+      <g transform="translate(108 42)">
+        <use xlink:href="#month"/>
+        <text x="-42" y="-21" stroke="none">Sep</text>
+        <path stroke="#c15306" d="M-13.5 -11h3M-1.5 -11h3M10.5 -11h3M22.5 -11h3M34.5 -11h3M-37.5 -2.5h3M-25.5 -2.5h3M-37.5 23h3M-25.5 23h3M-13.5 23h3M-1.5 23h3"/>
+        <path stroke="#5141c6" d="M-13.5 -2.5h3M-1.5 -2.5h3M10.5 -2.5h3M22.5 -2.5h3M34.5 -2.5h3M-37.5 6h3M-25.5 6h3M-13.5 6h3M-1.5 6h3M10.5 6h3M22.5 6h3M34.5 6h3M-37.5 14.5h3M-25.5 14.5h3M-13.5 14.5h3M-1.5 14.5h3M10.5 14.5h3M22.5 14.5h3M34.5 14.5h3"/>
+        <path fill="#c15306" stroke="none" d="M-16.5 -0.20000000000000018v-3.8q0-1.8 2-1.8h7Z"/>
+        <path fill="#5141c6" stroke="none" d="M-40.5 25.3v-3.8q0-1.8 2-1.8h7Z"/>
+      </g>
+      <g transform="translate(-108 126)">
+        <use xlink:href="#month"/>
+        <text x="-42" y="-21" stroke="none">Oct</text>
+        <path stroke="#c15306" d="M10.5 -11h3M22.5 -11h3M34.5 -11h3M-37.5 -2.5h3M-25.5 -2.5h3M-13.5 -2.5h3M-1.5 -2.5h3M10.5 -2.5h3M22.5 -2.5h3M34.5 -2.5h3M-37.5 6h3M10.5 14.5h3M22.5 14.5h3M34.5 14.5h3M-37.5 23h3M-25.5 23h3M-13.5 23h3M-1.5 23h3M10.5 23h3M22.5 23h3M34.5 23h3"/>
+        <path stroke="#2863ad" d="M-25.5 6h3M-13.5 6h3M-1.5 6h3M10.5 6h3M22.5 6h3M34.5 6h3M-37.5 14.5h3M-25.5 14.5h3M-13.5 14.5h3M-1.5 14.5h3"/>
+        <path fill="#c15306" stroke="none" d="M-28.5 8.3v-3.8q0-1.8 2-1.8h7Z"/>
+        <path fill="#2863ad" stroke="none" d="M7.5 16.8v-3.8q0-1.8 2-1.8h7Z"/>
+      </g>
+      <g transform="translate(0 126)">
+        <use xlink:href="#month"/>
+        <text x="-42" y="-21" stroke="none">Nov</text>
+        <path stroke="#c15306" d="M-37.5 -11h3M-25.5 -11h3M-13.5 -11h3M-1.5 -11h3M10.5 -11h3M22.5 -11h3M34.5 -11h3M-37.5 -2.5h3M-25.5 -2.5h3M-13.5 -2.5h3M-1.5 -2.5h3M10.5 -2.5h3M22.5 -2.5h3M34.5 -2.5h3M-37.5 6h3M-25.5 6h3M-13.5 6h3M-1.5 6h3M10.5 6h3M22.5 6h3M34.5 6h3M-37.5 14.5h3M-25.5 14.5h3"/>
+        <path stroke="#007e77" d="M-13.5 14.5h3M-1.5 14.5h3M10.5 14.5h3M22.5 14.5h3M34.5 14.5h3M-37.5 23h3M-25.5 23h3"/>
+        <path fill="#c15306" stroke="none" d="M-16.5 16.8v-3.8q0-1.8 2-1.8h7Z"/>
+      </g>
+      <g transform="translate(108 126)">
+        <use xlink:href="#month"/>
+        <text x="-42" y="-21" stroke="none">Dec</text>
+        <path stroke="#c15306" d="M-37.5 -2.5h3M-25.5 -2.5h3M-13.5 -2.5h3M-1.5 -2.5h3M10.5 -2.5h3M22.5 -2.5h3M34.5 -2.5h3M-37.5 6h3M-25.5 6h3M-13.5 6h3M-1.5 6h3M10.5 6h3M22.5 6h3M34.5 6h3M-37.5 14.5h3M-25.5 14.5h3M-13.5 14.5h3M-1.5 14.5h3M10.5 14.5h3M22.5 14.5h3M34.5 14.5h3M-37.5 23h3M-25.5 23h3M-13.5 23h3M-1.5 23h3M10.5 23h3"/>
+        <path stroke="#007e77" d="M-13.5 -11h3M-1.5 -11h3M10.5 -11h3M22.5 -11h3M34.5 -11h3"/>
+        <path fill="#007e77" stroke="none" d="M-40.5 -0.20000000000000018v-3.8q0-1.8 2-1.8h7Z"/>
+      </g>
+    </g>
+    <!-- Each date owns 360/365 degrees. The first mark lies half a day clockwise from noon. -->
+    <path id="ca1" d="M0 -127v16" stroke="#c15306" stroke-width="1.45"/>
+    <path id="other1" d="M0 -127v9" stroke="#b2aeb2" stroke-width="1.15"/>
+    <g id="ca10">
+      <use xlink:href="#ca1" transform="rotate(0)"/>
+      <use xlink:href="#ca1" transform="rotate(0.9863)"/>
+      <use xlink:href="#ca1" transform="rotate(1.9726)"/>
+      <use xlink:href="#ca1" transform="rotate(2.9589)"/>
+      <use xlink:href="#ca1" transform="rotate(3.94521)"/>
+      <use xlink:href="#ca1" transform="rotate(4.93151)"/>
+      <use xlink:href="#ca1" transform="rotate(5.91781)"/>
+      <use xlink:href="#ca1" transform="rotate(6.90411)"/>
+      <use xlink:href="#ca1" transform="rotate(7.89041)"/>
+      <use xlink:href="#ca1" transform="rotate(8.87671)"/>
+    </g>
+    <g id="other10">
+      <use xlink:href="#other1" transform="rotate(0)"/>
+      <use xlink:href="#other1" transform="rotate(0.9863)"/>
+      <use xlink:href="#other1" transform="rotate(1.9726)"/>
+      <use xlink:href="#other1" transform="rotate(2.9589)"/>
+      <use xlink:href="#other1" transform="rotate(3.94521)"/>
+      <use xlink:href="#other1" transform="rotate(4.93151)"/>
+      <use xlink:href="#other1" transform="rotate(5.91781)"/>
+      <use xlink:href="#other1" transform="rotate(6.90411)"/>
+      <use xlink:href="#other1" transform="rotate(7.89041)"/>
+      <use xlink:href="#other1" transform="rotate(8.87671)"/>
+    </g>
+    <g id="ring">
+      <!-- Jan 1 to Feb 18 · 49 days -->
+      <g transform="rotate(0.49315)">
+        <use xlink:href="#ca10" transform="rotate(0)"/>
+        <use xlink:href="#ca10" transform="rotate(9.86301)"/>
+        <use xlink:href="#ca10" transform="rotate(19.72603)"/>
+        <use xlink:href="#ca10" transform="rotate(29.58904)"/>
+        <use xlink:href="#ca1" transform="rotate(39.45205)"/>
+        <use xlink:href="#ca1" transform="rotate(40.43836)"/>
+        <use xlink:href="#ca1" transform="rotate(41.42466)"/>
+        <use xlink:href="#ca1" transform="rotate(42.41096)"/>
+        <use xlink:href="#ca1" transform="rotate(43.39726)"/>
+        <use xlink:href="#ca1" transform="rotate(44.38356)"/>
+        <use xlink:href="#ca1" transform="rotate(45.36986)"/>
+        <use xlink:href="#ca1" transform="rotate(46.35616)"/>
+        <use xlink:href="#ca1" transform="rotate(47.34247)"/>
+      </g>
+      <!-- Feb 19 to Feb 24 · 6 days -->
+      <g transform="rotate(48.82192)">
+        <use xlink:href="#other1" transform="rotate(0)"/>
+        <use xlink:href="#other1" transform="rotate(0.9863)"/>
+        <use xlink:href="#other1" transform="rotate(1.9726)"/>
+        <use xlink:href="#other1" transform="rotate(2.9589)"/>
+        <use xlink:href="#other1" transform="rotate(3.94521)"/>
+        <use xlink:href="#other1" transform="rotate(4.93151)"/>
+      </g>
+      <!-- Feb 25 to Apr 3 · 38 days -->
+      <g transform="rotate(54.73973)">
+        <use xlink:href="#ca10" transform="rotate(0)"/>
+        <use xlink:href="#ca10" transform="rotate(9.86301)"/>
+        <use xlink:href="#ca10" transform="rotate(19.72603)"/>
+        <use xlink:href="#ca1" transform="rotate(29.58904)"/>
+        <use xlink:href="#ca1" transform="rotate(30.57534)"/>
+        <use xlink:href="#ca1" transform="rotate(31.56164)"/>
+        <use xlink:href="#ca1" transform="rotate(32.54795)"/>
+        <use xlink:href="#ca1" transform="rotate(33.53425)"/>
+        <use xlink:href="#ca1" transform="rotate(34.52055)"/>
+        <use xlink:href="#ca1" transform="rotate(35.50685)"/>
+        <use xlink:href="#ca1" transform="rotate(36.49315)"/>
+      </g>
+      <!-- Apr 4 to May 2 · 29 days -->
+      <g transform="rotate(92.21918)">
+        <use xlink:href="#other10" transform="rotate(0)"/>
+        <use xlink:href="#other10" transform="rotate(9.86301)"/>
+        <use xlink:href="#other1" transform="rotate(19.72603)"/>
+        <use xlink:href="#other1" transform="rotate(20.71233)"/>
+        <use xlink:href="#other1" transform="rotate(21.69863)"/>
+        <use xlink:href="#other1" transform="rotate(22.68493)"/>
+        <use xlink:href="#other1" transform="rotate(23.67123)"/>
+        <use xlink:href="#other1" transform="rotate(24.65753)"/>
+        <use xlink:href="#other1" transform="rotate(25.64384)"/>
+        <use xlink:href="#other1" transform="rotate(26.63014)"/>
+        <use xlink:href="#other1" transform="rotate(27.61644)"/>
+      </g>
+      <!-- May 3 to Jun 1 · 30 days -->
+      <g transform="rotate(120.82192)">
+        <use xlink:href="#ca10" transform="rotate(0)"/>
+        <use xlink:href="#ca10" transform="rotate(9.86301)"/>
+        <use xlink:href="#ca10" transform="rotate(19.72603)"/>
+      </g>
+      <!-- Jun 2 to Aug 1 · 61 days -->
+      <g transform="rotate(150.41096)">
+        <use xlink:href="#other10" transform="rotate(0)"/>
+        <use xlink:href="#other10" transform="rotate(9.86301)"/>
+        <use xlink:href="#other10" transform="rotate(19.72603)"/>
+        <use xlink:href="#other10" transform="rotate(29.58904)"/>
+        <use xlink:href="#other10" transform="rotate(39.45205)"/>
+        <use xlink:href="#other10" transform="rotate(49.31507)"/>
+        <use xlink:href="#other1" transform="rotate(59.17808)"/>
+      </g>
+      <!-- Aug 2 to Sep 8 · 38 days -->
+      <g transform="rotate(210.57534)">
+        <use xlink:href="#ca10" transform="rotate(0)"/>
+        <use xlink:href="#ca10" transform="rotate(9.86301)"/>
+        <use xlink:href="#ca10" transform="rotate(19.72603)"/>
+        <use xlink:href="#ca1" transform="rotate(29.58904)"/>
+        <use xlink:href="#ca1" transform="rotate(30.57534)"/>
+        <use xlink:href="#ca1" transform="rotate(31.56164)"/>
+        <use xlink:href="#ca1" transform="rotate(32.54795)"/>
+        <use xlink:href="#ca1" transform="rotate(33.53425)"/>
+        <use xlink:href="#ca1" transform="rotate(34.52055)"/>
+        <use xlink:href="#ca1" transform="rotate(35.50685)"/>
+        <use xlink:href="#ca1" transform="rotate(36.49315)"/>
+      </g>
+      <!-- Sep 9 to Sep 26 · 18 days -->
+      <g transform="rotate(248.05479)">
+        <use xlink:href="#other10" transform="rotate(0)"/>
+        <use xlink:href="#other1" transform="rotate(9.86301)"/>
+        <use xlink:href="#other1" transform="rotate(10.84932)"/>
+        <use xlink:href="#other1" transform="rotate(11.83562)"/>
+        <use xlink:href="#other1" transform="rotate(12.82192)"/>
+        <use xlink:href="#other1" transform="rotate(13.80822)"/>
+        <use xlink:href="#other1" transform="rotate(14.79452)"/>
+        <use xlink:href="#other1" transform="rotate(15.78082)"/>
+        <use xlink:href="#other1" transform="rotate(16.76712)"/>
+      </g>
+      <!-- Sep 27 to Oct 12 · 16 days -->
+      <g transform="rotate(265.80822)">
+        <use xlink:href="#ca10" transform="rotate(0)"/>
+        <use xlink:href="#ca1" transform="rotate(9.86301)"/>
+        <use xlink:href="#ca1" transform="rotate(10.84932)"/>
+        <use xlink:href="#ca1" transform="rotate(11.83562)"/>
+        <use xlink:href="#ca1" transform="rotate(12.82192)"/>
+        <use xlink:href="#ca1" transform="rotate(13.80822)"/>
+        <use xlink:href="#ca1" transform="rotate(14.79452)"/>
+      </g>
+      <!-- Oct 13 to Oct 21 · 9 days -->
+      <g transform="rotate(281.58904)">
+        <use xlink:href="#other1" transform="rotate(0)"/>
+        <use xlink:href="#other1" transform="rotate(0.9863)"/>
+        <use xlink:href="#other1" transform="rotate(1.9726)"/>
+        <use xlink:href="#other1" transform="rotate(2.9589)"/>
+        <use xlink:href="#other1" transform="rotate(3.94521)"/>
+        <use xlink:href="#other1" transform="rotate(4.93151)"/>
+        <use xlink:href="#other1" transform="rotate(5.91781)"/>
+        <use xlink:href="#other1" transform="rotate(6.90411)"/>
+        <use xlink:href="#other1" transform="rotate(7.89041)"/>
+      </g>
+      <!-- Oct 22 to Nov 24 · 34 days -->
+      <g transform="rotate(290.46575)">
+        <use xlink:href="#ca10" transform="rotate(0)"/>
+        <use xlink:href="#ca10" transform="rotate(9.86301)"/>
+        <use xlink:href="#ca10" transform="rotate(19.72603)"/>
+        <use xlink:href="#ca1" transform="rotate(29.58904)"/>
+        <use xlink:href="#ca1" transform="rotate(30.57534)"/>
+        <use xlink:href="#ca1" transform="rotate(31.56164)"/>
+        <use xlink:href="#ca1" transform="rotate(32.54795)"/>
+      </g>
+      <!-- Nov 25 to Dec 5 · 11 days -->
+      <g transform="rotate(324)">
+        <use xlink:href="#other10" transform="rotate(0)"/>
+        <use xlink:href="#other1" transform="rotate(9.86301)"/>
+      </g>
+      <!-- Dec 6 to Dec 31 · 26 days -->
+      <g transform="rotate(334.84932)">
+        <use xlink:href="#ca10" transform="rotate(0)"/>
+        <use xlink:href="#ca10" transform="rotate(9.86301)"/>
+        <use xlink:href="#ca1" transform="rotate(19.72603)"/>
+        <use xlink:href="#ca1" transform="rotate(20.71233)"/>
+        <use xlink:href="#ca1" transform="rotate(21.69863)"/>
+        <use xlink:href="#ca1" transform="rotate(22.68493)"/>
+        <use xlink:href="#ca1" transform="rotate(23.67123)"/>
+        <use xlink:href="#ca1" transform="rotate(24.65753)"/>
+      </g>
+    </g>
+    <path id="star" d="M0 -9L2 -3L9 -3L4 1L6 8L0 4L-6 8L-4 1L-9 -3L-2 -3Z"/>
+    <g id="seal" transform="rotate(-10)" fill="#b84b02" class="seal" text-anchor="middle">
+      <g fill="none" stroke="#b84b02">
+        <circle r="93" stroke-width="4"/>
+        <circle r="87" stroke-width="1.6"/>
+        <circle r="58" stroke-width="1.7" stroke-linecap="round" stroke-dasharray="1 5"/>
+      </g>
+      <g font-size="17">
+        <text y="-66" transform="rotate(-58.5)">C</text>
+        <text y="-66" transform="rotate(-45.5)">A</text>
+        <text y="-66" transform="rotate(-32.5)">L</text>
+        <text y="-66" transform="rotate(-19.5)">I</text>
+        <text y="-66" transform="rotate(-6.5)">F</text>
+        <text y="-66" transform="rotate(6.5)">O</text>
+        <text y="-66" transform="rotate(19.5)">R</text>
+        <text y="-66" transform="rotate(32.5)">N</text>
+        <text y="-66" transform="rotate(45.5)">I</text>
+        <text y="-66" transform="rotate(58.5)">A</text>
+      </g>
+      <text y="79" font-size="22" letter-spacing="2">2026</text>
+      <use xlink:href="#star" x="-73" y="6"/>
+      <use xlink:href="#star" x="73" y="6"/>
+      <path d="M-34 -41H-5V-15L32 18L35 25L32 29L33 35L31 38L14 40L11 33L6 29L3 30L-2 25L-10 23L-12 17L-18 8L-19 5L-16 4L-21 -1L-22 -5L-19 -8L-23 -7L-28 -11L-29 -18L-35 -28L-32 -35Z"/>
+    </g>
+  </defs>
+  <rect width="1152" height="522" rx="24" fill="#fffefa"/>
+  <g class="legend" transform="translate(0 36)">
+    <text x="40">Illustrative 2026 itinerary</text>
+    <circle cx="562" cy="-7" r="7" fill="#c15306"/><text x="576">CA</text>
+    <circle cx="642" cy="-7" r="7" fill="#5141c6"/><text x="656">NY</text>
+    <circle cx="722" cy="-7" r="7" fill="#007e77"/><text x="736">WA</text>
+    <circle cx="802" cy="-7" r="7" fill="#aa3b65"/><text x="816">OR</text>
+    <circle cx="882" cy="-7" r="7" fill="#2863ad"/><text x="896">NV</text>
+    <use xlink:href="#plane" transform="translate(979 -7) scale(1.45)"/>
+    <text x="999">Flight day</text>
+  </g>
+  <path d="M40 56H1112" stroke="#e4ded6" stroke-width="1.4"/>
+  <g text-anchor="middle" class="titles">
+    <text x="200" y="101">Your year in color</text>
+    <use xlink:href="#next" x="407" y="92"/>
+    <text x="576" y="101">Days gather</text>
+    <use xlink:href="#next" x="736" y="92"/>
+    <text x="952" y="101">231 days in California</text>
+  </g>
+  <g transform="translate(200 289)">
+    <use xlink:href="#calendar"/>
+    <use xlink:href="#plane" x="-84" y="-53"/> <!-- Apr 3 -->
+    <use xlink:href="#plane" x="-36" y="-44.5"/> <!-- May 3 -->
+    <use xlink:href="#plane" x="84" y="-53"/> <!-- Jun 1 -->
+    <use xlink:href="#plane" x="-36" y="39.5"/> <!-- Aug 2 -->
+    <use xlink:href="#plane" x="96" y="39.5"/> <!-- Sep 8 -->
+    <use xlink:href="#plane" x="72" y="65"/> <!-- Sep 27 -->
+    <use xlink:href="#plane" x="-12" y="140.5"/> <!-- Nov 24 -->
+    <use xlink:href="#plane" x="72" y="123.5"/> <!-- Dec 6 -->
+  </g>
+  <g transform="translate(576 289)">
+    <use xlink:href="#calendar" opacity=".12"/>
+    <use xlink:href="#ring" opacity=".19"/>
+    <use xlink:href="#seal" opacity=".09"/>
+    <!-- 231 marks moving from the matching cells to their own ticks, grouped by origin month. -->
+    <g fill="none" stroke="#c15306" stroke-width="3.25" stroke-linecap="round" opacity=".87">
+      <!-- Jan · 31 -->
+      <path d="M-9.5 -122l0.1 -6.6M-6.5 -122l0.2 -6.6M-3.5 -122l0.3 -6.6M-9.9 -121.1l0.4 -6.6M-7 -121l0.5 -6.5M-4 -120.9l0.5 -6.5
+               M-1.1 -120.8l0.6 -6.5M1.9 -120.7l0.7 -6.5M4.9 -120.5l0.8 -6.5M8 -120.3l0.9 -6.4M0.9 -119l1 -6.4M3.9 -118.7l1.1 -6.4
+               M6.9 -118.4l1.2 -6.4M9.9 -118.1l1.3 -6.3M12.9 -117.8l1.4 -6.3M15.9 -117.4l1.5 -6.3M19 -117l1.6 -6.3M11.2 -115.4l1.7 -6.2
+               M14.1 -114.9l1.8 -6.2M17.1 -114.4l1.8 -6.1M20.2 -113.9l1.9 -6.1M23.2 -113.3l2 -6.1M26.3 -112.8l2.1 -6M29.3 -112.2l2.2 -6
+               M20.7 -110.3l2.3 -6M23.7 -109.7l2.3 -5.9M26.7 -109l2.4 -5.9M29.7 -108.3l2.5 -5.8M32.7 -107.5l2.6 -5.8M35.8 -106.7l2.7 -5.7
+               M38.8 -106l2.7 -5.7"/>
+      <!-- Feb · 22 -->
+      <path d="M45.5 -110.2l2.8 -5.6M48.6 -109.4l2.9 -5.6M51.7 -108.6l2.9 -5.5M54.9 -107.8l3 -5.5M58 -107l3.1 -5.4M61.2 -106.1l3.2 -5.4
+               M64.4 -105.2l3.2 -5.3M54.2 -102.9l3.3 -5.3M57.3 -102l3.4 -5.2M60.4 -101l3.4 -5.2M63.5 -100.1l3.5 -5.1M66.6 -99.1l3.5 -5.1
+               M69.7 -98l3.6 -5M72.9 -97l3.7 -4.9M61.8 -94.5l3.7 -4.9M64.8 -93.5l3.8 -4.8M67.9 -92.4l3.8 -4.8M70.9 -91.3l3.9 -4.7
+               M78 -80.9l4.3 -4.3M80.9 -79.6l4.4 -4.2M83.8 -78.4l4.4 -4.2M86.7 -77.1l4.5 -4.1"/>
+      <!-- Mar · 31 -->
+      <path d="M94 -80.5l4.5 -4.1M97 -79.2l4.5 -4M100 -78l4.6 -3.9M103 -76.7l4.6 -3.9M106 -75.5l4.7 -3.8M109.1 -74.2l4.7 -3.7
+               M112.1 -72.9l4.7 -3.7M99 -70l4.8 -3.6M101.9 -68.7l4.8 -3.5M104.8 -67.4l4.8 -3.5M107.8 -66.1l4.9 -3.4M110.7 -64.8l4.9 -3.3
+               M113.7 -63.5l4.9 -3.3M116.7 -62.1l5 -3.2M102.6 -59.1l5 -3.1M105.4 -57.7l5 -3.1M108.3 -56.4l5 -3M111.2 -55l5.1 -3
+               M114 -53.7l5.1 -2.9M116.9 -52.4l5.1 -2.8M119.8 -51l5.1 -2.8M104.8 -47.9l5.2 -2.7M107.5 -46.5l5.2 -2.6M110.3 -45.1l5.2 -2.6
+               M113.2 -43.8l5.2 -2.5M116 -42.4l5.2 -2.4M118.8 -41.1l5.2 -2.4M121.7 -39.8l5.3 -2.3M105.6 -36.5l5.3 -2.3M108.3 -35.2l5.3 -2.2
+               M111 -33.8l5.3 -2.1"/>
+      <!-- Apr · 3 -->
+      <path d="M64 -21l5.3 -2.1M66.4 -19.6l5.3 -2M68.9 -18.2l5.3 -1.9"/>
+      <!-- May · 29 -->
+      <path d="M66.8 27.3l5.7 0.2M68.6 28.3l5.6 0.3M70.5 29.4l5.6 0.3M72.3 30.5l5.6 0.4M74.2 31.5l5.6 0.4M76.1 32.5l5.6 0.5
+               M78 33.5l5.6 0.5M59.2 36.5l5.5 0.6M61 37.5l5.5 0.6M62.9 38.4l5.5 0.7M64.7 39.3l5.5 0.7M66.6 40.2l5.5 0.8
+               M68.6 41.1l5.4 0.8M70.5 41.9l5.4 0.9M50.7 44.9l5.4 0.9M52.6 45.7l5.4 1M54.5 46.5l5.4 1M56.4 47.3l5.3 1.1
+               M58.3 48l5.3 1.1M60.3 48.7l5.3 1.1M62.3 49.4l5.3 1.2M41.6 52.4l5.3 1.2M43.5 53.1l5.2 1.3M45.5 53.7l5.2 1.3
+               M47.4 54.3l5.2 1.4M49.5 54.9l5.2 1.4M51.5 55.4l5.1 1.4M53.6 56l5.1 1.5M31.9 58.9l5.1 1.5"/>
+      <!-- Jun · 1 -->
+      <path d="M64.7 47.3l5.1 1.5"/>
+      <!-- July has no California days. -->
+      <!-- Aug · 30 -->
+      <path d="M-51 73.5l-5.1 1.5M-48.7 72.6l-5.1 1.4M-46.4 71.7l-5.1 1.3M-44 70.8l-5.1 1.2M-41.6 69.9l-5.1 1.2M-39.1 69l-5.1 1.1
+               M-36.5 68l-5.1 1M-59 69.6l-5.1 0.9M-56.4 68.7l-5.1 0.8M-53.8 67.7l-5.1 0.7M-51.2 66.7l-5.1 0.6M-48.4 65.7l-5.1 0.6
+               M-45.6 64.7l-5.1 0.5M-42.8 63.6l-5.1 0.4M-66 65.2l-5.1 0.3M-63.1 64.2l-5.1 0.2M-60.2 63.1l-5.1 0.1M-57.3 62.1l-5.1 0.1
+               M-54.2 61l-5 0M-51.1 59.9l-5 -0.1M-48 58.8l-5 -0.2M-71.9 60.4l-5 -0.3M-68.8 59.3l-5 -0.3M-65.6 58.2l-5 -0.4
+               M-62.3 57.1l-4.9 -0.5M-59 56l-4.9 -0.6M-55.5 54.8l-4.9 -0.6M-52.1 53.7l-4.9 -0.7M-76.8 55.4l-4.8 -0.8M-73.3 54.3l-4.8 -0.9"/>
+      <!-- Sep · 12 -->
+      <path d="M-33.1 38.7l-4.8 -0.9M-29.3 37.4l-4.8 -1M-25.4 36.2l-4.7 -1.1M-21.5 35l-4.7 -1.1M-17.5 33.7l-4.7 -1.2M-42.8 35.5l-4.6 -1.3
+               M-38.8 34.2l-4.6 -1.3M-34.7 33l-4.6 -1.4M-48.9 18.2l-4.2 -2.3M-44.4 17l-4.1 -2.4M-39.8 15.7l-4.1 -2.4M-35.2 14.5l-4 -2.5"/>
+      <!-- Oct · 22 -->
+      <path d="M-108.7 31.4l-4 -2.5M-104.3 30.3l-3.9 -2.6M-99.8 29.3l-3.9 -2.6M-126.2 31.3l-3.8 -2.7M-121.8 30.2l-3.8 -2.7M-117.2 29.2l-3.7 -2.8
+               M-112.7 28.2l-3.7 -2.8M-108 27.1l-3.6 -2.8M-103.3 26.1l-3.6 -2.9M-98.6 25.1l-3.5 -2.9M-125.7 27.3l-3.5 -3M-121 26.4l-3.4 -3
+               M-104 17.9l-3.1 -3.3M-98.9 17.1l-3 -3.4M-93.7 16.3l-3 -3.4M-121.3 18.8l-2.9 -3.4M-116.2 18l-2.9 -3.5M-111 17.2l-2.8 -3.5
+               M-105.8 16.5l-2.8 -3.5M-100.5 15.7l-2.7 -3.5M-95.1 15l-2.7 -3.5M-89.7 14.3l-2.6 -3.6"/>
+      <!-- Nov · 24 -->
+      <path d="M-74.5 -0.1l-2.6 -3.6M-68.9 -0.8l-2.5 -3.6M-63.3 -1.5l-2.5 -3.6M-57.6 -2.2l-2.4 -3.6M-51.8 -2.9l-2.4 -3.7M-46 -3.6l-2.3 -3.7
+               M-40.1 -4.2l-2.3 -3.7M-69.2 -1.3l-2.2 -3.7M-63.3 -1.9l-2.2 -3.7M-57.4 -2.4l-2.1 -3.7M-51.5 -3l-2.1 -3.7M-45.5 -3.5l-2 -3.8
+               M-39.4 -4l-2 -3.8M-33.3 -4.5l-1.9 -3.8M-63.2 -1.3l-1.9 -3.8M-57.2 -1.8l-1.8 -3.8M-51.1 -2.2l-1.8 -3.8M-44.9 -2.6l-1.7 -3.8
+               M-38.7 -2.9l-1.7 -3.8M-32.4 -3.3l-1.6 -3.8M-26 -3.6l-1.6 -3.8M-56.9 -0.2l-1.5 -3.8M-50.6 -0.4l-1.5 -3.8M-44.2 -0.7l-1.4 -3.8"/>
+      <!-- Dec · 26 -->
+      <path d="M4.9 -14.8l-1 -4M11.6 -14.9l-0.9 -4M18.2 -14.9l-0.9 -4M25 -14.9l-0.8 -3.9M31.8 -14.9l-0.8 -3.9M38.6 -14.8l-0.8 -3.9
+               M45.5 -14.8l-0.7 -3.9M13.6 -10.7l-0.7 -3.9M20.4 -10.6l-0.6 -3.9M27.2 -10.5l-0.6 -3.9M34.1 -10.3l-0.6 -3.9M41 -10.1l-0.5 -3.9
+               M48 -9.9l-0.5 -3.9M55 -9.7l-0.4 -3.9M22.2 -5.4l-0.4 -3.9M29.1 -5.2l-0.4 -3.9M36.1 -4.9l-0.3 -3.8M43.1 -4.5l-0.3 -3.8
+               M50.2 -4.2l-0.3 -3.8M57.3 -3.8l-0.2 -3.8M64.4 -3.5l-0.2 -3.8M30.6 1.1l-0.1 -3.8M37.6 1.5l-0.1 -3.8M44.7 2l-0.1 -3.8
+               M51.9 2.4l0 -3.7M59.1 2.9l0 -3.7"/>
+    </g>
+  </g>
+  <g transform="translate(952 289)" text-anchor="middle">
+    <circle r="132" fill="none" stroke="#e5bea1"/>
+    <use xlink:href="#ring"/>
+    <g class="months">
+      <text x="36.1" y="-136.5">Jan</text>
+      <text x="103" y="-98.5">Feb</text>
+      <text x="139.2" y="-38.9">Mar</text>
+      <text x="142.2" y="38">Apr</text>
+      <text x="107.4" y="103.9">May</text>
+      <text x="42.1" y="144.8">Jun</text>
+      <text x="-32.4" y="147.4">Jul</text>
+      <text x="-100.3" y="111.1">Aug</text>
+      <text x="-140.3" y="45.3">Sep</text>
+      <text x="-141.9" y="-29.2">Oct</text>
+      <text x="-104.8" y="-96.7">Nov</text>
+      <text x="-40.9" y="-135.2">Dec</text>
+    </g>
+    <use xlink:href="#seal"/>
+  </g>
+  <g text-anchor="middle" class="captions">
+    <text x="200" y="493">365 days · 5 regions · 8 flights</text>
+    <text x="576" y="493">Only California days move.</text>
+    <text x="952" y="493">Each mark keeps its date.</text>
+  </g>
+</svg>
