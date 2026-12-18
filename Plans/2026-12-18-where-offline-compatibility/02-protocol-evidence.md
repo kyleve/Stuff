@@ -4,6 +4,8 @@
 - Depends on: None for the experiment. Recheck the mapping against [01](01-record-access.md) before adopting a result.
 - [Overview](README.md) · [STU-379](https://linear.app/kve/issue/STU-379)
 
+[Local access and handoff](#experiment-a--local-access-and-handoff) and [device publications](#experiment-b--can-device-publications-replace-the-zone) both have [automated results](#automated-findings). [Live tests in Simulator](#simulator-preparation) are paused pending a dedicated iCloud test account. Physical testing follows review of those results.
+
 A traveler opens Where offline, edits a day and reconnects. The edit belongs to the installation's last verified account A. If iCloud now identifies B, no import or export may connect B to A's store, even if an old task finishes late. The owner permits full local use when identity is temporarily unknown and no switch has been observed. The local history could remain visible after an unseen switch. That choice does not permit a single byte to sync across accounts.
 
 A second traveler updates their tablet after the phone that required a new format has been removed. For example, version 7 could change how a reset applies to the entire history. No individual visit needs to change, yet the tablet must still learn that interpreting this history requires 7. Upgrading all devices together eliminates old writers at cutover. It does not make independently synced records arrive together.
@@ -71,6 +73,8 @@ Two accounts can share the same [initial generation](../../Where/WhereCore/Sourc
 ### What if both phones edit the same row?
 
 Start with a compatible day at the same record ID on two installations sharing an account. The two phones in this example are represented by simulated clients in stage 1 and by Simulator instances in stage 2. Disconnect both. Phone 1, which understands through v6, edits it or deletes it. Phone 2 writes a v7-only value and raises the minimum on that record. Each local check could correctly pass. The risk appears later when the changes meet.
+
+Both prepared Simulator builds support through v6. The live incompatible-edit case requires a synthetic v7 writer in the isolated Development test environment. A conflict between two ordinary v6 edits cannot settle it.
 
 Run the edit and deletion separately with each phone reconnecting first. Also inject a merged result with the new payload and old minimum, and the reverse. Inspect the raw minimum, fields, deletion evidence and identity on both phones and a fresh installation after delivery. Simulate this sequence deterministically as well as testing the candidate sync mechanism. A fresh installation may reuse a test device after collecting the original evidence.
 
@@ -199,4 +203,4 @@ The standalone build contained `DEBUG`, `WHERE_DEVELOPMENT` and `WHERE_CLOUDKIT_
 - [ ] Stage 3 · Review the gaps, run targeted device checks and reconcile [Q-04](README.md#q-04) and [Q-06](README.md#q-06).
 - [x] Reconcile [03](03-offline-launch.md) and [04](04-device-publication.md), review and publish the findings.
 
-**Paused December 18 at the owner's request.** Stage 2 awaits a dedicated iCloud test account. When the owner resumes the experiment, refresh the validation build as above and continue at [step 3](#stage-2--verify-real-sync-in-simulator) on the two prepared installations. The owner signs in directly on both Simulators and enables iCloud Drive. Verify first recorder enrollment before opening a viewer, then confirm synthetic data in both directions before interpreting any other live result. A second dedicated account is needed only for switch tests. Keep 03 and 04 on hold and review the gaps before arranging hardware. [PR #738](https://github.com/kyleve/Stuff/pull/738) carries the implementation and evidence.
+**Paused December 18 at the owner's request.** Stage 2 awaits a dedicated iCloud test account. When the owner resumes the experiment, refresh the validation build as above and continue at [step 3](#stage-2--verify-real-sync-in-simulator) on the two prepared installations. The owner signs in directly on both Simulators and enables iCloud Drive. Verify first recorder enrollment before opening a viewer, then confirm synthetic data in both directions before interpreting any other live result. A second dedicated account is needed only for switch tests. Keep [production launch in 03a](03a-production-handoff.md) and [cutover in 04](04-device-publication.md) on hold and review the gaps before arranging hardware. [03's isolated tests](03-offline-launch.md) can proceed independently on request. [PR #738](https://github.com/kyleve/Stuff/pull/738) carries the implementation and evidence.

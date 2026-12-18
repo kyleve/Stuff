@@ -6,6 +6,7 @@ For a compatible installation with permission to use its local history, the trip
 
 ## Review focus
 
+- [Which launches can proceed?](03-offline-launch.md#which-launches-can-proceed) Can we demonstrate an offline edit and recording while keeping all transfers and real history out of these tests?
 - [Which edits can overwrite each other?](#which-edits-can-overwrite-each-other) Which risks already exist on `main`, and which might increase with offline access? That distinction determines what should block release.
 - [What must be known locally](#what-must-be-known-locally) Can the phone keep offline edits out of the wrong account if it missed a switch while closed? This affects whose history it shows and where edits can go.
 - [Who raised the requirement](#who-raised-the-requirement) Can a new installation learn the right minimum after the publishing device is gone? A fresh installation still needs trustworthy evidence after the hard cutover.
@@ -17,8 +18,9 @@ For a compatible installation with permission to use its local history, the trip
 - The owner requested a plan in chat after the December 17–18 discussion. They asked us to explore replacing the control zone and naming the device responsible for an upgrade. The initial request covered planning only.
 - December 18 · after the [Q-07](#q-07) revision, the owner approved execution of 01 and 02 in chat. [PR #738](https://github.com/kyleve/Stuff/pull/738) at `aff98d4b1` had no feedback at 20:49 UTC. No deployment or changes to launch policy.
 - December 18 · [01 implemented](01-record-access.md#progress-and-resume-point) and [02 stage 1 checked](02-protocol-evidence.md#automated-findings) on `codex/where-offline-compatibility-plan`. The primary agent integrated the publication, handoff and Swift experiment agents' evidence. Independent review covered the store, probes and all 122 compatibility model results. A competing deletion erased an incompatible edit during save. That failure still blocks rollout under R-03.
-- [02 stage 2 paused by the owner](02-protocol-evidence.md#simulator-preparation) pending a dedicated iCloud test account. Two unused Simulators have the signed Development validation build installed and shut down. On a new request rebuild at the delivery revision before sign-in and first recorder enrollment. No live CloudKit or phone evidence yet. Leave the separate zone and startup protection in place. No authorization for 03, 04, deployment or merging.
+- [02 stage 2 paused by the owner](02-protocol-evidence.md#simulator-preparation) pending a dedicated iCloud test account. Two unused Simulators have the signed Development validation build installed and shut down. On a new request rebuild at the delivery revision before sign-in and first recorder enrollment. No live CloudKit or phone evidence yet. Leave the separate zone and startup protection in place. No authorization for later implementation, deployment or merging.
 - December 18 · The owner asked to record [the conflict discussion](#which-edits-can-overwrite-each-other) and return to it later. [Q-08](#q-08) records the deferred decision. This update changes no launch or sync behavior.
+- December 18 · The owner requested build planning for [03](03-offline-launch.md) in chat. [Review complete](#plan-review). The isolated work is ready. On an implementation request start at [03 step 1](03-offline-launch.md#1-check-every-relevant-family-in-one-snapshot). No implementation requested yet. Leave 02 paused and [production handoff](03a-production-handoff.md) on hold.
 
 ## Which edits can overwrite each other?
 
@@ -51,7 +53,7 @@ Where needs three independent answers. Can this build understand the rows on dis
 
 The proposed unit of compatibility is a **minimum data version**. Reuse [DataModelVersion](../../Where/WhereCore/Sources/Compatibility/DataModelVersion.swift), currently 6. An ordinary edit by a newer build need not raise it. A change that would lose meaning when read or overwritten by an older build must raise it. Check the requirement before conversion and again in the write transaction. Initially any confirmed incompatibility affecting active history still leads to the existing update screen. Never silently drop rows from totals.
 
-For an established installation, a matching CloudKit account permits sync after the local checks pass. If iCloud cannot return an ID and there is no evidence of a switch, the owner permits full offline use of previously verified data, with all transfers suspended. This accepts that the prior account’s history could remain visible locally after an unseen switch. A known switch or restriction invalidates that trust. The phone must never share the old account's data with the new one.
+For an established installation, sync requires a matching CloudKit account, successful local checks and a [handoff that keeps each transfer bound to the right account through commit](03a-production-handoff.md#what-the-first-experiments-rule-out). If iCloud cannot return an ID and there is no evidence of a switch, the owner permits full offline use of previously verified data, with all transfers suspended. This accepts that the prior account’s history could remain visible locally after an unseen switch. A known switch or restriction invalidates that trust. The phone must never share the old account's data with the new one.
 
 **Illustrative cold launches of the same v6 phone** after the same successful verification, with no signal. Assume the installation has permission to use local data.
 
@@ -95,12 +97,15 @@ When a unique publisher can be established safely, the update screen could say �
 | --- | --- | --- |
 | 01 | [Protect reads and writes](01-record-access.md) | Shared record checks with the current startup protection intact |
 | 02 | [Test launch and publication order](02-protocol-evidence.md) | Automated checks, then CloudKit in Simulator, then targeted physical checks for the remaining risks |
-| 03 | [Open compatible history offline](03-offline-launch.md) | Full local use and authorized recording, with safe handoff to sync |
+| 03 | [Check local history and exercise offline launch](03-offline-launch.md) | Exercise foreground and recording launches in memory. Verify the edit survives reopening the file in Core. |
+| 03a | [Enable offline launch and resume sync](03a-production-handoff.md) | Apply those checks to real installations and protect pending work across accounts, restarts and reconnects |
 | 04 | [Attribute upgrades and cut over](04-device-publication.md) | One coordinated switch to device publications if 02 establishes safety, with trustworthy attribution |
 
 ## Planning horizon
 
-The next step in [02](02-protocol-evidence.md#experiment-design) is testing the remaining assumptions against Development CloudKit in Simulator. Review those results before arranging physical devices. Review results from 01 and 02 before refining 03. Refine 04 with the publication traces and rollout inventory. 03 and 04 form one release. Do not deploy an intermediate mixture of the two protocols.
+**03 is the next build.** On December 18 the owner asked to prepare it while [02's live tests](02-protocol-evidence.md#simulator-preparation) are paused. [01](01-record-access.md#progress-and-resume-point) and [02's automated findings](02-protocol-evidence.md#automated-findings) are enough to build a local check and test launch in memory and verify a restart against an isolated file in Core. The tests supply evidence of ownership and control the writer. No sign-in is needed.
+
+This replaces the earlier order that waited for all of 02 before starting any of 03. The original production outcome moves to **03a**. Resume 02 on request with a dedicated test account, then review remaining gaps before physical testing. [03a](03a-production-handoff.md#refinement-trigger-and-acceptance-evidence) requires both 02 and 03 and a supported way to protect real accounts and incompatible edits. Refine [04](04-device-publication.md) with the publication traces and rollout inventory. Ship 03a and 04 together only after the cutover checks pass.
 
 ## User stories
 
@@ -115,14 +120,14 @@ The next step in [02](02-protocol-evidence.md#experiment-design) is testing the 
 
 | ID | Behavior | Stories | Plans |
 | --- | --- | --- | --- |
-| R-01 | On an established, authorized, compatible installation, cold start, foreground return and headless recording require no successful network request or time-based renewal. Preserve offline edits and consent. | US-01 | 02, 03 |
-| R-02 | Every persisted history type declares a minimum data version. Enforce it on every read and write, including indirect changes, without silently discarding unknown information. | US-02, US-04 | 01, 03 |
-| R-03 | Recheck locally after imports and across restarts. No stale scan, missed callback or partial delivery may grant access to unsupported data. Offline edits or deletes must not destroy unseen higher-version data on reconnect. | US-02 | 01, 02, 03 |
-| R-04 | Preserve account isolation, installation consent, device removal, reset and generation boundaries. Revalidate before sync. Keep widget, intent and share access consistent with the app. | US-01, US-02 | 01, 02, 03 |
-| R-05 | Reject incomplete reports and destructive saves. On confirmed incompatibility mask history, stop recording, retire the scope and recover only through a new valid decision. | US-02 | 01, 03 |
+| R-01 | On an established, authorized, compatible installation, cold start, foreground return and headless recording require no successful network request or time-based renewal. Preserve offline edits and consent. | US-01 | 02, 03, 03a |
+| R-02 | Every persisted history type declares a minimum data version. Enforce it on every read and write, including indirect changes, without silently discarding unknown information. | US-02, US-04 | 01, 03, 03a |
+| R-03 | Recheck locally after imports and across restarts. No stale scan, missed callback or partial delivery may grant access to unsupported data. Offline edits or deletes must not destroy unseen higher-version data on reconnect. | US-02 | 01, 02, 03, 03a |
+| R-04 | Preserve account isolation, installation consent, device removal, reset and generation boundaries. Revalidate before sync. Keep widget, intent and share access consistent with the app. | US-01, US-02 | 01, 02, 03, 03a |
+| R-05 | Reject incomplete reports and destructive saves. On confirmed incompatibility mask history, stop recording, retire the scope and recover only through a new valid decision. | US-02 | 01, 03, 03a |
 | R-06 | Preserve the highest known global requirement and recorder-only publication. Test a device-based replacement against fresh installs, old clients and partial sync before switching authority. | US-02, US-04 | 02, 04 |
 | R-07 | Explain confirmed upgrades offline using the reason for that version. Identify a publisher only with reliable, permitted evidence for that account and version. | US-03 | 04 |
-| R-08 | Upgrade all clients in one coordinated cutover. Preserve portable backups and the known minimum. Prevent old writers from returning. | US-02, US-04 | 01, 03, 04 |
+| R-08 | Upgrade all clients in one coordinated cutover. Preserve portable backups and the known minimum. Prevent old writers from returning. | US-02, US-04 | 01, 03a, 04 |
 
 ## Not required and explicitly avoided
 
@@ -144,9 +149,9 @@ Source inspected December 18 at the revision above. The repository uses [Xcode 2
 
 ### Q-01
 
-**Closed · R-01, R-04 · local access in 02 and 03.** December 18, the owner asked whether we can verify the same account offline. When [CloudKit returns the user ID](https://developer.apple.com/documentation/cloudkit/ckcontainer/fetchuserrecordid%28completionhandler%3A%29), compare it with the saved container and account. Neither Apple's documentation nor the iOS 27.2 CKContainer header guarantees offline success. [Status](https://developer.apple.com/documentation/cloudkit/ckcontainer/accountstatus%28completionhandler%3A%29) alone cannot identify a user. Apple advises against using the [iCloud Drive token](https://developer.apple.com/documentation/foundation/filemanager/ubiquityidentitytoken) for CloudKit.
+**Closed · R-01, R-04 · local access in 02, 03 and 03a.** December 18, the owner asked whether we can verify the same account offline. When [CloudKit returns the user ID](https://developer.apple.com/documentation/cloudkit/ckcontainer/fetchuserrecordid%28completionhandler%3A%29), compare it with the saved container and account. Neither Apple's documentation nor the iOS 27.2 CKContainer header guarantees offline success. [Status](https://developer.apple.com/documentation/cloudkit/ckcontainer/accountstatus%28completionhandler%3A%29) alone cannot identify a user. Apple advises against using the [iCloud Drive token](https://developer.apple.com/documentation/foundation/filemanager/ubiquityidentitytoken) for CloudKit.
 
-The owner chose full local use on a previously verified installation when the ID is unavailable and there is no evidence of a switch. This accepts the possibility of exposing local history on that installation after an unseen switch. Keep all sync isolated until the account matches. A known switch or restriction still revokes access. Compare [safe handoff designs](02-protocol-evidence.md) before [enabling this policy](03-offline-launch.md). [Reviewed for consistency on December 18](#plan-review).
+The owner chose full local use on a previously verified installation when the ID is unavailable and there is no evidence of a switch. This accepts the possibility of exposing local history on that installation after an unseen switch. Keep all sync isolated until the account matches. A known switch or restriction still revokes access. Compare [safe handoff designs](02-protocol-evidence.md) before [enabling this policy](03a-production-handoff.md). [Reviewed for consistency on December 18](#plan-review).
 
 ### Q-02
 
@@ -158,15 +163,15 @@ The owner chose full local use on a previously verified installation when the ID
 
 ### Q-04
 
-**Open · R-03, R-04, R-06 · blocks selecting protocols in 03–04.** December 18, [02's automated checks](02-protocol-evidence.md#automated-findings) reproduced stale grants after a failed receipt write, a lost v7 edit after the last history check, and unsafe admission from partial publications. Reject a live mirror based on cached identity and mutable check-ins as an authority. Before choosing a successor, demonstrate atomic account binding, durable withdrawal, protection for incompatible concurrent writes under [Q-08](#q-08) and a complete first read. Keep launch and the separate zone unchanged.
+**Open · R-03, R-04, R-06 · blocks production protocols in 03a and 04.** December 18, [02's automated checks](02-protocol-evidence.md#automated-findings) reproduced stale grants after a failed receipt write, a lost v7 edit after the last history check, and unsafe admission from partial publications. Reject a live mirror based on cached identity and mutable check-ins as an authority. Before choosing a successor, demonstrate atomic account binding, durable withdrawal, protection for incompatible concurrent writes under [Q-08](#q-08) and a complete first read. Keep production launch and the separate zone unchanged. [03](03-offline-launch.md) tests the local checks with explicit fixture inputs. It cannot settle these questions.
 
 ### Q-05
 
-**Closed · R-01–05 · implementation direction.** December 17–18, the owner selected indefinite local trust until invalidated, a requirement carried by each record, central checks and the existing whole-app update experience for genuine incompatibility. This supersedes the suggested read-only fallback. Integrated into the [local decision](#what-must-be-known-locally), [01](01-record-access.md) and [03](03-offline-launch.md). [Reviewed for consistency on December 18](#plan-review).
+**Closed · R-01–05 · implementation direction.** December 17–18, the owner selected indefinite local trust until invalidated, a requirement carried by each record, central checks and the existing whole-app update experience for genuine incompatibility. This supersedes the suggested read-only fallback. Integrated into the [local decision](#what-must-be-known-locally), [01](01-record-access.md), [03](03-offline-launch.md) and [03a](03a-production-handoff.md). [Reviewed for consistency on December 18](#plan-review).
 
 ### Q-06
 
-**Open · R-03, R-04 · blocks relying on a synced marker in 03.** December 18, the owner suggested an app-defined identifier on a synced device or a dedicated record. [The local copy can be stale](#would-our-own-account-identifier-disappear). [The automated comparison](02-protocol-evidence.md#automated-findings) found a matching marker added no evidence of current identity. Prefer a receipt bound to the store unless real sync exposes a discrepancy the extra marker detects. No marker can substitute for the current ID before sync.
+**Open · R-03, R-04 · blocks choosing a synced marker in 03a.** December 18, the owner suggested an app-defined identifier on a synced device or a dedicated record. [The local copy can be stale](#would-our-own-account-identifier-disappear). [The automated comparison](02-protocol-evidence.md#automated-findings) found a matching marker added no evidence of current identity. Prefer a receipt bound to the store unless real sync exposes a discrepancy the extra marker detects. No marker can substitute for the current ID before sync.
 
 ### Q-07
 
@@ -178,7 +183,7 @@ The owner chose full local use on a previously verified installation when the ID
 
 When [02's live sync checks](02-protocol-evidence.md#stage-2--verify-real-sync-in-simulator) resume, ask which stale edits today's launch check would actually prevent. Compare [the same day in an open session and a cold launch](#which-edits-can-overwrite-each-other). Separately, test two compatible edits, then a v7-only edit against a v6 edit or delete. Both prepared Simulator builds support only up to v6, so the latter case needs a synthetic v7 writer. Try both reconnection orders and record actual delivery order. Inspect the payload and minimum together on both peers and a fresh reader.
 
-Before refining [03](03-offline-launch.md) or [04](04-device-publication.md), revisit the risk with the owner. Compare rejecting stale writes at commit with keeping immutable revisions and recording a deletion as its own revision. No replacement protocol has been selected.
+Before refining [production handoff in 03a](03a-production-handoff.md#refinement-trigger-and-acceptance-evidence) or [04](04-device-publication.md), revisit the risk with the owner. The December 18 split leaves this decision out of the isolated work in 03. Compare rejecting stale writes at commit with keeping immutable revisions and recording a deletion as its own revision. No replacement protocol has been selected.
 
 ## Plan review
 
@@ -192,9 +197,16 @@ December 18, 2026 · source [d74ee65e4](https://github.com/kyleve/Stuff/commit/d
 
 **December 18 conflict recap** · [29ceb33c1](https://github.com/kyleve/Stuff/commit/29ceb33c1e113eda10d8732b678a70d886de2b29) and [main at ed870e06b](https://github.com/kyleve/Stuff/commit/ed870e06bc5077e0dc301b52918dc8d4c05f8bf2). An independent reader flagged unclear deletion behavior. The recap now gives a stale region list example. Independent technical review separated the exposure added by a cold launch from the effect of a conflict. Rechecked the comparison against the existing receipt fallback and the 02 evidence. No new experiment or release decision.
 
+**December 18 · Phase 03 build planning** · [5012778cb](https://github.com/kyleve/Stuff/commit/5012778cb701c1805ee2459407191fb89c358a3a). Reviewed all six pages and the owner's choices in Q-01, Q-02, Q-05, Q-07 and Q-08.
+
+- An independent reader flagged ambiguous restart claims and whether a day before reset should block access. Separated in-memory launch from reopening a file in Core. Compared the same day in two generations and clarified how a queued edit can cross accounts. The reader rechecked the examples, scope and recovery paths.
+- Independent technical review found that a second identity lookup could succeed, a cloud-bound test session could still allow publication and a rescan could lose track of the session it must retire. Added lookup counts, explicit permission checks, a buffered location wake and tests through retained services during the scan. Rechecked those changes against the store, launch and recording code, including the failing model variant planned for stale results.
+- Checked links, suite references, status, requirements and dependencies. No remaining question blocks the isolated work in 03. The review covers the plan only. No new app tests, model checks or live experiments. Production questions stay with 03a and 04.
+
 ## Review and delivery
 
 [STU-379](https://linear.app/kve/issue/STU-379) tracks this series. [PR #738](https://github.com/kyleve/Stuff/pull/738) contains the proposals and the delivery of [01](01-record-access.md#progress-and-resume-point) and [02's local evidence](02-protocol-evidence.md#automated-findings). Keep this branch out of distribution. No change to launch policy, no production deployment and no zone deletion.
 
 - **Offline history and device publications** · [original proposal](https://github.com/kyleve/Stuff/blob/267e3dcc9584f2603847077a8ebdc0abda2b7578/Plans/2026-12-18-where-offline-compatibility/README.md) · `1de03c82-1d6f-4f5a-a3e3-df1e45aed5be`.
-- **Run automated checks and Simulator before device testing** · [approved proposal](https://github.com/kyleve/Stuff/blob/aff98d4b1fe823ac375ac4be0dd84813a98813bb/Plans/2026-12-18-where-offline-compatibility/README.md) · current revision `24250e0e-16fe-4a79-a189-a61848be3877` · [Q-07](#q-07).
+- **Run automated checks and Simulator before device testing** · [approved proposal](https://github.com/kyleve/Stuff/blob/aff98d4b1fe823ac375ac4be0dd84813a98813bb/Plans/2026-12-18-where-offline-compatibility/README.md) · delivery of 01 and 02 stage 1 under `24250e0e-16fe-4a79-a189-a61848be3877` · [Q-07](#q-07).
+- **Prepare local launch checks while live sync is paused** · current revision `7b914bef-66f8-4128-b9bf-7e68d5a2baeb` · [03](03-offline-launch.md) and [03a](03a-production-handoff.md). Planning only.
