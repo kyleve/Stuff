@@ -6,6 +6,236 @@ import Testing
 
 @MainActor
 struct FlightReviewModelTests {
+    @Test func anOpenDayFollowsGroupingWithoutChangingItsCorrectionAuthority() throws {
+        let report = PreviewSupport.pairedFlightReport(matched: false, ready: true)
+        let scan = try #require(report.dataIssueScan)
+        let review = try #require(scan.reviews.first)
+        let model = FlightReviewModel(review: review, report: report)
+        let correction = try #require(review.pointCorrections.first)
+        let phone = FlightAssessment.RecordingSource.device(PreviewSupport.secondFlightDevice)
+        #expect(model.journeys.count == 2)
+        #expect(model.journeys.first?.isPending == false)
+        #expect(model.showsRecordingDevices)
+        #expect(model.editedSources == [phone])
+        let edit = try #require(model.editedPoints.first)
+        let local = try #require(model.recordedPoints.first {
+            $0.point.sample.timestamp == edit.sample.timestamp && $0.point.recordingSource != phone
+        })
+        #expect(model
+            .deviceLabel(for: edit) == String(localized: .flightStatusDeviceNamed("Travel phone")))
+        #expect(model
+            .deviceLabel(for: local.point) == String(localized: .flightStatusDeviceCurrent))
+
+        for matched in [true, false] {
+            model.selectPointCorrection(correction)
+            #expect(model.isConfirmingPointCorrection)
+            let updated = Self.scan(review: review, matched: matched)
+            report.setDataIssueScan(updated)
+            model.receive(report.dataIssueScan)
+            #expect(!model.isConfirmingPointCorrection)
+            #expect(model.review == review)
+            #expect(model.journeys.count == (matched ? 1 : 2))
+            #expect(model.journeys.first?.members.count == (matched ? 2 : 1))
+            #expect(model.canApply)
+            #expect(model.editedSources == [phone])
+        }
+    }
+
+    @Test func sameRevisionDismissalHidesTheSuggestionEvenOnFirstMount() throws {
+        let report = PreviewSupport.pairedFlightReport(ready: true)
+        let scan = try #require(report.dataIssueScan)
+        let review = try #require(scan.reviews.first)
+        let dismissed = try #require(review.dismissingProposal())
+        let model = FlightReviewModel(review: review, report: report)
+        model.receive(scan)
+        let openedDuringDismissal = FlightReviewModel(
+            review: dismissed,
+            journeys: scan.journeys,
+            report: report,
+        )
+        openedDuringDismissal.receive(scan)
+        #expect(!openedDuringDismissal.canApply)
+
+        model.receive(Self.scan(review: dismissed, matched: true, revision: scan.revision))
+        model.receive(scan)
+        #expect(!model.canApply)
+        #expect(model.review == dismissed)
+        #expect(model.journeys.first?.isPending == false)
+        #expect(model.canEditPoints)
+    }
+
+    @Test(arguments: [false, true])
+    func aFailedWritePicksUpTheNewSceneScanAndReportsTheError(point: Bool) async throws {
+        let session = try await CorrectionSession()
+        let write = TestStore.OperationGate()
+        await session.store.gateNextSamplesRead(with: write)
+        let task = session.startSave(point: point)
+        await write.waitUntilReached()
+        let updated = Self.scan(
+            review: session.review,
+            matched: session.model.journeys.count > 1,
+        )
+        // No view callback. The write completion must catch up with the scene.
+        session.report.setDataIssueScan(updated)
+        await session.store.failSamples()
+        await write.release()
+        await task.value
+        #expect(session.model.saveState == .failed(SampleReadFailure().localizedDescription))
+        #expect(Set(session.model.journeys) == Set(updated.journeys))
+        #expect(session.model.pointConfirmation == nil)
+        #expect(try await session.store.allSampleAttributionRevisions().isEmpty)
+    }
+
+    @Test(arguments: [false, true])
+    func staleActionsStayBlockedAcrossRefreshFailureUntilANewScan(point: Bool) async throws {
+        let session = try await CorrectionSession()
+        let refresh = TestStore.OperationGate()
+        let task = try await session.startStaleSave(point: point, refresh: refresh)
+        let oldJourneys = session.model.journeys
+        #expect(session.model.review == session.review)
+        #expect(!session.model.canApply)
+        #expect(!session.model.canEditPoints)
+        await session.store.failSamples()
+        await refresh.release()
+        await task.value
+        session.model.receive(session.report.dataIssueScan)
+        #expect(session.model.refreshError == SampleReadFailure().localizedDescription)
+        #expect(session.model.review == session.review)
+        #expect(session.model.journeys == oldJourneys)
+        #expect(!session.model.canApply)
+        #expect(!session.model.canEditPoints)
+        session.model.selectPointCorrection(session.correction)
+        #expect(session.model.pointConfirmation == nil)
+
+        let recovered = Self.scan(review: session.review, matched: oldJourneys.count > 1)
+        session.report.setDataIssueScan(recovered)
+        session.model.receive(session.report.dataIssueScan)
+        #expect(session.model.journeys != oldJourneys)
+        #expect(session.model.canApply)
+        #expect(session.model.canEditPoints)
+        #expect(session.model.saveState == .refreshed)
+        #expect(try await session.store.allSampleAttributionRevisions().isEmpty)
+    }
+
+    @Test(arguments: [false, true], [false, true])
+    func aReplacementScanControlsStaleActionsAndDismissal(
+        point: Bool,
+        replacementFinishesFirst: Bool,
+    ) async throws {
+        let session = try await CorrectionSession()
+        try await session.report.services.journal.dismissIssue(id: session.review.id)
+        let refresh = TestStore.OperationGate()
+        let task = try await session.startStaleSave(point: point, refresh: refresh)
+        let replacement = TestStore.OperationGate()
+        await session.store.gateNextSamplesRead(with: replacement)
+        let newer = Task { await session.report.rescanForIssues() }
+        await replacement.waitUntilReached()
+        if replacementFinishesFirst {
+            await replacement.release()
+            await newer.value
+            await refresh.release()
+            await task.value
+        } else {
+            await refresh.release()
+            await task.value
+            session.model.receive(session.report.dataIssueScan)
+            #expect(session.model.review == session.review)
+            #expect(!session.model.canApply)
+            #expect(!session.model.canEditPoints)
+            await replacement.release()
+            await newer.value
+            session.model.receive(session.report.dataIssueScan)
+        }
+        let accepted = try #require(session.report.dataIssueScan)
+        let latest = try #require(accepted.reviews.first { $0.id == session.review.id })
+        #expect(latest.proposal == nil)
+        #expect(session.model.review == latest)
+        #expect(Set(session.model.journeys) == Set(accepted.journeys(for: latest)))
+        #expect(session.model.saveState == .refreshed)
+        #expect(!session.model.canApply)
+        #expect(session.model.canEditPoints)
+        #expect(try await session.store.allSampleAttributionRevisions().isEmpty)
+    }
+
+    private static func scan(
+        review: GPSCorrectionReview,
+        matched: Bool,
+        revision: UUID = UUID(),
+    ) -> DataIssueScanResult {
+        DataIssueScanResult(
+            revision: revision,
+            issues: review.proposal.map { [SampleCorrectionIssue(proposal: $0)] } ?? [],
+            reviews: [review],
+            completedFlights: review.flights.filter { !$0.isPending },
+            journeys: matched ? [FlightJourney(members: review.flights)] : review.flights
+                .map(FlightJourney.init),
+            nextReassessmentAt: nil,
+        )
+    }
+
+    @MainActor
+    private struct CorrectionSession {
+        let store: TestStore
+        let report: YearReportModel
+        let review: GPSCorrectionReview
+        let model: FlightReviewModel
+        let correction: FlightPointCorrection
+
+        init() async throws {
+            let store = try TestStore()
+            let now = FlightReviewTestSupport.date(hour: 18)
+            let report = YearReportModel(
+                services: FlightReviewTestSupport.services(store: store, now: now),
+                selectedYear: 2026,
+                preferences: makePreferences(),
+                now: { now },
+            )
+            try await FlightReviewTestSupport.seedMixedFlights(into: store)
+            await report.refresh()
+            await report.rescanForIssues()
+            let review = try #require(report.correctionReviews.first { $0.proposal != nil })
+            try #require(review.flights.count == 2)
+            self.store = store
+            self.report = report
+            self.review = review
+            model = FlightReviewModel(review: review, report: report)
+            correction = try #require(review.pointCorrections.first)
+        }
+
+        func startSave(point: Bool) -> Task<Void, Never> {
+            model.selectPointCorrection(correction)
+            return Task {
+                if point {
+                    await model.applyPointCorrection(correction)
+                } else {
+                    await model.apply()
+                }
+            }
+        }
+
+        func startStaleSave(
+            point: Bool,
+            refresh: TestStore.OperationGate,
+        ) async throws -> Task<Void, Never> {
+            let late = LocationSample(
+                timestamp: FlightReviewTestSupport.date(hour: 17.75),
+                coordinate: FlightReviewTestSupport.destination,
+                horizontalAccuracy: 20,
+                source: .gpsSignificantChange,
+                recordingDeviceID: CurrentRecordingDevice.preview.id,
+            )
+            try await store.perform { try await store.add(sample: late) }
+            let write = TestStore.OperationGate()
+            await store.gateNextSamplesRead(with: write)
+            let task = startSave(point: point)
+            await write.waitUntilReached()
+            await store.gateNextSamplesRead(with: refresh)
+            await write.release()
+            await refresh.waitUntilReached()
+            return task
+        }
+    }
+
     @Test func pointConfirmationAppliesAndRestoresWithoutClosingTheReview() async throws {
         let store = try TestStore()
         let now = FlightReviewTestSupport.date(hour: 18)
@@ -217,6 +447,7 @@ struct FlightReviewModelTests {
             issues: [],
             reviews: [informational],
             completedFlights: [],
+            journeys: informational.flights.map(FlightJourney.init),
             nextReassessmentAt: nil,
         ))
 
@@ -321,6 +552,7 @@ struct FlightReviewModelTests {
             issues: [],
             reviews: [ready],
             completedFlights: [],
+            journeys: ready.flights.map(FlightJourney.init),
             nextReassessmentAt: nil,
         ))
         #expect(model.canApply)
@@ -331,6 +563,7 @@ struct FlightReviewModelTests {
             issues: [],
             reviews: [],
             completedFlights: [],
+            journeys: [],
             nextReassessmentAt: nil,
         ))
         #expect(!model.canApply)

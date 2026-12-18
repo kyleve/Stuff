@@ -29,17 +29,21 @@ struct ResolutionView: View {
             ResolutionContent(report: report, resolve: resolve)
                 .visitedRegionsSheetBackground(report)
                 .navigationTitle(String(localized: .resolutionTitle))
+                .navigationDestination(for: ResolutionReviewRoute.self) { route in
+                    ResolutionReviewDestination(route: route, report: report, resolve: resolve)
+                }
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button(String(localized: .commonDone)) { dismiss() }
                     }
                 }
-                .task(id: report.dataIssueScanInputs) {
-                    await resolve.load(
-                        year: report.selectedYear,
-                        primaryRegions: report.ranking.primary.map(\.region),
-                    )
-                }
+        }
+        .id(report.selectedYear)
+        .task(id: report.dataIssueScanInputs) {
+            await resolve.load(
+                year: report.selectedYear,
+                primaryRegions: report.ranking.primary.map(\.region),
+            )
         }
         // Log View Mode: reveal an inspect badge for data-issue resolution
         // events. A no-op in release.
@@ -58,7 +62,7 @@ private struct ResolutionContent: View {
             case let .failed(error):
                 ReportLoadFailure(message: error.message)
             case .idle, .loaded, .loading:
-                if !resolve.hasLoaded {
+                if !resolve.hasLoaded(year: report.selectedYear) {
                     // The report is loaded but this tab's own scan hasn't landed
                     // yet; show the loading state rather than flash "all clear"
                     // under a non-zero badge.
@@ -145,6 +149,16 @@ private struct NoResolutionIssues: View {
                         report: PreviewSupport.flightYearReportModel(state: state),
                         resolve: PreviewSupport.flightResolveModel(state: state),
                     )
+                }
+            }
+            // The same day leads with an arrival or an unrelated wait according
+            // to the two recordings' membership. Keep the route visible in both.
+            for matched in [true, false] {
+                regionSheetSnapshot(
+                    name: matched ? "SharedJourney" : "SeparateJourneys",
+                    configurations: .fullContentPhoneLightDark,
+                ) {
+                    ResolutionView(report: PreviewSupport.pairedFlightReport(matched: matched))
                 }
             }
             // Cover a wrapped route and one accessible navigation action per review.

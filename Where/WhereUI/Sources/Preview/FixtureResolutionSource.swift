@@ -8,7 +8,7 @@
         let resolutionState: ResolutionSourceState
 
         init(scan: DataIssueScanResult) {
-            resolutionState = .loaded(scan)
+            resolutionState = .loaded(year: PreviewSupport.year, scan: scan)
         }
 
         func refreshResolution(year _: Int, primaryRegions _: [Region]) async {}

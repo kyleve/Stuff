@@ -15,10 +15,19 @@ struct FlightDayDetailView: View {
         _model = State(initialValue: FlightReviewModel(review: review, report: report))
     }
 
+    init(review: GPSCorrectionReview, journeys: [FlightJourney], report: YearReportModel) {
+        self.report = report
+        _model = State(initialValue: FlightReviewModel(
+            review: review,
+            journeys: journeys,
+            report: report,
+        ))
+    }
+
     var body: some View {
         Form {
             if let review = model.review {
-                ReviewedFlightsSection(review: review, report: report)
+                ReviewedFlightsSection(review: review, model: model)
 
                 if !model.mapData.pins.isEmpty || !model.mapData.routes.isEmpty {
                     Section {
@@ -27,8 +36,9 @@ struct FlightDayDetailView: View {
                     }
                 }
 
-                if let flight = review.flight {
-                    FlightEvidenceSection(flight: flight)
+                if !model.journeys.isEmpty {
+                    FlightEvidenceSection(flight: model.showsIndividualEvidence ? nil : review
+                        .flight)
                 }
 
                 if let proposal = review.proposal {
@@ -46,9 +56,9 @@ struct FlightDayDetailView: View {
 
             FlightSaveStatus(model: model)
 
-            if model.review?.proposal != nil {
+            if let proposal = model.review?.proposal {
                 Section {
-                    ApplyFlightReviewButton(model: model)
+                    ApplyFlightReviewButton(model: model, proposal: proposal)
                 }
             }
 
@@ -69,7 +79,7 @@ struct FlightDayDetailView: View {
         } message: { correction in
             Text(correction.action.confirmationMessage)
         }
-        .task(id: report.dataIssueScanInputs) {
+        .onChange(of: report.dataIssueScanInputs, initial: true) {
             model.receive(report.dataIssueScan)
         }
         .refreshable { await report.rescanForIssues() }
@@ -78,66 +88,98 @@ struct FlightDayDetailView: View {
 
 private struct ReviewedFlightsSection: View {
     let review: GPSCorrectionReview
-    let report: YearReportModel
-    @Environment(\.stylesheet.spacing) private var spacing
+    let model: FlightReviewModel
     @Environment(\.stylesheet.flightStatus.motion) private var motion
 
     var body: some View {
-        Section {
-            if review.flights.isEmpty {
+        if model.journeys.isEmpty {
+            Section {
                 FlightStatusBanner(review: review)
                     .listRowInsets(EdgeInsets())
-            } else {
-                let showsDevices = report.showsFlightDevices(in: review)
-                ForEach(review.flights) { flight in
-                    ReviewedFlightRow(
-                        review: review,
-                        flight: flight,
-                        deviceLabel: showsDevices ? report.flightDeviceLabel(flight) : nil,
-                    )
-                    .padding(.vertical, spacing.xSmall)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets())
-                    .transition(FlightBannerTransition(motion: motion))
-                }
             }
+        } else {
+            ForEach(model.journeys) { journey in
+                ReviewedJourneySection(review: review, journey: journey, model: model)
+                    .transition(FlightBannerTransition(motion: motion))
+            }
+            .animation(motion.layoutAnimation(showing: false), value: model.journeys.map(\.id))
         }
-        .animation(motion.layoutAnimation(showing: false), value: review.flights.map(\.id))
     }
 }
 
-private struct ReviewedFlightRow: View {
+private struct ReviewedJourneySection: View {
     let review: GPSCorrectionReview
-    let flight: FlightAssessment
-    let deviceLabel: String?
+    let journey: FlightJourney
+    let model: FlightReviewModel
     @Environment(\.stylesheet.spacing) private var spacing
 
     var body: some View {
-        VStack(alignment: .leading, spacing: spacing.small) {
-            if let deviceLabel {
-                Text(deviceLabel)
-                    .font(.subheadline.weight(.medium))
-                    .padding(.horizontal, spacing.large)
+        Section {
+            FlightStatusBanner(review: review, journey: journey)
+                .accessibilityIdentifier("where_flight_journey")
+                .padding(.vertical, spacing.xSmall)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets())
+            if model.showsIndividualEvidence {
+                ForEach(journey.members) { flight in
+                    FlightRecordingRow(
+                        flight: flight,
+                        deviceLabel: model.deviceLabel(for: flight.id.recordingSource),
+                    )
+                }
             }
-            FlightStatusBanner(review: review, flight: flight)
+        }
+    }
+}
+
+private struct FlightRecordingRow: View {
+    let flight: FlightAssessment
+    let deviceLabel: String
+
+    private var status: LocalizedStringResource {
+        switch flight.progress {
+            case .flightLikely: .flightStatusLikelyTitle
+            case .awaitingArrival: .flightReviewRecordingWaiting
+            case let .completed(arrival):
+                arrival
+                    .isTimingUncertain ? .flightStatusUncertainTitle :
+                    .flightReviewRecordingConfirmed
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text(deviceLabel)
+                .font(.subheadline.weight(.medium))
+            Text(status)
+            FlightPeakSpeed(flight: flight)
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct FlightPeakSpeed: View {
+    let flight: FlightAssessment
+
+    var body: some View {
+        LabeledContent(String(localized: .flightReviewPeakSpeed)) {
+            Text(
+                Measurement(value: flight.peakSpeedKMH, unit: UnitSpeed.kilometersPerHour),
+                format: .measurement(width: .abbreviated, usage: .asProvided),
+            )
         }
     }
 }
 
 private struct FlightEvidenceSection: View {
-    let flight: FlightAssessment
+    let flight: FlightAssessment?
 
     var body: some View {
         Section(String(localized: .flightReviewEvidenceTitle)) {
-            LabeledContent(String(localized: .flightReviewPeakSpeed)) {
-                Text(
-                    Measurement(
-                        value: flight.peakSpeedKMH,
-                        unit: UnitSpeed.kilometersPerHour,
-                    ),
-                    format: .measurement(width: .abbreviated, usage: .asProvided),
-                )
+            if let flight {
+                FlightPeakSpeed(flight: flight)
             }
             Text(String(localized: .flightReviewEvidenceDescription))
                 .foregroundStyle(.secondary)
@@ -175,12 +217,12 @@ private struct RecordedFlightPointsSection: View {
 
     var body: some View {
         Section {
-            DisclosureGroup(String(localized: .flightReviewPointsCount(model
-                    .recordedPoints.count)))
-            {
+            let count = model.recordedPoints.count
+            DisclosureGroup(String(localized: .flightReviewPointsCount(count))) {
                 ForEach(model.recordedPoints) { point in
                     FlightReviewPointRow(
                         point: point,
+                        deviceLabel: model.deviceLabel(for: point.point),
                         select: model.selectPointCorrection,
                     )
                     .disabled(!model.canEditPoints)
@@ -197,18 +239,36 @@ private struct RecordedFlightPointsSection: View {
 private struct ApplyFlightReviewButton: View {
     @Environment(\.dismiss) private var dismiss
     let model: FlightReviewModel
+    let proposal: SampleCorrectionProposal
 
     var body: some View {
-        Button(String(localized: .flightReviewApply)) {
+        Button {
             Task {
+                guard model.review?.proposal == proposal else { return }
                 await model.apply()
                 if model.saveState == .applied {
                     dismiss()
                 }
             }
+        } label: {
+            FlightApplyLabel(model: model)
         }
         .disabled(!model.canApply)
         .accessibilityIdentifier("where_flight_apply")
+    }
+}
+
+private struct FlightApplyLabel: View {
+    let model: FlightReviewModel
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text(String(localized: .flightReviewApply))
+            ForEach(model.editedSources, id: \.self) { source in
+                Text(model.deviceLabel(for: source))
+                    .font(.subheadline)
+            }
+        }
     }
 }
 
@@ -266,6 +326,30 @@ private struct FlightManualEditSection: View {
                             report: PreviewSupport.loadedYearReportModel(),
                         )
                     }
+                }
+            }
+            // Hold the observations constant across the grouped and separate
+            // summaries. The proposal also needs room for its source at AX5.
+            pairedSnapshot(name: "SharedArrival", matched: true, ready: true)
+            pairedSnapshot(name: "SharedArrivalNoEdits", matched: true, ready: false)
+            pairedSnapshot(name: "SeparateRecordings", matched: false, ready: false)
+        }
+
+        private static func pairedSnapshot(
+            name: String,
+            matched: Bool,
+            ready: Bool,
+        ) -> SnapshotCase {
+            whereSnapshot(
+                name: name,
+                configurations: ready ? .fullContentPhoneLightDarkWithAX5AndAnnotations :
+                    .fullContentPhoneLightDark,
+                measurementReadiness: .immediate,
+                prepareForCapture: PreviewSupport.prepareFlightArtwork,
+            ) {
+                let report = PreviewSupport.pairedFlightReport(matched: matched, ready: ready)
+                NavigationStack {
+                    FlightDayDetailView(review: report.correctionReviews[0], report: report)
                 }
             }
         }

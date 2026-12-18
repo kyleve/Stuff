@@ -80,6 +80,7 @@ actor TestStore: WhereStore {
     private let backing: SwiftDataStore
 
     private var gateFirstSamplesCall = false
+    private var nextSamplesReadGate: OperationGate?
     private var firstSamplesSeen = false
     private(set) var sampleReadCount = 0
     private var gate: CheckedContinuation<Void, Never>?
@@ -119,6 +120,11 @@ actor TestStore: WhereStore {
 
     func enableFirstSamplesGate() {
         gateFirstSamplesCall = true
+    }
+
+    func gateNextSamplesRead(with gate: OperationGate) {
+        precondition(nextSamplesReadGate == nil)
+        nextSamplesReadGate = gate
     }
 
     /// Suspends until the gated first `samples(in:)` call has arrived.
@@ -267,6 +273,9 @@ actor TestStore: WhereStore {
 
     func samples(in interval: DateInterval) async throws -> [LocationSample] {
         sampleReadCount += 1
+        let readGate = nextSamplesReadGate
+        nextSamplesReadGate = nil
+        await readGate?.suspend()
         if shouldFailSamples {
             throw SampleReadFailure()
         }

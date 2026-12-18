@@ -60,7 +60,7 @@ struct CalendarDayInspection {
     let day: CalendarDay
     let presence: CalendarDayPresence
     let needsAttention: Bool
-    let flights: [FlightAssessment]
+    let flights: [FlightHistory.Journey]
     let attachmentCount: Int
 
     @MainActor
@@ -73,23 +73,7 @@ struct CalendarDayInspection {
             focusedRegion: focusedRegion,
         )
         needsAttention = cell.needsAttention
-        flights = report.calendarFlights[day] ?? []
+        flights = report.flightHistory.byDay[day] ?? []
         attachmentCount = report.evidenceByDay[day]?.count ?? 0
-    }
-
-    static func flightsByDay(
-        _ flights: [FlightAssessment],
-        calendar: Calendar,
-    ) -> [CalendarDay: [FlightAssessment]] {
-        var result: [CalendarDay: [FlightAssessment]] = [:]
-        var seen: Set<FlightAssessment.ID> = []
-        for flight in flights.sorted(by: PresenceJourneyItem.flightOrder) {
-            guard !flight.isPending, seen.insert(flight.id).inserted else { continue }
-            // A late ground confirmation must not fill gaps in supported travel.
-            for day in flight.completedDays(in: calendar) {
-                result[day, default: []].append(flight)
-            }
-        }
-        return result
     }
 }

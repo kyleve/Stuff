@@ -271,6 +271,94 @@ struct SampleCorrectionAssessmentTests {
         #expect(review.flight?.isPending == false)
     }
 
+    @Test(arguments: [false, true])
+    func resumedGPSDoesNotExtendPendingTravel(secondDevice: Bool) throws {
+        let trace = FlightTrajectoryFixtures.turningFlight()
+        let flight = trace.samples.filter { $0.timestamp <= trace.firstGroundAt }
+        let other = SampleCorrectionTestSupport.editingDevice.id
+        let middle = F.point(
+            100,
+            minutes: 1450,
+            longitude: 0,
+            deviceID: secondDevice ? other : FlightTrajectoryFixtures.device,
+        )
+        let last = F.point(101, minutes: 2900, longitude: 13)
+        let samples = flight + [middle, last]
+        for input in [samples, Array(samples.reversed())] {
+            let reviews = F.reviews(input, now: last.timestamp)
+            #expect(reviews.map(\.day.day) == [CalendarDay(year: 2026, month: 1, day: 1)])
+            let review = try #require(reviews.first)
+            #expect(review.isPending)
+            #expect(review.flight?.lastObservationAt == last.timestamp)
+            #expect(review.proposal == nil)
+        }
+    }
+
+    @Test func hiddenWaitKeepsBoundaryCleanupSuppressed() {
+        let other = SampleCorrectionTestSupport.editingDevice.id
+        let drift = [
+            F.point(11, minutes: 1440, longitude: -0.001, deviceID: other),
+            F.point(12, minutes: 1445, longitude: 0.0005, deviceID: other),
+            F.point(13, minutes: 1450, longitude: -0.001, deviceID: other),
+        ]
+        let last = FlightTrajectoryFixtures.sample(4, minutes: 2900, east: 150)
+        let flight = [
+            FlightTrajectoryFixtures.sample(1, minutes: 0, east: 0),
+            FlightTrajectoryFixtures.sample(2, minutes: 5, east: 75),
+            FlightTrajectoryFixtures.sample(3, minutes: 10, east: 150),
+            last,
+        ]
+        #expect(F.reviews(drift, now: last.timestamp).first?.proposal?.edits
+            .map(\.sampleID) == [drift[1].id])
+        let reviews = F.reviews(drift + flight, now: last.timestamp)
+        #expect(reviews.count == 1)
+        #expect(reviews.first?.isPending == true)
+        #expect(reviews.first?.flight?.lastObservationAt == last.timestamp)
+    }
+
+    @Test func overnightWaitRespectsYearAndSkipsFollowingOrdinaryDay() throws {
+        let samples = [
+            FlightTrajectoryFixtures.sample(1, minutes: -5, east: 0),
+            FlightTrajectoryFixtures.sample(2, minutes: 0, east: 70),
+            FlightTrajectoryFixtures.sample(3, minutes: 5, east: 140),
+            FlightTrajectoryFixtures.sample(4, minutes: 1450, east: 140),
+        ]
+        let now = FlightTrajectoryFixtures.date(minutes: 1500)
+        let reviews = F.reviews(samples, now: now)
+        #expect(reviews.map(\.day.day) == [CalendarDay(year: 2026, month: 1, day: 1)])
+        let pending = try #require(reviews.first?.flight)
+        #expect(pending.isPending)
+        #expect(pending.startedAt == samples[0].timestamp)
+    }
+
+    @Test func completedTripKeepsItsEditsAndHiddenPendingEvidence() throws {
+        let other = SampleCorrectionTestSupport.editingDevice.id
+        let samples = [
+            FlightTrajectoryFixtures.sample(1, minutes: 0, east: 0),
+            FlightTrajectoryFixtures.sample(2, minutes: 5, east: 75),
+            FlightTrajectoryFixtures.sample(3, minutes: 10, east: 150),
+            FlightTrajectoryFixtures.sample(4, minutes: 2900, east: 150),
+            FlightTrajectoryFixtures.sample(5, minutes: 1440, east: 0, deviceID: other),
+            FlightTrajectoryFixtures.sample(6, minutes: 1445, east: 75, deviceID: other),
+            FlightTrajectoryFixtures.sample(7, minutes: 1450, east: 150, deviceID: other),
+            FlightTrajectoryFixtures.sample(8, minutes: 1455, east: 150, deviceID: other),
+            FlightTrajectoryFixtures.sample(9, minutes: 1460, east: 150, deviceID: other),
+        ]
+        let reviews = F.reviews(samples, now: FlightTrajectoryFixtures.date(minutes: 2900))
+        let review = try #require(reviews.first { $0.day.day == CalendarDay(
+            year: 2026,
+            month: 1,
+            day: 2,
+        ) })
+        let proposal = try #require(review.proposal)
+        #expect(proposal.edits.map(\.sampleID) == [samples[5].id])
+        let includesPending = proposal.evidence.flights.contains(where: \.isPending)
+        #expect(includesPending)
+        #expect(review.flights.count == 1)
+        #expect(review.flight?.id.recordingSource == .device(other))
+        #expect(review.dismissingProposal() == nil)
+    }
+
     @Test func historicalSilenceStaysPendingWithoutAnActionableProposal() throws {
         let trace = FlightTrajectoryFixtures.turningFlight()
         let review = try #require(F.reviews(

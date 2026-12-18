@@ -34,19 +34,12 @@ struct CalendarInspectionFacts: View {
 }
 
 private struct CalendarInspectionFlight: View {
-    let flight: FlightAssessment
+    let flight: FlightHistory.Journey
     let calendar: Calendar
 
     var body: some View {
-        if let arrival = flight.progress.arrival {
-            FlightJourneyDetails(
-                flight: flight,
-                arrival: arrival,
-                calendar: calendar,
-                showsObservationTimes: true,
-            )
+        FlightJourneyDetails(flight: flight, calendar: calendar, showsObservationTimes: true)
             .accessibilityElement(children: .combine)
-        }
     }
 }
 
