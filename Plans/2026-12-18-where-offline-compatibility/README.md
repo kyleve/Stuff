@@ -6,6 +6,7 @@ For a compatible installation with permission to use its local history, the trip
 
 ## Review focus
 
+- [Where the local save can lose a newer edit](02-protocol-evidence.md#automated-findings) Can any proposed storage mechanism close the interval between checking for a conflict and committing the delete? The existing guard leaves that interval open.
 - [What must be known locally](#what-must-be-known-locally) Can the phone keep offline edits out of the wrong account if it missed a switch while closed? This affects whose history it shows and where edits can go.
 - [Who raised the requirement](#who-raised-the-requirement) Can a new installation learn the right minimum after the publishing device is gone? A fresh installation still needs trustworthy evidence after the hard cutover.
 - [A save can delete an unseen row](01-record-access.md#a-save-can-delete-an-unseen-row) Does an older app preserve another device's edit when someone only changes a color?
@@ -13,9 +14,10 @@ For a compatible installation with permission to use its local history, the trip
 ## Planning checkpoint
 
 - December 18, 2026 · initial proposal against [d74ee65e4](https://github.com/kyleve/Stuff/tree/d74ee65e4f401c895c6b675833c8292546738ef1) · [STU-379](https://linear.app/kve/issue/STU-379).
-- The owner requested a plan in chat after the December 17–18 discussion. They asked us to explore replacing the control zone and naming the device responsible for an upgrade. Implementation awaits a separate request.
+- The owner requested a plan in chat after the December 17–18 discussion. They asked us to explore replacing the control zone and naming the device responsible for an upgrade. The initial request covered planning only.
 - December 18 · after the [Q-07](#q-07) revision, the owner approved execution of 01 and 02 in chat. [PR #738](https://github.com/kyleve/Stuff/pull/738) at `aff98d4b1` had no feedback at 20:49 UTC. No deployment or changes to launch policy.
-- Executing [record protection](01-record-access.md#progress-and-resume-point) and [automated experiments](02-protocol-evidence.md#progress-and-resume-point) in the same checkout on `codex/where-offline-compatibility-plan`. The primary agent owns the store, integration, checks and publication. The publication, handoff and Swift experiment agents report files, evidence and gaps to the primary agent before integration. Simulator and device work follow the automated results.
+- December 18 · [01 implemented](01-record-access.md#progress-and-resume-point) and [02 stage 1 checked](02-protocol-evidence.md#automated-findings) on `codex/where-offline-compatibility-plan`. The primary agent integrated the publication, handoff and Swift experiment agents' evidence. Independent review covered the store, probes and all 122 compatibility model results. A competing writer erased a newer edit during save. This blocks rollout even with the new guard.
+- [02 stage 2 paused by the owner](02-protocol-evidence.md#simulator-preparation) pending a dedicated iCloud test account. Two unused Simulators have the signed Development validation build installed and shut down. On a new request rebuild at the delivery revision before sign-in and first recorder enrollment. No live CloudKit or phone evidence yet. Leave the separate zone and startup protection in place. No authorization for 03, 04, deployment or merging.
 
 ## What must be known locally
 
@@ -72,7 +74,7 @@ When a unique publisher can be established safely, the update screen could say �
 
 ## Planning horizon
 
-Detail 01 and 02 now. Start with the record protections the owner selected. In parallel, compare ways to implement the agreed offline access policy without changing production access. Within [02](02-protocol-evidence.md#experiment-design), first eliminate unsafe candidates locally. Test surviving candidates against Development CloudKit in Simulator. Review those results before arranging physical devices. Review results from 01 and 02 before refining 03. Refine 04 with the publication traces and rollout inventory. 03 and 04 form one release. Do not deploy an intermediate mixture of the two protocols.
+The next step in [02](02-protocol-evidence.md#experiment-design) is testing the remaining assumptions against Development CloudKit in Simulator. Review those results before arranging physical devices. Review results from 01 and 02 before refining 03. Refine 04 with the publication traces and rollout inventory. 03 and 04 form one release. Do not deploy an intermediate mixture of the two protocols.
 
 ## User stories
 
@@ -108,8 +110,8 @@ Detail 01 and 02 now. Start with the record protections the owner selected. In p
 Source inspected December 18 at the revision above. The repository uses [Xcode 27.2](../../.xcode-version), an [iOS 27.1 deployment minimum](../../Tuist/ProjectDescriptionHelpers/ProjectSettings.swift) and [iOS 27.2 by default in Simulator](../../simulator). These findings come from source inspection and documentation. Device experiments are pending.
 
 - The [coordinator](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift#L214-L303) resolves the account first. Only specific transient failures after identity matches a verified receipt allow offline use. Failure earlier can mark the receipt blocked. [The transport](../../Where/WhereCore/Sources/Compatibility/CloudKitDataCompatibilityTransport.swift) subscribes to and fetches a separate private record. [Apple's remote records guide](https://developer.apple.com/documentation/cloudkit/remote-records) describes app-managed caching for offline use.
-- [Bootstrap](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift#L471-L493) requires admission before opening. An import can finish during opening. [History observation](../../Where/WhereCore/Sources/Persistence/StoreRemoteChangeSource.swift#L120-L152) starts from a fresh baseline and includes sibling processes. [Apple's history guide](https://developer.apple.com/documentation/swiftdata/fetching-and-filtering-time-based-model-changes) supports persisted tokens and documents expiry. [SwiftData sync](https://developer.apple.com/documentation/swiftdata/syncing-model-data-across-a-persons-devices) is automatic for a mirrored container. Opening it and hiding the UI does not isolate sync.
-- [Profiles](../../Where/WhereCore/Sources/Devices/RecordingDeviceProfile.swift), [check-ins](../../Where/WhereCore/Sources/Devices/RecordingDeviceCheckIn.swift) and [reset](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L1054-L1088) have different lifetimes. [Publication today](../../Where/WhereUI/Sources/Model/WhereModel.swift#L96-L104) knows the recording installation before opening history. The [receipt](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityReceipt.swift) remembers a version and lacks publisher identity.
+- [Bootstrap](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift#L471-L493) requires admission before opening. An import can finish during opening. [History observation](../../Where/WhereCore/Sources/Persistence/StoreRemoteChangeSource.swift#L128-L159) starts from a fresh baseline and includes sibling processes. [Apple's history guide](https://developer.apple.com/documentation/swiftdata/fetching-and-filtering-time-based-model-changes) supports persisted tokens and documents expiry. [SwiftData sync](https://developer.apple.com/documentation/swiftdata/syncing-model-data-across-a-persons-devices) is automatic for a mirrored container. Opening it and hiding the UI does not isolate sync.
+- [Profiles](../../Where/WhereCore/Sources/Devices/RecordingDeviceProfile.swift), [check-ins](../../Where/WhereCore/Sources/Devices/RecordingDeviceCheckIn.swift) and [reset](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L1037-L1078) have different lifetimes. [Publication today](../../Where/WhereUI/Sources/Model/WhereModel.swift#L96-L104) knows the recording installation before opening history. The [receipt](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityReceipt.swift) remembers a version and lacks publisher identity.
 - This follows the [access review](../2026-11-17-compatibility-access/README.md) and [two-phone rollout](../2026-11-29-where-sync-rollout/README.md). It adopts the minimum-version idea from [STU-208](https://linear.app/kve/issue/STU-208), without its proposed filtering behavior. Preserving future catalog IDs in [STU-349](https://linear.app/kve/issue/STU-349) is distinct from understanding a new data format.
 
 ## Questions and resolutions
@@ -130,7 +132,7 @@ The owner chose full local use on a previously verified installation when the ID
 
 ### Q-04
 
-**Open · R-03, R-04, R-06 · blocks selecting protocols in 03–04.** December 18, source shows callbacks can follow commits and a device maximum can be incomplete. [02](02-protocol-evidence.md) must produce traces, assumptions and failure cases. Its purpose is to answer this question, so its own execution does not require a positive result.
+**Open · R-03, R-04, R-06 · blocks selecting protocols in 03–04.** December 18, [02's automated checks](02-protocol-evidence.md#automated-findings) reproduced stale grants after a failed receipt write, a lost v7 edit after the last history check, and unsafe admission from partial publications. Reject a live mirror based on cached identity and mutable check-ins as an authority. Before choosing a successor, demonstrate atomic account binding, durable withdrawal, protection for concurrent writes and a complete first read. Keep launch and the separate zone unchanged.
 
 ### Q-05
 
@@ -138,7 +140,7 @@ The owner chose full local use on a previously verified installation when the ID
 
 ### Q-06
 
-**Open · R-03, R-04 · blocks relying on a synced marker in 03.** December 18, the owner suggested an app-defined identifier on a synced device or a dedicated record. [The local copy can be stale](#would-our-own-account-identifier-disappear). Test the marker against a receipt-only design in 02. Choose the simpler design unless the extra signal detects a real discrepancy. No marker can substitute for the current ID before sync.
+**Open · R-03, R-04 · blocks relying on a synced marker in 03.** December 18, the owner suggested an app-defined identifier on a synced device or a dedicated record. [The local copy can be stale](#would-our-own-account-identifier-disappear). [The automated comparison](02-protocol-evidence.md#automated-findings) found a matching marker added no evidence of current identity. Prefer a receipt bound to the store unless real sync exposes a discrepancy the extra marker detects. No marker can substitute for the current ID before sync.
 
 ### Q-07
 
@@ -156,7 +158,7 @@ December 18, 2026 · source [d74ee65e4](https://github.com/kyleve/Stuff/commit/d
 
 ## Review and delivery
 
-[STU-379](https://linear.app/kve/issue/STU-379) tracks this series. [PR #738](https://github.com/kyleve/Stuff/pull/738) contains both proposals. No implementation or device verification yet.
+[STU-379](https://linear.app/kve/issue/STU-379) tracks this series. [PR #738](https://github.com/kyleve/Stuff/pull/738) contains the proposals and the delivery of [01](01-record-access.md#progress-and-resume-point) and [02's local evidence](02-protocol-evidence.md#automated-findings). Keep this branch out of distribution. No change to launch policy, no production deployment and no zone deletion.
 
 - **Offline history and device publications** · [original proposal](https://github.com/kyleve/Stuff/blob/267e3dcc9584f2603847077a8ebdc0abda2b7578/Plans/2026-12-18-where-offline-compatibility/README.md) · `1de03c82-1d6f-4f5a-a3e3-df1e45aed5be`.
-- **Run automated checks and Simulator before device testing** · current revision `24250e0e-16fe-4a79-a189-a61848be3877` · [Q-07](#q-07).
+- **Run automated checks and Simulator before device testing** · [approved proposal](https://github.com/kyleve/Stuff/blob/aff98d4b1fe823ac375ac4be0dd84813a98813bb/Plans/2026-12-18-where-offline-compatibility/README.md) · current revision `24250e0e-16fe-4a79-a189-a61848be3877` · [Q-07](#q-07).

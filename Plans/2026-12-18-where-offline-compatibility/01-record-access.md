@@ -1,6 +1,6 @@
 # 01 — Protect every record a save can affect
 
-- Status: executing
+- Status: complete
 - Depends on: None
 - [Overview and decisions](README.md#what-must-be-known-locally) · [STU-379](https://linear.app/kve/issue/STU-379)
 
@@ -8,7 +8,7 @@ Someone should be able to recolor New York without deleting a region saved on th
 
 ## A save can delete an unseen row
 
-A v6 phone opens Settings with only New York selected and edits its color. Before Save, the other phone adds France with a hypothetical field requiring v7. The first phone knows the country but cannot safely interpret this record. Its editor still contains only New York. [Settings](../../Where/WhereUI/Sources/Regions/RegionsSettingsDraft.swift#L45-L48) submits that complete draft. [The store](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L2334-L2354) deletes any row missing from the submission.
+A v6 phone opens Settings with only New York selected and edits its color. Before Save, the other phone adds France with a hypothetical field requiring v7. The first phone knows the country but cannot safely interpret this record. Its editor still contains only New York. [Settings](../../Where/WhereUI/Sources/Regions/RegionsSettingsDraft.swift#L45-L48) submits that complete draft. [The store](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L2334-L2361) deletes any row missing from the submission.
 
 **Illustrative replay** of the same save on the v6 phone. Both versions of the code see the same two rows on disk.
 
@@ -85,9 +85,9 @@ Keep this groundwork off distributed builds until [04](04-device-publication.md)
 - [x] Add the version contract and the pre-change schema fixture.
 - [x] Route reads through checked access.
 - [x] Protect complete transactions and exercise backup and share callers.
-- [ ] Record test counts, measured scan costs, findings, review and publication.
+- [x] Record test counts, measured scan costs, findings, review and publication.
 
-December 18 · [PR #738](https://github.com/kyleve/Stuff/pull/738), proposal `24250e0e-16fe-4a79-a189-a61848be3877`. Added optional minimums to all 13 registered models. The first focused store and remote-change command above passed 68 tests on iOS 27.2, including migration of the pre-change v6 file, after correcting a test harness initializer. [Schema and fixture](https://github.com/kyleve/Stuff/commit/56aac2094f6a).
+December 18 · [PR #738](https://github.com/kyleve/Stuff/pull/738), proposal `24250e0e-16fe-4a79-a189-a61848be3877`. Added optional minimums to all 13 registered models. The first focused store and remote-change command above passed 68 tests on iOS 27.2, including migration of the pre-change v6 file, after correcting a test harness initializer. [Schema and fixture](https://github.com/kyleve/Stuff/commit/56aac2094f6a) · [Checked reads and writes](https://github.com/kyleve/Stuff/commit/d85cb1241805e7e2dfcadcf45f545f94d472c21a) · [Implementation PR #738](https://github.com/kyleve/Stuff/pull/738).
 
 [CheckedRecordContext](../../Where/WhereCore/Sources/Persistence/CheckedRecordContext.swift) validates selected rows before decoding and checks the full relevant scope before relying on a filter. The query asks SwiftData for every invalid or newer minimum, then checks scope. No requirement cache survives the operation. Every changed or deleted existing row must have been checked. Outgoing values keep the maximum of prior, current and required versions. A caught nested error aborts the shared transaction. Existing account verification and archive v12 remain intact.
 
@@ -100,6 +100,8 @@ December 18 · [PR #738](https://github.com/kyleve/Stuff/pull/738), proposal `24
 | Materialize the family | 120.86, 114.78, 115.60, 112.38 | 115.19 ms |
 | Query unsupported minima first | 31.81, 24.47, 24.03, 24.00 | 24.25 ms |
 
-On December 18, `./test --no-generate --only WhereCoreTests --only WhereUITests/WhereCompatibilityModelTests --only WhereTests/WhereRuntimeActivityTests` included every suite above. The runner reported 1,086 tests and no unexpected failures. [Swift Testing](../../Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift) reported one expected preservation failure in 02. `./swiftformat --lint`, `./sync-agents`, `./sync-agents --check`, `./tla-check --list` and both `./tla-check StorePerformSerialization` cases passed. The gate and its single owner are unchanged.
+The measured median fell by 79%. An index or cross-operation cache would need separate evidence.
 
-The measured median fell by 79%. An index or cross-operation cache would need separate evidence. **This guard cannot arbitrate a competing commit inside SwiftData's save.** [02 reproduced data loss](02-protocol-evidence.md#automated-findings) in that interval. Keep this groundwork off distributed builds.
+On December 18, `./test --no-generate --only WhereCoreTests --only WhereUITests/WhereCompatibilityModelTests --only WhereTests/WhereRuntimeActivityTests` included every suite above. The [final source run](https://github.com/kyleve/Stuff/commit/ebdf79494c0166b60a5634cf02a0363ee1cafff1) reported 1,054 WhereCore, 26 UI and 8 runtime tests in Swift Testing. No unexpected failures. The [known preservation failure](../../Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift) belongs to 02. The rerun also confirmed that temporary store cleanup no longer produced SQLite warnings. The separate `./test --architecture-only` check passed. `./swiftformat --lint`, `./sync-agents`, `./sync-agents --check`, `./tla-check --list` and both `./tla-check StorePerformSerialization` cases passed. The gate and its single owner are unchanged.
+
+**This guard cannot arbitrate a competing commit inside SwiftData's save.** [02 reproduced data loss](02-protocol-evidence.md#automated-findings) in that interval. Keep this groundwork off distributed builds.

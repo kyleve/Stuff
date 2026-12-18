@@ -1,6 +1,6 @@
 # 02 — Can an offline edit reach the wrong account?
 
-- Status: executing
+- Status: blocked
 - Depends on: None for the experiment. Recheck the mapping against [01](01-record-access.md) before adopting a result.
 - [Overview](README.md) · [STU-379](https://linear.app/kve/issue/STU-379)
 
@@ -124,13 +124,79 @@ Check types, deadlocks and reachability of admission, failure, late delivery and
 - **R-03, R-04, R-06** · Confirm discovery with `./tla-check --list`, then run the three commands above. Record bounds, tool versions, counts, assumptions, reachability, verdict per candidate and references to regressions. Unexpected deadlock, timeout or unexercised transitions give no positive result.
 - **X-01–04** · Review [exclusions](README.md#not-required-and-explicitly-avoided) against the final diff. Stop a leaking test, isolate the fixtures, preserve a sanitized failure sequence and restart with fresh synthetic IDs. Do not carry over a prior passing result after a mapping change.
 
+## Automated findings
+
+**Do not relax launch checks or retire the zone.** A v6 delete erased a v7 edit on disk after the final history comparison. In separate experiments, a failed receipt write restored access after restart and a partial list of device versions admitted an incompatible fresh reader. The first two used Where's actual storage or receipt paths. The partial publication set and all transfers were injected. No cloud behavior follows from these tests alone.
+
+### A. Access and account changes
+
+- [Cold launch](../../Where/WhereUI/Tests/WhereCompatibilityModelTests.swift) and [identity, transfer and recovery](../../Where/WhereCore/Tests/OfflineHandoffTests.swift). With identity suspended, today's foreground and recording launches both waited before any version fetch or store open. Unavailable identity blocked the verified receipt. A matching ID followed by an unavailable version could open. A late A result could neither replace B nor revive A's old grant. An isolated candidate store allowed a day edit and simulated recording while lookup waited.
+- A move to B on either side of the A lookup redirected an unbound simulated transfer. A purge lost its only mirrored copy. Binding the destination through commit protected A. On return to A, simple replay overwrote a subsequent correction. A stable edit ID saved atomically with its effect preserved the correction. The test uses a temporary import receipt as a substitute for service-side deduplication. This establishes no real network delivery guarantee.
+- Recreate consumers with B and the same initial generation. A shared outbox replayed A's GPS fix into B. Recovery cleared A's pending backup marker on seeing no receipt in B. Separate queues preserved both until A returned. Bind the outbox, recovery markers and pending edits to the account and physical store before opening or clearing them.
+- Simulate a failed receipt write after a switch, restriction or higher minimum. The live coordinator withdrew access, yet a share could still save and an offline restart identifying A could still open. Successful withdrawal stopped both. Process death before the write has the same stale evidence in the model. Require durable withdrawal or independent revalidation before trusting another process or launch.
+- Two installers racing to establish a marker elected one value using simulated conditional creation and readback. A marker can expose a duplicate, missing or foreign copy under an otherwise matching receipt. A cached match adds no proof of the current account. The extra discrepancy and purge timing still need observation. Keep [Q-06](README.md#q-06) open.
+- [Two containers on one temporary store](../../Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift). A future row committed during observer setup was rejected before consuming any change event. A commit during a snapshot invalidated the result. Saving the history head at scan completion skipped an unseen commit. Keeping the inspected prefix found it. After deleting history, a sibling save and reopening without a notification, checking the rows still detected v7. Rebuild locally if continuity is lost.
+
+**Where the save fails** in `commitAfterHistoryCheck`. Both executions below use the same stale v6 replacement and a competing v7 edit. The last row is a real on-disk counterexample on the iOS 27.2 Simulator. The first is the comparison used to explain the timing.
+
+| Competing save | Final history check | v6 deletion | Row after reopening |
+| --- | --- | --- | --- |
+| Before the check (illustrative) | Detects a change | Rejected | v7 |
+| Inside SwiftData's synchronous `willSave` callback (observed) | Already passed | Committed | **Missing** |
+
+The test first failed the preservation assertion. It now keeps that assertion as a Swift Testing known issue, with injection and the save outside its scope. This is a release blocker. The actor serializes its own writers only. A separate writer can commit between the last comparison and the effect. The conditional model needs a storage guarantee that this implementation does not provide.
+
+### B. Publications and disconnected edits
+
+[Publication probes](../../Where/WhereCore/Tests/CompatibilityPublicationTests.swift) use the current coordinator plus scripted service states, synthetic records and proposed policies.
+
+- The same visible 6 admitted a fresh reader with and without a delayed 7. Removing the only v7 check-in or applying a stale whole-profile rename lowered the visible maximum. Require immutable evidence plus a complete first read at a defined service instant. Only name a unique, permitted author for the same account and winning version. Preserve anonymous legacy floors.
+- A hypothetical change in reset meaning was readable by v6 when an unmarked reset arrived first. A v7 minimum on the reset blocked it. Delivery of the publication first blocked at admission. An upgraded viewer's exact receipt check currently fails. A separate verified local floor allowed a v6 edit without certifying a v7 account upgrade.
+- A restricted enrollment candidate checked registration, removal, consent and permission after assuming authoritative empty history. Retrying a lost response read back v6 without a second advance. The model varies interruption points. Swift exercises selected retries. A sampled Always response could outlive revocation both before dispatch and in flight. Dispatch eligibility cannot ensure permission or registration survives to commit.
+- Tested both reconnection orders for edits and deletions. Only the order in which v6 arrived last destroyed v7. Immutable simulated revisions retained the v7 value, requirement and concurrent deletion evidence on both peers and a fresh reader. A mixed v7 payload and v6 minimum passed the local check and lost an unknown region on decode. The reverse split blocked reading but lost the newer value. Require atomic payload and minimum, with conditional reconciliation or retained concurrent revisions. Actual CloudKit resolution is unobserved.
+
+### Reproduction and limits
+
+On December 18 against proposal `aff98d4b1`, `./tla-check --list` discovered all six compatibility models. The three baseline commands above reproduced **68** outcomes (22 Lockout, 15 Refresh, 31 Publication). The companion commands below matched **54** additional expectations including negative controls and reachability witnesses. PlusCal 1.11, TLC 2.19 from tla2tools 1.7.4, Temurin 21.0.8. Each linked report records the bounds, exact source mapping, state counts and inspected traces. The positive results depend on explicit service assumptions and do not establish progress of a stalled network request.
+
+| Command | Bounds | Results |
+| --- | --- | --- |
+| [`./tla-check CompatibilityHandoff`](../../Where/Specifications/CompatibilityHandoff/README.md) | One or two attempts, two accounts | 18. A live mirror, replay without deduplication and receipt-only recovery each have counterexamples. |
+| [`./tla-check CompatibilityCheckpoint`](../../Where/Specifications/CompatibilityCheckpoint/README.md) | One or two physical commits | 8. Only acknowledge the inspected prefix. An adjacent comparison cannot protect a later effect. |
+| [`./tla-check CompatibilityPublicationEvidence`](../../Where/Specifications/CompatibilityPublicationEvidence/README.md) | Two or three installations, versions 6 and 7 | 28. A complete first read, marked effects and protected revisions survive separately under the modeled assumptions. |
+
+The full rerun `./test --no-generate --only WhereCoreTests --only WhereUITests/WhereCompatibilityModelTests --only WhereTests/WhereRuntimeActivityTests` includes the requested suites, the two new Core suites and the expanded UI suite. Both integration runs reported the same Swift Testing totals of **1,054 Core, 26 UI and 8 runtime tests**, with the one known preservation failure above. The progress wrapper counted 1,086 then 1,083. These totals use the framework's per-bundle reports. After [awaiting observer teardown](https://github.com/kyleve/Stuff/commit/ebdf79494c0166b60a5634cf02a0363ee1cafff1), the second run had no SQLite file removal warnings. [The Swift probes](https://github.com/kyleve/Stuff/commit/e37eb31610f6036009a2b22aaae180e36be884db) exercise [01's transaction implementation](https://github.com/kyleve/Stuff/commit/d85cb1241805e7e2dfcadcf45f545f94d472c21a). Rechecked the original source correspondence against that implementation. The exclusive writer still serializes local transactions, the last history check and commit are still separate, and the launch, authority and sync protocols are unchanged. Independent review checked the [model results](https://github.com/kyleve/Stuff/commit/2ce837103397672b8090af3eb5b05c2e1d82e7c6) and prompted explicit checks for duplicate replay after another edit, import during observer setup, and the distinction between authorization at dispatch and at commit.
+
+## Simulator preparation
+
+December 18, 2026 · Xcode 27.2 (27B52), iOS Simulator SDK and runtime 27.2. After checking `./simulator --list`, created two unused checkout-owned installations. The installed test build identifies `56aac2094f6a` with local changes including the store implementation subsequently committed as `d85cb1241`. The final branch also includes a small refactor of region author validation and test cleanup. Rebuild from the delivery revision before live testing. It has **never launched**. Both Simulators were shut down without erasing them. Use the same checkout and models to resume. Use these commands from the repository root to build again.
+
+```sh
+./ide --no-open
+a=$(./simulator --device 'iPhone 17 Pro' --os 27.2)
+b=$(./simulator --device 'iPhone 17 Pro Max' --os 27.2)
+test -n "$a" && test -n "$b" && test "$a" != "$b" || exit 1
+derived=$(mktemp -d)
+mise exec -- xcodebuild build -workspace StuffApps.xcworkspace \
+  -scheme 'Where Development' -configuration Debug \
+  -destination "platform=iOS Simulator,id=$a" -derivedDataPath "$derived" \
+  'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) WHERE_CLOUDKIT_VALIDATION'
+app="$derived/Build/Products/Debug-iphonesimulator/Where.app"
+codesign --verify --deep --strict "$app"
+xcrun vtool -show-build "$app/Where"
+```
+
+The standalone build contained `DEBUG`, `WHERE_DEVELOPMENT` and `WHERE_CLOUDKIT_VALIDATION`. Confirmed bundle `com.stuff.where.development`, audience `development` and matching development App Group. The signed Simulator executable's `__TEXT,__entitlements` section contained CloudKit and only `iCloud.com.stuff.where`. It omitted an explicit container environment. [Apple limits Simulator to Development](https://developer.apple.com/documentation/cloudkit/ckcontainer) and the executable's build platform was `IOSSIMULATOR`. Do not apply this inference to a device build. Installed using `xcrun simctl install "$a" "$app"` and repeated for `$b`. Used `simctl get_app_container`, `cmp` and `codesign --verify --deep --strict` to verify both installed executables.
+
+**No live result.** No sign-in, first recorder enrollment, cloud write, tagged transfer, account change, process restart under sync, physical device test or zone operation occurred. The simulator build establishes configuration only.
+
 ## Progress and resume point
 
 [US-01–04 and requirements](README.md#requirements) · December 18 decisions [Q-01](README.md#q-01) and [Q-02](README.md#q-02) set the cases. The methods and bounds are proposals.
 
-- [ ] Stage 1 · Record both experiments' automated results, failing controls and surviving designs.
+- [x] Stage 1 · Record both experiments' automated results, failing controls and surviving designs.
 - [ ] Stage 2 · Verify real Simulator transfers and record observed cases and limitations.
 - [ ] Stage 3 · Review the gaps, run targeted device checks and reconcile [Q-04](README.md#q-04) and [Q-06](README.md#q-06).
-- [ ] Reconcile [03](03-offline-launch.md) and [04](04-device-publication.md), review and publish the findings.
+- [x] Reconcile [03](03-offline-launch.md) and [04](04-device-publication.md), review and publish the findings.
 
-No experiments run. On authorization, start with scripted identities and the fresh-reader counterexample in stage 1. Keep a negative or inconclusive result visible in the affected outline until its replacement has evidence.
+**Paused December 18 at the owner's request.** Stage 2 awaits a dedicated iCloud test account. When the owner resumes the experiment, refresh the validation build as above and continue at [step 3](#stage-2--verify-real-sync-in-simulator) on the two prepared installations. The owner signs in directly on both Simulators and enables iCloud Drive. Verify first recorder enrollment before opening a viewer, then confirm synthetic data in both directions before interpreting any other live result. A second dedicated account is needed only for switch tests. Keep 03 and 04 on hold and review the gaps before arranging hardware. [PR #738](https://github.com/kyleve/Stuff/pull/738) carries the implementation and evidence.
