@@ -95,6 +95,11 @@ one it belongs to rather than to a god-object:
   still commit **after** that check and lose a newer edit. See the
   [release blocker](../../Plans/2026-12-18-where-offline-compatibility/02-protocol-evidence.md#progress-and-resume-point).
   The launch and account checks remain in force.
+
+  `SwiftDataStore.inspectCompatibility()` checks the whole active generation and
+  global records in one serialized inspection. It discards even an update verdict
+  if another commit crossed the scan. The returned opening, generation and history
+  head describe that observation only. They grant no access to an account.
 - **`CloudKitImportReadiness`** starts before a mirrored store opens and
   matches imports and exports to SwiftData’s store identifier. Setup and
   recording discovery share the first successful import. A timeout or a

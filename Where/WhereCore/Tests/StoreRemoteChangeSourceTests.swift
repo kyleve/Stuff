@@ -10,6 +10,60 @@ import Testing
 /// drivable off-device: the scripted double on demand, and a production history
 /// observer watching a temporary on-disk store.
 struct StoreRemoteChangeSourceTests {
+    enum InspectedRows: CaseIterable {
+        case compatible
+        case newerDay
+        case newerGeneration
+    }
+
+    /// A sibling can invalidate a success or a rejection, even during generation resolution.
+    @Test(arguments: InspectedRows.allCases)
+    func inspectionRejectsCrossingCommit(_ rows: InspectedRows) async throws {
+        let fixture = try TemporaryHistoryStore()
+        defer { fixture.remove() }
+        let container = try fixture.makeContainer()
+        let store = SwiftDataStore(modelContainer: container)
+        let sibling = try fixture.makeContainer()
+        let writer = ModelContext(sibling)
+        let day = SDManualDay()
+        if rows == .newerDay {
+            day.minimumDataVersion = 7
+        }
+        writer.insert(day)
+        if rows == .newerGeneration {
+            let generation = SDWhereDataGeneration()
+            generation.minimumDataVersion = 7
+            writer.insert(generation)
+        }
+        try writer.save()
+        await #expect(throws: RecordingPersistenceError.dataGenerationChanged) {
+            try await store.inspectCompatibility {
+                let crossing = ModelContext(sibling)
+                // Reverse the verdict. The original finding cannot describe the new history.
+                let imported = try #require(crossing.fetch(FetchDescriptor<SDManualDay>()).first)
+                imported.minimumDataVersion = rows == .compatible ? 7 : 6
+                for row in try crossing.fetch(FetchDescriptor<SDWhereDataGeneration>()) {
+                    crossing.delete(row)
+                }
+                try crossing.save()
+            }
+        }
+        let history = HistoryDescriptor<DefaultHistoryTransaction>()
+        let before = try ModelContext(container).fetchHistory(history).map(\.transactionIdentifier)
+        if rows == .compatible {
+            await #expect(throws: StoreRecordCompatibilityError
+                .requiresUpdate(.init(rawValue: 7)))
+            {
+                try await store.inspectCompatibility()
+            }
+        } else {
+            let snapshot = try await store.inspectCompatibility()
+            #expect(snapshot.historyHead == before.max())
+        }
+        let after = try ModelContext(container).fetchHistory(history).map(\.transactionIdentifier)
+        #expect(after == before)
+    }
+
     /// Compare two bookmarks on a real store. Saving the latest ID at completion acknowledges
     /// changes the scan has never seen. Advancing through only the inspected prefix catches up.
     @Test func historyPrefixCannotSkipLaterSibling() async throws {

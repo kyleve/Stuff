@@ -5,8 +5,8 @@ import Testing
 @_spi(Testing) @testable import WhereCore
 
 extension SwiftDataStoreTests {
-    @Test func everyRegisteredRecordChecksItsMinimum() throws {
-        let records: [any StoreRecord] = [
+    private var compatibilityRecords: [any StoreRecord] {
+        [
             SDBackupImportReceipt(),
             SDWhereDataGeneration(),
             SDLocationSample(),
@@ -21,6 +21,10 @@ extension SwiftDataStoreTests {
             SDRecordingDeviceCheckIn(),
             SDRecordingDeviceRemoval(),
         ]
+    }
+
+    @Test func everyRegisteredRecordChecksItsMinimum() throws {
+        let records = compatibilityRecords
         let registered = SwiftDataStore.inspectorModelTypes.map(ObjectIdentifier.init)
         #expect(Set(registered) == Set(records.map { ObjectIdentifier(type(of: $0)) }))
 
@@ -58,6 +62,98 @@ extension SwiftDataStoreTests {
         }
     }
 
+    @Test func inspectionChecksEveryRegisteredFamilyBeforeDecoding() async throws {
+        // Give each family its own store so no earlier rejection can hide a skipped family.
+        // These rows lack their ordinary payload, including the date key of a manual day.
+        for row in compatibilityRecords {
+            let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+            let store = SwiftDataStore(modelContainer: container)
+            let writer = ModelContext(container)
+            writer.insert(row)
+            row.minimumDataVersion = 7
+            try writer.save()
+            await #expect(throws: futureRecord, "\(type(of: row))") {
+                try await store.inspectCompatibility()
+            }
+            row.minimumDataVersion = 0
+            try writer.save()
+            await #expect(
+                throws: StoreRecordCompatibilityError.invalidMinimum,
+                "\(type(of: row))",
+            ) {
+                try await store.inspectCompatibility()
+            }
+        }
+    }
+
+    @Test func inspectionNeedsAnIndependentSnapshot() async throws {
+        let store = try SwiftDataStore.inMemory()
+        await #expect(throws: StoreRecordCompatibilityError.uncheckedRecord) {
+            try await store.readSnapshot { try await store.inspectCompatibility() }
+        }
+        await #expect(throws: StoreRecordCompatibilityError.uncheckedRecord) {
+            try await store.perform {
+                try await store.addBackupImportReceipt(
+                    id: UUID(),
+                    installationID: WhereCoreTestSupport.authorID,
+                )
+                return try await store.inspectCompatibility()
+            }
+        }
+        let snapshot = try await store.inspectCompatibility()
+        #expect(snapshot.openingID == store.openingID)
+        #expect(snapshot.generationID == .initial)
+    }
+
+    @Test func inspectionResolvesGenerationBeforeClassifyingScopedRows() async throws {
+        let container = try SwiftDataStore.makeContainer(storage: .inMemory)
+        let store = SwiftDataStore(modelContainer: container)
+        let writer = ModelContext(container)
+        let legacy = SDManualDay()
+        legacy.minimumDataVersion = 7
+        writer.insert(legacy)
+        let incomplete = SDWhereDataGeneration()
+        writer.insert(incomplete)
+        try writer.save()
+        await #expect(throws: RecordingPersistenceError.incompleteDataGenerationHistory) {
+            try await store.inspectCompatibility()
+        }
+        writer.delete(incomplete)
+        let resets = [100, 200].map { time in
+            WhereDataGeneration(
+                id: .init(rawValue: UUID()),
+                parentIDs: [.initial],
+                revision: 1,
+                changedAt: Date(timeIntervalSinceReferenceDate: TimeInterval(time)),
+                changedByDeviceID: WhereCoreTestSupport.authorID,
+                reason: .accountReset,
+            )
+        }
+        for reset in resets {
+            writer.insert(SDWhereDataGeneration(value: reset))
+            let retired = SDManualDay()
+            retired.generationID = reset.id.rawValue
+            retired.minimumDataVersion = 7
+            writer.insert(retired)
+        }
+        try writer.save()
+        let current = try WhereDataGeneration.resolve(in: resets).current.id
+        #expect(try await store.inspectCompatibility().generationID == current)
+
+        // Only the synthetic generation is active. A compatible duplicate cannot mask its peer.
+        let day = DayPresence(
+            day: CalendarDay(year: 2025, month: 1, day: 1),
+            regions: [.newYork],
+            changedByDeviceID: WhereCoreTestSupport.authorID,
+        )
+        writer.insert(SDManualDay(value: day, generationID: current))
+        let newer = SDManualDay(value: day, generationID: current)
+        newer.minimumDataVersion = 7
+        writer.insert(newer)
+        try writer.save()
+        await #expect(throws: futureRecord) { try await store.inspectCompatibility() }
+    }
+
     @Test func opensPreVersionedStoreWithoutBackfill() async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -77,6 +173,7 @@ extension SwiftDataStoreTests {
         let configuration = ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
         let container = try ModelContainer(for: schema, configurations: [configuration])
         let store = SwiftDataStore(modelContainer: container)
+        #expect(try await store.inspectCompatibility().generationID == .initial)
         #expect(try await store.trackedRegions() == [.newYork])
         let rows = FetchDescriptor<SDTrackedRegion>()
         let original = try #require(ModelContext(container).fetch(rows).first)
@@ -187,6 +284,7 @@ extension SwiftDataStoreTests {
         try other.save()
         #expect(try await store.allManualDays().isEmpty)
         await #expect(throws: futureRecord) { try await store.recordingDeviceRemovals() }
+        await #expect(throws: futureRecord) { try await store.inspectCompatibility() }
     }
 
     @Test func incompatibleEvidenceCannotBeReadOverwrittenOrDeleted() async throws {

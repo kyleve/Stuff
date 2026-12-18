@@ -8,6 +8,14 @@ public enum StoreRecordCompatibilityError: Error, Equatable, Sendable {
     case uncheckedRecord
 }
 
+/// Evidence for this opening only. A transaction number is neither a durable
+/// store identifier nor an account grant.
+struct StoreCompatibilitySnapshot: Equatable, Sendable {
+    let openingID: WhereStoreOpeningID
+    let generationID: WhereDataGenerationID
+    let historyHead: Int64
+}
+
 protocol StoreRecord: PersistentModel {
     static var unsupportedRows: Predicate<Self> { get }
     var minimumDataVersion: Int? { get set }

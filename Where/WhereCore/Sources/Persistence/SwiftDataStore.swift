@@ -783,6 +783,72 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
         )
     }
 
+    /// Inspect a complete committed generation. A nested readSnapshot would reuse the
+    /// caller's staged view and could bless work that never reaches disk.
+    func inspectCompatibility() async throws -> StoreCompatibilitySnapshot {
+        try await scanCompatibility(afterInspection: {})
+    }
+
+    #if DEBUG
+        func inspectCompatibility(
+            afterInspection: @escaping @Sendable () async throws -> Void,
+        ) async throws -> StoreCompatibilitySnapshot {
+            try await scanCompatibility(afterInspection: afterInspection)
+        }
+    #endif
+
+    private func scanCompatibility(
+        afterInspection: @Sendable () async throws -> Void,
+    ) async throws -> StoreCompatibilitySnapshot {
+        let storeID = ObjectIdentifier(self)
+        guard !Self.activeTransactionStores.contains(storeID),
+              !Self.activeSnapshotStores.contains(storeID)
+        else { throw StoreRecordCompatibilityError.uncheckedRecord }
+
+        return try await withExclusiveStoreOperation {
+            try Task.checkCancellation()
+            let peer = try CheckedRecordContext(modelContainer, purpose: .snapshot)
+            let result = Result {
+                // Resolving first validates the entire immutable graph and selects
+                // the active generation before any scoped predicate is evaluated.
+                let generation = try Self.resolvedDataGeneration(in: peer)
+                for model in Self.inspectorModelTypes where model != SDWhereDataGeneration.self {
+                    try Task.checkCancellation()
+                    guard let type = model as? any StoreRecord.Type else {
+                        throw StoreRecordCompatibilityError.uncheckedRecord
+                    }
+                    try peer.checkFamily(type)
+                }
+                return generation.id
+            }
+            try await afterInspection()
+            try Task.checkCancellation()
+            guard try !peer.historyAdvanced() else {
+                throw RecordingPersistenceError.dataGenerationChanged
+            }
+            let generationID = try result.get()
+            try validateSnapshot(peer, generationID: generationID)
+            return StoreCompatibilitySnapshot(
+                openingID: openingID,
+                generationID: generationID,
+                historyHead: peer.startingHistory,
+            )
+        }
+    }
+
+    private func validateSnapshot(
+        _ peer: CheckedRecordContext,
+        generationID: WhereDataGenerationID,
+    ) throws {
+        let current = try Self.resolvedDataGeneration(in: CheckedRecordContext(
+            modelContainer,
+            purpose: .read,
+        ))
+        guard current.id == generationID, try !peer.historyChanged() else {
+            throw RecordingPersistenceError.dataGenerationChanged
+        }
+    }
+
     public func readSnapshot<T: Sendable>(
         _ block: @Sendable () async throws -> T,
     ) async throws -> T {
@@ -812,13 +878,7 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
             ) {
                 try await block()
             }
-            let current = try Self.resolvedDataGeneration(in: CheckedRecordContext(
-                modelContainer,
-                purpose: .read,
-            ))
-            guard current.id == generation.id, try !peer.historyChanged() else {
-                throw RecordingPersistenceError.dataGenerationChanged
-            }
+            try validateSnapshot(peer, generationID: generation.id)
             return result
         }
     }

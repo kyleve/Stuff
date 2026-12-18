@@ -12,7 +12,7 @@ final class CheckedRecordContext {
 
     private let context: ModelContext
     private let purpose: Purpose
-    private let startingHistory: Int64
+    let startingHistory: Int64
     private var generation: WhereDataGenerationID?
     private var checkedFamilies: Set<ObjectIdentifier> = []
     private var originals: [PersistentIdentifier: DataModelVersion] = [:]
@@ -42,13 +42,34 @@ final class CheckedRecordContext {
         if let rejection {
             throw rejection
         }
-        return try Self.historyHead(in: context) != startingHistory
+        return try historyAdvanced()
+    }
+
+    /// A scan can fail on a newer row while another writer retires that generation.
+    /// Its history must still be checked even when the context has rejected a fetch.
+    func historyAdvanced() throws -> Bool {
+        try Self.historyHead(in: context) != startingHistory
     }
 
     func selectGeneration(_ id: WhereDataGenerationID) {
         guard id != generation else { return }
         generation = id
         checkedFamilies.removeAll()
+    }
+
+    func checkFamily<Record: StoreRecord>(_ type: Record.Type) throws {
+        let family = ObjectIdentifier(type)
+        guard !checkedFamilies.contains(family) else { return }
+        let unsupported = FetchDescriptor<Record>(predicate: Record.unsupportedRows)
+        for row in try context.fetch(unsupported) {
+            if let scoped = row as? any GenerationScopedRecord {
+                guard let generation else { throw StoreRecordCompatibilityError.uncheckedRecord }
+                let id = scoped.generationID ?? WhereDataGenerationID.initial.rawValue
+                guard id == generation.rawValue else { continue }
+            }
+            _ = try row.checkedMinimum()
+        }
+        checkedFamilies.insert(family)
     }
 
     func fetch<Record: StoreRecord>(_ descriptor: FetchDescriptor<Record>) throws -> [Record] {
@@ -59,21 +80,10 @@ final class CheckedRecordContext {
             // A future shape can put the date, id or other filter key somewhere this build
             // cannot see. Check the family before applying those predicates. Only reuse that
             // check within a single operation bracketed by the same durable history head.
-            let family = ObjectIdentifier(Record.self)
-            let partial = descriptor.predicate != nil || descriptor.fetchLimit != nil
+            if descriptor.predicate != nil || descriptor.fetchLimit != nil
                 || descriptor.fetchOffset != nil
-            if partial, !checkedFamilies.contains(family) {
-                let unsupported = FetchDescriptor<Record>(predicate: Record.unsupportedRows)
-                for row in try context.fetch(unsupported) {
-                    if let scoped = row as? any GenerationScopedRecord {
-                        guard let generation
-                        else { throw StoreRecordCompatibilityError.uncheckedRecord }
-                        let id = scoped.generationID ?? WhereDataGenerationID.initial.rawValue
-                        guard id == generation.rawValue else { continue }
-                    }
-                    _ = try row.checkedMinimum()
-                }
-                checkedFamilies.insert(family)
+            {
+                try checkFamily(Record.self)
             }
             let rows = try context.fetch(descriptor)
             for row in rows {
