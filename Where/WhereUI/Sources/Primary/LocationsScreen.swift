@@ -67,9 +67,11 @@ struct LocationsStateView: View {
             }
             .padding()
             .whereContentRoot()
+            .modifier(LocationsFlightNoticeAnimation(report: report))
         }
         .scrollBounceBehavior(.basedOnSize)
         .defaultScrollAnchor(report.liveFlightReview == nil ? .center : .top, for: .alignment)
+        .modifier(LocationsFlightNoticeAnimation(report: report))
     }
 }
 

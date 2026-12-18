@@ -333,11 +333,23 @@ confirmation, and the process reporting model applies and discloses the resultin
 Locations shows a quiet notice for this installation's recent flight evidence.
 Settings → Data Resolution → Flight banner duration controls how long the notice
 stays visible after the flight's last observation. The device-local default is 24 hours.
+The flight banner places the plane between two region pills. They show postal
+abbreviations or country codes, with full names for VoiceOver. A question mark
+holds the place of a missing endpoint. If neither endpoint is known, only the
+plane and its dashed path appear. The repeating Locations pattern uses the same
+known regions. Standard uses Liquid Glass and Flat uses matte paper.
+Reduce Transparency hides the print.
+The plane flies in on first appearance and flies out as the notice leaves.
+An updated reading for the same flight keeps the plane in place. Reduce Motion
+removes the plane travel and the card's lift and scale.
 Resolve groups flight reviews by month, with the newest month and review days first.
+Pending and completed rows show the route beside the date when it fits, with
+the status below. Opening the row shows the full explanation on Flight Day.
 Pending and completed reviews do not count as actionable issues. Historical device
 labels use the latest saved name, including after device removal.
-A shared review shows recording devices, the last
-observation, flight evidence, and the exact sample edits. Apply includes only flights with positive ground confirmation.
+Reviews show flight evidence and the exact sample edits. Device labels appear
+above the banners only when the review includes another device or legacy data.
+Apply includes only flights with positive ground confirmation.
 Uncertain arrival timing permits exclusions only for independently supported airborne points.
 Completed flights remain correctable when another flight on the same day is pending.
 Each banner shows its flight's progress. Applying or dismissing the proposal retains pending flight information.
@@ -376,10 +388,14 @@ journal intent.
   model, and keep edits that span screens in their owning flow.
   See the [usage example](Sources/Shared/ObservableHostingView.swift).
 
-- **`RegionWelcomeCard`** — an app-wide overlay over the selected tab that combines a region's emoji,
-  icon, outline, Liquid Glass card treatment, and passport ink. The card stamps into place
-  with a quick tilted approach and spring settle, then lifts away on dismissal.
-  The scrim fades independently. Reduce Motion uses a short fade for both layers.
+- **`RegionWelcomeCard`** — an app-wide overlay over the selected tab. The page tips into view
+  as the border prints clockwise and the region watermark springs into place. The greeting
+  flips into view letter by letter using the localized title's native text layout.
+  The arrival stamp carries the region's emoji and symbol. On impact, tiny silhouettes
+  of the region scatter in its ink color, with a brief foil glint on Standard.
+  Tapping the round stamp replays just the burst. Reduce Motion leaves the stamp static.
+  The page tilts away on dismissal. The scrim fades independently.
+  Reduce Motion shows the finished page and uses a short fade for both layers.
   In **Settings → Regions**, **Region welcome cards** offers **All regions**, **My regions** and **None**.
   Done applies the scope with any tracked-region edits. Debug builds include **Reset Welcome Card** beside the picker.
   A confirmed stop in a named untracked region advances the trip history under My regions, so a return to a tracked region can show a card.

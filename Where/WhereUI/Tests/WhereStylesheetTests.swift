@@ -214,6 +214,33 @@ struct WhereStylesheetTests {
     }
 
     @MainActor
+    @Test(arguments: [WhereTheme.standard, .alternate])
+    func flightBannerRespectsAccessibilityAcrossThemes(theme: WhereTheme) throws {
+        var themes = BThemes()
+        themes[WhereTheme.self] = theme
+        var context = BContext(traits: .system, themes: themes)
+        context.traitOverrides.accessibility = BAccessibility()
+        let regular = try context.stylesheets.get(WhereStylesheet.self).flightStatus
+        #expect(regular.surface.usesReflection == (theme == .standard))
+        #expect(regular.motion.planeTravel > 0)
+
+        context.traitOverrides.accessibility = BAccessibility(isReduceMotionEnabled: true)
+        let still = try context.stylesheets.get(WhereStylesheet.self).flightStatus
+        #expect(still.motion.planeTravel == 0)
+        #expect(still.motion.planePitch == 0)
+        #expect(still.motion.lift == 0)
+        #expect(still.motion.hiddenScale == 1)
+        #expect(still.motion.layoutAnimation(showing: false) == nil)
+        #expect(still.surface == regular.surface)
+
+        context.traitOverrides.accessibility = BAccessibility(isReduceTransparencyEnabled: true)
+        let opaque = try context.stylesheets.get(WhereStylesheet.self)
+        #expect(opaque.flightStatus.usesOpaquePaper)
+        #expect(!opaque.locationsBackground.showsInk)
+        #expect(opaque.flightStatus.motion == regular.motion)
+    }
+
+    @MainActor
     @Test func reduceMotionRemovesSpatialTransitions() throws {
         var context = BContext(traits: .system)
         context.traitOverrides.accessibility = BAccessibility()
@@ -246,6 +273,36 @@ struct WhereStylesheetTests {
         #expect(!reduced.showsArtwork)
         #expect(reduced.usesOpaqueSurfaces)
         #expect(reduced.footer.backgroundOpacity == 1)
+    }
+
+    @Test(arguments: [1, 19, 52, 144])
+    func welcomeSweepStaggersMarksWithinOneDuration(count: Int) {
+        let motion = style.locationWelcome.motion
+        for sweep in [motion.flipboard, motion.border] {
+            let time = sweep.delay + sweep.step / 2
+            let progress = (0 ..< count).map { sweep.progress(at: $0, count: count, elapsed: time) }
+            #expect(progress[0] > 0 && progress[0] < 1)
+            if count > 1 {
+                #expect(progress[0] > progress[1])
+                #expect(progress[count - 1] == 0)
+            }
+            #expect(sweep.progress(at: count - 1, count: count, elapsed: sweep.duration) == 1)
+        }
+    }
+
+    @Test func welcomePrintBouncesAndSettlesAtItsOriginalSize() {
+        let motion = style.locationWelcome.motion
+        let samples = (0 ... 100).map { motion.printDuration * Double($0) / 100 }
+        let border = samples.map { motion.borderScale(at: 0, count: 100, elapsed: $0) }
+        let watermark = samples.map { motion.watermark.scale(at: $0) }
+        #expect(border.first == 0)
+        #expect(watermark.first == motion.watermark.initialScale)
+        #expect(motion.watermark.opacity(at: 0) == 0)
+        #expect(motion.watermark.opacity(at: motion.printDuration) == 1)
+        for scales in [border, watermark] {
+            #expect(scales.contains { $0 > 1 })
+            #expect(scales.last == 1)
+        }
     }
 
     @Test func staggeredRevealRespectsMotionAndOrder() {

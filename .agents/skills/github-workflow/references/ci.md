@@ -13,5 +13,6 @@
   `snapshots/diagnostics/test-output/failures.json` and `diffs.jsonl`; inspect
   the corresponding actual/reference images under
   `snapshots/diagnostics/snapshot-images` before recording any reference.
+- Before writing a fix, run `git fetch origin main` and check whether `origin/main` already addresses the same failure.
 - **Don't block the conversation polling CI.** Report what's running and hand
   the turn back. Delegate a genuine watch to a background subagent.

@@ -61,12 +61,6 @@ final class RegionPickerModel {
         }
     }
 
-    /// Both North American countries use a two-letter postal code in their subdivision IDs.
-    struct SubdivisionCode {
-        let country: String
-        let subdivision: String
-    }
-
     var searchText = ""
 
     private var searchQuery: String {
@@ -104,10 +98,7 @@ final class RegionPickerModel {
         return remaining.isEmpty ? .allSelected : .available(remaining)
     }
 
-    func code(for region: Region) -> SubdivisionCode? {
-        let parts = region.rawValue.split(separator: "-", maxSplits: 1)
-        guard parts.count == 2, parts[0] == "us" || parts[0] == "ca", parts[1].count == 2
-        else { return nil }
-        return SubdivisionCode(country: parts[0].uppercased(), subdivision: String(parts[1]))
+    func code(for region: Region) -> WhereFormat.SubdivisionCode? {
+        WhereFormat.SubdivisionCode(region)
     }
 }

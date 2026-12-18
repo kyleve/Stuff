@@ -28,20 +28,16 @@ struct RegionWelcomeCard: View {
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: welcome.cornerRadius)
-        VStack(alignment: .leading, spacing: welcome.contentSpacing) {
-            HStack {
-                Text(regionStyle.emoji)
-                    .font(.largeTitle)
-                    .accessibilityHidden(true)
-                Spacer()
-                PassportSeal(systemSymbol: regionStyle.symbol, tint: regionStyle.tint)
-            }
+        VStack(spacing: welcome.contentSpacing) {
+            RegionWelcomeStamp(regionStyle: regionStyle, outline: regionPaths?.microprint)
 
             RegionWelcomeHeading(regionName: presentation.region.localizedName)
 
             if planStayAction != nil {
-                RegionWelcomePlanButton(tint: regionStyle.tint, planStay: planStay)
+                RegionWelcomePlanButton(
+                    tint: welcome.ink.apply(to: regionStyle.tint),
+                    planStay: planStay,
+                )
             }
         }
         .padding(welcome.padding)
@@ -54,7 +50,7 @@ struct RegionWelcomeCard: View {
                 watermark: regionPaths?.watermark,
             )
         }
-        .matteSurface(welcome.surface, tint: regionStyle.tint, in: shape)
+        .id(presentation.region)
         .overlay(alignment: .topTrailing) {
             RegionWelcomeDismissButton(
                 welcome: welcome,
@@ -105,19 +101,35 @@ private struct RegionWelcomeHeading: View {
     @Environment(\.stylesheet) private var stylesheet
 
     var body: some View {
-        VStack(alignment: .leading, spacing: stylesheet.spacing.medium) {
-            Text(.locationWelcomeTitle(regionName))
-                .font(.title2.bold())
-                .fontDesign(.serif)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
+        let welcome = stylesheet.locationWelcome
+        VStack(spacing: stylesheet.spacing.small) {
+            RegionWelcomeTitle(regionName: regionName, motion: welcome.motion)
+                .font(welcome.titleFont)
             Text(.locationWelcomeMessage)
-                .font(.body)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
+                .font(welcome.messageFont)
+                .foregroundStyle(.primary.opacity(welcome.messageOpacity))
         }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
+    }
+}
+
+private struct RegionWelcomeTitle: View {
+    let regionName: String
+    let motion: WhereStylesheet.LocationWelcomeStyle.Motion
+
+    var body: some View {
+        let title = Text(.locationWelcomeTitle(regionName))
+        let sweep = motion.flipboard
+        RegionWelcomeReveal(motion: motion, duration: sweep.duration) { elapsed in
+            if elapsed < sweep.duration {
+                title.textRenderer(RegionWelcomeFlipboard(sweep: sweep, elapsed: elapsed))
+            } else {
+                // Drawing individual lines can round their positions differently at large sizes.
+                title
+            }
+        }
     }
 }
 
