@@ -41,7 +41,7 @@ These six proposals extend the care already given to the flight banner, arrivals
 ## Planning checkpoint
 
 - December 18, 2026 · the owner requested all six ready app phases, one PR per step. [Phase 00](00-motion-principles.md#execution-record) is complete. This delivery order replaces the original single-PR plan.
-- Published through [03](03-day-inspection.md#execution-record). Next, integrate phase 04 on top of [PR #749](https://github.com/kyleve/Stuff/pull/749).
+- Published through [04](04-all-clear.md#execution-record). Next, integrate phase 05 on top of [PR #750](https://github.com/kyleve/Stuff/pull/750).
 - Codex owns integration, checks and publication in the original checkout. Parallel helpers prepare isolated changes for linked stays, inspection, Resolve and Timeline. Their work enters its own phase after review and local checks. See the [delivery record](#review-and-delivery).
 
 ## Planning horizon
@@ -135,6 +135,7 @@ An independent reader prompted a direct comparison of recorded and planned visit
 - [01 · Region ink and seal](01-region-ink.md#execution-record) · [PR #746](https://github.com/kyleve/Stuff/pull/746) · [`7afcb3766`](https://github.com/kyleve/Stuff/commit/7afcb376616dfc9fb7cde13b7e7aca673d0eed5f) from [the revised plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63).
 - [02 · Linked stays](02-linked-stays.md#execution-record) · [PR #748](https://github.com/kyleve/Stuff/pull/748) · [`221b48039`](https://github.com/kyleve/Stuff/commit/221b48039e0fb5240975151b58b54f55df3d2e92) from [the revised plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63).
 - [03 · Day inspection](03-day-inspection.md#execution-record) · [PR #749](https://github.com/kyleve/Stuff/pull/749) · [`7e5f24a9f`](https://github.com/kyleve/Stuff/commit/7e5f24a9f8507e4c74479b8d6174451f1b3a4e21) from [the revised plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63).
+- [04 · All clear](04-all-clear.md#execution-record) · [PR #750](https://github.com/kyleve/Stuff/pull/750) · [`702257f3e`](https://github.com/kyleve/Stuff/commit/702257f3e493d9ba54a364c0349b171bb4347d23) from [the revised plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63).
 
 ## Outcome
 

@@ -254,6 +254,8 @@ struct WhereStylesheetTests {
         #expect(regular.calendar.inspection.lift != nil)
         #expect(reduced.calendar.inspection.lift == nil)
         #expect(reduced.locationsDetail.calendarScale == nil)
+        #expect(regular.resolutionSeal.usesSpatialMotion)
+        #expect(!reduced.resolutionSeal.usesSpatialMotion)
         #expect(regular.plannedStayMotion.usesSpatialMotion)
         #expect(!reduced.plannedStayMotion.usesSpatialMotion)
         #expect(regular.regionPicker.preview.usesSpatialMotion)

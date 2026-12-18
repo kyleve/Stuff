@@ -108,8 +108,28 @@ public final class ResolveModel {
         reviews.first { $0.id == issue.id }
     }
 
+    private(set) var stamp: ResolutionStamp?
+
+    func setActiveSheet(_ report: YearReportModel?) {
+        if let report {
+            if stamp == nil {
+                stamp = ResolutionStamp(report: report)
+            }
+        } else {
+            stamp?.close()
+            stamp = nil
+        }
+    }
+
     public func dismiss(_ issue: any DataIssue) async {
-        guard issue.isDismissible else { return }
+        await dismiss(issue, submission: nil)
+    }
+
+    func dismiss(_ issue: any DataIssue, submission: ResolutionStamp.Submission?) async {
+        guard issue.isDismissible else {
+            submission?.finish(success: false)
+            return
+        }
         do {
             try await services.journal.dismissIssue(id: issue.id)
             // Optimistically drop the row for instant feedback; the committed
@@ -119,7 +139,9 @@ public final class ResolveModel {
             reviews = reviews.compactMap {
                 $0.id == issue.id ? $0.dismissingProposal() : $0
             }
+            submission?.finish(success: true)
         } catch {
+            submission?.finish(success: false)
             Self.logger.dismissFailed(
                 issueID: .restricted(.identifier, issue.id.storeURL.absoluteString),
                 error: .restricted(.errorDetails, error),

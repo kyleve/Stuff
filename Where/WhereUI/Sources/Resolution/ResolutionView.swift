@@ -10,6 +10,7 @@ struct ResolutionView: View {
     let report: YearReportModel
     @State private var resolve: ResolveModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
 
     init(report: YearReportModel) {
         self.report = report
@@ -31,7 +32,10 @@ struct ResolutionView: View {
                 .navigationTitle(String(localized: .resolutionTitle))
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(String(localized: .commonDone)) { dismiss() }
+                        Button(String(localized: .commonDone)) {
+                            resolve.setActiveSheet(nil)
+                            dismiss()
+                        }
                     }
                 }
                 .task(id: report.dataIssueScanInputs) {
@@ -41,6 +45,16 @@ struct ResolutionView: View {
                     )
                 }
         }
+        // The opening survives pushes. Only a scene interruption or leaving
+        // the sheet ends it, including interactive dismissal.
+        .onAppear { resolve.setActiveSheet(scenePhase == .active ? report : nil) }
+        .onChange(of: scenePhase) { _, phase in
+            resolve.setActiveSheet(phase == .active ? report : nil)
+        }
+        .onChange(of: report.resolutionValidity) {
+            resolve.stamp?.discardInvalidSubmission()
+        }
+        .onDisappear { resolve.setActiveSheet(nil) }
         // Log View Mode: reveal an inspect badge for data-issue resolution
         // events. A no-op in release.
         .debugLogInspectable(WhereLog.session(ResolveModelLog.self))
@@ -68,7 +82,7 @@ private struct ResolutionContent: View {
                 {
                     IssueScanFailure(error: error, report: report)
                 } else if resolve.dataIssues.isEmpty, resolve.reviews.isEmpty {
-                    NoResolutionIssues()
+                    NoResolutionIssues(stamp: resolve.stamp)
                 } else {
                     ResolutionIssueList(report: report, resolve: resolve)
                 }
@@ -112,12 +126,20 @@ private struct IssueScanFailure: View {
 }
 
 private struct NoResolutionIssues: View {
+    let stamp: ResolutionStamp?
+
     var body: some View {
         ContentUnavailableView {
-            Label(
-                String(localized: .resolutionEmptyTitle),
-                systemSymbol: .checkmarkSeal,
-            )
+            Label {
+                Text(String(localized: .resolutionEmptyTitle))
+            } icon: {
+                if let stamp {
+                    ResolutionSeal(stamp: stamp)
+                        .id(stamp.validity)
+                } else {
+                    Image(systemSymbol: .checkmarkSeal)
+                }
+            }
         } description: {
             Text(String(localized: .resolutionEmptyDescription))
         }

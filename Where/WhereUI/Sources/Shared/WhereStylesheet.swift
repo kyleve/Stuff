@@ -48,6 +48,7 @@ struct WhereStylesheet: BStylesheet {
     var settings = SettingsStyle.standard
     var featureDiscovery = FeatureDiscoveryStyle.standard
     var passportSeal = PassportSealStyle.standard
+    var resolutionSeal = ResolutionSealMotion.standard
     var privacyPassportCard = PrivacyPassportCardStyle.standard
     var openSourceStamp = StampBannerStyle.openSource
     var plannedStayWarningStamp = StampBannerStyle.plannedStayWarning
@@ -171,6 +172,7 @@ struct WhereStylesheet: BStylesheet {
         // Reduce Motion stops the cards' day count rolling its digits; it
         // crossfades to the new number instead.
         if traits.accessibility.isReduceMotionEnabled {
+            resolutionSeal.usesSpatialMotion = false
             plannedStayMotion.usesSpatialMotion = false
             flightStatus.motion = .reduced
             regionPicker.selectionAnimation = nil

@@ -368,6 +368,12 @@ the Locations banner at the selected duration. Historical reviews remain accessi
 Standalone consumers use `ScannerResolutionSource`; previews supply a synchronous fixture
 through the same protocol. Product models have no preview-mode refresh branches.
 
+The All clear seal presses once when an edit submitted from this Resolve sheet succeeds
+and the next distinct scan has no issues or reviews. A remaining review or a failure
+disqualifies the edit at publication, even if a later sync clears the list before the next
+redraw. The seal waits for the visible empty screen after a detail closes. Opening an
+empty list, reopening the sheet and passive updates stay quiet.
+
 `FlightReviewPresentation` prepares map geometry and edit lookups once per review.
 It also prepares unique point rows, individual point maps, inference explanations, and point correction actions.
 The map preserves corrected GPS observations and separates device tracks.

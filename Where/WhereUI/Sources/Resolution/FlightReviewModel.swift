@@ -96,8 +96,12 @@ final class FlightReviewModel {
         saveState = .refreshed
     }
 
-    func apply() async {
-        guard canApply, let proposal = review?.proposal else { return }
+    func apply(submission: ResolutionStamp.Submission? = nil) async {
+        guard canApply, let proposal = review?.proposal else {
+            submission?.finish(success: false)
+            return
+        }
+        defer { submission?.finish(success: saveState == .applied) }
         saveState = .applying
         do {
             switch try await report.services.corrections.apply(proposal) {
@@ -118,8 +122,15 @@ final class FlightReviewModel {
         }
     }
 
-    func applyPointCorrection(_ correction: FlightPointCorrection) async {
-        guard canEditPoints, correction.day == initialDay.day else { return }
+    func applyPointCorrection(
+        _ correction: FlightPointCorrection,
+        submission: ResolutionStamp.Submission? = nil,
+    ) async {
+        guard canEditPoints, correction.day == initialDay.day else {
+            submission?.finish(success: false)
+            return
+        }
+        defer { submission?.finish(success: saveState == .pointApplied) }
         pointConfirmation = nil
         saveState = .applying
         do {
