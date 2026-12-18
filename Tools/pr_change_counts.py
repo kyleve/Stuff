@@ -12,6 +12,7 @@ from Tools.repository import repository_root
 CATEGORIES = (
     "App code",
     "Tests",
+    "TLA+",
     "Snapshots added",
     "Snapshots removed",
     "Snapshots changed",
@@ -111,6 +112,12 @@ def file_category(path, original, status):
         marker in path.name for marker in (".test.", ".spec.")
     ):
         return "Tests"
+    if path.suffix == ".tla" or (
+        len(directories) >= 2
+        and directories[-2] == "specifications"
+        and (path.suffix == ".cfg" or path.name == "manifest.json")
+    ):
+        return "TLA+"
     if (
         path.name in CONFIG_NAMES
         or path.suffix in CONFIG_SUFFIXES
