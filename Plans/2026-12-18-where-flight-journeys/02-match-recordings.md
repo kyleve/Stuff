@@ -1,6 +1,6 @@
 # 02 — Recognize recordings of the same journey
 
-- **Status** · ready
+- **Status** · complete
 - **Depends on** · [01 · Review dates](01-review-dates.md)
 - **Shared context** · [One flight across recording devices](README.md)
 
@@ -107,12 +107,17 @@ If a candidate is unsafe, leave it separate and add the counterexample alongside
 
 ## Progress and execution record
 
-- [ ] Verify positive and negative cases with synthetic tracks.
-- [ ] Publish journeys with the scan. Verify reuse, invalidation, reconstruction and unchanged source data and edits.
-- [ ] Review, document the limits and publish.
+- [x] Verify positive and negative cases with synthetic tracks.
+- [x] Publish journeys with the scan. Verify reuse, invalidation, reconstruction and unchanged source data and edits.
+- [x] Review, document the limits and publish.
 
-No implementation or acceptance checks yet.
+December 18, 2026 · Built on [phase 01](https://github.com/kyleve/Stuff/commit/0be705274bf282a40daaed3bcbb8826421aa8666) and integrated [the new banners](https://github.com/kyleve/Stuff/pull/735) at `58b3edafa`. [PR #739](https://github.com/kyleve/Stuff/pull/739) carries the implementation. The merge keeps the endpoint regions and the protected day calculation.
+
+- Verified the proposed limits on invented tracks. The shorter 3 h 50 min recording matched the six-hour recording at noon and overnight. Pairwise agreement, a 50% overlap on each track and GPS agreement at both ends within two minutes and 2 km are deliberately conservative. Sparse endpoints, weak accuracy and ambiguous chains can leave real flights separate.
+- `./test WhereCoreTests WhereUITests` passed 1,874 tests on iOS 27.2. Scanner and service tests cover reuse, a fresh scanner, forced reads, invalidation during a read, removal and simulated imports. The scanner keeps both assessments and all correction inputs. No saved match, migration or new sync operation.
+- Independent review identified ambiguous sample copies and the risk of assigning endpoint regions to the wrong departure. The scan now checks conflicting copies before discarding invalid fixes, orders tied observations consistently and keys route labels by recording and departure time. The reviewer rechecked the changes.
+- After tightening conflict handling, ran `./test --no-generate --only WhereCoreTests/FlightJourneyReconcilerTests --only WhereCoreTests/FlightTrajectoryAnalyzerTests --only WhereCoreTests/DataIssueScannerTests --only WhereCoreTests/WhereServicesTests --only WhereCoreTests/GPSCorrectionReviewTests --only WhereCoreTests/SampleCorrectionCoordinatorTests --only WhereCoreTests/FlightPointCorrectionAssessmentTests`. All 187 tests passed, including the location and speed conflicts in both orders. `./swiftformat --lint`, the host and architecture checks, plan links and `git diff --check` passed. The checks cover invented data and local imports. Live sync remains untested.
 
 ## Resume point
 
-After an execution request and verified phase 01, build the positive and conflicting examples first. Record the tested bounds, known misses, revision, counts and delivery link here.
+Continue with [phase 03](03-shared-journey.md#resume-point).

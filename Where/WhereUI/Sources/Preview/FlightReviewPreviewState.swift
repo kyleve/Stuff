@@ -86,6 +86,7 @@
                 issues: [],
                 reviews: [],
                 completedFlights: [flight],
+                journeys: [flight].map(FlightJourney.init),
                 nextReassessmentAt: nil,
             ))
             return model
@@ -131,6 +132,7 @@
                 issues: [],
                 reviews: [],
                 completedFlights: [earlier, original],
+                journeys: [earlier, original].map(FlightJourney.init),
                 nextReassessmentAt: nil,
             ))
             return report
@@ -147,6 +149,7 @@
                 issues: issues,
                 reviews: [review],
                 completedFlights: review.flights.filter { !$0.isPending },
+                journeys: review.flights.map(FlightJourney.init),
                 nextReassessmentAt: review.flight?.reassessment.scheduledDate,
             )
         }
@@ -184,6 +187,7 @@
                     issues: reviews.compactMap { $0.proposal.map(SampleCorrectionIssue.init) },
                     reviews: reviews,
                     completedFlights: reviews.flatMap(\.flights).filter { !$0.isPending },
+                    journeys: reviews.flatMap(\.flights).map(FlightJourney.init),
                     nextReassessmentAt: nil,
                 )),
             )

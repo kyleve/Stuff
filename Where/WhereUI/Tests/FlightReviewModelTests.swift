@@ -217,6 +217,7 @@ struct FlightReviewModelTests {
             issues: [],
             reviews: [informational],
             completedFlights: [],
+            journeys: informational.flights.map(FlightJourney.init),
             nextReassessmentAt: nil,
         ))
 
@@ -321,6 +322,7 @@ struct FlightReviewModelTests {
             issues: [],
             reviews: [ready],
             completedFlights: [],
+            journeys: ready.flights.map(FlightJourney.init),
             nextReassessmentAt: nil,
         ))
         #expect(model.canApply)
@@ -331,6 +333,7 @@ struct FlightReviewModelTests {
             issues: [],
             reviews: [],
             completedFlights: [],
+            journeys: [],
             nextReassessmentAt: nil,
         ))
         #expect(!model.canApply)

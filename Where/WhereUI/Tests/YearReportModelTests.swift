@@ -212,6 +212,7 @@ struct YearReportModelTests {
             issues: [],
             reviews: [],
             completedFlights: [flight],
+            journeys: [flight].map(FlightJourney.init),
             nextReassessmentAt: nil,
         ))
         #expect(report.completedFlights == [flight])
@@ -224,6 +225,7 @@ struct YearReportModelTests {
             issues: [],
             reviews: [],
             completedFlights: [],
+            journeys: [],
             nextReassessmentAt: nil,
         ))
         #expect(report.flightDayKeys.isEmpty)
@@ -778,6 +780,7 @@ struct YearReportModelTests {
             issues: [],
             reviews: [remote],
             completedFlights: [],
+            journeys: remote.flights.map(FlightJourney.init),
             nextReassessmentAt: nil,
         ))
         #expect(report.liveFlightReview == nil)
@@ -796,6 +799,7 @@ struct YearReportModelTests {
             issues: [],
             reviews: [shared],
             completedFlights: [],
+            journeys: shared.flights.map(FlightJourney.init),
             nextReassessmentAt: nil,
         ))
         #expect(report.liveFlightReview == shared)
@@ -809,6 +813,7 @@ struct YearReportModelTests {
             issues: [],
             reviews: [current],
             completedFlights: [],
+            journeys: current.flights.map(FlightJourney.init),
             nextReassessmentAt: nil,
         ))
         #expect(report.liveFlightReview == current)
@@ -840,6 +845,7 @@ struct YearReportModelTests {
             issues: [],
             reviews: [expired],
             completedFlights: [],
+            journeys: expired.flights.map(FlightJourney.init),
             nextReassessmentAt: nil,
         ))
         #expect(report.liveFlightReview == nil)

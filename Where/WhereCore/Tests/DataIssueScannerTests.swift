@@ -28,6 +28,7 @@ struct DataIssueScannerTests {
             force: false,
         )
         #expect(initial.reviews.isEmpty)
+        #expect(initial.journeys.isEmpty)
         #expect(initial.nextReassessmentAt == FlightTrajectoryFixtures.date(minutes: 30.25))
         clock.advance(by: 1800)
         let expired = try await scanner.scan(
@@ -184,6 +185,139 @@ struct DataIssueScannerTests {
             detectors: detectors,
             storeChanges: storeChanges,
         )
+    }
+
+    @Test func matchedArrivalPreservesIndependentReviewsEditsAndRemovalCutoffs() async throws {
+        let pair = FlightTrajectoryFixtures.PairedFlight()
+        let harness = try SampleCorrectionTestSupport.makeHarness(now: pair.now)
+        let store = harness.store
+        let samples = pair.pending + pair.confirmed
+        // An exclusion changes effective attribution. The raw departure fix
+        // still belongs to the pending recording and can support a match.
+        let exclusion = SampleAttributionRevision(
+            id: .init(rawValue: UUID()),
+            sampleID: FlightTrajectoryFixtures.sampleID(1),
+            updatedAt: pair.now,
+            changedByDeviceID: pair.secondDevice,
+            replacementRegions: [],
+        )
+        try await store.perform {
+            for sample in samples {
+                try await store.add(sample: sample)
+            }
+            try await store.addSampleAttributionRevision(exclusion)
+        }
+        let attribution = SampleCorrectionTestSupport.attribution
+        let baseline = try await SampleCorrectionAssessment(
+            attributor: attribution,
+            calendar: SampleCorrectionTestSupport.calendar,
+        ).assess(
+            reads: harness.reader.dataIssueReads(for: 2026),
+            primaryRegions: attribution.loadedRegions,
+            driftThresholdMeters: 1000,
+            now: pair.now,
+        )
+        let scanner = makeReviewScanner(store: store, now: { pair.now })
+        func scan() async throws -> DataIssueScanResult {
+            try await scanner.scan(
+                year: 2026,
+                primaryRegions: attribution.loadedRegions,
+                driftThresholdMeters: 1000,
+                force: true,
+            )
+        }
+        let matched = try await scan()
+        let review = try #require(matched.reviews.first)
+        #expect(matched.journeys.map(\.members.count) == [2])
+        #expect(matched.journeys(for: review) == matched.journeys)
+        #expect(matched.journeys.first?.members == baseline.flights)
+        #expect(matched.journeys.first?.progress.arrival?.confirmedAt == pair.now)
+        #expect(matched.reviews == baseline.reviews)
+        #expect(matched.nextReassessmentAt == baseline.nextReassessmentAt)
+        #expect(matched.nextReassessmentAt == FlightTrajectoryFixtures.date(minutes: 70))
+        #expect(matched.issues.map(\.id) == [review.id])
+        #expect(review.proposal?.edits.map(\.sampleID) == [FlightTrajectoryFixtures.sampleID(102)])
+        #expect(Set(review.pointCorrections.map(\.sampleID)) ==
+            Set(pair.confirmed.prefix(3).map(\.id)))
+
+        try await store.perform {
+            try await store.setIssueDismissed(true, id: review.id, by: pair.secondDevice)
+        }
+        let dismissed = try await scan()
+        #expect(dismissed.issues.isEmpty)
+        let informational = try #require(review.dismissingProposal())
+        #expect(dismissed.reviews == [informational])
+        #expect(dismissed.journeys == matched.journeys)
+        #expect(dismissed.completedFlights == matched.completedFlights)
+
+        try await store.perform {
+            try await store.addRecordingDeviceRemoval(.init(
+                id: .init(rawValue: UUID()),
+                deviceID: pair.secondDevice,
+                removedAt: FlightTrajectoryFixtures.date(minutes: 40),
+                removedByDeviceID: FlightTrajectoryFixtures.device,
+            ))
+        }
+        let removed = try await scan()
+        #expect(removed.journeys.map(\.progress) == [.flightLikely])
+        #expect(removed.completedFlights.isEmpty)
+        #expect(try await Set(store.allSamples()) == Set(samples))
+        #expect(try await store.allSampleAttributionRevisions() == [exclusion])
+    }
+
+    @Test func localFixesRebuildJourneysWithoutChangingReportTotals() async throws {
+        let pair = FlightTrajectoryFixtures.PairedFlight()
+        let harness = try SampleCorrectionTestSupport.makeHarness(now: pair.now)
+        let store = harness.store
+        func add(_ samples: [LocationSample]) async throws {
+            try await store.perform {
+                for sample in samples {
+                    try await store.add(sample: sample)
+                }
+            }
+        }
+        try await add(pair.pending)
+        let scanner = makeReviewScanner(
+            store: store,
+            now: { pair.now },
+            storeChanges: store.changes(),
+        )
+        @Sendable func scan(
+            _ scanner: DataIssueScanner,
+            force: Bool = false,
+        ) async throws -> DataIssueScanResult {
+            try await scanner.scan(
+                year: 2026,
+                primaryRegions: SampleCorrectionTestSupport.attribution.loadedRegions,
+                driftThresholdMeters: 1000,
+                force: force,
+            )
+        }
+        let before = try await harness.reader.yearReport(for: 2026)
+        let local = try await scan(scanner)
+        #expect(local.journeys.map(\.progress) == [.flightLikely])
+        try await add(pair.confirmed)
+        try await waitUntil { try await scan(scanner).journeys.first?.members.count == 2 }
+        let joined = try await scan(scanner)
+        #expect(joined.revision != local.revision)
+        #expect(joined.journeys.first?.progress.arrival?.confirmedAt == pair.now)
+        let cached = try await scan(scanner)
+        #expect(cached.revision == joined.revision)
+        let forced = try await scan(scanner, force: true)
+        #expect(forced.revision != joined.revision)
+        #expect(forced.journeys == joined.journeys)
+
+        try await add(pair.conflictingFixes)
+        try await waitUntil { try await scan(scanner).journeys.count == 2 }
+        let split = try await scan(scanner)
+        #expect(split.revision != forced.revision)
+        #expect(split.journeys.map(\.isPending) == [true, false])
+        let rebuilt = try await scan(makeReviewScanner(store: store, now: { pair.now }))
+        #expect(rebuilt.revision != split.revision)
+        #expect(rebuilt.journeys == split.journeys)
+        let after = try await harness.reader.yearReport(for: 2026)
+        #expect(after.days == before.days)
+        #expect(after.totals == before.totals)
     }
 
     @Test(arguments: [false, true])
@@ -755,18 +889,32 @@ struct DataIssueScannerTests {
             != first.reviews.first?.flight?.lastObservationAt)
     }
 
-    @Test func invalidationDuringASuspendedReadCannotRepublishTheOldScan() async throws {
+    @Test(.timeLimit(.minutes(1)))
+    func invalidationDuringASuspendedReadCannotRepublishTheOldScan() async throws {
         let store = try SwiftDataStore.inMemory()
-        let clock = MutableClock(FlightTrajectoryFixtures.date(minutes: 20))
-        let trace = FlightTrajectoryFixtures.turningFlight()
-        let initial = trace.samples.filter { $0.timestamp <= clock.now }
+        let clock = MutableClock(FlightTrajectoryFixtures.date(minutes: 40))
+        let pair = FlightTrajectoryFixtures.PairedFlight()
+        let initial = pair.pending + pair.confirmed.dropLast(2)
         try await store.perform {
             for sample in initial {
                 try await store.add(sample: sample)
             }
         }
-        let next = try #require(trace.samples
-            .first { $0.timestamp == FlightTrajectoryFixtures.date(minutes: 25) })
+        let next = FlightTrajectoryFixtures.sample(4, minutes: 40.5, east: 607.5, north: 5)
+        let opposite = FlightTrajectoryFixtures.sample(
+            106,
+            minutes: 40.5,
+            east: 607.5,
+            north: -5,
+            deviceID: pair.secondDevice,
+        )
+        let before = try await makeReviewScanner(store: store, now: { clock.now }).scan(
+            year: 2026,
+            primaryRegions: [.california, .newYork],
+            driftThresholdMeters: 1000,
+            force: false,
+        )
+        try #require(before.journeys.map(\.members.count) == [2])
         let (writerStarted, writerStartedContinuation) = AsyncStream.makeStream(of: Void.self)
         let (release, releaseContinuation) = AsyncStream.makeStream(of: Void.self)
         let (scanStarted, scanStartedContinuation) = AsyncStream.makeStream(of: Void.self)
@@ -784,6 +932,7 @@ struct DataIssueScannerTests {
         let writer = Task {
             try await store.perform {
                 try await store.add(sample: next)
+                try await store.add(sample: opposite)
                 writerStartedContinuation.yield()
                 writerStartedContinuation.finish()
                 for await _ in release {
@@ -805,10 +954,9 @@ struct DataIssueScannerTests {
         for await _ in scanStarted {
             break
         }
-        // The scanner captured 00:20 and then suspended behind the store's
-        // exclusive writer. Actor ordering places this invalidation after its
-        // revision capture; the committed fix only becomes visible afterward.
-        clock.advance(by: 300)
+        // The suspended attempt captured 00:40. At that time the two later
+        // fixes are still in the future and the recordings would match.
+        clock.advance(by: 30)
         await scanner.invalidate()
         releaseContinuation.yield()
         releaseContinuation.finish()
@@ -818,6 +966,7 @@ struct DataIssueScannerTests {
         #expect(review.isPending)
         #expect(review.flight?.lastObservationAt == next.timestamp)
         #expect(review.flight?.progress == .flightLikely)
+        #expect(result.journeys.map(\.members.count) == [1, 1])
         let cached = try await scanner.scan(
             year: 2026,
             primaryRegions: [.california, .newYork],
@@ -826,6 +975,7 @@ struct DataIssueScannerTests {
         )
         #expect(cached.revision == result.revision)
         #expect(cached.reviews == result.reviews)
+        #expect(cached.journeys == result.journeys)
     }
 
     /// The speed-based `FlightDayDetector` must ignore manual and

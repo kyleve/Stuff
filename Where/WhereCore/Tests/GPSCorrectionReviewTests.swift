@@ -4,6 +4,32 @@ import Testing
 @testable import WhereCore
 
 struct GPSCorrectionReviewTests {
+    @Test func conflictingDepartureIdentitiesDoNotSwapArrivalRegions() throws {
+        let route = FlightTrajectoryFixtures.self
+        let samples = [
+            route.sample(1, minutes: 0, east: 0),
+            route.sample(2, minutes: 5, east: 75),
+            route.sample(3, minutes: 10, east: 150),
+            route.sample(4, minutes: 15, east: 150),
+            route.sample(5, minutes: 20, east: 150),
+            route.sample(1, minutes: 180, east: 150),
+            route.sample(6, minutes: 185, east: 225),
+            route.sample(7, minutes: 190, east: 300),
+            route.sample(8, minutes: 195, east: 300),
+            route.sample(9, minutes: 200, east: 300),
+        ]
+        let review = try #require(SampleCorrectionAssessmentFixtures.reviews(
+            samples,
+            attributor: SampleCorrectionTestSupport.SparseLayoverRegions(),
+        ).first)
+        try #require(review.flights.count == 2)
+        #expect(review.flights[0].id == review.flights[1].id)
+        #expect(review.flights.map { review.flightRegions(for: $0).arrival } == [
+            .ontario,
+            .newYork,
+        ])
+    }
+
     @Test func overnightFlightKeepsBothRegionsButOnlyTodaysPointsAndEdits() throws {
         let trace = FlightTrajectoryFixtures.turningFlight()
         let offset: TimeInterval = 23 * 3600

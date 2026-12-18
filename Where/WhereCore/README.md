@@ -264,10 +264,18 @@ one it belongs to rather than to a god-object:
   Unsupported gaps and later ground observations do not add flight days.
   Calendar builders accept these days through their explicit `flightDays` argument.
   Pending and completed informational reviews remain accessible.
+- **[Flight journeys](Sources/MultiDeviceReconciliation)** — each fresh scan compares
+  overlapping recordings using independent GPS evidence at both ends. Conflicting
+  or ambiguous matches stay separate. The scan's in-memory `journeys` retain each
+  assessment, including the one supplying the latest confirmed arrival.
+  Reopening a review reuses its scan. A later scan can split a journey without
+  editing either recording. No association is stored, synced or included in backups.
+  `journeys(for:)` selects the groups for a daily review. Only completed members
+  contribute travel periods to history. Corrections use each recording's own evidence.
 - **`FlightTrajectoryAnalyzer`** — a pure, per-device GPS analysis before day
   bucketing, with 24 hours of report-boundary context. It uses independent fixes
   at least 60 seconds apart, positional uncertainty, sustained jet-speed progress,
-  turning departure/approach segments, and an observed ground dwell. Flight-only
+  turning departure/approach segments, and an observed ground dwell. Inference
   types live in [`DataResolution/Flights`](Sources/DataResolution/Flights).
   [`GPSCorrectionPolicy`](Sources/DataResolution/GPSCorrectionPolicy.swift) names
   the shared inference limits: three anchors spanning three minutes, with each

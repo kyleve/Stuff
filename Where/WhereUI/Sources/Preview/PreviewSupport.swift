@@ -706,14 +706,16 @@
             calendar.timeZone = .current
             let driftDay = calendar.date(from: DateComponents(year: year, month: 3, day: 2))!
             let flightDay = calendar.date(from: DateComponents(year: year, month: 3, day: 4))!
+            let reviews = seededWithIssues ? [
+                borderDriftReview(date: driftDay),
+                flightReview(state: .ready, date: flightDay),
+            ] : []
             let scan = DataIssueScanResult(
                 revision: UUID(),
                 issues: seededWithIssues ? sampleDataIssues() : [],
-                reviews: seededWithIssues ? [
-                    borderDriftReview(date: driftDay),
-                    flightReview(state: .ready, date: flightDay),
-                ] : [],
-                completedFlights: [],
+                reviews: reviews,
+                completedFlights: reviews.flatMap(\.flights).filter { !$0.isPending },
+                journeys: reviews.flatMap(\.flights).map(FlightJourney.init),
                 nextReassessmentAt: nil,
             )
             return ResolveModel(

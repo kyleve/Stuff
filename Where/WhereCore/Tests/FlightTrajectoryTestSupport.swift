@@ -56,6 +56,34 @@ enum FlightTrajectoryFixtures {
         )
     }
 
+    /// Two phones observe the same 600 km cruise. Only the second sees ground dwell.
+    struct PairedFlight {
+        let secondDevice = RecordingDeviceID(rawValue: sampleID(9001))
+        let now = date(minutes: 50)
+        let pending = [
+            sample(1, minutes: 0, east: 0),
+            sample(2, minutes: 20, east: 300),
+            sample(3, minutes: 40, east: 600),
+        ]
+        var confirmed: [LocationSample] {
+            [
+                sample(101, minutes: 0, east: 0, deviceID: secondDevice),
+                sample(102, minutes: 20, east: 300, deviceID: secondDevice),
+                sample(103, minutes: 40, east: 600, deviceID: secondDevice),
+                sample(104, minutes: 45, east: 600, deviceID: secondDevice),
+                sample(105, minutes: 50, east: 600, deviceID: secondDevice),
+            ]
+        }
+
+        /// Both detours fit the individual tracks, but the phones are 200 km apart.
+        var conflictingFixes: [LocationSample] {
+            [
+                sample(4, minutes: 10, east: 150, north: 100),
+                sample(106, minutes: 10, east: 150, north: -100, deviceID: secondDevice),
+            ]
+        }
+    }
+
     static func turningFlight() -> Trace {
         Trace(
             samples: [

@@ -99,7 +99,28 @@ public struct FlightTrajectoryAnalyzer: Sendable {
             if $0.horizontalAccuracy != $1.horizontalAccuracy {
                 return $0.horizontalAccuracy < $1.horizontalAccuracy
             }
-            return $0.id.uuidString < $1.id.uuidString
+            if $0.id != $1.id {
+                return $0.id.uuidString < $1.id.uuidString
+            }
+            // Two conflicting copies can tie on time, accuracy and UUID. The
+            // first anchor must be independent of import order. Keep both copies
+            // for the existing contradiction and correction checks.
+            if $0.coordinate.latitude != $1.coordinate.latitude {
+                return $0.coordinate.latitude < $1.coordinate.latitude
+            }
+            if $0.coordinate.longitude != $1.coordinate.longitude {
+                return $0.coordinate.longitude < $1.coordinate.longitude
+            }
+            switch ($0.motion?.speed, $1.motion?.speed) {
+                case (nil, nil), (.some, nil): return false
+                case (nil, .some): return true
+                case let (a?, b?):
+                    if a.metersPerSecond.bitPattern != b.metersPerSecond.bitPattern {
+                        return a.metersPerSecond.bitPattern < b.metersPerSecond.bitPattern
+                    }
+                    return a.accuracyMetersPerSecond.bitPattern < b.accuracyMetersPerSecond
+                        .bitPattern
+            }
         }
         // Build motion baselines from independent fixes. Retain denser usable callbacks
         // so they can veto ground dwell and keep their own correction identities.
@@ -488,7 +509,7 @@ public struct FlightTrajectoryAnalyzer: Sendable {
         )
     }
 
-    private static func isUsable(_ sample: LocationSample) -> Bool {
+    static func isUsable(_ sample: LocationSample) -> Bool {
         sample.timestamp.timeIntervalSince1970.isFinite
             && sample.coordinate.latitude.isFinite && sample.coordinate.longitude.isFinite
             && (-90 ... 90).contains(sample.coordinate.latitude)

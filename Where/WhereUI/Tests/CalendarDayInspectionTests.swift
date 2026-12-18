@@ -186,6 +186,7 @@ struct CalendarDayInspectionTests {
                 issues: [],
                 reviews: [],
                 completedFlights: flights,
+                journeys: flights.map(FlightJourney.init),
                 nextReassessmentAt: nil,
             ))
         }

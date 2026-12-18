@@ -89,6 +89,7 @@ struct ResolveModelTests {
                 issues: [issue],
                 reviews: [review],
                 completedFlights: [],
+                journeys: review.flights.map(FlightJourney.init),
                 nextReassessmentAt: nil,
             )),
         )

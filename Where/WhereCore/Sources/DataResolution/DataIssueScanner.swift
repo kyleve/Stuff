@@ -141,6 +141,13 @@ public actor DataIssueScanner: WhereShutdownable {
                         )
                 }
                 let assessedReviews = assessment.reviews
+                // Match the full trajectories once, before dismissal can hide a
+                // recording. Correction transactions never consult these groups.
+                let journeys = FlightJourneyReconciler.reconcile(
+                    flights: assessment.flights,
+                    samples: reads.history.rawSamples,
+                    now: currentDate,
+                )
                 let otherIssues = detectors.flatMap { detector in
                     Self.logger.measure(.detect(detector.detects)) {
                         detector.detectAnyIssues(in: input)
@@ -169,12 +176,18 @@ public actor DataIssueScanner: WhereShutdownable {
                 let issues = Self.sortIssues((unexplainedIssues + gpsIssues).filter {
                     !reads.dismissedIssueIDs.contains($0.id)
                 })
+                let completed = assessment.flights.filter {
+                    $0.completedDays(in: calendar).contains { $0.year == year }
+                }
+                let relevant = Set((reviews.flatMap(\.flights) + completed)
+                    .map(FlightJourney.MemberID.init))
                 return DataIssueScanResult(
                     revision: UUID(),
                     issues: issues,
                     reviews: reviews,
-                    completedFlights: assessment.flights.filter {
-                        $0.completedDays(in: calendar).contains { $0.year == year }
+                    completedFlights: completed,
+                    journeys: journeys.filter { journey in
+                        journey.members.contains { relevant.contains(FlightJourney.MemberID($0)) }
                     },
                     nextReassessmentAt: assessment.nextReassessmentAt,
                 )

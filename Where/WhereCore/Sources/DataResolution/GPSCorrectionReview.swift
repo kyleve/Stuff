@@ -27,7 +27,7 @@ public struct GPSCorrectionReview: Identifiable, Hashable, Sendable {
     public let state: State
     public let flights: [FlightAssessment]
     public let pointCorrections: [FlightPointCorrection]
-    private let regionsByFlight: [FlightAssessment.ID: FlightRegions]
+    private let regionsByFlight: [FlightJourney.MemberID: FlightRegions]
 
     public init(
         id: DataIssueID,
@@ -67,7 +67,7 @@ public struct GPSCorrectionReview: Identifiable, Hashable, Sendable {
         state: State,
         flights: [FlightAssessment],
         pointCorrections: [FlightPointCorrection],
-        regionsByFlight: [FlightAssessment.ID: FlightRegions],
+        regionsByFlight: [FlightJourney.MemberID: FlightRegions],
     ) {
         self.id = id
         self.day = day
@@ -76,13 +76,17 @@ public struct GPSCorrectionReview: Identifiable, Hashable, Sendable {
         self.flights = flights
         self.pointCorrections = pointCorrections
         self.regionsByFlight = flights.reduce(into: [:]) { result, flight in
-            result[flight.id] = regionsByFlight[flight.id]
+            let key = FlightJourney.MemberID(flight)
+            result[key] = regionsByFlight[key]
         }
     }
 
     /// Effective attribution for the flight, even across local midnight.
     public func flightRegions(for flight: FlightAssessment) -> FlightRegions {
-        regionsByFlight[flight.id] ?? FlightRegions(departure: nil, arrival: nil)
+        regionsByFlight[FlightJourney.MemberID(flight)] ?? FlightRegions(
+            departure: nil,
+            arrival: nil,
+        )
     }
 
     public var flight: FlightAssessment? {
@@ -127,7 +131,7 @@ extension GPSCorrectionReview {
     static func endpointRegions(
         for flights: [FlightAssessment],
         samplesByID: [LocationSample.ID: [AttributedLocationSample]],
-    ) -> [FlightAssessment.ID: FlightRegions] {
+    ) -> [FlightJourney.MemberID: FlightRegions] {
         flights.reduce(into: [:]) { result, flight in
             func observation(_ id: LocationSample.ID) -> AttributedLocationSample? {
                 guard !flight.airborneSampleIDs.contains(id),
@@ -161,7 +165,7 @@ extension GPSCorrectionReview {
                 }
             }
             let departure = start.isEmpty || start == [.other] ? nearbyGround : start
-            result[flight.id] = FlightRegions(
+            result[FlightJourney.MemberID(flight)] = FlightRegions(
                 departure: namedRegion(in: departure),
                 arrival: namedRegion(in: arrival),
             )
