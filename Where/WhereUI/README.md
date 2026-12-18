@@ -376,10 +376,14 @@ journal intent.
   model, and keep edits that span screens in their owning flow.
   See the [usage example](Sources/Shared/ObservableHostingView.swift).
 
-- **`RegionWelcomeCard`** — an app-wide overlay over the selected tab that combines a region's emoji,
-  icon, outline, Liquid Glass card treatment, and passport ink. The card stamps into place
-  with a quick tilted approach and spring settle, then lifts away on dismissal.
-  The scrim fades independently. Reduce Motion uses a short fade for both layers.
+- **`RegionWelcomeCard`** — an app-wide overlay over the selected tab. The page tips into view
+  as the border prints clockwise and the region watermark springs into place. The greeting
+  flips into view letter by letter using the localized title's native text layout.
+  The arrival stamp carries the region's emoji and symbol. On impact, tiny silhouettes
+  of the region scatter in its ink color, with a brief foil glint on Standard.
+  Tapping the round stamp replays just the burst. Reduce Motion leaves the stamp static.
+  The page tilts away on dismissal. The scrim fades independently.
+  Reduce Motion shows the finished page and uses a short fade for both layers.
   In **Settings → Regions**, **Region welcome cards** offers **All regions**, **My regions** and **None**.
   Done applies the scope with any tracked-region edits. Debug builds include **Reset Welcome Card** beside the picker.
   A confirmed stop in a named untracked region advances the trip history under My regions, so a return to a tracked region can show a card.

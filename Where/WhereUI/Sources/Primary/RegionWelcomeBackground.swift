@@ -32,37 +32,44 @@ struct RegionWelcomeBackground: View {
                     secondaryOpacity: stylesheet.card.rosetteFill.secondary,
                 )
 
-                if
-                    let regionShape = stylesheet.card.regular.regionShape,
-                    let microprint,
-                    !microprint.isEmpty
+                if let artwork = stylesheet.card.regular.regionShape, let microprint,
+                   let watermark
                 {
-                    RegionOutlineSecurityBorder(
-                        paths: [microprint],
-                        tint: tint,
-                        cornerRadius: welcome.cornerRadius,
-                        inset: regionShape.securityBorder.inset,
-                        glyphSize: regionShape.securityBorder.glyphSize,
-                        spacing: regionShape.securityBorder.spacing,
-                        opacity: regionShape.securityBorder.opacity,
-                    )
-                }
+                    let motion = welcome.motion
+                    let center = artwork.watermark.center
+                    RegionWelcomeReveal(motion: motion, duration: motion.printDuration) { elapsed in
+                        ZStack {
+                            RegionOutlineSecurityBorder(
+                                paths: [microprint],
+                                tint: tint,
+                                cornerRadius: welcome.cornerRadius,
+                                inset: artwork.securityBorder.inset,
+                                glyphSize: artwork.securityBorder.glyphSize,
+                                spacing: artwork.securityBorder.spacing,
+                                opacity: artwork.securityBorder.opacity,
+                            ) { index, count in
+                                motion.borderScale(at: index, count: count, elapsed: elapsed)
+                            }
 
-                if
-                    let artwork = stylesheet.card.regular.regionShape,
-                    let watermark,
-                    !watermark.isEmpty
-                {
-                    RegionOutlineArtwork(
-                        path: watermark,
-                        tint: tint,
-                        style: artwork.watermark,
-                    )
+                            RegionOutlineArtwork(
+                                path: watermark,
+                                tint: tint,
+                                style: artwork.watermark,
+                            )
+                            .scaleEffect(
+                                motion.watermark.scale(at: elapsed),
+                                anchor: UnitPoint(x: center.x, y: center.y),
+                            )
+                            .opacity(motion.watermark.opacity(at: elapsed))
+                        }
+                    }
                 }
             }
             .blendMode(stylesheet.card.securityPrint.backgroundBlendMode)
         }
         .clipShape(shape)
+        // Clip the paper only. The stamp's ink flies past the top edge.
+        .matteSurface(welcome.surface, tint: tint, in: shape)
         .allowsHitTesting(false)
     }
 }

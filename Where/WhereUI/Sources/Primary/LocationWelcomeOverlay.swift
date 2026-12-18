@@ -82,12 +82,22 @@ private struct LocationWelcomeCardScroll: View {
 }
 
 #if DEBUG
-    #Preview {
-        LocationWelcomeOverlay(
-            presentation: .init(region: .california),
-            dismissAction: {},
-            planStayAction: { _ in },
-        )
+    #Preview("Arrival and dismissal") {
+        @Previewable @State var presentation: LocationWelcomeModel.Presentation?
+        ZStack {
+            VStack {
+                ForEach([Region.newYork, .california, .france], id: \.self) { region in
+                    Button(region.localizedName) { presentation = .init(region: region) }
+                }
+            }
+            .buttonStyle(.bordered)
+            .accessibilityHidden(presentation != nil)
+            LocationWelcomeOverlay(
+                presentation: presentation,
+                dismissAction: { presentation = nil },
+                planStayAction: { _ in presentation = nil },
+            )
+        }
         .whereBroadwayRoot()
     }
 #endif

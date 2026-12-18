@@ -11,6 +11,7 @@ struct RegionOutlineSecurityBorder: View {
     let glyphSize: CGFloat
     let spacing: CGFloat
     let opacity: Double
+    var glyphScale: ((_ index: Int, _ count: Int) -> CGFloat)?
 
     var body: some View {
         Canvas { context, size in
@@ -25,13 +26,15 @@ struct RegionOutlineSecurityBorder: View {
             }
             guard !artwork.isEmpty else { return }
 
-            for (index, placement) in Self.placements(
+            let placements = Self.placements(
                 in: size,
                 cornerRadius: cornerRadius,
                 inset: inset,
                 spacing: spacing,
-            ).enumerated() {
-                guard let artworkIndex = Self.artworkIndex(
+            )
+            for (index, placement) in placements.enumerated() {
+                let scale = glyphScale?(index, placements.count) ?? 1
+                guard scale > 0, let artworkIndex = Self.artworkIndex(
                     at: index,
                     artworkCount: artwork.count,
                 ) else { continue }
@@ -39,9 +42,9 @@ struct RegionOutlineSecurityBorder: View {
                 var stamp = context
                 stamp.translateBy(x: placement.center.x, y: placement.center.y)
                 stamp.rotate(by: .radians(placement.rotation))
-                stamp.scaleBy(x: item.scale, y: item.scale)
+                stamp.scaleBy(x: item.scale * scale, y: item.scale * scale)
                 stamp.translateBy(x: -item.bounds.midX, y: -item.bounds.midY)
-                stamp.fill(item.path, with: .color(tint.opacity(opacity)))
+                stamp.fill(item.path, with: .color(tint.opacity(opacity * scale)))
             }
         }
         .allowsHitTesting(false)

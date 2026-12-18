@@ -58,7 +58,7 @@ struct EntryStamp: View {
             .foregroundStyle(tint.opacity(style.content.opacity))
 
             if let arc = style.arc {
-                ArcText(
+                StampArcText(
                     text: title,
                     size: size,
                     tint: tint,
@@ -76,7 +76,7 @@ struct EntryStamp: View {
 /// centered at twelve o'clock — the curved lettering of a rubber stamp. The
 /// angular span grows with the character count (capped) so short and long
 /// region names both stay legible.
-private struct ArcText: View {
+struct StampArcText: View {
     let text: String
     let size: CGFloat
     let tint: Color
