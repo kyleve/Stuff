@@ -18,8 +18,8 @@ enum PlanningTestSupport {
         today.startOfDay(in: calendar)
     }
 
-    static func report(store: any WhereStore) -> YearReportModel {
-        let referenceDate = now
+    static func report(store: any WhereStore, today: CalendarDay = today) -> YearReportModel {
+        let referenceDate = today.startOfDay(in: calendar)
         return YearReportModel(
             services: WhereServices.forTesting(
                 store: store,
@@ -30,6 +30,18 @@ enum PlanningTestSupport {
             preferences: makePreferences(),
             now: { referenceDate },
         )
+    }
+
+    static func sharedDayEditor() async throws -> PlannedStayEditorModel {
+        let arrival = CalendarDay(year: 2026, month: 7, day: 15)
+        let shared = CalendarDay(year: 2026, month: 8, day: 15)
+        let report = try report(store: SwiftDataStore.inMemory(), today: arrival)
+        let first = try stay(region: .newYork, from: arrival, through: shared)
+        let next = try stay(region: .california, from: shared, through: shared.adding(days: 7))
+        try await report.forecasts.create(stay: first)
+        try await report.forecasts.create(stay: next)
+        await report.forecasts.refresh()
+        return PlannedStayEditorModel(report: report, mode: .edit(first))
     }
 
     static func stay(

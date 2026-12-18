@@ -27,9 +27,12 @@ struct PlannedStayEditor: View {
     @Bindable var model: PlannedStayEditorModel
     @State private var showsManageRegions = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.stylesheet.plannedStayMotion) private var motion
+    @MotionIsStatic private var isStatic
 
     var body: some View {
         let preview = model.preview
+        let feedback = model.feedback
         NavigationStack {
             Form {
                 if let error = model.report.forecasts.loadFailure {
@@ -43,31 +46,38 @@ struct PlannedStayEditor: View {
 
                 PlannedStayBoundarySection(
                     title: String(localized: .plannedStayEditorArrival),
-                    boundary: $model.arrival,
+                    boundary: $model[boundary: .arrival],
                     adjustment: preview?.edit?.previous.map {
                         String(localized: .plannedStayEditorPreviousDeparture(
                             $0.region.localizedName,
                         ))
                     },
-                    movesNeighbor: $model.movesPrevious,
+                    movesNeighbor: $model[movesNeighbor: .arrival],
+                    emphasizesNeighbor: feedback?.move?.side == .arrival,
                 )
                 PlannedStayBoundarySection(
                     title: String(localized: .plannedStayEditorLastDay),
-                    boundary: $model.departure,
+                    boundary: $model[boundary: .departure],
                     adjustment: preview?.edit?.next.map {
                         String(localized: .plannedStayEditorNextArrival($0.region.localizedName))
                     },
-                    movesNeighbor: $model.movesNext,
+                    movesNeighbor: $model[movesNeighbor: .departure],
+                    emphasizesNeighbor: feedback?.move?.side == .departure,
                 )
 
                 PlannedStayValidationSection(
                     duration: model.duration,
+                    countsDown: isStatic || !motion.usesSpatialMotion ? nil : feedback?.countsDown,
                     validationMessage: model.validationMessage,
                 )
 
                 let overlaps = model.overlaps
                 if !overlaps.isEmpty {
-                    PlannedStayOverlapSection(overlaps: overlaps, calendar: model.report.calendar)
+                    PlannedStayOverlapSection(
+                        overlaps: overlaps,
+                        calendar: model.report.calendar,
+                        move: isStatic || !motion.usesSpatialMotion ? nil : feedback?.move,
+                    )
                 }
                 if case let .failed(error) = model.saveState {
                     Section {
@@ -121,6 +131,25 @@ struct PlannedStayEditor: View {
             )
         }
         .task { await model.load() }
+        .onChange(of: model.report.forecasts.planning) {
+            // A user edit can follow a refresh before this observer runs.
+            if model.feedback == nil {
+                model.clearFeedback()
+            }
+        }
+        .task(id: feedback?.started) {
+            guard let feedback else { return }
+            do {
+                try await Task.sleep(until: feedback.started + motion.emphasis, clock: .continuous)
+                try Task.checkCancellation()
+            } catch is CancellationError {
+                return
+            } catch {
+                assertionFailure("Unexpected stay feedback delay failure: \(error)")
+            }
+            model.finishFeedback(feedback)
+        }
+        .onDisappear(perform: model.clearFeedback)
     }
 }
 
@@ -172,10 +201,11 @@ private struct SavePlannedStayButton: View {
 private struct PlannedStayOverlapSection: View {
     let overlaps: [PlannedStayOverlap]
     let calendar: Calendar
+    let move: PlannedStayEditorModel.Feedback.Move?
 
     var body: some View {
         Section {
-            PlannedStayOverlapLabels(overlaps: overlaps, calendar: calendar)
+            PlannedStayOverlapLabels(overlaps: overlaps, calendar: calendar, move: move)
         } footer: {
             if overlaps.hasDefiniteOverlap || overlaps.hasPossibleOverlap {
                 Text(String(localized: .plannedStaysOverlapFooter))
@@ -186,12 +216,21 @@ private struct PlannedStayOverlapSection: View {
 
 private struct PlannedStayValidationSection: View {
     let duration: DayBounds?
+    let countsDown: Bool?
     let validationMessage: String?
+    @Environment(\.stylesheet.plannedStayMotion) private var motion
 
     var body: some View {
         Section {
             if let duration {
-                Label(WhereFormat.plannedStayDuration(duration), systemSymbol: .calendar)
+                Label {
+                    Text(WhereFormat.plannedStayDuration(duration))
+                        .contentTransition(countsDown
+                            .map { .numericText(countsDown: $0) } ?? .identity)
+                        .animation(countsDown == nil ? nil : motion.durationChange, value: duration)
+                } icon: {
+                    Image(systemSymbol: .calendar)
+                }
             }
             if let message = validationMessage {
                 Label(message, systemSymbol: .exclamationmarkCircle)

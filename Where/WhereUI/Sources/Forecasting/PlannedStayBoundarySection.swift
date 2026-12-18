@@ -6,6 +6,7 @@ struct PlannedStayBoundarySection: View {
     @Binding var boundary: PlannedStayEditorModel.Boundary
     let adjustment: String?
     @Binding var movesNeighbor: Bool
+    var emphasizesNeighbor = false
 
     var body: some View {
         Section {
@@ -28,7 +29,9 @@ struct PlannedStayBoundarySection: View {
                 )
             }
             if let adjustment {
-                Toggle(adjustment, isOn: $movesNeighbor)
+                Toggle(isOn: $movesNeighbor) {
+                    Text(adjustment).underline(emphasizesNeighbor)
+                }
             }
         } header: {
             Text(title)

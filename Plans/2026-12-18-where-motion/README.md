@@ -43,7 +43,7 @@ These six proposals extend the care already given to the flight banner, arrivals
 ## Planning checkpoint
 
 - December 18, 2026 · the owner requested all six ready app phases, one PR per step. [Phase 00](00-motion-principles.md#execution-record) is complete. This delivery order replaces the original single-PR plan.
-- Published through [01](01-region-ink.md#execution-record). Next, integrate phase 02 on top of [PR #746](https://github.com/kyleve/Stuff/pull/746).
+- Implementing [02](02-linked-stays.md#resume-point) on `codex/motion-02-linked-stays`. Verify the interaction and publish its PR before advancing.
 - Codex owns integration, checks and publication in the original checkout. Parallel helpers prepare isolated changes for linked stays, inspection, Resolve and Timeline. Their work enters its own phase after review and local checks. See the [delivery record](#review-and-delivery).
 
 ## Planning horizon
