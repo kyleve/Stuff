@@ -9,6 +9,12 @@ Read the root [AGENTS.md](../../../AGENTS.md) and [Plans contract](../../../Plan
 The contract owns file structure, statuses, questions, planning horizons, and readiness requirements.
 Use [BACKLOG.md](../../../BACKLOG.md) for Linear ownership and closure. Repository plan files are the durable record; an in-session task list is a view of them.
 
+For every operation that changes plan files, follow [Sharing a plan change](../../../Plans/AGENTS.md#sharing-a-plan-change), including delegated work and interrupted handoffs. Return the changed page links in chat.
+
+Before a proposal handoff or publication, follow [Naming a review revision](../../../Plans/AGENTS.md#naming-a-review-revision). On resume check for a prepared or installed revision and reconcile the live draft before retrying. Keep the private request outside Git.
+
+At each planning or execution handoff, check for local discussion, guidance and review requests, including uncommitted files. For a series using Mr Review or a requested batch, follow [local review](references/local-review.md) on creation, revision, execution, resumption and delegation. Check both channels before sign-off or completion.
+
 ## Select the operation
 
 For a review request, use [Review the plan](references/develop-plan.md#review-the-plan). Honor requests for either pass alone. A single pass cannot establish readiness.

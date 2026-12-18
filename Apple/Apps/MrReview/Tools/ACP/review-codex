@@ -1,0 +1,265 @@
+#!/usr/bin/python3 -I
+"""Trusted CODEX_PATH for one Ask now adapter. Never run a checkout command."""
+
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+
+HERE = Path(__file__).resolve().parent
+POLICY = json.loads((HERE / "policy.json").read_text())
+# Recheck the actual tools on a synthetic fork before supporting a new build.
+SUPPORTED = {"codex-cli 0.174.0-alpha.17"}
+PROFILE = '{mr-review={filesystem={":minimal"="read",":workspace_roots"="read","/private/tmp"="deny","/private/var/tmp"="deny"},network={enabled=false}}}'
+
+
+def require(condition):
+    if not condition:
+        raise ValueError
+
+
+def absolute(name):
+    path = Path(os.environ[name])
+    require(path.is_absolute())
+    return path.resolve(strict=True)
+
+
+def inspect(command, *args):
+    return subprocess.check_output(
+        [*command, *args],
+        stdin=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        timeout=20,
+    ).decode()
+
+
+def catalog(command):
+    # Model defaults can reintroduce patch, child agents or Code Mode despite
+    # per-session feature flags. Keep the installed model names and reasoning.
+    data = json.loads(inspect(command, "debug", "models", "--bundled"))
+    require(data["models"])
+    for model in data["models"]:
+        model.update(
+            apply_patch_tool_type=None,
+            shell_type="disabled",
+            tool_mode=None,
+            node_repl_disabled=True,
+            experimental_supported_tools=[],
+            multi_agent_version="disabled",
+            supports_search_tool=False,
+        )
+    return data
+
+
+def servers(command, root):
+    # An empty MCP client list still inherits local server configuration.
+    # Disable each one by name. Never log the returned configuration.
+    existing = json.loads(inspect(command, "mcp", "list", "--json"))
+    for server in existing:
+        name = server["name"]
+        require(name != "mr_review" and re.fullmatch(r"[A-Za-z0-9_-]+", name))
+        command.extend(["-c", f"mcp_servers.{name}.enabled=false"])
+    if root is None:
+        effective = json.loads(inspect(command, "mcp", "list", "--json"))
+        require(not any(s.get("enabled", True) for s in effective))
+        return
+    reader = ["/usr/bin/python3", "-I", str(HERE / "checkout.py")]
+    expected = inspect(reader, "identity", root).strip()
+    args = json.dumps([*reader[1:], root, expected], ensure_ascii=False)
+    command.extend(
+        [
+            "-c",
+            'mcp_servers.mr_review={command="/usr/bin/python3",args='
+            + args
+            + ",required=true,enabled=true}",
+        ]
+    )
+    effective = json.loads(inspect(command, "mcp", "list", "--json"))
+    require([s["name"] for s in effective if s.get("enabled", True)] == ["mr_review"])
+
+
+def relay(worker, root, models):
+    # Fork history can retain a desktop client's dynamic tool names. Never
+    # forward execution, permission or authentication requests to that client.
+    lock = threading.Lock()
+
+    output_lock = threading.Lock()
+
+    def reply(data):
+        with output_lock:
+            sys.stdout.buffer.write(data)
+            sys.stdout.buffer.flush()
+
+    def send(data):
+        with lock:
+            worker.stdin.write(data)
+            worker.stdin.flush()
+
+    def requests():
+        pending = b""
+        answered = False
+        try:
+            while True:
+                chunk = os.read(0, 65536)
+                if not chunk:
+                    return
+                pending += chunk
+                require(len(pending) <= 8 * 1024 * 1024)
+                while b"\n" in pending:
+                    line, pending = pending.split(b"\n", 1)
+                    message = json.loads(line)
+                    method = message.get("method")
+                    require(method != "thread/resume")
+                    if method in ("thread/start", "thread/fork"):
+                        require(os.path.realpath(message["params"]["cwd"]) == root)
+                    if method == "turn/start":
+                        params = message["params"]
+                        # The adapter may ask for a second model turn to name
+                        # the conversation. Authorization covers one answer.
+                        if answered or params.get("outputSchema") is not None:
+                            reply(
+                                json.dumps(
+                                    {
+                                        "id": message["id"],
+                                        "error": {
+                                            "code": -32600,
+                                            "message": "Only one review question was authorized.",
+                                        },
+                                    }
+                                ).encode()
+                                + b"\n"
+                            )
+                            continue
+                        answered = True
+                        require(
+                            params.get("permissions") == "mr-review"
+                            and not params.get("sandboxPolicy")
+                        )
+                        require(params.get("model") in models)
+                        require(
+                            [
+                                os.path.realpath(p)
+                                for p in params["runtimeWorkspaceRoots"]
+                            ]
+                            == [root]
+                        )
+                        params["approvalPolicy"] = "never"
+                        line = json.dumps(message).encode()
+                    send(line + b"\n")
+        except (ValueError, OSError, KeyError, TypeError):
+            pass
+        finally:
+            worker.terminate()
+
+    threading.Thread(target=requests, daemon=True).start()
+    for line in worker.stdout:
+        message = json.loads(line)
+        if "method" in message and "id" in message:
+            denied = {"id": message["id"]}
+            if message["method"] == "item/tool/call":
+                denied["result"] = {
+                    "success": False,
+                    "contentItems": [
+                        {
+                            "type": "inputText",
+                            "text": "Mr Review declined this inherited client tool.",
+                        }
+                    ],
+                }
+            else:
+                denied["error"] = {
+                    "code": -32601,
+                    "message": "Mr Review does not allow client actions.",
+                }
+            send(json.dumps(denied).encode() + b"\n")
+        else:
+            reply(line)
+    return worker.wait()
+
+
+def run():
+    require(sys.argv[1:] == ["app-server"])
+    require(json.loads(os.environ["CODEX_CONFIG"]) == POLICY)
+    require(os.environ["INITIAL_AGENT_MODE"] == "permission-profile:mr-review")
+    root = None if os.environ.get("MR_REVIEW_EXCERPT_ONLY") == "1" else str(absolute("MR_REVIEW_CHECKOUT"))
+    executable = str(absolute("MR_REVIEW_CODEX"))
+    if root is not None:
+        require((Path(root) / ".git").exists())
+    # The adapter marks its working directory trusted. A checkout can supply
+    # additional MCP commands at that point, after the CLI listed its servers.
+    # Keep the entire session outside that tree, including the initial handshake.
+    workspace = absolute("MR_REVIEW_AGENT_CWD")
+    require(workspace == Path.cwd() and not any(workspace.iterdir()))
+    require(
+        workspace.stat().st_uid == os.getuid() and workspace.stat().st_mode & 0o077 == 0
+    )
+    for parent in workspace.parents:
+        require(not (parent / ".git").exists())
+        require(not (parent / ".codex" / "config.toml").exists())
+
+    # Keep the signed-in Codex account. No client pipes, custom gateways,
+    # inherited hook settings or shell startup overrides belong in the worker.
+    retained = {
+        k: os.environ[k]
+        for k in ("HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR", "CODEX_HOME")
+        if k in os.environ
+    }
+    os.environ.clear()
+    os.environ.update(retained, PATH="/usr/bin:/bin:/usr/sbin:/sbin", SHELL="/bin/zsh")
+    os.umask(0o077)
+    command = [executable]
+    require(inspect(command, "--version").strip() in SUPPORTED)
+    command.extend(
+        [
+            "-c",
+            "permissions=" + PROFILE,
+            "-c",
+            'approval_policy="never"',
+            "-c",
+            "projects."
+            + json.dumps(str(workspace), ensure_ascii=False)
+            + '.trust_level="trusted"',
+        ]
+    )
+    for key, value in POLICY.items():
+        if key == "features":
+            for feature in value:
+                command.extend(["-c", f"features.{feature}=false"])
+        else:
+            command.extend(["-c", f"{key}={json.dumps(value)}"])
+    servers(command, root)
+    with tempfile.TemporaryDirectory(prefix="mr-review-codex-") as temp:
+        path = Path(temp) / "models.json"
+        available = catalog(command)
+        path.write_text(json.dumps(available))
+        command.extend(
+            ["-c", "model_catalog_json=" + json.dumps(str(path), ensure_ascii=False)]
+        )
+        with subprocess.Popen(
+            [*command, "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE
+        ) as worker:
+            for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+                signal.signal(sig, lambda number, frame: worker.send_signal(number))
+            try:
+                return relay(
+                    worker,
+                    str(workspace),
+                    {model["slug"] for model in available["models"]},
+                )
+            finally:
+                if worker.poll() is None:
+                    worker.terminate()
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(run())
+    except (OSError, KeyError, ValueError, TypeError, subprocess.SubprocessError):
+        sys.exit(
+            "Mr Review could not enforce the Codex review policy. Check the trusted setup and supported versions."
+        )
