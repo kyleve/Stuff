@@ -54,7 +54,8 @@ The owner selected idea 3 on December 18, 2026. [Q-01](README.md#questions-and-r
 
 - [x] Derive feedback at the edit boundary.
 - [x] Connect duration, neighbor and travel-day feedback.
-- [ ] Verify acceptance, record evidence, review and publish.
+- [x] Record simulator evidence, review and publish.
+- [ ] Finish the hands-on acceptance checks below.
 
 ## Execution record
 
@@ -68,10 +69,12 @@ The same edit proposal drives the switch, the exact shared travel day and the sa
 
 The simulator covered proposal changes and mounted controls. Matched motion recordings and a VoiceOver walkthrough of the picker and stepper remain to be checked by hand.
 
+Reviewed the changes against `codex/motion-01-region-ink` and published [`221b48039`](https://github.com/kyleve/Stuff/commit/221b48039e0fb5240975151b58b54f55df3d2e92) in [PR #748](https://github.com/kyleve/Stuff/pull/748). The linked issue remains in review.
+
 ## Resume point
 
-Publish this step on its own PR and record the reviewed revision.
+Use [PR #748](https://github.com/kyleve/Stuff/pull/748) for the remaining hands-on checks above. Record the result here before marking the phase complete.
 
 ## Outcome
 
-Implemented. Remaining verification is listed above.
+Moving one end of a planned stay can also move a neighbor. Highlight the affected switch and travel day as the draft changes so the person editing the trip can see what saving will do. Keep an unlinked neighbor still and show the existing overlap warnings.
