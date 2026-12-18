@@ -3,6 +3,7 @@ import ProjectDescriptionHelpers
 
 private let hostsAndApps = [
     appTarget("Where"),
+    appTarget("MrReview"),
     appTarget("RegionViewer"),
     sharedTarget("StuffTestHost"),
     appTarget("BroadwayCatalog"),
@@ -39,6 +40,7 @@ private let fullTests = [sharedTarget(groupedLibraryTargetName)] + ordinaryTests
     .filter { !groupedLibraryTestNames.contains($0.targetName) }
 
 private let snapshotTests = [
+    sharedTarget("MrReviewUISnapshotTests"),
     sharedTarget("WhereUISnapshotTests"),
     sharedTarget("ToolsSnapshotTests"),
     sharedTarget("InstallerKitUISnapshotTests"),
@@ -56,5 +58,14 @@ let workspace = Workspace(
         ordinaryTestScheme(name: "Stuff-iOS-Tests", tests: ordinaryTests),
         ordinaryTestScheme(name: "Stuff-iOS-FullTests", tests: fullTests),
         snapshotTestScheme(name: "StuffSnapshotTests", tests: snapshotTests),
+        ordinaryTestScheme(
+            name: "MrReview-iOS-Tests",
+            tests: ordinaryTests.filter { $0.targetName.hasPrefix("MrReview") },
+            hosts: [appTarget("MrReview"), sharedTarget("StuffTestHost")],
+        ),
+        snapshotTestScheme(
+            name: "MrReviewSnapshotTests",
+            tests: snapshotTests.filter { $0.targetName.hasPrefix("MrReview") },
+        ),
     ],
 )

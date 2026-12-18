@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<linearGradient id="ink" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0%" stop-color="#F3F7FF"/>
+  <stop offset="16%" stop-color="#DFEDFF"/>
+  <stop offset="57%" stop-color="#B7CCF4"/>
+  <stop offset="85%" stop-color="#6D87B4"/>
+  <stop offset="100%" stop-color="#405E99"/>
+</linearGradient>
+<radialGradient id="gleam" cx="0.5" cy="0.5" r="0.5">
+  <stop offset="0%" stop-color="#FFFFFF" stop-opacity="1"/>
+  <stop offset="46%" stop-color="#FFFFFF" stop-opacity="0.10"/>
+  <stop offset="94%" stop-color="#FFFFFF" stop-opacity="0.001"/>
+</radialGradient>
+<linearGradient id="part" x1="0" y1="0" x2="1" y2="0">
+  <stop offset="0%" stop-color="#000000" stop-opacity="0"/>
+  <stop offset="85%" stop-color="#000000" stop-opacity="0"/>
+  <stop offset="100%" stop-color="#000000" stop-opacity="0.34"/>
+</linearGradient>
+</defs>
+<path d="M512 700 C405 633 325 821 136 764 C212 884 426 861 512 795 Z" fill="url(#ink)"/>
+<g transform="translate(1024 0) scale(-1 1)"><path d="M512 700 C405 633 325 821 136 764 C212 884 426 861 512 795 Z" fill="url(#ink)"/></g>
+<path d="M512 700 C405 633 325 821 136 764 C212 884 426 861 512 795 Z" fill="url(#part)"/>
+<g transform="translate(1024 0) scale(-1 1)"><path d="M512 700 C405 633 325 821 136 764 C212 884 426 861 512 795 Z" fill="url(#part)"/></g>
+<ellipse cx="427" cy="720" rx="49" ry="19" transform="rotate(-28 427 720)" fill="url(#gleam)"/>
+<ellipse cx="590" cy="720" rx="49" ry="19" transform="rotate(16 590 720)" fill="url(#gleam)"/>
+</svg>

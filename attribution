@@ -24,6 +24,8 @@ GENERATOR="Shared/CreditKit/Tools/generate-attribution.rb"
 # One entry per app or plug-in that ships a report.
 CONFIGS=(
     "Where/Where/attribution-sources.json"
+    "MrReview/App/attribution-sources.json"
+    "MrReview/Tools/MacUpdates/attribution-sources.json"
 )
 
 usage() {

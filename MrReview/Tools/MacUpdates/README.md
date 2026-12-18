@@ -43,4 +43,4 @@ The number orders Mac downloads independently of the API version. The command re
 
 For the first release, [configure private hosting](Hosting.md) for the output directory. After every release, read the feed over Tailscale, download the printed ZIP and compare its hash with the local file. Give first-time installers both the link and the hash. Test **Check for Updates…** from an older installed copy, install, reopen a paired plan and check again. A Mac update leaves the mini’s service, checkout and phone app alone.
 
-Run `mise exec -- ruby MrReview/Tools/host_tests.rb` for publication and HTTP regression tests. They use fixtures without a real signing key. Exercise the signed path on a provisioned Mac whenever changing Sparkle, signing or packaging.
+Run `./test MrReviewHostTests` for publication and HTTP regression tests. They use fixtures without a real signing key. Exercise the signed path on a provisioned Mac whenever changing Sparkle, signing or packaging.
