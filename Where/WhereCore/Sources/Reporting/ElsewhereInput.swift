@@ -9,6 +9,8 @@ public struct ElsewhereInput: Hashable, Sendable {
     public let history: LocationHistoryProjection
     public let manualDays: [DayPresence]
     public let calendar: Calendar
+    /// Distinct days with any non-primary presence, including days also spent in a primary region.
+    public let dayCount: Int
 
     public init(
         report: YearReport,
@@ -22,12 +24,11 @@ public struct ElsewhereInput: Hashable, Sendable {
         self.history = history
         self.manualDays = manualDays
         self.calendar = calendar
+        // A day can appear on multiple cards. Count it once in the report before resolving names.
+        dayCount = report.days.count { !$0.regions.isSubset(of: primaryRegions) }
     }
 
-    /// Eligibility needs no catalog geometry or network lookup.
     public var hasVisits: Bool {
-        report.totals.contains { region, count in
-            count > 0 && !primaryRegions.contains(region)
-        }
+        dayCount > 0
     }
 }

@@ -2,10 +2,7 @@ import PeriscopeCore
 import SwiftUI
 import WhereCore
 
-/// Locations tab: the regions you spend the most days in for the selected year,
-/// shown as prominent Liquid Glass cards, with the Elsewhere summary folded in
-/// at the bottom (only when there are secondary regions), plus toolbar actions
-/// for planned stays and any data issues that need resolution.
+/// Primary cards and the Elsewhere disclosure share the Locations browse pane.
 struct LocationsContent: View {
     let report: YearReportModel
     let navigation: LocationsView.Navigation
@@ -15,7 +12,6 @@ struct LocationsContent: View {
     var cardVariant: WhereStylesheet.CardStyle.Variant = .regular
     var showsSelection = false
     var showsToolbarActions = true
-    var openElsewhere: (() -> Void)?
 
     @State private var isCardSurfaceVisible = false
     @Environment(\.stylesheet.card.regular.surface) private var cardSurface
@@ -23,6 +19,7 @@ struct LocationsContent: View {
 
     private var isCardSurfaceUncovered: Bool {
         isCardSurfaceVisible
+            && !navigation.isElsewhereExpanded
             && !calendarAttachmentsPresented
             && navigation.flightReview == nil
             && !navigation.showingResolution
@@ -41,12 +38,12 @@ struct LocationsContent: View {
             isCardSurfaceUncovered: isCardSurfaceUncovered,
             isCardSurfaceVisible: $isCardSurfaceVisible,
             openPlanning: openPlanning,
-            openElsewhere: openElsewhere,
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .modifier(LocationsElsewherePanel(report: report, navigation: navigation))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if showsToolbarActions {
+            if showsToolbarActions, !navigation.isElsewhereExpanded {
                 LocationsToolbar(report: report, navigation: navigation)
             }
         }

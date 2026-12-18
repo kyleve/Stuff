@@ -307,6 +307,12 @@ enum WhereFormat {
         String(localized: .primaryEmptyTitle(yearText(year)))
     }
 
+    static func elsewhereValue(days: Int, isExpanded: Bool) -> String {
+        let state =
+            String(localized: isExpanded ? .locationForecastExpanded : .locationForecastCollapsed)
+        return String(localized: .primaryElsewhereValue(dayCount(days), state))
+    }
+
     static func primaryElsewhereOnlyDescription(count: Int) -> String {
         String(localized: .primaryElsewhereOnlyDescription(count))
     }

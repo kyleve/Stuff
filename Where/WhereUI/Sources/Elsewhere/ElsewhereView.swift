@@ -1,95 +1,31 @@
-import BroadwayCore
-import PeriscopeCore
 import RegionKit
-import SFSafeSymbols
 import SnapshotKit
 import SwiftUI
 import WhereCore
 
-/// The optional tab for named visits outside the configured primary regions.
-struct ElsewhereView: View {
-    let report: YearReportModel
-    let model: ElsewhereModel
-    var isSelected: Bool
-
-    @State private var retryTrigger = EventTrigger()
-
-    @Environment(\.scenePhase) private var scenePhase
-
-    private struct Request: Hashable {
-        let input: ElsewhereInput?
-        let isVisible: Bool
-        let retryTrigger: EventTrigger
-    }
-
-    init(report: YearReportModel, model: ElsewhereModel? = nil, isSelected: Bool = true) {
-        self.report = report
-        self.model = model ?? report.elsewhere
-        self.isSelected = isSelected
-    }
-
-    private var request: Request {
-        Request(
-            input: report.elsewhereInput,
-            isVisible: isSelected && scenePhase != .background,
-            retryTrigger: retryTrigger,
-        )
-    }
-
-    private var failureMessage: String? {
-        if case let .failed(error) = report.loadState {
-            return error.message
-        }
-        return model.failure(for: report.selectedYear)?.localizedDescription
-    }
-
-    private var backgroundRegions: [Region] {
-        let visited = Set(model.content(for: report.selectedYear)?.report.regions
-            .map(\.region) ?? [])
-        return Region.allCases.filter { visited.contains($0) }
-    }
-
-    var body: some View {
-        NavigationStack {
-            Group {
-                if let content = model.content(for: report.selectedYear) {
-                    ElsewhereRegionList(
-                        content: content,
-                        report: report,
-                        model: model,
-                        failureMessage: failureMessage,
-                        retry: { retryTrigger.fire() },
-                    )
-                } else if let failureMessage {
-                    ElsewhereLoadFailure(message: failureMessage) {
-                        ElsewhereRetryButton(retry: { retryTrigger.fire() })
-                    }
-                } else {
-                    ProgressView(String(localized: .secondaryLoading))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-            }
-
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background {
-                LocationsBackground(regions: backgroundRegions)
-                    .ignoresSafeArea()
-            }
-            .navigationBarTitleDisplayMode(.inline)
-        }
-        .task(id: request) {
-            guard request.isVisible else { return }
-            if case .failed = report.loadState {
-                await report.refresh()
-            }
-            guard let input = report.elsewhereInput, !Task.isCancelled else { return }
-            await model.refresh(input)
-        }
-        .debugLogInspectable(WhereLog.session(ElsewhereModelLog.self))
-    }
-}
-
 #if DEBUG
+    /// Standalone host for the same cards shown in the Locations panel.
+    struct ElsewhereView: View {
+        let report: YearReportModel
+        let model: ElsewhereModel
+        @State private var selection: ElsewhereRegion?
+
+        var body: some View {
+            NavigationStack {
+                ElsewhereContent(
+                    report: report,
+                    model: model,
+                    presentation: .standalone,
+                    selection: $selection,
+                )
+                .navigationBarTitleDisplayMode(.inline)
+            }
+            .sheet(item: $selection) { item in
+                ElsewhereDaysSheet(region: item.region, report: report, model: model)
+            }
+        }
+    }
+
     extension ElsewhereView: SnapshotProviding {
         static var snapshots: [SnapshotCase] {
             snapshot(
@@ -174,7 +110,7 @@ struct ElsewhereView: View {
             ElsewhereView.self,
             title: "Elsewhere",
             navigationContainer: .none,
-            routes: [.push(to: RegionDaysView.flyoverID)],
+            routes: [.modal(to: RegionDaysView.flyoverID)],
         )
     }
 #endif

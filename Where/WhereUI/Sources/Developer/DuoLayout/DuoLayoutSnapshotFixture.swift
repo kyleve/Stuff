@@ -37,11 +37,11 @@
 
         let model: WhereDemoWorldModel
         let artwork = PreviewSupport.snapshotArtworkCache
-        let tab: MainTabSelection.TabID
+        let tab: MainTabs.TabID
         let selection: Selection
 
         init(
-            tab: MainTabSelection.TabID,
+            tab: MainTabs.TabID,
             selection: Selection,
             buildWorld: @escaping @MainActor () async throws
                 -> WhereFlyoverWorld = WhereFlyoverWorld.build,

@@ -22,6 +22,13 @@ struct LocationsView: View {
         var flightReview: GPSCorrectionReview?
         var showingResolution = false
         var planningDestination: PlannedStaysDestination?
+        var isElsewhereExpanded = false
+        var elsewhereRegion: ElsewhereRegion?
+
+        func closeElsewhere() {
+            elsewhereRegion = nil
+            isElsewhereExpanded = false
+        }
 
         init(report: YearReportModel) {
             self.report = report
@@ -75,7 +82,6 @@ struct LocationsView: View {
     }
 
     let report: YearReportModel
-    var openElsewhere: (() -> Void)?
     @State private var navigation: Navigation
     @State private var cardPresentation: LocationCardsPresentationModel
     @State private var tilt = TiltProvider()
@@ -85,13 +91,15 @@ struct LocationsView: View {
         report: YearReportModel,
         initialNavigation: Navigation? = nil,
         initialRegion: Region? = nil,
-        openElsewhere: (() -> Void)? = nil,
+        initiallyShowingElsewhere: Bool = false,
     ) {
         self.report = report
-        self.openElsewhere = openElsewhere
         let navigation = initialNavigation ?? Navigation(report: report)
         if let initialRegion {
             navigation.select(region: initialRegion)
+        }
+        if initiallyShowingElsewhere {
+            navigation.isElsewhereExpanded = true
         }
         _navigation = State(initialValue: navigation)
         _cardPresentation = State(initialValue: LocationCardsPresentationModel(
@@ -126,7 +134,16 @@ struct LocationsView: View {
             }
         }
         .visitedRegionsBackground(report)
+        .onChange(of: report.selectedYear) { navigation.closeElsewhere() }
+        .onChange(of: report.hasElsewhere) {
+            if !report.hasElsewhere {
+                navigation.closeElsewhere()
+            }
+        }
         .modifier(CalendarAttachmentPresenter(report: report, owner: navigation.calendar?.id))
+        .sheet(item: $navigation.elsewhereRegion) { selection in
+            ElsewhereDaysSheet(region: selection.region, report: report, model: report.elsewhere)
+        }
         .sheet(item: $navigation.flightReview) { review in
             LocationsFlightReviewSheet(review: review, report: report) {
                 navigation.flightReview = nil
@@ -154,7 +171,6 @@ struct LocationsView: View {
             cardPresentation: cardPresentation,
             tilt: tilt,
             calendarTransition: calendarTransition,
-            openElsewhere: openElsewhere,
         ))
     }
 
@@ -168,7 +184,6 @@ struct LocationsView: View {
             cardVariant: .column,
             showsSelection: true,
             showsToolbarActions: false,
-            openElsewhere: openElsewhere,
         )
     }
 
@@ -412,7 +427,6 @@ private struct ResolveIssueCountBadge: View {
             ) {
                 LocationsView(
                     report: PreviewSupport.elsewhereOnlyYearReportModel(),
-                    openElsewhere: {},
                 )
             }
             whereSnapshot(
@@ -422,7 +436,7 @@ private struct ResolveIssueCountBadge: View {
             ) {
                 let report = PreviewSupport.elsewhereOnlyYearReportModel()
                 report.forecasts.setPlanning(PlanningSnapshot(stays: [], homeRegion: .california))
-                return LocationsView(report: report, openElsewhere: {})
+                return LocationsView(report: report)
             }
             whereSnapshot(
                 name: "DotsHidden",
@@ -452,7 +466,6 @@ private struct ResolveIssueCountBadge: View {
             theme: WhereTheme = .standard,
             reduceTransparency: Bool = false,
             cardVariant: WhereStylesheet.CardStyle.Variant = .regular,
-            openElsewhere _: (() -> Void)? = nil,
         ) -> SnapshotCase {
             let cache = PreviewSupport.snapshotArtworkCache
             let regions = LocationsBackgroundArtwork.regions(in: report.ranking)
@@ -517,6 +530,7 @@ private struct ResolveIssueCountBadge: View {
             LocationsView.self,
             routes: [
                 .push(to: CalendarContentView.flyoverID),
+                .modal(to: RegionDaysView.flyoverID),
                 .modal(to: ResolutionView.flyoverID),
                 .modal(to: PlannedStaysView.flyoverID),
                 .modal(to: PlannedStayEditor.flyoverID),
