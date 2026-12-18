@@ -58,6 +58,13 @@ final class HistoryObserverRemoteChangeSource: StoreRemoteChangeSource {
     }
 
     #if DEBUG
+        /// Cancellation alone can leave the classifier using its SQLite connection
+        /// when a test removes the temporary store.
+        func finishObservingForTesting() async {
+            observationTask.cancel()
+            await observationTask.value
+        }
+
         /// Supplies a controlled observation sequence after the classifier captures its baseline.
         convenience init(
             modelContainer: ModelContainer,

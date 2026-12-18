@@ -1,0 +1,112 @@
+{
+  "source": "pluscal",
+  "module": "CompatibilityHandoff.tla",
+  "cases": [
+    {
+      "name": "isolated",
+      "config": "Isolated.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "overlap",
+      "config": "Overlap.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "early-mirror",
+      "config": "EarlyMirror.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoForeignTransfer is violated."
+    },
+    {
+      "name": "shared-mirror",
+      "config": "SharedMirror.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoForeignTransfer is violated."
+    },
+    {
+      "name": "purge",
+      "config": "Purge.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant KeepEdit is violated."
+    },
+    {
+      "name": "no-drain",
+      "config": "NoDrain.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant OneOwner is violated."
+    },
+    {
+      "name": "late-lookup",
+      "config": "StaleLookup.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoRetiredAccess is violated."
+    },
+    {
+      "name": "shared-queue",
+      "config": "GenerationOnly.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoForeignTransfer is violated."
+    },
+    {
+      "name": "stale-replay",
+      "config": "IgnoreReset.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoRetiredAccess is violated."
+    },
+    {
+      "name": "duplicate",
+      "config": "DoubleApply.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant AtMostOnce is violated."
+    },
+    {
+      "name": "extension",
+      "config": "ReceiptExtension.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoRetiredAccess is violated."
+    },
+    {
+      "name": "interrupted",
+      "config": "ReceiptRestart.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoRetiredAccess is violated."
+    },
+    {
+      "name": "failed",
+      "config": "FailedRestart.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoRetiredAccess is violated."
+    },
+    {
+      "name": "reach-late-lookup",
+      "config": "LateLookup.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NeverRejectedLateA is violated."
+    },
+    {
+      "name": "reach-return",
+      "config": "ReturnToA.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NeverReturnedToA is violated."
+    },
+    {
+      "name": "reach-delivery",
+      "config": "LateDelivery.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NeverDeliveredLate is violated."
+    },
+    {
+      "name": "reach-refusal",
+      "config": "Refusal.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NeverBlockedAfterFailure is violated."
+    },
+    {
+      "name": "reach-removal",
+      "config": "Removal.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NeverRejectedRemoval is violated."
+    }
+  ]
+}

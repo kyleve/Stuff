@@ -974,6 +974,8 @@ driven against a `ScriptedLocationSource` + in-memory `SwiftDataStore` (never
 the on-disk/CloudKit store). Internal types are reached via
 `@testable import WhereUI`.
 
+[`WhereCompatibilityModelTests`](Tests/WhereCompatibilityModelTests.swift) pairs the ordinary launch that waits for identity with an explicitly injected local inspection. The latter uses the same launch steps and one synthetic, in-memory store. A cloud account in that fixture identifies the history only. It grants no sync, version publication or extension access. Core tests separately verify reopening a temporary file.
+
 Distinct visual behavior has selected image coverage in [`SnapshotTests/`](SnapshotTests).
 Reference images live under `SnapshotTests/__Snapshots__/` in Git LFS.
 Each covered view declares its matrix through a colocated `SnapshotProviding` conformance,

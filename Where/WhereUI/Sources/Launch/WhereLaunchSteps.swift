@@ -1,5 +1,5 @@
 import LifecycleKit
-import WhereCore
+@_spi(Testing) import WhereCore
 
 // The typed steps `WhereLaunch.plan(for:)` and `resetPlan(for:)` assemble.
 //
@@ -121,6 +121,14 @@ struct StartSessionStep: BudgetedLaunchStep {
     let budget: Duration = .milliseconds(250)
 
     func run(_ scope: WhereScope, _: LifecycleStepContext) async throws -> WhereSession {
+        #if DEBUG
+            if model.compatibility.coordinator.usesLocalInspection {
+                // The inspection may have been superseded while import recovery was running.
+                await model.compatibility.beforeLocalSessionStart?()
+                try Task.checkCancellation()
+                try scope.compatibilityEvents.requireAccess()
+            }
+        #endif
         let session = model.startSession(scope: scope)
         await onServicesReady(session.services)
         return session

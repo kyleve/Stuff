@@ -53,6 +53,13 @@ public final class DataCompatibilityCoordinator {
     @ObservationIgnored private var epoch: UInt64 = 0
     @ObservationIgnored private var versionFloor = VersionFloor()
     @ObservationIgnored private var removedDeviceID: RecordingDeviceID?
+    #if DEBUG
+        private var localInspection: LocalStoreInspection?
+        @ObservationIgnored private var localMinimums: [
+            LocalStoreBinding.Origin: DataModelVersion
+        ] =
+            [:]
+    #endif
     private static let logger = WhereLog.root(DataCompatibilityLog.self)
 
     /// Isolated local worlds still pass through verification. App installations use durable
@@ -92,6 +99,15 @@ public final class DataCompatibilityCoordinator {
         reusingVerificationSince earliest: ContinuousClock.Instant? = nil,
         recording: @escaping @MainActor () async throws -> RecordingEligibility,
     ) async {
+        #if DEBUG
+            if let localInspection {
+                if earliest != nil, localInspection.isActive {
+                    return
+                }
+                await refreshLocalInspection(localInspection)
+                return
+            }
+        #endif
         if let verification {
             await verification.value
             return
@@ -117,7 +133,15 @@ public final class DataCompatibilityCoordinator {
     @discardableResult
     public func requireAccess() throws -> DataCompatibilityAdmission {
         switch state {
-            case let .allowed(admission), let .offline(admission, _): admission
+            case let .allowed(admission), let .offline(admission, _):
+                #if DEBUG
+                    if let localInspection, !localInspection.isActive {
+                        throw DataCompatibilityFailure.verificationRequired(
+                            DataCompatibilityTransportError.accountChanged,
+                        )
+                    }
+                #endif
+                return admission
             case .checking:
                 throw DataCompatibilityFailure.verificationRequired(
                     DataCompatibilityTransportError.accountChanged,
@@ -140,6 +164,11 @@ public final class DataCompatibilityCoordinator {
         generationID: WhereDataGenerationID?,
         admission: DataCompatibilityAdmission,
     ) throws {
+        #if DEBUG
+            if localInspection != nil {
+                return
+            }
+        #endif
         guard let generationID else {
             // Account invalidation already removed the old scope's grant. A retiring scope
             // cannot revoke permission granted to a later scope for the same account.
@@ -172,6 +201,11 @@ public final class DataCompatibilityCoordinator {
 
     public func recordRemoval(of deviceID: RecordingDeviceID) {
         removedDeviceID = deviceID
+        #if DEBUG
+            if localInspection != nil {
+                return
+            }
+        #endif
         do {
             if let receipt = try receipts.load() {
                 try receipts.save(DataCompatibilityReceipt(
@@ -188,6 +222,13 @@ public final class DataCompatibilityCoordinator {
     }
 
     private func invalidateAccount() {
+        #if DEBUG
+            if let localInspection {
+                localInspection.retire()
+                fail(DataCompatibilityTransportError.accountChanged)
+                return
+            }
+        #endif
         revokeAdmission()
         do {
             if let receipt = try receipts.load() {
@@ -357,3 +398,111 @@ public final class DataCompatibilityCoordinator {
         onStateChange()
     }
 }
+
+#if DEBUG
+    extension DataCompatibilityCoordinator {
+        @_spi(Testing) public var usesLocalInspection: Bool {
+            localInspection != nil
+        }
+
+        @_spi(Testing) public var isLocalAccessActive: Bool {
+            localInspection?.isActive == true
+        }
+
+        /// The launch harness supplies synthetic data only. Production still obtains
+        /// its admission before selecting storage and cannot opt in via a receipt.
+        @_spi(Testing)
+        public func enableLocalInspection(
+            domain: DataCompatibilityDomain,
+            installation: RecordingDeviceID,
+            minimum: DataModelVersion,
+            open: @escaping @MainActor () async throws -> SwiftDataStore,
+            afterScan: @escaping @MainActor () async throws -> Void,
+        ) {
+            let binding = LocalStoreBinding(
+                domain: domain,
+                installation: installation,
+                store: .init(),
+                environment: .development,
+            )
+            enableLocalInspection(
+                evidence: .verified(binding, minimum),
+                expected: binding,
+                open: open,
+                afterScan: afterScan,
+                allowTemporaryFile: false,
+            )
+        }
+
+        func enableLocalInspection(
+            evidence: LocalStoreEvidence,
+            expected: LocalStoreBinding,
+            open: @escaping @MainActor () async throws -> SwiftDataStore,
+            afterScan: @escaping @MainActor () async throws -> Void,
+            allowTemporaryFile: Bool,
+        ) {
+            localInspection?.retire()
+            if state.allowsStore {
+                fail(DataCompatibilityTransportError.accountChanged)
+            } else {
+                revokeAdmission()
+            }
+            let origin = epoch
+            // Only verified account evidence contributes to the floor. An unsupported
+            // row is scoped to the inspected history, even if it also requires v7.
+            var effective = evidence
+            if case let .verified(binding, minimum) = evidence,
+               binding == expected, binding.domain.isValid
+            {
+                let key = LocalStoreBinding.Origin(
+                    domain: binding.domain,
+                    environment: binding.environment,
+                )
+                let highest = max(minimum, localMinimums[key] ?? minimum)
+                localMinimums[key] = highest
+                effective = .verified(binding, highest)
+            }
+            localInspection = LocalStoreInspection(
+                binding: expected,
+                evidence: effective,
+                allowTemporaryFile: allowTemporaryFile,
+                open: open,
+                afterScan: afterScan,
+                onFailure: { [weak self] error in
+                    guard let self, epoch == origin else { return }
+                    blockLocalInspection(error)
+                },
+            )
+        }
+
+        /// Stop retained users immediately. Keep the session visible to the
+        /// retirement owner until the replacement verdict is available.
+        @_spi(Testing)
+        public func suspendLocalAccess() {
+            localInspection?.suspend()
+        }
+
+        private func refreshLocalInspection(_ inspection: LocalStoreInspection) async {
+            await inspection.inspect(reader: version) { result in
+                guard localInspection === inspection else { return }
+                switch result {
+                    case .success:
+                        set(.allowed(.init(domain: inspection.binding.domain, epoch: epoch)))
+                    case let .failure(error):
+                        blockLocalInspection(error)
+                }
+            }
+        }
+
+        private func blockLocalInspection(_ error: any Error) {
+            localInspection?.retire()
+            if case let StoreRecordCompatibilityError.requiresUpdate(minimum) = error {
+                set(.blocked(.updateRequired(minimum, reason: nil)))
+            } else if let failure = error as? DataCompatibilityFailure {
+                set(.blocked(failure))
+            } else {
+                fail(error)
+            }
+        }
+    }
+#endif
