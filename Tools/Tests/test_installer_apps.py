@@ -62,6 +62,10 @@ class InstallerAppsTests(unittest.TestCase):
         for changes in (
             {"id": "../escape"},
             {"bundlePath": "../../outside.app"},
+            {"sourceDirectory": "/App"},
+            {"sourceDirectory": "Example/.."},
+            {"sourceDirectory": "Example//App"},
+            {"sourceDirectory": "Example/App/Nested"},
             {"signedExtensions": ["../../outside"]},
             {"signedExtensions": ["WhereWidgets", "WhereWidgets"]},
             {"signedExtensions": [123]},
