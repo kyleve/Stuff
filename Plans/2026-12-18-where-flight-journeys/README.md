@@ -106,4 +106,4 @@ Reviewed against `027da04aa` on December 18, 2026. All three phases are in scope
 
 ## Review and delivery
 
-The [planning branch](https://github.com/kyleve/Stuff/tree/codex/where-flight-journeys-plan/Plans/2026-12-18-where-flight-journeys) contains this proposal. Track implementation separately from plan readiness in each phase’s execution record. No implementation PR or product outcome yet.
+The [initial proposal](https://github.com/kyleve/Stuff/tree/e78413b6df20ffefca08318acd7e9382cc1de4ef/Plans/2026-12-18-where-flight-journeys) is open for review in [PR #739](https://github.com/kyleve/Stuff/pull/739). Keep later work on that PR while it is open. Record each phase’s implementation revision and evidence on its numbered page. No product changes yet.
