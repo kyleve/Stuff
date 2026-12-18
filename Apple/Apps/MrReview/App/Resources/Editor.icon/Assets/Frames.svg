@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<linearGradient id="tube" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0%" stop-color="#060D1C"/>
+  <stop offset="28%" stop-color="#0A1733"/>
+  <stop offset="54%" stop-color="#23385B"/>
+  <stop offset="80%" stop-color="#0D1B31"/>
+  <stop offset="100%" stop-color="#050D21"/>
+</linearGradient>
+<radialGradient id="round" cx="0.5" cy="0.5" r="0.5">
+  <stop offset="0%" stop-color="#110B08"/>
+  <stop offset="73%" stop-color="#090504"/>
+  <stop offset="77%" stop-color="#120E0D"/>
+  <stop offset="85%" stop-color="#402F26"/>
+  <stop offset="93%" stop-color="#1A100D"/>
+  <stop offset="98%" stop-color="#0C0605"/>
+  <stop offset="100%" stop-color="#060303"/>
+</radialGradient>
+<linearGradient id="gloss" x1="0" y1="0" x2="1" y2="0">
+  <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.001"/>
+  <stop offset="23%" stop-color="#FFFFFF" stop-opacity="0.19"/>
+  <stop offset="44%" stop-color="#FFFFFF" stop-opacity="0.76"/>
+  <stop offset="66%" stop-color="#FFFFFF" stop-opacity="0.12"/>
+  <stop offset="94%" stop-color="#FFFFFF" stop-opacity="0.001"/>
+</linearGradient>
+<linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.42"/>
+  <stop offset="28%" stop-color="#FFFFFF" stop-opacity="0.02"/>
+  <stop offset="68%" stop-color="#FFFFFF" stop-opacity="0"/>
+  <stop offset="95%" stop-color="#000000" stop-opacity="0.48"/>
+  <stop offset="100%" stop-color="#000000" stop-opacity="0.24"/>
+</linearGradient>
+</defs>
+<path d="M68 329 Q69 292 114 289 Q318 277 494 325 L512 327 L512 416 Q489 416 484 450 C467 600 438 650 284 645 C130 640 134 560 99 429 Q96 405 79 402 Q68 398 68 379 Z M155 368 C171 531 177 582 287 587 C384 591 412 553 423 424 Q428 382 385 376 Q294 349 155 368Z" fill="url(#tube)" fill-rule="evenodd"/><path d="M68 329 Q69 292 114 289 Q318 277 494 325 L512 327 L512 416 Q489 416 484 450 C467 600 438 650 284 645 C130 640 134 560 99 429 Q96 405 79 402 Q68 398 68 379 Z M155 368 C171 531 177 582 287 587 C384 591 412 553 423 424 Q428 382 385 376 Q294 349 155 368Z" fill="url(#shine)" fill-rule="evenodd"/><circle cx="111" cy="350" r="15" fill="#A7B9D2"/><circle cx="109" cy="346" r="9" fill="#F7FBFF"/><path d="M111 348 Q293 296 454 359 Q328 320 111 348" fill="url(#gloss)"/>
+<g transform="translate(1024 0) scale(-1 1)"><path d="M68 329 Q69 292 114 289 Q318 277 494 325 L512 327 L512 416 Q489 416 484 450 C467 600 438 650 284 645 C130 640 134 560 99 429 Q96 405 79 402 Q68 398 68 379 Z M155 368 C171 531 177 582 287 587 C384 591 412 553 423 424 Q428 382 385 376 Q294 349 155 368Z" fill="url(#tube)" fill-rule="evenodd"/><path d="M68 329 Q69 292 114 289 Q318 277 494 325 L512 327 L512 416 Q489 416 484 450 C467 600 438 650 284 645 C130 640 134 560 99 429 Q96 405 79 402 Q68 398 68 379 Z M155 368 C171 531 177 582 287 587 C384 591 412 553 423 424 Q428 382 385 376 Q294 349 155 368Z" fill="url(#shine)" fill-rule="evenodd"/><circle cx="111" cy="350" r="15" fill="#A7B9D2"/><circle cx="109" cy="346" r="9" fill="#F7FBFF"/><path d="M111 348 Q293 296 454 359 Q328 320 111 348" fill="url(#gloss)"/></g>
+</svg>

@@ -3,6 +3,7 @@
 import re
 
 from Tools.CI.ci_actions_evidence import step_flags
+from Tools.CI.ci_paths import MR_REVIEW_RUNNER
 
 
 RUNTIME = "27.2"
@@ -29,12 +30,12 @@ def controls(root, jobs, decision):
 
         return step
 
-    _actions(worker, jobs["github_actions"], decision)
+    _actions(worker, root, jobs["github_actions"], decision)
     _circle(worker, root, jobs, decision)
     return rows
 
 
-def _actions(worker, github, decision):
+def _actions(worker, root, github, decision):
     flags = step_flags(decision.outputs())
     nightly = decision.selection == "nightly"
     classify = worker("github_actions", github["classifier"], "Linux")
@@ -44,6 +45,12 @@ def _actions(worker, github, decision):
         "python3 -m Tools.CI.ci_nightly"
         if nightly
         else "python3 -m Tools.CI.ci_changes",
+    )
+    history = "python3 -m Tools.CI.ci_review_history"
+    classify(
+        "verification",
+        "Verify published Mr Review history",
+        history + (" --linux --test" if decision.run_native else " --linux"),
     )
     classify(
         "verification",
@@ -74,6 +81,14 @@ def _actions(worker, github, decision):
                 "Compare native ownership",
                 "python3 -m Tools.CI.ci_actions_ownership",
             )
+            if (root / MR_REVIEW_RUNNER).is_file():
+                mac(
+                    "installation",
+                    "Install Mr Review renderer dependencies",
+                    "mise exec -- npm ci --workspaces=false",
+                )
+        if key == "format":
+            mac("verification", "Verify published Mr Review history", history)
         if key == "test-tools":
             mac(
                 "selection",

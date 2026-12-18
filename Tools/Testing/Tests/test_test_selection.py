@@ -11,7 +11,7 @@ from Tools.repository import repository_root
 from Tools.Tests.model_fixture import write_model
 from Tools.Testing.Tests.test_xcode_command_contracts import XcodeCommandFixture
 
-from Tools.Testing.test_selection import Graph
+from Tools.Testing.test_selection import Graph, read_projects
 
 
 def manifests():
@@ -217,6 +217,14 @@ class SelectionPolicyTests(unittest.TestCase):
         report = self.graph.select(["mr-review", "unknown.swift"])
         self.assertEqual("full", report["mode"])
         self.assertIn("MrReviewHostTests", report["host_tests"])
+
+    def test_mr_review_shared_fixture_reaches_host_and_snapshot_bundle(self):
+        projects = read_projects(repository_root(__file__))
+        graph = Graph.read({"targets": []}, *projects)
+        report = graph.select(["Apple/Apps/MrReview/Tools/Tests/ReviewShapes.json"])
+        self.assertEqual("affected", report["mode"])
+        self.assertEqual(["MrReviewUISnapshotTests"], report["selected"])
+        self.assertEqual(["MrReviewHostTests"], report["host_tests"])
 
     def test_old_product_tree_does_not_narrow_the_native_inventory(self):
         report = self.graph.select(["MrReview/Tools/Sources/Service.swift"])

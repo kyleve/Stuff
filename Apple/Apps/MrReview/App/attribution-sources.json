@@ -1,0 +1,40 @@
+{
+  "output": "Apple/Apps/MrReview/App/Resources/attribution.json",
+  "sources": [
+    {
+      "type": "swiftPackageManager",
+      "manifest": "Package.swift",
+      "resolved": "Package.resolved",
+      "shippedFrom": [
+        "InstallerKit",
+        "InstallerKitUI",
+        "MrReviewUI",
+        "MrReviewServiceStorage",
+        "Inspector",
+        "CreditKit"
+      ]
+    },
+    {
+      "type": "swiftPackageManager",
+      "manifest": "Apple/Apps/MrReview/Portable/Package.swift",
+      "resolved": "Apple/Apps/MrReview/Portable/Package.resolved",
+      "shippedFrom": []
+    },
+    {
+      "type": "swiftPackageManager",
+      "manifest": "Apple/Apps/MrReview/Tools/Package.swift",
+      "resolved": "Apple/Apps/MrReview/Tools/Package.resolved",
+      "shippedFrom": []
+    },
+    {
+      "type": "agentSkills",
+      "kind": "developmentTool",
+      "manifest": ".agents/external-skills.json"
+    },
+    {
+      "type": "developmentTools",
+      "kind": "developmentTool",
+      "manifest": ".agents/development-tools.json"
+    }
+  ]
+}

@@ -33,7 +33,7 @@ jobs:
     name: Classify changes
     if: ${{ github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     permissions:
       contents: read
       actions: read
@@ -101,6 +101,16 @@ jobs:
       - name: PR checkout ${{ github.sha }}
         if: github.event_name == 'pull_request'
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      # Plan-only PRs skip the Apple builds. Protect previous review entries
+      # before allowing that shortcut, including the previous synchronize head.
+      - name: Verify published Mr Review history
+        env:
+          REVIEW_FETCH_TOKEN: ${{ github.token }}
+          FULL_CHECK: ${{ steps.classify.outputs.run_native != 'false' }}
+        run: |
+          args=(--linux)
+          if [[ "$FULL_CHECK" == true ]]; then args+=(--test); fi
+          python3 -m Tools.CI.ci_review_history "${args[@]}"
       - uses: jdx/mise-action@v5
         with:
           install_args: ruby
@@ -132,6 +142,9 @@ jobs:
         run: mise exec ruby -- ./sync-agents --check
 
   format:
+    permissions:
+      contents: read
+      pull-requests: read
     needs: changes
     if: >-
       ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) &&
@@ -139,9 +152,18 @@ jobs:
       needs.changes.outputs.run_lint != 'false') }}
     name: Lint & Formatting
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # A failed classifier sends the run here. Unknown evidence must fail
+      # required lint too, even when ordinary formatting is clean.
+      - name: Verify published Mr Review history
+        env:
+          REVIEW_FETCH_TOKEN: ${{ github.token }}
+        run: python3 -m Tools.CI.ci_review_history
       - uses: jdx/mise-action@v5
       - name: Agent guidance check
         run: mise exec ruby -- ./sync-agents --check
@@ -326,7 +348,7 @@ jobs:
     name: Build & Test (macOS)
     # Host-side Swift tests require GitHub's pinned Xcode image.
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 45
     env:
       RUN_INSTALLER_PREFLIGHT: ${{ needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_installer_preflight != 'false' }}
     steps:
@@ -363,6 +385,11 @@ jobs:
           TEST_WORKDIR: ${{ github.workspace }}/test-output-host
           CI_OBSERVE_SUITES: 'true'
         run: ./test --skip-architecture PeriscopeMacrosTests
+      # Mr Review's renderer invokes the locked Playwright installation.
+      # Web checks run on another machine, even for a full validation.
+      - name: Install Mr Review renderer dependencies
+        if: hashFiles('Apple/Apps/MrReview/Tools/test.rb') != ''
+        run: mise exec -- npm ci --workspaces=false
       - name: Test Mr Review on the Mac
         if: hashFiles('Apple/Apps/MrReview/Tools/test.rb') != ''
         run: mise exec -- ruby Apple/Apps/MrReview/Tools/test.rb
@@ -371,7 +398,10 @@ jobs:
         run: |
           ./ide --no-open
           mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace -scheme MrReview \
+            -configuration Debug -derivedDataPath "$RUNNER_TEMP/mr-review-catalyst" \
             -destination 'generic/platform=macOS,variant=Mac Catalyst' CODE_SIGNING_ALLOWED=NO
+          xcrun swift Apple/Apps/MrReview/Tools/MacUpdates/VerifyPlugin.swift \
+            "$RUNNER_TEMP/mr-review-catalyst/Build/Products/Debug-maccatalyst/MrReview.app"
       # Distribution runs main's controller against the exact source SHA.
       - name: Check out installer source
         if: env.RUN_INSTALLER_PREFLIGHT == 'true'

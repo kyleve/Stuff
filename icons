@@ -25,16 +25,19 @@ Usage:
   ./icons --add <image.png> [--name <Name>] [--id <id>] [--dark <png>] [--tinted <png>] [--dry-run]
   ./icons --remove <name|id> [--dry-run]
   ./icons --refresh-previews [--dry-run]
+  ./icons --mr-review --refresh-previews [--dry-run]
   ./icons --list
   ./icons --help
 
-Adds or removes a selectable app icon, keeping the app asset catalog, the
+Adds or removes a selectable Where app icon, keeping the app asset catalog, the
 WhereUI preview catalog, and AppIcons.json in sync. Mutations are staged and
 validated completely before any destination is replaced; a failed commit is
 rolled back.
 
 The macOS image tool generates 840x840 picker previews when adding an icon.
 --refresh-previews regenerates every preview from the existing app icons.
+For Mr Review, use --mr-review --refresh-previews on macOS to render the
+Icon Composer files and rebuild the picker manifest. No Where assets change.
 
 --add options:
   <image.png>     1024x1024 PNG for the default (light) appearance. Required.
@@ -61,6 +64,7 @@ assets are compiled in.
 USAGE
 }
 
+MR_REVIEW=false
 MODE=""
 LIGHT=""
 NAME=""
@@ -77,6 +81,14 @@ DRY_RUN=false
 
 while [ $# -gt 0 ]; do
     case "$1" in
+        --add | --remove | --list | --refresh-previews)
+            if [ -n "$MODE" ]; then
+                echo "error: choose one icon operation" >&2
+                exit 1
+            fi
+            ;;
+    esac
+    case "$1" in
         --add)
             MODE="add"
             shift
@@ -87,6 +99,7 @@ while [ $# -gt 0 ]; do
             shift
             TARGET="${1:?--remove requires a name or id}"
             ;;
+        --mr-review) MR_REVIEW=true ;;
         --list) MODE="list" ;;
         --refresh-previews) MODE="refresh-previews" ;;
         --name) shift; NAME="${1:?--name requires a value}" ;;
@@ -107,6 +120,14 @@ fi
 if [ "$DRY_RUN" = true ] && [ "$MODE" = list ]; then
     echo "error: --dry-run requires --add, --remove, or --refresh-previews (see ./icons --help)" >&2
     exit 1
+fi
+
+if [ "$MR_REVIEW" = true ]; then
+    if [ "$MODE" != refresh-previews ] || [ -n "$LIGHT$TARGET$NAME$ID$DARK$TINTED" ]; then
+        echo "error: --mr-review requires --refresh-previews and optional --dry-run" >&2
+        exit 1
+    fi
+    DRY_RUN="$DRY_RUN" exec mise exec -- ruby Tools/Icons/review_icon_previews.rb
 fi
 
 ROOT="$PWD" MODE="$MODE" DRY_RUN="$DRY_RUN" \

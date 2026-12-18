@@ -1,0 +1,22 @@
+{
+  "icons": [
+    {
+      "id": "dapper",
+      "displayName": "Dapper",
+      "assetName": "Dapper",
+      "previewImageName": "Dapper"
+    },
+    {
+      "id": "original",
+      "displayName": "Original",
+      "assetName": "Original",
+      "previewImageName": "Original"
+    },
+    {
+      "id": "editor",
+      "displayName": "Editor",
+      "assetName": "Editor",
+      "previewImageName": "Editor"
+    }
+  ]
+}

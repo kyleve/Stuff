@@ -6,6 +6,10 @@
 
 Keep shared libraries and code used by builds, validation, publication or generated fixtures outside this directory. For example, the audit reads CircleCI data, but the shared CircleCI transport also serves publication and stays in `Tools/`.
 
+## Mr Review
+
+Use [Mr Review](../Apple/Apps/MrReview/README.md) to browse the checkout’s plans. The root `./mr-review` launcher delegates to `Apple/Apps/MrReview/Tools`. Run `./mr-review --help` for commands.
+
 ## Swift layout
 
 `./swiftformat` expands comma-separated enum cases and closure bodies passed to
@@ -150,6 +154,13 @@ On macOS, `./icons --add` makes 840 × 840 PNGs for Where’s in-app icon picker
 from the 1024 × 1024 system icon artwork. Run `./icons --refresh-previews`
 to regenerate the tracked picker images from the app catalog.
 
+For Mr Review, edit the layered `.icon` artwork in `Apple/Apps/MrReview/App/Resources` with
+Icon Composer. Set the primary and alternate names in `Apps/Project.swift`.
+Run `./icons --mr-review --refresh-previews` on macOS, then `./ide --no-open`.
+The command uses Xcode’s Icon Composer to render the shared square artwork for
+both appearances. It replaces the generated `IconPreviews` directory only
+after every icon exports. Use `--dry-run` to validate without replacing it.
+
 `./ide` generates `StuffApps.xcworkspace` at the repository root.
 Tuist already generates `Stuff.xcodeproj` there for the local Swift package.
 The app project therefore lives under `Apps/`. The separate project under `Tests/`
@@ -209,7 +220,14 @@ The existing `NO-CI` title marker remains available for prototypes.
 
 For a documentation-only PR, GitHub checks guidance during classification. When the PR targets main directly, GitHub also verifies the [empty CircleCI web assignment](#web-checks-on-circleci). Both jobs run on Linux. No Mac is needed.
 The classifier checks out the full tree without LFS objects and installs only the pinned Ruby, with mise hooks disabled.
-If classification or guidance validation fails, the required jobs run subject to the [stack rules](#stacked-pull-requests). Required lint repeats the guidance check, so invalid guidance cannot pass through a skipped lint job.
+It also [checks Mr Review history](CI/ci_review_history.py) against the Git parents and earlier PR heads, including displaced heads from the PR timeline.
+When the tree contains revisions, a pinned Linux Swift image reconstructs them from Git blobs. Full checks also run the portable tests. A plan edit can still skip Apple builds.
+Thread and guidance files may only grow by appending events. Evidence and named revisions are immutable. The check exports the committed blobs even when a plan has no named revision.
+
+The first discussion event, guidance event or decision record enables the completion guard for that series. Earlier completed pages keep their status. A new completion needs a matching record. The guard replays each new record against the tree that introduced it, including pinned governing sources. CI cannot establish live GitHub clearance or prove a push arrived. Use the [trusted review commands](../Apple/Apps/MrReview/Tools/Clearance.md) for those checks.
+
+Before committing discussion changes or a [named revision](../Plans/README.md#name-a-review-revision), run `python3 -m Tools.CI.ci_review_history --staged` to check the index against HEAD and validate its contents locally.
+If classification or validation fails, the required jobs run subject to the [stack rules](#stacked-pull-requests). Required lint repeats both history and guidance checks so missing evidence cannot pass through a skipped job.
 The workflow retains its triggers and required job names.
 Workflow-level path filters can leave required checks pending, so selection uses job conditions.
 See [GitHub's conditional-job behavior](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions).
@@ -332,11 +350,9 @@ On mixed and full runs, GitHub's root lint commands cover editor lint when assig
 
 ### Mr Review changes
 
-This route is prepared for the reader. Until its host runner at `Apple/Apps/MrReview/Tools/test.rb` arrives, matching paths retain full CI and local full runs use the existing host suites.
-
 If every change outside eligible documentation is under `Apple/Apps/MrReview/` or is the root `mr-review` launcher, both providers select Mr Review. This includes a code change accompanied by a named plan revision. Documentation alone still gets the cheaper path. Symlinks, submodules, cross-product moves and shared code or build inputs require full CI. A change to the selection logic itself runs full CI.
 
-- GitHub checks guidance, lint, attribution and architecture. It runs the Mac checks, builds Catalyst and verifies the web assignment. Tool Tests and unrelated host and rule tests skip. A failed classifier restores the full jobs.
+- GitHub checks history, guidance, lint, attribution and architecture. It runs the [Mac checks](../Apple/Apps/MrReview/Tools/test.rb), builds Catalyst and verifies the web assignment. Tool Tests and unrelated host and rule tests skip. A failed classifier restores the full jobs.
 - CircleCI uses one Mac to build the focused unit and snapshot schemes. It hydrates the product’s image references, checks the dependency graph and verifies the executed bundles and snapshot suites. Other apps, installer fixtures and snapshot shards stay out of this job.
 - Manual full gates still exercise the whole repository. Use them when a change needs wider integration coverage.
 
@@ -533,7 +549,9 @@ Read `explanation.effective` for the predicted CI suites, jobs and commands. The
 
 Prefer the SwiftPM and Tuist manifests, npm workspaces, model manifests and test discovery. When a directory has an additional iOS test consumer that inference misses, add a regular non-executable `.ciconfig` there. For example, `{"version":1,"alsoTests":["ToolsSnapshotTests"]}` adds that registered bundle to the directory and its descendants. Ancestors contribute cumulatively. A declaration cannot remove work or choose a runner. Declarations inside top-level `Plans/` are inert. Invalid declarations and proven omissions block. Uncertain changes retain full coverage and report the reason.
 
-Selection limits test execution. Builds still compile the chosen schemes. Once the reader supplies its host runner and schemes, [Mr Review changes](#mr-review-changes) also select `MrReviewHostTests` and use smaller iOS schemes. Use `--base` with the parent branch when developing on a stack.
+For a [Mr Review change](#mr-review-changes), the affected command follows the workspace graph and also selects `MrReviewHostTests`. A standalone service change can finish without a simulator. Changes to shared API or storage sources also exercise their app consumers. Focused iOS runs use smaller schemes. Reuse builds with `--no-build` only for the same scheme. Full CI artifacts retain the aggregate schemes.
+
+Install the locked npm dependencies before running the Mr Review host suite. It installs the matching Chromium headless shell and runs the renderer, Swift packages and live command tests. Run just that suite with `./test MrReviewHostTests`. Use `--base` with the parent branch when developing on a stack. The default comparison with main includes earlier layers.
 
 `./test --all` and `./test --everything` share one test host across twelve library modules. Named bundles, affected tests, and `--only ModuleTests/Suite/test()` keep their original module names. The same identifiers work with `--test-artifacts` from a full build. The full artifact manifest records suite ownership so CircleCI results and failure reruns identify each test by its original module.
 

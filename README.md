@@ -2,6 +2,8 @@
 
 Random apps and stuff.
 
+[Mr Review](Apple/Apps/MrReview/README.md) opens this checkout’s plans in a native iOS and Mac Catalyst reader.
+
 ## Requirements
 
 - Xcode 27.2 (major.minor version pinned in `.xcode-version`; a full Xcode.app, not the Command Line Tools)
@@ -55,9 +57,10 @@ It streams progress while tests run:
 ./test                  # just what your change affects
 ./test WhereCoreTests   # one bundle
 ./test PeriscopeMacrosTests # the host-side macro suite, without a simulator
+./test MrReviewHostTests # the standalone packages, renderer and service
 ./test --all            # the whole unit suite
 ./test --snapshots      # the image-snapshot suite
-./test --everything     # unit, snapshot, and host macro suites
+./test --everything     # unit, snapshot, and host suites
 ```
 
 See `./test --help` for the rest, including `--timings` and `--review` for reading a snapshot run.
@@ -66,6 +69,7 @@ GitHub Actions runs the affected tool groups and the macOS host checks.
 CircleCI runs iOS tests and assigns the affected websites to one Mac when needed.
 GitHub's required **Web Checks & Tests** job [verifies the CircleCI results](Tools/README.md#web-checks-on-circleci), including an empty assignment.
 Local runs keep their default host checks.
+[Mr Review-only changes](Tools/README.md#mr-review-changes) use focused iOS schemes and one CircleCI Mac. Preview local coverage with `./test --dry-run`.
 
 For [full validation of a stacked branch](Tools/README.md#manual-full-validation), start CircleCI with `manual_full_gate=true` first.
 Within an hour, dispatch GitHub's **CI** workflow on the same commit and supply the CircleCI pipeline ID.
@@ -111,7 +115,7 @@ It only reports.
 It never fails on slow numbers.
 See `./profile --help` for the remaining scope, destination, and threshold flags.
 
-CI assigns snapshot suites to isolated workers.
+Full CI assigns snapshot suites to isolated workers.
 Each worker runs its assigned suites serially on one simulator.
 Multiple snapshot simulators on one Mac contend for the same render server.
 Do not run snapshots concurrently locally.

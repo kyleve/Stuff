@@ -21,10 +21,10 @@ DOCUMENTATION_SUFFIXES = {".md", ".markdown"}
 # Markdown here can be rendered content or a test/build input. Add new
 # consumers before allowing their documentation to skip validation.
 INPUT_DIRECTORIES = {"resources", "fixtures", "__snapshots__", "src", "public"}
-INSTALLER_SITE = INSTALLER_WORKSPACE.as_posix() + "/"
-MOSAIC_SITE = MOSAIC_WORKSPACE.as_posix() + "/"
 MR_REVIEW_ROOT = "Apple/Apps/MrReview"
 MR_REVIEW_RUNNER = MR_REVIEW_ROOT + "/Tools/test.rb"
+INSTALLER_SITE = INSTALLER_WORKSPACE.as_posix() + "/"
+MOSAIC_SITE = MOSAIC_WORKSPACE.as_posix() + "/"
 TLA_ROOT = "Specifications/Where/"
 # A comparison can include the same concern under both old and new names.
 TLA_ROOTS = (TLA_ROOT, "Where/Specifications/")
