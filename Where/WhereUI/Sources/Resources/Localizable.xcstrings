@@ -4747,6 +4747,18 @@
         }
       }
     },
+    "locationWelcome.stamp" : {
+      "comment" : "Short decorative lettering around the arrival stamp on a region welcome card.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Arrival"
+          }
+        }
+      }
+    },
     "locationWelcome.title" : {
       "comment" : "Card title for a confirmed stop. The argument is the localized region name.",
       "extractionState" : "manual",

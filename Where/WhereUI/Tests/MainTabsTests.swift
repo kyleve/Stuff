@@ -1,15 +1,77 @@
+import AccessibilitySnapshotParser
 import BroadwayUI
 import InstallerKit
 @_spi(Testing) import InstallerKitUI
+import RegionKit
 import SnapshotKit
 import SwiftUI
 import TestHostSupport
 import Testing
 import WhereCore
-@testable import WhereUI
+@_spi(Testing) @testable import WhereUI
 
 @MainActor
 struct MainTabsTests {
+    @Test func reopeningDuringWelcomeDismissalPlansForTheLatestRegion() async throws {
+        let world = WhereFlyoverWorld.preview()
+        let welcome = LocationWelcomeModel(
+            services: world.session.services,
+            preferences: world.session.preferences,
+            now: world.session.now,
+        )
+        var renderedRegion: Region?
+        let root = MainTabs(
+            session: world.session,
+            report: world.report,
+            welcome: welcome,
+            selection: .locations,
+        )
+        .modifier(WelcomeRenderProbe(welcome: welcome) { renderedRegion = $0 })
+        .whereEnvironment(.isolated(model: world.model, session: world.session))
+        try await show(UIHostingController(rootView: root)) { host in
+            let view = try #require(host.view)
+            let window = try #require(view.window)
+            window.layer.speed = 1
+            try await waitForAsync { findTabController(in: host) != nil }
+
+            @MainActor func present(_ region: Region) async throws {
+                welcome.presentForTesting(region: region)
+                let heading = String(localized: .locationWelcomeTitle(region.localizedName))
+                let bounds = view.convert(view.bounds, to: nil)
+                try await waitForHostedState(heading, in: view) {
+                    renderedRegion == region && HostedAccessibility.objects(in: view).contains {
+                        $0.accessibilityLabel?.contains(heading) == true
+                            && $0.accessibilityFrame.intersects(bounds)
+                    }
+                }
+            }
+
+            try await present(.newYork)
+            let close = String(localized: .locationWelcomeDismiss)
+            try await activateHostedButton(close, in: view) { $0 == close }
+            // Reopen as soon as SwiftUI sees the dismissal. Reopening synchronously in the
+            // button action could coalesce both updates and skip the removal altogether.
+            try await waitForAsync { renderedRegion == nil }
+            try await present(.newYork)
+            try await present(.france)
+
+            let plan = String(localized: .locationForecastEditStay)
+            try await activateHostedButton(plan, in: view) { $0 == plan }
+            let presenter = try #require(window.rootViewController)
+            defer { presenter.dismiss(animated: false) }
+            let destination = Region.france.localizedName
+            try await waitForHostedState("Plan stay in \(destination)", in: window) {
+                guard let editor = AdaptivePaneTestSupport.presentedController(from: presenter),
+                      !editor.isBeingPresented else { return false }
+                return HostedAccessibility.objects(in: editor.view).contains {
+                    $0.accessibilityLabel?.contains(destination) == true
+                        || $0.accessibilityValue == destination
+                }
+            }
+            #expect(welcome.presentation == nil)
+        }
+    }
+
     @Test func elsewhereTabAppearsForAVisitAndFallsBackAfterItsRemoval() async throws {
         let session = PreviewSupport.loadedSession()
         session.preferences.regionWelcomeScope = .none
@@ -71,6 +133,19 @@ struct MainTabsTests {
             fixture.phase = .active
             try await waitForUpdateScene { client.fetchCount == 2 && !updates.isChecking }
             #expect(updates.needsAttention)
+        }
+    }
+}
+
+/// The host's root value is constructed once. Read the presentation in a mounted
+/// body so observation can follow each change, including a brief dismissal.
+private struct WelcomeRenderProbe: ViewModifier {
+    let welcome: LocationWelcomeModel
+    let didRender: (Region?) -> Void
+
+    func body(content: Content) -> some View {
+        content.onChange(of: welcome.presentation) { _, presentation in
+            didRender(presentation?.region)
         }
     }
 }

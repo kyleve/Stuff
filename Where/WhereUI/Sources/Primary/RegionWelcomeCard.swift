@@ -29,19 +29,17 @@ struct RegionWelcomeCard: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: welcome.cornerRadius)
-        VStack(alignment: .leading, spacing: welcome.contentSpacing) {
-            HStack {
-                Text(regionStyle.emoji)
-                    .font(.largeTitle)
-                    .accessibilityHidden(true)
-                Spacer()
-                PassportSeal(systemSymbol: regionStyle.symbol, tint: regionStyle.tint)
-            }
+        VStack(spacing: welcome.contentSpacing) {
+            RegionWelcomeStamp(regionStyle: regionStyle)
+                .id(presentation.region)
 
             RegionWelcomeHeading(regionName: presentation.region.localizedName)
 
             if planStayAction != nil {
-                RegionWelcomePlanButton(tint: regionStyle.tint, planStay: planStay)
+                RegionWelcomePlanButton(
+                    tint: welcome.ink.apply(to: regionStyle.tint),
+                    planStay: planStay,
+                )
             }
         }
         .padding(welcome.padding)
@@ -105,18 +103,15 @@ private struct RegionWelcomeHeading: View {
     @Environment(\.stylesheet) private var stylesheet
 
     var body: some View {
-        VStack(alignment: .leading, spacing: stylesheet.spacing.medium) {
+        VStack(spacing: stylesheet.spacing.small) {
             Text(.locationWelcomeTitle(regionName))
-                .font(.title2.bold())
-                .fontDesign(.serif)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
+                .font(stylesheet.locationWelcome.titleFont)
             Text(.locationWelcomeMessage)
-                .font(.body)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
+                .font(stylesheet.locationWelcome.messageFont)
+                .foregroundStyle(.primary.opacity(stylesheet.locationWelcome.messageOpacity))
         }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
     }
 }

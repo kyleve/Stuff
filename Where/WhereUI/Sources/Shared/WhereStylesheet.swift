@@ -235,6 +235,11 @@ extension WhereStylesheet {
     /// Appearance and motion for the live-region welcome over Locations.
     struct LocationWelcomeStyle: Equatable {
         var surface = SurfaceTreatment.reflective
+        var stamp = Stamp()
+        var ink = TintAdjustment(color: .primary, fraction: 0.28)
+        var titleFont = Font.system(.title, design: .serif, weight: .bold)
+        var messageFont = Font.subheadline
+        var messageOpacity = 0.72
         var maxWidth: CGFloat
         var cornerRadius: CGFloat
         var padding: CGFloat
@@ -278,6 +283,7 @@ extension WhereStylesheet {
         }
 
         struct Motion: Equatable {
+            var stamp = Stamp()
             var arrival: Movement
             var departure: Movement
             var scrimAnimation: Animation
@@ -287,6 +293,7 @@ extension WhereStylesheet {
                 var animation: Animation
                 var scale: CGFloat
                 var rotationDegrees: Double
+                var pitchDegrees = 0.0
                 var verticalOffset: CGFloat
 
                 var transition: AnyTransition {
@@ -294,11 +301,13 @@ extension WhereStylesheet {
                         active: LocationWelcomeTransitionModifier(
                             scale: scale,
                             rotationDegrees: rotationDegrees,
+                            pitchDegrees: pitchDegrees,
                             verticalOffset: verticalOffset,
                         ),
                         identity: LocationWelcomeTransitionModifier(
                             scale: 1,
                             rotationDegrees: 0,
+                            pitchDegrees: 0,
                             verticalOffset: 0,
                         ),
                     )
@@ -317,16 +326,18 @@ extension WhereStylesheet {
 
             static let standard = Motion(
                 arrival: Movement(
-                    animation: .spring(duration: 0.3, bounce: 0.28),
-                    scale: 1.28,
-                    rotationDegrees: -9,
-                    verticalOffset: -24,
+                    animation: .spring(duration: 0.42, bounce: 0.24),
+                    scale: 0.82,
+                    rotationDegrees: -6,
+                    pitchDegrees: 24,
+                    verticalOffset: 96,
                 ),
                 departure: Movement(
-                    animation: .easeOut(duration: 0.16),
-                    scale: 1.045,
-                    rotationDegrees: 3,
-                    verticalOffset: -10,
+                    animation: .easeIn(duration: 0.28),
+                    scale: 0.72,
+                    rotationDegrees: 9,
+                    pitchDegrees: -35,
+                    verticalOffset: -144,
                 ),
                 scrimAnimation: .easeOut(duration: 0.16),
                 usesSpatialMotion: true,
