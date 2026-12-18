@@ -38,9 +38,9 @@ These are the proposed repository-wide rules for [building-ui](../../.agents/ski
 
 ## Planning checkpoint
 
-- December 18, 2026 · initial plan creation against [ed870e06b](https://github.com/kyleve/Stuff/commit/ed870e06bc5077e0dc301b52918dc8d4c05f8bf2) · reviewed proposal.
+- December 18, 2026 · initial plan creation against [ed870e06b](https://github.com/kyleve/Stuff/commit/ed870e06bc5077e0dc301b52918dc8d4c05f8bf2) · published for review.
 - The owner selected audit ideas 1, 2, 3, 4, 6 and 8 and added the spatial principle. Both [answers](#questions-and-resolutions) are incorporated. Six detailed plans are linked to Linear.
-- Both reviews and document checks are complete. Next, publish the named revision and record its PR. Implementation awaits a new request. Start at [01’s resume point](01-region-ink.md#resume-point) if the whole series is requested.
+- Both reviews and document checks are complete. [The planning PR](#review-and-delivery) is open. Implementation awaits a new request. Start at [01’s resume point](01-region-ink.md#resume-point) if the whole series is requested.
 
 ## Planning horizon
 
@@ -124,7 +124,7 @@ December 18, 2026 · source `ed870e06b` · overview and all six detailed plans.
 
 ## Review and delivery
 
-The first reviewed proposal commit names this revision. Record the PR and full commit here after publication. Keep implementation and verification on that PR while open.
+[Planning PR #745](https://github.com/kyleve/Stuff/pull/745) introduces plans 01–06 at [`d94352dc890164ad06b4a3e8d4a4048587568625`](https://github.com/kyleve/Stuff/commit/d94352dc890164ad06b4a3e8d4a4048587568625). Keep implementation and verification on that PR while open. If it has merged, link the next delivery back to this proposal.
 
 ## Outcome
 
