@@ -26,6 +26,8 @@ struct SampleCorrectionAssessment {
     struct Assessment {
         let flights: [FlightAssessment]
         let reviews: [GPSCorrectionReview]
+        let protectedFlightDays: Set<CalendarDay>
+        let nextReassessmentAt: Date?
     }
 
     func assess(
@@ -55,6 +57,8 @@ struct SampleCorrectionAssessment {
         let allAirborne = flights.reduce(into: Set<UUID>()) { $0.formUnion($1.airborneSampleIDs) }
         // Produce one review per report day. Adjacent-day observations provide
         // corroborating neighbors without adding edits outside that reviewed day.
+        var protectedFlightDays: Set<CalendarDay> = []
+        var deadlines: Set<Date> = []
         let reviews: [GPSCorrectionReview] = byDay.keys.filter { $0.year == reads.report.year }
             .sorted().compactMap { day in
                 let start = day.startOfDay(in: calendar)
@@ -71,12 +75,41 @@ struct SampleCorrectionAssessment {
                 let context = contextDays.flatMap { byDay[$0] ?? [] }.filter {
                     $0.sample.timestamp >= contextStart && $0.sample.timestamp < contextEnd
                 }.sorted { $0.sample.timestamp < $1.sample.timestamp }
+                let entries = byDay[day] ?? []
+                let canRestore = !reads.manualDays.contains { $0.day == day && $0.isAuthoritative }
+                let protected = flights.filter { flight in
+                    if flight.isPending {
+                        return flight.startedAt < end && flight.lastObservationAt >= start
+                    }
+                    // Keep a completed flight's exclusion reversible even in an unsupported gap.
+                    return flight.supportedIntervals.contains { $0.start < end && $0.end >= start }
+                        || (canRestore && entries.contains {
+                            $0.regions.isEmpty && !conflictingSampleIDs.contains($0.sample.id)
+                                && FlightPointCorrectionAssessment.contains(
+                                    $0.sample,
+                                    in: flight,
+                                    action: .restoreGPS,
+                                )
+                        })
+                }
+                if !protected.isEmpty {
+                    protectedFlightDays.insert(day)
+                    // An unresolved flight from the preceding year may still be
+                    // part of a proposal's evidence after its visible day drops out.
+                    deadlines.formUnion(protected.compactMap(\.reassessment.scheduledDate))
+                }
                 return review(
                     day: day,
-                    entries: byDay[day] ?? [],
+                    // Midnight can be skipped. Adding a day to 1 AM would show
+                    // the next morning's flight on this date as well.
+                    interval: DateInterval(
+                        start: start,
+                        end: day.adding(days: 1).startOfDay(in: calendar),
+                    ),
+                    entries: entries,
                     conflictingSampleIDs: conflictingSampleIDs,
                     allAirborne: allAirborne,
-                    flights: flights,
+                    protectedFlights: protected,
                     reads: reads,
                     primaryRegions: primaryRegions,
                     driftThresholdMeters: driftThresholdMeters,
@@ -87,43 +120,31 @@ struct SampleCorrectionAssessment {
                     ),
                 )
             }
-        return Assessment(flights: flights, reviews: reviews)
+        return Assessment(
+            flights: flights,
+            reviews: reviews,
+            protectedFlightDays: protectedFlightDays,
+            nextReassessmentAt: deadlines.filter { $0 > now }.min(),
+        )
     }
 
     private func review(
         day: CalendarDay,
+        interval: DateInterval,
         entries: [AttributedLocationSample],
         conflictingSampleIDs: Set<UUID>,
         allAirborne: Set<UUID>,
-        flights: [FlightAssessment],
+        protectedFlights: [FlightAssessment],
         reads: DataIssueReads,
         primaryRegions: [Region],
         driftThresholdMeters: Double,
         context: LocationHistoryProjection,
     ) -> GPSCorrectionReview? {
-        let start = day.startOfDay(in: calendar)
-        guard let end = calendar.date(byAdding: .day, value: 1, to: start) else {
-            assertionFailure("Cannot derive the end of a Gregorian day")
-            return nil
-        }
-        // Keep supported travel and pending observations on their own days.
-        // An existing exclusion in an arrival gap also needs a review so it can
-        // be withdrawn. This does not extend the flight's supported intervals.
-        let canRestore = !reads.manualDays.contains { $0.day == day && $0.isAuthoritative }
-        let dayFlights = flights.filter { flight in
-            switch flight.progress {
-                case .completed:
-                    flight.supportedIntervals.contains { $0.start < end && $0.end >= start }
-                        || (canRestore && entries.contains {
-                            $0.regions.isEmpty && !conflictingSampleIDs.contains($0.sample.id)
-                                && FlightPointCorrectionAssessment.contains(
-                                    $0.sample,
-                                    in: flight,
-                                    action: .restoreGPS,
-                                )
-                        })
-                case .flightLikely, .awaitingArrival:
-                    flight.startedAt < end && flight.lastObservationAt >= start
+        // Ordinary readings can resume days after a flight. They still protect edits
+        // but only supported travel should put a wait on the calendar.
+        let dayFlights = protectedFlights.filter { flight in
+            !flight.isPending || flight.supportedIntervals.contains {
+                $0.start < interval.end && $0.end >= interval.start
             }
         }
         let presence = reads.report.days.first { $0.day == day }
@@ -142,7 +163,7 @@ struct SampleCorrectionAssessment {
             trackedRegions: attributor.loadedRegions,
             driftThresholdMeters: driftThresholdMeters,
             calendar: calendar,
-            flights: dayFlights,
+            flights: protectedFlights,
         )
         let pointCorrections = FlightPointCorrectionAssessment(attributor: attributor).corrections(
             day: day,
@@ -170,6 +191,7 @@ struct SampleCorrectionAssessment {
         var candidates: [Candidate] = []
         // An explicit whole-day assertion is authoritative. Keep it intact and
         // keep the flight information beneath it.
+        let protectsPending = protectedFlights.contains(where: \.isPending)
         if !manuals.contains(where: \.isAuthoritative) {
             // Concurrent imports can sync multiple physical rows for one sample.
             // Review its identity once, retaining conflicting representations as
@@ -185,7 +207,7 @@ struct SampleCorrectionAssessment {
                         timestamp: entry.sample.timestamp,
                         edit: .init(sampleID: entry.sample.id, replacementRegions: []),
                     ))
-                } else if pending == nil, let region = boundaryReplacement(
+                } else if !protectsPending, let region = boundaryReplacement(
                     for: entry,
                     neighbors: boundaryEvidence[entry.sample.recordingDeviceID] ?? [],
                     airborne: allAirborne,

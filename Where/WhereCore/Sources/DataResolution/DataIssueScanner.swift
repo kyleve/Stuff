@@ -146,7 +146,8 @@ public actor DataIssueScanner: WhereShutdownable {
                         detector.detectAnyIssues(in: input)
                     }
                 }
-                let flightDays = Set(assessedReviews.filter { !$0.flights.isEmpty }.map(\.day.day))
+                // A hidden pending tail still rules out a whole-day rewrite.
+                let flightDays = assessment.protectedFlightDays
                 let unexplainedIssues = otherIssues.filter { issue in
                     // Flight reviews own these transitions before and after
                     // arrival, including their exact-sample correction. Do not
@@ -168,9 +169,6 @@ public actor DataIssueScanner: WhereShutdownable {
                 let issues = Self.sortIssues((unexplainedIssues + gpsIssues).filter {
                     !reads.dismissedIssueIDs.contains($0.id)
                 })
-                let deadlines = reviews.flatMap(\.flights)
-                    .compactMap(\.reassessment.scheduledDate)
-                    .filter { $0 > currentDate }
                 return DataIssueScanResult(
                     revision: UUID(),
                     issues: issues,
@@ -178,7 +176,7 @@ public actor DataIssueScanner: WhereShutdownable {
                     completedFlights: assessment.flights.filter {
                         $0.completedDays(in: calendar).contains { $0.year == year }
                     },
-                    nextReassessmentAt: deadlines.min(),
+                    nextReassessmentAt: assessment.nextReassessmentAt,
                 )
             }
             guard revision == invalidationRevision,

@@ -4,6 +4,91 @@ import Testing
 @_spi(Testing) @testable import WhereCore
 
 struct DataIssueScannerTests {
+    @Test func hiddenPriorYearCruiseStillExpiresProtectedEvidence() async throws {
+        let store = try SwiftDataStore.inMemory()
+        let clock = MutableClock(FlightTrajectoryFixtures.date(minutes: 1))
+        // The callback just after midnight still supports cruise but is too
+        // close to the last anchor to extend the observed travel interval.
+        let samples = [
+            FlightTrajectoryFixtures.sample(1, minutes: -10.25, east: 0),
+            FlightTrajectoryFixtures.sample(2, minutes: -5.25, east: 75),
+            FlightTrajectoryFixtures.sample(3, minutes: -0.25, east: 150),
+            FlightTrajectoryFixtures.sample(4, minutes: 0.25, east: 157.5),
+        ]
+        try await store.perform {
+            for sample in samples {
+                try await store.add(sample: sample)
+            }
+        }
+        let scanner = makeReviewScanner(store: store, now: { clock.now })
+        let initial = try await scanner.scan(
+            year: 2026,
+            primaryRegions: [],
+            driftThresholdMeters: 1000,
+            force: false,
+        )
+        #expect(initial.reviews.isEmpty)
+        #expect(initial.nextReassessmentAt == FlightTrajectoryFixtures.date(minutes: 30.25))
+        clock.advance(by: 1800)
+        let expired = try await scanner.scan(
+            year: 2026,
+            primaryRegions: [],
+            driftThresholdMeters: 1000,
+            force: false,
+        )
+        #expect(expired.revision != initial.revision)
+        #expect(expired.reviews.isEmpty)
+        #expect(expired.nextReassessmentAt == nil)
+    }
+
+    @Test func hiddenPendingDaysStillSuppressWholeDayEdits() async throws {
+        let harness = try SampleCorrectionTestSupport.makeHarness(
+            now: FlightTrajectoryFixtures.date(minutes: 2900),
+        )
+        let samples = [
+            FlightTrajectoryFixtures.sample(1, minutes: 0, east: 0),
+            FlightTrajectoryFixtures.sample(2, minutes: 5, east: 75),
+            FlightTrajectoryFixtures.sample(3, minutes: 10, east: 150),
+            FlightTrajectoryFixtures.sample(
+                4,
+                minutes: 1450,
+                east: 0,
+                deviceID: SampleCorrectionTestSupport.editingDevice.id,
+            ),
+            FlightTrajectoryFixtures.sample(5, minutes: 2900, east: 150),
+        ]
+        try await harness.store.perform {
+            for sample in samples {
+                try await harness.store.add(sample: sample)
+            }
+        }
+        let report = try await harness.reader.yearReport(for: 2026)
+        let changes = AbruptLocationChangeDetector().detectIssues(
+            in: DataIssueDetectorFixtures.input(days: report.days),
+        )
+        #expect(changes.count == 1)
+        let scan = try await harness.services.resolution.scan(
+            year: 2026,
+            primaryRegions: SampleCorrectionTestSupport.attribution.loadedRegions,
+            driftThresholdMeters: 1000,
+            force: true,
+        )
+        #expect(scan.reviews.map(\.day.day) == [harness.day])
+        #expect(scan.issues.isEmpty)
+        let coordinator = harness.coordinator
+        let travelDay = harness.day
+        #expect(scan.completedFlights.isEmpty)
+        for offset in [1, 2] {
+            let review = try await coordinator.review(
+                id: .flightDay(day: travelDay.adding(days: offset)),
+                year: 2026,
+                primaryRegions: SampleCorrectionTestSupport.attribution.loadedRegions,
+                driftThresholdMeters: 1000,
+            )
+            #expect(review == nil)
+        }
+    }
+
     @Test func sparseFlightPublishesHistoryWithoutChangingPresenceOrOfferingAutomaticExclusions(
     ) async throws {
         let store = try SwiftDataStore.inMemory()

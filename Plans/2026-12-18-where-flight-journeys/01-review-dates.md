@@ -1,6 +1,6 @@
 # 01 — Keep pending reviews on travel dates
 
-- **Status** · ready
+- **Status** · complete
 - **Depends on** · None
 - **Shared context** · [One flight across recording devices](README.md)
 
@@ -71,11 +71,15 @@ If a protected sample becomes editable or an unrelated proposal disappears, comp
 
 ## Progress and execution record
 
-- [ ] Reproduce the date leak, fix membership and check protected edits.
-- [ ] Verify the scan and coordinator, update documentation, review and publish.
+- [x] Reproduce the date leak, fix membership and check protected edits.
+- [x] Verify the scan and coordinator, update documentation, review and publish.
 
-No implementation or acceptance checks yet.
+- December 18, 2026 · Started from [the reviewed proposal](https://github.com/kyleve/Stuff/tree/58487e399ae9b3e59c2855db20ab02a2640065da/Plans/2026-12-18-where-flight-journeys) on [PR #739](https://github.com/kyleve/Stuff/pull/739). The old generated project referenced a removed file. Regenerating through `./test` restored the build.
+- Ran `./test --only WhereCoreTests/SampleCorrectionAssessmentTests --only WhereCoreTests/DataIssueScannerTests --only WhereCoreTests/SampleCorrectionCoordinatorTests --only WhereCoreTests/FlightPointCorrectionAssessmentTests --only WhereCoreTests/GPSCorrectionReviewTests --only WhereCoreTests/FlightAssessmentTests`. Before the fix, three of 65 tests failed. One travel day created three reviews, including on direct lookup. Added separate checks for year rollover and a completed trip inside an unresolved observation window.
+
+- The independent code review caught an expiring hidden assessment near New Year, a skipped-midnight boundary and a fixture that sorted away the reversed order. Preserved deadlines from protected evidence, used the next local day boundary for visibility and retained input order in the fixture. The reviewer rechecked the changes.
+- The same six suites with `--no-generate` passed all 68 tests on iOS 27.2, including direct lookup, protected edits, dismissal and deadline expiry. The architecture and host checks, `./swiftformat --lint` and `git diff --check` passed. The delivery is the phase 01 commit on PR #739. This covers synthetic and existing fixtures, without a device or live sync.
 
 ## Resume point
 
-After an execution request, start with the Monday–Wednesday regression above. Record the checked revision, test counts, outcome and delivery link here.
+Continue at [phase 02](02-match-recordings.md#resume-point).

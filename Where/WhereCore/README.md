@@ -253,6 +253,8 @@ one it belongs to rather than to a god-object:
   boundary cleanup use one sample assessment. Supported flight transitions stay
   in that review instead of producing a separate whole-day abrupt-change suggestion.
   Pending flights remain reviewable without adding to correction badges or notifications.
+  Only sampled local days with supported travel show a pending flight. Later ordinary
+  readings still protect the unresolved window from point, drift and whole-day edits.
   A pending flight does not block another completed flight's corrections, including flights on the same day.
   One daily review can offer completed-flight edits and retain pending flight information.
   Applying or dismissing those edits leaves the pending flight review available without an actionable count.

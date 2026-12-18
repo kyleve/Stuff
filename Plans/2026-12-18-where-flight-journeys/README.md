@@ -28,7 +28,7 @@ Phase 02 makes the match available to the app. Phase 03 uses it. If both phones 
 
 - **2026-12-18 · Initial plan** at `027da04aa`, tracking [STU-380](https://linear.app/kve/issue/STU-380). The owner requested three phases after reviewing the diagnosis, then chose shared arrival banners for participating phones. Planning only.
 - **2026-12-18 · Revision from `8e8eb2c13`.** The owner asked how to preserve both recordings and whether to save matches. Integrated [Q-04 and Q-05](#questions-and-resolutions) into 02 and 03, clarified the example in 01 and [reviewed the revision](#reconciliation-revision) for [PR #739](https://github.com/kyleve/Stuff/pull/739).
-- **Planning handoff.** All three phases are ready. No material questions remain. The request covers planning and publication only. Implementation has not started. After an execution request, resume at [01](01-review-dates.md#resume-point), then [02](02-match-recordings.md#resume-point) and [03](03-shared-journey.md#resume-point) after their dependencies.
+- **2026-12-18 · Execution.** The owner approved all three phases on [PR #739](https://github.com/kyleve/Stuff/pull/739) at `58487e399`. No GitHub feedback pending. [01](01-review-dates.md#progress-and-execution-record) passed its regression and review. Continue with [02](02-match-recordings.md#resume-point), then [03](03-shared-journey.md#resume-point) after verification. The lead owns integration, checks and publication on `codex/where-flight-journeys-plan`. Helpers prepare matching and test cases in the same worktree and report back to the lead.
 
 ## Execution order and planning horizon
 
@@ -123,4 +123,4 @@ Reviewed the four pages starting from `8e8eb2c13` on December 18, 2026.
 
 ## Review and delivery
 
-The [initial proposal](https://github.com/kyleve/Stuff/tree/e78413b6df20ffefca08318acd7e9382cc1de4ef/Plans/2026-12-18-where-flight-journeys) is open for review in [PR #739](https://github.com/kyleve/Stuff/pull/739). Keep later work on that PR while it is open. Record each phase’s implementation revision and evidence on its numbered page. No product changes yet.
+The [initial proposal](https://github.com/kyleve/Stuff/tree/e78413b6df20ffefca08318acd7e9382cc1de4ef/Plans/2026-12-18-where-flight-journeys) is open for review in [PR #739](https://github.com/kyleve/Stuff/pull/739). Keep later work on that PR while it is open. Record each phase’s implementation revision and evidence on its numbered page. See each numbered page for delivery and checks.
