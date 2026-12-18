@@ -2335,10 +2335,17 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
         try beginAttributedAction()
         let context = mutationContext()
         let generationID = mutationGenerationID()
+        struct AttributedRegion {
+            let entry: PrimaryRegion
+            let author: RecordingDeviceID
+        }
+
+        // A caller can handle a missing author inside perform. Validate the entire
+        // replacement before staging any deletions.
         let attributed = try regions.map { entry in
             guard let actor = entry.changedByDeviceID
             else { throw ActionAttributionError.missingAuthor }
-            return (entry, actor)
+            return AttributedRegion(entry: entry, author: actor)
         }
         let desiredIDs = Set(regions.map(\.region.rawValue))
         // Delete every tracked row not in the desired set (and any row with a
@@ -2354,7 +2361,9 @@ public actor SwiftDataStore: WhereStore, EvidenceBlobStore {
         // Upsert each desired region's row (membership + appearance + order),
         // collapsing any accidental duplicate rows to one (CloudKit can't
         // enforce uniqueness).
-        for (entry, actor) in attributed {
+        for region in attributed {
+            let entry = region.entry
+            let actor = region.author
             let existing = try context.fetch(GenerationScopedFetch.trackedRegions(
                 belongingTo: generationID,
                 region: entry.region,

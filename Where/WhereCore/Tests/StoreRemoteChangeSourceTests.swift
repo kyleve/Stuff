@@ -15,6 +15,7 @@ struct StoreRemoteChangeSourceTests {
     @Test func historyPrefixCannotSkipLaterSibling() async throws {
         let fixture = try TemporaryHistoryStore()
         defer { fixture.remove() }
+        let container = try fixture.makeContainer()
         let sibling = try ModelContext(fixture.makeContainer())
         sibling.author = "sibling"
         let first = SDTrackedRegion(
@@ -25,7 +26,7 @@ struct StoreRemoteChangeSourceTests {
         sibling.insert(first)
         try sibling.save()
 
-        let scanner = ModelContext(fixture.container)
+        let scanner = ModelContext(container)
         func newest() throws -> Int64 {
             let history = try scanner.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>())
             return try #require(history.map(\.transactionIdentifier).max())
@@ -36,7 +37,7 @@ struct StoreRemoteChangeSourceTests {
             ))
         }
         let inspected = try newest()
-        let store = SwiftDataStore(modelContainer: fixture.container)
+        let store = SwiftDataStore(modelContainer: container)
         #expect(try await store.trackedRegions() == [.newYork])
         let next = SDTrackedRegion(
             regionID: Region.france.rawValue,
@@ -73,7 +74,7 @@ struct StoreRemoteChangeSourceTests {
     @Test func commitAfterHistoryCheck() async throws {
         let fixture = try TemporaryHistoryStore()
         defer { fixture.remove() }
-        let container = fixture.container
+        let container = try fixture.makeContainer()
         let sibling = try fixture.makeContainer()
         let store = SwiftDataStore(modelContainer: container)
         let author = WhereCoreTestSupport.authorID
@@ -114,7 +115,8 @@ struct StoreRemoteChangeSourceTests {
     func futureImportBeforeNotification(duringRead: Bool) async throws {
         let fixture = try TemporaryHistoryStore()
         defer { fixture.remove() }
-        let store = SwiftDataStore(modelContainer: fixture.container)
+        let container = try fixture.makeContainer()
+        let store = SwiftDataStore(modelContainer: container)
         let sibling = try fixture.makeContainer()
         @Sendable func commitImport() throws {
             let other = ModelContext(sibling)
@@ -160,9 +162,10 @@ struct StoreRemoteChangeSourceTests {
     @Test func historyObserverForwardsExternalAuthorForItsStore() async throws {
         let store = try TemporaryHistoryStore()
         defer { store.remove() }
+        let container = try store.makeContainer()
         let sibling = try store.makeContainer()
         let source = try HistoryObserverRemoteChangeSource(
-            modelContainer: store.container,
+            modelContainer: container,
             localTransactionAuthor: "where-local",
         )
         let stream = source.remoteChanges
@@ -176,6 +179,7 @@ struct StoreRemoteChangeSourceTests {
         try external.save()
 
         #expect(await firstPing(stream, within: .seconds(5)))
+        await source.finishObservingForTesting()
     }
 
     /// The first tracked read catches a commit made before observation starts.
@@ -183,12 +187,13 @@ struct StoreRemoteChangeSourceTests {
     @Test func historyObserverCatchesUpAndForwardsARepeatedCounter() async throws {
         let store = try TemporaryHistoryStore()
         defer { store.remove() }
+        let container = try store.makeContainer()
         let sibling = try store.makeContainer()
         let external = ModelContext(sibling)
         external.author = "where-other-process"
-        let reader = SwiftDataStore(modelContainer: store.container)
+        let reader = SwiftDataStore(modelContainer: container)
         let source = try HistoryObserverRemoteChangeSource(
-            modelContainer: store.container,
+            modelContainer: container,
             localTransactionAuthor: "where-local",
             testingMakeObservations: {
                 let region = SDTrackedRegion(
@@ -199,7 +204,7 @@ struct StoreRemoteChangeSourceTests {
                 region.minimumDataVersion = 7
                 external.insert(region)
                 try external.save()
-                let observer = try HistoryObserver(modelContainer: store.container)
+                let observer = try HistoryObserver(modelContainer: container)
                 return Observations {
                     _ = observer.eventCounter
                     return 0
@@ -219,6 +224,7 @@ struct StoreRemoteChangeSourceTests {
         ))
         try external.save()
         #expect(await firstPing(source.remoteChanges, within: .seconds(5)))
+        await source.finishObservingForTesting()
     }
 
     /// The transaction author prevents local commits from running a second,
@@ -226,13 +232,14 @@ struct StoreRemoteChangeSourceTests {
     @Test func historyObserverSuppressesItsLocalTransactionAuthor() async throws {
         let store = try TemporaryHistoryStore()
         defer { store.remove() }
+        let container = try store.makeContainer()
         let localAuthor = "where-local"
         let source = try HistoryObserverRemoteChangeSource(
-            modelContainer: store.container,
+            modelContainer: container,
             localTransactionAuthor: localAuthor,
         )
         let stream = source.remoteChanges
-        let local = ModelContext(store.container)
+        let local = ModelContext(container)
         local.author = localAuthor
         local.insert(SDTrackedRegion(
             regionID: "us-TX",
@@ -242,6 +249,7 @@ struct StoreRemoteChangeSourceTests {
         try local.save()
 
         #expect(await firstPing(stream, within: .milliseconds(500)) == false)
+        await source.finishObservingForTesting()
     }
 
     /// A separate SwiftData store (Periscope in the app) must not invalidate
@@ -249,14 +257,15 @@ struct StoreRemoteChangeSourceTests {
     @Test func historyObserverIgnoresChangeForAnotherStore() async throws {
         let whereStore = try TemporaryHistoryStore()
         defer { whereStore.remove() }
+        let container = try whereStore.makeContainer()
         let otherStore = try TemporaryHistoryStore()
         defer { otherStore.remove() }
         let source = try HistoryObserverRemoteChangeSource(
-            modelContainer: whereStore.container,
+            modelContainer: container,
             localTransactionAuthor: "where-local",
         )
         let stream = source.remoteChanges
-        let other = ModelContext(otherStore.container)
+        let other = try ModelContext(otherStore.makeContainer())
         other.author = "periscope"
         other.insert(SDTrackedRegion(
             regionID: "us-TX",
@@ -266,18 +275,20 @@ struct StoreRemoteChangeSourceTests {
         try other.save()
 
         #expect(await firstPing(stream, within: .milliseconds(500)) == false)
+        await source.finishObservingForTesting()
     }
 
     /// Observation tasks must not retain the source past its owner's lifetime.
     @Test func historyObserverSourceFinishesWhenReleased() async throws {
         let store = try TemporaryHistoryStore()
         defer { store.remove() }
+        let container = try store.makeContainer()
         weak var weakSource: HistoryObserverRemoteChangeSource?
         let stream: AsyncStream<Void>
 
         do {
             let source = try HistoryObserverRemoteChangeSource(
-                modelContainer: store.container,
+                modelContainer: container,
                 localTransactionAuthor: "where-local",
             )
             weakSource = source
@@ -289,9 +300,10 @@ struct StoreRemoteChangeSourceTests {
     }
 }
 
+/// Keep only the directory here. A retained container keeps SQLite files open when
+/// the test's deferred cleanup unlinks them. Open each container after registering cleanup.
 private struct TemporaryHistoryStore {
-    let directory: URL
-    let container: ModelContainer
+    private let directory: URL
 
     init() throws {
         directory = FileManager.default.temporaryDirectory.appending(
@@ -299,14 +311,9 @@ private struct TemporaryHistoryStore {
             directoryHint: .isDirectory,
         )
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        container = try Self.makeContainer(in: directory)
     }
 
     func makeContainer() throws -> ModelContainer {
-        try Self.makeContainer(in: directory)
-    }
-
-    private static func makeContainer(in directory: URL) throws -> ModelContainer {
         let schema = Schema(SwiftDataStore.inspectorModelTypes)
         let configuration = ModelConfiguration(
             schema: schema,
