@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<linearGradient id="metal" x1="0" y1="0" x2="1" y2="0">
+  <stop offset="0%" stop-color="#1C2032"/>
+  <stop offset="1.5%" stop-color="#333D54"/>
+  <stop offset="4%" stop-color="#535F77"/>
+  <stop offset="8%" stop-color="#333D54"/>
+  <stop offset="23%" stop-color="#535F77"/>
+  <stop offset="73%" stop-color="#333D54"/>
+  <stop offset="90%" stop-color="#242B3E"/>
+  <stop offset="96%" stop-color="#333D54"/>
+  <stop offset="99%" stop-color="#242B3E"/>
+  <stop offset="100%" stop-color="#1C2032"/>
+</linearGradient>
+<linearGradient id="light" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.4"/>
+  <stop offset="9%" stop-color="#FFFFFF" stop-opacity="0.17"/>
+  <stop offset="44%" stop-color="#FFFFFF" stop-opacity="0.015"/>
+  <stop offset="79%" stop-color="#0E183B" stop-opacity="0.06"/>
+  <stop offset="96%" stop-color="#00081C" stop-opacity="0.21"/>
+  <stop offset="100%" stop-color="#00081C" stop-opacity="0.33"/>
+</linearGradient>
+<linearGradient id="cap" x1="0" y1="0" x2="1" y2="0">
+  <stop offset="0%" stop-color="#242B3E"/>
+  <stop offset="19%" stop-color="#8B9BB5"/>
+  <stop offset="68%" stop-color="#4C5D78"/>
+  <stop offset="100%" stop-color="#1C2032"/>
+</linearGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="1" y2="0">
+  <stop offset="0%" stop-color="#535F77"/>
+  <stop offset="38%" stop-color="#8B9BB5"/>
+  <stop offset="80%" stop-color="#4C5D78"/>
+  <stop offset="100%" stop-color="#333D54"/>
+</linearGradient>
+<linearGradient id="feet" x1="0" y1="0" x2="1" y2="0">
+  <stop offset="0%" stop-color="#090D17"/>
+  <stop offset="15%" stop-color="#0D111D"/>
+  <stop offset="83%" stop-color="#0D111D"/>
+  <stop offset="100%" stop-color="#070D1B"/>
+</linearGradient>
+</defs>
+<rect x="203" y="807" width="618" height="67" rx="30" fill="url(#feet)"/>
+<rect x="148" y="413" width="728" height="256" rx="45" fill="url(#feet)"/>
+<path d="M100 690 Q96 622 159 592 Q178 580 215 580 H809 Q846 580 865 592 Q928 622 924 690 Z" fill="url(#cap)"/>
+<rect x="100" y="604" width="824" height="241" rx="72" fill="#121522"/>
+<rect x="100" y="604" width="824" height="233" rx="72" fill="url(#metal)"/>
+<rect x="100" y="604" width="824" height="233" rx="72" fill="url(#light)"/>
+<path d="M103 669 Q106 604 175 604 H849 Q917 604 921 669 Q910 610 852 610 H172 Q114 610 103 669Z" fill="url(#rim)"/>
+<path d="M100 283 Q96 215 159 162 Q178 150 215 150 H809 Q846 150 865 162 Q928 215 924 283 Z" fill="url(#cap)"/>
+<rect x="100" y="197" width="824" height="376" rx="72" fill="#121522"/>
+<rect x="100" y="197" width="824" height="368" rx="72" fill="url(#metal)"/>
+<rect x="100" y="197" width="824" height="368" rx="72" fill="url(#light)"/>
+<path d="M103 262 Q106 197 175 197 H849 Q917 197 921 262 Q910 203 852 203 H172 Q114 203 103 262Z" fill="url(#rim)"/>
+</svg>
