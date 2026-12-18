@@ -8,12 +8,26 @@ Two phones may disagree about departure time because one stopped taking readings
 
 ## Review focus
 
+- [Rebuild after sync](#when-does-a-match-change) Can a late reading separate two trips without either phone modifying the other’s data?
 - [Compare both ends](#which-recordings-belong-together) Do the checks allow a sparse recording while rejecting two flights that share just one airport?
 - [Handle ambiguity](#what-if-there-are-three-phones) Could a third recording accidentally join two distinct trips?
+
+## Where does a match live?
+
+Where saves GPS observations. It infers a flight separately for each phone when it scans those observations. If one phone stops reporting, it can still send more evidence later. Marking its recording as superseded could hide the very readings that disprove a match.
+
+Keep the conclusion in the existing [scan result](../../Where/WhereCore/Sources/DataResolution/DataIssueScanResult.swift) in memory. Give the new code a home in `Where/WhereCore/Sources/MultiDeviceReconciliation/`. Start with two flight-specific types.
+
+- `FlightJourneyReconciler.swift` compares the available recordings in a pure function. It has no store, network, clock or cache of its own.
+- `FlightJourney.swift` describes one inferred trip, its member assessments, shared status and completed travel periods. A recording without a match forms a journey of its own.
+
+The folder leaves room for other kinds of data if a second use case emerges. Flight evidence defines the rules here. No generic protocol, service registration or cleanup job is needed.
 
 ## Which recordings belong together?
 
 Two trips can have the same date and route labels. Even comparing the first and last flight timestamps directly would miss a real trip if one phone went quiet at the gate. Look for independent GPS readings placing both phones together near each end, as well as overlapping travel.
+
+**Supported travel** covers periods of observed flight motion or corroborated displacement. Silence alone adds no travel time.
 
 **Illustrative example.** The phones have nearby GPS readings at each end. Some of B's readings fall outside its supported travel. These can place the phones together without extending B's flight.
 
@@ -47,36 +61,54 @@ Use real observations in the scan window only. If short or sparse traces miss th
 
 Test pairs independently. If A matches B and B matches C, A and C may still disagree. Group a connected set only when every pair qualifies and each recorder occurs once. Otherwise leave that set separate. Each assessment appears once. A change in input ordering must never decide which trip wins.
 
+## When does a match change?
+
+**Illustrative sequence for the same trip above.** Each phone uses the evidence already on that phone. The results below describe A’s scan. Phase 03 displays them.
+
+| Event | What A derives | Work required |
+| --- | --- | --- |
+| A has only its own recording | One pending journey | First scan |
+| B’s evidence arrives and confirms the same trip | One confirmed journey, A still pending in detail | Rebuild after store invalidation |
+| The traveler reopens the day while the scan is valid | The same journey | Reuse the result in memory |
+| A late pair of simultaneous readings places the phones far apart, with both flights still supported | Two separate journeys, A pending and B confirmed | Rebuild from the changed evidence |
+| The app relaunches with that same evidence and evaluation time | The same two journeys | First scan rebuilds them without reading a saved match |
+
+The [scanner](../../Where/WhereCore/Sources/DataResolution/DataIssueScanner.swift) already decides when to reuse a result. Keep its existing key, day, scan interval and reassessment deadline. A forced refresh bypasses the cache. Committed GPS changes and imports invalidate it through [existing wiring](../../Where/WhereCore/Sources/WhereServices.swift). The next fresh scan applies the current rules, even for an earlier year. There is no history rewrite.
+
 ## Steps
 
-1. **Build a pure grouping function in WhereCore.** Use the existing [scan](../../Where/WhereCore/Sources/DataResolution/DataIssueScanner.swift) inputs, `assessment.flights` and `reads.history.rawSamples` from [ReportReader](../../Where/WhereCore/Sources/Reporting/ReportReader.swift). The projection already applies device removal. Restrict to usable GPS through the scan time. Index by recorder and time, then compare only overlapping candidates. Keep units and reasons by the policy. Add synthetic tests of both direct matches and exclusions. No daily matching, extra store read, network or saved association.
-2. **Publish the grouping with the scan.** Add a read-only journey collection to [DataIssueScanResult](../../Where/WhereCore/Sources/DataResolution/DataIssueScanResult.swift) before dismissal can hide a member. Use stable member assessment IDs in deterministic order for identity within the snapshot. Preserve each assessment, including its recording source, intervals and original progress. Include singletons. Limit publication to journeys relevant to this report’s reviews or completed history, carrying any matched member needed for context. The year read includes one day of padding on either side. If it cannot supply enough evidence, keep the recordings separate. Keep groups out of correction evidence and preserve the original review, history and deadline outputs until [UI adoption](03-shared-journey.md#what-if-the-evidence-changes). Expose which members supply a pending journey’s current status so the scanner can schedule their deadlines then.
-3. **Choose the shared status.** If any member is complete, use the arrival with the latest confirmation time. Preserve that member's uncertain timing and provenance. With none complete, prefer a current likely flight over waiting. Break ties deterministically by member ID. Use the union of **completed members' supported periods only** for history. Preserve gaps and compute days with the report calendar. A pending member cannot extend completed history. Recompute from scratch on the next accepted scan.
-4. **Check integration.** Adapt explicit scan construction in [previews](../../Where/WhereUI/Sources/Preview/FlightReviewPreviewState.swift), [PreviewSupport](../../Where/WhereUI/Sources/Preview/PreviewSupport.swift) and [UI tests](../../Where/WhereUI/Tests/YearReportModelTests.swift) with realistic member mappings. Include the calendar inspection, review model and Resolve model test fixtures. Verify that dismissal, late evidence and recorder removal do not leave stale groups. Update the [Core README](../../Where/WhereCore/README.md#detection-notifications--the-rest). Follow [resolution](../../Where/WhereCore/Sources/DataResolution/AGENTS.md), [trajectory](../../Where/WhereCore/Sources/DataResolution/Flights/AGENTS.md) and [fixture](../../Where/WhereCore/Tests/AGENTS.md) rules.
+1. **Use the scanner’s inputs.** Call the reconciler once per fresh scan attempt after `SampleCorrectionAssessment.assess`, before filtering dismissals. Pass `assessment.flights`, the removal-filtered `reads.history.rawSamples` from [ReportReader](../../Where/WhereCore/Sources/Reporting/ReportReader.swift), and the scan’s time and calendar. Restrict to usable GPS through that time. The year read includes 24 hours on either side. Keep recordings separate if that window lacks enough context. [Correction transactions](../../Where/WhereCore/Sources/DataResolution/SampleCorrectionCoordinator.swift) also call the assessment. Keeping the call in the scanner leaves these writes independent of matching.
+2. **Build and test the groups.** Index by recorder and time, then compare only overlapping candidates. Keep units and reasons beside the matching rules. Use a deterministic ordering of members for journey identity within the result. Preserve every member’s source, intervals and original progress. Test both matches and exclusions.
+
+   Two departures on one recorder can share an assessment ID if conflicting samples reuse a UUID. Keep both flights separate in that case. Distinguish them within the scan using the assessment ID and departure time. Carry that distinction through review and history lookups without changing any stored IDs.
+3. **Choose the shared status.** Use the latest confirmed arrival, with its uncertainty and provenance. With none complete, prefer a current likely flight over waiting. Break ties deterministically by member ID. Expose contributing members so [phase 03](03-shared-journey.md#what-if-the-evidence-changes) can schedule their deadlines. Use the union of completed members’ supported periods for history. A pending member cannot extend it. Preserve gaps and compute days with the report calendar.
+4. **Publish one result.** Add read-only journeys to `DataIssueScanResult`. Include journeys relevant to the report’s reviews or completed history, retaining matched members needed for context. Preserve the existing reviews, correction evidence, history and deadlines in this phase. Overlapping scans can compute independently. If the scanner rejects a result after invalidation or a tracked-region change, discard its journeys too. A cache hit reuses the entire accepted result.
+5. **Check integration.** Adapt explicit scan construction in [previews](../../Where/WhereUI/Sources/Preview/FlightReviewPreviewState.swift), [PreviewSupport](../../Where/WhereUI/Sources/Preview/PreviewSupport.swift) and [UI tests](../../Where/WhereUI/Tests/YearReportModelTests.swift) with realistic member mappings. Include calendar inspection, review model and Resolve model fixtures. Document the read-only behavior in the [Core README](../../Where/WhereCore/README.md#detection-notifications--the-rest). Follow [resolution](../../Where/WhereCore/Sources/DataResolution/AGENTS.md), [trajectory](../../Where/WhereCore/Sources/DataResolution/Flights/AGENTS.md) and [fixture](../../Where/WhereCore/Tests/AGENTS.md) rules.
 
 ## Acceptance and verification
 
-From the repository root, regenerate with `./ide --no-open` if adding files. Use [running-tests](../../.agents/skills/running-tests/SKILL.md). The first suite below is proposed.
+From the repository root, regenerate with `./ide --no-open` if adding files. Use [running-tests](../../.agents/skills/running-tests/SKILL.md). The first suite below is proposed. Extend [scanner tests](../../Where/WhereCore/Tests/DataIssueScannerTests.swift) for the sequence above. Follow the [scripted remote import](../../Where/WhereCore/Tests/WhereServicesTests.swift) example. Allow change notifications to coalesce and check the eventual result without forcing a refresh.
 
 | Check | Expected evidence |
 | --- | --- |
-| `./test --only WhereCoreTests/FlightJourneyMatchingTests --only WhereCoreTests/FlightTrajectoryAnalyzerTests` | Match the asymmetric example, a shorter trip and an overnight trip. Vary overlap, time, distance and accuracy on both sides of the limits. Reject reverse routes, separate legs, contradictory fixes, missing endpoints, legacy sources and ambiguous chains. Reordering and exact duplicates leave membership and status stable. |
-| `./test --only WhereCoreTests/DataIssueScannerTests --only WhereCoreTests/SampleCorrectionCoordinatorTests --only WhereCoreTests/FlightPointCorrectionAssessmentTests` | Compare original assessment IDs, pending states, proposals, eligible point IDs, deadlines and counts with grouping ignored. No expansion of authority. Two confirmations yield one history event in the new projection. Test dismissal, late arrivals, uncertain timing, removed devices and an invalidated scan finishing late. |
-| `./test WhereCoreTests WhereUITests` and `./swiftformat --lint` | Existing readers and explicit fixtures build and pass. Scan publication changes no visible surface yet. |
+| `./test --only WhereCoreTests/FlightJourneyReconcilerTests --only WhereCoreTests/FlightTrajectoryAnalyzerTests` | Match the asymmetric example, a shorter trip and an overnight trip. Vary overlap, time, distance and accuracy on both sides of the limits. Reject reverse routes, separate legs, contradictory fixes, missing endpoints, legacy sources and ambiguous chains. Reordering and exact duplicates leave membership and status stable. Reverse two conflicting departures with the same ID and verify both remain separate. |
+| `./test --only WhereCoreTests/DataIssueScannerTests --only WhereCoreTests/WhereServicesTests` | A valid cache hit keeps the revision. A forced scan and a new scanner over the same data and fixed clock reproduce the journeys under fresh revisions. Local fixes and simulated remote imports can join or split journeys even when totals stay equal. Invalidate during a suspended read and verify the old grouping cannot return. |
+| `./test --only WhereCoreTests/SampleCorrectionCoordinatorTests --only WhereCoreTests/FlightPointCorrectionAssessmentTests` and the scanner checks above | Scanning leaves raw observations and attribution revisions untouched. Compare against a scan of the same inputs without grouping. Assessment IDs, progress, proposals, eligible point IDs, deadlines and counts must agree. Verify dismissal, removal cutoffs, arrival uncertainty and one completed journey for two confirmations. |
+| `./test WhereCoreTests WhereUITests` and `./swiftformat --lint` | Existing readers and explicit fixtures build and pass. Check the diff for any new persistence, backup, sync or correction writes. Scan publication changes no visible surface yet. |
 
 ## Recovery
 
-If a candidate is unsafe, leave it separate and add the counterexample alongside a positive case. If the grouped result outlives a scan, remove that extra cache and rebuild from the accepted result. Withhold UI adoption until the matcher and protection tests pass. There is no persisted group to unwind.
+If a candidate is unsafe, leave it separate and add the counterexample alongside a positive case. If old groups return after a change, trace the store signal and scan revision. Discard rejected output as a unit and request a fresh scan. Withhold UI adoption until the matcher and protection tests pass. There is no persisted group to unwind.
 
 ## Scope and decisions
 
-- [US-02 and US-03](README.md#user-stories) · [R-02 through R-05](README.md#requirements) cover grouping, display evidence and protected edits. [X-01 through X-04](README.md#not-required-and-explicitly-avoided) apply.
-- December 18, 2026 · The owner accepted a shared result on strong matches. [Q-01 through Q-03](README.md#questions-and-resolutions) separate the agreed behavior from the proposed matching limits.
+- [US-02 and US-03](README.md#user-stories) · [R-02 through R-06](README.md#requirements) cover grouping, display evidence and protected edits. [X-01 through X-05](README.md#not-required-and-explicitly-avoided) apply.
+- December 18, 2026 · The owner accepted a shared result on strong matches. [Q-01 through Q-05](README.md#questions-and-resolutions) cover presentation, edit authority and the lifetime of a match. Numeric limits remain proposals.
 
 ## Progress and execution record
 
 - [ ] Verify positive and negative cases with synthetic tracks.
-- [ ] Publish the read-only result and check scan, correction and fixture compatibility.
+- [ ] Publish journeys with the scan. Verify reuse, invalidation, reconstruction and unchanged source data and edits.
 - [ ] Review, document the limits and publish.
 
 No implementation or acceptance checks yet.

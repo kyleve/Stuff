@@ -22,7 +22,7 @@ Use the same **supported travel intervals** that already determine the travel da
 | --- | --- |
 | A pending flight has only Monday travel and later ordinary readings | Monday only, even with Tuesday samples from another device |
 | Travel runs 11:55 PM Monday to 12:10 AM Tuesday | Both days when sampled |
-| Monday travel, Wednesday ground confirmation, a previously excluded Tuesday GPS point in between | Keep Tuesday’s review so the traveler can restore the point. Tuesday has no historical flight indicator |
+| Completed flight with Monday travel, Wednesday ground confirmation and a previously excluded Tuesday GPS point in between | Keep Tuesday’s review so the traveler can restore the point. Tuesday has no historical flight indicator |
 | A different flight completed on Wednesday | Keep its ready edits or completed status without Monday's wait |
 
 ## Preserve correction protection
