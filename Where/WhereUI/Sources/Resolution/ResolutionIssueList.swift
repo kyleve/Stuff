@@ -113,16 +113,19 @@ private struct FlightReviewLink: View {
     @Environment(\.stylesheet.flightStatus.motion) private var motion
 
     var body: some View {
+        let flight = review.flight
+        let status = WhereFormat.flightStatus(review.state, flight: flight)
         NavigationLink {
             FlightDayDetailView(review: review, report: report)
         } label: {
-            VStack(alignment: .leading) {
-                Text(WhereFormat.resolutionReviewDate(review.day.day, calendar: report.calendar))
-                    .font(.headline)
-                FlightStatusBanner(review: review)
-                    .id(review.flight?.id)
-                    .transition(FlightBannerTransition(motion: motion))
-            }
+            ResolutionIssueLabel(
+                title: WhereFormat.resolutionReviewDate(review.day.day, calendar: report.calendar),
+                subtitle: String(localized: status.title),
+                route: flight.map(review.flightRegions(for:)),
+            )
+            .modifier(FlightBannerReveal(hasFlight: flight != nil))
+            .id(flight?.id)
+            .transition(FlightBannerTransition(motion: motion))
         }
     }
 }
@@ -177,17 +180,22 @@ private struct ResolutionIssueLabel: View {
     @Environment(\.stylesheet) private var stylesheet
     let title: String
     let subtitle: String?
+    var route: GPSCorrectionReview.FlightRegions?
 
     var body: some View {
         VStack(alignment: .leading, spacing: stylesheet.spacing.xxSmall) {
-            Text(title)
-                .font(.headline)
+            if let route {
+                FlightBannerHeading(title: title, regions: route)
+            } else {
+                Text(title)
+            }
             if let subtitle {
                 Text(subtitle)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
         }
+        .font(.headline)
         .padding(.vertical, stylesheet.spacing.xSmall)
     }
 }

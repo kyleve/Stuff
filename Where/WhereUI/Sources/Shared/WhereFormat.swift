@@ -687,6 +687,52 @@ enum WhereFormat {
         return String(localized: .resolutionFlightDetailExplanation(speed, removedNames))
     }
 
+    struct FlightStatusText {
+        let title: LocalizedStringResource
+        let explanation: LocalizedStringResource
+    }
+
+    static func flightStatus(
+        _ state: GPSCorrectionReview.State,
+        flight: FlightAssessment?,
+    ) -> FlightStatusText {
+        if let flight {
+            switch flight.progress {
+                case .flightLikely:
+                    return .init(
+                        title: .flightStatusLikelyTitle,
+                        explanation: .flightStatusLikelyDescription,
+                    )
+                case .awaitingArrival:
+                    return .init(
+                        title: .flightStatusWaitingTitle,
+                        explanation: .flightStatusWaitingDescription,
+                    )
+                case let .completed(arrival):
+                    if arrival.isTimingUncertain {
+                        return .init(
+                            title: .flightStatusUncertainTitle,
+                            explanation: .flightStatusUncertainDescription,
+                        )
+                    }
+            }
+        }
+        return switch state {
+            case .pending:
+                .init(
+                    title: .flightStatusArrivalTitle,
+                    explanation: .flightStatusArrivalDescription,
+                )
+            case .ready:
+                .init(title: .flightStatusReadyTitle, explanation: .flightStatusReadyDescription)
+            case .completed:
+                .init(
+                    title: .flightStatusCompletedTitle,
+                    explanation: .flightStatusCompletedDescription,
+                )
+        }
+    }
+
     static func flightRouteAccessibility(_ regions: GPSCorrectionReview.FlightRegions) -> String? {
         switch (regions.departure, regions.arrival) {
             case let (from?, to?):

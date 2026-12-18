@@ -6,8 +6,7 @@ import WhereCore
 struct FlightBannerHeading: View {
     let title: String
     let regions: GPSCorrectionReview.FlightRegions
-    let phase: TransitionPhase
-
+    @Environment(\.flightBannerPhase) private var phase
     @Environment(\.stylesheet.flightStatus) private var style
 
     var body: some View {
@@ -22,7 +21,6 @@ struct FlightBannerHeading: View {
                 Text(title).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
             }
         }
-        .font(style.titleFont)
     }
 }
 

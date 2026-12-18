@@ -3,7 +3,7 @@ import SnapshotKit
 import SwiftUI
 import WhereCore
 
-/// Shared by the live notice on Locations and the historical correction reviews.
+/// The standalone card on Locations and Flight Day.
 struct FlightStatusBanner: View {
     let review: GPSCorrectionReview
     private let flight: FlightAssessment?
@@ -14,26 +14,19 @@ struct FlightStatusBanner: View {
     }
 
     @Environment(\.stylesheet.flightStatus) private var style
-    @Environment(\.flightBannerIsLeaving) private var isLeaving
-    @MotionIsStatic private var motionIsStatic
-    @State private var hasAppeared = false
 
     var body: some View {
-        // A review can already be present when its screen mounts, before there
-        // is an insertion transaction. Only the first appearance needs a reveal.
         let regions = flight.map(review.flightRegions(for:))
-        let arrived = hasAppeared || motionIsStatic || flight == nil
+        let status = WhereFormat.flightStatus(review.state, flight: flight)
+        let title = String(localized: status.title)
         VStack(alignment: .leading, spacing: style.spacing) {
             if let regions {
-                FlightBannerHeading(
-                    title: title,
-                    regions: regions,
-                    phase: isLeaving ? .didDisappear : (arrived ? .identity : .willAppear),
-                )
+                FlightBannerHeading(title: title, regions: regions)
+                    .font(style.titleFont)
             } else {
                 Label(title, systemSymbol: .locationCircle).font(.headline)
             }
-            Text(explanation)
+            Text(status.explanation)
                 .font(style.bodyFont)
                 .foregroundStyle(flight == nil ? Color.secondary : style.ink
                     .opacity(style.explanationOpacity))
@@ -49,56 +42,33 @@ struct FlightStatusBanner: View {
         }
         .contentShape(style.shape)
         .accessibilityElement(children: .combine)
-        .opacity(arrived ? 1 : 0)
-        .scaleEffect(arrived ? 1 : style.motion.hiddenScale, anchor: .top)
-        .offset(y: arrived ? 0 : -style.motion.lift)
-        .animation(style.motion.reveal, value: arrived)
-        .onAppear { hasAppeared = true }
-    }
-
-    private var title: String {
-        if let flight {
-            switch flight.progress {
-                case .flightLikely: return String(localized: .flightStatusLikelyTitle)
-                case .awaitingArrival: return String(localized: .flightStatusWaitingTitle)
-                case let .completed(arrival):
-                    if arrival
-                        .isTimingUncertain
-                    {
-                        return String(localized: .flightStatusUncertainTitle)
-                    }
-            }
-        }
-        return switch review.state {
-            case .pending: String(localized: .flightStatusArrivalTitle)
-            case .ready: String(localized: .flightStatusReadyTitle)
-            case .completed: String(localized: .flightStatusCompletedTitle)
-        }
-    }
-
-    private var explanation: String {
-        if let flight {
-            switch flight.progress {
-                case .flightLikely: return String(localized: .flightStatusLikelyDescription)
-                case .awaitingArrival: return String(localized: .flightStatusWaitingDescription)
-                case let .completed(arrival):
-                    if arrival
-                        .isTimingUncertain
-                    {
-                        return String(localized: .flightStatusUncertainDescription)
-                    }
-            }
-        }
-        return switch review.state {
-            case .pending: String(localized: .flightStatusArrivalDescription)
-            case .ready: String(localized: .flightStatusReadyDescription)
-            case .completed: String(localized: .flightStatusCompletedDescription)
-        }
+        .modifier(FlightBannerReveal(hasFlight: flight != nil))
     }
 }
 
 extension EnvironmentValues {
-    @Entry fileprivate var flightBannerIsLeaving = false
+    @Entry var flightBannerPhase: TransitionPhase = .identity
+}
+
+/// A review can already be visible when its screen mounts, before there is an
+/// insertion transaction. Reveal the row or card and its plane together.
+struct FlightBannerReveal: ViewModifier {
+    let hasFlight: Bool
+    @Environment(\.stylesheet.flightStatus.motion) private var motion
+    @Environment(\.flightBannerPhase) private var phase
+    @MotionIsStatic private var motionIsStatic
+    @State private var hasAppeared = false
+
+    func body(content: Content) -> some View {
+        let arrived = hasAppeared || motionIsStatic || !hasFlight
+        content
+            .environment(\.flightBannerPhase, arrived ? phase : .willAppear)
+            .opacity(arrived ? 1 : 0)
+            .scaleEffect(arrived ? 1 : motion.hiddenScale, anchor: .top)
+            .offset(y: arrived ? 0 : -motion.lift)
+            .animation(motion.reveal, value: arrived)
+            .onAppear { hasAppeared = true }
+    }
 }
 
 /// Keep the outgoing plane moving inside the disappearing control, while a
@@ -109,7 +79,7 @@ struct FlightBannerTransition: Transition {
     func body(content: Content, phase: TransitionPhase) -> some View {
         let leaving = phase == .didDisappear
         content
-            .environment(\.flightBannerIsLeaving, leaving)
+            .environment(\.flightBannerPhase, leaving ? .didDisappear : .identity)
             .allowsHitTesting(!leaving)
             .accessibilityHidden(leaving)
             .opacity(leaving ? 0 : 1)

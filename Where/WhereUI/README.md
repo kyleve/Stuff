@@ -343,6 +343,8 @@ The plane flies in on first appearance and flies out as the notice leaves.
 An updated reading for the same flight keeps the plane in place. Reduce Motion
 removes the plane travel and the card's lift and scale.
 Resolve groups flight reviews by month, with the newest month and review days first.
+Pending and completed rows show the route beside the date when it fits, with
+the status below. Opening the row shows the full explanation on Flight Day.
 Pending and completed reviews do not count as actionable issues. Historical device
 labels use the latest saved name, including after device removal.
 Reviews show flight evidence and the exact sample edits. Device labels appear
