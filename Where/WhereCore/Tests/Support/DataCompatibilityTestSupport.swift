@@ -7,6 +7,9 @@ actor ScriptedDataCompatibilityTransport: DataCompatibilityTransport {
         userRecordName: "account-a",
     ))
     var remote: PersistedDataModelVersion?
+    private var domainError: (any Error)?
+    private var nextLookup: RecordingRetirementSuspension?
+    private var nextAdvance: RecordingRetirementSuspension?
     var readError: (any Error)?
     var saveError: (any Error)?
     var saveCount = 0
@@ -23,7 +26,26 @@ actor ScriptedDataCompatibilityTransport: DataCompatibilityTransport {
     }
 
     func domain() async throws -> DataCompatibilityDomain {
-        currentDomain
+        let lookup = nextLookup
+        nextLookup = nil
+        let captured = currentDomain
+        await lookup?.hold()
+        if let domainError {
+            throw domainError
+        }
+        return captured
+    }
+
+    func holdNextLookup(_ lookup: RecordingRetirementSuspension) {
+        nextLookup = lookup
+    }
+
+    func setDomainError(_ error: (any Error)?) {
+        domainError = error
+    }
+
+    func holdNextAdvance(_ hold: RecordingRetirementSuspension) {
+        nextAdvance = hold
     }
 
     nonisolated func accountChanges() -> AsyncStream<Void> {
@@ -48,6 +70,9 @@ actor ScriptedDataCompatibilityTransport: DataCompatibilityTransport {
         to version: DataModelVersion,
     ) async throws -> PersistedDataModelVersion {
         saveCount += 1
+        let hold = nextAdvance
+        nextAdvance = nil
+        await hold?.hold()
         if let conflictVersion {
             self.conflictVersion = nil
             remote = .init(version: conflictVersion, revision: "conflict")
@@ -117,6 +142,7 @@ actor ScriptedDataCompatibilityTransport: DataCompatibilityTransport {
 final class InMemoryDataCompatibilityReceipt: DataCompatibilityReceiptStoring {
     var receipt: DataCompatibilityReceipt?
     var failure: (any Error)?
+    var writeFailure: (any Error)?
 
     init(receipt: DataCompatibilityReceipt? = nil) {
         self.receipt = receipt
@@ -130,6 +156,9 @@ final class InMemoryDataCompatibilityReceipt: DataCompatibilityReceiptStoring {
     }
 
     func save(_ receipt: DataCompatibilityReceipt) throws {
+        if let writeFailure {
+            throw writeFailure
+        }
         if let failure {
             throw failure
         }

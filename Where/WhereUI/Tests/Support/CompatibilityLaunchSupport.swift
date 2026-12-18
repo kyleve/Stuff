@@ -45,6 +45,9 @@ final class CompatibilityPollClock {
 
 actor LaunchCompatibilityTransport: DataCompatibilityTransport {
     var version: DataModelVersion
+    private var firstLookup: CompatibilityWorkHold?
+    private var domainError: DataCompatibilityTransportError?
+    private(set) var reads = 0
     private var firstRead: CompatibilityWorkHold?
     private var readError: DataCompatibilityTransportError?
     private var currentDomain = DataCompatibilityDomain.cloud(.init(
@@ -73,11 +76,24 @@ actor LaunchCompatibilityTransport: DataCompatibilityTransport {
         readError = error
     }
 
+    func holdIdentity(_ hold: CompatibilityWorkHold, error: DataCompatibilityTransportError?) {
+        firstLookup = hold
+        domainError = error
+    }
+
     func domain() async throws -> DataCompatibilityDomain {
-        currentDomain
+        let captured = currentDomain
+        let hold = firstLookup
+        firstLookup = nil
+        await hold?.wait()
+        if let domainError {
+            throw domainError
+        }
+        return captured
     }
 
     func read(domain _: DataCompatibilityDomain) async throws -> PersistedDataModelVersion? {
+        reads += 1
         let hold = firstRead
         firstRead = nil
         await hold?.wait()

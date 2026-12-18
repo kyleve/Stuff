@@ -1,6 +1,8 @@
 import Foundation
 import Observation
+import RegionKit
 import SwiftData
+import Synchronization
 import Testing
 @_spi(Testing) @testable import WhereCore
 
@@ -8,6 +10,139 @@ import Testing
 /// drivable off-device: the scripted double on demand, and a production history
 /// observer watching a temporary on-disk store.
 struct StoreRemoteChangeSourceTests {
+    /// Compare two bookmarks on a real store. Saving the latest ID at completion acknowledges
+    /// changes the scan has never seen. Advancing through only the inspected prefix catches up.
+    @Test func historyPrefixCannotSkipLaterSibling() async throws {
+        let fixture = try TemporaryHistoryStore()
+        defer { fixture.remove() }
+        let sibling = try ModelContext(fixture.makeContainer())
+        sibling.author = "sibling"
+        let first = SDTrackedRegion(
+            regionID: Region.newYork.rawValue,
+            generationID: .initial,
+            changedBy: WhereCoreTestSupport.authorID,
+        )
+        sibling.insert(first)
+        try sibling.save()
+
+        let scanner = ModelContext(fixture.container)
+        func newest() throws -> Int64 {
+            let history = try scanner.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>())
+            return try #require(history.map(\.transactionIdentifier).max())
+        }
+        func pending(after cursor: Int64) throws -> [DefaultHistoryTransaction] {
+            try scanner.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>(
+                predicate: #Predicate { $0.transactionIdentifier > cursor },
+            ))
+        }
+        let inspected = try newest()
+        let store = SwiftDataStore(modelContainer: fixture.container)
+        #expect(try await store.trackedRegions() == [.newYork])
+        let next = SDTrackedRegion(
+            regionID: Region.france.rawValue,
+            generationID: .initial,
+            changedBy: WhereCoreTestSupport.authorID,
+        )
+        next.minimumDataVersion = 7
+        sibling.insert(next)
+        try sibling.save()
+        let completion = try newest()
+        #expect(completion > inspected)
+        #expect(try pending(after: completion).isEmpty)
+        #expect(try pending(after: inspected).map(\.author) == ["sibling"])
+
+        // Simulate loss of the inspected prefix while this reader is terminated. A later
+        // sibling transaction is no substitute for a local rescan of existing requirements.
+        try scanner.deleteHistory(HistoryDescriptor<DefaultHistoryTransaction>())
+        #expect(try scanner.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>()).isEmpty)
+        sibling.insert(SDTrackedRegion(
+            regionID: Region.california.rawValue,
+            generationID: .initial,
+            changedBy: WhereCoreTestSupport.authorID,
+        ))
+        try sibling.save()
+        #expect(try scanner.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>()).count == 1)
+        let restarted = try SwiftDataStore(modelContainer: fixture.makeContainer())
+        await #expect(throws: StoreRecordCompatibilityError.requiresUpdate(.init(rawValue: 7))) {
+            try await restarted.trackedRegions()
+        }
+    }
+
+    /// At this callback SwiftData has accepted the save but has not yet written the changes.
+    /// A competing commit here is deliberately later than our final history read.
+    @Test func commitAfterHistoryCheck() async throws {
+        let fixture = try TemporaryHistoryStore()
+        defer { fixture.remove() }
+        let container = fixture.container
+        let sibling = try fixture.makeContainer()
+        let store = SwiftDataStore(modelContainer: container)
+        let author = WhereCoreTestSupport.authorID
+        let original = PrimaryRegion(region: .newYork, appearance: nil, order: 0)
+        try await store.perform { try await store.setPrimaryRegions([original], changedBy: author) }
+        let injected = Mutex(false)
+        let token = NotificationCenter.default.addObserver(
+            forName: ModelContext.willSave,
+            object: nil,
+            queue: nil,
+        ) { notification in
+            guard let context = notification.object as? ModelContext,
+                  context.container === container else { return }
+            do {
+                let external = ModelContext(sibling)
+                let row = try #require(external.fetch(FetchDescriptor<SDTrackedRegion>()).first)
+                row.minimumDataVersion = 7
+                row.emoji = "future"
+                try external.save()
+                injected.withLock { $0 = true }
+            } catch { Issue.record(error) }
+        }
+        defer { NotificationCenter.default.removeObserver(token) }
+        try await store.perform { try await store.setPrimaryRegions([], changedBy: author) }
+        #expect(injected.withLock { $0 })
+        let result = try ModelContext(fixture.makeContainer())
+        let rows = try result.fetch(FetchDescriptor<SDTrackedRegion>())
+        // STU-379. This is a negative control for the proposed final history check.
+        // The pending v6 delete erases the v7 row. A rollout needs a different guarantee.
+        withKnownIssue("A history read and a SwiftData save are separate operations") {
+            #expect(rows.first?.minimumDataVersion == 7)
+        }
+    }
+
+    /// No observer runs on these containers. Test a future commit after opening but
+    /// before the first fetch, and after the snapshot read but before its result escapes.
+    @Test(arguments: [false, true])
+    func futureImportBeforeNotification(duringRead: Bool) async throws {
+        let fixture = try TemporaryHistoryStore()
+        defer { fixture.remove() }
+        let store = SwiftDataStore(modelContainer: fixture.container)
+        let sibling = try fixture.makeContainer()
+        @Sendable func commitImport() throws {
+            let other = ModelContext(sibling)
+            let row = SDTrackedRegion(
+                regionID: Region.france.rawValue,
+                generationID: .initial,
+                changedBy: WhereCoreTestSupport.authorID,
+            )
+            row.minimumDataVersion = 7
+            other.insert(row)
+            try other.save()
+        }
+        if duringRead {
+            await #expect(throws: RecordingPersistenceError.dataGenerationChanged) {
+                try await store.readSnapshot {
+                    let result = try await store.trackedRegions()
+                    try commitImport()
+                    return result
+                }
+            }
+        } else {
+            try commitImport()
+        }
+        await #expect(throws: StoreRecordCompatibilityError.requiresUpdate(.init(rawValue: 7))) {
+            try await store.trackedRegions()
+        }
+    }
+
     /// The scripted double yields on `yield()`, so a test can drive the
     /// store-observes-remote-change path deterministically.
     @Test func scriptedSourceYields() async {
@@ -51,15 +186,18 @@ struct StoreRemoteChangeSourceTests {
         let sibling = try store.makeContainer()
         let external = ModelContext(sibling)
         external.author = "where-other-process"
+        let reader = SwiftDataStore(modelContainer: store.container)
         let source = try HistoryObserverRemoteChangeSource(
             modelContainer: store.container,
             localTransactionAuthor: "where-local",
             testingMakeObservations: {
-                external.insert(SDTrackedRegion(
+                let region = SDTrackedRegion(
                     regionID: "us-TX",
                     generationID: .initial,
                     changedBy: WhereCoreTestSupport.authorID,
-                ))
+                )
+                region.minimumDataVersion = 7
+                external.insert(region)
                 try external.save()
                 let observer = try HistoryObserver(modelContainer: store.container)
                 return Observations {
@@ -69,6 +207,10 @@ struct StoreRemoteChangeSourceTests {
             },
         )
 
+        // The import landed during observer setup. No notification has reached the reader.
+        await #expect(throws: StoreRecordCompatibilityError.requiresUpdate(.init(rawValue: 7))) {
+            try await reader.trackedRegions()
+        }
         try #require(await firstPing(source.remoteChanges, within: .seconds(5)))
         external.insert(SDTrackedRegion(
             regionID: "us-CA",

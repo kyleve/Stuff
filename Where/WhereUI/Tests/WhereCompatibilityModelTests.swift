@@ -11,6 +11,61 @@ import Testing
 
 @MainActor
 struct WhereCompatibilityModelTests {
+    /// Current launch cannot make local progress with a good receipt until identity returns.
+    @Test(arguments: [LifecycleReason.userForeground, .background(.location)], [true, false])
+    func stalledIdentityPreventsColdLaunch(reason: LifecycleReason, fails: Bool) async throws {
+        let harness = CompatibilityLaunchHarness()
+        let transport = LaunchCompatibilityTransport(version: 6)
+        let receipts = LaunchCompatibilityReceipt()
+        receipts.value = try await .init(
+            domain: transport.domain(),
+            version: .init(rawValue: 6),
+            access: .verified,
+            removedDeviceID: nil,
+        )
+        let lookup = CompatibilityWorkHold()
+        await transport.holdIdentity(
+            lookup,
+            error: fails ? .unavailable(URLError(.notConnectedToInternet)) : nil,
+        )
+        let model = model(
+            currentVersion: 6,
+            context: .testing,
+            harness: harness,
+            transport: transport,
+            receipts: receipts,
+        )
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: reason)
+        let launch = Task { await launcher.run() }
+        defer {
+            lookup.release()
+            launcher.phase.gateHandle?.fail(CancellationError())
+            launch.cancel()
+        }
+        try await waitForAsync { lookup.isWaiting }
+        #expect(model.compatibility.isBlocking(model))
+        #expect(model.session == nil)
+        #expect(harness.opens == 0)
+        #expect(await transport.reads == 0)
+        #expect(receipts.value?.access == .verified)
+
+        lookup.release()
+        if fails {
+            try await waitForAsync { launcher.phase.isAwaitingGate(LaunchStepID.compatibility) }
+            #expect(receipts.value?.access == .blocked)
+            #expect(model.session == nil)
+            #expect(harness.opens == 0)
+            #expect(await transport.reads == 0)
+        } else {
+            try await waitForAsync { launcher.phase.isReady }
+            #expect(harness.opens == 1)
+            #expect(model.session?.syncsWithICloud == true)
+            #expect(model.session?.isTracking == true)
+            await launch.value
+            await model.shutdownForCompatibility()
+        }
+    }
+
     @Test(arguments: [false, true])
     func sessionSyncModeFollowsTheAdmittedAccount(hasAccount: Bool) async throws {
         let transport: any DataCompatibilityTransport = if hasAccount {
@@ -519,13 +574,14 @@ struct WhereCompatibilityModelTests {
         context: InstallationRecordingContext,
         harness: CompatibilityLaunchHarness,
         transport: any DataCompatibilityTransport,
+        receipts: LaunchCompatibilityReceipt? = nil,
         now: @escaping @Sendable () -> Date = { Date() },
     ) -> WhereModel {
         let preferences = makePreferences()
         preferences.hasOnboarded = true
         let compatibility = WhereCompatibilityModel(coordinator: DataCompatibilityCoordinator(
             transport: transport,
-            receipts: LaunchCompatibilityReceipt(),
+            receipts: receipts ?? LaunchCompatibilityReceipt(),
             version: .init(rawValue: currentVersion),
         ))
         return WhereModel.forTesting(
