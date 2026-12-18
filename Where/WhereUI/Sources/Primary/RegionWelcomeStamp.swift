@@ -5,6 +5,7 @@ import WherePresentation
 /// The arrival mark and cancellation lines are pressed onto the page together.
 struct RegionWelcomeStamp: View {
     let regionStyle: RegionStyle
+    let outline: Path?
     @Environment(\.stylesheet) private var stylesheet
 
     var body: some View {
@@ -18,7 +19,11 @@ struct RegionWelcomeStamp: View {
                 .scaleEffect(x: -1, y: 1)
         }
         .frame(height: stamp.diameter)
-        .modifier(RegionWelcomeImpression(welcome: welcome, tint: regionStyle.tint))
+        .modifier(RegionWelcomeImpression(
+            welcome: welcome,
+            tint: regionStyle.tint,
+            outline: outline,
+        ))
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -108,8 +113,11 @@ private struct CancellationLines: View {
 
 #if DEBUG
     #Preview {
-        RegionWelcomeStamp(regionStyle: .fallbackStyle(for: .newYork))
-            .padding()
-            .whereBroadwayRoot()
+        RegionWelcomeCard(
+            presentation: .init(region: .newYork),
+            dismissAction: {},
+            planStayAction: { _ in },
+        )
+        .whereBroadwayRoot()
     }
 #endif

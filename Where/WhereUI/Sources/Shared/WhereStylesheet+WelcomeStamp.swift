@@ -36,16 +36,67 @@ extension WhereStylesheet.LocationWelcomeStyle {
         }
 
         struct Burst: Equatable {
-            var count = 32
+            var count = 18
             var distance: CGFloat = 140
             var fall: CGFloat = 42
-            var radius: CGFloat = 2.2
-            var accent = Color.orange
+            var glyphSize: CGFloat = 24
+            var rotationDegrees = 32.0
         }
     }
 }
 
 extension WhereStylesheet.LocationWelcomeStyle.Motion {
+    var printDuration: TimeInterval {
+        max(
+            border.duration,
+            watermark.delay + max(watermark.fade, watermark.spring.settlingDuration),
+        )
+    }
+
+    func borderScale(at index: Int, count: Int, elapsed: TimeInterval) -> CGFloat {
+        let progress = border.progress(at: index, count: count, elapsed: elapsed)
+        guard progress > 0, progress < 1 else { return progress }
+        return Spring(duration: 1, bounce: 0.55).value(target: 1.0, time: progress)
+    }
+
+    /// Keep the last letter or border mark on time even when a longer name
+    /// wraps or a larger card adds more marks to the perimeter.
+    struct Sweep: Equatable {
+        var delay: TimeInterval
+        var travel: TimeInterval
+        var step: TimeInterval
+
+        var duration: TimeInterval {
+            delay + travel + step
+        }
+
+        func progress(at index: Int, count: Int, elapsed: TimeInterval) -> Double {
+            guard elapsed < duration else { return 1 }
+            let start = delay + travel * Double(index) / Double(max(1, count - 1))
+            return min(1, max(0, (elapsed - start) / step))
+        }
+    }
+
+    struct Watermark: Equatable {
+        var delay = 0.24
+        var fade = 0.32
+        var initialScale: CGFloat = 0.45
+        var spring = Spring(duration: 0.52, bounce: 0.42)
+
+        func opacity(at elapsed: TimeInterval) -> Double {
+            min(1, max(0, (elapsed - delay) / fade))
+        }
+
+        func scale(at elapsed: TimeInterval) -> CGFloat {
+            guard elapsed > delay else { return initialScale }
+            guard elapsed < delay + spring.settlingDuration else { return 1 }
+            return initialScale + spring.value(
+                target: 1 - initialScale,
+                time: elapsed - delay,
+            )
+        }
+    }
+
     struct Stamp: Equatable {
         var delay = 0.18
         var drop = 0.17

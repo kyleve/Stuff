@@ -5,6 +5,7 @@ import SwiftUI
 struct RegionWelcomeImpression: ViewModifier {
     let welcome: WhereStylesheet.LocationWelcomeStyle
     let tint: Color
+    let outline: Path?
     @MotionIsStatic private var isStatic
     @State private var hasAppeared = false
 
@@ -40,11 +41,12 @@ struct RegionWelcomeImpression: ViewModifier {
                             .scaleEffect(1 + motion.lift * distance)
                             .rotationEffect(.degrees(motion.turn * distance))
                             .overlay {
-                                if frame.burst > 0, frame.burst < 1 {
+                                if let outline, frame.burst > 0, frame.burst < 1 {
                                     RegionWelcomeBurst(
                                         progress: frame.burst,
                                         tint: tint,
                                         style: welcome.stamp,
+                                        outline: outline,
                                     )
                                 }
                             }
@@ -85,8 +87,11 @@ private struct FoilSweep: View {
 
 #if DEBUG
     #Preview {
-        RegionWelcomeStamp(regionStyle: .fallbackStyle(for: .newYork))
-            .padding()
-            .whereBroadwayRoot()
+        RegionWelcomeCard(
+            presentation: .init(region: .newYork),
+            dismissAction: {},
+            planStayAction: { _ in },
+        )
+        .whereBroadwayRoot()
     }
 #endif

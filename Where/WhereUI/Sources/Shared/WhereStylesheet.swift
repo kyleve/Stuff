@@ -284,6 +284,9 @@ extension WhereStylesheet {
 
         struct Motion: Equatable {
             var stamp = Stamp()
+            var border = Sweep(delay: 0.10, travel: 0.80, step: 0.28)
+            var flipboard = Sweep(delay: 0.16, travel: 0.66, step: 0.32)
+            var watermark = Watermark()
             var arrival: Movement
             var departure: Movement
             var scrimAnimation: Animation

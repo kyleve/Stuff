@@ -1,53 +1,41 @@
-import SFSafeSymbols
 import SwiftUI
 
-/// A fan of ink flecks and four-point stars leaves the top of the seal.
-/// Keeping the lower arc clear leaves the greeting readable during the burst.
+/// Fan the seal's region silhouettes upward to keep the greeting readable.
 struct RegionWelcomeBurst: View {
     let progress: CGFloat
     let tint: Color
     let style: WhereStylesheet.LocationWelcomeStyle.Stamp
+    let outline: Path
 
     var body: some View {
         let burst = style.burst
-        let extent = style.diameter + 2 * burst.distance
+        let extent = style.diameter + 2 * (burst.distance + burst.glyphSize)
         Canvas { context, size in
+            let bounds = outline.boundingRect
+            guard !outline.isEmpty, bounds.width > 0, bounds.height > 0 else { return }
+            let scale = burst.glyphSize / max(bounds.width, bounds.height) * min(1, progress * 5)
             context.translateBy(x: size.width / 2, y: size.height / 2)
-            let star = context.resolve(Image(systemSymbol: .sparkle))
+            context.opacity = min(1, progress * 8) * (1 - progress * progress)
             for index in 0 ..< burst.count {
                 let fraction = (CGFloat(index) + 0.5) / CGFloat(burst.count)
                 let angle = CGFloat.pi * (1 + fraction)
-                // Vary size and velocity independently. Each fleck keeps the same
-                // trajectory as SwiftUI redraws the burst.
+                // Different cycles give each silhouette a stable size, reach, and spin across
+                // frames.
                 let reach = CGFloat(index * 5 % 13) / 12
                 let weight = CGFloat(index * 3 % 7) / 6
+                let spin = CGFloat(index * 7 % 11) / 5 - 1
+                let glyphScale = scale * (0.6 + weight * 0.4)
                 let travel = burst.distance * (0.35 + reach * 0.65)
                 let distance = style.diameter / 2 + travel * progress * (2 - progress)
-                let radius = burst.radius * (0.6 + weight) * (1 - progress * progress)
                 var fleck = context
                 fleck.translateBy(
                     x: cos(angle) * distance,
                     y: sin(angle) * distance + burst.fall * progress * progress,
                 )
-                fleck.opacity = min(1, progress * 8) * (1 - progress * progress)
-                if index.isMultiple(of: 3) {
-                    var sparkle = star
-                    sparkle.shading = .color(index.isMultiple(of: 2) ? tint : burst.accent)
-                    fleck.rotate(by: .degrees(progress * 90))
-                    let side = radius * 6
-                    fleck.draw(
-                        sparkle,
-                        in: CGRect(x: -side / 2, y: -side / 2, width: side, height: side),
-                    )
-                } else {
-                    let bounds = CGRect(
-                        x: -radius,
-                        y: -radius,
-                        width: radius * 2,
-                        height: radius * 2,
-                    )
-                    fleck.fill(Path(ellipseIn: bounds), with: .color(tint))
-                }
+                fleck.rotate(by: .degrees(burst.rotationDegrees * spin * progress))
+                fleck.scaleBy(x: glyphScale, y: glyphScale)
+                fleck.translateBy(x: -bounds.midX, y: -bounds.midY)
+                fleck.fill(outline, with: .color(tint))
             }
         }
         .frame(width: extent, height: extent)
@@ -56,10 +44,11 @@ struct RegionWelcomeBurst: View {
 
 #if DEBUG
     #Preview {
-        RegionWelcomeBurst(
-            progress: 0.4,
-            tint: .indigo,
-            style: WhereStylesheet.default.locationWelcome.stamp,
+        RegionWelcomeCard(
+            presentation: .init(region: .newYork),
+            dismissAction: {},
+            planStayAction: { _ in },
         )
+        .whereBroadwayRoot()
     }
 #endif

@@ -28,10 +28,8 @@ struct RegionWelcomeCard: View {
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: welcome.cornerRadius)
         VStack(spacing: welcome.contentSpacing) {
-            RegionWelcomeStamp(regionStyle: regionStyle)
-                .id(presentation.region)
+            RegionWelcomeStamp(regionStyle: regionStyle, outline: regionPaths?.microprint)
 
             RegionWelcomeHeading(regionName: presentation.region.localizedName)
 
@@ -52,7 +50,7 @@ struct RegionWelcomeCard: View {
                 watermark: regionPaths?.watermark,
             )
         }
-        .matteSurface(welcome.surface, tint: regionStyle.tint, in: shape)
+        .id(presentation.region)
         .overlay(alignment: .topTrailing) {
             RegionWelcomeDismissButton(
                 welcome: welcome,
@@ -103,16 +101,35 @@ private struct RegionWelcomeHeading: View {
     @Environment(\.stylesheet) private var stylesheet
 
     var body: some View {
+        let welcome = stylesheet.locationWelcome
         VStack(spacing: stylesheet.spacing.small) {
-            Text(.locationWelcomeTitle(regionName))
-                .font(stylesheet.locationWelcome.titleFont)
+            RegionWelcomeTitle(regionName: regionName, motion: welcome.motion)
+                .font(welcome.titleFont)
             Text(.locationWelcomeMessage)
-                .font(stylesheet.locationWelcome.messageFont)
-                .foregroundStyle(.primary.opacity(stylesheet.locationWelcome.messageOpacity))
+                .font(welcome.messageFont)
+                .foregroundStyle(.primary.opacity(welcome.messageOpacity))
         }
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
+    }
+}
+
+private struct RegionWelcomeTitle: View {
+    let regionName: String
+    let motion: WhereStylesheet.LocationWelcomeStyle.Motion
+
+    var body: some View {
+        let title = Text(.locationWelcomeTitle(regionName))
+        let sweep = motion.flipboard
+        RegionWelcomeReveal(motion: motion, duration: sweep.duration) { elapsed in
+            if elapsed < sweep.duration {
+                title.textRenderer(RegionWelcomeFlipboard(sweep: sweep, elapsed: elapsed))
+            } else {
+                // Drawing individual lines can round their positions differently at large sizes.
+                title
+            }
+        }
     }
 }
 
