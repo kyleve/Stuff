@@ -8,6 +8,84 @@ import WhereCore
 
 @MainActor
 struct PlannedStayEditorTests {
+    @Test(arguments: [false, true])
+    func editingTheMountedLastDayKeepsNativeControlsAndTheLinkInSync(
+        capturing: Bool,
+    ) async throws {
+        let model = try await PlanningTestSupport.sharedDayEditor()
+        let report = model.report
+        let initial = report.forecasts.planning
+        let shared = CalendarDay(year: 2026, month: 8, day: 15)
+        let moved = shared.adding(days: 2)
+        let field = String(localized: .plannedStayEditorBoundaryAccessibility(
+            String(localized: .plannedStayEditorLastDay),
+            String(localized: .plannedStayEditorExactDate),
+        ))
+        let stepLabel = String(localized: .plannedStayEditorAdjustDay(field))
+        let next = try #require(initial.stays.last)
+        let linkLabel = String(localized: .plannedStayEditorNextArrival(next.region.localizedName))
+        let root = PlannedStayEditor(model: model)
+            .environment(\.isCapturingSnapshot, capturing)
+            .whereBroadwayRoot()
+        try await show(UIHostingController(rootView: root)) { host in
+            // Keep the warning and the departure controls mounted even on short phones.
+            host.view.frame.size.height = 1400
+            host.view.layoutIfNeeded()
+            @MainActor func stepper() -> UIStepper? {
+                HostedAccessibility.objects(in: host.view).compactMap { $0 as? UIStepper }
+                    .first { $0.accessibilityLabel == stepLabel }
+            }
+            @MainActor func hasLabel(_ label: String) -> Bool {
+                HostedAccessibility.objects(in: host.view)
+                    .contains { $0.accessibilityLabel?.contains(label) == true }
+            }
+            try await waitForHostedState("Exact last day", in: host.view) { stepper() != nil }
+            #expect(!hasLabel(linkLabel))
+            #expect(model.feedback == nil)
+            let control = try #require(stepper())
+            control.value += control.stepValue
+            control.sendActions(for: .valueChanged)
+            #expect(model.feedback?.move?.day == shared.adding(days: 1))
+            try await waitForHostedState("California link", in: host.view) { hasLabel(linkLabel) }
+            if capturing {
+                // Snapshot capture replaces the native picker with a stable date label.
+                control.value += control.stepValue
+                control.sendActions(for: .valueChanged)
+            } else {
+                let picker = try #require(AdaptivePaneTestSupport.descendants(
+                    of: host.view,
+                    matching: UIDatePicker.self,
+                )
+                .first { CalendarDay(from: $0.date, in: report.calendar) == shared.adding(days: 1)
+                })
+                picker.date = moved.startOfDay(in: report.calendar)
+                picker.sendActions(for: .valueChanged)
+            }
+            #expect(model.feedback?.move?.day == moved)
+            #expect(model.overlaps.travelDays == [moved])
+            let duration = WhereFormat.plannedStayDuration(DayBounds(exact: 34))
+            try await waitForHostedState("Revised duration", in: host.view) { hasLabel(duration) }
+            #expect(stepper() === control)
+            let link = try #require(AdaptivePaneTestSupport.descendants(
+                of: host.view,
+                matching: UISwitch.self,
+            ).first { $0.isOn })
+            link.setOn(false, animated: false)
+            link.sendActions(for: .valueChanged)
+            try await waitForHostedState("Unlinked overlap", in: host.view) {
+                hasLabel(String(localized: .plannedStaysDefiniteOverlap)) && hasLabel(linkLabel)
+            }
+            #expect(model.feedback == nil)
+            #expect(model.overlaps.travelDays.isEmpty)
+            link.setOn(true, animated: false)
+            link.sendActions(for: .valueChanged)
+            #expect(model.feedback?.move?.neighbor == next.id)
+            try await waitForAsync { model.feedback == nil }
+            #expect(model.overlaps.travelDays == [moved])
+        }
+        #expect(try await report.services.plannedStays.snapshot() == initial)
+    }
+
     @Test func tappingDeletePresentsConfirmationBeforeWriting() async throws {
         let store = try TestStore()
         let report = PlanningTestSupport.report(store: store)

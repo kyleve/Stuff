@@ -128,7 +128,13 @@ final class PlannedStayEditorModel {
     nonisolated let stayID: PlannedStay.ID
     let regionSelection: PlanningRegionSelectionModel
     let mode: Mode
-    var region: Region?
+    var region: Region? {
+        didSet {
+            guard oldValue != region else { return }
+            clearFeedback()
+        }
+    }
+
     var arrival: Boundary
     private var chosenDeparture: Boundary?
     var movesPrevious = true
@@ -145,6 +151,7 @@ final class PlannedStayEditorModel {
     }
 
     private(set) var saveState: SaveState = .idle
+    private var lastEdit: Feedback?
 
     init(report: YearReportModel, mode: Mode) {
         self.report = report
@@ -269,6 +276,7 @@ final class PlannedStayEditorModel {
     /// Submit the displayed proposal. A refresh between rendering and tapping
     /// Save must not silently substitute a different neighboring stay.
     func save(_ preview: Proposal?) async -> Bool {
+        clearFeedback()
         guard !isSaving, let preview, preview.stay.id == stayID else { return false }
         saveState = .saving
         do {
@@ -285,6 +293,7 @@ final class PlannedStayEditorModel {
     }
 
     func delete() async -> Bool {
+        clearFeedback()
         guard isEditing, !isSaving else { return false }
         saveState = .saving
         do {
@@ -295,5 +304,143 @@ final class PlannedStayEditorModel {
             saveState = .failed(error)
             return false
         }
+    }
+}
+
+extension PlannedStayEditorModel {
+    enum Side: Hashable {
+        case arrival
+        case departure
+
+        func linkedNeighbor(in edit: PlannedStayEdit) -> PlannedStay? {
+            switch self {
+                case .arrival: edit.movesPrevious ? edit.previous : nil
+                case .departure: edit.movesNext ? edit.next : nil
+            }
+        }
+
+        func day(in stay: PlannedStay) -> CalendarDay {
+            switch self {
+                case .arrival: stay.arrival.earliest
+                case .departure: stay.departure.earliest
+            }
+        }
+    }
+
+    struct Feedback {
+        struct Move {
+            enum Direction {
+                case earlier
+                case later
+            }
+
+            let side: Side
+            let neighbor: PlannedStay.ID
+            let day: CalendarDay
+            let direction: Direction
+            let started = ContinuousClock.now
+        }
+
+        let countsDown: Bool?
+        let move: Move?
+        let started: ContinuousClock.Instant
+        fileprivate let planning: PlanningSnapshot
+    }
+
+    /// Only user bindings pass through here. Seeding a draft or replacing the itinerary
+    /// can change the proposal without anyone choosing a new date.
+    subscript(boundary side: Side) -> Boundary {
+        get {
+            switch side {
+                case .arrival: arrival
+                case .departure: departure
+            }
+        }
+        set {
+            guard newValue != self[boundary: side] else { return }
+            change(side) {
+                switch side {
+                    case .arrival: arrival = newValue
+                    case .departure: departure = newValue
+                }
+            }
+        }
+    }
+
+    subscript(movesNeighbor side: Side) -> Bool {
+        get {
+            switch side {
+                case .arrival: movesPrevious
+                case .departure: movesNext
+            }
+        }
+        set {
+            guard newValue != self[movesNeighbor: side] else { return }
+            change(side) {
+                switch side {
+                    case .arrival: movesPrevious = newValue
+                    case .departure: movesNext = newValue
+                }
+            }
+        }
+    }
+
+    var feedback: Feedback? {
+        guard let lastEdit, lastEdit.planning == report.forecasts.planning else { return nil }
+        return lastEdit
+    }
+
+    func clearFeedback() {
+        lastEdit = nil
+    }
+
+    func finishFeedback(_ edit: Feedback) {
+        guard lastEdit?.started == edit.started else { return }
+        clearFeedback()
+    }
+
+    private func change(_ side: Side, update: () -> Void) {
+        let oldDuration = duration
+        let oldEdit = preview?.edit
+        update()
+
+        let countsDown: Bool? = if let oldDuration, let duration, duration != oldDuration {
+            (duration.lower, duration.upper) < (oldDuration.lower, oldDuration.upper)
+        } else {
+            nil
+        }
+        let move = linkedMove(on: side, after: oldEdit)
+        guard countsDown != nil || move != nil else {
+            clearFeedback()
+            return
+        }
+        lastEdit = Feedback(
+            countsDown: countsDown,
+            move: move,
+            started: move?.started ?? .now,
+            planning: report.forecasts.planning,
+        )
+    }
+
+    private func linkedMove(on side: Side, after oldEdit: PlannedStayEdit?) -> Feedback.Move? {
+        guard case let .edit(original) = mode, let edit = preview?.edit,
+              let neighbor = side.linkedNeighbor(in: edit) else { return nil }
+        // Relinking moves the neighbor from its saved date. Repeated edits move it
+        // from the last linked proposal, even when reversing towards the saved date.
+        let before: CalendarDay = if let oldEdit,
+                                     side.linkedNeighbor(in: oldEdit)?.id == neighbor.id
+        {
+            side.day(in: oldEdit.updated)
+        } else {
+            side.day(in: original)
+        }
+        let day = side.day(in: edit.updated)
+        guard before != day else { return nil }
+        return Feedback.Move(
+            side: side,
+            neighbor: neighbor.id,
+            day: day,
+            direction: day < before ? .earlier : .later,
+        )
     }
 }
