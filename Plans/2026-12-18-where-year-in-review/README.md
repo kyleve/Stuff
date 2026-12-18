@@ -20,7 +20,7 @@ Close midway and Continue takes you to the furthest chapter reached across your 
 ## Planning checkpoint
 
 - Updated 2026-12-18 on `codex/where-year-in-review` against [b6fffd1be](https://github.com/kyleve/Stuff/commit/b6fffd1be7bd90cc9271e72ce584b0ba8417a833). Planning only. [STU-382](https://linear.app/kve/issue/STU-382/add-a-cinematic-year-in-review-to-where) tracks the owner's December 18 request for the combined experience, including trivia.
-- Both plan reviews and the follow-up checks on progress and rollover are complete. The only [deferred decision](#q-05) concerns shared flights. Publication in progress.
+- Handoff in [draft PR #744](https://github.com/kyleve/Stuff/pull/744). Both plan reviews and the follow-up checks on progress and rollover are complete. The only [deferred decision](#q-05) concerns shared flights.
 - Implementation is on hold by request. After [#739](https://github.com/kyleve/Stuff/pull/739) lands, [revise 01](01-year-facts.md#resume-point) against the merged history and [revisit 02](02-review.md#resume-point). A new request is needed to implement.
 
 ## User stories
@@ -152,8 +152,8 @@ Reviewed 2026-12-18 against `b6fffd1be`. Both independent reviewers started with
 
 ## Review and delivery
 
-- Planning PR and named revision pending publication. See [review focus](#review-focus).
-- Implementation has not started.
+- [Planning PR #744](https://github.com/kyleve/Stuff/pull/744) proposes phases 01–04 at named revision [`c9e85eaa328fc824801ce7c1003dfa6e2edc8bfc`](https://github.com/kyleve/Stuff/tree/c9e85eaa328fc824801ce7c1003dfa6e2edc8bfc/Plans/2026-12-18-where-year-in-review). See [review focus](#review-focus).
+- Implementation has not started. Keep revisions on #744 while it is open. [STU-382](https://linear.app/kve/issue/STU-382/add-a-cinematic-year-in-review-to-where) links to this plan. This revision records the sync and rollover decisions made after the issue was filed.
 
 ## Outcome
 
