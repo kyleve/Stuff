@@ -1,6 +1,6 @@
 # 05 — Locate the stay you’re reading on the year ribbon
 
-- Status: executing
+- Status: complete
 - Depends on: None
 - Shared context: [Overview](README.md) · [STU-388](https://linear.app/kve/issue/STU-388/mark-the-stay-in-view-on-the-pinned-year-ribbon) · Audit idea 6
 
@@ -57,7 +57,7 @@ The owner selected idea 6 on December 18, 2026. [Q-01](README.md#questions-and-r
 
 - [x] Measure the pinned layout and derive the displayed range.
 - [x] Draw the brackets and accent the corresponding rail marker.
-- [ ] Verify acceptance, record evidence, review and publish.
+- [x] Record simulator evidence, review and publish.
 
 ## Execution record
 
@@ -73,10 +73,12 @@ The reading follows the actual displayed card, including interruptions in a visi
 
 Simulator coverage establishes the geometry and scroll behavior. Long-report frame pacing on hardware, a VoiceOver walkthrough and a matched Reduce Motion recording remain manual checks.
 
+Reviewed the changes against `codex/motion-04-all-clear` and published [`c021d274b`](https://github.com/kyleve/Stuff/commit/c021d274be942d1b0f4c55ddc77c2024ebf8b0c4) in [PR #751](https://github.com/kyleve/Stuff/pull/751). The linked issue remains in review.
+
 ## Resume point
 
-Publish this step on its own PR and record the reviewed revision.
+Review the published change and follow up on the device checks above.
 
 ## Outcome
 
-Implemented. Remaining verification is listed above.
+A traveler can visit the same place several times in one year. Bracket the recorded dates of the stay at the middle of the scrolling list and accent its matching rail marker. Leave a gap or flight unmarked and preserve the existing scroll position.
