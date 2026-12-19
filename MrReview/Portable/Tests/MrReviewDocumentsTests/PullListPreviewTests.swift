@@ -172,6 +172,9 @@ private let validCounts = """
     let counts = try #require(PullDescription(body).changeCounts)
     #expect(counts.categories.map(\.category) == ["App code", "Tests"])
     #expect(counts.total.files == 6)
+    let distinct = body.replacingOccurrences(of: "Reader\\_UI", with: "Café")
+        .replacingOccurrences(of: "Other", with: "Cafe\u{301}")
+    #expect(PullDescription(distinct).changeCounts?.total.files == 6)
     for invalid in [
         body.replacingOccurrences(of: "App code", with: "Plans"),
         body.replacingOccurrences(of: "3 | 8", with: "3 | 9"),

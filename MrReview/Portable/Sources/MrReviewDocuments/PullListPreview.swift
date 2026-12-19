@@ -28,6 +28,7 @@ extension PullChangeCounts {
         var rows = [PullChangeCount]()
         var names = Set<String>()
         var frameworks = [PullChangeCount]()
+        var frameworkNames = Set<Data>()
         for line in lines.dropFirst(2) {
             let cells = Self.cells(line)
             guard cells.count == 5,
@@ -46,7 +47,7 @@ extension PullChangeCounts {
                 guard let parent = rows.last,
                       parent.category == "Tests" || parent.category == "App code",
                       files > 0, !name.isEmpty,
-                      !name.contains("&"), !frameworks.contains(where: { $0.category == name })
+                      !name.contains("&"), frameworkNames.insert(Data(name.utf8)).inserted
                 else { return nil }
                 frameworks.append(PullChangeCount(
                     category: name,
@@ -61,6 +62,7 @@ extension PullChangeCounts {
                 guard let parent = rows.last,
                       Self.matches(parent, children: frameworks) else { return nil }
                 frameworks.removeAll(keepingCapacity: true)
+                frameworkNames.removeAll(keepingCapacity: true)
             }
             guard rows.count <= maximumCategories, category.utf8.count <= maximumCategoryBytes,
                   category.wholeMatch(of: /[A-Za-z0-9][A-Za-z0-9 .+&()_-]*/) != nil,
