@@ -175,6 +175,10 @@ Run `./pr-change-counts` for a Markdown table of changed files, added and delete
 
 Rows sort by the sum of added and deleted lines, largest first. File count breaks ties. The total stays at the bottom.
 
+When **App code** or **Tests** spans multiple frameworks, indented rows break down that category using the same sort order. A single framework keeps one category row. Only the parent counts contribute to the total.
+
+The framework name comes from the directory above `Sources`, `Tests` or `SnapshotTests` in the diff, so a deleted framework still has a name. The two sites use **Flyover Web** and **InstallerKit Site** for both source and tests. Files without a module name, such as `Workspace.swift`, appear under **Other** within the category.
+
 Each file appears in one category. Snapshot references under `__Snapshots__/` have separate added, removed, and changed rows. Renames within snapshot directories count as changed. Moves into or out of those directories count as additions or removals. Other renames use the destination category. Binary files, including Git LFS snapshot references, contribute file counts only.
 
 For files under the top-level `Plans/` directory, **Plan revision history** counts everything saved under `Plans/<plan>/review/versions/`, including copies, inventories and change notes. **Plans** counts the remaining plan material, including pages, illustrations and discussion. Snapshot references keep their existing categories.
