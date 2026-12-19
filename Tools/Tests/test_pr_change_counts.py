@@ -187,6 +187,7 @@ class PRChangeCountsTests(unittest.TestCase):
         base = self.commit()
         self.write("Workspace.swift", "workspace\n")
         self.write("Shared/Bad|Name\nRow/Sources/File.swift", "unsafe label\n")
+        self.write("Shared/_WhereUI_/Sources/File.swift", "literal underscores\n")
         self.write("Where/WhereUI/Sources/Screen.swift", "screen\n")
         self.write("Where/WhereUI/Tests/Screen.swift", "test\n")
         self.commit()
@@ -194,11 +195,12 @@ class PRChangeCountsTests(unittest.TestCase):
         self.assert_report(
             "| Category | Files | Lines added | Lines deleted | Binary files |\n"
             "| --- | ---: | ---: | ---: | ---: |\n"
-            "| App code | 3 | 3 | 0 | 0 |\n"
+            "| App code | 4 | 4 | 0 | 0 |\n"
             "| &nbsp;&nbsp;&nbsp;&nbsp;Other | 2 | 2 | 0 | 0 |\n"
             "| &nbsp;&nbsp;&nbsp;&nbsp;WhereUI | 1 | 1 | 0 | 0 |\n"
+            "| &nbsp;&nbsp;&nbsp;&nbsp;\\_WhereUI\\_ | 1 | 1 | 0 | 0 |\n"
             "| Tests | 1 | 1 | 0 | 0 |\n"
-            "| **Total** | 4 | 4 | 0 | 0 |\n",
+            "| **Total** | 5 | 5 | 0 | 0 |\n",
             "--base",
             base,
         )

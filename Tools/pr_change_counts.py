@@ -233,7 +233,8 @@ def markdown_table(diff):
         children = frameworks.get(category, {})
         if len(children) > 1:
             for name in sorted(children, key=lambda n: (children[n].sort_key(), n)):
-                rows.append(children[name].row("&nbsp;" * 4 + name))
+                label = name.replace("_", r"\_")
+                rows.append(children[name].row("&nbsp;" * 4 + label))
     rows.append(total.row("**Total**"))
     return "\n".join(rows)
 
