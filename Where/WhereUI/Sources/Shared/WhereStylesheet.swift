@@ -191,6 +191,7 @@ struct WhereStylesheet: BStylesheet {
             elsewherePanel.recessionScale = nil
             elsewherePanel.animation = motion.reducedReveal
             locationWelcome.motion = .reduced
+            timeline.reading.animation = nil
             developerOverlay.menu.motion = .reduced
         }
 
@@ -2108,6 +2109,20 @@ extension WhereStylesheet {
     /// and the connected journey rows below it.
     struct TimelineStyle: Equatable {
         var flight = Flight()
+        var reading = Reading()
+
+        var tracksReading: Bool {
+            overview.pinsToViewport && !ribbon.separatesRegions
+        }
+
+        struct Reading: Equatable {
+            var animation: Animation? = .easeOut(duration: 0.14)
+            var nodeStrokeWidth: CGFloat = 4
+            var bracketThickness: CGFloat = 1.5
+            var bracketLength: CGFloat = 5
+            var bracketHeight: CGFloat = 3.5
+            var bracketGap: CGFloat = 1
+        }
 
         struct Flight: Equatable {
             var iconFont: Font = .system(size: 16, weight: .semibold)

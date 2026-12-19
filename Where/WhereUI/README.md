@@ -68,6 +68,8 @@ Shorter visits interrupt longer displayed stays at their start day. Shared days 
 One-day recorded visits use less vertical padding and grow with their text instead of reserving the minimum height of longer stays.
 These indicators have no separate action and remain visible after correction dismissal.
 
+On a pinned, combined Timeline ribbon, brackets mark the dates of the recorded card at the midpoint of the visible list. Its circle on the rail gets a heavier stroke. Gaps, flights, plans and estimates clear both marks. A split stay marks only the displayed segment. Reduce Motion shows the change immediately. Neither mark changes the scroll position or adds a VoiceOver stop.
+
 ### App shell & view models
 
 - **`WhereCompatibilityModel` / `DataCompatibilityView`** — process-owned monitoring and a history-free lockout screen.
