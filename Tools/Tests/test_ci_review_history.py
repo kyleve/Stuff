@@ -133,11 +133,13 @@ class ReviewHistoryTests(unittest.TestCase):
             "**Status: complete.**",
             "- **Status** · complete",
             "* **Status:** complete",
+            "**Status** — `complete`.",
+            "**Status** `complete`",
         ]:
             self.assertTrue(history.complete_status(field.encode()), field)
         self.assertFalse(
             history.complete_status(
-                b"~~~md\nStatus: complete\n~~~\n- Status: executing"
+                b"~~~md\nStatus: complete\n~~~\n```\n**Status** `complete`\n```\n- Status: executing"
             )
         )
 
@@ -149,7 +151,7 @@ class ReviewHistoryTests(unittest.TestCase):
         self.repo.write(f"{SERIES}/review/threads/question.md", "Open")
         adopted = self.repo.commit()
         self.assertEqual(history.new_claims(self.root, adopted, [previous]), [])
-        self.repo.write(f"{SERIES}/04aa-work.md", "- **Status:** complete")
+        self.repo.write(f"{SERIES}/04aa-work.md", "**Status** — `complete`.")
         missing = self.repo.commit()
         with self.assertRaisesRegex(ValueError, "matching review check"):
             history.new_claims(self.root, missing, [adopted])
@@ -202,6 +204,172 @@ if "check-claim" in sys.argv:
         result = self.run_command("--staged")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("invalid live claim", result.stderr)
+
+    def record_decision(self, name, *, decision="signOff", expected="Resolved"):
+        self.repo.write(
+            f"{SERIES}/review/checks/{name}.json",
+            json.dumps(
+                dict(
+                    decision=decision,
+                    scope="04aa-work.md",
+                    github=dict(evidence=[]),
+                    expected=expected,
+                )
+            ),
+        )
+
+    def check_exported_events(self):
+        self.executable(
+            "swift",
+            f"""
+import json, os, sys
+from pathlib import Path
+assert "REVIEW_FETCH_TOKEN" not in os.environ
+if "check-claim" in sys.argv:
+    root, series, claim = sys.argv[-3:]
+    folder = Path(root) / "{SERIES}/review"
+    check = json.loads((folder / "checks" / (claim + ".json")).read_text())
+    events = (folder / "threads/question.md").read_text()
+    if events != check["expected"]:
+        raise SystemExit("Invalid or stale claim: " + claim)
+    print("checked", claim, events)
+""",
+        )
+
+    def squash_event(self, head):
+        self.repo.git("switch", "main")
+        # The merge may include changes absent from the PR head.
+        self.repo.write("unrelated.md", "Main advanced")
+        base = self.repo.commit()
+        self.repo.git("switch", "-c", "predicted")
+        self.repo.git("merge", "--no-ff", "-m", "PR merge", head)
+        predicted = self.repo.git("rev-parse", "HEAD^{tree}")
+        self.repo.git("switch", "main")
+        self.repo.git("merge", "--squash", head)
+        landed = self.repo.commit()
+        self.assertEqual(predicted, self.repo.git("rev-parse", "HEAD^{tree}"))
+        payload = dict(
+            repository={"full_name": "fixture/example"},
+            ref="refs/heads/main",
+            before=base,
+            after=landed,
+        )
+        self.merged_pr(payload, head)
+        return payload
+
+    def merged_pr(self, payload, head, *, replaced=(), **changes):
+        landed = payload["after"]
+        repository = payload["repository"]
+        pr = dict(
+            number=7,
+            state="closed",
+            merged_at="today",
+            merge_commit_sha=landed,
+            base=dict(repo=repository, ref="main"),
+            head=dict(repo=repository, sha=head),
+        )
+        pr.update(changes)
+        self.executable(
+            "gh",
+            f"""
+import sys
+if sys.argv[2] == "graphql":
+    assert "number=7" in sys.argv
+    print({json.dumps([self.page(replaced)])!r})
+else:
+    assert sys.argv[2] == "repos/fixture/example/commits/{landed}/pulls?per_page=2"
+    print({json.dumps([pr])!r})
+""",
+        )
+
+    def test_squash_replays_verified_introduction_and_rejects_unrelated_history(self):
+        self.check_exported_events()
+        thread = f"{SERIES}/review/threads/question.md"
+        self.repo.write(thread, "Resolved")
+        self.record_decision("original")
+        introduction = self.repo.commit()
+        self.repo.write(thread, "Resolved and reopened")
+        head = self.repo.commit()
+        payload = self.squash_event(head)
+        self.repo.git("switch", "predicted")
+        self.timeline([self.page([])])
+        event = self.pr(head)
+        event["pull_request"]["base"]["sha"] = payload["before"]
+        result = self.run_command(payload=event)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("checked original Resolved", result.stdout)
+        self.repo.git("switch", "main")
+        self.merged_pr(payload, head)
+        result = self.run_command(event="push", payload=payload)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "checked original Resolved")
+
+        # The same tree on a forced update has no trustworthy merge evidence.
+        result = self.run_command(event="push", payload={**payload, "forced": True})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Invalid or stale claim: original", result.stderr)
+
+        for candidate, changes in [
+            (introduction, {}),  # Merging this head would yield another tree.
+            (head, {"merge_commit_sha": introduction}),
+            (head, {"base": {"ref": "other", "repo": payload["repository"]}}),
+        ]:
+            with self.subTest(candidate=candidate, changes=changes):
+                self.merged_pr(payload, candidate, **changes)
+                result = self.run_command(event="push", payload=payload)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Invalid or stale claim: original", result.stderr)
+
+    def test_squash_includes_force_pushed_heads_when_checking_preservation(self):
+        self.check_exported_events()
+        self.repo.git("switch", "-c", "discarded")
+        self.repo.write(f"{SERIES}/review/guidance/old.md", "Preserve this")
+        discarded = self.repo.commit()
+        self.repo.git("switch", "topic")
+        self.repo.write(f"{SERIES}/review/threads/question.md", "Resolved")
+        self.record_decision("original")
+        head = self.repo.commit()
+        payload = self.squash_event(head)
+        self.merged_pr(payload, head, replaced=[discarded])
+        result = self.run_command(event="push", payload=payload)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("removed or rewritten", result.stderr)
+
+    def test_squash_cannot_backdate_a_new_claim_to_a_valid_earlier_state(self):
+        self.check_exported_events()
+        thread = f"{SERIES}/review/threads/question.md"
+        self.repo.write(thread, "Resolved")
+        self.repo.commit()
+        self.repo.write(thread, "Resolved and reopened")
+        self.record_decision("forged")
+        head = self.repo.commit()
+        payload = self.squash_event(head)
+        result = self.run_command(event="push", payload=payload)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Invalid or stale claim: forged", result.stderr)
+
+    def test_new_completion_must_still_be_current_when_the_pr_lands(self):
+        self.check_exported_events()
+        thread = f"{SERIES}/review/threads/question.md"
+        self.repo.write(thread, "Resolved")
+        self.repo.write(f"{SERIES}/04aa-work.md", "**Status** `complete`")
+        self.record_decision("original", decision="completion")
+        self.repo.commit()
+        self.repo.write(thread, "Resolved and reopened")
+        stale = self.repo.commit()
+        result = self.run_command(payload=self.pr(stale))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Invalid or stale claim: original", result.stderr)
+
+        latest = "Resolved and reopened and resolved again"
+        self.repo.write(thread, latest)
+        self.record_decision("fresh", decision="completion", expected=latest)
+        head = self.repo.commit()
+        payload = self.squash_event(head)
+        result = self.run_command(event="push", payload=payload)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("checked original Resolved", result.stdout)
+        self.assertIn("checked fresh " + latest, result.stdout)
 
     def test_pr_merge_and_matching_squash_preserve_both_parents(self):
         self.repo.git("switch", "main")
