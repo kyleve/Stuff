@@ -19,7 +19,7 @@ struct CachedFeed: View {
                 session: fixture.session,
                 reader: reader,
                 resume: nil,
-                latest: {},
+                latest: { _ in },
             ))
     }
 }

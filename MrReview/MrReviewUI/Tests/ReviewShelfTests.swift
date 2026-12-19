@@ -6,6 +6,43 @@ import Testing
 
 @MainActor
 struct ReviewShelfTests {
+    @Test func stackMembersKeepTheirOwnCardAndLocationWhenReopenedFromHome() {
+        let shelf = ReviewShelf()
+        let scope = CodeExample().scope
+        let registration = scope.repository.registration
+        let other = PullID(repository: scope.id.repository, number: scope.id.number + 1)
+        func listed(_ id: PullID) -> ReviewNavigation {
+            let branch = ReviewNavigation()
+            branch.selection = .pull(id)
+            branch.inboxRegistration = registration
+            branch.visit(.review)
+            return branch
+        }
+        let first = listed(scope.id)
+        shelf.show(first, exact: false)
+        let firstLocation = first.location.intent
+        shelf.openMember(other, from: first, registration: registration)
+        let second = shelf.active
+        let secondLocation = second.location.intent
+        #expect(shelf.open == [first, second])
+        #expect(first.choice(in: nil)?.label == "#\(scope.id.number)")
+        #expect(second.choice(in: nil)?.label == "#\(other.number)")
+        second.visit(.library)
+        shelf.show(listed(scope.id), exact: false)
+        #expect(shelf.active === first && first.path.isEmpty && first.location
+            .intent == firstLocation)
+        first.visit(.library)
+        shelf.show(listed(other), exact: false)
+        #expect(shelf.active === second && second.location.intent == secondLocation)
+        #expect(shelf.open == [first, second])
+        let page = second.topID
+        second.path.append(.plan(.init(reviewID: "linked", pageID: "first")))
+        shelf.back(from: second, pageID: second.topID)
+        #expect(second.topID == page && shelf.hasReturnLink(second))
+        shelf.back(from: second, pageID: page)
+        #expect(shelf.active === first && shelf.open == [first, second])
+    }
+
     @Test func homeRestoresTheLastCardAndExplicitCloseRemovesOnlyThatCard() {
         let shelf = ReviewShelf()
         let first = plan("one")
@@ -329,7 +366,9 @@ struct ReviewShelfTests {
         let sample = CodeExample()
         let reader = PullReader(sample.review, discussion: sample.service)
         let code = try #require(reader.code)
-        let pull = ReviewPush.pull(sample.scope.id)
+        let target = ReviewNavigation()
+        target.open(.pull(sample.scope.id, nil))
+        let pull = ReviewPush.target(target)
         branch.path = [pull]
         branch.columns.appeared(UUID(), panel: .code(reader, code))
         code.edit(sample.anchor)

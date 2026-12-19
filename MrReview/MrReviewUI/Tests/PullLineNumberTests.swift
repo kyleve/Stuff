@@ -157,7 +157,7 @@ struct PullLineNumberTests {
     func summaryCellRoutesToTheSelectedReview(openPlan: Bool) async throws {
         let base = MarkdownPatchExample.review
         let parent = PullSummary(
-            id: .init(repository: "sample/Books", number: 23),
+            id: .init(repository: base.metadata.summary.id.repository, number: 23),
             title: "Download storage",
             baseRef: "main",
             headRef: "storage",
@@ -187,14 +187,22 @@ struct PullLineNumberTests {
             ],
         )
         let reader = PullReader(review)
+        let shelf = ReviewShelf()
         let navigation = ReviewNavigation()
+        navigation.selection = .pull(base.metadata.summary.id)
+        navigation.inboxRegistration = base.repository.registration
+        navigation.visit(.review)
+        shelf.show(navigation, exact: false)
         let host = UIHostingController(rootView: NavigationStack {
             PullDocument(
                 reader: reader,
                 patch: { _, _ in MarkdownPatchExample.patch },
                 image: { _, _ in Data() },
             )
-        }.environment(\.libraryNavigation, navigation).reviewRoot())
+        }
+        .environment(\.libraryNavigation, navigation)
+        .environment(\.reviewShelf, shelf)
+        .reviewRoot())
         try await show(host) { _ in
             let window = try #require(host.view.window)
             window.layer.speed = 1
@@ -210,11 +218,17 @@ struct PullLineNumberTests {
                 $0.contains(disclosure)
             }
             try await activateHostedButton("summary destination", in: window) { $0 == title }
-            #expect(navigation.path.count == 1)
-            switch navigation.path.last {
-                case let .plan(target, _): #expect(openPlan && target == plan)
-                case let .pull(id, _): #expect(!openPlan && id == parent.id)
-                case .target, nil: Issue.record("Expected the selected plan or PR")
+            if openPlan {
+                #expect(shelf.active === navigation)
+                guard case let .plan(target, _) = navigation.path.last else {
+                    Issue.record("Expected the linked plan on the source PR")
+                    return
+                }
+                #expect(target == plan)
+            } else {
+                #expect(navigation.path.isEmpty)
+                #expect(shelf.active !== navigation)
+                #expect(shelf.active.selection == .pull(parent.id))
             }
         }
     }

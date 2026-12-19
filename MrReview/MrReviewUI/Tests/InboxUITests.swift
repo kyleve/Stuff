@@ -452,7 +452,10 @@ import Testing
         window.selection = .pull(id)
         window.fromInbox = true
         window.inboxRegistration = registration
-        let pull = ReviewPush.pull(id)
+        let target = ReviewNavigation()
+        target.selection = .pull(id)
+        target.inboxRegistration = registration
+        let pull = ReviewPush.target(target)
         window.path = [pull, .plan(.init(reviewID: "removed", pageID: "first"))]
         let opening = window.opening
         window.retireInbox(plans: [], registrations: [registration])

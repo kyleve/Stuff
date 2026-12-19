@@ -154,6 +154,8 @@ final class ReviewDetailModel {
 
     var timeline = ReviewTimeline()
     var displayed: DisplayedReview?
+    var received: ReviewNavigation.Request?
+    var draftAtSelection: String?
     private var openError: (any Error)?
     private var historyError: (any Error)?
 

@@ -2,56 +2,63 @@ import MrReviewAPI
 import SwiftUI
 import UIKit
 
-struct CodeQuestionView: View {
+@MainActor @Observable
+final class CodeQuestionDraft {
     let code: CodeReader
     let anchor: CodeAnchor
     let previous: UUID?
-    @State private var text = ""
-    @State private var choice: CodeOrigin?
-    @State private var attempt: CodeQuestion?
+    private var selected: CodeOrigin?
+    private var attempt: CodeQuestion?
+    private var edit = UUID()
+    var text = "" {
+        didSet {
+            guard !oldValue.utf8.elementsEqual(text.utf8) else { return }
+            edit = UUID()
+        }
+    }
 
-    private var origins: [CodeOrigin] {
+    init(code: CodeReader, anchor: CodeAnchor, previous: UUID?) {
+        self.code = code
+        self.anchor = anchor
+        self.previous = previous
+        // Relinking a PR can replace the sole conversation without changing its
+        // label. Keep the original consent ID until the reviewer chooses another.
+        if let previous {
+            selected = code.state?.questions.first { $0.id == previous }?.question.origin
+        } else if let origins = code.state?.origins, origins.count == 1 {
+            selected = origins.first
+        }
+    }
+
+    var origins: [CodeOrigin] {
         code.state?.origins ?? []
     }
 
-    private var origin: CodeOrigin? {
-        if let previous {
-            return code.state?.questions.first { $0.id == previous }?.question.origin
+    var origin: CodeOrigin? {
+        get {
+            guard let selected, origins.contains(selected) else { return nil }
+            return selected
         }
-        return choice ?? (origins.count == 1 ? origins.first : nil)
+        set {
+            guard previous == nil, selected != newValue else { return }
+            selected = newValue
+            edit = UUID()
+        }
     }
 
-    var body: some View {
-        List {
-            ConversationSection(title: "Ask privately") {
-                Text(
-                    "Only the selected excerpt and conversation history are available to the agent. Questions and answers stay out of Git and GitHub. Your Codex provider may receive the excerpt and retain history.",
-                )
-                CodeAnchorView(anchor: anchor)
-                if origins.isEmpty {
-                    Text(
-                        "Ask your planning agent to connect the PR or its registered plan to a Codex conversation on the mini.",
-                    )
-                } else if previous == nil, origins.count > 1 {
-                    Picker("Conversation", selection: $choice) {
-                        Text("Choose a conversation").tag(nil as CodeOrigin?)
-                        ForEach(origins) { Text(verbatim: $0.label).tag(Optional($0)) }
-                    }
-                } else if let origin {
-                    Text(verbatim: origin.label)
-                }
-                TextField("Private question", text: $text, axis: .vertical).lineLimit(3...)
-                    .textFieldStyle(.plain).discussionEditor()
-                Button("Ask now") { send() }
-                    .disabled(code.busy || origin.map { !origins.contains($0) } ?? true ||
-                        text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-        }
-        .conversationList()
+    var disconnected: Bool {
+        selected != nil && origin == nil
     }
 
-    private func send() {
-        guard let origin, origins.contains(origin) else { return }
+    var canSend: Bool {
+        !code.busy && origin != nil && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    func send() {
+        let page = CodeReader.Page.question(anchor, previous)
+        guard canSend, let origin, let request = code.discussionRequest,
+              code.path.last == page else { return }
+        let sentEdit = edit
         let question: CodeQuestion
         if let attempt, attempt.origin == origin, attempt.text.utf8.elementsEqual(text.utf8) {
             question = attempt
@@ -65,8 +72,66 @@ struct CodeQuestionView: View {
             )
             attempt = question
         }
-        code.perform(.ask(question)) {
+        code.perform(.ask(question)) { [weak self] in
+            guard let self, code.discussionRequest == request, code.path.last == page,
+                  edit == sentEdit else { return }
             code.path = [.exchange(question.id)]
+        }
+    }
+}
+
+struct CodeQuestionView: View {
+    @State private var draft: CodeQuestionDraft
+
+    init(code: CodeReader, anchor: CodeAnchor, previous: UUID?) {
+        _draft = State(initialValue: CodeQuestionDraft(
+            code: code,
+            anchor: anchor,
+            previous: previous,
+        ))
+    }
+
+    var body: some View {
+        @Bindable var draft = draft
+        List {
+            ConversationSection(title: "Ask privately") {
+                Text(
+                    "Only the selected excerpt and conversation history are available to the agent. Questions and answers stay out of Git and GitHub. Your Codex provider may receive the excerpt and retain history.",
+                )
+                CodeAnchorView(anchor: draft.anchor)
+                QuestionDestination(draft: draft)
+                TextField("Private question", text: $draft.text, axis: .vertical).lineLimit(3...)
+                    .textFieldStyle(.plain).discussionEditor()
+                Button("Ask now", action: draft.send)
+                    .disabled(!draft.canSend)
+            }
+        }
+        .conversationList()
+    }
+}
+
+private struct QuestionDestination: View {
+    @Bindable var draft: CodeQuestionDraft
+
+    var body: some View {
+        if draft.previous != nil, draft.origin == nil {
+            Text(
+                "The original conversation is unavailable. Start a new question to choose another.",
+            )
+        } else if draft.origins.isEmpty {
+            Text(
+                "Ask your planning agent to connect the PR or its registered plan to a Codex conversation on the mini.",
+            )
+        } else if draft.previous == nil, draft.origins.count > 1 || draft.origin == nil {
+            if draft.disconnected {
+                Text("The linked conversation changed. Choose where to send this question.")
+            }
+            Picker("Conversation", selection: $draft.origin) {
+                Text("Choose a conversation").tag(nil as CodeOrigin?)
+                ForEach(draft.origins) { Text(verbatim: $0.label).tag(Optional($0)) }
+            }
+        } else if let origin = draft.origin {
+            Text(verbatim: origin.label)
         }
     }
 }

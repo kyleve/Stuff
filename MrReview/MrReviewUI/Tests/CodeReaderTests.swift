@@ -238,6 +238,94 @@ struct CodeReaderTests {
         #expect(!code.presented)
     }
 
+    private func workspace(_ origin: CodeOrigin, questions: [CodeExchange] = []) -> CodeWorkspace {
+        .init(
+            drafts: [],
+            origins: [origin],
+            questions: questions,
+            feedback: nil,
+            issue: nil,
+            submissions: [],
+            actions: [],
+        )
+    }
+
+    @Test func privateQuestionRequiresAChoiceWhenTheSoleConversationChanges() async throws {
+        let original = CodeOrigin(id: "first", label: "PR conversation")
+        let replacement = CodeOrigin(id: "second", label: original.label)
+        var current = workspace(original)
+        var sent = [CodeQuestion]()
+        let code = CodeReader(sample.review, service: .init(
+            load: { .current(current) },
+            change: { operation in
+                guard case let .ask(question) = operation else { throw CancellationError() }
+                sent.append(question)
+                if question.origin == original {
+                    throw URLError(.timedOut)
+                }
+                return current
+            },
+            preview: { _ in throw CancellationError() },
+        ))
+        await code.refresh()
+        code.open(.question(sample.anchor, nil))
+        let draft = CodeQuestionDraft(code: code, anchor: sample.anchor, previous: nil)
+        draft.text = "What changed?"
+        draft.send()
+        try await waitForAsync { !code.busy }
+        current = workspace(replacement)
+        draft.send()
+        try await waitForAsync { !code.busy }
+        #expect(sent.map(\.origin) == [original, original])
+        #expect(Set(sent.map(\.id)).count == 1)
+        #expect(draft.disconnected && !draft.canSend)
+        draft.send()
+        #expect(!code.busy)
+        draft.origin = replacement
+        draft.send()
+        try await waitForAsync { !code.busy }
+        let last = try #require(sent.last)
+        #expect(sent.count == 3 && last.origin == replacement && last.id != sent.first?.id)
+        #expect(last.text == "What changed?")
+        #expect(code.path == [.exchange(last.id)])
+    }
+
+    @Test(arguments: [false, true])
+    func latePrivateAnswerPreservesEditsAndReopenedQuestions(edit: Bool) async throws {
+        let origin = CodeOrigin(id: "first", label: "PR conversation")
+        var release: CheckedContinuation<Void, Never>?
+        let code = CodeReader(sample.review, service: .init(
+            load: { .current(workspace(origin)) },
+            change: { operation in
+                guard case let .ask(question) = operation else { throw CancellationError() }
+                await withCheckedContinuation { release = $0 }
+                return workspace(
+                    origin,
+                    questions: [.init(question: question, answer: "Yes", issue: nil)],
+                )
+            },
+            preview: { _ in throw CancellationError() },
+        ))
+        await code.refresh()
+        let page = CodeReader.Page.question(sample.anchor, nil)
+        code.open(page)
+        let draft = CodeQuestionDraft(code: code, anchor: sample.anchor, previous: nil)
+        draft.text = "Ready?"
+        draft.send()
+        try await waitForAsync { release != nil }
+        if edit {
+            draft.text = "Another question"
+        } else {
+            code.path.removeLast()
+            code.open(page)
+        }
+        release?.resume()
+        try await waitForAsync { !code.busy }
+        #expect(code.path == [page])
+        #expect(code.state?.questions.first?.question.text == "Ready?")
+        #expect(draft.text == (edit ? "Another question" : "Ready?"))
+    }
+
     @Test func privateAnswerUsesCompactBodyAndKeepsSelectionAsTypeGrows() throws {
         let answer = "Keep [these words](Docs/Words.md) in the **draft**."
         let displayed = "Keep these words in the draft."

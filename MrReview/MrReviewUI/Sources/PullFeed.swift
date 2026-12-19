@@ -141,7 +141,8 @@ struct PullReadingControls: ViewModifier {
             } else if let warning = reader.warning {
                 Text(warning).font(ReviewFont.caption)
                 if let target = reader.target, let id = target.fileID,
-                   let index = reader.indices[id], let side = target.side,
+                   let index = reader.indices[id], !reader.review.diff.files[index].isImage,
+                   let side = target.side,
                    let url = reader.source(
                        reader.review.diff.files[index],
                        side: side,

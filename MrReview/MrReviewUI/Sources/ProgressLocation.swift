@@ -103,7 +103,7 @@ extension ProgressControls {
         session: ReviewSession,
         reader: PullReader,
         resume: UUID?,
-        latest: @escaping () -> Void,
+        latest: @escaping (ReviewResume) -> Void,
     ) -> Self {
         .init(
             session: session,
@@ -189,7 +189,7 @@ extension ProgressControls {
         id: String,
         association: PullAssociation?,
         resume: UUID?,
-        latest: @escaping () -> Void,
+        latest: @escaping (ReviewResume) -> Void,
     ) -> Self {
         .init(
             session: session,

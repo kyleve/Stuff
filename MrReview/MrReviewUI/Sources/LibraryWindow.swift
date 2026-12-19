@@ -22,12 +22,11 @@ enum LibrarySelection: Hashable {
 enum ReviewPush: Hashable {
     case target(ReviewNavigation, id: UUID = UUID())
     case plan(ReviewDestination, id: UUID = UUID())
-    case pull(PullID, id: UUID = UUID())
 
     /// A second visit to the same review can own an independent editor.
     var id: UUID {
         switch self {
-            case let .target(_, id), let .plan(_, id), let .pull(_, id): id
+            case let .target(_, id), let .plan(_, id): id
         }
     }
 }
@@ -47,6 +46,7 @@ final class ReviewNavigation {
                 location.cancel()
                 clearInboxRoute()
                 returnTo = nil
+                stackReturn = nil
                 resumeOnOpen = nil
                 request = nil
                 pinned = nil
@@ -70,6 +70,12 @@ final class ReviewNavigation {
 
     let columns = ReviewColumns()
     var returnTo: UUID?
+    struct StackReturn {
+        let source: UUID
+        let page: UUID
+    }
+
+    var stackReturn: StackReturn?
     private var inLibrary = true
     private var parkedDiscussion: UUID?
     private var parkedThread: UUID?
@@ -134,7 +140,7 @@ final class ReviewNavigation {
     var preview: ReviewPreview?
 
     func showListedPlan(_ id: String) {
-        // Reselecting the same plan must also exit a nested PR or draft.
+        // Reselecting the same plan must also exit a nested destination or draft.
         selection = .plan(id)
         clearInboxRoute()
         request = nil
@@ -440,7 +446,6 @@ private struct BranchReader: View {
                     Group {
                         switch next {
                             case let .target(target, _): selected(target)
-                            case let .pull(id, _): pull(id, pinned: nil)
                             case let .plan(destination, _): LinkedPlan(
                                     session: session,
                                     destination: destination,
@@ -610,32 +615,32 @@ private struct RegisteredPlan: View {
     let navigation: ReviewNavigation
     let association: PullAssociation
     @Environment(\.windowLocation) private var location
-    @State private var verified = false
-    @State private var problem: String?
 
     var body: some View {
-        Group {
-            if session.pullRegistrations?.contains(association.registration) != true {
-                unavailable("Check that the original repository is enabled on the mini.")
-            } else if let problem {
-                unavailable(problem)
-            } else if verified {
-                ReviewDetail(session: session, summary: summary, navigation: navigation)
-            } else {
-                ProgressView("Checking the registered plan")
-            }
-        }
-        .reviewRead(id: session.pullRefresh) {
-            do {
-                try await session.validate(association, reviewID: summary.id)
-                guard !Task.isCancelled else { return }
-                verified = true
-                problem = nil
-            } catch {
-                guard !Task.isCancelled else { return }
-                verified = false
-                problem = explanation(error)
-            }
+        if session.pullRegistrations?.contains(association.registration) == true {
+            PlanValidation(
+                refresh: session.pullRefresh,
+                validate: { try await session.validate(association, reviewID: summary.id) },
+                makeReader: {
+                    DiscussionReader(
+                        session: session,
+                        reviewID: summary.id,
+                        model: ReviewDetailModel(),
+                        association: association,
+                    )
+                },
+                detail: { reader in
+                    ReviewDetail(
+                        session: session,
+                        summary: summary,
+                        navigation: navigation,
+                        reader: reader,
+                    )
+                },
+                unavailable: { unavailable(explanation($0)) },
+            )
+        } else {
+            unavailable("Check that the original repository is enabled on the mini.")
         }
     }
 
@@ -651,6 +656,65 @@ private struct RegisteredPlan: View {
             Button("Refresh") { Task { await session.refresh() } }
             Link("Open on GitHub", destination: association.id.url)
         }.onAppear { location?.pending = nil }
+    }
+}
+
+/// Remove protected content while access is uncertain. A timeout can coincide
+/// with a failed local save, so retain its editor until the same binding passes
+/// validation again. Losing the registration removes this entire owner.
+struct PlanValidation<Detail: View, Unavailable: View>: View {
+    let refresh: UUID
+    let validate: @MainActor () async throws -> Void
+    let makeReader: @MainActor () -> DiscussionReader
+    let detail: (DiscussionReader) -> Detail
+    let unavailable: (any Error) -> Unavailable
+
+    private enum Access {
+        case checking
+        case verified(DiscussionReader)
+        case failed(any Error, retained: DiscussionReader?)
+
+        var reader: DiscussionReader? {
+            switch self {
+                case .checking: nil
+                case let .verified(reader), let .failed(_, reader?): reader
+                case .failed(_, nil): nil
+            }
+        }
+    }
+
+    @State private var access = Access.checking
+
+    private func isTemporary(_ error: any Error) -> Bool {
+        // The mini can be reachable but unable to acquire the plan lock.
+        // A denied, retired or changed registration must release the editor.
+        if case let ReviewClientError.server(status) = error {
+            return status == 408 || status == 429 || (500 ... 599).contains(status)
+        }
+        return ReviewSession.isOffline(error)
+    }
+
+    var body: some View {
+        Group {
+            switch access {
+                case .checking: ProgressView("Checking the registered plan")
+                case let .verified(reader): detail(reader)
+                case let .failed(error, _): unavailable(error)
+            }
+        }
+        .reviewRead(id: refresh) {
+            do {
+                try await validate()
+                guard !Task.isCancelled else { return }
+                access = .verified(access.reader ?? makeReader())
+            } catch {
+                guard !Task.isCancelled else { return }
+                access = .failed(
+                    error,
+                    retained: isTemporary(error) ? access.reader : nil,
+                )
+            }
+        }
     }
 }
 

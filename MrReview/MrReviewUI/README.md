@@ -72,7 +72,9 @@ Code appears immediately in the reader. When available, syntax colors follow in 
 
 Selecting a file prepares its text before moving the reader. If the mini takes a while, the reader shows the destination and a Cancel button. Scrolling manually also cancels the jump. When a patch cannot load, the file offers Retry.
 
-Choose a PR from an enabled repository or paste its GitHub or Mr Review link with ⌘O. The mini must already allow the repository. The window pins one comparison. Refresh deliberately to open newer work. Use **Stack** to visit another member and Back to return. **Plans** opens verified references in the registered plan reader. An ordinary Markdown diff remains available without a registration. Shared links and private drafts from an embedded plan retain the PR and the original registration. The reader rechecks that registration on refresh. If it is retired, recover the draft in **Settings → Saved Text** and choose a destination before sending it elsewhere.
+Choose a PR from an enabled repository or paste its GitHub or Mr Review link with ⌘O. The mini must already allow the repository. The window pins one comparison. Refresh deliberately to open newer work. Use **Stack** to visit another member and Back to return. Each member keeps its own card and reading position in **Open reviews**.
+
+**Plans** opens verified references in the registered plan reader. An ordinary Markdown diff remains available without a registration. Shared links and private drafts from an embedded plan retain the PR and the original registration. The reader rechecks that registration on refresh. If the connection drops or the mini is temporarily busy, leave the card open and refresh when it’s available. Once the same registration is verified, you can retry any failed save. If the registration is retired, recover the last saved draft in **Settings → Saved Text** and choose a destination before sending it elsewhere.
 
 On a first visit by number, the app can show the last listed title and branches while the mini prepares the comparison. On return, read the saved comparison while the app checks for changes. A verified push or base change adds **New version** to the header. Tap it to see which files changed, including the one you’re reading and files you previously reviewed. **Keep reading** leaves this version open. **Open latest** checks the PR again and returns to the same line when the file is unchanged. If the file changed, start at its header. If the file disappeared or the match is ambiguous, start at the PR description. On a first visit to a large PR, the preview shows the first page and an excerpt of the first or linked text patch if available. Wait for the complete file list before marking anything reviewed.
 
@@ -148,7 +150,9 @@ Select the file link to jump to the code. Tap the info button beside the source 
 
 Select exact draft versions, preview their targets and choose **Submit to GitHub** to publish a comment review. Finish an unrelated pending review on GitHub. After an interruption, inspect **GitHub delivery** and use **Check GitHub**. Continue only the recorded submission after checking its contents. Use the thread’s menu to resolve or reopen it on GitHub. Both actions ask for confirmation. Rendered plans keep their own Git-backed discussions.
 
-**Ask privately** sends the selected excerpt and conversation context to the configured agent. Select words in a private answer to copy them into a new or existing draft. The editor keeps attribution. Only a later explicit GitHub submission shares the edited draft.
+**Ask privately** sends the selected excerpt and conversation context to the configured agent. If the linked conversation changes while you type, choose the destination again before sending. Follow-ups stay with the original conversation. If you edit a question or leave it while sending, the answer stays in the discussion history.
+
+Select words in a private answer to copy them into a new or existing draft. The editor keeps attribution. Only a later explicit GitHub submission shares the edited draft.
 
 ## Resume a review
 
@@ -158,7 +162,7 @@ Open **Review progress** to mark an entire file or plan page, skip it, reset it,
 
 Choosing **Reviewed** or **Skip** saves on this device and opens the next remaining item. If only earlier items remain, choose whether to wrap. Use Back to return. Offline, stay where you are if the next item is missing. Decisions waiting for the mini stay separate from confirmed totals. If the mini rejects one, open **Review progress** and choose **Find in current review**. A matching path helps you locate the change. Inspect it before deciding again.
 
-**Resume review** uses the last reliable position on the same version or the first remaining item after a change. For a previously completed file, inspect the change since your decision or open the full current patch. An interrupted file reopens in full if it changes. **Progress and saved positions** lists remaining items, withdrawals, queued work and explicit handoffs from another device.
+**Resume review** uses the last reliable position on the same version or the first remaining item after a change. Scrolling or choosing another location while the PR refreshes cancels the pending jump. For a previously completed file, inspect the change since your decision or open the full current patch. An interrupted file reopens in full if it changes. **Progress and saved positions** lists remaining items, withdrawals, queued work and explicit handoffs from another device.
 
 ## Discuss a plan
 
