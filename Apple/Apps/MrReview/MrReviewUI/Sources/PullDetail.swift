@@ -6,10 +6,10 @@ import SwiftUI
 /// A reconnect starts a new read. A failed Open latest or Resume must
 /// never navigate the reviewer away from the line they kept reading.
 struct PullOpenRequest: Equatable {
-    enum Intent {
+    enum Intent: Equatable {
         case read
         case latest
-        case resume
+        case resume(ReviewResume)
     }
 
     private let id = UUID()
@@ -19,8 +19,15 @@ struct PullOpenRequest: Equatable {
         intent != .read
     }
 
-    func retry() -> Self {
-        Self(intent: intent)
+    var resume: ReviewResume? {
+        switch intent {
+            case .read, .latest: nil
+            case let .resume(request): request
+        }
+    }
+
+    @MainActor func retry() -> Self {
+        Self(intent: resume?.cancelled == true ? .read : intent)
     }
 
     func target(_ pinned: PullDestination?, leftLink: Bool) -> PullDestination? {
@@ -130,7 +137,7 @@ struct PullDetail: View {
                     session: session,
                     reader: reader,
                     resume: resumeIntent,
-                    latest: { request = PullOpenRequest(intent: .resume) },
+                    latest: { request = PullOpenRequest(intent: .resume($0)) },
                 ))
                 .modifier(ShowingReview(
                     generation: session.generation,
@@ -395,6 +402,11 @@ struct PullDetail: View {
                 preview = start
             }
             guard !Task.isCancelled, token == request else { return }
+            if token.resume?.cancelled == true {
+                opened = token
+                loading = false
+                return
+            }
             guard permits(value.repository.registration) else { throw InboxRouteError.missing }
             preview = nil
             offeredCopy = nil
@@ -412,7 +424,7 @@ struct PullDetail: View {
                         return
                     case .replace:
                         let replacement = makeReader(value, nil)
-                        if token.intent != .resume {
+                        if token.resume == nil {
                             replacement.continueReading(from: reader)
                         }
                         self.reader = replacement
@@ -424,8 +436,8 @@ struct PullDetail: View {
                 leftLink = true
             }
             offer = nil
-            if token.intent == .resume {
-                resumeIntent = UUID()
+            if let resume = token.resume {
+                resumeIntent = resume.id
             } else {
                 resumeIntent = opened == nil ? resumeOnOpen : nil
             }

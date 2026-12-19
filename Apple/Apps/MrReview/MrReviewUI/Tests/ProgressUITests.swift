@@ -62,6 +62,19 @@ struct ProgressUITests {
         #expect(!model.consumeResume(explicit))
     }
 
+    @Test func movementDuringTheComparisonReadCancelsThePendingProgressJump() throws {
+        let model = ProgressUI()
+        let request = PullOpenRequest(intent: .resume(model.requestResume()))
+        model.cancelMovement()
+        let delayed = try #require(request.resume)
+        #expect(delayed.cancelled)
+        model.beginResume(delayed.id)
+        #expect(!model.consumeResume(delayed.id))
+        let next = model.requestResume()
+        model.beginResume(next.id)
+        #expect(model.consumeResume(next.id))
+    }
+
     @Test func summaryOnlyOffersTheVisibleFirstFileWhileSettled() {
         let example = PullRuleExample()
         let reader = PullReader(example.review)

@@ -88,6 +88,7 @@ struct PullCellAppearance: Equatable {
     let progress: ObjectIdentifier?
     let commands: ObjectIdentifier?
     let library: ObjectIdentifier?
+    let shelf: ObjectIdentifier?
     let syntax: UUID?
 
     init(_ environment: EnvironmentValues) {
@@ -99,6 +100,7 @@ struct PullCellAppearance: Equatable {
         progress = environment.localProgress.map(ObjectIdentifier.init)
         commands = environment.progressCommands.map { ObjectIdentifier($0.model) }
         library = environment.libraryNavigation.map(ObjectIdentifier.init)
+        shelf = environment.reviewShelf.map(ObjectIdentifier.init)
         syntax = environment.reviewSyntax?.generation
     }
 }

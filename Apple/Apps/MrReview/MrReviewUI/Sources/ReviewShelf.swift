@@ -5,6 +5,7 @@ import SwiftUI
 extension EnvironmentValues {
     @Entry var reviewActive = true
     @Entry var revealReview: (@MainActor () -> Void)?
+    @Entry var reviewShelf: ReviewShelf?
 }
 
 /// One shelf per window. The order changes only on open and close so swiping
@@ -27,6 +28,20 @@ final class ReviewShelf {
         active.resume()
     }
 
+    /// A stack member has its own card just like a PR selected from Home.
+    /// Returning from an existing card must leave its editor and position intact.
+    func openMember(_ id: PullID, from source: ReviewNavigation, registration: UUID) {
+        guard source === active, source.registration == registration,
+              case let .pull(current) = source.selection, current != id,
+              current.repository.lowercased() == id.repository.lowercased() else { return }
+        let member = ReviewNavigation()
+        member.selection = .pull(id)
+        member.inboxRegistration = registration
+        member.visit(.review)
+        show(member, exact: false)
+        active.stackReturn = .init(source: source.id, page: active.topID)
+    }
+
     /// An unrelated link needs its own card. Otherwise retiring the source
     /// unmounts the linked review too, including any text being edited there.
     func follow(_ url: URL) {
@@ -44,9 +59,14 @@ final class ReviewShelf {
     /// Back only refers to a card still open in this window. Never recreate
     /// a closed or revoked review from its original URL.
     private func origin(of navigation: ReviewNavigation) -> ReviewNavigation? {
+        if let visit = navigation.stackReturn, visit.page == navigation.topID,
+           let previous = open.first(where: { $0.id == visit.source })
+        {
+            return previous
+        }
         let id: UUID? = switch navigation.path.last {
             case let .target(destination, _): destination.returnTo
-            case .plan, .pull: nil
+            case .plan: nil
             case nil: navigation.returnTo
         }
         guard let id, id != navigation.id else { return nil }
@@ -60,7 +80,13 @@ final class ReviewShelf {
     func back(from navigation: ReviewNavigation, pageID: UUID) {
         guard navigation === active, navigation.topID == pageID else { return }
         let previous = origin(of: navigation)
-        if navigation.path.isEmpty {
+        if let previous, let visit = navigation.stackReturn, visit.page == pageID,
+           previous.id == visit.source
+        {
+            navigation.stackReturn = nil
+            active = previous
+            previous.resume()
+        } else if navigation.path.isEmpty {
             guard let previous, navigation.canCloseReview() else { return }
             branches.removeAll { $0 === navigation }
             active = previous
@@ -229,7 +255,7 @@ extension ReviewNavigation: Hashable {
         path.allSatisfy { destination in
             switch destination {
                 case .plan: false
-                case .pull, .target: true
+                case .target: true
             }
         }
     }

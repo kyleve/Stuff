@@ -241,6 +241,7 @@ final class PullCollection: NSObject, UICollectionViewDataSource, UICollectionVi
                 .environment(\.localProgress, environment.localProgress)
                 .environment(\.progressCommands, environment.progressCommands)
                 .environment(\.libraryNavigation, environment.libraryNavigation)
+                .environment(\.reviewShelf, environment.reviewShelf)
         }.margins(.all, 0)
     }
 

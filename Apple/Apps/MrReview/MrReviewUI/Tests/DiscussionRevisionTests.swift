@@ -1,12 +1,72 @@
 import Foundation
 import MrReviewAPI
+import MrReviewCore
 @testable import MrReviewUI
 import SwiftUI
 import TestHostSupport
 import Testing
+import UIKit
 
 @MainActor
 struct DiscussionRevisionTests {
+    @Test(arguments: [nil, 408, 429, 503] as [Int?])
+    func temporaryValidationFailureHidesThePlanButKeepsTheFailedEditForRetry(
+        status: Int?,
+    ) async throws {
+        let fixture = DiscussionFixture()
+        var displayed: DiscussionReader?
+        var attempts = [ReviewDraft]()
+        @MainActor func content(failure: (any Error)? = nil) -> some View {
+            PlanValidation(
+                refresh: UUID(),
+                validate: {
+                    if let failure {
+                        throw failure
+                    }
+                },
+                makeReader: fixture.reader,
+                detail: { reader in Text("Plan").onAppear { displayed = reader } },
+                unavailable: { _ in Text("Unavailable").onAppear { displayed = nil } },
+            )
+        }
+        let host = UIHostingController(rootView: content())
+        try await show(host) { _ in
+            try await waitForAsync { displayed != nil }
+            let editor = DiscussionComposer(form: .init(
+                purpose: .comment(nil),
+                body: "Keep this",
+            )) {
+                attempts.append($0)
+                if attempts.count == 1 {
+                    throw DiscussionError.conflict("Full disk")
+                }
+            }
+            displayed?.composer = editor
+            editor.save()
+            try await waitForAsync { editor.failure != nil }
+            if let status {
+                host.rootView = content(failure: ReviewClientError.server(status))
+            } else {
+                host.rootView = content(failure: URLError(.timedOut))
+            }
+            try await waitForAsync { displayed == nil }
+            host.rootView = content()
+            try await waitForAsync { displayed != nil }
+            let restored = try #require(displayed?.pendingEditor)
+            #expect(restored === editor && restored.form.body == "Keep this")
+            restored.save()
+            try await waitForAsync { restored.current != nil }
+            #expect(attempts.count == 2 && attempts.first == attempts.last)
+
+            let refusal: ReviewClientError = status == nil ? .changed : .server(403)
+            host.rootView = content(failure: refusal)
+            try await waitForAsync { displayed == nil }
+            host.rootView = content()
+            try await waitForAsync { displayed != nil }
+            #expect(displayed?.composer == nil)
+        }
+    }
+
     @Test func discussionLinksUseTheRecordedPageAndVersion() throws {
         let fixture = DiscussionFixture(fullPage: true)
         let reader = fixture.reader()

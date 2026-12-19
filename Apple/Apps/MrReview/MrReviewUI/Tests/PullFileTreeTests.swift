@@ -2,7 +2,10 @@ import Foundation
 import MrReviewAPI
 @testable import MrReviewUI
 import Observation
+import SwiftUI
+import TestHostSupport
 import Testing
+import UIKit
 
 @MainActor
 struct PullFileTreeTests {
@@ -145,6 +148,66 @@ struct PullFileTreeTests {
         let cleared = try folder()
         #expect(!cleared.critical && !cleared.expanded)
         #expect(reader.fileMarkers.isEmpty)
+    }
+
+    @Test func anImageRangeSettlesAtTheImageAndLeavesTheNextLinkUsable() throws {
+        let sample = PullReaderTests()
+        let value = review([file("image", "Snapshots/Text.png"), sample.file])
+        let pin = PullReader(value).destination("image", side: .new, lines: 1 ... 1)
+        let reader = PullReader(value, pinned: pin)
+        let header = try #require(reader.scroll)
+        #expect(header.position == PullPosition(file: "image"))
+        #expect(reader.warning != nil && reader.jumpPatch == nil)
+        reader.scrolled(header)
+        reader.visibility(.leading, of: header.position)
+        #expect(!reader.awaitingLink && reader.scroll == nil)
+        reader.go(reader.destination(sample.file.id, side: .new, lines: 1 ... 1))
+        #expect(reader.warning == nil && reader.jumpPatch?.file == sample.file.id)
+        reader.display(sample.patch)
+        let line = try #require(reader.scroll)
+        #expect(line.position.line == 1)
+        reader.scrolled(line)
+        reader.visibility(.leading, of: line.position)
+        #expect(!reader.awaitingLink && reader.top == line.position)
+    }
+
+    @Test func hidingAnArchivedHeaderRestoresHistoryAndLoadsTheNextPatch() async throws {
+        let archive = PullArchive(
+            series: "plans",
+            id: "v1",
+            title: "Earlier",
+            created: .distantPast,
+            fileIDs: ["log", "saved"],
+            pages: [:],
+        )
+        let sample = PullReaderTests()
+        let value = review([
+            file("log", "History/log.md"),
+            file("saved", "History/file.source"),
+            sample.file,
+        ], archives: [archive])
+        let example = PullRuleExample()
+        let reader = PullReader(value, rules: .init(
+            read: { _ in example.result(.critical) },
+            write: { _, _, _ in throw CancellationError() },
+            preview: { .init() },
+        ))
+        await reader.readRules("saved")
+        let header = try #require(reader.section("saved")?.entries.first?.id)
+        reader.top = header
+        reader.toggleRules()
+        #expect(reader.section("saved")?.entries.isEmpty == true)
+        #expect(reader.scroll?.position == PullPosition(file: "log", ordinal: PullPosition.history))
+        let host = UIHostingController(rootView: PullDocumentRows(
+            reader: reader,
+            patch: { _, _ in sample.patch },
+            image: { _, _ in Data() },
+        ).frame(width: 360, height: 550).reviewRoot())
+        try await show(host) { _ in
+            try await waitForHostedState("Load the next visible patch", in: host.view) {
+                reader.scroll == nil && reader.section(sample.file.id)?.patch == sample.patch
+            }
+        }
     }
 
     @Test func readingRegularImageRulesKeepsTheCachedNavigator() {

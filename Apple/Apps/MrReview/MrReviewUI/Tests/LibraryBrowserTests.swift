@@ -244,7 +244,7 @@ struct LibraryBrowserTests {
     @Test func reselectingAPlanReturnsFromTheNestedReaderAndClearsTheDraft() {
         let navigation = ReviewNavigation()
         navigation.showOutbox("offline", association: nil)
-        navigation.path = [.pull(PullID(repository: "example/Guides", number: 32))]
+        navigation.path = [.plan(.init(reviewID: "offline", pageID: "first"))]
         navigation.showListedPlan("offline")
         #expect(navigation.selection == .plan("offline"))
         #expect(navigation.path.isEmpty)

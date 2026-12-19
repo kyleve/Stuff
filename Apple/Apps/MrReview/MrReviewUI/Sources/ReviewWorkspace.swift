@@ -88,6 +88,7 @@ struct ReviewSplit<Sidebar: View, Detail: View>: View {
         // inset and cover the header when it shares the row with the clock.
         .background(style.deck.background)
         .environment(\.libraryNavigation, navigation)
+        .environment(\.reviewShelf, shelf)
     }
 
     private func close(_ pane: ReviewPane) {

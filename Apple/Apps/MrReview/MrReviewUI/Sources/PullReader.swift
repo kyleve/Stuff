@@ -656,7 +656,7 @@ final class PullReader {
     }
 
     func go(_ next: PullDestination, remember: Bool = true) {
-        guard let file = next.fileID, indices[file] != nil else {
+        guard let file = next.fileID, let section = section(file) else {
             moveFailure = "This file is missing from the selected comparison."
             return
         }
@@ -673,9 +673,10 @@ final class PullReader {
         let previous = target
         focusOpen = false
         moveFailure = nil
-        warning = nil
+        let imageRange = section.file.isImage && next.lines != nil
+        warning = imageRange ? "Images don’t have line numbers. Showing the image instead." : nil
         target = next
-        waiting = next.lines != nil
+        waiting = next.lines != nil && !imageRange
         if next.lines == nil, !wasExpanded, only || classification(file)?.level == .unimportant {
             expanded.insert(file)
         }
@@ -807,6 +808,12 @@ final class PullReader {
                 position: position,
                 descriptionFraction: descriptionFraction ?? self.descriptionFraction,
             )
+            return
+        }
+        // Removing a critical override can hide the entire archived file,
+        // including its header. Only the shared history disclosure survives.
+        if hidesArchive(position.file), let first = historyFiles.first {
+            scroll = Scroll(position: .init(file: first, ordinal: PullPosition.history))
             return
         }
         var restored = contains(position) ? position : PullPosition(file: position.file)
