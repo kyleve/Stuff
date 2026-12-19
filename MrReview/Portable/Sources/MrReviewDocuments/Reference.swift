@@ -42,8 +42,14 @@ struct Reference {
         path = parts.joined(separator: "/")
     }
 
+    static func isPhase(_ phase: String) -> Bool {
+        phase.wholeMatch(of: /[0-9]{2}[a-z]*/) != nil
+    }
+
     static func isNumbered(_ name: String) -> Bool {
-        name.range(of: #"^[0-9]{2}[a-z]*-[^/]+\.md$"#, options: .regularExpression) != nil
+        guard let separator = name.firstIndex(of: "-"),
+              isPhase(String(name[..<separator])) else { return false }
+        return name[name.index(after: separator)...].wholeMatch(of: /[^\/]+\.md/) != nil
     }
 
     static func mediaType(_ path: String) -> String? {
