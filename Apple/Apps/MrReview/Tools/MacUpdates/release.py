@@ -19,8 +19,6 @@ from publish import require
 import release_service as service
 
 SITE = "https://kyleve.github.io/Stuff/"
-CHANNEL = "pr-714"
-PHONE = SITE + "apps/mrreview/" + CHANNEL + "/"
 FEED = SITE + "updates.json"
 
 
@@ -66,7 +64,7 @@ def phone_digest(url, size):
     return "sha256:" + digest.hexdigest()
 
 
-def phone_release(commit):
+def phone_release(commit, channel):
     # Reuse InstallerKit's validation and exact manifest format. A channel can
     # still advertise the previous release when the new build failed.
     from Tools.InstallerKit.github_releases import release_tag
@@ -81,25 +79,25 @@ def phone_release(commit):
     )
     app = apps[0]
     channels = [
-        c for c in app["channels"] if c["name"] == CHANNEL and c["active"] is True
+        c for c in app["channels"] if c["name"] == channel and c["active"] is True
     ]
     require(
         len(channels) == 1 and channels[0]["releases"],
-        "No active #714 download. Check InstallerKit and retry.",
+        f"No active {channel} download. Check InstallerKit and retry.",
     )
     release = channels[0]["releases"][0]
     require(
         release["sha"] == commit,
         "Phone listing is for a different commit. Wait for Pages or select a new release.",
     )
-    validate_release(release, "kyleve/Stuff", "mrreview", CHANNEL, FEED)
+    validate_release(release, "kyleve/Stuff", "mrreview", channel, FEED)
     require(
         fetch(release["manifestURL"]) == manifest(app, release),
         "Published phone manifest does not match.",
     )
     identity = release["id"]
     # Pages can still serve the manifest after the release asset disappears.
-    tag = release_tag("mrreview", CHANNEL, identity)
+    tag = release_tag("mrreview", channel, identity)
     metadata = json.loads(
         fetch(f"https://api.github.com/repos/kyleve/Stuff/releases/tags/{tag}")
     )
@@ -113,7 +111,7 @@ def phone_release(commit):
         asset.get("digest") == digest,
         "The downloaded phone archive differs from GitHub.",
     )
-    return f"{CHANNEL}/{identity['run']}-{identity['attempt']}", digest
+    return f"{channel}/{identity['run']}-{identity['attempt']}", digest
 
 
 def source_api(root, commit):
@@ -154,7 +152,12 @@ def options(argv):
     parser.add_argument(
         "--phone",
         action="store_true",
-        help="check the existing public #714 InstallerKit download",
+        help="check the existing public InstallerKit download",
+    )
+    parser.add_argument(
+        "--phone-channel",
+        metavar="CHANNEL",
+        help="InstallerKit channel for --phone (main by default, or pr-N for a preview)",
     )
     parser.add_argument(
         "--service",
@@ -189,6 +192,12 @@ def options(argv):
         parser.error(
             "Supply a full lowercase SHA and at least one of --mac, --service, --phone."
         )
+    if args.phone_channel is not None and (
+        not args.phone or not re.fullmatch(r"main|pr-[1-9][0-9]*", args.phone_channel)
+    ):
+        parser.error("Use --phone-channel main or pr-N with --phone.")
+    if args.phone and args.phone_channel is None:
+        args.phone_channel = "main"
     if args.mac:
         if not (
             args.team
@@ -260,13 +269,79 @@ def installation_identity(job=None):
         job = service.installed_job()
     home = service.storage(job)
     identity = {
-        "job": hashlib.sha256(plistlib.dumps(job)).hexdigest(),
+        "job": service.job_digest(job),
         "home": str(home.resolve(strict=True)),
         "certificate": publish.digest(home / "registration/identity.pem"),
     }
     if job["Label"] == service.SERVER_LABEL:
         identity["helper"] = publish.digest(Path(job["ProgramArguments"][0]))
     return identity
+
+
+def recover_server(job, record, folder, api):
+    """Recover only the exact pending installation, before contacting either host."""
+    from MrReview.Tools.ServerApp import switch
+
+    current = installation_identity(job)
+    installed = service.installed_api(job)
+    if current == record["destination"]:
+        if installed == api:
+            switch.resume_upgrade(job, record["previous"], api, record["inventory"])
+            record["switched"] = True
+            return job
+        # An interruption between the bundle swap and the stamp write left
+        # the old registration intact. Restore its matching executable before
+        # trying a fresh release, even when the download has since retired.
+        require(installed == record["previous"], "The registration changed.")
+        job = switch.restore_before_upgrade(job, folder)
+        current = installation_identity(job)
+    require(
+        current == record["origin"]
+        and service.installed_api(job) == record["previous"],
+        "The previous installation changed.",
+    )
+    if not service.loaded(job) and not service.owns_store(job):
+        switch.start(job)
+    return job
+
+
+def upgrade_server(root, job, receipt, record, pending, key, check_phone):
+    """Switch a signed server only after both matching downloads are staged."""
+    from MrReview.Tools.ServerApp import install, switch
+
+    selection = record["selection"]
+    prior = record["previous"]
+    api = selection["api"]
+    commit = selection["commit"]
+    current = installation_identity(job)
+    require(current == record["origin"], "The original installation changed.")
+    require(service.installed_api(job) == prior, "The previous registration changed.")
+    service.check_library(job, prior)
+    with tempfile.TemporaryDirectory(
+        dir=service.SERVER_APP.parent, prefix=".server-"
+    ) as work:
+        stage = install.stage_server(root, Path(work), job, commit)
+        require(
+            source_api(root, commit) == api and installation_identity() == current,
+            "Server or source changed while preparing the upgrade.",
+        )
+        check_phone()
+        expected = switch.inventory(job)
+        candidate = service.trusted_plist(stage / service.AGENT)
+        candidate["MRReviewCommit"] = commit
+        destination = dict(
+            current,
+            job=service.job_digest(candidate),
+            helper=publish.digest(stage / service.HELPER),
+        )
+        save(receipt, record, inventory=expected, destination=destination)
+        publish.replace_file(pending, key.encode())
+        switch.replace_server(
+            stage,
+            job,
+            api,
+            upgrade=dict(destination, previous=prior, inventory=expected, key=key),
+        )
 
 
 def release(root, args, public):
@@ -285,19 +360,32 @@ def release(root, args, public):
     if args.recover_volume is None:
         # Ordinary releases must still find receipts created before recovery existed.
         del selected["recover_volume"]
+    if not args.phone:
+        del selected["phone_channel"]
     selected.update(api=api, installation=str(root))
     if server_app and args.service:
         require(
             not args.recover_volume,
             "Volume recovery requires a stopped legacy login job.",
         )
-        require(
-            job["MRReviewCommit"] == args.commit and installed == api,
-            "Install Mr Review Server at the selected commit and API before verifying.",
-        )
         # A legacy switch might have paused before installing anything. Its
         # release record must never resume against an independently installed app.
         selected["serverApp"] = True
+    pending = public.parent / "pending-switch"
+    # Only a matching, already reserved release can have a receipt from the
+    # original fixed preview channel. Never infer that preview for main.
+    if args.phone_channel == "pr-714" and pending.exists():
+        legacy = dict(selected)
+        del legacy["phone_channel"]
+        legacy_key = hashlib.sha256(
+            json.dumps(legacy, sort_keys=True).encode()
+        ).hexdigest()
+        if pending.read_text() == legacy_key:
+            require(
+                (public.parent / "releases" / legacy_key / "release.json").is_file(),
+                "The original preview receipt is missing.",
+            )
+            selected = legacy
     key = hashlib.sha256(json.dumps(selected, sort_keys=True).encode()).hexdigest()
     folder = public.parent / "releases" / key
     receipt = folder / "release.json"
@@ -316,6 +404,19 @@ def release(root, args, public):
         "The saved release does not match this request.",
     )
     prior = record["previous"]
+    upgrading = server_app and args.service and api != prior
+    if upgrading:
+        require(
+            13
+            <= int(prior.removeprefix("mr-review-"))
+            < int(api.removeprefix("mr-review-")),
+            "Only forward upgrades from API 0013 or later are supported.",
+        )
+    elif server_app and args.service:
+        require(
+            job["MRReviewCommit"] == args.commit and installed == api,
+            "Install Mr Review Server at the selected commit and API before verifying.",
+        )
     if args.recover_volume:
         require(
             prior == installed == api and api not in service.LEGACY,
@@ -331,7 +432,6 @@ def release(root, args, public):
     else:
         require(same_home, "The private registration changed.")
     # Only the release that started a switch can verify and publish it.
-    pending = public.parent / "pending-switch"
     if pending.exists():
         require(
             pending.read_text() == key,
@@ -361,11 +461,16 @@ def release(root, args, public):
         )
         print("Notes:", args.notes)
     if args.phone:
-        print(f"Verify the existing public #714 phone build at {PHONE}")
         print(
-            "The shared installable label publishes new #714 builds and can also publish Where."
+            f"Verify the public iPhone build at {SITE}apps/mrreview/{args.phone_channel}/"
         )
-    if args.service and server_app:
+        if args.phone_channel != "main":
+            print("The shared installable label can also publish Where.")
+    if upgrading:
+        print(
+            "Stage both apps. Trial the signed server, back up the stopped library, upgrade and verify it."
+        )
+    elif args.service and server_app:
         print("Verify the installed Mr Review Server app and read its library.")
     elif args.service:
         print(
@@ -390,7 +495,13 @@ def release(root, args, public):
         not args.confirm_read or record.get("switched"),
         "Switch first, then confirm a paired read.",
     )
-    if args.service and server_app:
+    if upgrading and not record.get("switched"):
+        if pending.exists():
+            job = recover_server(job, record, folder, api)
+        else:
+            require(installed == prior, "The previous registration changed.")
+            record.setdefault("origin", installation_identity(job))
+    elif args.service and server_app:
         destination = installation_identity(job)
         require(
             record.get("destination", destination) == destination,
@@ -403,7 +514,7 @@ def release(root, args, public):
 
     def check_phone():
         if args.phone:
-            build, digest = phone_release(args.commit)
+            build, digest = phone_release(args.commit, args.phone_channel)
             require(
                 record.get("phone", build) == build
                 and record.get("phoneDigest", digest) == digest,
@@ -432,6 +543,14 @@ def release(root, args, public):
     if args.service:
         if server_app:
             if not record.get("switched"):
+                if upgrading:
+                    upgrade_server(
+                        root, job, receipt, record, pending, key, check_phone
+                    )
+                    require(
+                        installation_identity() == record["destination"],
+                        "Server changed during upgrade.",
+                    )
                 save(receipt, record, switched=True)
         elif not record.get("switched"):
             if "binary" not in record:

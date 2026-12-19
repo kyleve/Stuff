@@ -97,6 +97,10 @@ def present(path):
     return True
 
 
+def job_digest(job):
+    return hashlib.sha256(plistlib.dumps(job)).hexdigest()
+
+
 def installed_job():
     # Never fall back to a stale job when the signed bundle is broken.
     if not present(SERVER_APP):
