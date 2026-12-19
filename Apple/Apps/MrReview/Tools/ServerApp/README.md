@@ -11,7 +11,7 @@ Open **Mr Review Server** from your home Applications folder on the Mac mini. Lo
 
 ## Install on the serving Mac
 
-The installer adopts an existing, running [login service](../Supervision.md) or upgrades an installed Server app at the same API version. Use a clean, separate trusted checkout with the regular [renderer setup](../../README.md#try-a-local-review), the pinned developer tools and one Apple Development signing identity. Quit any existing **Server** manager before an update. The reader may stay open.
+The installer adopts an existing, running [login service](../Supervision.md) or upgrades an installed Server app at the same API version. For an API change, follow the [coordinated release](../MacUpdates/Release.md#upgrade-the-signed-server-api) instead. Use a clean, separate trusted checkout with the regular [renderer setup](../../README.md#try-a-local-review), the pinned developer tools and one Apple Development signing identity. Quit any existing **Server** manager before an update. The reader may stay open.
 
 ```sh
 ./mr-review server-app --trial
@@ -34,7 +34,9 @@ For a shell shortcut, use this body in your personal `mr-review` script. It foll
 
 ## Recover an interrupted switch
 
-Keep the printed private recovery folder under `~/Library/Application Support/MrReviewUpdates`. A failed first read normally restores the previous executable against the current registration. Do not copy old data over live work, as that could undo revocations. If interrupted by power loss, verify which job is active and check the owner lock before restarting either job. Use only one.
+If a coordinated upgrade has advanced the registration to a new API, keep the replacement in place and resume that release. The old app cannot read the advanced registration. Never edit the API stamp or restore a previous copy of the private data to force a downgrade.
+
+For a compatible update, keep the printed private recovery folder under `~/Library/Application Support/MrReviewUpdates`. A failed first read normally restores the previous executable against the current registration. Do not copy old data over live work, as that could undo revocations. If interrupted by power loss, verify which job is active and check the owner lock before restarting either job. Use only one.
 
 If the new app has registered, turn off **Start server at login** and wait for the server to exit. Move the failed app aside. Return either `previous.plist` to the [legacy login location](../Supervision.md) or `previous.bundle` to the Server app path and enable its login item. Keep the existing registration and current data. Verify `./mr-review installed status`, a plan read and a remote reader connection. A missing or damaged registration requires separate [trust recovery](../README.md#continuity-and-recovery).
 

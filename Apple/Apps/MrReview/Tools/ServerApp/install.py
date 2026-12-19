@@ -20,7 +20,6 @@ from uuid import uuid4
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "MacUpdates"))
 import publish
 from publish import require
-import release
 import release_service as service
 
 TOOLS = Path(__file__).resolve().parent.parent
@@ -338,7 +337,19 @@ def trial(root, directory, product, commit, identity):
     )
 
 
+def stage_server(root, directory, old, commit):
+    identity = signing_identity()
+    product = build(root)
+    trial(root, directory, product, commit, identity)
+    app = service.SERVER_APP
+    stage = directory / app.name
+    assemble(root, product, stage, app, old, service.SERVER_ID, commit, identity)
+    return stage
+
+
 def main(root, argv):
+    import release
+
     parser = argparse.ArgumentParser(prog="./mr-review server-app", description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument(
@@ -357,36 +368,32 @@ def main(root, argv):
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     if args.install:
         release.source_api(root, commit)
-    identity = signing_identity()
     apps = service.SERVER_APP.parent
     apps.mkdir(exist_ok=True)
     with (
         publish.publishing(publish.HOME / "public"),
         tempfile.TemporaryDirectory(dir=apps, prefix=".server-") as work,
     ):
-        if args.install:
-            old = service.installed_job()
-            checkout = Path(old["ProgramArguments"][1]).resolve(strict=True)
-            require(
-                not root.is_relative_to(checkout) and not checkout.is_relative_to(root),
-                "Build from a trusted installation separate from the served checkout.",
-            )
-            require(
-                service.installed_api(old) == release.source_api(root, commit),
-                "Use the API upgrade procedure before installing a different version.",
-            )
-        product = build(root)
-        trial(root, Path(work), product, commit, identity)
-        if args.install:
-            sys.path.insert(0, str(TOOLS / "ServerApp"))
-            from switch import replace_server
+        if args.trial:
+            trial(root, Path(work), build(root), commit, signing_identity())
+            return
+        old = service.installed_job()
+        checkout = Path(old["ProgramArguments"][1]).resolve(strict=True)
+        require(
+            not root.is_relative_to(checkout) and not checkout.is_relative_to(root),
+            "Build from a trusted installation separate from the served checkout.",
+        )
+        api = release.source_api(root, commit)
+        require(
+            service.installed_api(old) == api,
+            "Use release --mac --phone --service for an API change.",
+        )
+        sys.path.insert(0, str(TOOLS / "ServerApp"))
+        from switch import replace_server
 
-            app = service.SERVER_APP
-            stage = Path(work) / app.name
-            assemble(
-                root, product, stage, app, old, service.SERVER_ID, commit, identity
-            )
-            replace_server(stage, old, release.source_api(root, commit))
+        stage = stage_server(root, Path(work), old, commit)
+        require(release.source_api(root, commit) == api, "The selected API changed.")
+        replace_server(stage, old, api)
 
 
 if __name__ == "__main__":

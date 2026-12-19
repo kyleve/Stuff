@@ -1,4 +1,4 @@
-"""Switch one compatible, running installation. Rollback keeps the current private data."""
+"""Switch the running installation without restoring old private data."""
 
 import json
 import os
@@ -68,19 +68,26 @@ def start(job):
 def inventory(job):
     plans = json.loads(service.local(job, "list"))
     devices = json.loads(service.local(job, "devices"))
-    return (
-        {
-            (
-                item.get("worktree"),
-                item["series"],
-                item["id"],
-                item.get("seriesIdentity"),
-            )
-            for item in plans
-        },
-        {item["id"] for item in devices},
-        publish.digest(service.storage(job) / "registration/identity.pem"),
-    )
+    # A release interrupted after advancing its API must be able to repeat
+    # this comparison. Persist stable IDs only, independent of listing order.
+    return {
+        "plans": sorted(
+            [
+                [
+                    item.get("worktree"),
+                    item["series"],
+                    item["id"],
+                    item.get("seriesIdentity"),
+                ]
+                for item in plans
+            ],
+            key=json.dumps,
+        ),
+        "devices": sorted(item["id"] for item in devices),
+        "certificate": publish.digest(
+            service.storage(job) / "registration/identity.pem"
+        ),
+    }
 
 
 def verify(job, api, expected):
@@ -97,24 +104,63 @@ def verify(job, api, expected):
         inventory(job) == expected,
         "Check plan IDs, device grants and the service certificate.",
     )
-    print(f"Verified {len(expected[0])} plans and {len(expected[1])} paired devices.")
-
-
-def replace_server(stage, old, api):
-    require(
-        not (publish.HOME / "pending-switch").exists(),
-        "Complete the previous release first.",
+    print(
+        f"Verified {len(expected['plans'])} plans and {len(expected['devices'])} paired devices."
     )
+
+
+def restore_before_upgrade(job, folder):
+    backups = list(folder.glob("server-backup-*/previous.bundle"))
+    require(
+        len(backups) == 1 and not service.owns_store(job) and not service.loaded(job),
+        "Inspect the stopped service and the original signed backup.",
+    )
+    original = backups[0]
+    service.SERVER_APP.rename(original.parent / "interrupted.bundle")
+    original.rename(service.SERVER_APP)
+    return service.installed_job()
+
+
+def resume_upgrade(job, previous, api, expected):
+    # Only the signed replacement understands the new store. The helper checks
+    # compatibility while holding the owner lock and writes the stamp last.
+    if service.installed_api(job) == previous:
+        require(
+            not service.owns_store(job) and not service.loaded(job),
+            "Stop the previous service before advancing its API.",
+        )
+        service.local(job, "upgrade-api", "--from", previous, "--confirm")
+    require(service.installed_api(job) == api, "API upgrade did not finish.")
+    if not service.loaded(job):
+        start(job)
+    verify(job, api, expected)
+
+
+def replace_server(stage, old, api, *, upgrade=None):
+    pending = publish.HOME / "pending-switch"
+    if upgrade is None:
+        require(not pending.exists(), "Complete the previous release first.")
+        previous_api = api
+    else:
+        require(pending.read_text() == upgrade["key"], "The pending release changed.")
+        previous_api = upgrade["previous"]
     require(
         old == service.installed_job(), "The installed service changed while building."
     )
-    service.check_library(old, api)
+    service.check_library(old, previous_api)
     expected = inventory(old)
+    if upgrade is not None:
+        require(
+            expected == upgrade["inventory"], "The library changed before shutdown."
+        )
     destination = service.SERVER_APP
     previous = destination if old["Label"] == service.SERVER_LABEL else service.JOB
     # Never use a temporary directory for rollback material. A power failure
     # between renames must leave an unambiguous path to the original job.
-    folder = Path(tempfile.mkdtemp(prefix="server-backup-", dir=publish.HOME))
+    parent = (
+        publish.HOME if upgrade is None else publish.HOME / "releases" / upgrade["key"]
+    )
+    folder = Path(tempfile.mkdtemp(prefix="server-backup-", dir=parent))
     print(f"Keep the recovery folder at {folder}", flush=True)
     original = folder / (
         "previous.bundle" if previous == destination else "previous.plist"
@@ -134,10 +180,24 @@ def replace_server(stage, old, api):
         moved = True
         new = service.installed_job()
         require(service.storage(old) == service.storage(new), "Registration changed.")
+        if upgrade is not None:
+            require(
+                service.job_digest(new) == upgrade["job"]
+                and publish.digest(destination / service.HELPER) == upgrade["helper"],
+                "The signed replacement changed.",
+            )
+            resume_upgrade(new, previous_api, api, expected)
+            return
         attempted = True
         start(new)
         verify(new, api, expected)
     except BaseException:
+        # After the stamp advances the old helper can no longer open this
+        # registration. Keep the new bundle for a forward retry even if the
+        # upgrade command lost its reply or the first library read failed.
+        if upgrade is not None and service.installed_api(old) != previous_api:
+            print("Keep the new server and private home. Resume the same release.")
+            raise
         # A restarted server can accept writes immediately. Restore only the
         # previous job, preserving all progress and revocations made since.
         if original.exists():
@@ -157,6 +217,6 @@ def replace_server(stage, old, api):
             "Check the original job before restarting.",
         )
         start(old)
-        verify(old, api, expected)
+        verify(old, previous_api, expected)
         print("Restored the original server with current data.")
         raise

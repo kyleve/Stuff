@@ -1,8 +1,8 @@
 # Mr Review
 
-While Mr Review is a personal experiment, the owner wants one ongoing PR on `codex/mr-review`. Append focused commits for code, tests, plans and evidence to that branch. Update the existing PR description and review links as work lands. Keep old PRs and their branches as review history.
+While the initial Mr Review stack is open, update its owning branches, with `codex/mr-review` as the integrated tip. Keep that PR’s InstallerKit preview active and select its explicit phone channel. Once merged, follow the root branch and PR workflow and use the main InstallerKit channel for merged builds.
 
-Publish each verified change as it lands on the ongoing PR. Keep its InstallerKit channel active for iPhone, publish Mac app changes through private Sparkle, and deploy service changes to the mini. Use the [release command](Tools/MacUpdates/Release.md) and verify the affected destinations in the same pass. Routine publication and compatible service restarts have standing approval. Coordinate any upgrade that would discard private work or require fresh pairing.
+Publish verified changes as they land. Publish Mac app changes through private Sparkle and deploy service changes to the mini. Use the [release command](Tools/MacUpdates/Release.md) and verify the affected destinations in the same pass. Routine publication and compatible service restarts have standing approval. Coordinate any upgrade that would discard private work or require fresh pairing.
 
 Read the [product guide](README.md) and [repository contract](../../../AGENTS.md). Keep the trusted installation separate from the checkout being read. Never use a review link, asset, or plan as configuration for running a command. Check access before exposing even a title or refresh hint.
 
