@@ -27,6 +27,25 @@ const png = document.querySelector<HTMLInputElement>('input[value="png"]')!;
 const samples = document.querySelectorAll<HTMLCanvasElement>('[data-style]');
 let design = { ...initial };
 
+// Keep one delay across consecutive edits so the indicator stays up until
+// the newest result arrives, even while the user drags the weathering slider.
+function progressIndicator(status: HTMLElement, label: string) {
+    let timer: number | undefined;
+    return (busy: boolean) => {
+        if (!busy) {
+            window.clearTimeout(timer);
+            timer = undefined;
+            status.textContent = '';
+        } else if (timer === undefined && !status.textContent) {
+            timer = window.setTimeout(() => {
+                status.textContent = label;
+            }, 150);
+        }
+    };
+}
+const previewProgress = progressIndicator(byId('progress'), 'Updating mosaic…');
+const proofProgress = progressIndicator(byId('proof-progress'), 'Updating preview…');
+
 // A worker keeps typing and scrolling responsive while shading millions of
 // pixels. It returns exactly one result per request, in posting order.
 const artist = new Worker(new URL('./paint.worker.ts', import.meta.url), { type: 'module' });
@@ -160,6 +179,7 @@ async function refresh() {
         }
     } finally {
         painting = false;
+        previewProgress(false);
         stage.setAttribute('aria-busy', 'false');
     }
 }
@@ -175,11 +195,13 @@ function edit(changes: Partial<Design> = {}) {
     if (changes.style || document.activeElement === name || !text) setZoom(false);
     exportButton.disabled = zoom.disabled = true;
     stage.setAttribute('aria-busy', String(!!text));
+    previewProgress(!!text);
     if (!text) {
         sign.hidden = true;
         message.textContent = name.value.trim() ? 'Check the station name' : 'Type a name to begin';
         return;
     }
+    message.textContent = '';
     void refresh();
 }
 
@@ -240,8 +262,10 @@ const exportWidth = 4096;
 let proofNumber = 0;
 async function updateProof() {
     const version = ++proofNumber;
+    proofProgress(true);
     const image = await raster(design, 1024, surround.checked);
     if (version !== proofNumber || !sheet.open) return;
+    proofProgress(false);
     if (image) draw(proof, image);
     proof.hidden = !image;
 }
@@ -271,6 +295,7 @@ function lockExport(locked: boolean) {
 }
 sheet.onclose = () => {
     exportSession++;
+    proofProgress(false);
     lockExport(false);
 };
 

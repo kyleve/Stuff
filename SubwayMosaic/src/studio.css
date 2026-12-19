@@ -141,7 +141,7 @@ h1 {
     font-weight: 700;
 }
 
-#preview {
+.stage {
     position: relative;
     isolation: isolate;
 }
@@ -208,6 +208,55 @@ h1 {
     text-align: center;
     color: var(--quiet);
     pointer-events: none;
+}
+
+.progress {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    pointer-events: none;
+}
+
+.progress:not(:empty) {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px 13px;
+    border-radius: 4px;
+    background: #101010;
+    color: white;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+    box-shadow: 0 1px 5px #0003;
+}
+
+.proof-wrap .progress,
+.stage:has(#sign[hidden]) .progress {
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    width: max-content;
+}
+
+.progress:not(:empty)::before,
+#download:disabled::before {
+    content: '';
+    width: 13px;
+    height: 13px;
+    border: 2px solid #ffcb05;
+    border-right-color: transparent;
+    border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .progress:not(:empty)::before,
+    #download:disabled::before {
+        animation: spin 0.8s linear infinite;
+    }
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
 }
 
 .controls {
@@ -455,11 +504,15 @@ a {
     font-size: 14px;
 }
 
-#proof {
-    width: 100%;
-    max-height: 24dvh;
-    object-fit: contain;
+.proof-wrap {
+    position: relative;
+    height: min(24dvh, 155px);
     margin: 18px 0 22px;
+}
+
+#proof {
+    height: 100%;
+    object-fit: contain;
     border-radius: 4px;
 }
 
@@ -507,6 +560,7 @@ a {
 #download {
     width: 100%;
     min-height: 48px;
+    opacity: 1;
 }
 
 @media (width <= 980px) {
@@ -572,6 +626,16 @@ a {
     #zoom svg {
         width: 17px;
         height: 17px;
+    }
+
+    .progress {
+        left: 5px;
+        bottom: 5px;
+    }
+
+    .progress:not(:empty) {
+        padding: 6px 9px;
+        font-size: 13px;
     }
 
     .controls {

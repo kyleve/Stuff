@@ -28,14 +28,17 @@ const entries = Object.entries(styles);
             </div>
         </header>
         <main>
-            <section aria-label="Mosaic preview" id="preview" aria-busy="true">
-                <div id="wall">
-                    <canvas id="sign" role="img" aria-label="Station name mosaic"></canvas>
+            <section aria-label="Mosaic preview" class="stage">
+                <div id="preview" aria-busy="true">
+                    <div id="wall">
+                        <canvas id="sign" role="img" aria-label="Station name mosaic" hidden></canvas>
+                    </div>
+                    <button id="zoom" title="Zoom in" aria-label="Zoom in" disabled>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7.1"/><path d="m15.5 15.5 6 6M7 10h6"/><path id="plus" d="M10 7v6"/></svg>
+                    </button>
                 </div>
-                <button id="zoom" title="Zoom in" aria-label="Zoom in" disabled>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7.1"/><path d="m15.5 15.5 6 6M7 10h6"/><path id="plus" d="M10 7v6"/></svg>
-                </button>
-                <p id="message" role="status">Laying tiles…</p>
+                <p id="progress" class="progress" role="status">Laying tiles…</p>
+                <p id="message" role="status"></p>
             </section>
 
             <section class="controls" aria-label="Mosaic design">
@@ -110,7 +113,10 @@ const entries = Object.entries(styles);
         <dialog id="export" aria-labelledby="export-title">
             <form method="dialog"><button aria-label="Close export" class="close">×</button></form>
             <h2 id="export-title">Export mosaic</h2>
-            <canvas id="proof" aria-hidden="true"></canvas>
+            <div class="proof-wrap">
+                <canvas id="proof" aria-hidden="true"></canvas>
+                <p id="proof-progress" class="progress" role="status"></p>
+            </div>
             <fieldset id="format">
                 <legend>File format</legend>
                 <div class="formats">
@@ -120,7 +126,7 @@ const entries = Object.entries(styles);
             </fieldset>
             <p id="file-detail" aria-live="polite"></p>
             <label class="check"><input id="include-wall" type="checkbox" checked />Include surrounding wall</label>
-            <button id="download" class="primary">Download PNG</button>
+            <button id="download" class="primary" aria-live="polite">Download PNG</button>
             <p id="download-error" role="alert"></p>
         </dialog>
         <noscript>Enable JavaScript to create and download a mosaic.</noscript>

@@ -60,6 +60,45 @@ test('invalid and blank input never exports an older design', async ({ page }) =
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', 'GRAND ST in the Dual Contracts style');
 });
 
+test('a pending render preserves the last sign and clears on invalid input or completion', async ({ page }) => {
+    // Pause a real render request so even a fast machine reaches the delayed indicator.
+    await expect(page.locator('[data-style="ind"]')).toHaveAttribute('width', '390');
+    const pending = await page.workers()[0].evaluateHandle(() => {
+        let held: MessageEvent;
+        const paint = self.onmessage;
+        self.onmessage = (event) => {
+            held = event;
+        };
+        return () => {
+            self.onmessage = paint;
+            self.dispatchEvent(held);
+        };
+    });
+    const name = page.getByLabel('Station name');
+    const status = page.locator('#progress');
+    const sign = page.locator('#sign');
+    const bounds = await sign.boundingBox();
+    await name.fill('Broadway');
+    await expect(status).toHaveText('Updating mosaic…');
+    await expect(status).toBeVisible();
+    await expect(page.locator('#export-button')).toBeDisabled();
+    await expect(sign).toHaveAttribute('aria-label', 'PRINCE ST in the Dual Contracts style');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    expect(await status.evaluate((node) => getComputedStyle(node, '::before').animationName)).toBe('none');
+    await name.fill('Bowery');
+    await expect(status).toBeVisible();
+    await name.clear();
+    await expect(status).toBeEmpty();
+    await expect(page.locator('#message')).toHaveText('Type a name to begin');
+    await name.fill('Prince');
+    await expect(status).toBeVisible();
+    await pending.evaluate((release) => release());
+    await ready(page);
+    await expect(status).toBeEmpty();
+    await expect(sign).toHaveAttribute('aria-label', 'PRINCE in the Dual Contracts style');
+    expect(await sign.boundingBox()).toEqual(bounds);
+});
+
 test('PNG and SVG downloads reflect the current design and crop', async ({ page }) => {
     await page.getByLabel('Station name').fill('23rd St.');
     await page.getByLabel('IND', { exact: true }).check();
@@ -103,6 +142,7 @@ test('a canceled PNG cannot close a reopened export sheet', async ({ page }) => 
     await page.locator('#export-button').click();
     await page.getByRole('button', { name: 'Download PNG' }).click();
     await encoder.evaluate((pending) => pending.ready);
+    await expect(page.getByRole('button', { name: 'Preparing file…' })).toBeDisabled();
     await page.getByRole('button', { name: 'Close export' }).click();
     await page.locator('#export-button').click();
     await page.getByLabel('SVG', { exact: true }).check();
