@@ -25,7 +25,10 @@ import Testing
     #expect(step.reads == ["next"])
 }
 
-@Test func compatibilityPublicationTracksVariablesAcrossMultilineInitializers() throws {
+@Test(arguments: [false, true])
+func compatibilityPublicationTracksVariablesAcrossMultilineInitializers(
+    inlineDeclaration: Bool,
+) throws {
     // Reduced from Where/Specifications/CompatibilityPublication/CompatibilityPublication.tla.
     let source = #"""
     (* --algorithm CompatibilityPublicationAlgorithm {
@@ -45,7 +48,9 @@ import Testing
     }
     } *)
     """#
-    let outline = ProtocolOutline(source.components(separatedBy: "\n"))
+    let model = inlineDeclaration
+        ? source.replacingOccurrences(of: "{\nvariables", with: "{ variables") : source
+    let outline = ProtocolOutline(model.components(separatedBy: "\n"))
     let variables = outline.entries.filter { $0.kind == "Variable" }
     #expect(variables.map(\.name) == [
         "server",
@@ -59,7 +64,8 @@ import Testing
         "attempt",
         "capturedEpoch",
     ])
-    #expect(variables.first { $0.name == "phase" }?.start == 7)
+    #expect(variables.first?.start == (inlineDeclaration ? 1 : 2))
+    #expect(variables.first { $0.name == "phase" }?.start == (inlineDeclaration ? 6 : 7))
     let step = try #require(outline.entries.first { $0.name == "BeginStep" })
     #expect(step.writes == ["capturedEpoch", "known", "phase", "refreshes", "state"])
     #expect(step.reads == ["epoch", "known", "receipt", "refreshes", "state"])
