@@ -303,8 +303,11 @@ def verify_lineage(root, event, payload, token=None, replaced=(), inspect=None):
     for parent, child in sorted(edges):
         require_preserved(root, versions(parent), versions(child), child)
     if inspect and (event == "pull_request" or squash):
-        # A new completion must still be current on the tree about to land.
-        inspect(current, [base], squash=True)
+        # Replay every displaced head above, but rank receipts only on the PR
+        # being landed. A rebase can introduce the same receipt twice and Git
+        # can visit the displaced copy after its replacement's newer decisions.
+        landed = git(root, "rev-list", current, head, "^" + base).decode().splitlines()
+        inspect(current, [base], landed=set(landed))
     return current
 
 
@@ -464,12 +467,13 @@ def main():
     token = os.environ.pop("REVIEW_FETCH_TOKEN", None)
     pending = {}
 
-    def inspect(tree, parents, *, squash=False):
+    def inspect(tree, parents, *, landed=None):
         introductions = None
-        if squash:
+        if landed is not None:
             introductions = {
                 key: order
-                for order, claims in enumerate(pending.values())
+                for order, (revision, claims) in enumerate(pending.items())
+                if revision in landed
                 for key in claims
             }
         claims = new_claims(root, tree, parents, introductions=introductions)
