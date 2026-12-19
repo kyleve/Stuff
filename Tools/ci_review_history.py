@@ -173,12 +173,63 @@ def replaced_heads(payload, token):
     return heads
 
 
+def squash_pull(root, payload, base, current, token):
+    """Recover lost parents only for a single, verifiable GitHub squash."""
+    if payload.get("forced") or payload.get("ref") != "refs/heads/main":
+        return None
+    if git(root, "show", "-s", "--format=%P", current).decode().strip() != base:
+        return None
+    # Look up only pushes that introduce decision records.
+    if not git(
+        root,
+        "diff",
+        "--name-only",
+        "--no-renames",
+        "--diff-filter=A",
+        base,
+        current,
+        "--",
+        ":(glob)Plans/*/review/checks/*",
+    ):
+        return None
+    repository = payload["repository"]["full_name"]
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", repository, re.ASCII):
+        raise ValueError("Invalid repository for review history")
+    pulls = json.loads(
+        subprocess.check_output(
+            ["gh", "api", f"repos/{repository}/commits/{current}/pulls?per_page=2"],
+            env={**os.environ, "GH_TOKEN": token or ""},
+        )
+    )
+    if len(pulls) != 1:
+        return None
+    pr = pulls[0]
+    if (
+        pr["state"] != "closed"
+        or not pr["merged_at"]
+        or pr["merge_commit_sha"] != current
+        or pr["base"]["ref"] != "main"
+        or pr["base"]["repo"]["full_name"] != repository
+        or (pr["head"]["repo"] or {}).get("full_name") != repository
+        or pr["head"]["sha"] == current
+    ):
+        return None
+    head = commit(root, pr["head"]["sha"], token)
+    # The base can advance before landing. Reproduce the clean merge, without
+    # checking out or running anything from the recovered PR.
+    expected = git(root, "merge-tree", "--write-tree", base, head).strip()
+    if expected != git(root, "rev-parse", current + "^{tree}").strip():
+        return None
+    return pr
+
+
 def verify_lineage(root, event, payload, token=None, replaced=(), inspect=None):
     if git(root, "rev-parse", "--is-shallow-repository").strip() != b"false":
         raise ValueError("Review history requires a full checkout")
     current = git(root, "rev-parse", "HEAD").decode().strip()
     tips = {current}
     edges = set()
+    squash = None
     if event == "pull_request":
         pr = payload["pull_request"]
         base = commit(root, pr["base"]["sha"], token)
@@ -188,10 +239,6 @@ def verify_lineage(root, event, payload, token=None, replaced=(), inspect=None):
         for parent in (base, head):
             git(root, "merge-base", "--is-ancestor", parent, current)
             edges.add((parent, current))
-        for sha in replaced:
-            previous = commit(root, sha, token)
-            edges.add((previous, head))
-            tips.add(previous)
         if payload.get("action") == "synchronize" or payload.get("before"):
             previous = commit(root, payload.get("before"), token)
             edges.add((previous, head))
@@ -203,6 +250,14 @@ def verify_lineage(root, event, payload, token=None, replaced=(), inspect=None):
         if payload.get("after") != current:
             raise ValueError("Checkout does not match the pushed commit")
         edges.add((base, current))
+        if inspect:
+            squash = squash_pull(root, payload, base, current, token)
+        if squash:
+            head = squash["head"]["sha"]
+            tips.add(head)
+            replaced = replaced_heads(
+                {"repository": payload["repository"], "number": squash["number"]}, token
+            )
     elif event == "workflow_dispatch":
         # A manual run may check a historical commit. Compare only its own
         # parents and branch history, never a newer unrelated mainline tree.
@@ -211,6 +266,11 @@ def verify_lineage(root, event, payload, token=None, replaced=(), inspect=None):
         edges.update((parent, current) for parent in parents)
     else:
         raise ValueError("Unsupported history event")
+    if event == "pull_request" or squash:
+        for sha in replaced:
+            previous = commit(root, sha, token)
+            edges.add((previous, head))
+            tips.add(previous)
     for tip in tips:
         git(root, "merge-base", base, tip)
 
@@ -234,12 +294,17 @@ def verify_lineage(root, event, payload, token=None, replaced=(), inspect=None):
         .splitlines()
     ):
         child, *parents = line.split()
+        if squash and child == current:
+            parents.append(head)
         if inspect:
             inspect(child, parents)
         for parent in parents:
             require_preserved(root, versions(parent), versions(child), child)
     for parent, child in sorted(edges):
         require_preserved(root, versions(parent), versions(child), child)
+    if inspect and (event == "pull_request" or squash):
+        # A new completion must still be current on the tree about to land.
+        inspect(current, [base], squash=True)
     return current
 
 
@@ -279,14 +344,14 @@ def complete_status(body):
             continue
         field = line.replace(b"**", b"").decode("utf-8").strip()
         match = re.match(
-            r"^(?:[-*]\s+)?status(?:\s*[:·—-]\s*|\s+)([a-z]+)\b", field, re.I
+            r"^(?:[-*]\s+)?status(?:\s*[:·—-]\s*|\s+)(`?)([a-z]+)\b\1", field, re.I
         )
         if match:
-            return match[1].lower() == "complete"
+            return match[2].lower() == "complete"
     return False
 
 
-def new_claims(root, tree, parents):
+def new_claims(root, tree, parents, *, introductions=None):
     # A merge inherits either parent's decisions. A later reopening must
     # invalidate live clearance without retroactively corrupting an old claim.
     # Existing named histories predate discussion and contain completed
@@ -300,24 +365,16 @@ def new_claims(root, tree, parents):
     }:
         prefix = b"Plans/" + series + b"/"
         checks = prefix + b"review/checks/"
-        completed = set()
+        completed = {}
+        records = {}
         for path, oid in current.items():
             if not path.startswith(checks) or any(path in old for old in prior):
                 continue
             claim = json.loads(git(root, "cat-file", "blob", oid))
+            key = (series.decode(), path[len(checks) :].decode().removesuffix(".json"))
+            records[key] = claim
             if claim["decision"] == "completion":
-                completed.add(claim["scope"])
-            for reference in claim["github"]["evidence"]:
-                if reference.startswith("Source "):
-                    source, expected = reference[7:].rsplit(" ", 1)
-                    actual = hashlib.sha256(
-                        git(root, "cat-file", "blob", f"{tree}:{source}")
-                    ).hexdigest()
-                    if actual != expected:
-                        raise ValueError(f"Changed governing source {source} at {tree}")
-            claims.append(
-                (series.decode(), path[len(checks) :].decode().removesuffix(".json"))
-            )
+                completed.setdefault(claim["scope"], []).append(key)
 
         def finished(revision):
             result = set()
@@ -331,10 +388,33 @@ def new_claims(root, tree, parents):
             return result
 
         added = finished(tree).difference(*(finished(parent) for parent in parents))
-        if added - completed and "series" not in completed:
+        if added - completed.keys() and "series" not in completed:
             raise ValueError(
                 f"New completion in {series!r} at {tree} needs a matching review check"
             )
+        if introductions is not None:
+            # Earlier decisions have already been scheduled against their own
+            # commits. Recheck the last applicable receipt for each newly
+            # completed page on the landed tree, including governing sources.
+            selected = {
+                max(
+                    completed.get(page, []) + completed.get("series", []),
+                    key=introductions.__getitem__,
+                )
+                for page in added
+            }
+        else:
+            selected = records.keys()
+        for key in selected:
+            for reference in records[key]["github"]["evidence"]:
+                if reference.startswith("Source "):
+                    source, expected = reference[7:].rsplit(" ", 1)
+                    actual = hashlib.sha256(
+                        git(root, "cat-file", "blob", f"{tree}:{source}")
+                    ).hexdigest()
+                    if actual != expected:
+                        raise ValueError(f"Changed governing source {source} at {tree}")
+            claims.append(key)
     return claims
 
 
@@ -384,10 +464,17 @@ def main():
     token = os.environ.pop("REVIEW_FETCH_TOKEN", None)
     pending = {}
 
-    def inspect(tree, parents):
-        claims = new_claims(root, tree, parents)
+    def inspect(tree, parents, *, squash=False):
+        introductions = None
+        if squash:
+            introductions = {
+                key: order
+                for order, claims in enumerate(pending.values())
+                for key in claims
+            }
+        claims = new_claims(root, tree, parents, introductions=introductions)
         if claims:
-            pending[tree] = claims
+            pending.setdefault(tree, set()).update(claims)
 
     if args.staged:
         tree = git(root, "write-tree").decode().strip()
