@@ -42,6 +42,7 @@ These six changes extend the care already given to the flight banner, arrivals, 
 
 - December 18, 2026 · the owner requested all six ready app phases, one PR per step. [Phase 00](00-motion-principles.md#execution-record) is complete. This delivery order replaces the original single-PR plan.
 - Published through [06](06-calendar-timeline.md#execution-record). Use the six PRs for the remaining hands-on checks.
+- December 18, 2026 · Device review of [#753](https://github.com/kyleve/Stuff/pull/753) showed the month strips losing their connection to the dates. The owner requested a refinement in that PR. [Phase 06](06-calendar-timeline.md#device-review) now starts from the weekday cells. Recheck the handoff in both directions on the updated build.
 - Codex integrated the six steps in the original checkout with independent reviews. Each PR has a separate implementation commit and a record of the checks against its parent. See the [delivery record](#review-and-delivery).
 
 ## Planning horizon

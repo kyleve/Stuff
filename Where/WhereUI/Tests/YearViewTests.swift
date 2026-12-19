@@ -13,6 +13,34 @@ import WherePresentation
 @MainActor
 @Suite(.serialized)
 struct YearViewTests {
+    private func grid(
+        _ tile: CGRect,
+        leadingBlanks: Int,
+        direction: LayoutDirection = .leftToRight,
+    ) -> YearOverviewMonth {
+        YearOverviewMonth(
+            tile: tile,
+            leadingBlanks: leadingBlanks,
+            columns: 7,
+            padding: 2,
+            spacing: 1,
+            dayHeight: 10,
+            direction: direction,
+        )
+    }
+
+    @Test func lastWeekMirrorsColumnsWithoutMovingTheRow() throws {
+        let tile = CGRect(x: 20, y: 120, width: 150, height: 100)
+        let left = grid(tile, leadingBlanks: 6)
+        let right = grid(tile, leadingBlanks: 6, direction: .rightToLeft)
+        let a = try #require(left.cell(day: 31))
+        let b = try #require(right.cell(day: 31))
+        #expect(a.minY == b.minY)
+        #expect(a.maxY == tile.maxY - left.padding)
+        #expect(a.midX < b.midX)
+        #expect(a.midX + b.midX == 2 * tile.midX)
+    }
+
     @Test func recordedDaysTravelInBothDirectionsWithoutClosingGaps() throws {
         let first = CalendarDay(year: 2026, month: 8, day: 1)
         let shared = first.adding(days: 14)
@@ -26,8 +54,8 @@ struct YearViewTests {
             styles: .default,
         )
         let viewport = CGRect(x: 8, y: 20, width: 400, height: 500)
-        let tile = CGRect(x: 20, y: 120, width: 310, height: 100)
-        let overview = YearModeTransition.Endpoint.overview([first: tile])
+        let tile = CGRect(x: 20, y: 120, width: 150, height: 100)
+        let overview = YearModeTransition.Endpoint.overview([first: grid(tile, leadingBlanks: 6)])
         let ribbon = YearModeTransition.Endpoint.ribbon(YearRibbonBandFrame(
             year: 2026,
             bounds: CGRect(x: 16, y: 32, width: 365, height: 10),
@@ -40,22 +68,35 @@ struct YearViewTests {
             departure: .init(input: input, source: ribbon, viewport: viewport),
             destination: overview,
         ))
-        #expect(there.marks.map(\.source) == back.marks.map(\.destination))
-        #expect(there.marks.map(\.destination) == back.marks.map(\.source))
+        #expect(there.marks.map(\.overview) == back.marks.map(\.overview))
+        #expect(there.marks.map(\.ribbon) == back.marks.map(\.ribbon))
         let lanes = there.marks.filter { $0.day == shared }
         #expect(lanes.map(\.region) == Region.inCanonicalOrder([.california, .newYork]))
         #expect(lanes.map(\.tint) == lanes.map { input.styles.style(for: $0.region).tint })
-        #expect(lanes.map(\.source) == [
-            CGRect(x: 160, y: 165, width: 10, height: 5),
-            CGRect(x: 160, y: 170, width: 10, height: 5),
+        // Saturday is the last column. The next recorded day wraps to a new row.
+        #expect(lanes.map(\.overview) == [
+            CGRect(x: 148, y: 175, width: 20, height: 5),
+            CGRect(x: 148, y: 180, width: 20, height: 5),
         ])
-        #expect(lanes.map(\.destination) == [
+        #expect(there.marks.last?.overview == CGRect(x: 64, y: 186, width: 20, height: 10))
+        #expect(lanes.map(\.ribbon) == [
             CGRect(x: 242, y: 32, width: 1, height: 5),
             CGRect(x: 242, y: 37, width: 1, height: 5),
         ])
         // August 16 has no visit. The plan for August 17 is absent from recorded presence.
         #expect(there.marks.count == 4)
-        #expect(there.marks.last?.destination.minX == 245)
+        #expect(there.marks.last?.ribbon.minX == 245)
+        let midY = there.bandBounds.midY
+        for mark in there.marks {
+            #expect(mark.frame(at: 0, bandMidY: midY, spread: 0) == mark.overview)
+            #expect(mark.frame(at: 1, bandMidY: midY, spread: 1) == mark.ribbon)
+        }
+        let spread = WhereStylesheet.default.yearModePicker.motion.ribbonSpread(at: 0.5)
+        let halfway = lanes.map { $0.frame(at: 0.5, bandMidY: midY, spread: spread) }
+        try #require(halfway.count == 2)
+        #expect(halfway[0].maxY == halfway[1].minY)
+        #expect(halfway[0].minX == halfway[1].minX)
+        #expect(halfway[0].maxX == halfway[1].maxX)
     }
 
     @Test func leapDayUsesTheWholeYearAndOnlyFullyVisibleTranslatedTiles() throws {
@@ -84,7 +125,7 @@ struct YearViewTests {
         let frame = CGRect(x: 20, y: 64, width: 366, height: 10)
         let departure = YearModeTransition.Departure(
             input: input,
-            source: .overview(tiles),
+            source: .overview(tiles.mapValues { grid($0, leadingBlanks: 2) }),
             viewport: viewport,
         )
         let flight = try #require(YearModeFlight(
@@ -92,8 +133,8 @@ struct YearViewTests {
             destination: .ribbon(.init(year: 2028, bounds: frame)),
         ))
         #expect(flight.marks.map(\.day) == [leapDay])
-        #expect(flight.marks.first?.source == CGRect(x: 312, y: 185, width: 10, height: 10))
-        #expect(flight.marks.first?.destination == CGRect(x: 79, y: 64, width: 1, height: 10))
+        #expect(flight.marks.first?.overview == CGRect(x: 116, y: 217, width: 40, height: 10))
+        #expect(flight.marks.first?.ribbon == CGRect(x: 79, y: 64, width: 1, height: 10))
         #expect(YearModeFlight(
             departure: departure,
             destination: .ribbon(.init(year: 2027, bounds: frame)),
@@ -109,9 +150,8 @@ struct YearViewTests {
         )
         let year = input.report.year
         let first = CalendarDay(year: year, month: 1, day: 1)
-        let months = YearModeTransition.Endpoint.overview([
-            first: CGRect(x: 20, y: 100, width: 120, height: 100),
-        ])
+        let january = grid(CGRect(x: 20, y: 100, width: 120, height: 100), leadingBlanks: 0)
+        let months = YearModeTransition.Endpoint.overview([first: january])
         let band = YearModeTransition.Endpoint.ribbon(.init(
             year: year,
             bounds: CGRect(x: 20, y: 36, width: 320, height: 18),
@@ -134,8 +174,11 @@ struct YearViewTests {
             return
         }
         transition.measure(.overview([
-            first: CGRect(x: 20, y: 100, width: 120, height: 100),
-            first.adding(days: 31): CGRect(x: 150, y: 100, width: 120, height: 100),
+            first: january,
+            first.adding(days: 31): grid(
+                CGRect(x: 150, y: 100, width: 120, height: 100),
+                leadingBlanks: 3,
+            ),
         ]), in: reverse)
         #expect(transition.flight?.marks.allSatisfy { $0.day.month == 1 } == true)
         let latest = YearModeTransition.Opening(mode: .timeline)
@@ -283,7 +326,9 @@ struct YearViewTests {
             try await waitForAsync { transition.phase == nil }
             #expect(transition.opening.mode == .calendar)
             #expect(navigationControllers(in: host).count == 1)
-            try await waitForAsync { transition.endpoint?.mode == .calendar }
+            try await waitForHostedState("Remeasured overview after reversal", in: host.view) {
+                transition.endpoint?.mode == .calendar
+            }
             try select(.timeline)
             try await waitForHostedState("Drawing before resize", in: host.view, until: moving)
             host.view.frame.size.width -= 40

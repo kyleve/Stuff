@@ -21,7 +21,7 @@ final class YearModeTransition {
     }
 
     enum Endpoint: Equatable {
-        case overview([CalendarDay: CGRect])
+        case overview(YearOverviewFrames.Value)
         case ribbon(YearRibbonBandFrame)
 
         var mode: YearMode {

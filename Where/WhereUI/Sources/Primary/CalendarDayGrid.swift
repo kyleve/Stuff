@@ -4,6 +4,8 @@ import WhereCore
 /// A month has at most six weeks. Eager rows keep its intrinsic height exact
 /// while a zoom destination is offscreen or covered by the transition overlay.
 struct CalendarDayGrid: View {
+    static let compactWeekCount = 6
+
     let month: CalendarMonth
     let weekdaySymbols: [String]
     let dateCalendar: Calendar
@@ -15,7 +17,7 @@ struct CalendarDayGrid: View {
     let bandGeometry: (Int) -> DayBandGeometry
 
     var body: some View {
-        let weekCount = compact ? 6 :
+        let weekCount = compact ? Self.compactWeekCount :
             (month.leadingBlankCount + month.days.count + month.weekdayCount - 1) / month
             .weekdayCount
         Grid(

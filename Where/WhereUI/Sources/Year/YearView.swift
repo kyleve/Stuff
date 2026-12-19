@@ -57,7 +57,11 @@ struct YearView: View {
         guard transition.opening.mode != mode else { return }
         let destination = YearModeTransition.Opening(mode: mode)
         let input = flightInput
-        withAnimation(stylesheet.yearModePicker.motion.crossfade, completionCriteria: .removed) {
+        let motion = stylesheet.yearModePicker.motion
+        withAnimation(
+            input == nil ? motion.crossfade : motion.exchange,
+            completionCriteria: .removed,
+        ) {
             transition.select(destination, input: input)
         } completion: {
             transition.finish(destination)

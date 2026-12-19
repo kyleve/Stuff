@@ -156,7 +156,11 @@ struct CalendarScrollView: View {
         .opacity(zoom.phase?.showsTiles == true ? 0 : 1)
         .overlayPreferenceValue(CalendarZoomFrames.self) { anchors in
             if measuresYearOverview, mode == .overview, zoom.phase == nil, !isMagnifying {
-                YearOverviewMeasurement(anchors: anchors[.overview] ?? [:], offset: scrollOffset)
+                YearOverviewMeasurement(
+                    anchors: anchors[.overview] ?? [:],
+                    offset: scrollOffset,
+                    months: months,
+                )
             }
         }
         .overlayPreferenceValue(CalendarZoomFrames.self) { anchors in

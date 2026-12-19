@@ -3074,15 +3074,46 @@ extension WhereStylesheet {
 
         struct Motion: Equatable {
             let crossfade = Animation.easeInOut(duration: 0.4)
+            let exchange = Animation.timingCurve(0.35, 0, 0.65, 1, duration: 0.5)
             var usesSpatialMotion = true
 
             var selection: Animation? {
                 usesSpatialMotion ? .snappy(duration: 0.28) : nil
             }
 
-            /// Blend with the live screen over the first and last fifth of the exchange.
-            func opacity(at progress: Double) -> Double {
-                min(1, min(progress, 1 - progress) / 0.2)
+            /// Hand off color in place at each end, before moving away from
+            /// the live cells or revealing the live ribbon underneath them.
+            private let handoff = 0.11
+
+            func travel(at progress: Double) -> Double {
+                min(1, max(0, (progress - handoff) / (1 - 2 * handoff)))
+            }
+
+            /// Keep the weeks distinct as they narrow. Only open the ribbon
+            /// to its full height once the columns are nearly in place.
+            func ribbonSpread(at travel: Double) -> Double {
+                pow(travel, 5)
+            }
+
+            func inkOpacity(at visibility: Double) -> Double {
+                min(1, max(0, 2 * (1 - (1 - visibility) / handoff)))
+            }
+
+            func opacity(at progress: Double, calendarOpacity: Double) -> Double {
+                if progress < handoff {
+                    return calendarOpacity * (1 - inkOpacity(at: 1 - progress))
+                }
+                // Two half-transparent copies only give 75% coverage. Let the
+                // band regain full color before releasing the drawing above it.
+                let release = min(1, 2 * (1 - progress) / handoff)
+                return release * (calendarOpacity + (1 - calendarOpacity) * travel(at: progress))
+            }
+
+            /// Fade the old forecast away before the same card appears at a
+            /// different height. The shared dates stay visible across the switch.
+            func screenOpacity(at visibility: Double) -> Double {
+                let remaining = min(1, 2 * (1 - visibility))
+                return 1 - remaining * remaining
             }
         }
     }

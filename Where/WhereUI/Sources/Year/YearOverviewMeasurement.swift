@@ -5,10 +5,44 @@ extension EnvironmentValues {
     @Entry var measuresYearOverview = false
 }
 
-struct YearOverviewFrames: PreferenceKey {
-    static let defaultValue: [CalendarDay: CGRect] = [:]
+/// Compact months end with six fixed-height weeks. Measure the whole tile for
+/// clipping, then use its grid metrics to locate days without 365 new anchors.
+struct YearOverviewMonth: Equatable {
+    let tile: CGRect
+    let leadingBlanks: Int
+    let columns: Int
+    let padding: CGFloat
+    let spacing: CGFloat
+    let dayHeight: CGFloat
+    let direction: LayoutDirection
 
-    static func reduce(value: inout [CalendarDay: CGRect], nextValue: () -> [CalendarDay: CGRect]) {
+    func cell(day: Int) -> CGRect? {
+        guard columns > 0, day > 0, dayHeight > 0 else { return nil }
+        let index = leadingBlanks + day - 1
+        let weekday = index % columns
+        let column = switch direction {
+            case .leftToRight: weekday
+            case .rightToLeft: columns - 1 - weekday
+            @unknown default: weekday
+        }
+        let row = index / columns
+        let width = (tile.width - 2 * padding - CGFloat(columns - 1) * spacing) / CGFloat(columns)
+        let rowFromBottom = CalendarDayGrid.compactWeekCount - row - 1
+        let cell = CGRect(
+            x: tile.minX + padding + CGFloat(column) * (width + spacing),
+            y: tile.maxY - padding - dayHeight - CGFloat(rowFromBottom) * (dayHeight + spacing),
+            width: width,
+            height: dayHeight,
+        )
+        return width > 0 && rowFromBottom >= 0 && tile.contains(cell) ? cell : nil
+    }
+}
+
+struct YearOverviewFrames: PreferenceKey {
+    typealias Value = [CalendarDay: YearOverviewMonth]
+    static let defaultValue: Value = [:]
+
+    static func reduce(value: inout Value, nextValue: () -> Value) {
         value.merge(nextValue(), uniquingKeysWith: { _, new in new })
     }
 
@@ -30,10 +64,13 @@ struct YearOverviewFrames: PreferenceKey {
     }
 }
 
-/// Reuse the month button anchors. Compact days and the forecast need no geometry.
+/// Reuse the month button anchors, leaving inspection and forecast geometry alone.
 struct YearOverviewMeasurement: View {
     let anchors: [CalendarZoomFrames.Frame: Anchor<CGRect>]
     let offset: CGPoint
+    let months: [CalendarMonth]
+    @Environment(\.stylesheet) private var stylesheet
+    @Environment(\.layoutDirection) private var direction
 
     var body: some View {
         GeometryReader { proxy in
@@ -43,19 +80,34 @@ struct YearOverviewMeasurement: View {
                         tiles[first] = proxy[entry.value]
                     }
                 }
-                Color.clear.preference(
-                    key: YearOverviewFrames.self,
-                    value: YearOverviewFrames.translated(
-                        tiles,
-                        content: proxy[content],
-                        viewport: proxy.frame(in: .named(YearViewCoordinateSpace())),
-                        offset: offset,
-                    ),
+                let visible = YearOverviewFrames.translated(
+                    tiles,
+                    content: proxy[content],
+                    viewport: proxy.frame(in: .named(YearViewCoordinateSpace())),
+                    offset: offset,
                 )
+                Color.clear.preference(key: YearOverviewFrames.self, value: grids(in: visible))
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private func grids(in tiles: [CalendarDay: CGRect]) -> YearOverviewFrames.Value {
+        let style = stylesheet.calendar.compact
+        return months.reduce(into: [:]) { frames, month in
+            let first = month.firstCalendarDay
+            guard let tile = tiles[first] else { return }
+            frames[first] = YearOverviewMonth(
+                tile: tile,
+                leadingBlanks: month.leadingBlankCount,
+                columns: month.weekdayCount,
+                padding: style.month.padding,
+                spacing: style.month.gridSpacing,
+                dayHeight: style.day.minHeight,
+                direction: direction,
+            )
+        }
     }
 }
 

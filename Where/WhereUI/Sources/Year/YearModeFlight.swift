@@ -3,41 +3,39 @@ import SwiftUI
 import WhereCore
 import WherePresentation
 
-/// The same recorded columns in two coordinate systems. Resolve ordinals, lane
-/// order and tints once so the canvas only interpolates rectangles.
+/// The same dates at both ends. Calendar is always zero, Timeline always one,
+/// so the return trip retraces the same path, including the fold into weeks.
 struct YearModeFlight {
     struct Mark {
         let day: CalendarDay
         let region: Region
         let tint: Color
-        let source: CGRect
-        let destination: CGRect
+        let overview: CGRect
+        let ribbon: CGRect
 
-        func frame(at progress: CGFloat) -> CGRect {
+        func frame(at progress: CGFloat, bandMidY: CGFloat, spread: CGFloat) -> CGRect {
+            // Expand every lane around the same center to keep shared days joined.
             CGRect(
-                x: source.minX + (destination.minX - source.minX) * progress,
-                y: source.minY + (destination.minY - source.minY) * progress,
-                width: source.width + (destination.width - source.width) * progress,
-                height: source.height + (destination.height - source.height) * progress,
+                x: overview.minX + (ribbon.minX - overview.minX) * progress,
+                y: overview.minY * (1 - progress) + bandMidY * progress
+                    + (ribbon.minY - bandMidY) * spread,
+                width: overview.width + (ribbon.width - overview.width) * progress,
+                height: overview.height * (1 - progress) + ribbon.height * spread,
             )
         }
     }
 
     let marks: [Mark]
+    let bandBounds: CGRect
 
     init?(departure: YearModeTransition.Departure, destination: YearModeTransition.Endpoint) {
-        let months: [CalendarDay: CGRect]
+        let months: YearOverviewFrames.Value
         let band: YearRibbonBandFrame
-        let toTimeline: Bool
         switch (departure.source, destination) {
-            case let (.overview(frames), .ribbon(frame)):
+            case let (.overview(frames), .ribbon(frame)),
+                 let (.ribbon(frame), .overview(frames)):
                 months = frames
                 band = frame
-                toTimeline = true
-            case let (.ribbon(frame), .overview(frames)):
-                months = frames
-                band = frame
-                toTimeline = false
             case (.overview, .overview), (.ribbon, .ribbon): return nil
         }
         let input = departure.input
@@ -50,11 +48,10 @@ struct YearModeFlight {
         for record in input.report.days where record.day.year == band.year {
             let day = record.day
             let first = CalendarDay(year: band.year, month: day.month, day: 1)
-            guard let tile = months[first], departure.viewport.contains(tile),
-                  tile.width > 0, tile.height >= band.bounds.height else { continue }
+            guard let month = months[first], departure.viewport.contains(month.tile),
+                  let cell = month.cell(day: day.day) else { continue }
             let date = day.startOfDay(in: calendar)
-            guard let ordinal = calendar.ordinality(of: .day, in: .year, for: date),
-                  let count = calendar.range(of: .day, in: .month, for: date)?.count
+            guard let ordinal = calendar.ordinality(of: .day, in: .year, for: date)
             else { continue }
             let regions = Region.inCanonicalOrder(record.regions)
             for (lane, region) in regions.enumerated() {
@@ -66,24 +63,24 @@ struct YearModeFlight {
                     laneCount: regions.count,
                 )
                 let ribbon = segment.offsetBy(dx: band.bounds.minX, dy: band.bounds.minY)
-                // Keep empty dates at full width, including those before the first trip.
-                let width = tile.width / CGFloat(count)
+                let height = cell.height / CGFloat(regions.count)
                 let overview = CGRect(
-                    x: tile.minX + CGFloat(day.day - 1) * width,
-                    y: tile.midY - band.bounds.height / 2 + segment.minY,
-                    width: width,
-                    height: segment.height,
+                    x: cell.minX,
+                    y: cell.minY + CGFloat(lane) * height,
+                    width: cell.width,
+                    height: height,
                 )
                 marks.append(Mark(
                     day: day,
                     region: region,
                     tint: input.styles.style(for: region).tint,
-                    source: toTimeline ? overview : ribbon,
-                    destination: toTimeline ? ribbon : overview,
+                    overview: overview,
+                    ribbon: ribbon,
                 ))
             }
         }
         guard !marks.isEmpty else { return nil }
         self.marks = marks
+        bandBounds = band.bounds
     }
 }

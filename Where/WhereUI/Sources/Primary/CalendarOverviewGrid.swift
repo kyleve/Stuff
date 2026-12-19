@@ -33,6 +33,7 @@ struct CalendarOverviewGrid: View {
                     )
                 }
             }
+            .modifier(YearModeInk())
             if let estimateMonth {
                 CalendarOverviewEstimateButton(
                     month: estimateMonth,

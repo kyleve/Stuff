@@ -6,17 +6,18 @@ import SwiftUI
 nonisolated struct YearModeOverlay: View, Animatable {
     let flight: YearModeFlight?
     let motion: WhereStylesheet.YearModePickerStyle.Motion
-    let mode: YearMode
+    let calendarOpacity: Double
     var animatableData: Double
 
     init(
         flight: YearModeFlight?,
         motion: WhereStylesheet.YearModePickerStyle.Motion,
+        calendarOpacity: Double,
         mode: YearMode,
     ) {
         self.flight = flight
         self.motion = motion
-        self.mode = mode
+        self.calendarOpacity = calendarOpacity
         animatableData = switch mode {
             case .calendar: 0
             case .timeline: 1
@@ -25,20 +26,23 @@ nonisolated struct YearModeOverlay: View, Animatable {
 
     var body: some View {
         if let flight {
-            let progress = switch mode {
-                case .calendar: 1 - animatableData
-                case .timeline: animatableData
-            }
+            let progress = motion.travel(at: animatableData)
             GeometryReader { proxy in
                 let origin = proxy.frame(in: .named(YearViewCoordinateSpace())).origin
                 Canvas { context, _ in
                     context.translateBy(x: -origin.x, y: -origin.y)
+                    let band = flight.bandBounds
+                    if progress == 1 {
+                        context.clip(to: Capsule().path(in: band))
+                    }
+                    let spread = motion.ribbonSpread(at: progress)
                     for mark in flight.marks {
-                        context.fill(Path(mark.frame(at: progress)), with: .color(mark.tint))
+                        let rect = mark.frame(at: progress, bandMidY: band.midY, spread: spread)
+                        context.fill(Path(rect), with: .color(mark.tint))
                     }
                 }
             }
-            .opacity(motion.opacity(at: progress))
+            .opacity(motion.opacity(at: animatableData, calendarOpacity: calendarOpacity))
             .transition(.identity)
             .allowsHitTesting(false)
             .accessibilityHidden(true)

@@ -265,6 +265,31 @@ struct WhereStylesheetTests {
     }
 
     @MainActor
+    @Test func movingDatesTakeOverOnlyBetweenTheLiveGridAndRibbon() {
+        let sheet = WhereStylesheet.default
+        let motion = sheet.yearModePicker.motion
+        let ink = sheet.calendar.overview.regionBand.opacity
+        #expect(motion.opacity(at: 0, calendarOpacity: ink) == 0)
+        #expect(motion.opacity(at: 1, calendarOpacity: ink) == 0)
+        #expect(motion.inkOpacity(at: 1) == 1)
+        #expect(motion.screenOpacity(at: 1) == 1)
+        #expect(motion.screenOpacity(at: 0) == 0)
+        for step in 1 ..< 100 {
+            let progress = Double(step) / 100
+            let travel = motion.travel(at: progress)
+            #expect(motion.screenOpacity(at: progress) * motion
+                .screenOpacity(at: 1 - progress) == 0)
+            if travel == 1, motion.inkOpacity(at: progress) < 1 {
+                #expect(motion.opacity(at: progress, calendarOpacity: ink) == 1)
+            }
+            guard travel > 0, travel < 1 else { continue }
+            #expect(motion.inkOpacity(at: progress) == 0)
+            #expect(motion.inkOpacity(at: 1 - progress) == 0)
+            #expect(motion.opacity(at: progress, calendarOpacity: ink) > 0)
+        }
+    }
+
+    @MainActor
     @Test func reduceMotionRemovesSpatialTransitions() throws {
         var context = BContext(traits: .system)
         context.traitOverrides.accessibility = BAccessibility()

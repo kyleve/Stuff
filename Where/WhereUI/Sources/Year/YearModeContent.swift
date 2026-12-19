@@ -13,34 +13,40 @@ struct YearModeContent: View {
     var body: some View {
         let opening = transition.opening
         let mode = opening.mode
+        let motion = stylesheet.yearModePicker.motion
+        // Keep the screen fade outside Calendar's own zoom transition. A quick
+        // return needs a fresh measurement even when every tile is unchanged.
         ZStack {
-            switch mode {
-                case .calendar:
-                    CalendarContentView(
-                        report: report,
-                        presentationState: calendarPresentation,
-                        persistenceKey: .year,
-                        scrollRole: YearView.ScrollRole.calendar,
-                        planningDestination: $planningDestination,
-                    )
-                    .environment(\.measuresYearOverview, allowsFlight)
-                    .onScrollPhaseChange { _, phase in transition.scroll(phase, in: opening) }
-                    .onPreferenceChange(YearOverviewFrames.self) { frames in
-                        transition.measure(
-                            frames.isEmpty ? nil : .overview(frames),
-                            in: opening,
+            ZStack {
+                switch mode {
+                    case .calendar:
+                        CalendarContentView(
+                            report: report,
+                            presentationState: calendarPresentation,
+                            persistenceKey: .year,
+                            scrollRole: YearView.ScrollRole.calendar,
+                            planningDestination: $planningDestination,
                         )
-                    }
-                case .timeline:
-                    PresenceTimelineList(
-                        report: report,
-                        planningDestination: $planningDestination,
-                    )
-                    .onScrollPhaseChange { _, phase in transition.scroll(phase, in: opening) }
-                    .onPreferenceChange(YearRibbonBandFrame.self) { frame in
-                        transition.measure(frame.map { .ribbon($0) }, in: opening)
-                    }
+                        .environment(\.measuresYearOverview, allowsFlight)
+                        .onPreferenceChange(YearOverviewFrames.self) { frames in
+                            transition.measure(
+                                frames.isEmpty ? nil : .overview(frames),
+                                in: opening,
+                            )
+                        }
+                    case .timeline:
+                        PresenceTimelineList(
+                            report: report,
+                            planningDestination: $planningDestination,
+                        )
+                        .onPreferenceChange(YearRibbonBandFrame.self) { frame in
+                            transition.measure(frame.map { .ribbon($0) }, in: opening)
+                        }
+                }
             }
+            .onScrollPhaseChange { _, phase in transition.scroll(phase, in: opening) }
+            .id(opening.id)
+            .transition(screenTransition)
         }
         .transformEnvironment(\.calendarActive) { active in
             switch mode {
@@ -52,7 +58,8 @@ struct YearModeContent: View {
             if allowsFlight {
                 YearModeOverlay(
                     flight: transition.flight,
-                    motion: stylesheet.yearModePicker.motion,
+                    motion: motion,
+                    calendarOpacity: stylesheet.calendar.overview.regionBand.opacity,
                     mode: mode,
                 )
             }
@@ -62,6 +69,42 @@ struct YearModeContent: View {
             // the safe area again would exclude the ribbon and the first row of months.
             proxy.frame(in: .named(YearViewCoordinateSpace()))
         } action: { transition.measureBounds($0) }
+    }
+
+    private var screenTransition: AnyTransition {
+        guard allowsFlight else { return .opacity }
+        let motion = stylesheet.yearModePicker.motion
+        return .modifier(
+            active: YearScreenFade(transition: transition, motion: motion, animatableData: 0),
+            identity: YearScreenFade(transition: transition, motion: motion, animatableData: 1),
+        )
+    }
+}
+
+private struct YearScreenFade: ViewModifier, Animatable {
+    let transition: YearModeTransition
+    let motion: WhereStylesheet.YearModePickerStyle.Motion
+    nonisolated var animatableData: Double
+
+    func body(content: Content) -> some View {
+        let moving = transition.flight != nil
+        content
+            .opacity(moving ? motion.screenOpacity(at: animatableData) : animatableData)
+            .environment(\.yearModeInkOpacity, moving ? motion.inkOpacity(at: animatableData) : 1)
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var yearModeInkOpacity = 1.0
+}
+
+/// Only the overlay carries color between the endpoints. The calendar and
+/// ribbon stay in layout so their frames remain available during the handoff.
+struct YearModeInk: ViewModifier {
+    @Environment(\.yearModeInkOpacity) private var opacity
+
+    func body(content: Content) -> some View {
+        content.opacity(opacity)
     }
 }
 
