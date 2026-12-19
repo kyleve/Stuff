@@ -32,7 +32,9 @@ Invalidate suspended readers and persist the retired scope before contacting the
 
 All windows observe the same outbox for a review. Each save updates SwiftData before the editor reports local success. A pull fetches the authorized inventory before draining pending sends and syncing private draft tips. The device overlays outstanding edits on each response. Editing a shared parent on two devices preserves both children. An accepted send retires only its own version.
 
-The queue has no cache eviction policy. A transport failure keeps the exact operation for retry. A definitive refusal leaves the input available for inspection and allows unrelated sends through. The device stores a receipt and the corresponding draft removal together. After a crash the checkout can recover the original result. Removing access purges the affected queue. An offline copy reflects the last known permission until reconnect.
+The queue has no cache eviction policy. A transport failure keeps the exact operation for retry. A definitive refusal leaves the input available for inspection and allows unrelated sends through. If the Mac refuses an oversized draft, shorten it in the same editor. Once the Mac accepts the correction, the device clears the superseded edits and preserves any sibling drafts.
+
+The device stores a receipt and the corresponding draft removal together. If the reply was lost, the checkout can recover the original result while the plan remains authorized. Replaying the same action and operation ID through a different PR link only returns the saved receipt. It neither appends an event nor sends a new request to the agent. A new post from the linked reader still needs its original binding. Removing plan access purges the affected queue. An offline copy reflects the last known permission until reconnect.
 
 Refresh before confirming a batch or sharing a question with Codex. Replay the saved permission and agent ID unchanged after interruption. If the Mac rejects a changed binding, review the question and authorize a new request. Check the linked conversation before resending a copied batch. Treat a stale or offline clearance report as historical.
 

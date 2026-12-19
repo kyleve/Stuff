@@ -54,9 +54,12 @@ extension Library {
             }
         }
         let client = discussionClient
-        // Only scheduled probes may share discovery's complete stack.
-        // An explicit confirmation must still check its own live target.
-        let observed: PullMetadata? = if useInventory, probe.membership,
+        // Only scheduled probes may share discovery's complete stack. Once a
+        // targeted check sees a closure, require another direct read to reopen
+        // the PR. A queued probe can still have the old open list.
+        let prior = state.inbox?.details[key]?.summary
+        let useListing = useInventory && (prior == nil || prior?.state == "OPEN")
+        let observed: PullMetadata? = if useListing, probe.membership,
                                          let observation =
                                          pullObservations[probe.source.registration],
                                          observation.nextCheck > catalogTime()
@@ -116,7 +119,7 @@ extension Library {
         // above. Discard that stack but preserve any new evidence of denied
         // access. A targeted read can still cover an unlisted PR.
         let current = pullObservations[probe.source.registration]?.metadata[id.number]
-        if useInventory, observed != nil || current != nil, current != metadata {
+        if useListing, observed != nil || current != nil, current != metadata {
             metadata = nil
         }
         if let metadata {
@@ -266,10 +269,12 @@ extension Library {
             let failed = detail.failed != nil
             let expired = now
                 .timeIntervalSince(journal.feedback?.refreshed ?? .distantPast) >= interval
-            // A direct read can succeed before the first listing. Once a complete
-            // list exists, older thread data cannot bring back a missing PR.
-            let includeThreads = summary != nil ||
-                (inventory == nil && journal.feedback?.scope.state == "OPEN")
+            // A targeted check can see a merge before the next open list.
+            // A direct read may also precede the first list, but cannot
+            // restore a thread absent from a later complete inventory.
+            let includeThreads = (inventory == nil || summary != nil) &&
+                journal.feedback?.scope.state == "OPEN" &&
+                (detail.summary == nil || detail.summary?.state == "OPEN")
             let reasons = try InboxCodeReasons(
                 repository: source,
                 id: id,
