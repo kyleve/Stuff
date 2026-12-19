@@ -322,9 +322,7 @@ class Graph:
             raise ValueError(f"missing target declarations: {sorted(missing)}")
         return cls(roots, dependencies, bundles, host_tests)
 
-    def select(
-        self, changed: list[str], *, fallback: str = "", review_available: bool = True
-    ) -> dict:
+    def select(self, changed: list[str], *, fallback: str = "") -> dict:
         selected: dict[str, list[str]] = {}
         ignored, unowned = [], []
         reverse: dict[str, set[str]] = {}
@@ -355,9 +353,7 @@ class Graph:
             if not owners and documentation_path(path):
                 ignored.append(path)
                 continue
-            if review_available and (
-                mr_review_path(path) or path in {"package.json", "package-lock.json"}
-            ):
+            if mr_review_path(path) or path in {"package.json", "package-lock.json"}:
                 selected.setdefault(MR_REVIEW_HOST, []).append(path)
                 if not owners:
                     if path == "mr-review" or path.startswith(
@@ -392,14 +388,11 @@ class Graph:
                 fallback = fallback or f"no test consumer for input: {path}"
         if fallback:
             selected = {name: [fallback] for name in sorted(all_tests)}
-            if review_available:
-                selected[MR_REVIEW_HOST] = [fallback]
+            selected[MR_REVIEW_HOST] = [fallback]
         inputs = set(changed) - set(ignored)
         independent = ["architecture"]
-        review_only = (
-            review_available
-            and any(map(mr_review_path, changed))
-            and all(map(mr_review_path, inputs))
+        review_only = any(map(mr_review_path, changed)) and all(
+            map(mr_review_path, inputs)
         )
         if fallback or not review_only:
             independent.extend(
@@ -510,11 +503,7 @@ def read_package(root: Path) -> dict:
 def repository_selection(root: Path, base: str, head: str | None) -> dict:
     changed, comparison, fallback = git_changes(root, base, head)
     graph = Graph.read(read_package(root), *read_projects(root))
-    report = graph.select(
-        changed,
-        fallback=fallback,
-        review_available=(root / "MrReview/Tools/test.rb").is_file(),
-    )
+    report = graph.select(changed, fallback=fallback)
     report["comparison"] = comparison
     report["graph"] = "current checkout manifests (including local edits)"
     return report

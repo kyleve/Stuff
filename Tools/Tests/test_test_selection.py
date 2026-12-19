@@ -7,10 +7,11 @@ import sys
 import tempfile
 import unittest
 
+from Tools.repository import repository_root
 from Tools.Tests.test_xcode_command_contracts import XcodeCommandFixture
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from test_selection import Graph
+from test_selection import Graph, read_projects
 
 
 def manifests():
@@ -178,6 +179,14 @@ class SelectionPolicyTests(unittest.TestCase):
         report = self.graph.select(["mr-review", "unknown.swift"])
         self.assertEqual("full", report["mode"])
         self.assertIn("MrReviewHostTests", report["host_tests"])
+
+    def test_mr_review_shared_fixture_reaches_host_and_snapshot_bundle(self):
+        projects = read_projects(repository_root(__file__))
+        graph = Graph.read({"targets": []}, *projects)
+        report = graph.select(["MrReview/Tools/Tests/ReviewShapes.json"])
+        self.assertEqual("affected", report["mode"])
+        self.assertEqual(["MrReviewUISnapshotTests"], report["selected"])
+        self.assertEqual(["MrReviewHostTests"], report["host_tests"])
 
     def test_mr_review_shared_sources_keep_workspace_consumers(self):
         self.package["targets"][0]["path"] = "MrReview/API/Sources/MrReviewAPI"
@@ -606,22 +615,6 @@ cat package-fixture.json
         (self.fixture.bin / "git").unlink()
         self.fixture._write_executable(self.fixture.bin / "git", "#!/bin/sh\nexit 2\n")
         self.assertEqual("full", self.preview()["mode"])
-
-    def test_full_fallback_without_the_product_keeps_existing_suites(self):
-        (self.root / "MrReview/Tools/test.rb").unlink()
-        result = self.fixture.run("test", "MrReviewHostTests")
-        self.assertEqual(1, result.returncode)
-        self.assertIn("does not include MrReviewHostTests", result.stderr)
-        self.assertEqual("", self.fixture.command_log())
-        self.assertEqual("full", self.preview()["mode"])
-        self.assertNotIn("MrReviewHostTests", self.preview()["host_tests"])
-        result = self.fixture.run("test", "--base", "base", "--no-generate")
-        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        commands = self.fixture.command_log()
-        self.assertNotIn("MrReview/Tools/test.rb", commands)
-        self.assertIn("-scheme Stuff-iOS-FullTests", commands)
-        self.assertIn("-scheme StuffSnapshotTests", commands)
-        self.assertIn("upgrade_backup_test", commands)
 
     def test_full_fallback_executes_mr_review_host_once(self):
         self.write("unknown.swift", "unknown")

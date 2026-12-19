@@ -167,15 +167,41 @@ class CIWorkflowTests(unittest.TestCase):
             "${{ needs.changes.result != 'success' || needs.changes.outputs.run_boundary_tests != 'false' }}",
         )
 
-    def test_mac_jobs_require_the_review_runner(self):
+    def test_review_history_runs_before_docs_skip_and_in_required_fallback(self):
+        jobs = self.github["jobs"]
+        for name in ("changes", "format"):
+            steps = jobs[name]["steps"]
+            checkout = next(
+                s for s in steps if s.get("uses", "").startswith("actions/checkout@")
+            )
+            self.assertEqual(checkout["with"]["fetch-depth"], 0)
+            self.assertFalse(checkout["with"]["persist-credentials"])
+            check = next(
+                s for s in steps if "Tools.ci_review_history" in s.get("run", "")
+            )
+            self.assertNotIn("if", check)
+            self.assertNotIn("continue-on-error", check)
+            self.assertEqual(check["env"]["REVIEW_FETCH_TOKEN"], "${{ github.token }}")
+            if name == "changes":
+                self.assertIn("--linux", check["run"])
+                self.assertIn("--test", check["run"])
+        self.assertIn("needs.changes.result != 'success'", jobs["format"]["if"])
+
+    def test_reader_runs_native_packages_renderer_command_and_catalyst_on_mac(self):
         steps = self.github["jobs"]["test-macos"]["steps"]
-        commands = [
-            s["run"]
-            for s in steps
-            if s.get("if") == "hashFiles('MrReview/Tools/test.rb') != ''"
-        ]
+        commands = "\n".join(step.get("run", "") for step in steps if "if" not in step)
         self.assertIn("mise exec -- ruby MrReview/Tools/test.rb", commands)
-        self.assertIn("-scheme MrReview", "\n".join(commands))
+        runner = (repository_root(__file__) / "MrReview/Tools/test.rb").read_text()
+        for required in (
+            "MrReview/API",
+            "Portable",
+            "Tools",
+            "Render/render.test.mjs",
+            "Tests/command_test.rb",
+        ):
+            self.assertIn(required, runner)
+        self.assertIn("-scheme MrReview", commands)
+        self.assertIn("variant=Mac Catalyst", commands)
 
     def test_installer_preflight_uses_main_controller_and_exact_pr_source(self):
         jobs = self.github["jobs"]
@@ -389,12 +415,12 @@ class CIWorkflowTests(unittest.TestCase):
         )
 
     def test_review_job_runs_all_and_only_product_bundles(self):
-        names = {
-            "MrReviewCoreTests",
-            "MrReviewUITests",
-            "MrReviewTests",
-            "MrReviewUISnapshotTests",
-        }
+        root = repository_root(__file__)
+        names = set()
+        for manifest in ("Apps/Project.swift", "Tests/Project.swift"):
+            names.update(
+                re.findall(r'name: "(MrReview\w*Tests)"', (root / manifest).read_text())
+            )
         steps = self.continued["jobs"]["mr-review-ios"]["steps"]
         command = next(
             step["run_with_timeout"]["command"]

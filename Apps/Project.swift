@@ -133,6 +133,25 @@ private func whereHostSettings(
     )
 }
 
+private let reviewDevelopment: Configuration = {
+    var configuration = Configuration.development
+    Installer(appID: "mrreview").apply(to: &configuration.settings)
+    configuration.settings["ENABLE_USER_SCRIPT_SANDBOXING[sdk=iphone*]"] = "NO"
+    applyAdHocProfile(
+        Environment.mrReviewAdhocAppProfile.getString(default: ""),
+        to: &configuration.settings,
+    )
+    return configuration
+}()
+
+/// Request the app’s own group so Catalyst signing includes the application
+/// identifier required by the data protection Keychain.
+let reviewEntitlements: Entitlements = .dictionary([
+    "keychain-access-groups": .array(
+        [.string("$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)")],
+    ),
+])
+
 /// App Group shared by the Where app, its widget extension, and its share
 /// extension so every audience's processes see the same on-disk SwiftData
 /// store and widget snapshot JSON. The host injects the matching build setting
@@ -373,11 +392,112 @@ let project = Project(
             ]),
         ),
         .target(
+            name: "MrReviewUpdates",
+            destinations: [.mac],
+            product: .bundle,
+            bundleId: "com.stuff.mrreview.updates",
+            deploymentTargets: .macOS("27.0"),
+            infoPlist: .extendingDefault(with: [
+                "NSPrincipalClass": .string("MrReviewUpdates"),
+            ]),
+            sources: .paths(["//MrReview/Tools/MacUpdates/Plugin.swift"]),
+            resources: [.glob(pattern: "//MrReview/Tools/MacUpdates/attribution.json")],
+            dependencies: [.external(name: "Sparkle")],
+            settings: .settings(base: [
+                "LD_RUNPATH_SEARCH_PATHS": "$(inherited) @loader_path/../Frameworks",
+                "SKIP_INSTALL": "YES",
+            ]),
+        ),
+        .target(
+            name: "MrReview",
+            destinations: [.iPhone, .iPad, .macCatalyst],
+            product: .app,
+            bundleId: "com.stuff.mrreview",
+            deploymentTargets: deployment,
+            infoPlist: .extendingDefault(with: [
+                "CFBundleDisplayName": .string("Mr Review"),
+                "CFBundleURLTypes": .array([.dictionary([
+                    "CFBundleURLName": .string("com.stuff.mrreview.review"),
+                    "CFBundleURLSchemes": .array([.string("mrreview")]),
+                ])]),
+                "UILaunchScreen": .dictionary([:]),
+                "UIApplicationSupportsIndirectInputEvents": .boolean(true),
+                "UIApplicationSceneManifest": .dictionary([
+                    "UIApplicationSupportsMultipleScenes": .boolean(true),
+                    "UISceneConfigurations": .dictionary([:]),
+                ]),
+            ]),
+            sources: .paths(["//MrReview/App/Sources/**"]),
+            resources: [
+                .glob(pattern: "//MrReview/App/Resources/attribution.json"),
+                // Match a regular file so clean runners discover each Icon Composer
+                // package even when macOS treats its directory as an ordinary folder.
+                .glob(pattern: "//MrReview/App/Resources/*.icon/icon.json"),
+            ],
+            entitlements: reviewEntitlements,
+            scripts: [
+                .post(
+                    script: #"""
+                    set -e
+                    # Installer archives run independently of simulator tests. A missing
+                    # catalog would otherwise leave the picker with no installed icons.
+                    if [ "$PLATFORM_NAME" = iphoneos ] && [ "$ACTION" = install ]; then
+                        plist="$TARGET_BUILD_DIR/$INFOPLIST_PATH"
+                        require_icon() {
+                            if [ "$(plutil -extract "$1.CFBundleIconName" raw "$plist")" != "$2" ]; then
+                                echo "error: Missing Mr Review icon $2 at $1 in the iOS archive" >&2
+                                exit 1
+                            fi
+                        }
+                        for icons in CFBundleIcons 'CFBundleIcons~ipad'; do
+                            require_icon "$icons.CFBundlePrimaryIcon" "$ASSETCATALOG_COMPILER_APPICON_NAME"
+                            for name in $ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES; do
+                                require_icon "$icons.CFBundleAlternateIcons.$name" "$name"
+                            done
+                        done
+                    fi
+                    if [ "$PLATFORM_NAME" != macosx ] && [ "$INSTALLER_APP_ID" = mrreview ]; then
+                        bash "$STUFF_ROOT/Tools/InstallerKit/stamp-installer-info.sh"
+                    fi
+                    """#,
+                    name: "Stamp Installer Info",
+                    basedOnDependencyAnalysis: false,
+                ),
+            ],
+            dependencies: [
+                .target(name: "MrReviewUpdates", condition: .when([.catalyst])),
+                .external(name: "Inspector"),
+                .external(name: "InstallerKit", condition: .when([.ios])),
+                .external(name: "InstallerKitUI", condition: .when([.ios])),
+                .external(name: "MrReviewCore"),
+                .external(name: "MrReviewServiceStorage"),
+                .external(name: "MrReviewUI"),
+            ],
+            settings: .settings(base: [
+                "ASSETCATALOG_COMPILER_APPICON_NAME": "Dapper",
+                "ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES": "Original Editor",
+                "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "",
+                "IPHONEOS_DEPLOYMENT_TARGET[sdk=macosx*]": "27.0",
+                "CODE_SIGN_IDENTITY[sdk=macosx*]": "Apple Development",
+                "DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER": "NO",
+            ], configurations: [reviewDevelopment, .beta, .appStore]),
+        ),
+        .target(
+            name: "MrReviewTests",
+            destinations: destinations,
+            product: .unitTests,
+            bundleId: "com.stuff.mrreview.tests",
+            deploymentTargets: deployment,
+            sources: .paths(["//MrReview/App/Tests/**"]),
+            dependencies: [
+                .target(name: "MrReview"),
+                .external(name: "InstallerKit", condition: .when([.ios])),
+                .external(name: "MrReviewCore"),
+                .external(name: "CreditKit"),
+            ],
+        ),
+        .target(
             name: "RegionViewer",
-            // The first (and only) target to opt into Mac Catalyst: a thin
-            // standalone host for the WhereUI `RegionMapView` developer tool.
-            // The shared `destinations` constant stays iPhone/iPad-only for
-            // everything else.
             destinations: [.iPhone, .iPad, .macCatalyst],
             product: .app,
             bundleId: "com.stuff.regionviewer",
@@ -458,6 +578,12 @@ let project = Project(
             shared: true,
             buildAction: .buildAction(targets: ["MrReviewServer"]),
             runAction: .runAction(executable: "MrReviewServer"),
+        ),
+        .scheme(
+            name: "MrReview",
+            shared: true,
+            buildAction: .buildAction(targets: ["MrReview"]),
+            runAction: .runAction(executable: "MrReview"),
         ),
         .scheme(
             name: "RegionViewer",

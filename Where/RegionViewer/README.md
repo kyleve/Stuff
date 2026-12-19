@@ -30,7 +30,7 @@ mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace -scheme Reg
 
 ### Build it with an SDK that matches your macOS
 
-As the only Mac Catalyst target, RegionViewer is sensitive to a build-SDK-vs-running-OS skew that the iOS-only targets never hit.
+Like Mr Review, RegionViewer is sensitive to a build-SDK-vs-running-OS skew that the iOS-only targets never hit.
 **Build it with an Xcode whose SDK matches the macOS you will run it on** (e.g. Xcode 26.x → macOS SDK 26.x on macOS 26).
 If you build with a *newer* Xcode (say a beta one OS ahead), launch fails with a `dyld` error like:
 
@@ -47,8 +47,7 @@ Fixes:
 - Running from the **Xcode GUI**: open the project in the matching stable Xcode (the GUI uses its *own* bundled SDK, regardless of `xcode-select`).
 - Running CLI builds (`tuist` / `./ide`): point the command-line tools at it — `sudo xcode-select -s /Applications/Xcode.app`.
 
-CI is unaffected.
-It runs the iOS-simulator `Stuff-iOS-FullTests` scheme on the `xcode-27` image and never launches the Catalyst app, so the build-SDK / running-OS skew above does not apply there.
+The iOS simulator tests do not exercise the installed Catalyst app.
 
 ## How it works
 
