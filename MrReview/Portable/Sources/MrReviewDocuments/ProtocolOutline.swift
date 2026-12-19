@@ -52,7 +52,12 @@ struct ProtocolOutline {
         for (offset, line) in lines.enumerated() {
             let previousAlgorithm = lexer.inAlgorithm
             let code = lexer.code(line)
-            let trimmed = code.trimmingCharacters(in: .whitespaces)
+            var trimmed = code.trimmingCharacters(in: .whitespaces)
+            // The first declaration can share the algorithm opener's source line.
+            if !previousAlgorithm, lexer.inAlgorithm, let brace = trimmed.firstIndex(of: "{") {
+                trimmed = String(trimmed[trimmed.index(after: brace)...]
+                    .drop(while: \.isWhitespace))
+            }
             clean.append(code)
             if previousAlgorithm != lexer.inAlgorithm || trimmed.hasPrefix("====") {
                 definitions = false
