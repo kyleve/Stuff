@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="444" viewBox="0 0 760 444" role="img" aria-labelledby="title desc">
-  <title id="title">One month strip carries recorded dates to the year ribbon</title>
+  <title id="title">Recorded dates move from the calendar to the year ribbon</title>
   <desc id="desc">Illustrative enlarged excerpt of August 14 through 17, 2026. The 15th has two regions stacked in one column, the 16th remains empty, and only the recorded region on the 17th travels. Each column has the same width throughout.</desc>
   <rect width="760" height="444" rx="18" fill="#f5f6f8"/>
   <g font-family="Helvetica Neue, Arial, sans-serif" fill="#19283d">
@@ -7,7 +7,7 @@
     <text x="734" y="39" text-anchor="end" font-size="16" fill="#46596e">Illustrative four-day excerpt</text>
     <g font-size="18" font-weight="bold">
       <text x="26" y="108">Calendar</text>
-      <text x="26" y="230">Month strip</text>
+      <text x="26" y="230">Moving dates</text>
       <text x="26" y="339">Year ribbon</text>
     </g>
     <g font-size="15" fill="#46596e">

@@ -3,6 +3,7 @@ import SFSafeSymbols
 import SnapshotKit
 import SwiftUI
 import WhereCore
+import WherePresentation
 
 /// Your Year tab: the selected year's calendar and timeline for the same data.
 /// A floating Liquid Glass pill at the bottom (Photos-style) zooms between the
@@ -14,52 +15,77 @@ struct YearView: View {
 
     let report: YearReportModel
 
-    @State private var mode: YearMode
+    @State private var transition: YearModeTransition
     @State private var planningDestination: PlannedStaysDestination?
     @State private var calendarPresentation: CalendarPresentationState
 
     @Environment(\.stylesheet) private var stylesheet
+    @Environment(\.calendarActive) private var calendarActive
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.regionStyles) private var regionStyles
+    @MotionIsStatic private var isStatic
 
     init(
         report: YearReportModel,
         initialMode: YearMode = .calendar,
     ) {
+        self.init(report: report, transition: YearModeTransition(mode: initialMode))
+    }
+
+    init(report: YearReportModel, transition: YearModeTransition) {
         self.report = report
-        _mode = State(initialValue: initialMode)
+        _transition = State(initialValue: transition)
         _calendarPresentation = State(initialValue: CalendarPresentationState(mode: CalendarModel(
             report: report,
             persistenceKey: .year,
         ).isOverview(fallback: false) ? .overview : .detail))
     }
 
+    private var flightInput: YearModeTransition.Input? {
+        // Read inherited activity here. Timeline deliberately disables the *child*
+        // calendar even when this tab is visible.
+        guard calendarActive, scenePhase == .active, planningDestination == nil,
+              !isStatic, calendarPresentation.mode == .overview,
+              stylesheet.yearModePicker.motion.usesSpatialMotion,
+              stylesheet.timeline.tracksReading,
+              report.loadState == .loaded, let year = report.report,
+              year.year == report.selectedYear else { return nil }
+        return .init(
+            report: year,
+            calendar: report.calendar,
+            styles: regionStyles,
+            motion: stylesheet.yearModePicker.motion,
+        )
+    }
+
+    private func select(_ mode: YearMode) {
+        guard transition.opening.mode != mode else { return }
+        let destination = YearModeTransition.Opening(mode: mode)
+        let input = flightInput
+        let motion = stylesheet.yearModePicker.motion
+        withAnimation(
+            input == nil ? motion.crossfade : motion.exchange,
+            completionCriteria: .removed,
+        ) {
+            transition.select(destination, input: input)
+        } completion: {
+            transition.finish(destination)
+        }
+    }
+
     var body: some View {
+        let opening = transition.opening
+        let mode = opening.mode
+        let input = flightInput
         NavigationStack {
-            Group {
-                switch mode {
-                    case .calendar:
-                        CalendarContentView(
-                            report: report,
-                            presentationState: calendarPresentation,
-                            persistenceKey: .year,
-                            scrollRole: ScrollRole.calendar,
-                            planningDestination: $planningDestination,
-                        )
-                    case .timeline:
-                        PresenceTimelineList(
-                            report: report,
-                            planningDestination: $planningDestination,
-                        )
-                }
-            }
-            .transformEnvironment(\.calendarActive) { active in
-                switch mode {
-                    case .calendar: active = active && planningDestination == nil
-                    case .timeline: active = false
-                }
-            }
+            YearModeContent(
+                report: report,
+                transition: transition,
+                calendarPresentation: calendarPresentation,
+                allowsFlight: input != nil,
+                planningDestination: $planningDestination,
+            )
             .containerBackground(.clear, for: .navigation)
-            // Crossfade between the two views rather than hard-cutting.
-            .animation(.default, value: mode)
             .navigationTitle(mode.title)
             .navigationBarTitleDisplayMode(.inline)
             // Keep the bar background on at all times. The calendar auto-scrolls
@@ -68,10 +94,19 @@ struct YearView: View {
             // them animates that material in/out — reading as a toolbar fade.
             .toolbarBackground(.visible, for: .navigationBar)
             .safeAreaInset(edge: .bottom, alignment: .center) {
-                YearModePicker(mode: $mode)
+                YearModePicker(mode: mode, select: select)
                     .padding(.bottom, stylesheet.spacing.xLarge)
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.frame(in: .named(YearViewCoordinateSpace())).minY
+                    } action: { transition.measurePicker(top: $0) }
             }
+            .coordinateSpace(name: YearViewCoordinateSpace())
         }
+        .onChange(of: input) { transition.cancel() }
+        .onChange(of: report.forecasts.planning) { transition.cancel() }
+        .onChange(of: report.forecasts.hasLoaded) { transition.cancel() }
+        .onChange(of: report.showsEstimatedTimeAndPlanning) { transition.cancel() }
+        .onDisappear { transition.finish(opening) }
         .visitedRegionsBackground(report)
         .modifier(CalendarAttachmentPresenter(report: report, owner: mode))
         .modifier(PlanningPresentation(report: report, destination: $planningDestination))
@@ -98,73 +133,6 @@ enum YearMode: String, Hashable, CaseIterable {
     }
 }
 
-/// A floating Liquid Glass pill (Photos-style) switching the Your Year view
-/// between calendar and timeline, with the selection sliding between segments.
-private struct YearModePicker: View {
-    @Binding var mode: YearMode
-
-    @Namespace private var selection
-    @Environment(\.stylesheet) private var stylesheet
-
-    var body: some View {
-        let layout = stylesheet.yearModePicker.layout == .stacked
-            ? AnyLayout(VStackLayout(spacing: stylesheet.spacing.xxSmall))
-            : AnyLayout(HStackLayout(spacing: stylesheet.spacing.xxSmall))
-
-        layout {
-            ForEach(YearMode.allCases, id: \.self) { candidate in
-                YearModeButton(candidate: candidate, mode: $mode, selection: selection)
-            }
-        }
-        .padding(stylesheet.spacing.small)
-        // A single selection capsule that follows the selected segment's frame,
-        // so changing selection slides it across (rather than a per-segment
-        // capsule fading in/out). Real black in light mode / white in dark — it
-        // sits *above* the glass layer (below) so the glass doesn't frost it grey.
-        .background {
-            Capsule()
-                .fill(Color.primary)
-                .matchedGeometryEffect(id: mode, in: selection, isSource: false)
-        }
-        .background {
-            Color.clear.glassEffect(.regular, in: .capsule)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(String(localized: .yearSegmentPicker))
-    }
-}
-
-private struct YearModeButton: View {
-    let candidate: YearMode
-    @Binding var mode: YearMode
-    let selection: Namespace.ID
-
-    @Environment(\.stylesheet) private var stylesheet
-
-    var body: some View {
-        let isSelected = candidate == mode
-        Button {
-            withAnimation(.snappy(duration: 0.28)) { mode = candidate }
-        } label: {
-            Label(candidate.title, systemSymbol: candidate.systemSymbol)
-                .labelStyle(.titleAndIcon)
-                .imageScale(.large)
-                .font(.subheadline.weight(.medium))
-                // Keep the label at its intrinsic width so it never truncates
-                // while the segment's frame animates.
-                .fixedSize()
-                .padding(.horizontal, stylesheet.spacing.medium)
-                .padding(.vertical, stylesheet.spacing.small)
-                // Contrast against the black/white selection capsule.
-                .foregroundStyle(isSelected ? Color(.systemBackground) : Color.primary)
-                .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
-        .matchedGeometryEffect(id: candidate, in: selection, isSource: true)
-        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
-    }
-}
-
 #if DEBUG
     extension YearView: SnapshotProviding {
         /// Timeline rendering is owned by `PresenceTimelineList`'s matrix; the
@@ -186,7 +154,7 @@ private struct YearModeButton: View {
                 measurementReadiness: .immediate,
                 settle: .settledAtLeast(minDuration: 1.0),
             ) {
-                YearModePicker(mode: .constant(.calendar))
+                YearModePicker(mode: .calendar, select: { _ in })
                     .padding()
                     .background(Color(.systemBackground))
             }

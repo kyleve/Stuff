@@ -4,13 +4,13 @@
 
 A traveler switches from Calendar to Timeline. They can follow October’s colors into the ribbon and spot the particular visit they’re reading. When editing a trip, they can tell that changing New York’s last day also moved California’s arrival. Finishing the last correction gets a single, satisfying stamp.
 
-These six proposals extend the care already given to the flight banner, arrivals, changing day counts and location card order. The biggest gesture belongs to a change of perspective. A finger lifting off a date needs only a small response.
+These six changes extend the care already given to the flight banner, arrivals, changing day counts and location card order. The biggest gesture belongs to a change of perspective. A finger lifting off a date needs only a small response.
 
 ## Four motion principles
 
 [Phase 00](00-motion-principles.md) puts the four rules in [building-ui](../../.agents/skills/building-ui/SKILL.md#motion-principles) and the examples in [Where’s presentation guide](../../Where/Guidance/presentation.md#motion-in-where). Here is how the proposed app changes apply them.
 
-| Principle | Application in the proposed interactions |
+| Principle | Application in Where |
 | --- | --- |
 | Match the motion to the meaning | A date outline settles on release. The All clear seal presses only after a correction succeeds. |
 | Keep the person in control | A third color choice replaces the second ink spread. Save never waits for a flourish. |
@@ -41,8 +41,10 @@ These six proposals extend the care already given to the flight banner, arrivals
 ## Planning checkpoint
 
 - December 18, 2026 · the owner requested all six ready app phases, one PR per step. [Phase 00](00-motion-principles.md#execution-record) is complete. This delivery order replaces the original single-PR plan.
-- Published through [05](05-timeline-position.md#execution-record). Next, integrate phase 06 on top of [PR #751](https://github.com/kyleve/Stuff/pull/751).
-- Codex owns integration, checks and publication in the original checkout. Parallel helpers prepare isolated changes for linked stays, inspection, Resolve and Timeline. Their work enters its own phase after review and local checks. See the [delivery record](#review-and-delivery).
+- Published through [06](06-calendar-timeline.md#execution-record). Use the six PRs for the remaining hands-on checks.
+- December 18, 2026 · Device review of [#753](https://github.com/kyleve/Stuff/pull/753) showed the month strips losing their connection to the dates. The owner requested a refinement in that PR. [Phase 06](06-calendar-timeline.md#device-review) now starts from the weekday cells. Recheck the handoff in both directions on the updated build.
+- December 18, 2026 · After reviewing the weekday transition, the owner chose the [spring fold](06-calendar-timeline.md#spring-fold) for #753. Recheck the fold and the ribbon’s landing in both directions on the new build.
+- Codex integrated the six steps in the original checkout with independent reviews. Each PR has a separate implementation commit and a record of the checks against its parent. See the [delivery record](#review-and-delivery).
 
 ## Planning horizon
 
@@ -137,6 +139,7 @@ An independent reader prompted a direct comparison of recorded and planned visit
 - [03 · Day inspection](03-day-inspection.md#execution-record) · [PR #749](https://github.com/kyleve/Stuff/pull/749) · [`7e5f24a9f`](https://github.com/kyleve/Stuff/commit/7e5f24a9f8507e4c74479b8d6174451f1b3a4e21) from [the revised plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63).
 - [04 · All clear](04-all-clear.md#execution-record) · [PR #750](https://github.com/kyleve/Stuff/pull/750) · [`702257f3e`](https://github.com/kyleve/Stuff/commit/702257f3e493d9ba54a364c0349b171bb4347d23) from [the revised plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63).
 - [05 · Timeline position](05-timeline-position.md#execution-record) · [PR #751](https://github.com/kyleve/Stuff/pull/751) · [`c021d274b`](https://github.com/kyleve/Stuff/commit/c021d274be942d1b0f4c55ddc77c2024ebf8b0c4) from [the revised plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63).
+- [06 · Calendar ↔ Timeline](06-calendar-timeline.md#execution-record) · [PR #753](https://github.com/kyleve/Stuff/pull/753) · [`12998c95f`](https://github.com/kyleve/Stuff/commit/12998c95f5200ee16dc58a8f1ef325f25ca3b147) from [the revised plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63).
 
 ## Outcome
 
