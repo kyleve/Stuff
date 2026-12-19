@@ -9,7 +9,8 @@ extension PullChangeCounts {
         // Allow room beyond today's categories while bounding each listing entry.
         let maximumCategories = 24
         let maximumCategoryBytes = 64
-        guard table.body.childCount <= maximumCategories + 1,
+        let frameworkIndent = String(repeating: "&nbsp;", count: 4)
+        guard table.body.childCount <= 512,
               let start = table.range?.lowerBound.line, start > 0 else { return nil }
         let lines = source.split(omittingEmptySubsequences: false) {
             $0 == "\n" || $0 == "\r" || $0 == "\r\n"
@@ -26,6 +27,7 @@ extension PullChangeCounts {
 
         var rows = [PullChangeCount]()
         var names = Set<String>()
+        var frameworks = [PullChangeCount]()
         for line in lines.dropFirst(2) {
             let cells = Self.cells(line)
             guard cells.count == 5,
@@ -37,7 +39,30 @@ extension PullChangeCounts {
                   binary < files || (additions == 0 && deletions == 0)
             else { return nil }
             let category = cells[0] == "**Total**" ? "Total" : cells[0]
-            guard category.utf8.count <= maximumCategoryBytes,
+            // Framework rows explain their parent. Counting them again would
+            // double the apparent review size and reject the generated total.
+            if category.hasPrefix(frameworkIndent) {
+                let name = String(category.dropFirst(frameworkIndent.count))
+                guard let parent = rows.last,
+                      parent.category == "Tests" || parent.category == "App code",
+                      files > 0, !name.isEmpty,
+                      !name.contains("&"), !frameworks.contains(where: { $0.category == name })
+                else { return nil }
+                frameworks.append(PullChangeCount(
+                    category: name,
+                    files: files,
+                    additions: additions,
+                    deletions: deletions,
+                    binary: binary,
+                ))
+                continue
+            }
+            if !frameworks.isEmpty {
+                guard let parent = rows.last,
+                      Self.matches(parent, children: frameworks) else { return nil }
+                frameworks.removeAll(keepingCapacity: true)
+            }
+            guard rows.count <= maximumCategories, category.utf8.count <= maximumCategoryBytes,
                   category.wholeMatch(of: /[A-Za-z0-9][A-Za-z0-9 .+&()_-]*/) != nil,
                   names.insert(category.lowercased()).inserted else { return nil }
             rows.append(PullChangeCount(
@@ -48,13 +73,17 @@ extension PullChangeCounts {
                 binary: binary,
             ))
         }
-        guard let total = rows.popLast(), total.category == "Total",
+        guard frameworks.isEmpty, let total = rows.popLast(), total.category == "Total",
               rows.allSatisfy({ $0.files > 0 }),
-              total.files == rows.reduce(0, { $0 + $1.files }),
-              total.additions == rows.reduce(0, { $0 + $1.additions }),
-              total.deletions == rows.reduce(0, { $0 + $1.deletions }),
-              total.binary == rows.reduce(0, { $0 + ($1.binary ?? 0) }) else { return nil }
+              Self.matches(total, children: rows) else { return nil }
         self.init(categories: rows, total: total)
+    }
+
+    private static func matches(_ total: PullChangeCount, children: [PullChangeCount]) -> Bool {
+        total.files == children.reduce(0) { $0 + $1.files } &&
+            total.additions == children.reduce(0) { $0 + $1.additions } &&
+            total.deletions == children.reduce(0) { $0 + $1.deletions } &&
+            total.binary == children.reduce(0) { $0 + ($1.binary ?? 0) }
     }
 
     private static func cells(_ line: Substring) -> [String] {

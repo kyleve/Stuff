@@ -156,3 +156,27 @@ private let validCounts = """
         $0.utf8.count <= 160 && $0.hasSuffix("…") && !$0.contains("�")
     })
 }
+
+@Test func frameworkBreakdownsExplainTheParentWithoutInflatingTotals() throws {
+    let indent = String(repeating: "&nbsp;", count: 4)
+    let body = """
+    \(countsHeader)
+    | App code | 2 | 5 | 20 | 0 |
+    | \(indent)Reader\\_UI | 1 | 2 | 12 | 0 |
+    | \(indent)Other | 1 | 3 | 8 | 0 |
+    | Tests | 4 | 18 | 1 | 1 |
+    | \(indent)Reader\\_UI | 2 | 14 | 1 | 1 |
+    | \(indent)Flyover Web | 2 | 4 | 0 | 0 |
+    | **Total** | 6 | 23 | 21 | 1 |
+    """
+    let counts = try #require(PullDescription(body).changeCounts)
+    #expect(counts.categories.map(\.category) == ["App code", "Tests"])
+    #expect(counts.total.files == 6)
+    for invalid in [
+        body.replacingOccurrences(of: "App code", with: "Plans"),
+        body.replacingOccurrences(of: "3 | 8", with: "3 | 9"),
+        body.replacingOccurrences(of: "Other", with: "Reader\\_UI"),
+    ] {
+        #expect(PullDescription(invalid).changeCounts == nil)
+    }
+}
