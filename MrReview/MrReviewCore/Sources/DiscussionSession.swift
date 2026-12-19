@@ -150,7 +150,7 @@ extension ReviewSession {
     /// during an await requests another pass. A rejected post stays available
     /// for inspection while unrelated sends can continue.
     func synchronizeDiscussion(_ grant: Grant, epoch: UUID) async throws -> Bool {
-        var published = false
+        var repeatSync = false
         for review in reviews {
             // A maintenance pause preserves the registration and queued work until reads resume.
             guard !review.paused else { continue }
@@ -169,7 +169,7 @@ extension ReviewSession {
                             operation,
                             receipt: receipt,
                         ) }
-                        published = true
+                        repeatSync = true
                     } catch let refusal as DiscussionError {
                         try check(epoch, id)
                         try await update(id, schedulingPull: false) {
@@ -179,6 +179,9 @@ extension ReviewSession {
                     try check(epoch, id)
                 }
                 try await syncDrafts(grant, epoch: epoch, review: review)
+                if !outbox(id).changes.isEmpty {
+                    repeatSync = true
+                }
             } catch {
                 try check(epoch, id)
                 if let issue = error as? ReviewClientError {
@@ -202,12 +205,12 @@ extension ReviewSession {
                 }
             }
         }
-        return published
+        return repeatSync
     }
 
     private func syncDrafts(_ grant: Grant, epoch: UUID, review: ReviewSummary) async throws {
         let id = review.id
-        var refusal: DiscussionError?
+        var refusals = [ReviewDraftChange: DiscussionError]()
         for change in outbox(id).changes {
             let tips: [ReviewDraft]
             do {
@@ -216,27 +219,16 @@ extension ReviewSession {
                 // A rejected save (for example a full draft store) must not
                 // prevent the owner's next discard from freeing space.
                 try check(epoch, id)
-                refusal = error
+                refusals[change] = error
                 continue
             }
             try check(epoch, id)
-            try await update(id, schedulingPull: false) { box in
-                guard let index = box.changes.firstIndex(of: change)
-                else { throw ReviewClientError.changed }
-                box.changes.remove(at: index)
-                if case let .remove(draft, version) = change {
-                    box.changes.removeAll {
-                        guard case let .save(value) = $0 else { return false }
-                        return value.draftID == draft && value.versionID == version
-                    }
-                }
-                box.remote = tips
-                box.fetchedDigest = nil
-                box.syncIssue = nil
+            try await update(id, schedulingPull: false) { [refusals] box in
+                try box.acknowledge(change, tips: tips, refused: Set(refusals.keys))
             }
             try check(epoch, id)
         }
-        if let refusal, !outbox(id).changes.isEmpty {
+        if let refusal = outbox(id).changes.lazy.compactMap({ refusals[$0] }).first {
             throw refusal
         }
         // nil is also the server digest for an empty draft list. A write

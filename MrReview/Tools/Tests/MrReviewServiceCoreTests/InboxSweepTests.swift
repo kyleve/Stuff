@@ -78,6 +78,84 @@ func homeRetiresUnresolvedThreadsAfterAConfirmedMergeButNotAnOutage() async thro
     await library.shutdown()
 }
 
+@Test(arguments: [true, false])
+func mergedThreadIsRetiredBeforeTheNextListing(checkAlert: Bool) async throws {
+    let state = Mutex("OPEN")
+    let github = GitHubPulls { args in
+        if args.contains(where: { $0.contains("pullRequests(") }) {
+            let open = Fixture.pull(2, extra: #","timelineItems":{"nodes":[]}"#)
+            let page = Fixture.page(open, more: false, total: 1)
+            return Fixture.response(",\"pullRequests\":\(page)")
+        }
+        let pull = Fixture.pull(2, state: state.withLock { $0 })
+        return Fixture.response(",\"pullRequest\":\(pull)")
+    }
+    let client = GitHubDiscussion(
+        graph: { _ in discussion(2, edited: false) },
+        rest: { _ in throw Access.invalid },
+    )
+    let fixture = try await CatalogFixture(github: github, discussionClient: client)
+    defer { try? FileManager.default.removeItem(at: fixture.root) }
+    let library = fixture.library
+    let token = fixture.token
+    let source = try await library.pullSource(id: Fixture.id, token: token)
+    try await library.checkInbox(.init(source: source, number: 2, membership: true), token: token)
+    let page = try await library.inbox(.read(after: nil), token: token)
+    let row = try #require(page.rows.first { $0.section == .owner })
+    let alert = try #require(row.alert)
+    let key = Library.codeKey(source, 2)
+    let feedback = try #require(await library.state.inbox?.details[key]?.feedback)
+    var action = try CodeThreadAction(
+        id: UUID(),
+        scope: feedback.scope,
+        thread: #require(feedback.threads.first),
+        resolve: true,
+    )
+    action.stage = .uncertain
+    var journal = CodeJournal()
+    journal.actions = [action]
+    try await library.saveCode(key, journal)
+
+    // Only the targeted metadata read has seen the merge. The open listing
+    // and the still-resolvable discussion can both lag behind it.
+    state.withLock { $0 = "MERGED" }
+    if checkAlert {
+        await #expect(throws: Access.stale) {
+            try await library.verifyAlert(alert.id, token: token)
+        }
+    } else {
+        let change = InboxChange(
+            rowID: row.id,
+            version: row.version,
+            expected: nil,
+            due: .distantFuture,
+        )
+        await #expect(throws: Access.stale) {
+            try await library.inbox(.save(change), token: token)
+        }
+    }
+    let direct = try await library.inbox(.read(after: nil), token: token)
+    #expect(!direct.rows.contains { $0.id == row.id })
+    // A queued sweep can still see the earlier catalog before the next poll.
+    let cached = await library.pullObservations[source.registration]?.metadata[2]
+    #expect(cached?.summary.state == "OPEN")
+    try await library.checkInbox(
+        .init(source: source, number: 2, membership: true),
+        token: token,
+        useInventory: true,
+    )
+    let after = try await library.inbox(.read(after: nil), token: token)
+    #expect(!after.rows.contains { $0.id == row.id })
+    #expect(await library.state.inbox?.details[key]?.summary?.state == "MERGED")
+    #expect(after.rows.contains {
+        if case let .code(target) = $0.target {
+            return target.action == action.id
+        }
+        return false
+    })
+    await library.shutdown()
+}
+
 @Test(.timeLimit(.minutes(1)), arguments: Sweep.allCases)
 private func homePublishesBackgroundChecksTogetherExceptRepliesAndAccessLoss(
     sweep: Sweep,

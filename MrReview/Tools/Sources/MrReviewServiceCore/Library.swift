@@ -487,13 +487,12 @@ actor Library {
         let (source, series) = try plan(selected(id, token: token))
         let documents = source.documents
 
-        if let association = mutation.association {
-            do { try checkAssociation(association, reviewID: id, token: token) }
-            catch {
-                throw DiscussionError
-                    .conflict(
-                        "The PR no longer verifies this plan. Keep your text and reopen the review before sending.",
-                    )
+        // Named proposals take the same series lock as apply. Check before
+        // locking, but enforce the binding only for a new event. An authorized
+        // retry can recover its existing Git receipt after the PR is unbound.
+        let association = Result {
+            if let association = mutation.association {
+                try checkAssociation(association, reviewID: id, token: token)
             }
         }
         var next = state
@@ -524,6 +523,11 @@ actor Library {
             mutation: mutation,
             actor: DiscussionCommand.owner,
             admit: {
+                if case .failure = association {
+                    throw DiscussionError.conflict(
+                        "The PR no longer verifies this plan. Keep your text and reopen the review before sending.",
+                    )
+                }
                 if permission != nil, self.model == nil {
                     throw DiscussionError
                         .invalid("Ask Now is disabled on this Mac. Choose Add to Batch.")

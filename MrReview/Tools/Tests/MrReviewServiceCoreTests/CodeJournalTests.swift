@@ -88,6 +88,54 @@ import Testing
     await library.shutdown()
 }
 
+@Test func privateQuestionsUseThePathAndCommitOfEachRenameSide() async throws {
+    let host = try await RuleFixture(model: WorldCoverageAgent())
+    let git = host.git
+    let retained = "Kept line one\nKept line two\nKept line three\n"
+    try git.write("reader.txt", "before\n" + retained)
+    let base = try git.commit("refs/heads/branch-1")
+    _ = try git.tree.git("mv", "reader.txt", "renamed.txt")
+    try git.write("renamed.txt", "after\n" + retained)
+    let head = try git.commit("refs/pull/2/head")
+    host.snapshot.value.withLock { $0.base = base; $0.head = head }
+    let target = try await host.read("renamed.txt")
+    let pin = PullDestination(
+        id: target.id,
+        registration: target.registration,
+        comparison: target.comparison,
+        fileID: nil,
+        side: nil,
+        lines: nil,
+    )
+    for side in [PullSide.old, .new] {
+        func ask(path: String) -> CodeOperation {
+            .ask(CodeQuestion(
+                id: UUID(),
+                anchor: CodeAnchor(
+                    target: target,
+                    commit: side == .old ? base : head,
+                    path: path,
+                    side: side,
+                    lines: 1 ... 1,
+                    quote: side == .old ? "before" : "after",
+                ),
+                origin: CodeOrigin(id: "agent", label: "PR conversation"),
+                previous: nil,
+                text: "Explain this change",
+            ))
+        }
+        let correct = ask(path: side == .old ? "reader.txt" : "renamed.txt")
+        _ = try await host.library.code(pin, operation: correct, token: host.token)
+        let wrong = ask(path: side == .old ? "renamed.txt" : "reader.txt")
+        await #expect(throws: Access.stale) {
+            try await host.library.code(pin, operation: wrong, token: host.token)
+        }
+    }
+    let journal = try #require(await host.library.state.code?.values.first)
+    #expect(journal.questions.map(\.question.anchor.path) == ["reader.txt", "renamed.txt"])
+    await host.library.shutdown()
+}
+
 private final class ExcerptAgent: AnswerModel {
     let routeID = Mutex(UUID().uuidString)
     let calls = AsyncStream<(String, CheckedContinuation<String, Never>)>.makeStream()
