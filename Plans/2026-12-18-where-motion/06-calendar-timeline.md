@@ -64,7 +64,8 @@ The owner selected idea 1 on December 18, 2026. [Q-01](README.md#questions-and-r
 
 - [x] Connect the picker and measured bounds.
 - [x] Map dates and lanes, draw both directions and handle interruption.
-- [ ] Verify acceptance, record evidence, review and publish.
+- [x] Record simulator evidence, review and publish.
+- [ ] Finish the hands-on acceptance checks below.
 
 ## Execution record
 
@@ -80,10 +81,12 @@ Initially the navigation bar and picker insets were subtracted twice. In the 402
 
 In matched simulator footage the month colors converge on the pinned band and separate again on return. The reduced-motion run crossfades in place. A physical device, VoiceOver focus and frame pacing on a long report still need hands-on review.
 
+Reviewed the changes against `codex/motion-05-timeline-position` and published [`12998c95f`](https://github.com/kyleve/Stuff/commit/12998c95f5200ee16dc58a8f1ef325f25ca3b147) in [PR #753](https://github.com/kyleve/Stuff/pull/753). The linked issue remains in review.
+
 ## Resume point
 
-Publish this step on its own PR and record the reviewed revision.
+Use [PR #753](https://github.com/kyleve/Stuff/pull/753) for the remaining hands-on checks above. Record the result here before marking the phase complete.
 
 ## Outcome
 
-Implemented. Remaining verification is listed above.
+Switching from the calendar overview to Timeline changes where dates appear. Carry each eligible month’s recorded days into their positions on the year ribbon and reverse the movement on return. Preserve gaps, shared days and each view’s scroll behavior.

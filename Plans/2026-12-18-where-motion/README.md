@@ -41,7 +41,7 @@ These six changes extend the care already given to the flight banner, arrivals, 
 ## Planning checkpoint
 
 - December 18, 2026 · the owner requested all six ready app phases, one PR per step. [Phase 00](00-motion-principles.md#execution-record) is complete. This delivery order replaces the original single-PR plan.
-- Implementing [06](06-calendar-timeline.md#resume-point) on `codex/motion-06-calendar-timeline`. Verify the interaction and publish its PR before advancing.
+- Published through [06](06-calendar-timeline.md#execution-record). Use the six PRs for the remaining hands-on checks.
 - Codex integrated the six steps in the original checkout with independent reviews. Each PR has a separate implementation commit and a record of the checks against its parent. See the [delivery record](#review-and-delivery).
 
 ## Planning horizon
@@ -137,6 +137,7 @@ An independent reader prompted a direct comparison of recorded and planned visit
 - [03 · Day inspection](03-day-inspection.md#execution-record) · [PR #749](https://github.com/kyleve/Stuff/pull/749) · [`7e5f24a9f`](https://github.com/kyleve/Stuff/commit/7e5f24a9f8507e4c74479b8d6174451f1b3a4e21) from [the revised plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63).
 - [04 · All clear](04-all-clear.md#execution-record) · [PR #750](https://github.com/kyleve/Stuff/pull/750) · [`702257f3e`](https://github.com/kyleve/Stuff/commit/702257f3e493d9ba54a364c0349b171bb4347d23) from [the revised plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63).
 - [05 · Timeline position](05-timeline-position.md#execution-record) · [PR #751](https://github.com/kyleve/Stuff/pull/751) · [`c021d274b`](https://github.com/kyleve/Stuff/commit/c021d274be942d1b0f4c55ddc77c2024ebf8b0c4) from [the revised plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63).
+- [06 · Calendar ↔ Timeline](06-calendar-timeline.md#execution-record) · [PR #753](https://github.com/kyleve/Stuff/pull/753) · [`12998c95f`](https://github.com/kyleve/Stuff/commit/12998c95f5200ee16dc58a8f1ef325f25ca3b147) from [the revised plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63).
 
 ## Outcome
 
