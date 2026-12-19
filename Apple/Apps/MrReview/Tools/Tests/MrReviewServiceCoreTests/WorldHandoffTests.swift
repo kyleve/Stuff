@@ -1,10 +1,76 @@
 import Foundation
 import MrReviewAPI
 @testable import MrReviewCore
+@testable import MrReviewServiceCore
 import Testing
 
 @MainActor
 struct ReviewTestWorldTestsHandoff {
+    @Test func lostPostReceiptSurvivesRetiringThePullBinding() async throws {
+        try await ReviewTestWorld.run(catalog: true) { world in
+            let id = world.planID
+            let phone = world.phone.session
+            let mini = world.mini
+            _ = try await mini.perform(.catalog(.plan(
+                .register,
+                Fixture.repository,
+                Fixture.series,
+                nil,
+            )))
+            let review = try await phone.pullReview(Fixture.id)
+            let binding = try #require(await mini.state.pulls?.bindingIDs[Fixture.series])
+            let association = PullAssociation(
+                id: Fixture.id,
+                registration: review.repository.registration,
+                comparison: review.diff.id,
+                binding: binding,
+                series: Fixture.series,
+                checksum: nil,
+                revision: nil,
+            )
+            let original = try await world.post("Check this change")
+            let send = DiscussionMutation(action: original.action, association: association)
+            try await world.settle()
+            try await loseReply(world, send)
+            _ = try await mini.perform(.catalog(.plan(
+                .retire,
+                Fixture.repository,
+                Fixture.series,
+                nil,
+            )))
+            try await recover(world)
+            let receipt = try #require(phone.outbox(id).receipts[send.id])
+            #expect(receipt.replayed && receipt.eventID == send.id)
+
+            guard case let .post(anchor, _, handler, draft, version, _, _) = send.action else {
+                Issue.record("Expected a plan post")
+                return
+            }
+            let changed = DiscussionMutation(
+                id: send.id,
+                action: .post(
+                    anchor: anchor,
+                    body: "Different text",
+                    handler: handler,
+                    draftID: draft,
+                    versionID: version,
+                ),
+                association: association,
+            )
+            let fresh = try await world.post("New comment")
+            let transport = try #require(phone.grant).transport
+            for rejected in [
+                changed,
+                DiscussionMutation(action: fresh.action, association: association),
+            ] {
+                await #expect(throws: DiscussionError.self) {
+                    try await transport.send(reviewID: id, mutation: rejected)
+                }
+            }
+            #expect(try world.saved().map(\.id) == [send.id])
+        }
+    }
+
     /// Both machines use their own operation IDs. Only the identity of the
     /// shared version determines whether a second durable post is appropriate.
     @Test func sharedVersionAndIndependentCopy() async throws {

@@ -6,6 +6,52 @@ import Testing
 
 @MainActor
 struct ReviewTestWorldTestsRecovery {
+    @Test(arguments: [true, false])
+    func shortenedDraftRetiresOnlyItsRefusedAncestorsAcrossRelaunch(withSibling: Bool) async throws {
+        try await ReviewTestWorld.run { world in
+            let id = world.planID
+            let draftID = UUID().uuidString.lowercased()
+            func edit(_ text: String, after parent: ReviewDraft?) -> ReviewDraft {
+                ReviewDraft(
+                    draftID: draftID,
+                    versionID: UUID().uuidString.lowercased(),
+                    parentVersionID: parent?.versionID,
+                    payload: Data(text.utf8),
+                )
+            }
+            let root = edit("Shared", after: nil)
+            try await world.mac.session.saveDraft(root, reviewID: id)
+            try await world.settle()
+            let phone = world.phone
+            try await phone.goOffline()
+            let refused = edit(String(repeating: "a", count: 1024 * 1024 + 1), after: root)
+            let shorter = edit("Shorter", after: refused)
+            let sibling = edit("Laptop edit", after: root)
+            try await phone.session.saveDraft(refused, reviewID: id)
+            try await phone.session.saveDraft(shorter, reviewID: id)
+            try await world.waitForOfflineAttempt()
+            if withSibling {
+                try await world.mac.session.saveDraft(sibling, reviewID: id)
+                try await world.settle()
+            }
+            try await phone.reconnectThroughFirstSignal()
+            try await phone.resumeChangeHints()
+            try await world.settle()
+            let expected = Set(withSibling ? [shorter, sibling] : [shorter])
+            #expect(Set(phone.session.outbox(id).drafts) == expected)
+            #expect(phone.session.outbox(id).changes.isEmpty)
+            #expect(phone.session.outbox(id).syncIssue == nil)
+            try await phone.advance(to: .poll)
+            try await world.settle()
+            try await world.relaunchPhone()
+            for device in [world.mac, world.phone] {
+                let box = device.session.outbox(id)
+                #expect(Set(box.drafts) == expected)
+                #expect(box.changes.isEmpty && box.syncIssue == nil)
+            }
+        }
+    }
+
     @Test func offlineRelaunchResumesWithoutDisturbingLaptop() async throws {
         try await ReviewTestWorld.run { world in
             let post = try await world.post("After relaunch")

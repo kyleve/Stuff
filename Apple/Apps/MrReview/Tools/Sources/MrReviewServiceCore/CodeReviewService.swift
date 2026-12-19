@@ -83,17 +83,18 @@ extension Library {
         try await checkedPull(target.id, source, token) { files in
             let pin = try files.read(target.comparison, id: target.id)
             guard let file = pin.diff.files.first(where: { $0.id == target.fileID }),
-                  file.path.utf8.elementsEqual(anchor.path.utf8),
                   anchor.commit == (anchor.side == .old ? pin.diff.mergeBase : pin.diff.head)
             else { throw Access.stale }
             guard let side = anchor.side, let lines = anchor.lines else {
                 guard anchor.side == nil, anchor.lines == nil,
                       anchor.quote.isEmpty else { throw Access.invalid }
+                guard file.path.utf8.elementsEqual(anchor.path.utf8) else { throw Access.stale }
                 return
             }
             guard lines.lowerBound > 0, lines.upperBound - lines.lowerBound < 200,
                   let blob = file[side],
                   blob.rawPath == Data(blob.path.utf8) else { throw Access.invalid }
+            guard blob.rawPath.elementsEqual(anchor.path.utf8) else { throw Access.stale }
             let bytes = try files.git.blob(commit: anchor.commit, path: blob.path)
             var rows = bytes.split(separator: 10, omittingEmptySubsequences: false)
             if bytes.isEmpty || bytes.last == 10 {

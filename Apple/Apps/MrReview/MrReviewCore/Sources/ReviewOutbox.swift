@@ -51,6 +51,43 @@ public struct ReviewOutbox: Codable, Sendable {
         return result
     }
 
+    mutating func acknowledge(
+        _ change: ReviewDraftChange,
+        tips: [ReviewDraft],
+        refused: Set<ReviewDraftChange>,
+    ) throws {
+        guard let index = changes.firstIndex(of: change) else { throw ReviewClientError.changed }
+        changes.remove(at: index)
+        switch change {
+            case let .save(draft):
+                // A shorter edit can succeed even though the Mac refused its
+                // parent. Retire that chain only after the child is durable.
+                var parent = draft.parentVersionID
+                for previous in (0 ..< index).reversed() {
+                    guard case let .save(value) = changes[previous],
+                          value.draftID == draft.draftID, value.versionID == parent,
+                          refused.contains(changes[previous]) else { continue }
+                    changes.remove(at: previous)
+                    parent = value.parentVersionID
+                }
+                // The Mac doesn't know the ancestry of a refused save. Queue
+                // removal of its shared predecessor if it is still a tip.
+                if parent != draft.parentVersionID, let parent,
+                   tips.contains(where: { $0.draftID == draft.draftID && $0.versionID == parent })
+                {
+                    changes.append(.remove(draftID: draft.draftID, versionID: parent))
+                }
+            case let .remove(draft, version):
+                changes.removeAll {
+                    guard case let .save(value) = $0 else { return false }
+                    return value.draftID == draft && value.versionID == version
+                }
+        }
+        remote = tips
+        fetchedDigest = nil
+        syncIssue = nil
+    }
+
     mutating func enqueue(_ mutation: DiscussionMutation, draft: ReviewDraft?) throws {
         guard receipts[mutation.id] == nil else { return }
         if let existing = sends.first(where: { $0.mutation.id == mutation.id }) {
