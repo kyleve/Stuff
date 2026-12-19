@@ -1,0 +1,30 @@
+# 04. Move Where onto Mr Sync without losing history
+
+**Status** `outline` · **Depends on** [02 · Local contexts](02-local-contexts.md) and [03 · Transport](03-transport.md) · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
+
+A traveler who upgrades should still recognize every trip, day entered by hand, corrected GPS point and attachment. A device returning months later must neither revive a deletion nor apply work to somebody else's history. A new reader should display the same totals as the original installation.
+
+## Prove one workflow before moving the rest
+
+Propose starting with planned stays in an isolated copy. Keep the existing [WhereStore boundary](../../Where/WhereCore/Sources/Persistence/WhereStore.swift), [forecast rules](../../Where/WhereCore/Sources/Forecasting/AGENTS.md) and preview checks while comparing the existing result and Mr Sync's projection. Keep one authoritative writer. Do not dual-write personal history as an experiment.
+
+Before making the library a Where dependency, map every [record family](../2026-11-29-region-selection/README.md#which-icloud-records-affect-onboarding), local sidecar and extension consumer to its owner. Move storage details out of domain values. Retain [service composition](../../Where/AGENTS.md#layering), the single store opening, intent handoff and retirement rules. Reconcile the [stored record contract](../../Where/WhereCore/AGENTS.md#persistence-and-generations), Inspector access and architecture checks together.
+
+| Existing work to reconcile | Evidence needed before switching |
+| --- | --- |
+| [Shared edits](../2026-11-29-region-selection/README.md#decisions-and-review) | Preserve unedited fields, additions, deliberate removals, notes and original authors. Agree on invalid combined stays and competing overrides under [Q-02](README.md#q-02). |
+| [Backup and recovery](../../Where/WhereCore/Sources/Backup/AGENTS.md) | Verify archive compatibility, original IDs, raw attachments and corrections on export, Merge, Replace and restart. Keep the phone's conflicting manual day and flag it on Merge. Respect the existing external upgrade policy for format changes. |
+| [Device attribution](../2026-11-20-where-device-attribution/README.md) | Preserve recorder and correction author independently, global removals and local recording consent. Show late GPS work cannot cross accounts or reset generations. |
+| [Access and launch](../../Where/Guidance/launch.md) | Check foreground and headless operation, stale share writes, widget reads, intent access and late publications after retirement. Reconcile reports and notifications after valid commits. |
+
+## Release evidence
+
+Keep the [two-phone trial](../2026-11-29-where-sync-rollout/01-two-phone-trial.md) and [#738's coordinated upgrade](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/04-device-publication.md#hard-cutover) separate from this proposal. Reconcile their status before planning a switch. Inventory old writers, offline installations and pending exports. No old binary can be assumed to honor a newly introduced rule.
+
+Require an independently verified restore, a trustworthy first read, a way to prevent obsolete writes and recovery after interruption. Rehearse with disposable data on supported builds. Compare stored facts, authors and derived results on two devices and a clean reader. For example, if the replacement writes a correction whose region the prior build would discard, restoring that binary could destroy the correction. Establish the last safe rollback point and rehearse recovery with a compatible reader beyond that point. Keep the old authority in force pending an approved transition.
+
+## Refinement and resume point
+
+December 18 · no integration started. After the local and transport evidence, resolve [Q-04](README.md#q-04) and review a migration proposal with the owner. Extend existing tests and [architecture enforcement](../../.agents/references/build-system.md#architecture-lint) for the actual dependency. Require `./test --architecture-only`, affected suites and device evidence for the selected paths. Review new dependencies for attribution. This plan does not authorize a release.
+
+[US-01–04 · R-01, R-04–07](README.md#requirements) · [X-01–04](README.md#exclusions)

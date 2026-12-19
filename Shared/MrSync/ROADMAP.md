@@ -1,0 +1,52 @@
+# Mr Sync roadmap
+
+The [first design](../../Plans/2026-12-18-mr-sync/README.md) starts with Where. This page keeps ideas that might earn their way into the library later. No package target exists yet. The examples are illustrative Swift. [STU-391](https://linear.app/kve/issue/STU-391) tracks the design.
+
+## How little can a caller write?
+
+Imagine fetching a mutable copy of the stay instead of today's immutable value. A context could remember the fetched revision and generate a patch from ordinary value mutations.
+
+```swift
+var stay = try await context.fetch(stayID)
+stay.region = selectedRegion
+stay = try await context.save(stay)
+```
+
+Explore this if explicit drafts become repetitive. Show how a copied value keeps its original baseline, how a second save avoids resubmitting an edit and how a delayed save result preserves newer typing. Compare generated value comparisons with tracking assignments on large values. Both must recognize edits that were undone.
+
+## Which field policies deserve built-in support?
+
+Where needs stable identities, immutable observations, explicit membership changes, authored scalar edits and deletion evidence. Consider adding these more general declarations when a real model needs them.
+
+| Idea | Case that would justify it | Question to settle |
+| --- | --- | --- |
+| `@Synced(.counter)` | Two devices independently increment 5 to 6. | Can a retry still yield exactly 7? Distinguish incrementing from setting an absolute total. |
+| `@Synced(.set)` | A new tag and an unrelated removal should both survive. | What wins if devices add and remove the same member concurrently? A union alone cannot remove anything. |
+| `@Immutable` and `@Local` | One type mixes creation facts with installation-only state. | Can we reject later writes to creation facts and keep local state out of transfers, backups and rebuilds where required? |
+| Atomic field groups or explicit commands | Two independently valid edits combine into an invalid range. | Should the author group the values or supply a domain validator and a conflict action? Preserve Where's decisions either way. |
+
+## Which relationships need lifecycle rules?
+
+Keep the storage identity typed. A declaration might describe optionality and ownership while a snapshot resolves the target.
+
+```swift
+@Relationship(onTargetDelete: .cascade)
+var trip: Reference<Trip>
+
+@Relationship(onTargetDelete: .nullify)
+var booking: Reference<Booking>?
+```
+
+In this hypothetical accommodation model, deleting the trip deletes the accommodation. Deleting a booking clears its reference. Compare typed IDs with direct value navigation, especially for cycles and loading costs. Derive an inverse collection from one authoritative edge where possible.
+
+Before adding general cascade, nullify, deny, historical retention or delete-when-empty policies, replay a difficult case. A phone removes the last accommodation while a tablet adds one offline. Does the trip still exist? Distinguish a missing dependency, a deliberately empty collection and a deleted target. An incomplete import cannot authorize a cascade.
+
+## When does a bigger editing or query API help?
+
+The first design covers one nested modal and consistent observations. Consider arbitrary nesting, sibling windows, undo history and automatic query dependency tracking when a real workflow needs them. Check that an unrelated write can avoid recomputation without missing a new result entering a filter. A canceled parent must never publish a surviving child's changes.
+
+## What can we safely forget?
+
+Snapshots can bound replay time. Reclaiming history is a different decision. Measure storage growth first, including attachments and repeated edits. Before removing old changes or tombstones, demonstrate that a device returning years later cannot resurrect a deleted object, drop unknown fields or lose unsent work. Compare durable deletion summaries with requiring stale replicas to rejoin from a verified baseline. Address actual erasure of sensitive payloads separately from hiding rows.
+
+A history inspector, replay tools for developers, broader migrations and other clients can follow concrete needs. Keep diagnostics synthetic or appropriately redacted. Revisit automatic upcasting and partial availability with [STU-206](https://linear.app/kve/issue/STU-206) and [STU-210](https://linear.app/kve/issue/STU-210) before changing what a traveler sees in a report.
