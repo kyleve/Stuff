@@ -88,11 +88,25 @@ test('PNG and SVG downloads reflect the current design and crop', async ({ page 
 });
 
 test('a canceled PNG cannot close a reopened export sheet', async ({ page }) => {
+    // Control when encoding completes. A fast encoder could finish before
+    // we reopen the dialog, or a slow one after the assertions have run.
+    const encoder = await page.evaluateHandle(() => {
+        let finish: BlobCallback;
+        const ready = new Promise<void>((resolve) => {
+            HTMLCanvasElement.prototype.toBlob = (callback) => {
+                finish = callback;
+                resolve();
+            };
+        });
+        return { ready, release: () => finish(new Blob(['canceled'], { type: 'image/png' })) };
+    });
     await page.locator('#export-button').click();
     await page.getByRole('button', { name: 'Download PNG' }).click();
+    await encoder.evaluate((pending) => pending.ready);
     await page.getByRole('button', { name: 'Close export' }).click();
     await page.locator('#export-button').click();
     await page.getByLabel('SVG', { exact: true }).check();
+    await encoder.evaluate((pending) => pending.release());
     await expect(page.locator('#proof')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Download SVG' })).toBeEnabled();
 });
@@ -105,11 +119,12 @@ test('layout and accessible controls at narrow and wide sizes', async ({ page })
         await page.setViewportSize({ width, height: 800 });
         await ready(page);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    }
-    for (const id of ['', 'guide-button', 'export-button']) {
-        if (id) await page.locator('#' + id).click();
-        const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
-        expect(result.violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
-        if (id) await page.keyboard.press('Escape');
+        if (width !== 390 && width !== 1280) continue;
+        for (const id of ['', 'guide-button', 'export-button']) {
+            if (id) await page.locator('#' + id).click();
+            const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+            expect(result.violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
+            if (id) await page.keyboard.press('Escape');
+        }
     }
 });
