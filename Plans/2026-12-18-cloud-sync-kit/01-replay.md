@@ -1,10 +1,10 @@
 # 01. Can versioned objects preserve an atomic save?
 
-**Status** `ready` · **Depends on** None · [CloudSyncKit for Where](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
+**Status** `complete` · **Depends on** None · [CloudSyncKit for Where](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
 
 A phone moves the shared travel day of two stays twice while the tablet is asleep. The tablet may skip the first move. Showing the new departure beside the old arrival would create a trip the traveler never saved.
 
-Test whether current objects, field revisions and temporary pending work can preserve complete results as revisions accumulate. Measure the cost before designing macros or a public API. This is a proposed local experiment with synthetic records. No live CloudKit access or production changes.
+Test whether current objects, field revisions and temporary pending work can preserve complete results as revisions accumulate. Measure the cost before designing macros or a public API. [Results and measured costs](experiment-results.md) cover the local experiment with synthetic records. No live CloudKit access or production changes.
 
 ## Which states can a reader see?
 
@@ -24,7 +24,7 @@ Also deliver both halves of the first move before the second. Publishing 12 / 12
 
 ## Build the local experiment
 
-1. In a proposed `Where/WhereCore/Tests/CloudSyncKitReplayTests.swift`, use [Swift Testing](../../Where/WhereCore/Tests/AGENTS.md), [Where's isolation rules](../../Where/Guidance/testing.md) and [Swift conventions](../../.agents/references/swift-conventions.md). Use [exact-date fixtures](../../Where/WhereCore/Tests/PlannedStayTestSupport.swift), fixed IDs, UTC times, two distinct authors and [PlannedStayEdit](../../Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift) for the linked preview. Keep the candidate private to tests.
+1. In [CloudSyncKitReplayTests](../../Where/WhereCore/Tests/CloudSyncKitReplayTests.swift), use [Swift Testing](../../Where/WhereCore/Tests/AGENTS.md), [Where's isolation rules](../../Where/Guidance/testing.md) and [Swift conventions](../../.agents/references/swift-conventions.md). Use [exact-date fixtures](../../Where/WhereCore/Tests/PlannedStayTestSupport.swift), fixed IDs, UTC times, two distinct authors and [PlannedStayEdit](../../Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift) for the linked preview. Keep the candidate private to tests.
 2. Start a phone and tablet with independent copies. Give a third, empty reader only the latest transmitted records and explicit baseline evidence. Use a scripted queue of copied values and a separate test oracle with hand-written expectations. Reuse [#626](https://github.com/kyleve/Stuff/pull/626) if available. That harness is separate work under [STU-355](https://linear.app/kve/issue/STU-355).
 3. Reproduce the [France example](README.md#what-should-survive-a-save) with [Where's whole-stay ordering](../../Where/WhereCore/Sources/Forecasting/PlannedStayRecord.swift). Both start in France through March 10. The phone selects Spain and the disconnected tablet later extends the same trip to March 12. Picking the later whole stay loses Spain. A field merge must keep Spain and March 12 with the phone and tablet authors respectively. If the control fails to expose the loss, repair the fixture before interpreting results.
 
@@ -77,7 +77,7 @@ C deliberately replaces A. A beats B by time, B beats C by time, and C supersede
 
 ## What grows with each save?
 
-Use a second proposed suite, `CloudSyncKitRevisionCostTests`, beside the replay tests. Hold field sizes and writer count fixed, alternate real edits and take samples after 1, 100, 10,000 and 100,000 saves to one stay. Use prompt simulated acknowledgements. Compare against the same value without revision metadata. Separately vary these dimensions one at a time.
+Use a second suite, [CloudSyncKitRevisionCostTests](../../Where/WhereCore/Tests/CloudSyncKitRevisionCostTests.swift), beside the replay tests. Hold field sizes and writer count fixed, alternate real edits and take samples after 1, 100, 10,000 and 100,000 saves to one stay. Use prompt simulated acknowledgements. Compare against the same value without revision metadata. Separately vary these dimensions one at a time.
 
 | Workload | What to compare |
 | --- | --- |
@@ -92,18 +92,18 @@ Prepare fixtures outside the timer. Use `ContinuousClock` for 100 lookups and 10
 
 ## Can an interruption expose half a move?
 
-[Store serialization](../../Where/Specifications/StorePerformSerialization/README.md) covers a single owner. Propose a bounded PlusCal model at `Where/Specifications/CloudSyncKitCommitVisibility/` following the [verification skill](../../.agents/skills/tla-verify-protocol/SKILL.md). Map saving, combining pending work, receiving each member, checking coverage, durable application, acknowledgement, notification and restart to separate actions. State which writes are assumed atomic. Model one and two moves of two members with one interruption and one retry.
+[Store serialization](../../Where/Specifications/StorePerformSerialization/README.md) covers a single owner. Use the [bounded PlusCal model](../../Where/Specifications/CloudSyncKitCommitVisibility/README.md) following the [verification skill](../../.agents/skills/tla-verify-protocol/SKILL.md). Map saving, combining pending work, receiving each member, checking coverage, durable application, acknowledgement, notification and restart to separate actions. State which writes are assumed atomic. Model one and two moves of two members with one interruption and one retry.
 
 Require complete visible pairs, no uncommitted publication and no duplicate effects on retry. An acknowledged save must remain recoverable after restart through durable state or evidence of supersession. Witness partial receipt, restart, skipped intermediate state and successful application. With all required records supplied and processing finished, require the latest complete pair. Do not assume eventual network delivery. Publishing members immediately must fail the pair check. Acknowledging before persistence must expose a lost save. Translate failures into deterministic Swift schedules.
 
 ## Acceptance and recovery
 
-Run from the repository root once implementation is requested. These suites and the new model do not exist yet.
+Run from the repository root. See [the combined invocation and limits](experiment-results.md#reproducing-the-result).
 
 | Requirement | Procedure and evidence |
 | --- | --- |
 | [US-01–03, R-02–04](README.md#requirements) | `./test --only WhereCoreTests/CloudSyncKitReplayTests` · Record expected and actual values, authors, IDs, unknown bytes, queue contents and every visible pair. |
-| [US-01, US-04, R-05](README.md#requirements) | `./test --only WhereCoreTests/CloudSyncKitRevisionCostTests` · Report the comparisons above, including raw counts, sampling conditions and limits. |
+| [US-01, US-04, R-05](README.md#requirements) | `TEST_RUNNER_CLOUD_SYNC_BENCHMARK=1 ./test --only WhereCoreTests/CloudSyncKitRevisionCostTests` · Report the comparisons above, including raw counts, sampling conditions and limits. |
 | [US-02, R-03](README.md#requirements) | `./tla-check --list` then `./tla-check CloudSyncKitCommitVisibility StorePerformSerialization` · Record bounds, controls, witnesses, verdicts and unverified assumptions. |
 | [X-01–04](README.md#exclusions) | Inspect the diff for test and specification isolation. No backend commitment, live sync, new package or production change. |
 
@@ -113,4 +113,8 @@ One counterexample rejects a candidate for that guarantee. A supported negative 
 
 ## Progress and resume point
 
-December 19 · replaces the December 18 log experiment after the owner accepted skipping intermediate saves. No implementation, measurement or model run yet. On authorization, check current [#626](https://github.com/kyleve/Stuff/pull/626) and [#738](https://github.com/kyleve/Stuff/pull/738) evidence, then start with the control. Record the result against [Q-02](README.md#q-02) and [Q-06](README.md#q-06) before refining [02](02-local-contexts.md) or [03](03-transport.md).
+December 19 · replaces the December 18 log experiment after the owner accepted skipping intermediate saves. Execution requested December 19. Checked [#754](https://github.com/kyleve/Stuff/pull/754) at `bc1ba008c` at 20:22 UTC with no review feedback. [#626](https://github.com/kyleve/Stuff/pull/626) at `f7013aae0` contains plans only, so use an isolated queue. [#738](https://github.com/kyleve/Stuff/pull/738) at `3a34c6525` retains its local delete counterexample. The experiment follows [this design](README.md#q-05) and named revision `b2d66a41-a0be-467d-b64a-c32b55220c82` in [implementation PR #754](https://github.com/kyleve/Stuff/pull/754).
+
+December 19 · The test-only Swift [replays](https://github.com/kyleve/Stuff/commit/8b3c4a44aca5ee0c34d00b1a6242b2e11d9274b8) and [cost suite](https://github.com/kyleve/Stuff/commit/d2a87d29929cd0dd44f74247c3279705d4e983da) and the [bounded model](https://github.com/kyleve/Stuff/commit/843ec63e3cc83f3a2ec876f846de6d2ea895d718) are in #754. [All 18 focused tests](experiment-results.md#reproducing-the-result) passed, including the opt-in workloads. All 11 model cases matched. The full WhereCore bundle passed. [Results](experiment-results.md) include the controls, schedules, cost breakdown, decisions and limits. Review uncovered a four-date stall, missing evidence on a replacement and a changed retry of an incompatible packet. Added regression cases and checked retained identities, opposite endpoints and dependencies. The reversed-date fixture initially reused the same save twice. It now replays independent copies.
+
+Retain the test-only replica, deterministic cases, model inputs and measurements. No backend or public API selected. Resume with the owner at [Q-02](README.md#q-02) and [Q-06](README.md#q-06). [02](02-local-contexts.md) and [03](03-transport.md) remain outlines.

@@ -88,7 +88,7 @@ Repeat [01's measurements](01-replay.md#what-grows-with-each-save) using disposa
 
 ## Refinement and resume point
 
-December 19 · design only. After 01, review [the remaining field policies](README.md#q-02), [commit coverage](README.md#q-06) and measured growth before investing in macros or the public API.
+December 19 · outline only. Before refining the API, decide [reversed dates and concurrent deletion](experiment-results.md#two-unresolved-outcomes). Repeat [the four-date recovery](experiment-results.md#why-a-valid-save-can-get-stuck) on disk. Verify that a snapshot preserves concurrent candidates and the revisions of fields used for validation. Compare with the [in-memory baseline](experiment-results.md#revision-cost) and measure how requirements grow as neighbors change.
 
 Identify the smallest Where editor and query that exercise the contract. Verify sibling writes through commit, a delayed child, the canceled parent, subscription races, retries and reopening a temporary file. Repeat [#738's competing save](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L126-L164) on disk. A v6 writer prepares to delete a row. A second writer saves a v7 change to it after the v6 writer's final check but before its delete commits. Reopen the file. Verify the raw v7 payload and requirement survive together, a v6 reader cannot use incompatible data, and retrying cannot reapply the delete. A pre-save check alone failed this test in #738.
 

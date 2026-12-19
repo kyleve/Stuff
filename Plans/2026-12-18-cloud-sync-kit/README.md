@@ -4,6 +4,8 @@ A traveler changes the destination of a stay on their iPhone. Their offline iPad
 
 WhereCore would declare what each change means. **CloudSyncKit** would handle how devices save, exchange and combine those changes. A screen should read an ordinary, consistent local result even after months offline.
 
+**[Phase 01 results](experiment-results.md)** · Independent field edits survived. Keeping just the winning revision gave the wrong answer in four of six clock orders. A linked move also needed the dates used to validate it. These local experiments support further investigation. Domain conflicts and real delivery remain open.
+
 ## What should survive a save?
 
 Illustrative replay with the same starting stay, exact dates and two independent edits. The region and departure are the only fields shown.
@@ -47,16 +49,20 @@ This replaces the [original proposal](https://github.com/kyleve/Stuff/blob/2de4d
 
 ## Review focus
 
+- [A valid trip that stalls](experiment-results.md#why-a-valid-save-can-get-stuck) Can each reader discover every date it needs to validate a move after an intermediate date disappears?
+- [Clock rollback](experiment-results.md#when-a-lost-edit-matters) Which competing values can be discarded safely before the next writer reconnects?
 - [Three saves, one upload](#what-survives-many-saves) Could combining edits accidentally advance the timestamp of the departure edit and erase the tablet's change?
 - [Two linked moves](01-replay.md#which-states-can-a-reader-see) Can the calendar reach the latest complete pair without waiting for superseded records?
-- [Revision cost](01-replay.md#what-grows-with-each-save) How do we distinguish the cost of editing one stay repeatedly from keeping many stays?
+- [Revision cost](experiment-results.md#revision-cost) How much of the per-object overhead will remain once a real store replaces JSON?
 - [CloudKit delivery](03-transport.md#what-must-the-receiver-know) What evidence keeps the receiving device from displaying half a move?
 
 ## Planning checkpoint
 
 December 18, 2026 · [STU-391](https://linear.app/kve/issue/STU-391) · source [55705daee](https://github.com/kyleve/Stuff/tree/55705daeef3f99daa0ee53739a52822175c750e4). The owner requested a plan and separate roadmap and limited the first version to Where. Planning only. No library, app change, iCloud trial or release requested.
 
-December 19 · revised [#754](https://github.com/kyleve/Stuff/pull/754) at the owner's request after the transport and storage discussion. Reviewed the [local experiment](01-replay.md), three outlines and roadmap. The owner chose [CloudSyncKit](#q-01) as the module name. Only 01 is ready. On a separate request, start with [the control](01-replay.md#build-the-local-experiment) and measure revision cost before refining the API. [Domain conflicts](#q-02), [transport](#q-03), [first sync](#q-04) and [complete delivery](#q-06) still need evidence before adoption.
+December 19 · revised [#754](https://github.com/kyleve/Stuff/pull/754) at the owner's request after the transport and storage discussion. Reviewed the [local experiment](01-replay.md), three outlines and roadmap. The owner chose [CloudSyncKit](#q-01) as the module name. The revised plan review covered 01 for execution. [Domain conflicts](#q-02), [transport](#q-03), [first sync](#q-04) and [complete delivery](#q-06) still need evidence before adoption.
+
+December 19 · the owner requested execution of **01 only**. The primary agent integrated the [local experiment](01-replay.md#progress-and-resume-point), the reviewers' model and cost fixtures, and the [results](experiment-results.md) on `plan/mr-sync` in the current Stuff worktree. [#754](https://github.com/kyleve/Stuff/pull/754) carries the plan and experiment. Next discuss [the two unresolved conflicts](experiment-results.md#two-unresolved-outcomes) and [delivery evidence](#q-06) before refining 02 or 03. No later phase, production change or live trial was requested.
 
 ## What crosses the boundary?
 
@@ -104,12 +110,12 @@ These examples constrain the design. The first experiment uses stays and synthet
 
 | Order | Proposed deliverable | When to refine |
 | --- | --- | --- |
-| 01 | [Test versioned objects, grouped saves and revision costs](01-replay.md) | Detail now. Measure before building macros or a public API. |
-| 02 | [Build the local context and observation contract](02-local-contexts.md) | After 01 identifies what a draft, commit and snapshot must retain. |
-| 03 | [Test SwiftData locally with CKSyncEngine](03-transport.md) | After 01. Check delivery, identity and recovery before adopting a transport. |
+| 01 | [Test versioned objects, grouped saves and revision costs](01-replay.md) | [Measured locally](experiment-results.md). Read the limits before choosing an API. |
+| 02 | [Build the local context and observation contract](02-local-contexts.md) | Review the [unresolved conflicts](experiment-results.md#two-unresolved-outcomes) and the evidence a snapshot must retain. |
+| 03 | [Test SwiftData locally with CKSyncEngine](03-transport.md) | Check delivery of the [four-date case](experiment-results.md#why-a-valid-save-can-get-stuck), identity and recovery. |
 | 04 | [Adopt CloudSyncKit in Where](04-where.md) | After 02 and 03 establish a viable local and remote path. |
 
-After 01, refine 02 and 03 independently of each other. If a smaller case fails, keep the trace and revisit the design before expanding the API.
+02 and 03 remain outlines. They can be refined independently of each other. If a smaller case fails, keep the trace and revisit the design before expanding the API.
 
 ## User stories
 
@@ -155,7 +161,7 @@ After 01, refine 02 and 03 independently of each other. If a smaller case fails,
 
 **Open · R-02–04, remaining cases block final policies in 02 and adoption in 04.** December 19 owner discussion settled ordinary conflicts. Use last write wins per field or indivisible value. For disconnected edits use the later original UTC edit, its author and a stable tie-break, as in the [shared-edit decisions](../2026-11-29-region-selection/README.md#decisions-and-review). Test a [shared tie-break](01-replay.md#when-two-moves-tie) so equal-time moves cannot split a pair. There is no general conflict picker. Preserve Where's existing preview checks when another edit is already visible before Save. Backup Merge has its own rules.
 
-Use [01](01-replay.md#when-a-newer-edit-has-an-earlier-timestamp) to check clock rollback. Review the evidence needed when edits overlap, invalid date combinations and concurrent edit versus deletion with the owner before 02. Settle whole-day overrides under [the manual-day plan](../2026-11-29-region-selection/03-manual-day-edits.md) before adopting that model.
+December 19 · [01](experiment-results.md#when-a-lost-edit-matters) reproduced the clock-order failure and verified the shared tie-break in the replay. Keep concurrent candidates until superseded for the next experiment. Review [reversed dates and deletion versus editing](experiment-results.md#two-unresolved-outcomes) with the owner before 02. Holding the second input preserved evidence but left different valid snapshots on different readers. Settle whole-day overrides under [the manual-day plan](../2026-11-29-region-selection/03-manual-day-edits.md) before adopting that model.
 
 ### Q-03
 
@@ -171,7 +177,7 @@ Use [01](01-replay.md#when-a-newer-edit-has-an-earlier-timestamp) to check clock
 
 ### Q-06
 
-**Open · R-02–05, blocks committing to the representation in 02 and 03.** Can each recipient recognize all surviving parts of a save after overlapping writes replace individual records? Try [linked moves and supersession](01-replay.md#which-states-can-a-reader-see) locally, then [verify what CloudKit actually delivers](03-transport.md#what-must-the-receiver-know). A server accepting a batch cannot establish the receiving UI's state.
+**Open · R-02–05, blocks committing to the representation in 02 and 03.** Can each recipient recognize all surviving parts of a save after overlapping writes replace individual records? December 19 · [01](experiment-results.md#why-a-valid-save-can-get-stuck) reached the latest linked pair, but membership alone stalled when dates depended on other fields. Carrying forward the surviving requirements and the opposite endpoints used during validation let all four dates apply together. Check the cost of longer chains and [what CloudKit actually delivers](03-transport.md#what-must-the-receiver-know). A server accepting a batch cannot establish the receiving UI's state.
 
 ## Plan review
 
@@ -189,4 +195,4 @@ December 19, 2026 · same source revisions. The change to versioned objects requ
 
 ## Review and delivery
 
-[STU-391](https://linear.app/kve/issue/STU-391) · initial proposal `296d6ae5-0ce7-4718-bbfe-19eb8b9a94c3`. [Planning PR #754](https://github.com/kyleve/Stuff/pull/754) also carries the December 19 revision `b2d66a41-a0be-467d-b64a-c32b55220c82` for 01–04. Implementation has not started.
+[STU-391](https://linear.app/kve/issue/STU-391) · initial proposal `296d6ae5-0ce7-4718-bbfe-19eb8b9a94c3`. [Planning PR #754](https://github.com/kyleve/Stuff/pull/754) also carries the December 19 revision `b2d66a41-a0be-467d-b64a-c32b55220c82` for 01–04. [Phase 01](01-replay.md#progress-and-resume-point) implements that revision as an experiment on the same PR. The library and downstream outlines have no production implementation.
