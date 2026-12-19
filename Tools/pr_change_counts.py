@@ -1,6 +1,7 @@
 """Summarize the committed changes in a pull request as a Markdown table."""
 
 import argparse
+from collections import defaultdict
 from dataclasses import dataclass
 import os
 from pathlib import PurePosixPath
@@ -147,6 +148,22 @@ def file_category(path, original, status):
     return "Other"
 
 
+def framework_name(path):
+    # Historical diffs can include modules absent from the current checkout.
+    directories = PurePosixPath(os.fsdecode(path)).parts[:-1]
+    if directories[:3] == ("Shared", "Flyover", "Web"):
+        return "Flyover Web"
+    if directories[:3] == ("Tools", "InstallerKit", "Site"):
+        return "InstallerKit Site"
+    for index, directory in enumerate(directories):
+        if directory.lower() in {"sources", "tests", "snapshottests"}:
+            # Never interpolate arbitrary Git paths into Markdown table cells.
+            if index and directories[index - 1].isidentifier():
+                return directories[index - 1]
+            break
+    return "Other"
+
+
 @dataclass
 class Counts:
     files: int = 0
@@ -165,9 +182,13 @@ class Counts:
     def row(self, category):
         return f"| {category} | {self.files:,} | {self.added:,} | {self.deleted:,} | {self.binary:,} |"
 
+    def sort_key(self):
+        return -(self.added + self.deleted), -self.files
+
 
 def markdown_table(diff):
     counts = {category: Counts() for category in CATEGORIES}
+    frameworks = {category: defaultdict(Counts) for category in ("App code", "Tests")}
     total = Counts()
     fields = diff.split(b"\0")
     if fields.pop():
@@ -195,6 +216,8 @@ def markdown_table(diff):
         ):
             added = deleted = b"-"
         counts[category].add(added, deleted)
+        if category in frameworks:
+            frameworks[category][framework_name(destination)].add(added, deleted)
         total.add(added, deleted)
     if paths:
         raise ValueError("Incomplete Git diff")
@@ -203,14 +226,15 @@ def markdown_table(diff):
         "| Category | Files | Lines added | Lines deleted | Binary files |",
         "| --- | ---: | ---: | ---: | ---: |",
     ]
-    ordered_counts = sorted(
-        counts.items(),
-        key=lambda item: (item[1].added + item[1].deleted, item[1].files),
-        reverse=True,
-    )
-    rows.extend(
-        count.row(category) for category, count in ordered_counts if count.files
-    )
+    for category in sorted(counts, key=lambda name: counts[name].sort_key()):
+        if not counts[category].files:
+            continue
+        rows.append(counts[category].row(category))
+        children = frameworks.get(category, {})
+        if len(children) > 1:
+            for name in sorted(children, key=lambda n: (children[n].sort_key(), n)):
+                label = name.replace("_", r"\_")
+                rows.append(children[name].row("&nbsp;" * 4 + label))
     rows.append(total.row("**Total**"))
     return "\n".join(rows)
 
