@@ -149,6 +149,37 @@ class PRChangeCountsTests(unittest.TestCase):
             base,
         )
 
+    def test_tla_models_and_checker_inputs_share_a_row(self):
+        model = "App/Specifications/Sync"
+        self.write(f"{model}/Old.cfg", "retired case\n")
+        self.write("Config/moved.cfg", "same contents\n")
+        base = self.commit()
+
+        self.git("mv", "Config/moved.cfg", f"{model}/Moved.cfg")
+        self.git("rm", f"{model}/Old.cfg")
+        self.write(f"{model}/Sync.tla", "---- MODULE Sync ----\n====\n")
+        self.write(f"{model}/Check.cfg", "SPECIFICATION Spec\n")
+        self.write(f"{model}/manifest.json", "{}\n")
+        self.write(f"{model}/README.md", "Model assumptions\n")
+        self.write("Standalone.tla", "---- MODULE Standalone ----\n====\n")
+        self.write("Config/app.cfg", "setting = value\n")
+        self.write("Config/manifest.json", "{}\n")
+        self.write("Plans/Example/Draft.tla", "draft model\n")
+        self.commit()
+
+        self.assert_report(
+            "| Category | Files | Lines added | Lines deleted | Binary files |\n"
+            "| --- | ---: | ---: | ---: | ---: |\n"
+            "| TLA+ | 6 | 6 | 1 | 0 |\n"
+            "| Plans | 1 | 1 | 0 | 0 |\n"
+            "| Markdown | 1 | 1 | 0 | 0 |\n"
+            "| Configuration | 1 | 1 | 0 | 0 |\n"
+            "| Other | 1 | 1 | 0 | 0 |\n"
+            "| **Total** | 10 | 10 | 1 | 0 |\n",
+            "--base",
+            base,
+        )
+
     def test_empty_diff_and_invalid_revision(self):
         self.commit()
         self.assert_report(

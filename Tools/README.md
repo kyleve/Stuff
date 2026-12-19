@@ -179,6 +179,8 @@ Each file appears in one category. Snapshot references under `__Snapshots__/` ha
 
 For files under the top-level `Plans/` directory, **Plan revision history** counts everything saved under `Plans/<plan>/review/versions/`, including copies, inventories and change notes. **Plans** counts the remaining plan material, including pages, illustrations and discussion. Snapshot references keep their existing categories.
 
+**TLA+** groups `.tla` models (including embedded PlusCal) with the TLC `.cfg` files and `manifest.json` directly inside each `Specifications/<Concern>/` directory. Model READMEs count as Markdown. Snapshots, plans and test fixtures keep their usual categories.
+
 ## Documentation-only CI
 
 [`ci_changes.py`](ci_changes.py) selects validation for GitHub Actions and CircleCI.
