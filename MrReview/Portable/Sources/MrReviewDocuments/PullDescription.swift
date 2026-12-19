@@ -68,7 +68,7 @@ public struct PullDescription {
             let phases = phase.components(separatedBy: ",")
                 .map { $0.trimmingCharacters(in: .whitespaces) }
             guard !series.isEmpty, !series.contains("/"), series != ".", series != "..",
-                  phases.allSatisfy({ $0.wholeMatch(of: /[0-9]{2}[a-z]?/) != nil })
+                  phases.allSatisfy(Reference.isPhase)
             else { return nil }
             return PullPlanReference(
                 series: series,
@@ -114,8 +114,9 @@ public struct PullDescription {
             func unresolved(_ issue: String) -> PullFocus {
                 PullFocus(reason: reason, fileID: nil, side: nil, lines: nil, issue: issue)
             }
-            var seen = Set<String>()
-            let unique = Self.targets(node).filter { seen.insert($0).inserted }
+            // Git distinguishes canonically equivalent spellings of the same path.
+            var seen = Set<Data>()
+            let unique = Self.targets(node).filter { seen.insert(Data($0.utf8)).inserted }
             let links = unique.prefix(remaining)
             truncated = truncated || unique.count > remaining
             remaining -= max(1, links.count)
@@ -140,8 +141,7 @@ public struct PullDescription {
                 guard let url = URLComponents(string: target), url.scheme == "https",
                       url.percentEncodedHost == "github.com",
                       url.user == nil, url.password == nil, url.port == nil,
-                      url.query == nil || url.query == "plain=1",
-                      let fragment = url.fragment
+                      url.query == nil || url.query == "plain=1"
                 else { return unresolved("Check the original reference.") }
                 let parts = url.percentEncodedPath.split(
                     separator: "/",
@@ -167,6 +167,17 @@ public struct PullDescription {
                 guard candidates.count == 1,
                       let file = candidates.first
                 else { return unresolved("The path is missing or ambiguous.") }
+                if url.percentEncodedFragment == nil {
+                    return PullFocus(
+                        reason: reason,
+                        fileID: file.id,
+                        side: side,
+                        lines: nil,
+                        issue: nil,
+                    )
+                }
+                guard let fragment = url.fragment, !fragment.isEmpty
+                else { return unresolved("Check the original reference.") }
                 do {
                     let bytes = try contents(file, side)
                     guard let text = String(data: bytes, encoding: .utf8),

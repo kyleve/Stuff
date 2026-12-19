@@ -33,6 +33,7 @@ struct ProtocolOutline {
         var variableNames = Set<String>()
         var clean = [String]()
         var variableDeclaration = false
+        var plusCalVariables = PlusCalVariables()
         var definitions = false
         var limited = false
         var sectionEnds = Set<Int>()
@@ -70,11 +71,28 @@ struct ProtocolOutline {
             }
             guard !trimmed.isEmpty else { continue }
             let ids = Self.tokens(in: trimmed)
-            guard let first = ids.first else { continue }
             let lineNo = offset + 1
             func mark(_ name: String, _ kind: String, singleLine: Bool = false) {
+                guard marks.count < 512 else { limited = true; return }
                 marks.append(Mark(name: name, kind: kind, line: lineNo, singleLine: singleLine))
             }
+            if lexer.inAlgorithm {
+                var declaration = trimmed[...]
+                if let first = ids.first, ["variables", "variable"].contains(first),
+                   trimmed.hasPrefix(first)
+                {
+                    plusCalVariables.start()
+                    declaration = declaration.dropFirst(first.count)
+                }
+                if plusCalVariables.active {
+                    plusCalVariables.read(declaration) { name in
+                        variableNames.insert(name)
+                        mark(name, "Variable", singleLine: true)
+                    }
+                    continue
+                }
+            }
+            guard let first = ids.first else { continue }
             // A bare declaration header has no source mark of its own. End the
             // preceding operator here, even when its first variable is on the next line.
             if !lexer.inAlgorithm,
@@ -93,29 +111,17 @@ struct ProtocolOutline {
                 // the expression in source and don't attribute its effects here.
                 limited = true
             }
-            if ["variables", "variable", "VARIABLE", "VARIABLES"].contains(first) {
-                variableDeclaration = true
-                let names = lexer
-                    .inAlgorithm ? Array(ids.dropFirst().prefix(1)) : Array(ids.dropFirst())
-                for name in names {
+            if !lexer.inAlgorithm, ["VARIABLE", "VARIABLES"].contains(first) {
+                for name in ids.dropFirst() {
                     variableNames.insert(name)
                     mark(name, "Variable", singleLine: true)
                 }
-                if lexer.inAlgorithm && trimmed.contains(";") || !lexer.inAlgorithm && !names
-                    .isEmpty && !trimmed.hasSuffix(",")
-                {
-                    variableDeclaration = false
-                }
+                variableDeclaration = ids.count == 1 || trimmed.hasSuffix(",")
                 continue
             }
             if variableDeclaration {
-                if lexer.inAlgorithm, Self.assignmentName(trimmed) != nil {
-                    variableNames.insert(first)
-                    mark(first, "Variable", singleLine: true)
-                    variableDeclaration = !trimmed.contains(";")
-                    continue
-                } else if !lexer.inAlgorithm, !trimmed.contains("="),
-                          trimmed.first?.isLetter == true
+                if !lexer.inAlgorithm, !trimmed.contains("="),
+                   trimmed.first?.isLetter == true
                 {
                     for name in ids {
                         variableNames.insert(name)
@@ -197,7 +203,8 @@ struct ProtocolOutline {
         self.entries = entries
         self.imports = imports
         plusCal = lexer.foundAlgorithm
-        partial = limited || entries.isEmpty || lexer.unfinished
+        partial = limited || entries.isEmpty || lexer.unfinished || plusCalVariables.active ||
+            plusCalVariables.partial
     }
 
     private static func definition(_ line: String) -> String? {
@@ -213,13 +220,6 @@ struct ProtocolOutline {
             return first
         }
         return nil
-    }
-
-    private static func assignmentName(_ line: String) -> String? {
-        guard let first = tokens(in: line).first, line.hasPrefix(first),
-              line.dropFirst(first.count).drop(while: \.isWhitespace).hasPrefix("=")
-        else { return nil }
-        return first
     }
 
     private static let identifier = try! NSRegularExpression(pattern: #"[A-Za-z_][A-Za-z0-9_]*"#)
@@ -304,6 +304,58 @@ struct ProtocolOutline {
             }
         }
         return (reads, writes)
+    }
+}
+
+/// An initializer can span lines. Only commas outside calls, sets, records and
+/// tuples introduce a new variable. The lexer has already removed strings and comments.
+private struct PlusCalVariables {
+    private var closers = [Substring]()
+    private var expectsName = true
+    private(set) var active = false
+    private(set) var partial = false
+
+    mutating func start() {
+        if active {
+            partial = true
+        }
+        active = true
+        expectsName = true
+        closers.removeAll()
+    }
+
+    mutating func read(_ line: Substring, mark: (String) -> Void) {
+        for match in line.matches(of: /[a-zA-Z_][a-zA-Z0-9_]*|<<|>>|\S/) {
+            let token = match.output
+            guard active else { partial = true; return }
+            if expectsName {
+                guard token.first?.isLetter == true || token.first == "_" else {
+                    partial = true
+                    active = false
+                    return
+                }
+                mark(String(token))
+                expectsName = false
+                continue
+            }
+            switch token {
+                case "(": closers.append(")")
+                case "{": closers.append("}")
+                case "[": closers.append("]")
+                case "<<": closers.append(">>")
+                case ")", "}", "]", ">>":
+                    if closers.popLast() != token {
+                        partial = true
+                    }
+                case "," where closers.isEmpty: expectsName = true
+                case ";":
+                    if !closers.isEmpty {
+                        partial = true
+                    }
+                    active = false
+                default: break
+            }
+        }
     }
 }
 

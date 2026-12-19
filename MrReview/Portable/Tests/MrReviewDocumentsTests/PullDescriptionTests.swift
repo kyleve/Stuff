@@ -7,7 +7,7 @@ import Testing
     let revision = UUID().uuidString.lowercased()
     let list = """
     - Plan: Plans/example
-    - Phase: 04a, 04b
+    - Phase: 04a, 04aa, 05
     - Revision: \(revision)
     - Planning PR: #17
     """
@@ -26,12 +26,16 @@ import Testing
     Another proposal
 
     \(list.replacingOccurrences(of: "#17", with: "wrong"))
+
+    Mixed valid and invalid phases
+
+    \(list.replacingOccurrences(of: "04aa", with: "04A"))
     ## Testing
     \(list)
     """)
     #expect(body.references.count == 1)
     let reference = try #require(body.references.first)
-    #expect(reference.phases == ["04a", "04b"])
+    #expect(reference.phases == ["04a", "04aa", "05"])
     #expect(reference.revision == revision)
     #expect(reference.proposal == 17)
     #expect(body.invalidPlanLists)
@@ -89,6 +93,44 @@ import Testing
     #expect(results[1].side == .new && results[1].lines == 1 ... 2)
     #expect(results[2].fileID == file.id && results[2].lines == nil)
     #expect(results.dropFirst(3).allSatisfy { $0.fileID == nil && $0.issue != nil })
+
+    let wholeFiles = PullDescription("""
+    ## Review focus
+
+    - [Before](\(root)/\(before)/old.md) and [after](\(root)/\(after)/new.md?plain=1)
+    - [Wrong side](\(root)/\(after)/old.md)
+    - [Empty fragment](\(root)/\(after)/new.md#)
+    - [Wrong repository](https://github.com/other/Repo/blob/\(after)/new.md)
+    """).focus(repository: "owner/Repo", diff: diff) { _, _ in
+        Issue.record("A file link should resolve without reading text.")
+        return Data()
+    } patch: { _ in throw CancellationError() }
+    #expect(wholeFiles.count == 5)
+    #expect(wholeFiles.compactMap(\.side) == [.old, .new])
+    #expect(wholeFiles.prefix(2).allSatisfy { $0.fileID == file.id && $0.lines == nil })
+    #expect(wholeFiles.dropFirst(2).allSatisfy { $0.fileID == nil && $0.issue != nil })
+}
+
+@Test func focusDeduplicatesOnlyByteIdenticalPaths() {
+    let names = ["café.md", "cafe\u{301}.md"]
+    let files = names.enumerated().map { index, path in
+        PullFile(
+            id: "file-\(index)",
+            status: "A",
+            old: nil,
+            new: PullBlob(path: path, mode: "100644", oid: "blob"),
+            additions: 1,
+            deletions: 0,
+        )
+    }
+    let diff = PullDiff(id: "diff", base: "base", mergeBase: "base", head: "head", files: files)
+    let focus = PullDescription("""
+    ## Review focus
+
+    - Compare `\(names[0])`, `\(names[1])` and `\(names[0])`
+    """).focus(repository: "owner/Repo", diff: diff) { _, _ in Data() }
+        patch: { _ in throw CancellationError() }
+    #expect(focus.compactMap(\.fileID) == files.map(\.id))
 }
 
 @Test func untrustedFocusCannotMultiplyTheDescriptionOrUnboundedGitReads() throws {
