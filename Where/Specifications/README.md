@@ -36,6 +36,11 @@ generated module. The run directory retains the module, TLC logs and state, and
 `summary.json`. The checker verifies that the tracked source's SHA-256 is
 unchanged before returning.
 
+## Proposed sync protocol
+
+- [CloudSyncKitCommitVisibility](CloudSyncKitCommitVisibility/README.md) checks whether linked
+  moves stay complete across partial delivery, consolidation, restart and retry.
+
 ## Compatibility verification
 
 - [CompatibilityRefresh](CompatibilityRefresh/README.md) checks when launch can reuse a recent
