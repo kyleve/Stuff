@@ -226,6 +226,8 @@ Thread and guidance files may only grow by appending events. Evidence and named 
 
 The first discussion event, guidance event or decision record enables the completion guard for that series. Earlier completed pages keep their status. A new completion needs a matching record. The guard replays each new record against the tree that introduced it, including pinned governing sources. CI cannot establish live GitHub clearance or prove a push arrived. Use the [trusted review commands](../Apple/Apps/MrReview/Tools/Clearance.md) for those checks.
 
+A PR can reopen a discussion after a valid sign-off. To preserve that history across a squash, CI checks the original commits and verifies that the latest applicable receipt for each newly completed page still matches the proposed merge. On a single non-forced squash to main, CI recovers the original head from the merged PR in this repository. It checks the merge SHA, reproduces the landed tree with `git merge-tree` and replays the PR history, including displaced heads. Without a verified match, each new decision must validate against the commit that landed. If GitHub history is temporarily unavailable, rerun the check when the evidence is available.
+
 Before committing discussion changes or a [named revision](../Plans/README.md#name-a-review-revision), run `python3 -m Tools.CI.ci_review_history --staged` to check the index against HEAD and validate its contents locally.
 If classification or validation fails, the required jobs run subject to the [stack rules](#stacked-pull-requests). Required lint repeats both history and guidance checks so missing evidence cannot pass through a skipped job.
 The workflow retains its triggers and required job names.
