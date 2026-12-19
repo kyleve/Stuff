@@ -85,12 +85,10 @@ class Rehearsal(unittest.TestCase):
             id=identity,
             sha=SHA,
             bundleVersion="1",
-            manifestURL=manifest_url(
-                release.FEED, "mrreview", release.CHANNEL, identity
-            ),
-            ipaURL=asset_url("kyleve/Stuff", "mrreview", release.CHANNEL, identity),
+            manifestURL=manifest_url(release.FEED, "mrreview", "main", identity),
+            ipaURL=asset_url("kyleve/Stuff", "mrreview", "main", identity),
         )
-        self.channel = dict(name=release.CHANNEL, active=True, releases=[self.phone])
+        self.channel = dict(name="main", active=True, releases=[self.phone])
         self.app = dict(
             id="mrreview",
             name="Mr Review",
@@ -109,7 +107,7 @@ class Rehearsal(unittest.TestCase):
             dict(
                 deviceName="Phone",
                 platform="ios",
-                appBuild="1.0 (1) pr-714/100-2",
+                appBuild="1.0 (1) main/100-2",
                 api=API,
                 lastSeen="today",
             ),
@@ -120,6 +118,7 @@ class Rehearsal(unittest.TestCase):
         def mock(obj, key, **kwargs):
             return stack.enter_context(patch.object(obj, key, **kwargs))
 
+        mock(publish, "HOME", new=self.public.parent)
         mock(service, "JOB", new=self.plist)
         self.server = base / "Applications/Mr Review Server.app"
         mock(service, "SERVER_APP", new=self.server)
@@ -185,7 +184,9 @@ class Rehearsal(unittest.TestCase):
             return json.dumps(self.report)
         if args == ("admin", "status"):
             self.assertEqual(job["Label"], service.SERVER_LABEL)
-            return json.dumps(dict(processID=537, api=API, ready=True))
+            return json.dumps(
+                dict(processID=537, api=service.installed_api(job), ready=True)
+            )
         self.assertEqual(args, ("status",))
         return f"ready · API {service.installed_api(job)} · 1 plan"
 
@@ -356,6 +357,172 @@ class Rehearsal(unittest.TestCase):
         )
         agent.write_bytes(plistlib.dumps(job))
         return job
+
+    def stage_upgrade(self):
+        from MrReview.Tools.ServerApp import install, switch
+
+        self.install_server(commit="b" * 40)
+        self.plans[0]["id"] = "item"
+        self.report[0]["id"] = "laptop"
+        self.report[1]["id"] = "phone"
+        self.report = self.report[:2]
+        self.source.return_value = "mr-review-0014"
+        self.before_advance = None
+        self.after_advance = None
+        self.after_start = None
+
+        def stage(root, work, job, commit):
+            self.assertTrue(self.running)
+            self.assertTrue((self.public / "MrReview-5.zip").exists())
+            self.assertTrue(self.network.called)
+            self.events.append("trial")
+            bundle = work / self.server.name
+            shutil.copytree(self.server, bundle)
+            for path in (bundle / service.AGENT, bundle / "Contents/Info.plist"):
+                info = plistlib.loads(path.read_bytes())
+                if path.name == "Info.plist":
+                    info["MRReviewCommit"] = commit
+                else:
+                    info["EnvironmentVariables"]["MR_REVIEW_COMMIT"] = commit
+                path.write_bytes(plistlib.dumps(info))
+            (bundle / service.HELPER).write_bytes(b"next helper")
+            return bundle
+
+        def stop(job):
+            self.assertTrue(self.running)
+            self.events.append("stop")
+            self.running = False
+            fcntl.flock(self.lock, fcntl.LOCK_UN)
+
+        def start(job):
+            self.assertFalse(self.running)
+            self.events.append("start")
+            self.running = True
+            fcntl.flock(self.lock, fcntl.LOCK_EX)
+            if self.after_start:
+                self.after_start()
+
+        def local(job, *args):
+            if args[0] != "upgrade-api":
+                return self.local(job, *args)
+            self.assertFalse(self.running)
+            self.assertEqual(args[1:], ("--from", API, "--confirm"))
+            self.assertEqual(job["MRReviewCommit"], SHA)
+            self.assertEqual(
+                (self.server / service.HELPER).read_bytes(), b"next helper"
+            )
+            (backup,) = self.public.parent.glob(
+                "releases/*/server-backup-*/registration/registration/build"
+            )
+            self.assertEqual(backup.read_text(), API)
+            self.events.append("upgrade")
+            if self.before_advance:
+                self.before_advance()
+            self.stamp.write_text("mr-review-0014")
+            if self.after_advance:
+                self.after_advance()
+            return ""
+
+        service.local.side_effect = local
+        for module, name, effect in (
+            (install, "stage_server", stage),
+            (switch, "start", start),
+            (switch, "stop", stop),
+        ):
+            manager = patch.object(module, name, side_effect=effect)
+            manager.start()
+            self.addCleanup(manager.stop)
+
+    def test_signed_upgrade_waits_for_both_apps_and_uses_the_new_helper(self):
+        self.stage_upgrade()
+        self.invoke(BOTH, preview=True)
+        self.assertEqual(self.events, [])
+        self.channel["active"] = False
+        with self.assertRaisesRegex(ValueError, "No active"):
+            self.invoke(BOTH)
+        self.assertEqual(self.events, [])
+        self.channel["active"] = True
+        self.invoke(BOTH)
+        self.invoke(BOTH)
+        self.assertEqual(self.events, ["trial", "stop", "upgrade", "start"])
+        self.assertEqual(self.feed.read_bytes(), self.feed_for(5))
+        self.assertFalse((self.public.parent / "pending-switch").exists())
+
+    def test_incompatible_store_restarts_only_the_previous_server(self):
+        self.stage_upgrade()
+
+        def reject():
+            raise ValueError("cannot decode")
+
+        self.before_advance = reject
+        with self.assertRaisesRegex(ValueError, "cannot decode"):
+            self.invoke(BOTH)
+        self.assertTrue(self.running)
+        self.assertEqual(self.stamp.read_text(), API)
+        self.assertEqual(service.installed_job()["MRReviewCommit"], "b" * 40)
+        self.assertEqual(self.feed.read_bytes(), self.previous)
+
+    def test_interrupted_bundle_exchange_recovers_even_if_the_download_retires(self):
+        self.stage_upgrade()
+
+        # Simulate a loss of power when the new binary is in place but
+        # nothing has written the API stamp. No live process survives.
+        def interrupted():
+            self.stamp.rename(self.stamp.with_name("unavailable"))
+            raise TimeoutError("interrupted")
+
+        self.before_advance = interrupted
+        with self.assertRaises(FileNotFoundError):
+            self.invoke(BOTH)
+        self.stamp.with_name("unavailable").rename(self.stamp)
+        self.assertFalse(self.running)
+        self.channel["active"] = False
+        with self.assertRaisesRegex(ValueError, "No active"):
+            self.invoke(BOTH)
+        self.assertTrue(self.running)
+        self.assertEqual(service.installed_job()["MRReviewCommit"], "b" * 40)
+        self.assertEqual(self.stamp.read_text(), API)
+        self.assertEqual(self.feed.read_bytes(), self.previous)
+
+    def test_lost_upgrade_response_resumes_without_restoring_an_old_registration(self):
+        self.stage_upgrade()
+
+        def lost():
+            raise TimeoutError("lost reply")
+
+        self.after_advance = lost
+        with self.assertRaisesRegex(TimeoutError, "lost reply"):
+            self.invoke(BOTH)
+        self.assertFalse(self.running)
+        self.assertEqual(self.feed.read_bytes(), self.previous)
+        self.channel["active"] = False
+        with self.assertRaisesRegex(ValueError, "No active"):
+            self.invoke(BOTH)
+        self.assertTrue(self.running)
+        self.assertEqual(self.feed.read_bytes(), self.previous)
+        self.channel["active"] = True
+        self.invoke(BOTH)
+        self.assertEqual(self.events, ["trial", "stop", "upgrade", "start"])
+        self.assertEqual(self.stamp.read_text(), "mr-review-0014")
+        self.assertEqual(self.feed.read_bytes(), self.feed_for(5))
+
+    def test_late_revocation_keeps_the_new_registration_and_blocks_activation(self):
+        self.stage_upgrade()
+        self.after_start = lambda: self.report.pop()
+        for _ in range(2):
+            with self.assertRaisesRegex(ValueError, "device grants"):
+                self.invoke(BOTH)
+        self.assertEqual(self.events, ["trial", "stop", "upgrade", "start"])
+        self.assertEqual(self.stamp.read_text(), "mr-review-0014")
+        self.assertEqual(len(self.report), 1)
+        self.assertEqual(self.feed.read_bytes(), self.previous)
+
+    def test_downgrade_never_stops_the_live_service(self):
+        self.stage_upgrade()
+        self.stamp.write_text("mr-review-0015")
+        with self.assertRaisesRegex(ValueError, "Only forward"):
+            self.invoke(BOTH)
+        self.assertEqual(self.events, [])
 
     def test_signed_server_uses_its_helper_and_verifies_without_a_switch(self):
         job = self.install_server()
@@ -537,6 +704,70 @@ class Rehearsal(unittest.TestCase):
         self.invoke(["--service"])
         self.assertEqual(self.events, ["bootout", "bootstrap", "bootstrap"])
         self.assertEqual(self.feed.read_bytes(), self.previous)
+        self.network.assert_not_called()
+
+    def test_main_survives_retired_preview_and_preview_never_falls_back(self):
+        preview = dict(name="pr-714", active=False, releases=[])
+        self.app["channels"].insert(0, preview)
+        self.invoke(["--phone"])
+        with self.assertRaisesRegex(ValueError, "No active pr-714"):
+            self.invoke(["--phone", "--phone-channel", "pr-714"])
+        self.phone["sha"] = "b" * 40
+        with self.assertRaisesRegex(ValueError, "different commit"):
+            self.invoke(["--phone"])
+
+    def test_preview_uses_its_own_manifest_and_resume_record(self):
+        self.invoke(["--phone"])
+        channel = "pr-123"
+        build = self.phone["id"]
+        self.phone.update(
+            manifestURL=manifest_url(release.FEED, "mrreview", channel, build),
+            ipaURL=asset_url("kyleve/Stuff", "mrreview", channel, build),
+        )
+        self.channel.update(name=channel)
+        self.invoke(["--phone", "--phone-channel", channel])
+        records = [
+            json.loads(file.read_text())
+            for file in self.public.parent.glob("releases/*/release.json")
+        ]
+        self.assertCountEqual(
+            [(item["selection"]["phone_channel"], item["phone"]) for item in records],
+            [("main", "main/100-2"), (channel, "pr-123/100-2")],
+        )
+
+    def test_pending_historical_phone_receipt_requires_explicit_matching_preview(self):
+        channel = "pr-714"
+        args = ["--phone", "--phone-channel", channel]
+        identity = self.phone["id"]
+        self.phone.update(
+            manifestURL=manifest_url(release.FEED, "mrreview", channel, identity),
+            ipaURL=asset_url("kyleve/Stuff", "mrreview", channel, identity),
+        )
+        self.channel.update(name=channel)
+        self.invoke(args)
+        (path,) = self.public.parent.glob("releases/*/release.json")
+        old = json.loads(path.read_text())
+        del old["selection"]["phone_channel"]
+        key = hashlib.sha256(
+            json.dumps(old["selection"], sort_keys=True).encode()
+        ).hexdigest()
+        old_path = path.parent.parent / key / "release.json"
+        old_path.parent.mkdir()
+        old_path.write_text(json.dumps(old))
+        pending = self.public.parent / "pending-switch"
+        pending.write_text(key)
+        with self.assertRaisesRegex(ValueError, "pending service switch"):
+            self.invoke(["--phone"])
+        self.invoke(args)
+        self.assertFalse(pending.exists())
+
+    def test_rejects_invalid_channels_before_reading_the_catalog(self):
+        for args in (
+            ["--phone", "--phone-channel", "pr-0"],
+            ["--service", "--phone-channel", "main"],
+        ):
+            with self.assertRaises(SystemExit):
+                self.invoke(args)
         self.network.assert_not_called()
 
     def test_failed_or_retired_phone_channel_cannot_switch(self):

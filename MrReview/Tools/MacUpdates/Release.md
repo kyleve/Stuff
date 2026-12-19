@@ -9,7 +9,7 @@ Run `./mr-review release` in a clean, trusted Stuff checkout at the exact commit
 | Change | Selection | What you need |
 | --- | --- | --- |
 | Mac app, unchanged API | `--mac` | Existing [Sparkle signing setup](README.md) and [private hosting](Hosting.md). Supply the team, URL, next Mac build number and notes. |
-| iPhone app, unchanged API | `--phone` | The existing public [PR download](https://kyleve.github.io/Stuff/apps/mrreview/). |
+| iPhone app, unchanged API | `--phone` | The existing public [InstallerKit download](https://kyleve.github.io/Stuff/apps/mrreview/). |
 | Service fix, unchanged API | `--service` | A durable new trusted installation. The command checks readiness and reads the library after the switch. |
 | New API | All three | Prepare both downloads. Verify both downloads and the new service before offering the Mac update. |
 
@@ -25,7 +25,22 @@ set -- --commit "$sha" --mac --team YOURTEAMID \
 
 The preview checks local inputs. It builds nothing, contacts no service and writes no release files. When ready, use `./mr-review release "$@" --publish`. Repeat the **same arguments** after an interruption. It rechecks the source, artifacts, installed service and selected destinations. On success check the update on the laptop. A Mac-only run leaves the login job, phone listing and PR alone.
 
-## Switch the service
+## Upgrade the signed server API
+
+Leave the old server running at its own API. Quit the manager window and app on the mini. Save pending work and quit the readers before switching. Keep both old and new downloads available. With the Mac options above set to the new commit, build and notes, run the following from the trusted checkout.
+
+```sh
+set -- "$@" --service --phone
+# For an open preview, also append --phone-channel pr-N to the selection.
+./mr-review release "$@"
+./mr-review release "$@" --publish
+```
+
+This is the only release step needed for a signed API upgrade. The command verifies the selected phone build, stages the Mac archive, runs a disposable server trial and checks the live server at the old API. It backs up the stopped library before installing the signed helper. That helper checks compatibility and advances the registration while holding its owner lock. The command compares plan IDs, paired devices and the certificate, reads the new library and checks both downloads again before offering the update. Verify a paired read after installing the matching apps.
+
+Repeat the exact same command after an interruption. The release record pins the old and replacement installations. Its private directory holds the verified backup. If the bundle was exchanged but the old API stamp is still in place, the retry restores and checks the previous signed bundle before contacting the download sites. If compatibility fails before the registration changes, the old job can restart. After the stamp advances, recovery proceeds with the new helper only. Leave the current private home intact, including any recent revocations. If a power loss left the application path empty between renames, inspect the printed recovery folder and return the original signed bundle to that path while the registration still has its old stamp. If the registration or device list changed, investigate the mismatch before resuming. Never restore a stale registration to satisfy a comparison.
+
+## Switch the legacy login job
 
 **Before the first UUID-aware update**, every Mac registered by a version that used numeric disk IDs must [recover the volume](#recover-a-numeric-disk-registration) before any ordinary `--service` switch. Do this even if the service still works and the Mac has never rebooted. An ordinary switch can stop the old service and leave its replacement unable to recognize the registration.
 
@@ -56,9 +71,11 @@ The replacement binary must recognize the stopped registration at the current AP
 
 ## Get a phone download
 
-Keep the ongoing #714 labeled `installable` for the public iPhone channel. It can publish Where too and rebuild on later pushes. Leave the PR at the chosen commit during the switch. If already labeled, retry the existing distribution workflow on main for PR 714. Wait for App Install Site to deploy. Removing the label or closing the PR retires the manifests. Keep the listing active until the required installs are done.
+Use `--phone` for the exact commit published from main. For a PR build, add `--phone-channel pr-N` with the PR number, for example `--phone --phone-channel pr-714`. The selected channel belongs to the release record. A missing or retired listing stops verification even if another channel has the same source.
 
-The release command checks the active PR entry, exact source commit, run and attempt, the public installation manifest and the downloaded IPA against GitHub’s size and digest. A retry must match the saved digest. A failed build can leave the previous successful listing visible. If verification fails, correct the publication or select another release before switching. The check cannot prove that a phone is provisioned or that an installation succeeded. Open the listing in Safari on a registered iPhone.
+A PR preview needs the `installable` label, which can also publish Where. Wait for App Install Site and keep that PR open at the selected commit through the switch. Closing it retires its listing. After merge, use the new main commit and its main listing.
+
+The release command checks the active channel entry, exact source commit, run and attempt, the public installation manifest and the downloaded IPA against GitHub’s size and digest. A retry must match the saved digest. A failed build can leave the previous successful listing visible. If verification fails, correct the publication or select another release before switching. The check cannot prove that a phone is provisioned or that an installation succeeded. Open the listing in Safari on a registered iPhone.
 
 ## Recover a paused release
 
