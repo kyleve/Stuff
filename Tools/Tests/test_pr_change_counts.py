@@ -7,7 +7,34 @@ import subprocess
 import tempfile
 import unittest
 
+from Tools.pr_change_counts import framework_name
 from Tools.repository import repository_root
+
+
+class FrameworkNameTests(unittest.TestCase):
+    def test_module_and_site_sources_share_labels_with_their_tests(self):
+        for root, name, paths in (
+            (
+                "Shared/Periscope/PeriscopeUI",
+                "PeriscopeUI",
+                ("Sources/View.swift", "Tests/View.swift", "SnapshotTests/View.swift"),
+            ),
+            (
+                "Shared/Flyover/Web",
+                "Flyover Web",
+                ("src/page.astro", "tests/ui.spec.ts"),
+            ),
+            (
+                "Tools/InstallerKit/Site",
+                "InstallerKit Site",
+                ("src/site.ts", "tests/site.test.ts"),
+            ),
+        ):
+            for path in paths:
+                with self.subTest(root=root, path=path):
+                    self.assertEqual(
+                        framework_name(os.fsencode(f"{root}/{path}")), name
+                    )
 
 
 class PRChangeCountsTests(unittest.TestCase):
@@ -118,6 +145,63 @@ class PRChangeCountsTests(unittest.TestCase):
         self.write("App/Sources/Test.swift", "unstaged change\n")
         self.write(".gitattributes", "")
         self.assert_report(expected)
+
+    def test_framework_rows_partition_app_and_test_counts_independently(self):
+        core = "Where/WhereCore"
+        ui = "Where/WhereUI"
+        self.write(f"{core}/Sources/Deleted.swift", "old\ncode\n")
+        self.write(f"{core}/Sources/Moved.swift", "unchanged\n")
+        self.write(f"{ui}/Tests/Deleted.swift", "old test\n")
+        base = self.commit()
+
+        self.write(f"{ui}/Sources/Screen.swift", "one\ntwo\nthree\n")
+        self.git("mv", f"{core}/Sources/Moved.swift", f"{ui}/Sources/Moved.swift")
+        self.git("rm", f"{core}/Sources/Deleted.swift", f"{ui}/Tests/Deleted.swift")
+        self.write("Shared/Broadway/BroadwayCore/Sources/Layout.swift", "new\nlayout\n")
+        self.write(f"{core}/Tests/Examples.swift", "one\ntwo\nthree\nfour\n")
+        self.write(f"{core}/Tests/Fixtures/example.bin", b"\0fixture")
+        self.write(f"{ui}/SnapshotTests/Screen.swift", "first\nsecond\nthird\n")
+        self.write(f"{ui}/SnapshotTests/__Snapshots__/Screen.png", b"\0image")
+        head = self.commit()
+        self.git("switch", "-q", "--detach", base)
+
+        self.assert_report(
+            "| Category | Files | Lines added | Lines deleted | Binary files |\n"
+            "| --- | ---: | ---: | ---: | ---: |\n"
+            "| Tests | 4 | 7 | 1 | 1 |\n"
+            "| &nbsp;&nbsp;&nbsp;&nbsp;WhereCore | 2 | 4 | 0 | 1 |\n"
+            "| &nbsp;&nbsp;&nbsp;&nbsp;WhereUI | 2 | 3 | 1 | 0 |\n"
+            "| App code | 4 | 5 | 2 | 0 |\n"
+            "| &nbsp;&nbsp;&nbsp;&nbsp;WhereUI | 2 | 3 | 0 | 0 |\n"
+            "| &nbsp;&nbsp;&nbsp;&nbsp;BroadwayCore | 1 | 2 | 0 | 0 |\n"
+            "| &nbsp;&nbsp;&nbsp;&nbsp;WhereCore | 1 | 0 | 2 | 0 |\n"
+            "| Snapshots added | 1 | 0 | 0 | 1 |\n"
+            "| **Total** | 9 | 12 | 3 | 2 |\n",
+            "--base",
+            base,
+            "--head",
+            head,
+        )
+
+    def test_unowned_paths_stay_in_the_table_without_injecting_markdown(self):
+        base = self.commit()
+        self.write("Workspace.swift", "workspace\n")
+        self.write("Shared/Bad|Name\nRow/Sources/File.swift", "unsafe label\n")
+        self.write("Where/WhereUI/Sources/Screen.swift", "screen\n")
+        self.write("Where/WhereUI/Tests/Screen.swift", "test\n")
+        self.commit()
+
+        self.assert_report(
+            "| Category | Files | Lines added | Lines deleted | Binary files |\n"
+            "| --- | ---: | ---: | ---: | ---: |\n"
+            "| App code | 3 | 3 | 0 | 0 |\n"
+            "| &nbsp;&nbsp;&nbsp;&nbsp;Other | 2 | 2 | 0 | 0 |\n"
+            "| &nbsp;&nbsp;&nbsp;&nbsp;WhereUI | 1 | 1 | 0 | 0 |\n"
+            "| Tests | 1 | 1 | 0 | 0 |\n"
+            "| **Total** | 4 | 4 | 0 | 0 |\n",
+            "--base",
+            base,
+        )
 
     def test_plan_material_and_saved_revisions_have_separate_rows(self):
         plan = "Plans/Example"
