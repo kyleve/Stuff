@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { alphabet, initial, lettering, maxLength, type Style } from '../src/design.ts';
+import { compose, framing } from '../src/layout.ts';
+import { render } from '../src/render.ts';
+import { irtFrame, irtInset } from '../src/irt-frame.ts';
+import { indGlyph, indPitch } from '../src/ind.ts';
+import { classicGlyph } from '../src/classic.ts';
+
+void test('typing normalizes case and punctuation without silently dropping unsupported characters', () => {
+    assert.equal(lettering('  St.  John’s – Ave  ').text, "ST. JOHN'S - AVE");
+    for (const input of [' ', 'NY🗽', 'CAFÉ', 'A'.repeat(maxLength + 1)]) {
+        assert.ok(lettering(input).error);
+        assert.equal(lettering(input).text, '');
+    }
+});
+
+for (const style of ['irt', 'dual', 'ind'] satisfies Style[]) {
+    void test(style + ' covers every supported character and fits the longest sign', () => {
+        for (const ch of alphabet) {
+            const glyph = style === 'ind' ? indGlyph(ch, 1) : classicGlyph(ch, style === 'irt', 1);
+            assert.ok(glyph.width > 0 && Number.isFinite(glyph.width), ch);
+            if (ch !== ' ') assert.ok(glyph.face.length, ch);
+            for (const tile of [...glyph.face, ...glyph.outline]) {
+                assert.ok(tile.length >= 3 && tile.flat().every(Number.isFinite), ch);
+            }
+        }
+        const longest = compose({ ...initial, style, text: 'W'.repeat(maxLength) });
+        assert.ok(longest.tiles.length < 65536, 'tile IDs fit in the renderer');
+        for (const tile of longest.tiles.filter((t) => t.material === 'letter')) {
+            for (const [x, y] of tile.shape) {
+                assert.ok(x > -longest.inset && x < longest.width + longest.inset);
+                assert.ok(y > -longest.inset && y < longest.height + longest.inset);
+            }
+        }
+    });
+
+    void test(style + ' has deterministic cuts and finish, with independent palette and patina', () => {
+        const design = { ...initial, style, text: 'A&B, 23RD ST.' };
+        const mosaic = compose(design);
+        const view = framing(mosaic, true);
+        const first = render(mosaic, view, 640);
+        assert.deepEqual(first, render(compose(design), view, 640));
+        assert.ok(first.pixels.some((channel) => channel < 65));
+        for (const change of [{ wear: 1 }, { palette: 2 }]) {
+            const changed = compose({ ...design, ...change });
+            assert.deepEqual(
+                mosaic.tiles.map((t) => t.shape),
+                changed.tiles.map((t) => t.shape),
+            );
+            assert.notDeepEqual(first.pixels, render(changed, view, 640).pixels);
+        }
+    });
+}
+
+void test('the IND ordinal suffix is compact and does not replace a separate ST', () => {
+    const street = compose({ ...initial, style: 'ind', text: '23 ST' });
+    const ordinal = compose({ ...initial, style: 'ind', text: '23ST' });
+    assert.ok(ordinal.width < street.width - 5 * indPitch);
+    assert.ok(indGlyph('RD', 1).face.some((p) => p.some(([, y]) => y > 10)));
+});
+
+void test('IRT motifs fit the entire frame even between repeat lengths', () => {
+    for (const width of [18, 37, 83, 124, 283]) {
+        let area = 0;
+        irtFrame(width, 22, (points) => {
+            let doubleArea = 0;
+            let [u, v] = points[points.length - 1];
+            for (const [x, y] of points) {
+                doubleArea += u * y - v * x;
+                [u, v] = [x, y];
+            }
+            area += Math.abs(doubleArea) / 2;
+        });
+        const expected = (width + 2 * irtInset) * (22 + 2 * irtInset) - width * 22;
+        assert.ok(Math.abs(expected - area) < 1e-6);
+    }
+});
