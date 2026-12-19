@@ -31,7 +31,7 @@ Start with **local-only SwiftData and [CKSyncEngine](https://developer.apple.com
 | --- | --- |
 | SwiftData locally | Persist current rows, revisions, pending work and staged imports together. Confirm recovery on a real file in [02](02-local-contexts.md). |
 | CKSyncEngine | Schedule sends and fetches, manage subscriptions, retry transient failures and report received records, send outcomes and account changes. |
-| Mr Sync | Persist engine state, recover pending work independently, decide what can transfer, resolve record conflicts and apply complete results. Acknowledge only the work covered by a successful send. |
+| CloudSyncKit | Persist engine state, recover pending work independently, decide what can transfer, resolve record conflicts and apply complete results. Acknowledge only the work covered by a successful send. |
 
 [An account change resets the engine's pending operations](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5/event/accountchange). It can also collapse several transitions while the app is closed into one event. Test removal of old access immediately on detection. Reconcile [Apple's guidance on previous-account data](https://developer.apple.com/documentation/cloudkit/cksyncengineaccountchangetype/switchaccounts) with protected recovery for the original account before choosing a retention mechanism. Pending GPS and trip data must remain inaccessible to another account.
 

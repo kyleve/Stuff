@@ -1,4 +1,4 @@
-# 04. Move Where onto Mr Sync without losing history
+# 04. Move Where onto CloudSyncKit without losing history
 
 **Status** `outline` · **Depends on** [02 · Local contexts](02-local-contexts.md) and [03 · Transport](03-transport.md) · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
 
@@ -6,7 +6,7 @@ A traveler who upgrades should still recognize every trip, day entered by hand, 
 
 ## Prove one workflow before moving the rest
 
-Propose starting with planned stays in an isolated copy. Keep the existing [WhereStore boundary](../../Where/WhereCore/Sources/Persistence/WhereStore.swift), [forecast rules](../../Where/WhereCore/Sources/Forecasting/AGENTS.md) and preview checks while comparing the existing result and Mr Sync's current values. Require unchanged trips to match. For [independent edits](README.md#what-should-survive-a-save), Where's whole-stay selection can lose Spain. Mr Sync must preserve both Spain and March 12. Compare original authors and revision evidence after a [consolidated upload](README.md#what-survives-many-saves) as well as the dates on screen. Keep one authoritative writer. Do not dual-write personal history as an experiment.
+Propose starting with planned stays in an isolated copy. Keep the existing [WhereStore boundary](../../Where/WhereCore/Sources/Persistence/WhereStore.swift), [forecast rules](../../Where/WhereCore/Sources/Forecasting/AGENTS.md) and preview checks while comparing the existing result and CloudSyncKit's current values. Require unchanged trips to match. For [independent edits](README.md#what-should-survive-a-save), Where's whole-stay selection can lose Spain. CloudSyncKit must preserve both Spain and March 12. Compare original authors and revision evidence after a [consolidated upload](README.md#what-survives-many-saves) as well as the dates on screen. Keep one authoritative writer. Do not dual-write personal history as an experiment.
 
 Before making the library a Where dependency, map every [record family](../2026-11-29-region-selection/README.md#which-icloud-records-affect-onboarding), local sidecar and extension consumer to its owner.
 

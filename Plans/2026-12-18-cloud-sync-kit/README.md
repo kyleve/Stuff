@@ -1,8 +1,8 @@
-# Mr Sync for Where
+# CloudSyncKit for Where
 
 A traveler changes the destination of a stay on their iPhone. Their offline iPad still shows the old destination when they extend the trip. Both saves succeed. Today, choosing either complete stay can discard a deliberate edit.
 
-WhereCore would declare what each change means. **Mr Sync** (Swift module `MrSync`) would handle how devices save, exchange and combine those changes. A screen should read an ordinary, consistent local result even after months offline.
+WhereCore would declare what each change means. **CloudSyncKit** would handle how devices save, exchange and combine those changes. A screen should read an ordinary, consistent local result even after months offline.
 
 ## What should survive a save?
 
@@ -54,13 +54,13 @@ This replaces the [original proposal](https://github.com/kyleve/Stuff/blob/2de4d
 
 ## Planning checkpoint
 
-December 18, 2026 · [STU-391](https://linear.app/kve/issue/STU-391) · source [55705daee](https://github.com/kyleve/Stuff/tree/55705daeef3f99daa0ee53739a52822175c750e4). The owner requested a plan and separate roadmap, chose Mr Sync and limited the first version to Where. Planning only. No library, app change, iCloud trial or release requested.
+December 18, 2026 · [STU-391](https://linear.app/kve/issue/STU-391) · source [55705daee](https://github.com/kyleve/Stuff/tree/55705daeef3f99daa0ee53739a52822175c750e4). The owner requested a plan and separate roadmap and limited the first version to Where. Planning only. No library, app change, iCloud trial or release requested.
 
-December 19 · revised [#754](https://github.com/kyleve/Stuff/pull/754) at the owner's request after the transport and storage discussion. Reviewed the [local experiment](01-replay.md), three outlines and roadmap. Only 01 is ready. On a separate request, start with [the control](01-replay.md#build-the-local-experiment) and measure revision cost before refining the API. [Domain conflicts](#q-02), [transport](#q-03), [first sync](#q-04) and [complete delivery](#q-06) still need evidence before adoption.
+December 19 · revised [#754](https://github.com/kyleve/Stuff/pull/754) at the owner's request after the transport and storage discussion. Reviewed the [local experiment](01-replay.md), three outlines and roadmap. The owner chose [CloudSyncKit](#q-01) as the module name. Only 01 is ready. On a separate request, start with [the control](01-replay.md#build-the-local-experiment) and measure revision cost before refining the API. [Domain conflicts](#q-02), [transport](#q-03), [first sync](#q-04) and [complete delivery](#q-06) still need evidence before adoption.
 
 ## What crosses the boundary?
 
-WhereCore owns the meaning of a trip, the rules for valid dates and what someone confirmed in a preview. It declares stable identities, field policies and which relationships matter for a result. Mr Sync owns change tracking, deduplication, compatibility checks, storage, transfer and observation. The app still chooses the account, store and recording authority through its existing services. Views continue to use [WhereServices](../../Where/WhereCore/Sources/WhereServices.swift).
+WhereCore owns the meaning of a trip, the rules for valid dates and what someone confirmed in a preview. It declares stable identities, field policies and which relationships matter for a result. CloudSyncKit owns change tracking, deduplication, compatibility checks, storage, transfer and observation. The app still chooses the account, store and recording authority through its existing services. Views continue to use [WhereServices](../../Where/WhereCore/Sources/WhereServices.swift).
 
 Illustrative Swift only. The existing [PlannedStay](../../Where/WhereCore/Sources/Forecasting/PlannedStay.swift) has validated, immutable values. The sketch omits the initializer, validation, nested types and stable field identifiers. Whether macros, property wrappers or a combination generate the declarations is open.
 
@@ -90,7 +90,7 @@ Here each date window moves as one value. All its components win or lose togethe
 
 WhereCore declares each type’s behavior. Use mergeable fields for stays, immutable facts for GPS samples and a single authorized writer for installation check-ins. Local consent stays on that device. The names of the annotations are illustrative.
 
-| Existing behavior | Implication for Mr Sync |
+| Existing behavior | Implication for CloudSyncKit |
 | --- | --- |
 | [Planned stays](../../Where/WhereCore/Sources/Forecasting/PlannedStayCoordinator.swift) recheck the preview and select whole revisions. | Combine compatible field edits. Preserve linked moves and explicit exclusions from the preview. |
 | [Region setup](../../Where/WhereCore/Sources/Persistence/WhereStore.swift#L393-L429) checks saved choices again. The [full-list setter](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L2364-L2378) deletes omitted rows. | A color change cannot remove a late Ontario selection, an unknown ID or a different symbol. Membership, order and appearance need distinct intent. |
@@ -98,7 +98,7 @@ WhereCore declares each type’s behavior. Use mergeable fields for stays, immut
 | [GPS corrections](../../Where/WhereCore/Tests/LocationHistoryReaderTests.swift#L7-L124) can arrive before a raw sample. [Check-ins](../../Where/WhereCore/Sources/Devices/RecordingDeviceCheckIn.swift) have one writer. | Keep immutable facts once, layer authored corrections and resets over them, and preserve installation ownership. A missing nickname need not hide a valid sample. |
 | [Reset and Replace](../../Where/WhereCore/Sources/Persistence/WhereDataGeneration.swift) start new histories. | Delayed work from a retired generation must stay inert. Preserve global removals and device-local consent. A generation alone cannot identify an account. |
 
-These examples constrain the design. The first experiment uses stays and synthetic records. It does not migrate any of these features. Additional generality belongs in the [Mr Sync roadmap](../../Shared/MrSync/ROADMAP.md).
+These examples constrain the design. The first experiment uses stays and synthetic records. It does not migrate any of these features. Additional generality belongs in the [CloudSyncKit roadmap](../../Shared/CloudSyncKit/ROADMAP.md).
 
 ## Execution order and planning horizon
 
@@ -107,7 +107,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 | 01 | [Test versioned objects, grouped saves and revision costs](01-replay.md) | Detail now. Measure before building macros or a public API. |
 | 02 | [Build the local context and observation contract](02-local-contexts.md) | After 01 identifies what a draft, commit and snapshot must retain. |
 | 03 | [Test SwiftData locally with CKSyncEngine](03-transport.md) | After 01. Check delivery, identity and recovery before adopting a transport. |
-| 04 | [Adopt Mr Sync in Where](04-where.md) | After 02 and 03 establish a viable local and remote path. |
+| 04 | [Adopt CloudSyncKit in Where](04-where.md) | After 02 and 03 establish a viable local and remote path. |
 
 After 01, refine 02 and 03 independently of each other. If a smaller case fails, keep the trace and revisit the design before expanding the API.
 
@@ -149,7 +149,7 @@ After 01, refine 02 and 03 independently of each other. If a smaller case fails,
 
 ### Q-01
 
-**Closed · R-01–03, all phases.** December 18 owner discussion. Use **Mr Sync**, keep the first version specific to Where's needs, expose a context from the store and declare model and field behavior on ordinary Swift values. The owner raised nested editing and commit-level observation. The examples above and [02](02-local-contexts.md) propose how those could work. Reviewed for consistency on December 18. Exact APIs remain provisional.
+**Closed · R-01–03, all phases.** On December 19 the owner renamed the library **CloudSyncKit** to make its iCloud focus clear. The December 18 design decisions still apply. Keep the first version specific to Where's needs, expose a context from the store and declare model and field behavior on ordinary Swift values. The owner raised nested editing and commit-level observation. The examples above and [02](02-local-contexts.md) propose how those could work. Reviewed for consistency on December 18. Exact APIs remain provisional.
 
 ### Q-02
 
@@ -159,7 +159,7 @@ Use [01](01-replay.md#when-a-newer-edit-has-an-earlier-timestamp) to check clock
 
 ### Q-03
 
-**Open · R-03–07, blocks production transport selection.** Deferred December 18 and discussed December 19. Investigate local-only SwiftData and Apple's CKSyncEngine first. This would reuse scheduling and retries while Mr Sync controls the durable queue and what readers see. [03](03-transport.md) owns the adoption tests and alternatives. Keep the local experiment independent of a live transport.
+**Open · R-03–07, blocks production transport selection.** Deferred December 18 and discussed December 19. Investigate local-only SwiftData and Apple's CKSyncEngine first. This would reuse scheduling and retries while CloudSyncKit controls the durable queue and what readers see. [03](03-transport.md) owns the adoption tests and alternatives. Keep the local experiment independent of a live transport.
 
 ### Q-04
 

@@ -1,6 +1,6 @@
 # 01. Can versioned objects preserve an atomic save?
 
-**Status** `ready` · **Depends on** None · [Mr Sync for Where](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
+**Status** `ready` · **Depends on** None · [CloudSyncKit for Where](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
 
 A phone moves the shared travel day of two stays twice while the tablet is asleep. The tablet may skip the first move. Showing the new departure beside the old arrival would create a trip the traveler never saved.
 
@@ -24,7 +24,7 @@ Also deliver both halves of the first move before the second. Publishing 12 / 12
 
 ## Build the local experiment
 
-1. In a proposed `Where/WhereCore/Tests/MrSyncReplayTests.swift`, use [Swift Testing](../../Where/WhereCore/Tests/AGENTS.md), [Where's isolation rules](../../Where/Guidance/testing.md) and [Swift conventions](../../.agents/references/swift-conventions.md). Use [exact-date fixtures](../../Where/WhereCore/Tests/PlannedStayTestSupport.swift), fixed IDs, UTC times, two distinct authors and [PlannedStayEdit](../../Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift) for the linked preview. Keep the candidate private to tests.
+1. In a proposed `Where/WhereCore/Tests/CloudSyncKitReplayTests.swift`, use [Swift Testing](../../Where/WhereCore/Tests/AGENTS.md), [Where's isolation rules](../../Where/Guidance/testing.md) and [Swift conventions](../../.agents/references/swift-conventions.md). Use [exact-date fixtures](../../Where/WhereCore/Tests/PlannedStayTestSupport.swift), fixed IDs, UTC times, two distinct authors and [PlannedStayEdit](../../Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift) for the linked preview. Keep the candidate private to tests.
 2. Start a phone and tablet with independent copies. Give a third, empty reader only the latest transmitted records and explicit baseline evidence. Use a scripted queue of copied values and a separate test oracle with hand-written expectations. Reuse [#626](https://github.com/kyleve/Stuff/pull/626) if available. That harness is separate work under [STU-355](https://linear.app/kve/issue/STU-355).
 3. Reproduce the [France example](README.md#what-should-survive-a-save) with [Where's whole-stay ordering](../../Where/WhereCore/Sources/Forecasting/PlannedStayRecord.swift). Both start in France through March 10. The phone selects Spain and the disconnected tablet later extends the same trip to March 12. Picking the later whole stay loses Spain. A field merge must keep Spain and March 12 with the phone and tablet authors respectively. If the control fails to expose the loss, repair the fixture before interpreting results.
 
@@ -77,7 +77,7 @@ C deliberately replaces A. A beats B by time, B beats C by time, and C supersede
 
 ## What grows with each save?
 
-Use a second proposed suite, `MrSyncRevisionCostTests`, beside the replay tests. Hold field sizes and writer count fixed, alternate real edits and take samples after 1, 100, 10,000 and 100,000 saves to one stay. Use prompt simulated acknowledgements. Compare against the same value without revision metadata. Separately vary these dimensions one at a time.
+Use a second proposed suite, `CloudSyncKitRevisionCostTests`, beside the replay tests. Hold field sizes and writer count fixed, alternate real edits and take samples after 1, 100, 10,000 and 100,000 saves to one stay. Use prompt simulated acknowledgements. Compare against the same value without revision metadata. Separately vary these dimensions one at a time.
 
 | Workload | What to compare |
 | --- | --- |
@@ -92,7 +92,7 @@ Prepare fixtures outside the timer. Use `ContinuousClock` for 100 lookups and 10
 
 ## Can an interruption expose half a move?
 
-[Store serialization](../../Where/Specifications/StorePerformSerialization/README.md) covers a single owner. Propose a bounded PlusCal model at `Where/Specifications/MrSyncCommitVisibility/` following the [verification skill](../../.agents/skills/tla-verify-protocol/SKILL.md). Map saving, combining pending work, receiving each member, checking coverage, durable application, acknowledgement, notification and restart to separate actions. State which writes are assumed atomic. Model one and two moves of two members with one interruption and one retry.
+[Store serialization](../../Where/Specifications/StorePerformSerialization/README.md) covers a single owner. Propose a bounded PlusCal model at `Where/Specifications/CloudSyncKitCommitVisibility/` following the [verification skill](../../.agents/skills/tla-verify-protocol/SKILL.md). Map saving, combining pending work, receiving each member, checking coverage, durable application, acknowledgement, notification and restart to separate actions. State which writes are assumed atomic. Model one and two moves of two members with one interruption and one retry.
 
 Require complete visible pairs, no uncommitted publication and no duplicate effects on retry. An acknowledged save must remain recoverable after restart through durable state or evidence of supersession. Witness partial receipt, restart, skipped intermediate state and successful application. With all required records supplied and processing finished, require the latest complete pair. Do not assume eventual network delivery. Publishing members immediately must fail the pair check. Acknowledging before persistence must expose a lost save. Translate failures into deterministic Swift schedules.
 
@@ -102,9 +102,9 @@ Run from the repository root once implementation is requested. These suites and 
 
 | Requirement | Procedure and evidence |
 | --- | --- |
-| [US-01–03, R-02–04](README.md#requirements) | `./test --only WhereCoreTests/MrSyncReplayTests` · Record expected and actual values, authors, IDs, unknown bytes, queue contents and every visible pair. |
-| [US-01, US-04, R-05](README.md#requirements) | `./test --only WhereCoreTests/MrSyncRevisionCostTests` · Report the comparisons above, including raw counts, sampling conditions and limits. |
-| [US-02, R-03](README.md#requirements) | `./tla-check --list` then `./tla-check MrSyncCommitVisibility StorePerformSerialization` · Record bounds, controls, witnesses, verdicts and unverified assumptions. |
+| [US-01–03, R-02–04](README.md#requirements) | `./test --only WhereCoreTests/CloudSyncKitReplayTests` · Record expected and actual values, authors, IDs, unknown bytes, queue contents and every visible pair. |
+| [US-01, US-04, R-05](README.md#requirements) | `./test --only WhereCoreTests/CloudSyncKitRevisionCostTests` · Report the comparisons above, including raw counts, sampling conditions and limits. |
+| [US-02, R-03](README.md#requirements) | `./tla-check --list` then `./tla-check CloudSyncKitCommitVisibility StorePerformSerialization` · Record bounds, controls, witnesses, verdicts and unverified assumptions. |
 | [X-01–04](README.md#exclusions) | Inspect the diff for test and specification isolation. No backend commitment, live sync, new package or production change. |
 
 Interrupt before and after saving, combining, applying and acknowledging. Discard volatile state and resume from that reader's simulated durable data alone. Never repair from the oracle. Start independent runs from the fixture. Retain minimized traces, model inputs, measurements and the decision in Git. Release temporary test resources after each run.
