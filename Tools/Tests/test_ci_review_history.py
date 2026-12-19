@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from Tools import ci_review_history as history
 from Tools.Tests.ci_test_support import GitRepository
@@ -370,6 +371,39 @@ else:
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("checked original Resolved", result.stdout)
         self.assertIn("checked fresh " + latest, result.stdout)
+
+    def test_displaced_head_with_a_later_clock_cannot_supersede_a_new_completion(self):
+        self.check_exported_events()
+        thread = f"{SERIES}/review/threads/question.md"
+        self.repo.git("switch", "-c", "displaced")
+        self.repo.write(thread, "Resolved")
+        self.repo.write(f"{SERIES}/04aa-work.md", "Status: complete")
+        self.record_decision("original", decision="completion")
+        with patch.dict(os.environ, GIT_COMMITTER_DATE="2026-01-02T12:00:00Z"):
+            displaced = self.repo.commit()
+        self.repo.git("switch", "topic")
+        latest = "Resolved and reopened and resolved again"
+        with patch.dict(os.environ, GIT_COMMITTER_DATE="2026-01-01T12:00:00Z"):
+            self.repo.git("cherry-pick", displaced)
+            self.repo.write(thread, latest)
+            self.record_decision("fresh", decision="completion", expected=latest)
+            head = self.repo.commit()
+            payload = self.squash_event(head)
+        self.merged_pr(payload, head, replaced=[displaced])
+        pushed = self.run_command(event="push", payload=payload)
+
+        self.repo.git("switch", "predicted")
+        self.timeline([self.page([displaced])])
+        event = self.pr(head)
+        event["pull_request"]["base"]["sha"] = payload["before"]
+        proposed = self.run_command(payload=event)
+        for event, result in (("pull_request", proposed), ("push", pushed)):
+            with self.subTest(event=event):
+                self.assertEqual(result.returncode, 0, result.stderr)
+                # Replay both copies of the original and recheck only the fresh
+                # receipt against the proposed or landed merge.
+                self.assertEqual(result.stdout.count("checked original Resolved"), 2)
+                self.assertEqual(result.stdout.count("checked fresh " + latest), 2)
 
     def test_pr_merge_and_matching_squash_preserve_both_parents(self):
         self.repo.git("switch", "main")
