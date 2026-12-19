@@ -1,6 +1,6 @@
-# 02. Edit and observe a consistent local history
+# 02. Edit and observe consistent local state
 
-**Status** `outline` · **Depends on** [01 · Replay](01-replay.md) · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
+**Status** `outline` · **Depends on** [01 · Versioned objects](01-replay.md) · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
 
 A traveler opens a stay editor, changes a date in a sheet, accepts the sheet and then cancels the editor. The calendar should never show that change. If the traveler instead saves the editor, every affected stay should appear together and survive a restart, even while iCloud is unreachable.
 
@@ -35,9 +35,24 @@ try await sheet.save()     // Merge into the editor
 try await editor.save()    // Commit after Where validates the preview
 ```
 
-The context remembers the original revision and values. Compare net edits at save time. A field changed and undone produces no operation. A no-op save produces no history, notifications or upload. A successful save advances the baseline. A lost reply retries the same operation. A failed save keeps the draft available when its authority is still valid.
+The context remembers the original revision and values. Compare net edits at save time. Changing France to Spain and back before Save produces no revision, notification or upload. Saving Spain first and then saving France expresses a new choice, even if uploads can be combined. A successful save advances the baseline. A lost reply retries the same operation. A failed save keeps the draft available when its authority is still valid.
 
-If another writer extends the stay, refresh untouched fields and their baselines. Preserve a locally edited field and surface an intervening different value for review. Apply the same check when a child saves after its parent changed. A known account switch, history replacement or retirement invalidates stale work, including callbacks still in flight. [Q-02](README.md#q-02) covers true concurrent conflicts.
+If another writer extends the stay, refresh untouched fields and their baselines. If the same field changed before Save, preserve the draft and recheck the preview with the traveler. Apply the same check when a child saves after its parent changed. A known account switch, history replacement or retirement invalidates stale work, including callbacks still in flight.
+
+For edits made while disconnected, merge independent fields automatically. For competing edits to one field, keep the later original edit and its author. [Q-02](README.md#q-02) still covers invalid date combinations and an edit racing a deletion.
+
+A short transaction can stage changes to multiple values without saving them separately. In this illustrative sketch the caller has already confirmed a linked move. The transaction must still validate that preview before committing.
+
+```swift
+try await root.transaction { context in
+    var first = try context.draft(PlannedStay.self, id: firstID)
+    var next = try context.draft(PlannedStay.self, id: nextID)
+    first.departure = newBoundary
+    next.arrival = newBoundary
+    try context.update(first)
+    try context.update(next)
+}
+```
 
 ## Observe a result across types
 
@@ -49,7 +64,7 @@ let summaries = root.observe { snapshot in
 }
 ```
 
-This sketch uses illustrative query types. Deliver an initial result and subsequent relevant snapshots without losing a commit during subscription. Capture all reads for one result at the same local revision. Include inserts and removals that change query membership. Recomputing after every commit is sufficient initially. A slow observer may skip superseded snapshots if it catches up to a complete one. Preserve separate local and external origins for [Where's reconciliation](../../Where/WhereCore/README.md#persistence--writes).
+This sketch uses illustrative query types. Deliver an initial result and subsequent relevant snapshots without missing an intervening update during subscription. Capture all reads for one result at the same local revision. Include inserts and removals that change query membership. Recomputing after every commit is sufficient initially. A slow observer may skip superseded snapshots if it catches up to a complete one. Preserve separate local and external origins for [Where's reconciliation](../../Where/WhereCore/README.md#persistence--writes).
 
 Use typed references and declared requirements where Where needs them. A missing required member or dependency keeps a commit staged. Report what is pending, retain the last safe result when permitted and allow unrelated complete work. On a first read without a safe result, show unavailability. Genuinely incompatible active data still triggers the existing lockout. An optional profile can arrive later without suppressing a valid GPS sample. Missing, explicitly cleared and deleted are distinct states.
 
@@ -61,17 +76,21 @@ Illustrative delivery of the same linked move from another device, assuming both
 | Restart, still missing the second | 10 / 10, update pending | Waiting for history |
 | Both changes, verified dependencies and [complete initial baseline](03-transport.md) | **12 / 12** | **12 / 12** |
 
-If the second piece never arrives, request the missing data and surface a recovery path. A timeout cannot justify publishing 12 / 10. Receiving both pieces alone cannot establish a fresh reader's baseline.
+A later complete [move to the 14th](01-replay.md#which-states-can-a-reader-see) may cover both changes. Otherwise request missing data and surface a recovery path. A timeout cannot justify publishing 12 / 10. Receiving both pieces alone cannot establish a fresh reader's baseline.
 
-## Store the history and the current result
+## Save current values and pending work together
 
-Keep immutable changes and an indexed, rebuildable current view as two logical representations. Try one local database so a commit, its processed ID, pending export and updated rows can become durable together. Notify only after success. Imports use the same validation and projection rules without echoing uploads. If atomicity cannot be provided, demonstrate recovery across every interruption before adoption.
+Try a single local-only SwiftData store. Make each outer save durable in one transaction across types, including all values, field revisions, tombstones and pending exports. A successful save can then notify readers once even if the network remains unavailable. Failure leaves the prior state intact. Keep incomplete imports staged across restart. Apply verified updates together without echoing them back.
 
-Measure a single-stay fetch and save, linked query, cold rebuild, on-disk growth and observation delay with fixed data, device, build and units. Include a year of hourly samples and repeated corrections. Compare incremental updates with a complete rebuild for identical results. Store immutable samples and attachment bytes once where possible. Never discard unsent work to repair the view.
+Check interruption on either side of saving and combining queued work, including a late acknowledgement for the replaced upload. Reopen the file and verify every accepted edit or its successor. Rebuild indexes from current data. Keep pending work intact. Requiring an entire commit log to recover would defeat [the proposed representation](README.md#what-survives-many-saves).
+
+Repeat [01's measurements](01-replay.md#what-grows-with-each-save) using disposable files with explicit URLs and sync disabled, following [TemporaryHistoryStore](../../Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L150-L179). Measure the database and sidecars at the same lifecycle point. Report cold open, linked reads, durable save latency, observation delay, memory and disk growth. Include five years of synthetic hourly GPS samples and repeated corrections. Store immutable samples and attachment bytes once where possible.
 
 ## Refinement and resume point
 
-December 18 · design only. After 01, review the model with [Q-01 and Q-02](README.md#questions-and-resolutions). Identify the smallest Where editor and query that exercise the contract. Verify sibling writes through commit, a delayed child, the canceled parent, subscription races, retries and reopening a temporary file. Repeat [#738's competing save](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L126-L164) with a second writer committing a v7 change after the last local check. Reopen the file. Verify the raw v7 payload and requirement survive together, a v6 reader cannot use incompatible data, and replay does not reapply the delete. A pre-save check alone failed this test.
+December 19 · design only. After 01, review [the remaining field policies](README.md#q-02), [commit coverage](README.md#q-06) and measured growth before investing in macros or the public API.
+
+Identify the smallest Where editor and query that exercise the contract. Verify sibling writes through commit, a delayed child, the canceled parent, subscription races, retries and reopening a temporary file. Repeat [#738's competing save](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L126-L164) on disk. A v6 writer prepares to delete a row. A second writer saves a v7 change to it after the v6 writer's final check but before its delete commits. Reopen the file. Verify the raw v7 payload and requirement survive together, a v6 reader cannot use incompatible data, and retrying cannot reapply the delete. A pre-save check alone failed this test in #738.
 
 When adding the library, follow the [target contract](../../.agents/references/targets.md#targets) and [module documentation rules](../../.agents/references/repository-docs.md). Keep declarations in `Shared/MrSync`, register the library in `Package.swift` and ordinary tests in `Tests/Project.swift` and `TestSuites.swift`. Decide the macro implementation and physical store after measuring. No app rollout here.
 

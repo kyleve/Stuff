@@ -18,27 +18,54 @@ Illustrative replay with the same starting stay, exact dates and two independent
 
 Keeping both whole revisions preserves evidence, yet neither says which field the person meant to change. Compare the final draft with what the person saw. Record only the intended edits and keep their original authors. Replay the same changes in either order, including on a fresh installation. Both devices agreeing on France would still be a failure.
 
+## What survives many saves?
+
+**Start with versioned objects.** An outer save groups all its edits into one local commit. Last write wins for each independently editable value. A recipient needs the combined result and can skip intermediate saves. A later destination edit cannot override a departure the author left untouched.
+
+Illustrative offline edits to the same stay. Both devices start in France through March 10. Times are UTC on the same day.
+
+| Save | Destination edited | Departure edited |
+| --- | --- | --- |
+| Phone at 09:00 | Spain | — |
+| Phone at 10:00 | Italy | March 12 |
+| Tablet at 10:30 | — | March 14 |
+| Phone at 11:00 | Portugal | — |
+| Phone's combined upload | **Portugal · 11:00** | **March 12 · 10:00** |
+| Required result on both | **Portugal · phone** | **March 14 · tablet** |
+
+Giving the entire upload an 11:00 timestamp would erase the tablet's edit. Keep the original author, time and revision with each surviving value. Support combining pending work when it preserves the result of delivering the separate saves, including after a retry. Keep saves separate when that cannot be established.
+
+Try one local store with three kinds of data.
+
+| Data | How long it matters |
+| --- | --- |
+| Current values and field revisions | Read and update directly. Editing a destination 100,000 times should not require reading 100,000 prior values. |
+| Pending exports, partial imports and commit membership | Keep durably until the effects are accounted for or safely superseded. A late acknowledgement cannot retire newer work. |
+| Tombstones, ownership and compatibility evidence | Keep as long as an old writer or returning installation could still need them. A drained queue alone proves nothing about that. |
+
+This replaces the [original proposal](https://github.com/kyleve/Stuff/blob/2de4d09d7ada59c5f65f6f866818ac213f4397a4/Plans/2026-12-18-mr-sync/README.md) for an immutable log and a separately rebuilt view. Where needs correct current results. There is no general requirement to browse prior edits or recover losing scalar values. If [01](01-replay.md) or [03](03-transport.md) finds a guarantee we cannot meet, replay the failing case against immutable commits and periodic snapshots before reconsidering that cost.
+
 ## Review focus
 
-- [What crosses the boundary?](#what-crosses-the-boundary) Can a developer use a Where value and understand its merge behavior without working with a persistence record?
-- [One save, two stays](02-local-contexts.md#one-save-two-stays) Can an observer ever see half a move? What if one piece never arrives?
-- [What could disprove this design?](01-replay.md#what-would-rule-it-out) Can a delayed edit or retry destroy a newer change?
-- [What is still open?](#questions-and-resolutions) Which decisions need the next discussion before a production design is possible?
+- [Three saves, one upload](#what-survives-many-saves) Could combining edits accidentally advance the timestamp of the departure edit and erase the tablet's change?
+- [Two linked moves](01-replay.md#which-states-can-a-reader-see) Can the calendar reach the latest complete pair without waiting for superseded records?
+- [Revision cost](01-replay.md#what-grows-with-each-save) How do we distinguish the cost of editing one stay repeatedly from keeping many stays?
+- [CloudKit delivery](03-transport.md#what-must-the-receiver-know) What evidence keeps the receiving device from displaying half a move?
 
 ## Planning checkpoint
 
 December 18, 2026 · [STU-391](https://linear.app/kve/issue/STU-391) · source [55705daee](https://github.com/kyleve/Stuff/tree/55705daeef3f99daa0ee53739a52822175c750e4). The owner requested a plan and separate roadmap, chose Mr Sync and limited the first version to Where. Planning only. No library, app change, iCloud trial or release requested.
 
-Reviewed the proposed [local experiment](01-replay.md) and three outlines against the merged work and [#738](https://github.com/kyleve/Stuff/pull/738). Next discussion is [transport](03-transport.md). Keep [conflict outcomes](#q-02) and [first sync](#q-04) open. Execution awaits a separate request.
+December 19 · revised [#754](https://github.com/kyleve/Stuff/pull/754) at the owner's request after the transport and storage discussion. Reviewed the [local experiment](01-replay.md), three outlines and roadmap. Only 01 is ready. On a separate request, start with [the control](01-replay.md#build-the-local-experiment) and measure revision cost before refining the API. [Domain conflicts](#q-02), [transport](#q-03), [first sync](#q-04) and [complete delivery](#q-06) still need evidence before adoption.
 
 ## What crosses the boundary?
 
-WhereCore owns the meaning of a trip, the rules for valid dates and what someone confirmed in a preview. It declares stable identities, field policies and which relationships matter for a result. Mr Sync owns change tracking, deduplication, compatibility checks, storage, replay and observation. The app still chooses the account, store and recording authority through its existing services. Views continue to use [WhereServices](../../Where/WhereCore/Sources/WhereServices.swift).
+WhereCore owns the meaning of a trip, the rules for valid dates and what someone confirmed in a preview. It declares stable identities, field policies and which relationships matter for a result. Mr Sync owns change tracking, deduplication, compatibility checks, storage, transfer and observation. The app still chooses the account, store and recording authority through its existing services. Views continue to use [WhereServices](../../Where/WhereCore/Sources/WhereServices.swift).
 
 Illustrative Swift only. The existing [PlannedStay](../../Where/WhereCore/Sources/Forecasting/PlannedStay.swift) has validated, immutable values. The sketch omits the initializer, validation, nested types and stable field identifiers. Whether macros, property wrappers or a combination generate the declarations is open.
 
 ```swift
-@SyncedModel
+@SyncedModel(.mergeable)
 struct PlannedStay: Identifiable, Hashable, Codable, Sendable {
     @Identity let id: ID
     @Synced(.latestEdit) let region: Region
@@ -47,19 +74,21 @@ struct PlannedStay: Identifiable, Hashable, Codable, Sendable {
 }
 ```
 
-Here each date window moves as one value. Where must still validate the combined stay and its linked neighbors. Preserve Swift value semantics and the ability to create values without a database. Keep SwiftData types, CloudKit identifiers, storage optionality and revision bookkeeping behind the library boundary. [Local contexts](02-local-contexts.md) shows the proposed caller experience.
+Here each date window moves as one value. All its components win or lose together even though arrival and departure can merge independently. Where must still validate the combined stay and its linked neighbors. Preserve Swift value semantics and the ability to create values without a database. Keep SwiftData types, CloudKit identifiers, storage optionality and revision bookkeeping behind the library boundary. [Local contexts](02-local-contexts.md) shows the proposed caller experience.
 
 | Concept | Meaning |
 | --- | --- |
 | Identity | Which logical object this is. Recreating a deleted entry on the same date must be distinguishable from editing the original. |
 | Revision | Opaque evidence of the state the editor observed. Two offline writers can both increment the same counter. |
 | Data version | The minimum semantics a reader or writer needs. Separate from the app build, the edit revision and the portable archive format. |
-| Change | One deliberate mutation, including a clear or deletion. Retain its identity, original time, author and enough history to distinguish sequential and concurrent edits. |
-| Commit | A group of changes that become visible together. A retry carries the original identity. Independent devices need no shared sequence number for unrelated commits. |
+| Change | One deliberate mutation, including a clear or deletion. Retain its identity, original time, author and enough evidence to distinguish supersession from concurrent edits. |
+| Commit | One atomic outer save across fields, objects and types. A retry keeps its identity. A receiver may skip a superseded save but must publish its surviving effects together. |
 | Snapshot | One consistent local view across the reads that produce a result. It cannot establish whether all remote history has arrived. |
 | Context | A place to read, observe or stage edits. Only an outer commit makes staged edits durable and visible outside the editing session. |
 
 ## What Where actually needs
+
+WhereCore declares each type’s behavior. Use mergeable fields for stays, immutable facts for GPS samples and a single authorized writer for installation check-ins. Local consent stays on that device. The names of the annotations are illustrative.
 
 | Existing behavior | Implication for Mr Sync |
 | --- | --- |
@@ -75,12 +104,12 @@ These examples constrain the design. The first experiment uses stays and synthet
 
 | Order | Proposed deliverable | When to refine |
 | --- | --- | --- |
-| 01 | [Replay independent edits and incomplete commits](01-replay.md) | Detail now. A local experiment can reject a representation before we choose a transport. |
+| 01 | [Test versioned objects, grouped saves and revision costs](01-replay.md) | Detail now. Measure before building macros or a public API. |
 | 02 | [Build the local context and observation contract](02-local-contexts.md) | After 01 identifies what a draft, commit and snapshot must retain. |
-| 03 | [Compare CloudKit transports](03-transport.md) | Discuss next with the owner. Use the scenarios in 01 for any later trials. |
+| 03 | [Test SwiftData locally with CKSyncEngine](03-transport.md) | After 01. Check delivery, identity and recovery before adopting a transport. |
 | 04 | [Adopt Mr Sync in Where](04-where.md) | After 02 and 03 establish a viable local and remote path. |
 
-The numbering separates evidence from adoption. Transport discussion can happen before any implementation. Revisit the order if it changes which local experiment is useful.
+After 01, refine 02 and 03 independently of each other. If a smaller case fails, keep the trace and revisit the design before expanding the API.
 
 ## User stories
 
@@ -93,11 +122,11 @@ The numbering separates evidence from adoption. Transport discussion can happen 
 
 | ID | Behavior | Story | Plans |
 | --- | --- | --- | --- |
-| R-01 | Preserve typed identity, Swift values and explicit field semantics behind a context API. | US-04 | [02](02-local-contexts.md), [04](04-where.md) |
-| R-02 | Emit only net edits, keep authors and handle duplicate delivery, retries and deliberate deletes without losing independent work. | US-01 | [01](01-replay.md), [02](02-local-contexts.md) |
-| R-03 | Publish complete, validated commits. Give each observer a coherent initial result and subsequent snapshots, including across nested saves and rollback. | US-02 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md) |
-| R-04 | Preserve unknown compatible data. Prevent incompatible reads, partial reports and destructive older writes, including during rebuild. | US-03 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
-| R-05 | Keep local edits durable and fast to query. Reconstruct the same current state after restart, replay or loss of a derived index. | US-01, US-04 | [02](02-local-contexts.md), [04](04-where.md) |
+| R-01 | Preserve typed identity, Swift values and declarative model and field policies behind a context API. | US-04 | [02](02-local-contexts.md), [04](04-where.md) |
+| R-02 | Save only net edits per commit. Merge independent values, resolve competing scalar edits by last write, and preserve original authors and times through consolidation and retries. | US-01 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md) |
+| R-03 | Make each outer save atomic. Publish consistent snapshots across types, nested edits, rollback and partial delivery. Superseded intermediate states may be skipped. | US-02 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md) |
+| R-04 | Preserve unknown compatible data. Prevent incompatible reads, partial reports and destructive older writes, including through delete, reconnect and recovery. | US-03 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| R-05 | Keep local edits durable and fast to query. Measure revision cost and recover current values and pending work across restart and index repair. | US-01, US-04 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-06 | Isolate accounts, generations, recording authority, extension grants and pending work through transfer, retirement and restart. | US-03 | [03](03-transport.md), [04](04-where.md) |
 | R-07 | Demonstrate preservation across real devices, upgrades, backups and recovery before changing production behavior. | US-03 | [03](03-transport.md), [04](04-where.md) |
 
@@ -106,14 +135,15 @@ The numbering separates evidence from adoption. Transport discussion can happen 
 - **X-01** Limit the first release to demonstrated Where cases. No general relationship engine, counter library, universal schema migration or second consumer required.
 - **X-02** Keep production launch, the separate control record, backups and automatic mirroring unchanged during experiments. No personal data, deployment, zone cleanup or retirement of existing protections.
 - **X-03** No implicit deletion from absence, silent exclusion of unsupported data, or expiry of deletion evidence based solely on elapsed time.
-- **X-04** No choice of transport, physical database layout, binary codec or final Swift syntax in this design record.
+- **X-04** No final backend, wire format or Swift API commitment. No permanent event log, second database or general conflict recovery UI required.
 
 ## Research and evidence
 
 - On [main](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift#L208-L304), an outage after identity verification can permit access. A stalled identity lookup can still block launch. A [successful import](../2026-12-02-where-cloudkit-diagnostics/README.md#what-a-timeline-can-tell-us) describes activity for the store. It cannot confirm one specific edit or a complete first sync.
 - Open [#738 at 3a34c6525](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/README.md) adds minimum checks for 13 record families. A [second local container](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L126-L164) still wrote a v7 row after the v6 history check and lost it to the delete. Its [isolated launch tests](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/03-offline-launch.md#progress-and-resume-point) exercised local editing and recording with identity pending. A separate test reopened a temporary file. Live transfers and production handoff remain unverified.
-- [Binary Protobuf](https://protobuf.dev/programming-guides/proto3/) illustrates retaining unfamiliar fields. Reconstructing a message from known fields can still lose them. Immutable changes let a compatible older writer leave unfamiliar bytes alone. Neither technique explains a new rule that changes what a report means.
-- [Event sourcing](https://learn.microsoft.com/en-us/azure/architecture/patterns/event-sourcing) motivates keeping a rebuildable local view. Compare storage growth, rebuild cost and failure recovery before committing to a representation. The target is responsive local use. Measure whether ordinary reads and saves can finish within a couple of milliseconds. No baseline or latency commitment exists yet.
+- [Binary Protobuf](https://protobuf.dev/programming-guides/proto3/) illustrates retaining unfamiliar fields. Reconstructing a message from known fields can still lose them. An older writer needs to carry through the opaque value and its revision, or patch only known fields safely. A new rule that changes totals still needs a version check.
+- [SQLiteData 1.13.0](https://github.com/pointfreeco/sqlite-data/blob/1.13.0/Sources/SQLiteData/Documentation.docc/Articles/CloudKitSync.md#record-conflicts) resolves edits per column. [Figma](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/) orders property edits at its server. Where uses original edit times because connectivity can reverse arrival order.
+- [Couchbase Lite 4.0](https://docs.couchbase.com/couchbase-lite/current/swift/version-vectors.html) tracks the latest version per source. Measure cost by writer count as well as edits. [PowerSync](https://docs.powersync.com/sync/streams/prioritized-sync) can wait for a consistent checkpoint. We still need equivalent evidence for [CloudKit delivery](03-transport.md#what-must-the-receiver-know). These precedents establish no performance or delivery guarantee for Where.
 
 ## Questions and resolutions
 
@@ -123,15 +153,25 @@ The numbering separates evidence from adoption. Transport discussion can happen 
 
 ### Q-02
 
-**Open · R-02–04, blocks final policies in 02 and adoption in 04.** Carry forward the [shared-edit decisions](../2026-11-29-region-selection/README.md#decisions-and-review). Compatible changes combine. For competing disconnected edits to the same note or stay field, retain the later original UTC edit and its author. A same-field conflict already visible before Save warrants review. Backup Merge has a separate rule. Use [01](01-replay.md) to show the owner invalid combined dates, a concurrent deletion and an edit, equal-time ties and a clock moving backward. Settle competing whole-day overrides separately under [the manual-day plan](../2026-11-29-region-selection/03-manual-day-edits.md) before adopting that model in 04. The experiment retains the inputs for review.
+**Open · R-02–04, remaining cases block final policies in 02 and adoption in 04.** December 19 owner discussion settled ordinary conflicts. Use last write wins per field or indivisible value. For disconnected edits use the later original UTC edit, its author and a stable tie-break, as in the [shared-edit decisions](../2026-11-29-region-selection/README.md#decisions-and-review). Test a [shared tie-break](01-replay.md#when-two-moves-tie) so equal-time moves cannot split a pair. There is no general conflict picker. Preserve Where's existing preview checks when another edit is already visible before Save. Backup Merge has its own rules.
+
+Use [01](01-replay.md#when-a-newer-edit-has-an-earlier-timestamp) to check clock rollback. Review the evidence needed when edits overlap, invalid date combinations and concurrent edit versus deletion with the owner before 02. Settle whole-day overrides under [the manual-day plan](../2026-11-29-region-selection/03-manual-day-edits.md) before adopting that model.
 
 ### Q-03
 
-**Deferred · R-03–07, blocks transport selection and release.** On December 18 the owner asked to discuss direct CloudKit versus automatic mirroring separately. Resume at [03](03-transport.md) with both candidates and the same failure cases. The local experiment assumes neither.
+**Open · R-03–07, blocks production transport selection.** Deferred December 18 and discussed December 19. Investigate local-only SwiftData and Apple's CKSyncEngine first. This would reuse scheduling and retries while Mr Sync controls the durable queue and what readers see. [03](03-transport.md) owns the adoption tests and alternatives. Keep the local experiment independent of a live transport.
 
 ### Q-04
 
-**Open · R-04–07, blocks production and compaction.** What proves a fresh reader has a complete baseline, and when can an offline writer safely return after older history has been retired? Review [#738's outstanding questions](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/README.md#q-04) with [03](03-transport.md) and [04](04-where.md). Retain evidence during the experiment.
+**Open · R-04–07, blocks production and evidence removal.** What proves a fresh reader has a complete baseline? When can an old installation safely return after evidence has been retired? Review [#738's outstanding questions](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/README.md#q-04) in [03](03-transport.md) and [04](04-where.md). Account isolation and recovery must survive a switch without reinstating the legacy control zone as a launch dependency.
+
+### Q-05
+
+**Closed · R-01–05, all phases.** On December 19 the owner agreed to [versioned objects and temporary pending commits](#what-survives-many-saves). Remote readers may skip intermediate saves. Each published state must include a complete, validated result. Test the representation and its cost before building the public API. The immutable log remains a fallback. [Review](#plan-review) confirmed the change across all phases.
+
+### Q-06
+
+**Open · R-02–05, blocks committing to the representation in 02 and 03.** Can each recipient recognize all surviving parts of a save after overlapping writes replace individual records? Try [linked moves and supersession](01-replay.md#which-states-can-a-reader-see) locally, then [verify what CloudKit actually delivers](03-transport.md#what-must-the-receiver-know). A server accepting a batch cannot establish the receiving UI's state.
 
 ## Plan review
 
@@ -139,8 +179,14 @@ December 18, 2026 · source `55705daee`, open #738 at `3a34c6525`. Reviewed the 
 
 - An independent reader asked which readers were compared and what a missing member meant after restart. Clarified the three installations, the unknown-field example, partial delivery and rollback. The reader rechecked the revised pages.
 - Independent technical review identified a clock-order counterexample and a missing durability check. Added the three-edit schedule and required recoverable evidence for every acknowledged ID. Clarified restart inputs, first-read completeness and the real sibling-write test. Rechecked the links between those cases and the requirements.
-- Only 01 is ready for a local experiment. Phases 02–04 remain outlines. The Swift snippets illustrate an API. No implementation, model check, performance measurement or live sync trial ran for this proposal.
+- Only 01 was ready in the original proposal. Its review predates the December 19 change. The Swift snippets illustrate an API. No implementation, model check, performance measurement or live sync trial ran for this proposal.
+
+December 19, 2026 · same source revisions. The change to versioned objects required a fresh review of all six pages. The prior log review cannot establish readiness for this approach.
+
+- An independent reader initially took one departure as proof for both endpoints. The linked example now explains each endpoint's evidence, the pending arrival and the skipped move. Clarified which conflicts remain open and how first sync differs from an account switch. The reader rechecked those passages and the additional phase 01 examples.
+- An independent technical reviewer found that an unrelated tablet edit could hide a lost departure and that per-field tie-breaks could split a linked move. Added a run without the tablet edit, a non-exact date window and a proposed check of a shared commit tie-break across all 24 delivery orders. Both reviewers rechecked the affected examples. The unresolved production choices do not prevent the local experiment.
+- These are proposed tests. No Swift or model execution, benchmarks or CloudKit trials ran during the revision.
 
 ## Review and delivery
 
-[STU-391](https://linear.app/kve/issue/STU-391) · initial proposal `296d6ae5-0ce7-4718-bbfe-19eb8b9a94c3`. The planning PR links this revision and the four phases. Implementation has not started.
+[STU-391](https://linear.app/kve/issue/STU-391) · initial proposal `296d6ae5-0ce7-4718-bbfe-19eb8b9a94c3`. [Planning PR #754](https://github.com/kyleve/Stuff/pull/754) also carries the December 19 revision `b2d66a41-a0be-467d-b64a-c32b55220c82` for 01–04. Implementation has not started.

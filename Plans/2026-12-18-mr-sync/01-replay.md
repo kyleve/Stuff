@@ -1,42 +1,67 @@
-# 01. Can two devices keep both edits?
+# 01. Can versioned objects preserve an atomic save?
 
 **Status** `ready` · **Depends on** None · [Mr Sync for Where](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
 
-A phone changes France to Spain while a disconnected tablet extends the same stay from March 10 to March 12. If both devices later display France through March 12, they agree and still lost an edit. This experiment asks whether immutable changes grouped into commits preserve the intended result after partial delivery, retries and restart.
+A phone moves the shared travel day of two stays twice while the tablet is asleep. The tablet may skip the first move. Showing the new departure beside the old arrival would create a trip the traveler never saved.
 
-## What would rule it out?
+Test whether current objects, field revisions and temporary pending work can preserve complete results as revisions accumulate. Measure the cost before designing macros or a public API. This is a proposed local experiment with synthetic records. No live CloudKit access or production changes.
 
-Compare one control and one candidate using identical edits. Use the [current whole-stay winner](../../Where/WhereCore/Sources/Forecasting/PlannedStayRecord.swift) as a control. Give the tablet the later timestamp. The control should lose Spain. A candidate must retain Spain and March 12 with the correct authors, even when it receives the tablet's commit first. Inspect the original phone and tablet IDs on the region and departure respectively.
+## Which states can a reader see?
 
-One counterexample rules out a candidate for that guarantee. An inconclusive result can finish the experiment if the trace, bounds, missing evidence and next decision are recorded. It cannot justify adoption. This is a proposed test of local semantics with synthetic data. No deployed database or CloudKit behavior is inferred.
+Illustrative March dates. Each pair shows the first stay's departure and the second stay's arrival. Each move updates both endpoints in one save.
 
-## Experiment design
+| What the tablet receives | Calendar | Reason |
+| --- | --- | --- |
+| Original pair | 10 / 10 | Last complete result |
+| Departure from the first move to the 12th | 10 / 10 | Its matching arrival is missing |
+| Restart, then arrival from the second move to the 14th | 10 / 10 | 12 / 14 was never saved |
+| Departure from the second move | **14 / 14** | The arrival from that save is already staged |
+| Late arrival from the first move | **14 / 14** | No regression |
 
-The phone and tablet each start with their own copy of the same stay. The third installation starts empty and receives the initial commit too. Compare all three after delivery and after rebuilding. Limit each case to two linked stays or one region, fixed typed IDs and times, and simulated v6 and v7 readers. Run both delivery orders for each pair and the six orders for the three-edit case below. Repeat each delivery once and interrupt at each named boundary. Keep one small fixture per case. Reuse the [two-store replay proposal](https://github.com/kyleve/Stuff/pull/626) if available. It is a separate plan under [STU-355](https://linear.app/kve/issue/STU-355).
+Both revisions naming the 14th identify the same save and list both required endpoints. Each supersedes its own earlier revision for the 12th. This lets the reader skip the 12th even if the missing arrival never comes.
 
-### 1. Capture what each editor saw
+Also deliver both halves of the first move before the second. Publishing 12 / 12 in between is valid. For a fresh reader with no safe pair, withhold results until the fixture supplies a verified baseline. A production baseline is a separate [open question](README.md#q-04).
 
-In a proposed `Where/WhereCore/Tests/MrSyncReplayTests.swift`, build the control from real [PlannedStay](../../Where/WhereCore/Sources/Forecasting/PlannedStay.swift) values. Use [PlannedStayEdit](../../Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift) for the linked preview. Reuse [exact-date fixtures](../../Where/WhereCore/Tests/PlannedStayTestSupport.swift) with fixed stay IDs. Give the two writers distinct authors when constructing revisions. Keep the candidate private to tests. Use [Where's testing rules](../../Where/Guidance/testing.md) and [Swift conventions](../../.agents/references/swift-conventions.md). Set expected values independently of the resolver.
+## Build the local experiment
 
-Capture the original value and revision when the edit starts. Compare each submitted field against that baseline. Changing a date and then restoring it emits nothing for the date. Distinguish omission from an explicit clear. Refresh an untouched field and its baseline together. Preserve the baseline of an edited field until the edit resolves.
+1. In a proposed `Where/WhereCore/Tests/MrSyncReplayTests.swift`, use [Swift Testing](../../Where/WhereCore/Tests/AGENTS.md), [Where's isolation rules](../../Where/Guidance/testing.md) and [Swift conventions](../../.agents/references/swift-conventions.md). Use [exact-date fixtures](../../Where/WhereCore/Tests/PlannedStayTestSupport.swift), fixed IDs, UTC times, two distinct authors and [PlannedStayEdit](../../Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift) for the linked preview. Keep the candidate private to tests.
+2. Start a phone and tablet with independent copies. Give a third, empty reader only the latest transmitted records and explicit baseline evidence. Use a scripted queue of copied values and a separate test oracle with hand-written expectations. Reuse [#626](https://github.com/kyleve/Stuff/pull/626) if available. That harness is separate work under [STU-355](https://linear.app/kve/issue/STU-355).
+3. Reproduce the [France example](README.md#what-should-survive-a-save) with [Where's whole-stay ordering](../../Where/WhereCore/Sources/Forecasting/PlannedStayRecord.swift). Both start in France through March 10. The phone selects Spain and the disconnected tablet later extends the same trip to March 12. Picking the later whole stay loses Spain. A field merge must keep Spain and March 12 with the phone and tablet authors respectively. If the control fails to expose the loss, repair the fixture before interpreting results.
 
-### 2. Exchange changes without shared memory
+### What does the candidate store?
 
-Try one immutable commit containing an ID, author, account and generation binding, observed predecessor IDs, declared members and required dependencies. Give each change a stable field ID, target identity, operation, original edit time and minimum reader requirement bound to its payload. Represent deletion as a change naming the object being removed. The wire format remains open.
+Compare a draft with its observed values. Give one outer save a stable commit ID. In these small cases try attaching the list of required edits to each changed value's revision. Each entry names the object, field and edit ID. A later edit to another field must leave this evidence intact.
 
-Deliver copies through a scripted queue, including a member arriving before its description. Keep incomplete work separate. Verify membership and dependencies, then apply the whole compatible commit to a local view. Record the processed ID with the effect. The same ID with different contents is a conflict. For the scalar field experiment, a later edit to a field supersedes the edits to that field it observed even when clocks disagree. Compare concurrent edits using the declared field policy.
+Save current values, their authors, original edit times, compatibility requirements and pending work together. Bind work to the account, physical store and generation. Keep a tombstone for deliberate deletion. Use stable IDs for retries and reject the same ID with different contents.
 
-### 3. Challenge the result
+For each field try retaining the latest observed sequence per writer and the concurrent candidates still needed to decide a winner. A writer advances its own sequence. A later edit records which earlier edits it observed. Drop superseded candidates, then choose the latest original UTC time among concurrent edits, breaking exact ties by the original stable commit ID shared by all edits in that save. Try the lexicographically greater ID first. Combining or retransmitting saves must never replace this ID. Compare this with keeping only the current winner and its revision. This extra evidence needs justification in the [clock test](#when-a-newer-edit-has-an-earlier-timestamp). Keep the full event sequence only in the test harness.
 
-| Injected schedule | Required observation |
+Stage partial imports separately. A required edit is covered by the matching revision or by explicit evidence of a successor that observed it. Check the successor's group and required references too. Validate all surviving effects together before replacing visible rows and notifying observers. If evidence is insufficient, keep the last authorized snapshot and request missing data. A timeout cannot establish completeness. Record any case where this rule cannot make progress even with all current data.
+
+### Challenge consolidation and retries
+
+For each small case, compare separate delivery with a combined upload of the surviving values and evidence. Keep the expected values independent of both paths. Try both delivery orders for pairs, all six orders for three edits, the linked schedules above and their reversed member orders. Redeliver each payload once. Inspect all three readers after delivery and restart. Limit each fixture to two linked stays or one synthetic region and simulated v6 and v7 readers.
+
+For the [combined upload](README.md#what-survives-many-saves), start with the same French stay. The phone chooses Spain at 09:00, Italy and March 12 at 10:00, then Portugal at 11:00. At 10:30 the offline tablet changes only the departure to March 14. Use UTC throughout.
+
+Repeat without the tablet edit, which could mask a missing March 12. In the test queue split the phone's latest state by field to stress the coverage rule. Stage the March 12 departure first and restart. Keep showing France through March 10 until Portugal arrives with evidence that it replaces Italy from the same save as March 12. Then show Portugal through March 12 with the phone's original 11:00 and 10:00 revisions. No earlier destination has to arrive.
+
+| Schedule | Expected outcome |
 | --- | --- |
-| Change then undo every field. Save twice. | No durable change, timestamp advance, upload or observer update. |
-| Lose the acknowledgement, edit again, then retry the first save. | The later correction survives. One effect for the first ID on each reader. |
-| Edit the same stay's destination offline at different UTC instants. Deliver the earlier one last. Repeat with equal instants. | For different times, the later original edit and its author win. For a tie, retain both inputs for [Q-02](README.md#q-02). |
-| Move the exact boundary between two stays from March 10 to March 12. Deliver just one member and restart. | Every published pair is 10/10 or 12/12. After valid completion, all readers see 12/12. |
-| Add an opaque optional badge to a synthetic New York region. A reader unaware of badges changes only its color. Rebuild. | A capable reader still sees the unfamiliar value. A change requiring a newer reader blocks unsafe use before filtering or decoding. |
-| Race a v6 delete with a v7 edit. Replay a deletion after recreation with a new identity. | Preserve incompatible evidence intact and never erase the replacement. Reproduce the [last-check race](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L126-L164) separately against real storage in 02. |
-| Combine individually valid dates into a reversed stay, or edit a deleted stay concurrently. | Never publish an invalid stay. Record both inputs and stop short of choosing the user-visible conflict outcome under [Q-02](README.md#q-02). |
+| Change France to Spain and back before Save. Save twice. Repeat with a save between edits. | The first run emits nothing. The second produces a new France revision that can beat an intervening offline edit. An explicit clear also differs from omission. |
+| Run the timed example above. As a negative control, stamp both phone fields 11:00. | The control loses March 14. Both valid paths yield Portugal from the phone and March 14 from the tablet with their original times. |
+| Save the first linked move, then change only the first stay's region. Deliver only the latest two objects. | Both endpoints become 12 together and the new region survives. Waiting for identical whole-object commit IDs would stall. |
+| Begin with a [departure window](../../Where/WhereCore/Sources/Forecasting/PlannedStay.swift#L19-L41) of March 10–14. The phone saves 11–14. The disconnected tablet later saves 10–15. | Keep the tablet's entire 10–15 window. Combining individual bounds would invent 11–15. |
+| Lose an upload acknowledgement, edit again and retry. Deliver the old acknowledgement after a restart. | No duplicate effect, rollback or loss of newer pending work. Retire only the specific work proven complete or superseded. |
+| Add an unfamiliar optional badge to New York. A compatible older writer changes only its color. | A newer reader recovers the exact bytes and revision. An incompatible requirement blocks unsafe use before filtering or decoding. |
+| Race a v6 delete with a v7 edit. Repeat a delete after recreation under a new identity. | Keep the v7 payload and minimum inseparable. Never erase the replacement. Repeat [the actual local race](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L126-L164) on disk in [02](02-local-contexts.md). |
+| Combine individually valid edits into reversed dates or race an edit with deletion. | Publish no invalid stay. Save the trace for [Q-02](README.md#q-02) without choosing the unresolved domain outcome. |
+
+### When two moves tie
+
+From 10 / 10, have the phone move both endpoints to 12 / 12 and the tablet independently move both to 14 / 14 at the same UTC instant. Give the tablet the greater commit ID. Choose individual edit IDs that favor the phone's departure and the tablet's arrival. Using those IDs alone would invent 12 / 14.
+
+Deliver the four members in all 24 orders. Require 14 / 14 on all three readers once complete under the proposed tie-break. No reader may ever publish a mixed pair. Only fields in conflict consult the tie-break. An independent region edit still survives.
 
 ### When a newer edit has an earlier timestamp
 
@@ -48,31 +73,44 @@ A pairwise comparison can produce different winners depending on delivery order.
 | B · tablet at 16:05 | Portugal | Original stay |
 | C · phone at 16:00 | Italy | A |
 
-C deliberately replaces A. A would beat B by time, B would beat C by time, and C supersedes A by observation. Test a candidate that first removes superseded edits from consideration, retaining their history, then compares concurrent B and C. It should select Portugal and B's author in all six orders, including when C arrives before A. Compare with folding pairs as they arrive. Record a disagreement for [Q-02](README.md#q-02) before adopting a rule.
+C deliberately replaces A. A beats B by time, B beats C by time, and C supersedes A by observation. Removing A before comparing B and C should yield Portugal and B's author in all six orders. A receiver that forgets B when A arrives can no longer reach that result when C arrives. Compare retaining concurrent candidates with retaining only the winner, including C arriving before A. Test equal-time pairs separately for a repeatable winner. Preserve the counterexample if a smaller representation loses information.
 
-### 4. Check the visibility guarantee
+## What grows with each save?
 
-Can a restart, duplicate or late completion expose half a linked move? Existing [store serialization](../../Where/Specifications/StorePerformSerialization/README.md) covers one owner. It does not establish this property for independently delivered members.
+Use a second proposed suite, `MrSyncRevisionCostTests`, beside the replay tests. Hold field sizes and writer count fixed, alternate real edits and take samples after 1, 100, 10,000 and 100,000 saves to one stay. Use prompt simulated acknowledgements. Compare against the same value without revision metadata. Separately vary these dimensions one at a time.
 
-Propose a bounded PlusCal model in `Where/Specifications/MrSyncCommitVisibility/` under the [verification skill](../../.agents/skills/tla-verify-protocol/SKILL.md). Separate receiving, staging, verifying membership, durable application, acknowledging, notifying and restarting. Map each atomic step to the candidate. Record the assumption if publication and the processed ID need one durable transaction.
+| Workload | What to compare |
+| --- | --- |
+| 100,000 distinct stays, one save each | Scaling with object count versus repeated updates to one ID |
+| 10,000 offline edits to one stay, then to 10,000 distinct stays | Pending count and bytes before combining, after combining, after retry and after draining |
+| One synthetic object with 3 then 1,000 scalar fields | Single-field edit cost versus width |
+| One field, 10,000 edits from 1, 2 then 8 simulated writers | Revision evidence and merge cost as the number of writers grows |
 
-Check one and two commits of two members with one interrupted apply and one retry. Require complete visible pairs, at most one effect per ID and no uncommitted publication. Every acknowledged ID must have durable evidence of its effect recoverable after restart, even if a later edit has superseded its visible value. Witness partial receipt, restart and successful application. Publishing each member immediately must fail the pair invariant. Acknowledging before durable application must show a missing effect after restart. Retain deterministic Swift reproductions. Make no assumption about eventual network delivery.
+Use a fixed test encoding such as sorted-key JSON. Count current payload, revision and group evidence, tombstones, pending bytes and bookkeeping separately without double counting. Report encoded upload bytes and versions retained after draining. Keep the oracle outside the measurement. Show whether settled storage or lookup work grows with obsolete edits at fixed object, field and writer counts. Investigate any growth before recommending this design.
+
+Prepare fixtures outside the timer. Use `ContinuousClock` for 100 lookups and 100 one-field saves on equivalent, independently prepared states per checkpoint. Report median and p95 in milliseconds, peak memory for the workload where measurable, fixture seed, build, hardware and OS. Treat low single-digit milliseconds as a goal. These are in-memory costs. [02](02-local-contexts.md) measures disk and durable latency, [03](03-transport.md) actual transfers.
+
+## Can an interruption expose half a move?
+
+[Store serialization](../../Where/Specifications/StorePerformSerialization/README.md) covers a single owner. Propose a bounded PlusCal model at `Where/Specifications/MrSyncCommitVisibility/` following the [verification skill](../../.agents/skills/tla-verify-protocol/SKILL.md). Map saving, combining pending work, receiving each member, checking coverage, durable application, acknowledgement, notification and restart to separate actions. State which writes are assumed atomic. Model one and two moves of two members with one interruption and one retry.
+
+Require complete visible pairs, no uncommitted publication and no duplicate effects on retry. An acknowledged save must remain recoverable after restart through durable state or evidence of supersession. Witness partial receipt, restart, skipped intermediate state and successful application. With all required records supplied and processing finished, require the latest complete pair. Do not assume eventual network delivery. Publishing members immediately must fail the pair check. Acknowledging before persistence must expose a lost save. Translate failures into deterministic Swift schedules.
 
 ## Acceptance and recovery
 
-Run from the repository root when executing this experiment.
+Run from the repository root once implementation is requested. These suites and the new model do not exist yet.
 
 | Requirement | Procedure and evidence |
 | --- | --- |
-| [US-01, R-02](README.md#requirements) | `./test --only WhereCoreTests/MrSyncReplayTests` with the proposed suite. Show the control loss and candidate results after each step, including authors and raw IDs on a fresh reader. |
-| [US-02, R-03](README.md#requirements) | `./tla-check --list` then `./tla-check MrSyncCommitVisibility StorePerformSerialization`. Record controls, witnesses, bounds, exact results and any unverified atomicity requirements. |
-| [US-03, R-04](README.md#requirements) | Inspect retained unknown bytes, deletion targets and minima in the same Swift runs. Replay after recreating the view from the received history. |
-| [X-01–04](README.md#exclusions) | Inspect the diff for test and specification isolation. No production paths, live sync, cleanup of remote history or commitment to a backend. |
+| [US-01–03, R-02–04](README.md#requirements) | `./test --only WhereCoreTests/MrSyncReplayTests` · Record expected and actual values, authors, IDs, unknown bytes, queue contents and every visible pair. |
+| [US-01, US-04, R-05](README.md#requirements) | `./test --only WhereCoreTests/MrSyncRevisionCostTests` · Report the comparisons above, including raw counts, sampling conditions and limits. |
+| [US-02, R-03](README.md#requirements) | `./tla-check --list` then `./tla-check MrSyncCommitVisibility StorePerformSerialization` · Record bounds, controls, witnesses, verdicts and unverified assumptions. |
+| [X-01–04](README.md#exclusions) | Inspect the diff for test and specification isolation. No backend commitment, live sync, new package or production change. |
 
-Start each independent run from the fixture. Within a run, simulate restart by discarding volatile state and rebuilding only from that reader's surviving durable records. Retry unacknowledged work from the sender's retained state. Never restore a missing effect from the expected answer or another reader's memory. Phase 02 separately exercises real file durability.
+Interrupt before and after saving, combining, applying and acknowledging. Discard volatile state and resume from that reader's simulated durable data alone. Never repair from the oracle. Start independent runs from the fixture. Retain minimized traces, model inputs, measurements and the decision in Git. Release temporary test resources after each run.
 
-Keep minimized schedules, expected outcomes, model inputs and the decision in Git. Remove temporary databases after closing observers. If a control fails to expose its intended problem, repair the fixture before interpreting a passing candidate.
+One counterexample rejects a candidate for that guarantee. A supported negative result can complete the experiment. An inconclusive result may also complete it if the trace, limits, missing evidence and next decision are recorded. Neither permits adoption. If versioned objects fail with both the winner alone and the added evidence, propose a separate comparison of the [immutable fallback](README.md#what-survives-many-saves) on the smallest failing case.
 
 ## Progress and resume point
 
-December 18 · proposed from the owner's offline editing discussion. No implementation or results yet. Ready for the local experiment only. On authorization, check current [#626](https://github.com/kyleve/Stuff/pull/626) and [#738](https://github.com/kyleve/Stuff/pull/738) evidence, then start at step 1. Record any rejected assumptions here and revise [02](02-local-contexts.md) and [03](03-transport.md) before selecting a design.
+December 19 · replaces the December 18 log experiment after the owner accepted skipping intermediate saves. No implementation, measurement or model run yet. On authorization, check current [#626](https://github.com/kyleve/Stuff/pull/626) and [#738](https://github.com/kyleve/Stuff/pull/738) evidence, then start with the control. Record the result against [Q-02](README.md#q-02) and [Q-06](README.md#q-06) before refining [02](02-local-contexts.md) or [03](03-transport.md).

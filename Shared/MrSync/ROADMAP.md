@@ -1,6 +1,6 @@
 # Mr Sync roadmap
 
-The [first design](../../Plans/2026-12-18-mr-sync/README.md) starts with Where. This page keeps ideas that might earn their way into the library later. No package target exists yet. The examples are illustrative Swift. [STU-391](https://linear.app/kve/issue/STU-391) tracks the design.
+The [current design](../../Plans/2026-12-18-mr-sync/README.md) starts with Where. This page keeps ideas that might earn their way into the library later. No package target exists yet. The examples are illustrative Swift. [STU-391](https://linear.app/kve/issue/STU-391) tracks the design.
 
 ## How little can a caller write?
 
@@ -12,18 +12,18 @@ stay.region = selectedRegion
 stay = try await context.save(stay)
 ```
 
-Explore this if explicit drafts become repetitive. Show how a copied value keeps its original baseline, how a second save avoids resubmitting an edit and how a delayed save result preserves newer typing. Compare generated value comparisons with tracking assignments on large values. Both must recognize edits that were undone.
+Explore this if explicit drafts become repetitive. Show how a copied value keeps its original baseline, how a second save avoids resubmitting an edit and how a delayed save result preserves newer typing. Compare generated value comparisons with tracking assignments on large values. Both must distinguish undoing an edit in a draft from deliberately restoring a value in a later save.
 
 ## Which field policies deserve built-in support?
 
-Where needs stable identities, immutable observations, explicit membership changes, authored scalar edits and deletion evidence. Consider adding these more general declarations when a real model needs them.
+The first design already distinguishes immutable observations, single-writer records, mergeable values, local state and explicit membership changes. It uses last write wins for ordinary competing edits. Each stay endpoint is a date window whose components move together. Arrival and departure can merge independently. A [multi-object commit](../../Plans/2026-12-18-mr-sync/02-local-contexts.md#one-save-two-stays) must guarantee consistent visibility even when independent fields resolve separately. Consider adding these more general declarations when a real model needs them.
 
 | Idea | Case that would justify it | Question to settle |
 | --- | --- | --- |
 | `@Synced(.counter)` | Two devices independently increment 5 to 6. | Can a retry still yield exactly 7? Distinguish incrementing from setting an absolute total. |
 | `@Synced(.set)` | A new tag and an unrelated removal should both survive. | What wins if devices add and remove the same member concurrently? A union alone cannot remove anything. |
 | `@Immutable` and `@Local` | One type mixes creation facts with installation-only state. | Can we reject later writes to creation facts and keep local state out of transfers, backups and rebuilds where required? |
-| Atomic field groups or explicit commands | Two independently valid edits combine into an invalid range. | Should the author group the values or supply a domain validator and a conflict action? Preserve Where's decisions either way. |
+| Explicit field groups such as `@Synced(group: .dateRange)` | Two independently valid edits combine into an invalid range. | Should the author group the values or supply a domain validator and a conflict action? Preserve Where's decisions either way. |
 
 ## Which relationships need lifecycle rules?
 
@@ -47,6 +47,10 @@ The first design covers one nested modal and consistent observations. Consider a
 
 ## What can we safely forget?
 
-Snapshots can bound replay time. Reclaiming history is a different decision. Measure storage growth first, including attachments and repeated edits. Before removing old changes or tombstones, demonstrate that a device returning years later cannot resurrect a deleted object, drop unknown fields or lose unsent work. Compare durable deletion summaries with requiring stale replicas to rejoin from a verified baseline. Address actual erasure of sensitive payloads separately from hiding rows.
+[Versioned objects](../../Plans/2026-12-18-mr-sync/README.md#what-survives-many-saves) allow a receiver to skip obsolete intermediate saves. Combining pending work safely is already part of the [first experiment](../../Plans/2026-12-18-mr-sync/01-replay.md). Removing durable evidence is a separate question. Measure storage growth first, including attachments and repeated edits. Before removing old changes or tombstones, demonstrate that a device returning years later cannot resurrect a deleted object, drop unknown fields or lose unsent work. Compare durable deletion summaries with requiring stale replicas to rejoin from a verified baseline. Address actual erasure of sensitive payloads separately from hiding rows.
+
+## When would a permanent history be worth it?
+
+Reconsider immutable commits with periodic snapshots only if current objects cannot preserve complete results at acceptable cost. Use the same [two linked moves](../../Plans/2026-12-18-mr-sync/01-replay.md#which-states-can-a-reader-see) and revision workloads. Measure download size, replay time, snapshot cost and storage growth. Show how an older offline writer can rejoin after compaction. Preserve the context API so WhereCore never has to replay events itself.
 
 A history inspector, replay tools for developers, broader migrations and other clients can follow concrete needs. Keep diagnostics synthetic or appropriately redacted. Revisit automatic upcasting and partial availability with [STU-206](https://linear.app/kve/issue/STU-206) and [STU-210](https://linear.app/kve/issue/STU-210) before changing what a traveler sees in a report.

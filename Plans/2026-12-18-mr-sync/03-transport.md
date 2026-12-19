@@ -1,38 +1,63 @@
-# 03. Which CloudKit path can carry a commit safely?
+# 03. Can CloudKit deliver complete results after missed saves?
 
-**Status** `outline` · **Depends on** [01 · Replay cases](01-replay.md) for experiments · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
+**Status** `outline` · **Depends on** [01 · Versioned objects](01-replay.md) for experiments · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
 
-A phone saves a correction underground and changes iCloud accounts before reconnecting. The correction must survive for the original account. It must never reach the new account. A new installation also needs to know the minimum data version required to interpret the history. Consider a fresh tablet in two illustrative accounts.
+A phone saves a correction underground and changes iCloud accounts before reconnecting. The correction must survive for the original account. It must never reach the new account.
+
+A separate problem arises on first sync. A new tablet needs to know the minimum data version required to interpret the account. Compare two possible histories with the same first download.
 
 | What the tablet has received | Actual requirement | Can a v6 reader open it? |
 | --- | --- | --- |
 | A v6 publication | v6 is the only requirement | Yes, once completeness and ownership are verified |
 | The same v6 publication | A v7 publication is delayed | No |
 
-The visible records alone cannot distinguish these accounts. A successful download can still leave a reader without enough evidence to proceed.
+The visible records alone cannot distinguish these histories. A successful download can still leave a reader without enough evidence to proceed.
+
+## What must the receiver know?
+
+A phone moves a shared travel day twice. A tablet wakes up to the latest version of each stay, perhaps in different batches. It needs to know that both endpoints moved together. One missing object might be delayed, deleted or already superseded.
+
+Try one CloudKit record per versioned object for mergeable stays. Include original field authors, revisions, compatibility requirements and the evidence needed to recognize surviving members of a save. Keep immutable observations and single-writer state distinct. The exact encoding depends on [01](01-replay.md#which-states-can-a-reader-see).
+
+For a linked move that fits one request, test [atomic writes within a supported zone](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5/recordzonechangebatch/atomicbyzone). [Fetched changes have no guaranteed order](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5/event/fetchedrecordzonechanges). An accepted write says nothing about which pieces a receiving UI has seen. Stage incoming versions until their required effects are present or provably superseded, then publish the validated result together.
+
+Repeat with a save too large for one request, a later unrelated edit to one member, partial delivery across restart and a missed notification. Show whether the latest records carry enough evidence without any intermediate versions. Never split a large save into independently visible updates. If completeness cannot be established, keep the last authorized result or report unavailability. Return the smallest failing schedule to [Q-06](README.md#q-06).
+
+## Which work belongs to the library?
+
+Start with **local-only SwiftData and [CKSyncEngine](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5)** as the leading candidate from the December 19 [transport discussion](README.md#q-03). Keep the experimental store isolated from Where's [current App Group store](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L502-L522). Changing the mirroring flag alone does not create an independent copy.
+
+| Owner | Responsibility to verify |
+| --- | --- |
+| SwiftData locally | Persist current rows, revisions, pending work and staged imports together. Confirm recovery on a real file in [02](02-local-contexts.md). |
+| CKSyncEngine | Schedule sends and fetches, manage subscriptions, retry transient failures and report received records, send outcomes and account changes. |
+| Mr Sync | Persist engine state, recover pending work independently, decide what can transfer, resolve record conflicts and apply complete results. Acknowledge only the work covered by a successful send. |
+
+[An account change resets the engine's pending operations](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5/event/accountchange). It can also collapse several transitions while the app is closed into one event. Test removal of old access immediately on detection. Reconcile [Apple's guidance on previous-account data](https://developer.apple.com/documentation/cloudkit/cksyncengineaccountchangetype/switchaccounts) with protected recovery for the original account before choosing a retention mechanism. Pending GPS and trip data must remain inaccessible to another account.
+
+### Alternatives if the candidate fails
+
+- [SQLiteData](https://github.com/pointfreeco/sqlite-data/blob/1.13.0/Sources/SQLiteData/Documentation.docc/Articles/CloudKitSync.md) wraps CKSyncEngine and offers per-column conflict handling. Compare the work saved with adopting a different local database, its [account policy](https://github.com/pointfreeco/sqlite-data/blob/1.13.0/Sources/SQLiteData/CloudKit/SyncEngineDelegate.swift) and the remaining grouped-save requirements.
+- [Automatic SwiftData mirroring](https://developer.apple.com/documentation/swiftdata/syncing-model-data-across-a-persons-devices) reduces integration work. [Apple engineering describes removal of unexported data on sign-out](https://developer.apple.com/forums/thread/811294). A mirror alone cannot be our only durable copy of offline edits. Require independent protection and account isolation before reconsidering.
+- If mutable records lose necessary evidence, try [immutable commits with snapshots](README.md#what-survives-many-saves) against that failure. Changing the representation is separate from choosing a transport. Consider lower-level CloudKit operations only for a demonstrated API gap.
 
 ## Compare the same outcomes
 
-The owner reserved [Q-03](README.md#q-03) for a separate discussion. Begin there before committing to an adapter. Compare development and recovery costs as well as behavior.
+Use the same linked moves, split deliveries, repeated acknowledgements, incompatible writes and account changes for any candidate. Race two conditional saves to one object. Retry from the latest server record, preserving unfamiliar fields, timestamps and newer edits. Verify per-record outcomes, then read a tagged edit in both directions and on a clean installation. Inspect values and identities independently of [sync activity](../2026-12-02-where-cloudkit-diagnostics/README.md#what-a-timeline-can-tell-us).
 
-| Candidate | What it might simplify | What needs demonstrating |
-| --- | --- | --- |
-| SwiftData automatic mirroring of immutable records | Continue using a managed mirror and the existing observation experience. | Can the app isolate unsent history, keep an account switch from redirecting work and detect incomplete commits? [Apple describes unordered relationship changes](https://developer.apple.com/documentation/swiftdata/syncing-model-data-across-a-persons-devices). |
-| Direct CloudKit integration, possibly [CKSyncEngine](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5) | Control which records are offered for transfer and when received work becomes visible. | Who persists pending operations, recovery state and retries? What binds an in-flight effect to an account? An [atomic write within a zone](https://developer.apple.com/documentation/cloudkit/ckmodifyrecordsoperation/isatomic) alone cannot establish what a second installation has read. |
-
-Run the same linked moves, split deliveries, repeated acknowledgements, missed notifications, incompatible writes and account changes against each viable candidate. Include a commit too large for a single request. Observe a tagged edit in both directions and read it back on a clean installation. Inspect the values, minimum requirements and identities independently of [sync activity](../2026-12-02-where-cloudkit-diagnostics/README.md#what-a-timeline-can-tell-us).
+Compare separate and combined transfers for [01's offline workloads](01-replay.md#what-grows-with-each-save). Record attempts, retries, payload bytes, elapsed time to a complete result and first-sync cost. Report actual network bytes separately when observable.
 
 ## What the local experiment cannot settle
 
 - **While offline.** Preserve [the existing product decision](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/README.md#q-01). An established compatible installation with no evidence of a switch should allow ordinary local edits and authorized recording without expiry. An unseen switch can leave local history visible until detected. Local use grants no transfer rights.
-- **Through transfer.** Test account A → B → A, stale completions, process death, failed receipt withdrawal, a replaced file and queued GPS or restore work. Verify actual account ownership through commit. Keep reset and removal barriers effective. A cached identity cannot prove who is signed in.
+- **Through transfer.** Test account A → B → A, stale completions, process death, failed receipt withdrawal, a replaced file and queued GPS or restore work. For example, a stale access receipt could let the share extension append to the old store after the host has revoked access. Verify actual account ownership through commit. Keep reset and removal barriers effective. A cached identity cannot prove who is signed in.
 - **On first sync.** A fresh tablet seeing only v6 cannot distinguish a complete account from a delayed v7 publication. Demonstrate a trustworthy initial read, a monotonic account requirement independent of device names and check-ins, and eligibility to advance it. Keep each payload inseparable from its minimum. Preserve unknown compatible changes on older clients.
 - **On reconnect.** Show that older edits and deletes cannot destroy unseen incompatible data. Delayed required dependencies need recovery or an explicit unavailable result. Empty history and an incomplete download must remain distinguishable.
 
 ## Refinement and resume point
 
-December 18 · discussion pending. Review [#738's automated and live cases](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/02-protocol-evidence.md#automated-findings) before designing new experiments. Recheck the assumptions in [its compatibility models](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/Specifications/README.md#compatibility-verification), especially handoff, checkpoints, publication evidence and local inspection.
+December 19 · discussion recorded. No adapter or trial yet. Review [#738's automated and live cases](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/02-protocol-evidence.md#automated-findings) before designing new experiments. Recheck the assumptions in [its compatibility models](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/Specifications/README.md#compatibility-verification), especially handoff, checkpoints, publication evidence and local inspection.
 
-After discussion and 01, bound the comparison and define rejection criteria before implementation. When live work resumes, use Development Simulator trials before arranging signed physical checks. The existing pause on live work stands. If neither design protects the same history, return the smallest failing sequence and leave [Q-04](README.md#q-04) unresolved.
+After 01, bound the comparison and define rejection criteria before implementation. When live work resumes, use Development Simulator trials before arranging signed physical checks. The existing pause on live work stands. If no viable design protects the same history, return the smallest failing sequence and leave [Q-04](README.md#q-04) unresolved.
 
-[US-02, US-03 · R-03, R-04, R-06, R-07](README.md#requirements) · [X-01–04](README.md#exclusions)
+[US-01–04 · R-02–07](README.md#requirements) · [X-01–04](README.md#exclusions)
