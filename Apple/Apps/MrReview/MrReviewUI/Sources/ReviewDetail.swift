@@ -9,19 +9,24 @@ struct ReviewDetail: View {
     let session: ReviewSession
     let summary: ReviewSummary
     @Bindable var navigation: ReviewNavigation
-    @State private var model: ReviewDetailModel
     @State private var discussion: DiscussionReader
+    private var model: ReviewDetailModel {
+        discussion.model
+    }
 
-    init(session: ReviewSession, summary: ReviewSummary, navigation: ReviewNavigation) {
+    init(
+        session: ReviewSession,
+        summary: ReviewSummary,
+        navigation: ReviewNavigation,
+        reader: DiscussionReader? = nil,
+    ) {
         self.session = session
         self.summary = summary
         self.navigation = navigation
-        let model = ReviewDetailModel()
-        _model = State(initialValue: model)
-        _discussion = State(initialValue: DiscussionReader(
+        _discussion = State(initialValue: reader ?? DiscussionReader(
             session: session,
             reviewID: summary.id,
-            model: model,
+            model: ReviewDetailModel(),
             association: navigation.association,
         ))
     }
@@ -29,9 +34,7 @@ struct ReviewDetail: View {
     @Environment(\.openingReview) private var openingReview
     @Environment(\.windowLocation) private var location
     @State private var resumeIntent: UUID?
-    @State private var resumeAfterRefresh = false
-    @State private var draftAtSelection: String?
-    @State private var received: ReviewNavigation.Request?
+    @State private var resumeAfterRefresh: ReviewResume?
 
     private struct Load: Hashable {
         let selection: UUID?
@@ -53,7 +56,9 @@ struct ReviewDetail: View {
                         id: summary.id,
                         association: discussion.association,
                         resume: resumeIntent,
-                        latest: { resumeAfterRefresh = true; model.choose(nil, refreshDraft: true)
+                        latest: { request in
+                            resumeAfterRefresh = request
+                            model.choose(nil, refreshDraft: true)
                         },
                     ))
                     .modifier(ShowingReview(
@@ -126,8 +131,8 @@ struct ReviewDetail: View {
         .onChange(of: navigation.request, initial: true) { _, request in
             // Back can mount the same detail again. Keep the current revision,
             // section and composer instead of replaying its original link.
-            guard model.requested == nil || received != request else { return }
-            received = request
+            guard model.requested == nil || model.received != request else { return }
+            model.received = request
             model.versionsOpen = false
             let link = request?.target
             model.requested = .init(revision: link?.revision, base: link?.from, link: link)
@@ -174,9 +179,13 @@ struct ReviewDetail: View {
                 )
             }
             if !Task.isCancelled, model.problem == nil {
-                resumeIntent = resumeAfterRefresh ? UUID() : navigation.resumeOnOpen
+                if let request = resumeAfterRefresh, !request.cancelled {
+                    resumeIntent = request.id
+                } else {
+                    resumeIntent = navigation.resumeOnOpen
+                }
                 navigation.resumeOnOpen = nil
-                resumeAfterRefresh = false
+                resumeAfterRefresh = nil
                 discussion.changedVersion()
                 if let link = selection.link, let item = DiscussionItem(link: link) {
                     discussion.pendingLink = item
@@ -189,7 +198,7 @@ struct ReviewDetail: View {
                     navigation.inboxPlan = nil
                     discussion.openInbox(target)
                 }
-                draftAtSelection = summary.digest
+                model.draftAtSelection = summary.digest
             }
             await history
         }
@@ -249,7 +258,7 @@ struct ReviewDetail: View {
                 Text(issue).font(ReviewFont.footnote)
                 Button("Retry", action: retry)
             }
-            if (display.revision == nil ? display.reader.content.digest : draftAtSelection) !=
+            if (display.revision == nil ? display.reader.content.digest : model.draftAtSelection) !=
                 summary.digest
             {
                 Button("Draft changed · Open Latest Draft") { model.choose(nil, refreshDraft: true)

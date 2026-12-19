@@ -246,6 +246,18 @@ struct ProgressRecovery {
     }
 }
 
+/// A tap can wait for a bookmark save, a comparison read and a progress
+/// refresh. All three stages belong to the same cancellable navigation.
+@MainActor
+final class ReviewResume: Equatable {
+    let id = UUID()
+    fileprivate(set) var cancelled = false
+
+    nonisolated static func == (lhs: ReviewResume, rhs: ReviewResume) -> Bool {
+        lhs === rhs
+    }
+}
+
 @MainActor @Observable
 final class ProgressUI {
     var confirmation: DecisionConfirmation?
@@ -403,13 +415,30 @@ final class ProgressUI {
 
     @ObservationIgnored private var resumeIntent: UUID?
     @ObservationIgnored private var canResume = false
+    @ObservationIgnored private var requestedResume: ReviewResume?
+
+    func requestResume() -> ReviewResume {
+        cancelResume()
+        let request = ReviewResume()
+        requestedResume = request
+        return request
+    }
+
+    private func cancelResume() {
+        requestedResume?.cancelled = true
+        canResume = false
+    }
 
     func beginResume(_ intent: UUID?) {
         // A background progress update can restart the same refresh task.
         // Only a new user request can reinstate a cancelled jump.
         guard intent != resumeIntent else { return }
         resumeIntent = intent
-        canResume = intent != nil
+        if let requestedResume {
+            canResume = requestedResume.id == intent && !requestedResume.cancelled
+        } else {
+            canResume = intent != nil
+        }
     }
 
     func consumeResume(_ intent: UUID) -> Bool {
@@ -419,7 +448,7 @@ final class ProgressUI {
     }
 
     func cancelMovement() {
-        canResume = false
+        cancelResume()
         movement.cancel()
         // The decision must still reach disk. Only a destination read may be
         // cancelled after the save is durable.
@@ -442,7 +471,7 @@ final class ProgressUI {
         confirmation = nil
         let position = origin.position()
         let generation = session.generation
-        canResume = false
+        cancelResume()
         movement.begin(write)
         let earlierSaves = previousScroll
         writing = true

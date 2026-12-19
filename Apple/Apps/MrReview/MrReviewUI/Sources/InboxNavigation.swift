@@ -18,7 +18,6 @@ extension ReviewNavigation {
                 case let .target(target, _): !target.permitted(plans, registrations)
                 case let .plan(plan, _):
                     !InboxTarget.passage(plan).permitted(registrations, plans: plans)
-                case .pull: false
             }
         }) {
             path.removeSubrange(removed...)

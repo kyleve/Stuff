@@ -134,7 +134,7 @@ struct PullVersionTests {
         let reader = PullReader(sample.review)
         let link = reader.destination()
         let push = PullVersionExample.offer(for: sample.review).latest
-        for intent in [PullOpenRequest.Intent.latest, .resume] {
+        for intent in [PullOpenRequest.Intent.latest, .resume(ReviewResume())] {
             let explicit = PullOpenRequest(intent: intent)
             #expect(explicit.retry().target(link, leftLink: false) == nil)
             #expect(explicit.retry() != explicit)

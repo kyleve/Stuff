@@ -14,7 +14,7 @@ struct ProgressControls: ViewModifier {
     let origin: DecisionOrigin
     let jump: (String, ProgressReview?) -> Void
     let resume: UUID?
-    let latest: () -> Void
+    let latest: (ReviewResume) -> Void
     @State private var model = ProgressUI()
     @State private var resumed: UUID?
     @State private var undoToastID: UUID?
@@ -305,7 +305,9 @@ struct ProgressControls: ViewModifier {
     }
 
     private func resumeLatest() {
+        let request = model.requestResume()
         Task {
+            guard !request.cancelled else { return }
             // A quick tap can beat the scroll debounce. Persist the move before
             // a plan reload destroys this reader and asks for the last position.
             if canVisit, let location = location(), let current, location.file == current.id,
@@ -315,7 +317,8 @@ struct ProgressControls: ViewModifier {
                 do { try await model.save(session, location, file: current, move: move) }
                 catch { model.notice = explanation(error); return }
             }
-            latest()
+            guard !request.cancelled else { return }
+            latest(request)
         }
     }
 

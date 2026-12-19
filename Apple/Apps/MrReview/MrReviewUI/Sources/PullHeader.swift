@@ -6,6 +6,7 @@ struct PullHeader: View {
     let reader: PullReader
     @Environment(\.reviewStyle) private var style
     @Environment(\.libraryNavigation) private var navigation
+    @Environment(\.reviewShelf) private var shelf
     private var metadata: PullMetadata {
         reader.review.metadata
     }
@@ -61,7 +62,12 @@ struct PullHeader: View {
                         Text("#\(member.id.number) · \(member.title) · Current").bold()
                     } else {
                         Button("#\(member.id.number) · \(member.title)") {
-                            navigation?.path.append(.pull(member.id))
+                            guard let navigation else { return }
+                            shelf?.openMember(
+                                member.id,
+                                from: navigation,
+                                registration: reader.review.repository.registration,
+                            )
                         }
                     }
                 }
