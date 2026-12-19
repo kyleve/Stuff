@@ -32,7 +32,7 @@
     "id": "mrreview",
     "name": "Mr Review",
     "bundleIdentifier": "com.stuff.mrreview",
-    "sourceDirectory": "MrReview",
+    "sourceDirectory": "MrReview/App",
     "site": {
       "subtitle": "Review plans and pull requests from your phone.",
       "icon": "Tools/InstallerKit/Artwork/Dapper.png",

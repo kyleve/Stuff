@@ -297,13 +297,25 @@ def source_available(app, plan, repository, fetch):
     """A registered app may exist only on an installable branch before its first merge."""
     if not isinstance(plan, Publication) or app.source_directory is None:
         return True
-    tree = fetch(f"repos/{repository}/git/trees/{plan.sha}")
-    if tree.get("truncated") is not False or not isinstance(tree.get("tree"), list):
-        raise ValueError("Could not determine app source availability")
-    return any(
-        item.get("path") == app.source_directory and item.get("type") == "tree"
-        for item in tree["tree"]
-    )
+
+    # Follow only the selected commit's trees. A recursive repository listing can truncate.
+    def directory(sha, name):
+        tree = fetch(f"repos/{repository}/git/trees/{sha}")
+        if tree.get("truncated") is not False or not isinstance(tree.get("tree"), list):
+            raise ValueError("Could not determine app source availability")
+        for item in tree["tree"]:
+            if item.get("path") == name and item.get("type") == "tree":
+                return item
+        return None
+
+    root, _, child = app.source_directory.partition("/")
+    entry = directory(plan.sha, root)
+    if entry is None or not child:
+        return entry is not None
+    sha = entry.get("sha")
+    if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise ValueError("GitHub returned an invalid source tree SHA")
+    return directory(sha, child) is not None
 
 
 def main(argv=None):

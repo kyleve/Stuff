@@ -10,10 +10,17 @@ module InstallerSigningPreflight
     descriptors = JSON.parse(File.read(InstallerSigning::Workflow::DESCRIPTORS))
 
     apps.each do |app|
-      directory = app['sourceDirectory']
-      next if directory && !File.directory?(File.join(source, directory))
-
       app_id = app.fetch('id')
+      directory = app['sourceDirectory']
+      # CI also probes main's older registration while the API and server can ship without the app.
+      directory = 'MrReview/App' if app_id == 'mrreview' && directory == 'MrReview'
+      if directory
+        path = File.join(source, directory)
+        next unless File.directory?(path)
+        # Publication looks up each component as a Git tree, so a symlink cannot supply a nested app.
+        next if directory.include?('/') && File.realpath(path) != path
+      end
+
       workflow = InstallerSigning::Workflow.new(nil, app: app_id, source: source)
       descriptor = descriptors.fetch(app_id)
       expected = descriptor.fetch('targets').map { |target| target.fetch('name') }.sort

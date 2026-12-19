@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from Tools.InstallerKit.installer_apps import load_app
 from Tools.InstallerKit.installer_distribution import (
@@ -516,14 +516,15 @@ class InstallerDistributionTests(unittest.TestCase):
         )
 
         publication = Publication(SHA, 42)
-        for app_id, directory in (("throw", "Throw"), ("mrreview", "MrReview")):
+        for app_id in ("throw", "mrreview"):
             with self.subTest(app=app_id):
                 app = load_app(app_id)
                 tree = [{"path": "Where", "type": "tree"}]
                 fetch = Mock(return_value={"truncated": False, "tree": tree})
                 self.assertFalse(source_available(app, publication, REPO, fetch))
-                tree.append({"path": directory, "type": "tree"})
-                self.assertTrue(source_available(app, publication, REPO, fetch))
+                if app_id == "throw":
+                    tree.append({"path": "Throw", "type": "tree"})
+                    self.assertTrue(source_available(app, publication, REPO, fetch))
                 fetch.reset_mock()
                 self.assertTrue(source_available(app, Retirement(42), REPO, fetch))
                 fetch.assert_not_called()
@@ -531,7 +532,41 @@ class InstallerDistributionTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     source_available(app, publication, REPO, fetch)
 
+    def test_mr_review_requires_the_app_tree_at_the_selected_revision(self):
+        from Tools.InstallerKit.installer_distribution import source_available
+
+        app = load_app("mrreview")
+        root_entry = {"path": "MrReview", "type": "tree", "sha": "c" * 40}
+        root = {"truncated": False, "tree": [root_entry]}
+        children = [
+            {"path": name, "type": "tree"} for name in ("API", "Portable", "Tools")
+        ]
+        nested = {"truncated": False, "tree": children}
+        publication = Publication(SHA, None)
+        fetch = Mock(side_effect=[root, nested])
+        self.assertFalse(source_available(app, publication, REPO, fetch))
+        self.assertEqual(
+            fetch.call_args_list,
+            [call(f"repos/{REPO}/git/trees/{sha}") for sha in (SHA, root_entry["sha"])],
+        )
+        self.assert_skips_absent_app("mrreview", [root, nested])
+        for kind in ("blob", "tree"):
+            nested["tree"] = [*children, {"path": "App", "type": kind}]
+            fetch = Mock(side_effect=[root, nested])
+            self.assertEqual(
+                source_available(app, publication, REPO, fetch), kind == "tree"
+            )
+        nested["truncated"] = True
+        with self.assertRaises(ValueError):
+            source_available(app, publication, REPO, Mock(side_effect=[root, nested]))
+        root_entry["sha"] = "main"
+        with self.assertRaises(ValueError):
+            source_available(app, publication, REPO, Mock(side_effect=[root]))
+
     def test_cli_skips_absent_app_before_emitting_archive_work(self):
+        self.assert_skips_absent_app("throw", [{"truncated": False, "tree": []}])
+
+    def assert_skips_absent_app(self, app_id, trees):
         with tempfile.TemporaryDirectory() as temporary:
             event = Path(temporary) / "event.json"
             event.write_text(json.dumps(pr_event()))
@@ -539,10 +574,7 @@ class InstallerDistributionTests(unittest.TestCase):
             with (
                 patch(
                     "Tools.InstallerKit.installer_distribution.github_fetch",
-                    side_effect=[
-                        pr_event()["pull_request"],
-                        {"truncated": False, "tree": []},
-                    ],
+                    side_effect=[pr_event()["pull_request"], *trees],
                 ),
                 redirect_stdout(io.StringIO()) as stdout,
                 redirect_stderr(io.StringIO()) as stderr,
@@ -551,7 +583,7 @@ class InstallerDistributionTests(unittest.TestCase):
                     [
                         "plan",
                         "--app",
-                        "throw",
+                        app_id,
                         "--event",
                         str(event),
                         "--event-name",
@@ -569,7 +601,7 @@ class InstallerDistributionTests(unittest.TestCase):
             self.assertEqual(result, 0)
             self.assertEqual(output.read_text(), "action=skip\nsha=\nchannel=\n")
             self.assertEqual(stdout.getvalue(), output.read_text())
-            self.assertIn("Skipping throw", stderr.getvalue())
+            self.assertIn(f"Skipping {app_id}", stderr.getvalue())
 
     def test_manual_pr_dispatch_uses_live_head_and_keeps_opt_in(self):
         from Tools.InstallerKit.installer_distribution import event_plan

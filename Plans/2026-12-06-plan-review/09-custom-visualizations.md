@@ -1,13 +1,26 @@
 # 09 — Embed a custom visualization in a plan or PR
 
-- **Status** outline
-- **Depends on** [08 — File and folder views](08-visualizations.md)
+- **Status** draft · bundled-data figure first, exact diff inputs later
+- **Depends on** [08 — File and folder views](08-visualizations.md) for the shared format, pinned source references and packaged libraries. Static preview and revision capture can be designed alongside 08. Interactive delivery has its own platform checks.
 - **Shared context** [Visualizations after v1](README.md#visualizations-after-v1) and [Q-24–25](README.md#visualization-decisions)
 - **Tracking** [STU-371](https://linear.app/kve/issue/STU-371)
 
-The download plan says an interrupted update leaves the old guide available. The author adds a slider. Drag it to interrupt the simulated download at any point and see which copy the traveler can open. The same explanation appears in the PR beside the downloader. A reviewer can question a step, inspect its source and return to the diff.
+Imagine a plan for downloading an offline guide. If the download stops before the replacement passes verification, the traveler can still open the old guide. The author adds a slider to illustrate that promise. Drag it to interrupt the simulated download at any point and see which copy the traveler can open. The same explanation appears in the PR beside the downloader. A reviewer can question a step, inspect its source and return to the diff.
 
 For [US-17 and R-33–34](README.md#requirements), let authors supply arbitrary HTML, CSS and JavaScript in a self-contained bundle. Keep navigation, review controls and the surrounding document native. This post-v1 exception to the [execution and web restrictions](README.md#not-required-and-explicitly-avoided) applies only inside a verified isolated viewer after deliberate activation. The format and controls below are proposals. Keep the earlier reader’s inert Markdown and figure behavior for all ordinary content.
+
+## What to implement first
+
+Start with **Interrupt the update**. The author supplies its simulated events in a bundled `cases.json` file. The reader should be able to tell which guide stays readable at each interruption, even if they never run the slider. Placing it beside the downloader gives it no access to the downloader's source.
+
+| Order | What changes | How to tell it works |
+| --- | --- | --- |
+| 1. Show a static figure | Use one example bundle to agree the manifest and source references with 08. Open its native title, readable fallback and list of declared files from the plan. Keep every script inert. | Read the takeaway on Mac and iPhone without running code or contacting another origin. Remove an asset and check that the native reader explains what is missing and still opens the source. |
+| 2. Preserve the reviewed version and placements | Extend the [plan input list](../../MrReview/Portable/Sources/MrReviewDocuments/PlanLibrary.swift) to include the declared bundle files within the existing series limits. The draft digest and [revision archive](../../MrReview/Portable/Sources/MrReviewDocuments/Archive.swift) must use that same list. Resolve the same figure from a pinned PR-body link and from a file or folder attachment. Deduplicate repeated references at each location. This work can proceed while 08 builds its protocol viewer. | Change only `cases.json`, with the Markdown unchanged. Compare the two versions after a squash and fresh clone. Remove the live figure. Its archived copy must still open from the named revision and disappear from the live attachment list. Edit the PR description without pushing a commit. Each location still identifies the version it shows, and a file with two matching placements offers the figure once. |
+| 3. Run the bundled-data slider | After 08 publishes its library inventory, test a disposable embedded viewer separately on iOS and Mac Catalyst. Enable **Run this version** on a platform only after it passes the [isolation checks](#prove-isolation-before-enabling-run). Obtain live authorization each time. | Open the same review on both platforms. With authorization and a passing viewer, activate, interrupt the simulation, stop and return to the same draft. Offline, on a platform without a passing viewer or with a missing library release, the fallback remains readable and Run is unavailable. |
+| 4. Add exact diff inputs | Extend the manifest when an author needs actual compared source. Declare the side, path and bounded range for each input. Resolve it against the pinned comparison and list it outside the frame before activation. | With another changed file beside the target, verify the figure receives only the declared range. Changing the comparison invalidates the prior run. If an input is missing or no longer authorized, keep the fallback and explain which input prevents activation. |
+
+The first release accepts only bundled author data. A manifest that requires a diff input shows the readable alternative until step 4 supports it. Never silently run a simulation on sample data in place of a missing input.
 
 ## Author once and choose where it appears
 
@@ -56,7 +69,7 @@ For recurring attachments, discover `*.mrreview.json` manifests in both pinned t
 
 Keep the [built-in rules](08-visualizations.md#select-viewers-in-the-repository) separate. A one-off attachment needs no settings change and cannot replace, fold or reorder source.
 
-Placement grants no data access. In the example, the simulation reads bundled `cases.json`. Label this author data. If it depicts a particular comparison, have the author record the two input identities and show any mismatch. To visualize the actual diff, allow a separate, optional list of exact inputs with side, path and bounded range. The Mac resolves them against the displayed trees. Show the list before activation and provide only those authorized, versioned values. A folder target grants no recursive reads. If a required input is missing or changes, withhold that run and explain why.
+Label bundled values as author data. If they depict a particular comparison, have the author record the two input identities and show any mismatch. In step 4 the mini can supply explicitly declared diff values. A file or folder placement never permits implicit repository reads, even when the figure and its target share a directory.
 
 ## Reuse a view in a plan or PR
 
@@ -99,13 +112,15 @@ If either platform cannot enforce these boundaries, show the static alternative 
 
 ## Refinement and proof
 
-After 08, reuse its actual format, placement and source navigation. Before marking this ready, run a bounded isolation trial on both supported platforms. Use one benign slider and adversarial local fixtures. Observe network attempts with controlled endpoints, inspect storage and permissions across instances and check host state before and after. Stop at the first demonstrated escape on a platform and retain the failing fixture. Resume only with a revised boundary. A positive trial requires the slider to work and every denial and teardown check to hold. Record OS, renderer, cases, limits and unresolved risks. Retain reproducible tests and remove disposable bundles. A failed trial still informs the design.
+For the static work, test against the same reviewed tree and source identities used by 08. Before promoting interactive delivery to ready, exercise the bundled slider in a disposable installation on each supported platform. Independently observe resource access, storage, teardown and the surrounding review. Record OS, renderer, case results and limits. A working slider alone cannot establish isolation. Require independent evidence of denial for every prohibited capability in the preceding section. Record any failed check and keep Run unavailable on that platform until the revised design passes.
 
-- Attempt external requests through scripts, styles, images, forms, redirects, sockets and frames. Try encoded traversal, local files, custom schemes, shared cookies, persistent workers, forged commands, resource exhaustion and a late callback after revocation. Check both denied access and recovery of the surrounding UI.
+- Use a benign fixture and platform diagnostics to verify that only declared resources load, no session data survives across instances, and native navigation and review state stay unchanged. Repeat Stop, retirement and revocation with a load pending. Verify that Stop remains usable and the reader can return to the same draft.
 - Verify all three placements, hostile fallback Markdown, changes to only a script or target, stale input approval, two versions with the same path, one missing asset, a changed PR description and a squash followed by a clean clone. Reopen on the other device. Confirm no activation on discovery or navigation and no change to coverage or discussion ownership.
 - Recreate a gallery figure from the skill. Exercise helpers, direct library calls and plain JavaScript with only the host app able to reach the authorized Mac. Change just the library release and verify a visible revision and fresh activation. Reopen the original on a device missing that release and check the fallback. Try a forged inventory digest.
 - Try touch, keyboard, VoiceOver, larger text, dark appearance and Reduce Motion. Confirm that a reviewer who never runs code can reach the same explanation, source diff and review actions. Keep the [native Liquid Glass controls](README.md#native-navigation-and-liquid-glass) usable throughout.
 
 ## Resume point
 
-On December 6, 2026 the owner chose bundled HTML and JavaScript and all three placements. Refine after 08 with actual framework and isolation evidence. No runtime design has been verified. This work adds no v1 dependency.
+December 10, 2026 · The owner chose bundled data first and explicitly declared diff inputs later. Start with the interruption walkthrough and static manifest checks alongside 08. Reuse its settled format before publishing the authoring example. No interactive runtime has been verified on either platform. Keep the outstanding v1 device trial open independently.
+
+December 6, 2026 · The owner chose bundled HTML and JavaScript and all three placements.
