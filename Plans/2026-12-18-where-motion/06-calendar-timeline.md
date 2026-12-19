@@ -1,6 +1,6 @@
 # 06 — Carry the same dates between Calendar and Timeline
 
-- Status: ready
+- Status: executing
 - Depends on: [05 — Timeline position](05-timeline-position.md)
 - Shared context: [Overview](README.md) · [STU-389](https://linear.app/kve/issue/STU-389/carry-recorded-days-between-calendar-and-timeline) · Audit idea 1
 
@@ -62,18 +62,28 @@ The owner selected idea 1 on December 18, 2026. [Q-01](README.md#questions-and-r
 
 ## Progress
 
-- [ ] Connect the picker and measured bounds.
-- [ ] Map dates and lanes, draw both directions and handle interruption.
+- [x] Connect the picker and measured bounds.
+- [x] Map dates and lanes, draw both directions and handle interruption.
 - [ ] Verify acceptance, record evidence, review and publish.
 
 ## Execution record
 
-No implementation or runtime checks yet.
+December 18, 2026 · implementing on `codex/motion-06-calendar-timeline` from [the reviewed plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63).
+
+- `./test --only WhereUITests/YearViewTests --only WhereUITests/WhereStylesheetTests --skip-architecture --skip-host-tests --no-generate` — All 25 tests passed on iPhone 17 with iOS 27.2. Recorded both directions using the same report and device with standard and reduced motion.
+- `./test --only WhereUITests/PrimaryRegionSelectionModelTests --only WhereUITests/RegionSummaryCardTests --only WhereUITests/TiltObservationModifierTests --only WhereUITests/WhereStylesheetTests --only WhereUITests/PlannedStayEditorModelTests --only WhereUITests/PlannedStayDateRowTests --only WhereUITests/PlannedStayEditorTests --only WhereCoreTests/PlannedStayEditTests --only WhereUITests/CalendarInspectionTests --only WhereUITests/CalendarContentViewTests --only WhereUITests/CalendarDayInspectionTests --only WhereUITests/ResolveModelTests --only WhereUITests/ResolutionViewTests --only WhereUITests/YearReportModelTests --only WhereUITests/FlightReviewModelTests --only WhereUITests/YearRibbonLayoutTests --only WhereUITests/PresenceJourneyItemTests --only WhereUITests/PresenceTimelineListTests --only WhereUITests/YearViewTests --only WhereUITests/CalendarZoomTransitionStateTests --only WhereUITests/CalendarZoomOverlayTests --only WhereUITests/WhereFlyoverCatalogTests --only WhereUITests/DataResolutionSettingsViewTests --only WhereUITests/FlightReviewPresentationTests --skip-architecture --skip-host-tests --no-generate --no-build` — All 210 tests in 24 suites across the six steps passed together.
+- `./test --snapshots --only WhereUISnapshotTests/YearViewSnapshotTests --only WhereUISnapshotTests/CalendarContentViewSnapshotTests --only WhereUISnapshotTests/PresenceTimelineListSnapshotTests --review --timings --record never --skip-architecture --skip-host-tests --no-generate` — All 127 Calendar, Timeline and Year view images passed with existing references.
+- `./test --architecture-only` — No architecture violations.
+- `./swiftformat --lint (changed Swift files) and ./sf-symbols --lint` — Passed on the phase 06 changes.
+
+Initially the navigation bar and picker insets were subtracted twice. In the 402-point host that excluded the ribbon at y = 86.7 and the first row of months. The overlay now uses the stack’s measured bounds in the same coordinate space as the tiles. The mounted test checks January 1 in both directions and requires interpolated frames in standard motion only. It uses the same month formatter as the calendar. Review also covered rapid reversal, resize, deferred scroll callbacks and a forecast arriving during travel.
+
+In matched simulator footage the month colors converge on the pinned band and separate again on return. The reduced-motion run crossfades in place. A physical device, VoiceOver focus and frame pacing on a long report still need hands-on review.
 
 ## Resume point
 
-After authorization and completion of 05, verify the measured band and overview frames on one report before animating.
+Publish this step on its own PR and record the reviewed revision.
 
 ## Outcome
 
-Pending implementation.
+Implemented. Remaining verification is listed above.

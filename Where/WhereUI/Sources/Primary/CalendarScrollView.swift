@@ -28,6 +28,8 @@ struct CalendarScrollView: View {
     @Environment(\.stylesheet) private var stylesheet
     @Environment(\.calendarActive) private var calendarActive
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.measuresYearOverview) private var measuresYearOverview
+    @GestureState private var isMagnifying = false
 
     var body: some View {
         let availableMonths = CalendarModel.visibleMonths(
@@ -118,6 +120,7 @@ struct CalendarScrollView: View {
             enabled: canInspectDays,
         ))
         .simultaneousGesture(MagnifyGesture()
+            .updating($isMagnifying) { _, active, _ in active = true }
             .onChanged { _ in inspection.dismiss() }
             .onEnded { value in
                 onPinch(value.magnification, target(at: value.startAnchor))
@@ -151,6 +154,11 @@ struct CalendarScrollView: View {
         }
         // Hide the live tiles while their copies move, leaving the page background visible.
         .opacity(zoom.phase?.showsTiles == true ? 0 : 1)
+        .overlayPreferenceValue(CalendarZoomFrames.self) { anchors in
+            if measuresYearOverview, mode == .overview, zoom.phase == nil, !isMagnifying {
+                YearOverviewMeasurement(anchors: anchors[.overview] ?? [:], offset: scrollOffset)
+            }
+        }
         .overlayPreferenceValue(CalendarZoomFrames.self) { anchors in
             let canReveal = onPresentationReady != nil && presentation.year == report.selectedYear
             CalendarZoomMeasurement(

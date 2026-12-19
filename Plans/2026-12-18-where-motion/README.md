@@ -4,13 +4,13 @@
 
 A traveler switches from Calendar to Timeline. They can follow October’s colors into the ribbon and spot the particular visit they’re reading. When editing a trip, they can tell that changing New York’s last day also moved California’s arrival. Finishing the last correction gets a single, satisfying stamp.
 
-These six proposals extend the care already given to the flight banner, arrivals, changing day counts and location card order. The biggest gesture belongs to a change of perspective. A finger lifting off a date needs only a small response.
+These six changes extend the care already given to the flight banner, arrivals, changing day counts and location card order. The biggest gesture belongs to a change of perspective. A finger lifting off a date needs only a small response.
 
 ## Four motion principles
 
 [Phase 00](00-motion-principles.md) puts the four rules in [building-ui](../../.agents/skills/building-ui/SKILL.md#motion-principles) and the examples in [Where’s presentation guide](../../Where/Guidance/presentation.md#motion-in-where). Here is how the proposed app changes apply them.
 
-| Principle | Application in the proposed interactions |
+| Principle | Application in Where |
 | --- | --- |
 | Match the motion to the meaning | A date outline settles on release. The All clear seal presses only after a correction succeeds. |
 | Keep the person in control | A third color choice replaces the second ink spread. Save never waits for a flourish. |
@@ -41,8 +41,8 @@ These six proposals extend the care already given to the flight banner, arrivals
 ## Planning checkpoint
 
 - December 18, 2026 · the owner requested all six ready app phases, one PR per step. [Phase 00](00-motion-principles.md#execution-record) is complete. This delivery order replaces the original single-PR plan.
-- Published through [05](05-timeline-position.md#execution-record). Next, integrate phase 06 on top of [PR #751](https://github.com/kyleve/Stuff/pull/751).
-- Codex owns integration, checks and publication in the original checkout. Parallel helpers prepare isolated changes for linked stays, inspection, Resolve and Timeline. Their work enters its own phase after review and local checks. See the [delivery record](#review-and-delivery).
+- Implementing [06](06-calendar-timeline.md#resume-point) on `codex/motion-06-calendar-timeline`. Verify the interaction and publish its PR before advancing.
+- Codex integrated the six steps in the original checkout with independent reviews. Each PR has a separate implementation commit and a record of the checks against its parent. See the [delivery record](#review-and-delivery).
 
 ## Planning horizon
 

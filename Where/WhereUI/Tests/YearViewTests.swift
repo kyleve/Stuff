@@ -1,13 +1,310 @@
 import AccessibilitySnapshotParser
+import BroadwayCore
 import BroadwayUI
+import RegionKit
 import SnapshotKit
 import SwiftUI
 import TestHostSupport
 import Testing
-@testable import WhereUI
+import WhereCore
+import WherePresentation
+@_spi(Testing) @testable import WhereUI
 
 @MainActor
+@Suite(.serialized)
 struct YearViewTests {
+    @Test func recordedDaysTravelInBothDirectionsWithoutClosingGaps() throws {
+        let first = CalendarDay(year: 2026, month: 8, day: 1)
+        let shared = first.adding(days: 14)
+        let input = YearModeTransition.Input(
+            report: YearReport(year: 2026, days: [
+                DayPresence(day: shared.adding(days: -1), regions: [.california]),
+                DayPresence(day: shared, regions: [.newYork, .california]),
+                DayPresence(day: shared.adding(days: 3), regions: [.newYork]),
+            ], totals: [.california: 2, .newYork: 2]),
+            calendar: Calendar(identifier: .gregorian),
+            styles: .default,
+        )
+        let viewport = CGRect(x: 8, y: 20, width: 400, height: 500)
+        let tile = CGRect(x: 20, y: 120, width: 310, height: 100)
+        let overview = YearModeTransition.Endpoint.overview([first: tile])
+        let ribbon = YearModeTransition.Endpoint.ribbon(YearRibbonBandFrame(
+            year: 2026,
+            bounds: CGRect(x: 16, y: 32, width: 365, height: 10),
+        ))
+        let there = try #require(YearModeFlight(
+            departure: .init(input: input, source: overview, viewport: viewport),
+            destination: ribbon,
+        ))
+        let back = try #require(YearModeFlight(
+            departure: .init(input: input, source: ribbon, viewport: viewport),
+            destination: overview,
+        ))
+        #expect(there.marks.map(\.source) == back.marks.map(\.destination))
+        #expect(there.marks.map(\.destination) == back.marks.map(\.source))
+        let lanes = there.marks.filter { $0.day == shared }
+        #expect(lanes.map(\.region) == Region.inCanonicalOrder([.california, .newYork]))
+        #expect(lanes.map(\.tint) == lanes.map { input.styles.style(for: $0.region).tint })
+        #expect(lanes.map(\.source) == [
+            CGRect(x: 160, y: 165, width: 10, height: 5),
+            CGRect(x: 160, y: 170, width: 10, height: 5),
+        ])
+        #expect(lanes.map(\.destination) == [
+            CGRect(x: 242, y: 32, width: 1, height: 5),
+            CGRect(x: 242, y: 37, width: 1, height: 5),
+        ])
+        // August 16 has no visit. The plan for August 17 is absent from recorded presence.
+        #expect(there.marks.count == 4)
+        #expect(there.marks.last?.destination.minX == 245)
+    }
+
+    @Test func leapDayUsesTheWholeYearAndOnlyFullyVisibleTranslatedTiles() throws {
+        let january = CalendarDay(year: 2028, month: 1, day: 1)
+        let february = CalendarDay(year: 2028, month: 2, day: 1)
+        let leapDay = february.adding(days: 28)
+        let viewport = CGRect(x: 8, y: 40, width: 400, height: 350)
+        let tiles = YearOverviewFrames.translated(
+            [
+                january: CGRect(x: 56, y: 128, width: 290, height: 100),
+                february: CGRect(x: 56, y: 236, width: 290, height: 100),
+            ],
+            content: CGRect(x: 32, y: 120, width: 400, height: 900),
+            viewport: viewport,
+            offset: CGPoint(x: 0, y: 16),
+        )
+        #expect(tiles == [february: CGRect(x: 32, y: 140, width: 290, height: 100)])
+        let input = YearModeTransition.Input(
+            report: YearReport(year: 2028, days: [
+                DayPresence(day: january, regions: [.california]),
+                DayPresence(day: leapDay, regions: [.newYork]),
+            ], totals: [.california: 1, .newYork: 1]),
+            calendar: Calendar(identifier: .gregorian),
+            styles: .default,
+        )
+        let frame = CGRect(x: 20, y: 64, width: 366, height: 10)
+        let departure = YearModeTransition.Departure(
+            input: input,
+            source: .overview(tiles),
+            viewport: viewport,
+        )
+        let flight = try #require(YearModeFlight(
+            departure: departure,
+            destination: .ribbon(.init(year: 2028, bounds: frame)),
+        ))
+        #expect(flight.marks.map(\.day) == [leapDay])
+        #expect(flight.marks.first?.source == CGRect(x: 312, y: 185, width: 10, height: 10))
+        #expect(flight.marks.first?.destination == CGRect(x: 79, y: 64, width: 1, height: 10))
+        #expect(YearModeFlight(
+            departure: departure,
+            destination: .ribbon(.init(year: 2027, bounds: frame)),
+        ) == nil)
+    }
+
+    @Test func lateMeasurementsAndCompletionsCannotReviveAnInterruptedSwitch() {
+        let transition = YearModeTransition(mode: .calendar)
+        let input = YearModeTransition.Input(
+            report: PreviewSupport.sampleReport(),
+            calendar: Calendar(identifier: .gregorian),
+            styles: .default,
+        )
+        let year = input.report.year
+        let first = CalendarDay(year: year, month: 1, day: 1)
+        let months = YearModeTransition.Endpoint.overview([
+            first: CGRect(x: 20, y: 100, width: 120, height: 100),
+        ])
+        let band = YearModeTransition.Endpoint.ribbon(.init(
+            year: year,
+            bounds: CGRect(x: 20, y: 36, width: 320, height: 18),
+        ))
+        transition.measureBounds(CGRect(x: 0, y: 0, width: 375, height: 540))
+        transition.measurePicker(top: 475)
+        transition.measure(months, in: transition.opening)
+        let missing = YearModeTransition.Opening(mode: .timeline)
+        transition.select(missing, input: input)
+        transition.finish(missing)
+        transition.measure(band, in: missing)
+        #expect(transition.phase == nil)
+
+        let reverse = YearModeTransition.Opening(mode: .calendar)
+        transition.scroll(.animating, in: missing)
+        transition.select(reverse, input: input)
+        transition.measure(months, in: reverse)
+        guard case .moving = transition.phase else {
+            Issue.record("The current opening must use its own measured geometry")
+            return
+        }
+        transition.measure(.overview([
+            first: CGRect(x: 20, y: 100, width: 120, height: 100),
+            first.adding(days: 31): CGRect(x: 150, y: 100, width: 120, height: 100),
+        ]), in: reverse)
+        #expect(transition.flight?.marks.allSatisfy { $0.day.month == 1 } == true)
+        let latest = YearModeTransition.Opening(mode: .timeline)
+        transition.select(latest, input: input)
+        transition.finish(reverse)
+        transition.measure(band, in: missing)
+        #expect(transition.endpoint == nil)
+        guard case .fading = transition.phase else {
+            Issue.record("A rapid reversal must leave just the live screens")
+            return
+        }
+        transition.finish(latest)
+        #expect(transition.opening == latest)
+        #expect(transition.phase == nil)
+
+        transition.measure(band, in: latest)
+        let scrolling = YearModeTransition.Opening(mode: .calendar)
+        transition.select(scrolling, input: input)
+        transition.measure(months, in: scrolling)
+        #expect(transition.flight != nil)
+        transition.scroll(.interacting, in: scrolling)
+        #expect(transition.flight == nil)
+        #expect(transition.phase != nil)
+        transition.finish(scrolling)
+        transition.scroll(.idle, in: scrolling)
+        transition.scroll(.animating, in: scrolling)
+        let duringScroll = YearModeTransition.Opening(mode: .timeline)
+        transition.select(duringScroll, input: input)
+        transition.measure(band, in: duringScroll)
+        #expect(transition.flight == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func mountedPickerRoundTrip(reduceMotion: Bool) async throws {
+        try await exerciseMountedPicker(reduceMotion: reduceMotion, interrupt: false)
+    }
+
+    @Test func mountedOverviewAndRibbonInterruptImmediately() async throws {
+        try await exerciseMountedPicker(reduceMotion: false, interrupt: true)
+    }
+
+    private func exerciseMountedPicker(reduceMotion: Bool, interrupt: Bool) async throws {
+        let report = PreviewSupport.loadedYearReportModel()
+        report.preferences.setCalendarOverview(true, forKey: .year)
+        let transition = YearModeTransition(mode: .calendar)
+        var drawnFrames: [Double] = []
+        let root = YearView(report: report, transition: transition)
+            .onPreferenceChange(YearModeDrawingProgress.self) { progress in
+                if let progress {
+                    drawnFrames.append(progress)
+                }
+            }
+            .bTraitOverrides { _, overrides in
+                overrides.accessibility = BAccessibility(isReduceMotionEnabled: reduceMotion)
+            }
+            .environment(\.scenePhase, .active)
+            .whereTooltipContainer()
+            .whereBroadwayRoot()
+            .bScrollRestorationScope()
+        try await show(UIHostingController(rootView: root)) { host in
+            host.view.window?.layer.speed = 1
+            @MainActor func select(_ mode: YearMode) throws {
+                let control = try #require(button(mode, in: host.view))
+                if let button = control as? UIControl {
+                    button.sendActions(for: .touchUpInside)
+                } else {
+                    try #require(control.accessibilityActivate())
+                }
+            }
+            @MainActor func moving() -> Bool {
+                transition.flight != nil
+            }
+            @MainActor func fading() -> Bool {
+                switch transition.phase {
+                    case .fading: true
+                    case .moving, .awaitingDestination, nil: false
+                }
+            }
+            let first = CalendarDay(year: report.selectedYear, month: 1, day: 1)
+            let january = WhereFormat.calendarMonthAndYear(
+                first.startOfDay(in: report.calendar),
+                calendar: report.calendar,
+            )
+            @MainActor func overviewIsReady() -> Bool {
+                // With Reduce Motion, the live calendar still has to lay out.
+                // Its flight-only preference is deliberately disabled.
+                guard let viewport = transition.viewport, !viewport.isEmpty,
+                      let picker = button(.calendar, in: host.view) else { return false }
+                let bounds = host.view.convert(host.view.bounds, to: nil)
+                return (reduceMotion || transition.endpoint?.mode == .calendar)
+                    && HostedAccessibility.objects(in: host.view).contains {
+                        $0.accessibilityLabel?.hasPrefix(january) == true
+                            && !$0.accessibilityFrame.isEmpty
+                            && bounds.contains($0.accessibilityFrame)
+                            && $0.accessibilityFrame.maxY < picker.accessibilityFrame.minY
+                    }
+            }
+            try await waitForHostedState("Measured overview", in: host.view, until: overviewIsReady)
+            #expect(transition.phase == nil)
+            if !interrupt {
+                for mode in [YearMode.timeline, .calendar] {
+                    drawnFrames.removeAll()
+                    try select(mode)
+                    if reduceMotion {
+                        #expect(fading())
+                    } else {
+                        try await waitForHostedState(
+                            "Shared days moving to \(mode)",
+                            in: host.view,
+                            until: moving,
+                        )
+                        #expect(transition.flight?.marks.contains { $0.day == first } == true)
+                    }
+                    try await waitForAsync { transition.phase == nil }
+                    if reduceMotion {
+                        #expect(drawnFrames.isEmpty)
+                    } else {
+                        #expect(drawnFrames.contains { $0 > 0 && $0 < 1 })
+                    }
+                    #expect(transition.opening.mode == mode)
+                    #expect(button(mode, in: host.view)?.accessibilityTraits
+                        .contains(.selected) == true)
+                    switch mode {
+                        case .calendar:
+                            try await waitForHostedState(
+                                "Restored overview",
+                                in: host.view,
+                                until: overviewIsReady,
+                            )
+                        case .timeline:
+                            guard case let .ribbon(frame) = transition.endpoint else {
+                                Issue.record("Timeline must expose the pinned combined ribbon")
+                                return
+                            }
+                            #expect(!frame.bounds.isEmpty)
+                            #expect(transition.viewport?.contains(frame.bounds) == true)
+                    }
+                }
+                return
+            }
+            try select(.timeline)
+            try await waitForHostedState("Drawing before reversal", in: host.view, until: moving)
+            try select(.calendar)
+            #expect(!moving())
+            try await waitForAsync { transition.phase == nil }
+            #expect(transition.opening.mode == .calendar)
+            #expect(navigationControllers(in: host).count == 1)
+            try await waitForAsync { transition.endpoint?.mode == .calendar }
+            try select(.timeline)
+            try await waitForHostedState("Drawing before resize", in: host.view, until: moving)
+            host.view.frame.size.width -= 40
+            host.view.layoutIfNeeded()
+            try await waitForHostedState("Resize cancels the drawing", in: host.view, until: fading)
+            #expect(transition.opening.mode == .timeline)
+            #expect(button(.calendar, in: host.view) != nil)
+            try await waitForAsync { transition.phase == nil }
+            try select(.calendar)
+            try await waitForHostedState("Drawing before forecast", in: host.view, until: moving)
+            report.forecasts.setPlanning(PlanningSnapshot(stays: [], homeRegion: .california))
+            try await waitForHostedState(
+                "Forecast cancels the drawing",
+                in: host.view,
+                until: fading,
+            )
+            #expect(transition.opening.mode == .calendar)
+            #expect(button(.timeline, in: host.view) != nil)
+        }
+    }
+
     @Test func bottomSelectorAndSelectedModeSurviveEveryFoldLayout() async throws {
         let world = try await WhereFlyoverWorld.build()
         let state = AdaptivePaneHostState()

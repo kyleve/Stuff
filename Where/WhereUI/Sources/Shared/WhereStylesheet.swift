@@ -179,6 +179,7 @@ struct WhereStylesheet: BStylesheet {
             regionPicker.preview.usesSpatialMotion = false
             calendar.overview.usesSpatialMotion = false
             calendar.inspection.lift = nil
+            yearModePicker.motion.usesSpatialMotion = false
             launch.reveal = .crossfade
             launch.revealAnimation = motion.reducedReveal
             onboarding.welcome.reveal = .crossfade
@@ -3069,6 +3070,21 @@ extension WhereStylesheet {
     /// Layout for the Calendar/Timeline selector at the bottom of Your Year.
     struct YearModePickerStyle: Equatable {
         var layout = ContentLayout.inline
+        var motion = Motion()
+
+        struct Motion: Equatable {
+            let crossfade = Animation.easeInOut(duration: 0.4)
+            var usesSpatialMotion = true
+
+            var selection: Animation? {
+                usesSpatialMotion ? .snappy(duration: 0.28) : nil
+            }
+
+            /// Blend with the live screen over the first and last fifth of the exchange.
+            func opacity(at progress: Double) -> Double {
+                min(1, min(progress, 1 - progress) / 0.2)
+            }
+        }
     }
 
     struct LoggedDayStyle: Equatable {

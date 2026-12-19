@@ -271,6 +271,7 @@ struct WhereStylesheetTests {
         let regular = try context.stylesheets.get(WhereStylesheet.self)
         #expect(regular.card.dayCount.transition(days: 148) == .numericText(value: 148))
         #expect(regular.onboarding.welcome.reveal == .zoom)
+        #expect(regular.yearModePicker.motion.selection != nil)
 
         context.traitOverrides.accessibility = BAccessibility(isReduceMotionEnabled: true)
         let reduced = try context.stylesheets.get(WhereStylesheet.self)
@@ -289,6 +290,7 @@ struct WhereStylesheetTests {
         #expect(reduced.elsewherePanel.animation == reduced.motion.reducedReveal)
         #expect(reduced.locationWelcome.motion.usesSpatialMotion == false)
         #expect(reduced.onboarding.welcome.reveal == .crossfade)
+        #expect(reduced.yearModePicker.motion.selection == nil)
         #expect(reduced.onboarding.welcome.revealAnimation == reduced.motion.reducedReveal)
     }
 
