@@ -4,11 +4,12 @@ import { noise } from './noise.ts';
 
 const { abs, min, max, ceil } = Math;
 const clamp = (value: number) => min(1, max(0, value));
+const grout = 0xffff;
 
 // Scan the polygons back to front. Unlike a stroked grid, an ID buffer only
 // leaves a joint where two *visible* pieces meet, including around cut tiles.
 function rasterize(mosaic: Mosaic, view: View, width: number, height: number): Uint16Array {
-    const ids = new Uint16Array(width * height);
+    const ids = new Uint16Array(width * height).fill(grout);
     const pitch = width / view.width;
     const hits: number[] = [];
     mosaic.tiles.forEach(({ shape }, id) => {
@@ -30,7 +31,7 @@ function rasterize(mosaic: Mosaic, view: View, width: number, height: number): U
             hits.length = 0;
             let prev = shape[shape.length - 1];
             for (const pt of shape) {
-                if (pt[1] > y !== prev[1] > y) {
+                if ((pt[1] > y) !== (prev[1] > y)) {
                     const x = pt[0] + ((prev[0] - pt[0]) * (y - pt[1])) / (prev[1] - pt[1]);
                     hits.push(max(0, min(width, ceil((x - view.x) * pitch - 0.5))));
                 }
@@ -86,9 +87,20 @@ export function render(mosaic: Mosaic, view: View, width: number) {
     const scale = 1 / pitch;
     for (let row = 0, i = 0; row < height; row++) {
         const y = view.y + (row + 0.5) * scale;
-        const overhead = 1.01 - 0.0033 * (y - mosaic.height / 2);
+        const overhead = 1.01 - 0.0033 * min(25, max(-25, y - mosaic.height / 2));
         for (let col = 0; col < width; col++, i++) {
             const x = view.x + (col + 0.5) * scale;
+            const dust = dice() - 0.5;
+            // Uneven cuts can leave a gap between courses. No tile, including
+            // the first wall tile, should contribute its glaze to that gap.
+            if (ids[i] === grout) {
+                const tone = (ind ? 123 : 149) - 46 * wear + dust * 28;
+                pixels[4*i] = tone + 6;
+                pixels[4*i+1] = tone + 2;
+                pixels[4*i+2] = tone - 8;
+                pixels[4*i+3] = 255;
+                continue;
+            }
             const tile = mosaic.tiles[ids[i]];
             const wall = tile.material === 'wall';
             const large = wall || (tile.material === 'outer' && style !== 'irt');
@@ -97,8 +109,7 @@ export function render(mosaic: Mosaic, view: View, width: number) {
             const cloud = noise(x * 0.83, y * 0.83);
             const rough = noise(x * 6.74, y * 6.74);
             const fleck = noise(x * 17 + 19, y * 17 + 73);
-            const dust = dice() - 0.5;
-            const offCenter = ((x - mosaic.width * 0.42) * 2) / max(72, mosaic.width);
+            const offCenter = ((x - mosaic.width * 0.42) * 2) / max(132, mosaic.width);
             const light = overhead - 0.066 * offCenter ** 2 + 0.1 * noise(x * 0.078, y * 0.089);
             const edgeDistance = max(-x, x - mosaic.width, -y, y - mosaic.height);
             const patina = clamp((noise(x * 0.22 - 21, y * 0.21) + 0.03) * 2) * wear;

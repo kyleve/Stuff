@@ -26,8 +26,17 @@ export interface Mosaic {
 export type View = { x: number; y: number; width: number; height: number };
 
 // All measurements are relative to the upper-left corner of the colored field.
-export function framing(mosaic: Mosaic, wall: boolean): View {
+export type Preview = 'compact' | 'wide';
+
+export function framing(mosaic: Mosaic, wall: boolean, preview?: Preview): View {
     const { width, height, inset } = mosaic;
+    if (preview) {
+        // Keep the controls stationary while editing. Short words retain the
+        // same scale across eras. On phones leave room for the zoom control.
+        const w = Math.max(preview === 'compact' ? 112 : 145, width + 2 * inset + 12);
+        const h = w / (preview === 'compact' ? 1.8 : 2.9);
+        return { x: (width - w) / 2, y: (height - h) / 2, width: w, height: h };
+    }
     const h = height + 2 * inset + (wall ? 10 : 0);
     const w = wall ? Math.max(1.8 * h, width + 2 * inset + 12) : width + 2 * inset;
     return { x: (width - w) / 2, y: (height - h) / 2, width: w, height: h };
@@ -70,10 +79,12 @@ function dualFrame(width: number, height: number, tile: PlaceTile) {
 function wallTiles(width: number, height: number, inset: number, square: boolean, tile: PlaceTile) {
     const h = square ? 5.8 : 4.5;
     const w = square ? h : 2 * h;
-    const rows = Math.ceil((height + 2 * inset + 8) / h);
-    for (let row = -2; row <= rows; row++) {
+    const padding = Math.ceil((Math.max(112, width + 2 * inset + 12) / 1.8 - height) / (2 * h));
+    const rows = Math.ceil((height + 2 * inset) / h);
+    const extra = Math.ceil(Math.max(12, (145 - width) / 2) / w) + 1;
+    for (let row = -padding; row < rows + padding; row++) {
         const start = -inset - (square ? 0 : ((row & 1) * w) / 2);
-        for (let x = start - 7 * w; x < width + inset + 7 * w; x += w) {
+        for (let x = start - extra * w; x < width + inset + extra * w; x += w) {
             const y = -inset + row * h;
             if (x >= -inset && x + w <= width + inset && y >= -inset && y + h <= height + inset) continue;
             tile(rectangle(x, y, w, h), 'wall');
@@ -83,7 +94,6 @@ function wallTiles(width: number, height: number, inset: number, square: boolean
 
 // One unit is one ordinary Prince Street tessera. The IND grid is 15 rows
 // per capital, so a common 16-unit cap height takes slightly larger pieces.
-
 export function compose(design: Design): Mosaic {
     const { style, palette, text } = design;
     const ind = style === 'ind';

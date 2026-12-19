@@ -5,7 +5,8 @@
   "type": "module",
   "workspaces": [
     "Tools/InstallerKit/Site",
-    "Shared/Flyover/Web"
+    "Shared/Flyover/Web",
+    "SubwayMosaic"
   ],
   "scripts": {
     "check": "npm run check --workspaces --if-present",
@@ -13,9 +14,9 @@
     "format:python": "mise exec -- ruff format .",
     "format:python:check": "mise exec -- ruff format --check .",
     "lint:python": "mise exec -- ruff check .",
-    "lint:web": "eslint Shared/Flyover/Web Tools/InstallerKit/Site Tools/Tests/*.test.mjs *.config.mjs --max-warnings 0",
+    "lint:web": "eslint Shared/Flyover/Web Tools/InstallerKit/Site SubwayMosaic Tools/Tests/*.test.mjs *.config.mjs --max-warnings 0",
     "test:lint": "node --test Tools/Tests/lint_rules.test.mjs",
-    "lint:css": "stylelint 'Shared/Flyover/Web/src/**/*.css' 'Tools/InstallerKit/Site/src/**/*.css' --max-warnings 0"
+    "lint:css": "stylelint 'Shared/Flyover/Web/src/**/*.css' 'Tools/InstallerKit/Site/src/**/*.css' 'SubwayMosaic/src/**/*.css' --max-warnings 0"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.10",

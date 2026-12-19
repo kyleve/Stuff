@@ -1,0 +1,115 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test, type Page } from '@playwright/test';
+import { AxeBuilder } from '@axe-core/playwright';
+
+async function ready(page: Page) {
+    await expect(page.locator('#preview')).toHaveAttribute('aria-busy', 'false');
+    await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeEnabled();
+}
+
+test.beforeEach(async ({ page }) => {
+    await page.goto('/');
+    await ready(page);
+});
+
+test('quick edits, style, palette, weathering, zoom and reset', async ({ page }) => {
+    const name = page.getByLabel('Station name');
+    const sign = page.locator('#sign');
+    const bounds = await sign.boundingBox();
+    await name.fill('Astor');
+    await name.fill('X');
+    await name.fill('Washington Heights');
+    await page.getByLabel('Early IRT', { exact: true }).check();
+    await page.getByLabel('Russet').check();
+    await page.getByLabel('Weathering', { exact: true }).fill('98');
+    await ready(page);
+    await expect(sign).toHaveAttribute('aria-label', 'WASHINGTON HEIGHTS in the Early IRT style');
+    expect(await sign.boundingBox()).toEqual(bounds);
+    await expect(page.locator('#palette-name')).toHaveText('Russet');
+    await expect(page.locator('#wear-value')).toHaveText('98%');
+    const zoom = page.locator('#zoom');
+    const icon = await zoom.boundingBox();
+    expect(icon!.y).toBeGreaterThan(bounds!.y + bounds!.height * 0.66);
+    await zoom.click();
+    await expect(zoom).toHaveAttribute('aria-pressed', 'true');
+    const before = await sign.boundingBox();
+    await zoom.press('ArrowRight');
+    expect((await sign.boundingBox())!.x).toBeLessThan(before!.x);
+    await zoom.press('Escape');
+    await page.getByLabel('IND', { exact: true }).check();
+    await ready(page);
+    await expect(sign).toHaveAttribute('aria-label', 'WASHINGTON HEIGHTS in the IND style');
+    await page.getByRole('button', { name: 'Try another station' }).click();
+    await expect(name).not.toHaveValue('Washington Heights');
+    await page.getByText('Reset', { exact: true }).click();
+    await ready(page);
+    await expect(sign).toHaveAttribute('aria-label', 'PRINCE ST in the Dual Contracts style');
+    await expect(page.locator('#palette-name')).toHaveText('Cobalt');
+    await expect(page.locator('#wear-value')).toHaveText('40%');
+});
+
+test('invalid and blank input never exports an older design', async ({ page }) => {
+    const name = page.getByLabel('Station name');
+    for (const text of ['MUSEUM 🗽', ' ']) {
+        await name.fill(text);
+        await expect(page.locator('#sign')).toBeHidden();
+        await expect(page.locator('#export-button')).toBeDisabled();
+    }
+    await name.fill('Grand St');
+    await ready(page);
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', 'GRAND ST in the Dual Contracts style');
+});
+
+test('PNG and SVG downloads reflect the current design and crop', async ({ page }) => {
+    await page.getByLabel('Station name').fill('23rd St.');
+    await page.getByLabel('IND', { exact: true }).check();
+    await page.getByLabel('Marigold').check();
+    await ready(page);
+    for (const type of ['PNG', 'SVG']) {
+        await page.locator('#export-button').click();
+        await page.getByLabel(type, { exact: true }).check();
+        await page.getByLabel('Include surrounding wall').setChecked(type === 'PNG');
+        const pending = page.waitForEvent('download');
+        await page.getByRole('button', { name: 'Download ' + type }).click();
+        const download = await pending;
+        expect(download.suggestedFilename()).toBe('23rd-st-ind.' + type.toLowerCase());
+        const bytes = await readFile(await download.path());
+        if (type === 'PNG') {
+            expect(bytes.toString('ascii', 1, 4)).toBe('PNG');
+            expect(bytes.readUInt32BE(16)).toBe(4096);
+            expect(bytes.readUInt32BE(20)).toBeGreaterThan(1000);
+        } else {
+            const xml = bytes.toString();
+            expect(xml).toContain('<title>23RD ST.</title>');
+            expect(xml).toContain('<polygon');
+            expect(xml).not.toContain('<image');
+        }
+    }
+});
+
+test('a canceled PNG cannot close a reopened export sheet', async ({ page }) => {
+    await page.locator('#export-button').click();
+    await page.getByRole('button', { name: 'Download PNG' }).click();
+    await page.getByRole('button', { name: 'Close export' }).click();
+    await page.locator('#export-button').click();
+    await page.getByLabel('SVG', { exact: true }).check();
+    await expect(page.locator('#proof')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Download SVG' })).toBeEnabled();
+});
+
+test('layout and accessible controls at narrow and wide sizes', async ({ page }) => {
+    await page.waitForFunction(
+        () => document.querySelector('canvas[data-style="ind"]')?.getAttribute('width') === '390',
+    );
+    for (const width of [320, 390, 768, 1024, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        await ready(page);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+    for (const id of ['', 'guide-button', 'export-button']) {
+        if (id) await page.locator('#' + id).click();
+        const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+        expect(result.violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
+        if (id) await page.keyboard.press('Escape');
+    }
+});

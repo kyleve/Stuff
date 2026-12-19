@@ -76,3 +76,11 @@ void test('IRT motifs fit the entire frame even between repeat lengths', () => {
         assert.ok(Math.abs(expected - area) < 1e-6);
     }
 });
+
+void test('gaps between hand-cut pieces expose grout independently of offscreen tile colors', () => {
+    const mosaic = compose(initial);
+    const view = framing(mosaic, false);
+    const image = render(mosaic, view, 1024);
+    mosaic.tiles[0].rgb = [255, 0, 0];
+    assert.deepEqual(render(mosaic, view, 1024), image);
+});
