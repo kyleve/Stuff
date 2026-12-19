@@ -1,5 +1,7 @@
 # Apply a revision
 
+At the proposal handoff, [name the reviewed result](../../../../Plans/AGENTS.md#naming-a-review-revision) and return the pinned comparison and captured source links. Keep ordinary progress edits in the draft. Check the actual comparison before describing the change.
+
 This procedure integrates feedback, answers, and execution findings. Its caller owns question status, the checkpoint, publication, and GitHub replies.
 
 1. Read the overview, affected plans and dependencies, execution records, and relevant source.

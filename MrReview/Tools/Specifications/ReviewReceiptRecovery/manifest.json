@@ -1,0 +1,63 @@
+{
+  "source": "pluscal",
+  "module": "ReviewReceiptRecovery.tla",
+  "cases": [
+    {
+      "name": "FreezeOne",
+      "config": "FreezeOne.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant AllEvidenceKept is violated."
+    },
+    {
+      "name": "FreezeTwo",
+      "config": "FreezeTwo.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant AllEvidenceKept is violated."
+    },
+    {
+      "name": "ReplaceTwo",
+      "config": "ReplaceTwo.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant AllEvidenceKept is violated."
+    },
+    {
+      "name": "AccumulateOne",
+      "config": "AccumulateOne.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "AccumulateTwo",
+      "config": "AccumulateTwo.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "AccumulateThree",
+      "config": "AccumulateThree.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "TraceFreeze",
+      "config": "TraceFreeze.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoSplitRead is violated."
+    },
+    {
+      "name": "TraceReplace",
+      "config": "TraceReplace.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoSplitRead is violated."
+    },
+    {
+      "name": "TraceAccumulate",
+      "config": "TraceAccumulate.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoSplitRead is violated."
+    },
+    {
+      "name": "FailureWitness",
+      "config": "FailureWitness.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoRecoveryAfterFailures is violated."
+    }
+  ]
+}

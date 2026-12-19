@@ -347,6 +347,32 @@ let project = Project(
             settings: whereHostSettings(.share),
         ),
         .target(
+            name: "MrReviewServer",
+            destinations: [.mac],
+            product: .app,
+            bundleId: "com.stuff.mrreview.server",
+            deploymentTargets: .macOS("27.0"),
+            infoPlist: .extendingDefault(with: [
+                "CFBundleDisplayName": .string("Mr Review Server"),
+                "NSPrincipalClass": .string("NSApplication"),
+            ]),
+            sources: .paths(["//MrReview/Tools/ServerApp/Sources/**"]),
+            resources: [
+                .glob(pattern: "//MrReview/Tools/ServerApp/Resources/ReviewServer.icon/icon.json"),
+                .glob(pattern: "//MrReview/Tools/ServerApp/Resources/ServerMenuTemplate.pdf"),
+            ],
+            dependencies: [
+                .external(name: "LifecycleKit"),
+                .external(name: "SFSafeSymbols"),
+            ],
+            settings: .settings(base: [
+                "ASSETCATALOG_COMPILER_APPICON_NAME": "ReviewServer",
+                "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "",
+                "ENABLE_APP_SANDBOX": "NO",
+                "ENABLE_HARDENED_RUNTIME": "YES",
+            ]),
+        ),
+        .target(
             name: "RegionViewer",
             // The first (and only) target to opt into Mac Catalyst: a thin
             // standalone host for the WhereUI `RegionMapView` developer tool.
@@ -427,6 +453,12 @@ let project = Project(
         ),
     ],
     schemes: whereAudienceSchemes + individualTestSchemes(in: appProject) + [
+        .scheme(
+            name: "MrReviewServer",
+            shared: true,
+            buildAction: .buildAction(targets: ["MrReviewServer"]),
+            runAction: .runAction(executable: "MrReviewServer"),
+        ),
         .scheme(
             name: "RegionViewer",
             shared: true,

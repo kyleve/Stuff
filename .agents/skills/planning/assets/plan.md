@@ -14,6 +14,8 @@
 
 <!-- Show consequential choices with a useful diagram, matched comparison or measured example. Explain the result and limits in prose. Link local chart data under Review inputs. -->
 
+<!-- At a proposal handoff include changes to this page in the series revision and link the captured source. -->
+
 ## Review focus
 
 <!-- Optional. Replace the example with a linked decision and a reason, or remove this section. A nested quote can select a unique passage. See Plans/README.md. -->
@@ -100,6 +102,8 @@
 
 [Not started. Append concise dated results, commands, revisions, deviations, and remaining validation limits.]
 [If a revision invalidates evidence, label it stale and state which verification must repeat.]
+
+<!-- For local review link applicable note IDs to criteria, source versions and delivery evidence. Record separate sign-off and completion results, time, outstanding items and publication proof. -->
 
 ## Resume point
 
