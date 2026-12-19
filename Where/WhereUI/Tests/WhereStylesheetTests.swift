@@ -271,21 +271,48 @@ struct WhereStylesheetTests {
         let ink = sheet.calendar.overview.regionBand.opacity
         #expect(motion.opacity(at: 0, calendarOpacity: ink) == 0)
         #expect(motion.opacity(at: 1, calendarOpacity: ink) == 0)
-        #expect(motion.inkOpacity(at: 1) == 1)
+        #expect(motion.inkOpacity(in: .calendar, at: 1) == 1)
+        #expect(motion.inkOpacity(in: .timeline, at: 1) == 1)
         #expect(motion.screenOpacity(at: 1) == 1)
         #expect(motion.screenOpacity(at: 0) == 0)
+        var labelsFadedDuringFold = false
         for step in 1 ..< 100 {
             let progress = Double(step) / 100
             let travel = motion.travel(at: progress)
             #expect(motion.screenOpacity(at: progress) * motion
                 .screenOpacity(at: 1 - progress) == 0)
-            if travel == 1, motion.inkOpacity(at: progress) < 1 {
+            let ribbon = motion.inkOpacity(in: .timeline, at: progress)
+            if travel == 1, ribbon < 1 {
                 #expect(motion.opacity(at: progress, calendarOpacity: ink) == 1)
             }
             guard travel > 0, travel < 1 else { continue }
-            #expect(motion.inkOpacity(at: progress) == 0)
-            #expect(motion.inkOpacity(at: 1 - progress) == 0)
+            #expect(ribbon == 0)
+            let calendar = motion.inkOpacity(in: .calendar, at: 1 - progress)
+            if motion.pose(month: 1, at: travel).horizontal > 0 {
+                #expect(calendar == 0)
+            } else if calendar > 0, calendar < 1 {
+                labelsFadedDuringFold = true
+            }
             #expect(motion.opacity(at: progress, calendarOpacity: ink) > 0)
+        }
+        #expect(labelsFadedDuringFold)
+    }
+
+    @MainActor
+    @Test func monthsFoldInSequenceAndOnlyReboundAfterGathering() throws {
+        let motion = WhereStylesheet.default.yearModePicker.motion
+        let samples = (0 ... 100).map { motion.travel(at: Double($0) / 100) }
+        let january = samples.map { motion.pose(month: 1, at: $0) }
+        let december = samples.map { motion.pose(month: 12, at: $0) }
+        #expect(zip(january, december).contains { $0.fold > 0 && $1.fold == 0 })
+        for poses in [january, december] {
+            #expect(poses.contains { $0.fold > 0 && $0.horizontal == 0 && $0.offsetY > 0 })
+            #expect(poses
+                .contains { $0.fold < 1 && $0.horizontal > 0 && $0.vertical > $0.horizontal })
+            let landing = try #require(poses.firstIndex { $0.compression > 0 })
+            #expect(poses[landing...].allSatisfy { $0.horizontal == 1 && $0.vertical == 1 })
+            #expect(poses[landing...].contains { $0.compression < 0 })
+            #expect(poses.last?.compression == 0)
         }
     }
 

@@ -18,6 +18,7 @@ final class YearModeTransition {
         let report: YearReport
         let calendar: Calendar
         let styles: RegionStyleResolver
+        let motion: WhereStylesheet.YearModePickerStyle.Motion
     }
 
     enum Endpoint: Equatable {

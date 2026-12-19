@@ -46,7 +46,7 @@ struct YearModeContent: View {
             }
             .onScrollPhaseChange { _, phase in transition.scroll(phase, in: opening) }
             .id(opening.id)
-            .transition(screenTransition)
+            .transition(screenTransition(for: mode))
         }
         .transformEnvironment(\.calendarActive) { active in
             switch mode {
@@ -71,12 +71,22 @@ struct YearModeContent: View {
         } action: { transition.measureBounds($0) }
     }
 
-    private var screenTransition: AnyTransition {
+    private func screenTransition(for mode: YearMode) -> AnyTransition {
         guard allowsFlight else { return .opacity }
         let motion = stylesheet.yearModePicker.motion
         return .modifier(
-            active: YearScreenFade(transition: transition, motion: motion, animatableData: 0),
-            identity: YearScreenFade(transition: transition, motion: motion, animatableData: 1),
+            active: YearScreenFade(
+                transition: transition,
+                motion: motion,
+                mode: mode,
+                animatableData: 0,
+            ),
+            identity: YearScreenFade(
+                transition: transition,
+                motion: motion,
+                mode: mode,
+                animatableData: 1,
+            ),
         )
     }
 }
@@ -84,13 +94,15 @@ struct YearModeContent: View {
 private struct YearScreenFade: ViewModifier, Animatable {
     let transition: YearModeTransition
     let motion: WhereStylesheet.YearModePickerStyle.Motion
+    let mode: YearMode
     nonisolated var animatableData: Double
 
     func body(content: Content) -> some View {
         let moving = transition.flight != nil
+        let ink = moving ? motion.inkOpacity(in: mode, at: animatableData) : 1
         content
             .opacity(moving ? motion.screenOpacity(at: animatableData) : animatableData)
-            .environment(\.yearModeInkOpacity, moving ? motion.inkOpacity(at: animatableData) : 1)
+            .environment(\.yearModeInkOpacity, ink)
     }
 }
 

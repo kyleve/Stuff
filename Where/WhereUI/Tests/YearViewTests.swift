@@ -10,16 +10,24 @@ import WhereCore
 import WherePresentation
 @_spi(Testing) @testable import WhereUI
 
+extension YearModeFlight {
+    fileprivate var marks: [Mark] {
+        months.flatMap(\.marks)
+    }
+}
+
 @MainActor
 @Suite(.serialized)
 struct YearViewTests {
     private func grid(
         _ tile: CGRect,
         leadingBlanks: Int,
+        dayCount: Int = 31,
         direction: LayoutDirection = .leftToRight,
     ) -> YearOverviewMonth {
         YearOverviewMonth(
             tile: tile,
+            dayCount: dayCount,
             leadingBlanks: leadingBlanks,
             columns: 7,
             padding: 2,
@@ -52,6 +60,7 @@ struct YearViewTests {
             ], totals: [.california: 2, .newYork: 2]),
             calendar: Calendar(identifier: .gregorian),
             styles: .default,
+            motion: WhereStylesheet.default.yearModePicker.motion,
         )
         let viewport = CGRect(x: 8, y: 20, width: 400, height: 500)
         let tile = CGRect(x: 20, y: 120, width: 150, height: 100)
@@ -69,6 +78,7 @@ struct YearViewTests {
             destination: overview,
         ))
         #expect(there.marks.map(\.overview) == back.marks.map(\.overview))
+        #expect(there.marks.map(\.folded) == back.marks.map(\.folded))
         #expect(there.marks.map(\.ribbon) == back.marks.map(\.ribbon))
         let lanes = there.marks.filter { $0.day == shared }
         #expect(lanes.map(\.region) == Region.inCanonicalOrder([.california, .newYork]))
@@ -86,17 +96,34 @@ struct YearViewTests {
         // August 16 has no visit. The plan for August 17 is absent from recorded presence.
         #expect(there.marks.count == 4)
         #expect(there.marks.last?.ribbon.minX == 245)
-        let midY = there.bandBounds.midY
+        let next = try #require(there.marks.last)
+        let saturday = try #require(lanes.first)
+        #expect(tile.contains(saturday.folded))
+        #expect(saturday.folded.minY == next.folded.minY)
+        #expect(abs(next.folded.minX - saturday.folded.maxX - 2 * next.folded.width) < 0.001)
+        let band = there.bandBounds
+        let start = input.motion.pose(month: shared.month, at: 0)
+        let end = input.motion.pose(month: shared.month, at: 1)
         for mark in there.marks {
-            #expect(mark.frame(at: 0, bandMidY: midY, spread: 0) == mark.overview)
-            #expect(mark.frame(at: 1, bandMidY: midY, spread: 1) == mark.ribbon)
+            #expect(mark.frame(at: start, band: band) == mark.overview)
+            #expect(mark.frame(at: end, band: band) == mark.ribbon)
         }
-        let spread = WhereStylesheet.default.yearModePicker.motion.ribbonSpread(at: 0.5)
-        let halfway = lanes.map { $0.frame(at: 0.5, bandMidY: midY, spread: spread) }
-        try #require(halfway.count == 2)
-        #expect(halfway[0].maxY == halfway[1].minY)
-        #expect(halfway[0].minX == halfway[1].minX)
-        #expect(halfway[0].maxX == halfway[1].maxX)
+
+        try #require(lanes.count == 2)
+        for step in 0 ... 100 {
+            let pose = input.motion.pose(month: shared.month, at: Double(step) / 100)
+            let top = lanes[0].frame(at: pose, band: band)
+            let bottom = lanes[1].frame(at: pose, band: band)
+            #expect(top.height > 0)
+            #expect(abs(top.maxY - bottom.minY) < 0.001)
+            #expect(top.minX == bottom.minX)
+            #expect(top.maxX == bottom.maxX)
+            if pose.compression != 0 {
+                #expect(top.minX == saturday.ribbon.minX)
+                #expect(top.width == saturday.ribbon.width)
+                #expect(abs(top.union(bottom).midY - band.midY) < 0.001)
+            }
+        }
     }
 
     @Test func leapDayUsesTheWholeYearAndOnlyFullyVisibleTranslatedTiles() throws {
@@ -121,11 +148,13 @@ struct YearViewTests {
             ], totals: [.california: 1, .newYork: 1]),
             calendar: Calendar(identifier: .gregorian),
             styles: .default,
+            motion: WhereStylesheet.default.yearModePicker.motion,
         )
         let frame = CGRect(x: 20, y: 64, width: 366, height: 10)
+        let month = try grid(#require(tiles[february]), leadingBlanks: 2, dayCount: 29)
         let departure = YearModeTransition.Departure(
             input: input,
-            source: .overview(tiles.mapValues { grid($0, leadingBlanks: 2) }),
+            source: .overview([february: month]),
             viewport: viewport,
         )
         let flight = try #require(YearModeFlight(
@@ -133,6 +162,8 @@ struct YearViewTests {
             destination: .ribbon(.init(year: 2028, bounds: frame)),
         ))
         #expect(flight.marks.map(\.day) == [leapDay])
+        let folded = try #require(flight.marks.first?.folded)
+        #expect(abs(folded.maxX - input.motion.foldedBand(in: month.grid).maxX) < 0.001)
         #expect(flight.marks.first?.overview == CGRect(x: 116, y: 217, width: 40, height: 10))
         #expect(flight.marks.first?.ribbon == CGRect(x: 79, y: 64, width: 1, height: 10))
         #expect(YearModeFlight(
@@ -147,6 +178,7 @@ struct YearViewTests {
             report: PreviewSupport.sampleReport(),
             calendar: Calendar(identifier: .gregorian),
             styles: .default,
+            motion: WhereStylesheet.default.yearModePicker.motion,
         )
         let year = input.report.year
         let first = CalendarDay(year: year, month: 1, day: 1)

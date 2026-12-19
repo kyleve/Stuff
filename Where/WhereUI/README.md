@@ -119,8 +119,10 @@ Timeline stays also measure eagerly so resizing cannot shift the content origin.
 Timeline anchors refer to displayed stays, flights, or the estimate. The timeline opens at the estimate when available, below the recorded rows through today and any directly joined planned segment. Later rows continue underneath.
 Switching between the calendar and timeline restores each view independently.
 When switching between the compact overview and the pinned year ribbon, recorded
-days in fully visible months move from their weekday cells into the ribbon.
-Switching back unfolds the same dates into weeks. Shared days keep their lanes, blank dates keep their width and
+days fold into short strips inside each fully visible month. The months
+follow one another into the ribbon. Once the dates line up, the ribbon compresses
+and springs back in height. Switching back retraces the fold into weeks.
+Shared days keep their lanes, blank dates keep their width and
 planned dates stay on the calendar. A second tap, scrolling or a layout change
 discards the drawing. Detail, separated ribbons and Reduce Motion use the crossfade alone.
 

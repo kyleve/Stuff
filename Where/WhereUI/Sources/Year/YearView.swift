@@ -50,7 +50,12 @@ struct YearView: View {
               stylesheet.timeline.tracksReading,
               report.loadState == .loaded, let year = report.report,
               year.year == report.selectedYear else { return nil }
-        return .init(report: year, calendar: report.calendar, styles: regionStyles)
+        return .init(
+            report: year,
+            calendar: report.calendar,
+            styles: regionStyles,
+            motion: stylesheet.yearModePicker.motion,
+        )
     }
 
     private func select(_ mode: YearMode) {

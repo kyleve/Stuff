@@ -32,13 +32,17 @@ nonisolated struct YearModeOverlay: View, Animatable {
                 Canvas { context, _ in
                     context.translateBy(x: -origin.x, y: -origin.y)
                     let band = flight.bandBounds
-                    if progress == 1 {
-                        context.clip(to: Capsule().path(in: band))
-                    }
-                    let spread = motion.ribbonSpread(at: progress)
-                    for mark in flight.marks {
-                        let rect = mark.frame(at: progress, bandMidY: band.midY, spread: spread)
-                        context.fill(Path(rect), with: .color(mark.tint))
+                    for month in flight.months {
+                        let pose = motion.pose(month: month.number, at: progress)
+                        var ink = context
+                        if pose.horizontal == 1 {
+                            let bounds = band.insetBy(dx: 0, dy: pose.compression / 2)
+                            ink.clip(to: Capsule().path(in: bounds))
+                        }
+                        for mark in month.marks {
+                            let rect = mark.frame(at: pose, band: band)
+                            ink.fill(Path(rect), with: .color(mark.tint))
+                        }
                     }
                 }
             }

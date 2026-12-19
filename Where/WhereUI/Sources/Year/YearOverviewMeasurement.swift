@@ -9,6 +9,7 @@ extension EnvironmentValues {
 /// clipping, then use its grid metrics to locate days without 365 new anchors.
 struct YearOverviewMonth: Equatable {
     let tile: CGRect
+    let dayCount: Int
     let leadingBlanks: Int
     let columns: Int
     let padding: CGFloat
@@ -16,8 +17,19 @@ struct YearOverviewMonth: Equatable {
     let dayHeight: CGFloat
     let direction: LayoutDirection
 
+    var grid: CGRect {
+        let rows = CGFloat(CalendarDayGrid.compactWeekCount)
+        let height = rows * dayHeight + (rows - 1) * spacing
+        return CGRect(
+            x: tile.minX + padding,
+            y: tile.maxY - padding - height,
+            width: tile.width - 2 * padding,
+            height: height,
+        )
+    }
+
     func cell(day: Int) -> CGRect? {
-        guard columns > 0, day > 0, dayHeight > 0 else { return nil }
+        guard columns > 0, day > 0, day <= dayCount, dayHeight > 0 else { return nil }
         let index = leadingBlanks + day - 1
         let weekday = index % columns
         let column = switch direction {
@@ -26,15 +38,14 @@ struct YearOverviewMonth: Equatable {
             @unknown default: weekday
         }
         let row = index / columns
-        let width = (tile.width - 2 * padding - CGFloat(columns - 1) * spacing) / CGFloat(columns)
-        let rowFromBottom = CalendarDayGrid.compactWeekCount - row - 1
+        let width = (grid.width - CGFloat(columns - 1) * spacing) / CGFloat(columns)
         let cell = CGRect(
-            x: tile.minX + padding + CGFloat(column) * (width + spacing),
-            y: tile.maxY - padding - dayHeight - CGFloat(rowFromBottom) * (dayHeight + spacing),
+            x: grid.minX + CGFloat(column) * (width + spacing),
+            y: grid.minY + CGFloat(row) * (dayHeight + spacing),
             width: width,
             height: dayHeight,
         )
-        return width > 0 && rowFromBottom >= 0 && tile.contains(cell) ? cell : nil
+        return width > 0 && tile.contains(cell) ? cell : nil
     }
 }
 
@@ -100,6 +111,7 @@ struct YearOverviewMeasurement: View {
             guard let tile = tiles[first] else { return }
             frames[first] = YearOverviewMonth(
                 tile: tile,
+                dayCount: month.days.count,
                 leadingBlanks: month.leadingBlankCount,
                 columns: month.weekdayCount,
                 padding: style.month.padding,
