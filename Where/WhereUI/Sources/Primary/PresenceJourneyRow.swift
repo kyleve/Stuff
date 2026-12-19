@@ -13,6 +13,7 @@ struct PresenceJourneyRow: View {
 
     @Environment(\.stylesheet) private var stylesheet
     @Environment(\.regionStyles) private var regionStyles
+    @Environment(\.timelineReading) private var reading
 
     var body: some View {
         let timeline = stylesheet.timeline
@@ -65,6 +66,10 @@ struct PresenceJourneyRow: View {
                 )
             }
         }
+        // The gap and a joined plan below the card never represent recorded days.
+        .anchorPreference(key: TimelineCardFrames.self, value: .bounds) { bounds in
+            reading == nil ? [:] : [.recorded(stint.id): bounds]
+        }
         .padding(cardPosition.gapEdges, row.gap / 2)
         .background(alignment: .leading) {
             PresenceJourneyRail(
@@ -72,6 +77,7 @@ struct PresenceJourneyRow: View {
                 marker: .region(style.emoji),
                 isFirst: isFirst,
                 isLast: isLast,
+                recordedStay: stint,
             )
         }
         .accessibilityElement(children: .combine)

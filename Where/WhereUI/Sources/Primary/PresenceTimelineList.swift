@@ -36,6 +36,7 @@ struct PresenceTimelineList: View {
     let presentation: Presentation
     private let suppliedPlanningDestination: Binding<PlannedStaysDestination?>?
     @State private var localPlanningDestination: PlannedStaysDestination?
+    @State private var reading = TimelineReading()
     @BScrollPosition<RowID, Int> private var position: ScrollPosition
     enum ScrollRole: Hashable {
         case timeline
@@ -114,6 +115,7 @@ struct PresenceTimelineList: View {
             } else {
                 PresenceTimelineScroll(
                     report: report,
+                    reading: reading,
                     items: items,
                     forecasts: forecasts,
                     awaitsForecast: awaitsForecast,
@@ -239,6 +241,18 @@ private struct EmptyPresenceTimeline: View {
                 ) {
                     NavigationStack {
                         PresenceTimelineList(report: PreviewSupport.loadedYearReportModel())
+                    }
+                },
+                // Without the estimate, the New York card spans the midpoint.
+                // WithData keeps the same year's unmarked estimate in view.
+                whereThemeSnapshot(
+                    name: "Reading",
+                    configurations: .fullContentPhoneLightDark,
+                    measurementReadiness: .immediate,
+                ) {
+                    NavigationStack {
+                        PresenceTimelineList(report: PreviewSupport
+                            .loadedYearReportModelWithEstimatedTimeHidden())
                     }
                 },
                 whereSnapshot(name: "InitialBottom", configurations: .phoneLightDark) {

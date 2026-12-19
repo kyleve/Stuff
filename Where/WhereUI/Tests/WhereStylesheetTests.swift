@@ -146,6 +146,30 @@ struct WhereStylesheetTests {
     }
 
     @MainActor
+    @Test func onlyThePinnedCombinedRibbonTracksReading() throws {
+        var context = BContext(traits: .system)
+        context.traitOverrides.contentSizeCategory = .init(DynamicTypeSize.large)
+        context.traitOverrides.accessibility = BAccessibility()
+        let regular = try context.stylesheets.get(WhereStylesheet.self).timeline
+        #expect(regular.tracksReading)
+        #expect(regular.reading.animation != nil)
+        #expect(regular.reading.nodeStrokeWidth > regular.rail.nodeStrokeWidth)
+
+        context.traitOverrides.accessibility = BAccessibility(isReduceMotionEnabled: true)
+        let still = try context.stylesheets.get(WhereStylesheet.self).timeline
+        #expect(still.tracksReading)
+        #expect(still.reading.animation == nil)
+        context.traitOverrides.accessibility = BAccessibility(shouldDifferentiateWithoutColor: true)
+        let separate = try context.stylesheets.get(WhereStylesheet.self).timeline
+        #expect(separate.ribbon.separatesRegions)
+        #expect(!separate.tracksReading)
+        context.traitOverrides.accessibility = BAccessibility()
+        context.traitOverrides.contentSizeCategory = .init(DynamicTypeSize.accessibility1)
+        let large = try context.stylesheets.get(WhereStylesheet.self).timeline
+        #expect(!large.tracksReading)
+    }
+
+    @MainActor
     @Test func syncRowsGiveAccessibilityTextTheFullWidth() throws {
         var context = BContext(traits: .system)
         context.traitOverrides.contentSizeCategory = .init(DynamicTypeSize.xxxLarge)

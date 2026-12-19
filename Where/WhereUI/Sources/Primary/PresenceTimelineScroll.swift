@@ -4,6 +4,7 @@ import WhereCore
 
 struct PresenceTimelineScroll: View {
     let report: YearReportModel
+    let reading: TimelineReading
     let items: [PresenceTimelineRows.Item]
     let forecasts: [LocationForecast]
     let awaitsForecast: Bool
@@ -13,8 +14,8 @@ struct PresenceTimelineScroll: View {
     @Environment(\.stylesheet) private var stylesheet
 
     var body: some View {
-        let pinsOverview = stylesheet.timeline.overview
-            .pinsToViewport
+        let pinsOverview = stylesheet.timeline.overview.pinsToViewport
+        let tracksReading = stylesheet.timeline.tracksReading
 
         VStack(spacing: 0) {
             if pinsOverview {
@@ -57,6 +58,16 @@ struct PresenceTimelineScroll: View {
                 )
                 .padding(.bottom, items.last == .estimate ? 0 : stylesheet.spacing.large)
                 .whereContentRoot()
+                .overlayPreferenceValue(TimelineCardFrames.self) { anchors in
+                    if tracksReading {
+                        TimelineCardMeasurement(items: items, anchors: anchors, reading: reading)
+                    }
+                }
+            }
+            .onScrollGeometryChange(for: CGFloat?.self) { geometry in
+                tracksReading ? TimelineReading.midpoint(in: geometry) : nil
+            } action: { _, midpoint in
+                reading.updateMidpoint(midpoint)
             }
             .scrollPosition($position)
             .task(id: TimelineLayoutID(
@@ -70,6 +81,13 @@ struct PresenceTimelineScroll: View {
             .defaultScrollAnchor(.bottom, for: .initialOffset)
             .id(report.selectedYear)
         }
+        .environment(\.timelineReading, tracksReading ? reading : nil)
+        .onChange(of: tracksReading) {
+            if !tracksReading {
+                reading.reset()
+            }
+        }
+        .onDisappear { reading.reset() }
     }
 
     private struct TimelineLayoutID: Equatable {
