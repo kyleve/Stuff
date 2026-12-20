@@ -7,6 +7,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 
 from Tools import ci_circleci
+from Tools.ci_changes import Decision
 from Tools.Tests.ci_test_support import GitRepository
 
 
@@ -67,6 +68,19 @@ class CICircleCITests(unittest.TestCase):
         self.assertEqual(payload["configuration"], "version: 2.1\n")
         self.assertEqual(payload["continuation-key"], "synthetic-secret")
 
+    def test_subway_mosaic_requires_no_mac_until_another_input_changes(self):
+        self.repo.write("SubwayMosaic/src/sign.ts", "sign")
+        head = self.repo.commit()
+        self.assertEqual(self.request(CI_HEAD_SHA=head)["parameters"], SKIP)
+        self.assertEqual(
+            self.request(CI_HEAD_SHA=head, CI_MANUAL_FULL_GATE="true")["parameters"],
+            FULL,
+        )
+        self.repo.write("package-lock.json", "shared")
+        self.assertEqual(
+            self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], FULL
+        )
+
     def test_mr_review_and_docs_select_one_mac_until_another_input_changes(self):
         self.repo.write("MrReview/MrReviewUI/Sources/Reader.swift", "// reader\n")
         head = self.repo.commit()
@@ -97,9 +111,18 @@ class CICircleCITests(unittest.TestCase):
 
     def test_conflicting_shortcuts_keep_full_ci(self):
         with patch.object(ci_circleci, "classify_changes") as classify:
-            classify.return_value.skip_validation = True
-            classify.return_value.mr_review_only = True
-            self.assertEqual(self.request()["parameters"], FULL)
+            for docs, review, mosaic in (
+                (True, True, False),
+                (False, True, True),
+                (True, False, True),
+            ):
+                classify.return_value = Decision(
+                    docs,
+                    "conflicting scopes",
+                    mr_review_only=review,
+                    subway_mosaic_only=mosaic,
+                )
+                self.assertEqual(self.request()["parameters"], FULL)
 
     def test_main_push_classifies_the_revision_and_force_flag_from_the_provider(self):
         with (
@@ -108,8 +131,7 @@ class CICircleCITests(unittest.TestCase):
             ) as get,
             patch.object(ci_circleci, "classify_changes") as classify,
         ):
-            classify.return_value.skip_validation = True
-            classify.return_value.mr_review_only = False
+            classify.return_value = Decision(True, "verified merge")
             payload = self.request(**MAIN_PUSH)
         get.assert_called_once_with(f"pipeline/{PIPELINE_ID}/values")
         classify.assert_called_once_with(

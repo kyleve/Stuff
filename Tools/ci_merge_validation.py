@@ -113,7 +113,8 @@ def validated_pr(root, repository, revision, tree, get, before, classify_push):
             f"GitHub Actions has no verified run for PR #{number}"
         )
     detail = ""
-    if actions.documentation_only or actions.mr_review_only:
+    skip_native = actions.documentation_only or actions.subway_mosaic_only
+    if skip_native or actions.mr_review_only:
         if not before:
             before = previous_main_tip(get, revision, pr["merged_at"])
             if not before:
@@ -126,20 +127,22 @@ def validated_pr(root, repository, revision, tree, get, before, classify_push):
         if (
             landed.skip_validation != actions.documentation_only
             or landed.mr_review_only != actions.mr_review_only
+            or landed.subway_mosaic_only != actions.subway_mosaic_only
         ):
             return None
-        detail = (
-            " (documentation-only push)"
-            if actions.documentation_only
-            else " (Mr Review push)"
-        )
+        if actions.documentation_only:
+            detail = " (documentation-only push)"
+        elif actions.mr_review_only:
+            detail = " (Mr Review push)"
+        else:
+            detail = " (Subway Mosaic push)"
     native = validated_native_run(
         get,
         head,
         repository,
         number,
         jobs["circleci"],
-        documentation_only=actions.documentation_only,
+        skip_native=skip_native,
         mr_review_only=actions.mr_review_only,
     )
     if not native:

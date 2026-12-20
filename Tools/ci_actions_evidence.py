@@ -8,6 +8,7 @@ class ActionsRun:
     url: str
     documentation_only: bool
     mr_review_only: bool = False
+    subway_mosaic_only: bool = False
 
 
 def succeeded(record):
@@ -64,12 +65,19 @@ def validated_actions_run(get, pr_number, head_sha, tree_sha, jobs_config):
     steps = by_name[classifier]["steps"]
     if not any(step["name"] == marker and succeeded(step) for step in steps):
         return None
-    scope = [step for step in steps if step["name"] == jobs_config["mr_review_step"]]
-    if len(scope) > 1 or (scope and scope[0]["status"] != "completed"):
-        return None
-    narrowed = bool(scope and succeeded(scope[0]))
-    if scope and not narrowed and scope[0]["conclusion"] != "skipped":
-        return None
+    selected = None
+    for scope in ("mr_review", "subway_mosaic"):
+        name = jobs_config[f"{scope}_step"]
+        matches = [step for step in steps if step["name"] == name]
+        if not matches:
+            continue
+        if len(matches) != 1 or matches[0]["status"] != "completed":
+            return None
+        if matches[0]["conclusion"] == "skipped":
+            continue
+        if not succeeded(matches[0]) or selected is not None:
+            return None
+        selected = scope
 
     workers = set(jobs_config["workers"])
     skipped = {name for name in workers if by_name[name]["conclusion"] == "skipped"}
@@ -77,13 +85,16 @@ def validated_actions_run(get, pr_number, head_sha, tree_sha, jobs_config):
         return None
     # A mixed set of successful and skipped workers could also be an interrupted
     # run. Only the classifier can attest that this exact subset was intentional.
-    if narrowed:
-        expected = set(jobs_config["mr_review_skipped_workers"])
+    if selected:
+        expected = set(jobs_config[f"{selected}_skipped_workers"])
         if skipped != expected or not skipped or skipped == workers:
             return None
     elif skipped and skipped != workers:
         return None
     url = f"https://github.com/{run['repository']['full_name']}/actions/runs/{run_id}/attempts/{attempt}"
     return ActionsRun(
-        url, documentation_only=skipped == workers, mr_review_only=narrowed
+        url,
+        documentation_only=skipped == workers,
+        mr_review_only=selected == "mr_review",
+        subway_mosaic_only=selected == "subway_mosaic",
     )

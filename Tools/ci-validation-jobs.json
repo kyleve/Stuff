@@ -3,6 +3,13 @@
     "classifier": "Classify changes",
     "mr_review_step": "Validate Mr Review scope",
     "mr_review_skipped_workers": ["Tool Tests", "Web Checks & Tests"],
+    "subway_mosaic_step": "Validate Subway Mosaic scope",
+    "subway_mosaic_skipped_workers": [
+      "Lint & Formatting",
+      "Tool Tests",
+      "Bumper Bowling",
+      "Build & Test (macOS)"
+    ],
     "workers": [
       "Lint & Formatting",
       "Tool Tests",

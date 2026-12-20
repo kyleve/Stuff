@@ -212,7 +212,7 @@ Tool Tests runs the offline RegionKit boundary fixtures when a PR changes `Where
 
 CircleCI starts with [`.circleci/config.yml`](../.circleci/config.yml) on Linux.
 [`ci_circleci.py`](ci_circleci.py) passes the decision to [`.circleci/continue.yml`](../.circleci/continue.yml) through the continuation API.
-Documentation-only PRs and verified merges complete the existing `iOS CI` workflow with a small Linux job.
+Documentation-only PRs, Subway Mosaic PRs and verified merges complete the existing `iOS CI` workflow with a small Linux job.
 Mr Review has the focused path below. Other PRs retain the existing macOS build and test graph.
 Installer and Flyover publication retain their event gates, parameters, and signing boundaries.
 If setup fails before publication starts, both controllers stop on the next poll and report failure.
@@ -221,6 +221,12 @@ Setup passes only `validation_scope` to continuation. The original pipeline para
 This flow requires CircleCI's dynamic configuration setting, which new projects enable by default.
 After a setup failure, trigger a new pipeline. CircleCI does not permit continuation twice for the same pipeline.
 See [CircleCI's dynamic configuration requirements](https://circleci.com/docs/guides/orchestrate/dynamic-config/).
+
+### Subway Mosaic changes
+
+When the only changes outside eligible documentation are regular, non-executable editor files, GitHub runs guidance validation and **Web Checks & Tests**. The [path rules](ci_paths.py) cover the editor's source, public assets, tests, configuration and example images. Changes to workspace manifests, shared tooling or other products keep the full set of workers.
+
+The focused web job uses the shared npm install, lints the editor, checks Astro and runs the editor's unit tests. It also runs the two publication tests that verify the Pages and custom-domain paths. Chromium and WebKit exercise the production build at `/Stuff/subway-tile/`. Mixed PRs touching the editor and changes to shared web dependencies or the build launcher also run these browser tests. Unrelated native PRs skip them.
 
 ### Mr Review changes
 
@@ -241,7 +247,7 @@ On a non-forced push to main, the selectors look up the merged PR for the exact 
 - GitHub Actions records the PR number and checked-out tree during its guidance check. The selector verifies that marker and the configured jobs in one successful PR workflow attempt.
 - CircleCI runs on the PR head. The selector verifies the configured native job statuses from the CircleCI app, then checks the workflow and pipeline for the PR number, repository, checkout and configuration.
 - Auto-merge can trigger main before the APIs show the merged PR or its successful checks. If either is missing, the Linux selector logs what it could not verify and checks the full evidence once more after 65 seconds, allowing GitHub’s 60-second response cache to expire.
-- A Mr Review merge requires the explicit scope step, the exact skipped workers, the matching CircleCI job and a fresh classification of the entire landed range. A mixed or partial run cannot substitute for either provider’s proof.
+- Mr Review and Subway Mosaic merges require the explicit scope step, the exact skipped workers, the matching CircleCI job and a fresh classification of the entire landed range. A mixed or partial run cannot substitute for either provider’s proof.
 - A documentation-only merge needs the successful GitHub guidance check and CircleCI documentation job from the PR. Both selectors also apply the documentation policy to the full change that landed on main. GitHub supplies the previous main SHA in its push event. CircleCI reads it from GitHub's matching branch activity.
 - Each selector logs both run links when it reuses validation. Direct changes, forced pushes, partial checks, and missing evidence select full CI. Runs predating the GitHub tree marker also take that path.
 

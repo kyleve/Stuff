@@ -97,7 +97,7 @@ being written off as untestable from a cloud agent.
 
 - `format` (**Lint & Formatting**) runs language linters, formatting checks, lint-rule tests, symbol and catalog checks, and attribution validation.
 - `test-tools` (**Tool Tests**) runs the Python and Ruby tool suites, CircleCI helper tests, and snapshot-plan validation.
-- `test-web` (**Web Checks & Tests**) runs Astro/TypeScript checks, web unit tests, and Flyover browser regressions.
+- `test-web` (**Web Checks & Tests**) runs Astro/TypeScript checks, web unit tests and browser regressions. [Subway Mosaic changes](../../Tools/README.md#subway-mosaic-changes) can select just the editor's checks in this job.
 - `architecture` (**Bumper Bowling**) and `test-macos` (**Build & Test (macOS)**) retain their separate checks.
 
 Require the three split job statuses directly in main’s branch protection.

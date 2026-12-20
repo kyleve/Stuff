@@ -53,7 +53,7 @@ class NativeEvidenceTests(unittest.TestCase):
         config=CONFIG,
         workflow=None,
         values=None,
-        documentation_only=False,
+        skip_native=False,
         mr_review_only=False,
         job_page=None,
     ):
@@ -73,7 +73,7 @@ class NativeEvidenceTests(unittest.TestCase):
             542,
             config,
             circle_get=circle.__getitem__,
-            documentation_only=documentation_only,
+            skip_native=skip_native,
             mr_review_only=mr_review_only,
         )
         get.assert_called_once_with(f"commits/{HEAD}/statuses?per_page=100")
@@ -83,29 +83,27 @@ class NativeEvidenceTests(unittest.TestCase):
         older_pending = {**self.statuses[0], "state": "pending"}
         self.assertEqual(self.evidence([*self.statuses, older_pending]), WORKFLOW)
 
-    def test_documentation_only_or_partial_pr_run_has_no_proof(self):
+    def test_skipped_or_partial_pr_run_has_no_proof(self):
         for missing in range(len(self.statuses)):
             with self.subTest(missing=missing):
                 remaining = self.statuses[:missing] + self.statuses[missing + 1 :]
                 self.assertIsNone(self.evidence(remaining))
 
-    def test_documentation_status_only_proves_the_matching_pr_validation_mode(self):
+    def test_skipped_status_only_proves_the_matching_pr_validation_mode(self):
         status = {**self.statuses[0], "context": "ci/circleci: Skip validation"}
-        self.assertEqual(self.evidence([status], documentation_only=True), WORKFLOW)
+        self.assertEqual(self.evidence([status], skip_native=True), WORKFLOW)
         self.assertIsNone(self.evidence([status]))
-        self.assertIsNone(self.evidence(self.statuses, documentation_only=True))
+        self.assertIsNone(self.evidence(self.statuses, skip_native=True))
         self.assertIsNone(
-            self.evidence(
-                [{**status, "state": "pending"}, status], documentation_only=True
-            )
+            self.evidence([{**status, "state": "pending"}, status], skip_native=True)
         )
         self.assertIsNone(
-            self.evidence([{**status, "creator": None}], documentation_only=True)
+            self.evidence([{**status, "creator": None}], skip_native=True)
         )
         self.assertIsNone(
             self.evidence(
                 [status],
-                documentation_only=True,
+                skip_native=True,
                 values={**self.values, "pipeline.event.name": "push"},
             )
         )
@@ -136,7 +134,7 @@ class NativeEvidenceTests(unittest.TestCase):
         self.assertEqual(scoped([status, *self.statuses]), WORKFLOW)
         self.assertIsNone(scoped([*self.statuses, status]))
         self.assertIsNone(self.evidence([status, *self.statuses]))
-        self.assertIsNone(self.evidence([status], documentation_only=True))
+        self.assertIsNone(self.evidence([status], skip_native=True))
         self.assertIsNone(scoped(self.statuses))
         self.assertIsNone(scoped([{**status, "state": "pending"}, status]))
         self.assertIsNone(scoped([{**status, "creator": None}]))

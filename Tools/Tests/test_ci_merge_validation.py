@@ -120,7 +120,7 @@ class MergedValidationTests(unittest.TestCase):
         result = self.classify(base=self.before)
         self.assertTrue(result.skip_validation)
         self.assertIn("documentation-only push", result.reason)
-        self.assertTrue(self.native.call_args.kwargs["documentation_only"])
+        self.assertTrue(self.native.call_args.kwargs["skip_native"])
         self.native.reset_mock()
         # The associated PR and final commit contain only Markdown. The push
         # also included a previous commit changing app.py.
@@ -140,13 +140,29 @@ class MergedValidationTests(unittest.TestCase):
         # This range includes the preceding documentation squash too.
         self.assert_merge_command("Mr Review push")
         self.assertTrue(self.native.call_args.kwargs["mr_review_only"])
-        self.assertFalse(self.native.call_args.kwargs["documentation_only"])
+        self.assertFalse(self.native.call_args.kwargs["skip_native"])
         self.native.reset_mock()
         for base in (self.old_main, self.landed, "f" * 40, "unknown"):
             with self.subTest(base=base):
                 result = self.classify(base=base)
                 self.assertFalse(result.skip_validation)
                 self.assertFalse(result.mr_review_only)
+        self.native.assert_not_called()
+        self.native.return_value = None
+        self.assertFalse(self.classify(base=self.before).skip_validation)
+
+    def test_subway_mosaic_push_requires_the_skipped_job_and_exact_landed_scope(self):
+        self.squash("mosaic", "SubwayMosaic/src/sign.ts", "export const size = 72\n")
+        self.actions.return_value = ActionsRun(
+            self.actions.return_value.url,
+            documentation_only=False,
+            subway_mosaic_only=True,
+        )
+        self.assert_merge_command("Subway Mosaic push")
+        self.assertTrue(self.native.call_args.kwargs["skip_native"])
+        self.assertFalse(self.native.call_args.kwargs["mr_review_only"])
+        self.native.reset_mock()
+        self.assertFalse(self.classify(base=self.old_main).skip_validation)
         self.native.assert_not_called()
         self.native.return_value = None
         self.assertFalse(self.classify(base=self.before).skip_validation)
@@ -204,7 +220,8 @@ class MergedValidationTests(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertEqual(
             stdout.getvalue(),
-            "skip_validation=true\nrun_boundary_tests=false\nrun_installer_preflight=false\nmr_review_only=false\n",
+            "skip_validation=true\nrun_boundary_tests=false\nrun_installer_preflight=false\n"
+            "mr_review_only=false\nsubway_mosaic_only=false\nrun_mosaic_browser=false\n",
         )
         self.assertIn(reason, stderr.getvalue())
         self.assertIn(self.native.return_value, stderr.getvalue())
