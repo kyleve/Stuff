@@ -2,6 +2,8 @@ import AccessibilitySnapshotParser
 import SwiftUI
 import TestHostSupport
 import Testing
+import WhereCore
+import WherePresentation
 @testable import WhereUI
 
 /// Covers the decentralized settings search index: that every group is
@@ -96,6 +98,14 @@ struct SettingsSearchTests {
         #expect(destinations.contains(.devices))
         #expect(destinations.contains(.dataResolution))
         #expect(destinations.contains(.appearance))
+    }
+
+    @Test(arguments: WhereTheme.allCases)
+    func themeNamesFocusTheAppearancePicker(theme: WhereTheme) {
+        #expect(SettingsCatalog.results(matching: theme.title).contains {
+            $0.destination == .appearance
+                && $0.focus == SettingsFocus(AppearanceSettingsView.Item.theme)
+        })
     }
 
     @Test func matchesLocationForecastVisibilityOnEstimateKeyword() {

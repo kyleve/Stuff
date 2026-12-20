@@ -5,14 +5,16 @@ import SwiftUI
 /// Stationary, noninteractive paper texture for the selected year's visited regions.
 struct LocationsBackground: View {
     let regions: [Region]
-    var paper: WhereStylesheet.LocationsBackgroundStyle.Paper = .standard
+    var paper: WhereStylesheet.LocationsBackgroundStyle.Paper = .locations
 
     @Environment(\.stylesheet.locationsBackground) private var style
 
     var body: some View {
         ZStack {
             style.color(for: paper)
-            if style.showsInk {
+            if let wall = style.wall(for: paper) {
+                RegionSilhouetteGrid(regions: style.showsInk ? regions : [], wall: wall)
+            } else if style.showsInk {
                 SecurityPrintRosette(
                     tint: style.ink,
                     wobble: style.rosette.wobble,

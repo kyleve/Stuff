@@ -8,6 +8,7 @@ import WhereCore
 struct WhereThemeOverrides: Equatable {
     var tooltip: BTooltipStyle?
     var card = Card()
+    var wall: WhereStylesheet.TileWall?
     var elsewhere = Elsewhere()
     var flightStatusSurface: WhereStylesheet.SurfaceTreatment?
     var welcome = Welcome()
@@ -28,6 +29,23 @@ struct WhereThemeOverrides: Equatable {
         struct Variant: Equatable {
             var surface: WhereStylesheet.SurfaceTreatment?
             var contentTint: WhereStylesheet.TintAdjustment?
+            var cornerRadius: CGFloat?
+            var mosaic: WhereStylesheet.Mosaic?
+
+            func apply(to style: inout WhereStylesheet.CardStyle) {
+                if let surface {
+                    style.surface = surface
+                }
+                if let contentTint {
+                    style.contentTint = contentTint
+                }
+                if let cornerRadius {
+                    style.cornerRadius = cornerRadius
+                }
+                if let mosaic {
+                    style.mosaic = mosaic
+                }
+            }
         }
     }
 
@@ -66,6 +84,7 @@ struct WhereThemeOverrides: Equatable {
         switch theme {
             case .standard: Self()
             case .alternate: WhereFlatTheme.overrides(traits: traits, base: base)
+            case .subway: WhereSubwayTheme.overrides(traits: traits, base: base)
         }
     }
 
@@ -77,18 +96,11 @@ struct WhereThemeOverrides: Equatable {
         if let value = onboarding.usesOpaqueSurfaces {
             sheet.onboarding.usesOpaqueSurfaces = value
         }
-        if let value = card.regular.surface {
-            sheet.card.regular.surface = value
+        if let wall {
+            sheet.locationsBackground.wall = wall
         }
-        if let value = card.regular.contentTint {
-            sheet.card.regular.contentTint = value
-        }
-        if let value = card.compact.surface {
-            sheet.card.compact.surface = value
-        }
-        if let value = card.compact.contentTint {
-            sheet.card.compact.contentTint = value
-        }
+        card.regular.apply(to: &sheet.card.regular)
+        card.compact.apply(to: &sheet.card.compact)
         if let value = card.haloOpacity {
             sheet.card.constellation.haloOpacity = value
         }

@@ -2,6 +2,7 @@ import SFSafeSymbols
 import SnapshotKit
 import SwiftUI
 import WhereCore
+import WherePresentation
 
 /// Settings drill-in for presentation choices: theme, Locations-card overlays
 /// and alternate app icon.
@@ -91,7 +92,8 @@ extension AppearanceSettingsView: SettingsSection {
         var keywords: [String] {
             switch self {
                 case .theme:
-                    splitKeywords(String(localized: .settingsKeywordsTheme))
+                    WhereTheme.allCases.map(\.title)
+                        + splitKeywords(String(localized: .settingsKeywordsTheme))
                 case .locationDots:
                     splitKeywords(String(localized: .settingsKeywordsLocationDots))
                 case .locationForecasts:
@@ -199,26 +201,28 @@ private struct AppearanceAppIconSection: View {
     extension AppearanceSettingsView: SnapshotProviding {
         static var snapshots: [SnapshotCase] {
             let cache = PreviewSupport.snapshotArtworkCache
-            whereSnapshot(
-                name: "FlatSelected",
-                configurations: .fullContentPhoneLightDark,
-                theme: .alternate,
-                measurementReadiness: .immediate,
-                prepareForCapture: {
-                    await PreviewSupport.loadCardArtwork(for: [.california], cache: cache)
-                },
-            ) {
-                let model = PreviewSupport.loadedModel()
-                model.previewTheme(.alternate)
-                return NavigationStack {
-                    AppearanceSettingsView(
-                        report: PreviewSupport.loadedYearReportModel(),
-                        iconModel: .preview(),
-                    )
+            for theme in WhereTheme.allCases where theme != .standard {
+                whereSnapshot(
+                    name: "\(theme.snapshotReferenceGroup!.rawValue.capitalized)Selected",
+                    configurations: .fullContentPhoneLightDark,
+                    theme: theme,
+                    measurementReadiness: .immediate,
+                    prepareForCapture: {
+                        await PreviewSupport.loadCardArtwork(for: [.california], cache: cache)
+                    },
+                ) {
+                    let model = PreviewSupport.loadedModel()
+                    model.previewTheme(theme)
+                    return NavigationStack {
+                        AppearanceSettingsView(
+                            report: PreviewSupport.loadedYearReportModel(),
+                            iconModel: .preview(),
+                        )
+                    }
+                    .environment(model)
+                    .environment(\.cardDesignerModel, CardDesignerModel(configuration: .standard))
+                    .environment(\.regionOutlinePathCache, cache)
                 }
-                .environment(model)
-                .environment(\.cardDesignerModel, CardDesignerModel(configuration: .standard))
-                .environment(\.regionOutlinePathCache, cache)
             }
             whereSnapshot(
                 name: "Default",

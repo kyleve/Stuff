@@ -3,7 +3,7 @@ import SnapshotKit
 import SwiftUI
 import WhereCore
 
-/// First-run choice between Where's two presentation identities.
+/// Preview a theme during setup before saving the selection.
 struct OnboardingThemeSelectionView: View {
     let selection: WhereTheme
     let onSelect: (WhereTheme) -> Void
@@ -66,6 +66,14 @@ struct OnboardingThemeSelectionView: View {
                     measurementReadiness: .immediate,
                 ) {
                     OnboardingThemeSelectionSnapshotRoot(selection: .alternate)
+                },
+                onboardingSnapshot(
+                    name: "Subway",
+                    configurations: .fullContentPhoneLightDark,
+                    theme: .subway,
+                    measurementReadiness: .immediate,
+                ) {
+                    OnboardingThemeSelectionSnapshotRoot(selection: .subway)
                 },
             ]
         }

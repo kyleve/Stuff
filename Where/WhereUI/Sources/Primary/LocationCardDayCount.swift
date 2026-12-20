@@ -17,7 +17,7 @@ struct LocationCardDayCount: View {
                 .foregroundStyle(tint)
             Text(WhereFormat.dayUnit(days))
                 .font(card.dayUnitTypography.font)
-                .foregroundStyle(card.paper == nil
+                .foregroundStyle(card.paper == nil && card.mosaic == nil
                     ? AnyShapeStyle(.secondary)
                     : AnyShapeStyle(tint))
         }

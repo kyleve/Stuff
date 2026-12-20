@@ -8237,7 +8237,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Theme is stored on this device and also styles its home-screen widgets."
+            "value" : "Your theme is saved on this device."
           }
         }
       }
@@ -11351,7 +11351,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "theme, appearance, style, standard, alternate, glass"
+            "value" : "theme, appearance, style, alternate, glass, mosaic, tile"
           }
         }
       }
@@ -12689,6 +12689,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Where’s familiar Liquid Glass appearance."
+          }
+        }
+      }
+    },
+    "theme.subway.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New York subway mosaics for your location cards."
           }
         }
       }

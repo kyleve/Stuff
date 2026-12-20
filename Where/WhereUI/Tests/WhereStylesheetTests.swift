@@ -214,7 +214,7 @@ struct WhereStylesheetTests {
     }
 
     @MainActor
-    @Test(arguments: [WhereTheme.standard, .alternate])
+    @Test(arguments: WhereTheme.allCases)
     func flightBannerRespectsAccessibilityAcrossThemes(theme: WhereTheme) throws {
         var themes = BThemes()
         themes[WhereTheme.self] = theme

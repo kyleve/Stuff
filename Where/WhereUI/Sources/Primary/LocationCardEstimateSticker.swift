@@ -27,6 +27,7 @@ struct LocationCardEstimateSticker: View {
             securityPrintTint: securityPrintTint,
             style: style,
             transition: transition,
+            allowsWrapping: card.mosaic != nil,
         )
 
         ViewThatFits(in: .horizontal) {

@@ -106,7 +106,7 @@ private struct WidgetCompatibilityBackground: View {
 #if DEBUG
     extension WidgetCompatibilityView: SnapshotProviding {
         public static var snapshots: [SnapshotCase] {
-            // Home widgets exercise both themes and the compact large-type fallback. Accessories
+            // Home widgets exercise every theme and the compact large-type fallback. Accessories
             // keep native monochrome styling, so their distinct shapes need only one theme.
             SnapshotCase.cutsheet(
                 name: "Home",
