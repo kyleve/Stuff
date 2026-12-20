@@ -171,6 +171,8 @@
     min-width: 0;
 }
 
+.bay-fields label:has(#bay-style) { flex-basis: 242px; }
+.bay-fields label:has(#bay-option) { flex-basis: 222px; }
 .bay-fields label:has(#bay-name) { flex: 2 1 240px; }
 .bay-fields label:has(#bay-line[maxlength='8'], #bay-line[maxlength='2']) { flex: 0.35 1 70px; }
 
@@ -179,7 +181,7 @@
     border-color: #948b82;
 }
 
-#bay-controls select {
+#bay-controls .bay-fields select {
     appearance: none;
     background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='m1 1 5 5 5-5' stroke='%2319212d' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 10px center;
     padding-right: 28px;

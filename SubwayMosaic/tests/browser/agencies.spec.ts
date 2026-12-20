@@ -27,8 +27,15 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('custom text seeds a new agency while separate drafts survive switching and invalid edits', async ({ page }) => {
-    await page.locator('#name').fill('City Hall');
-    await choose(page, 'muni');
+    await page.locator('#name').clear();
+    // Dispatch both events in one task, before the worker paints the new name.
+    await page.evaluate(() => {
+        const name = document.querySelector<HTMLInputElement>('#name')!;
+        name.value = 'City Hall';
+        name.dispatchEvent(new Event('input', { bubbles: true }));
+        document.querySelector<HTMLButtonElement>('[data-agency=muni]')!.click();
+    });
+    await ready(page);
     await expect(page.locator('#bay-name')).toHaveValue('City Hall');
     await page.locator('#bay-name').fill('Valencia');
     await choose(page, 'bart');
@@ -51,24 +58,37 @@ test('custom text seeds a new agency while separate drafts survive switching and
     await expect(page.locator('#bay-name')).toHaveValue('Powell');
 });
 
+test('opening an MTA station template without editing it leaves it available for an incoming name', async ({ page }) => {
+    await choose(page, 'station');
+    await choose(page, 'bart');
+    await page.locator('#bay-name').fill('Civic Center');
+    await choose(page, 'mta');
+    await expect(page.locator('#station-name')).toHaveValue('Civic Center');
+    await expect(page.locator('input[name=placement][value=platform]')).toBeChecked();
+});
+
 test('vehicle changes preserve the destination and distinguish a line name from the car number', async ({ page }) => {
     await choose(page, 'muni');
     await choose(page, 'lrv');
     await page.locator('#bay-line').fill('N');
-    await page.locator('#bay-detail').fill('Judah');
+    await page.locator('#bay-detail').fill('Outer Judah');
     await page.locator('#bay-name').fill('Ocean Beach');
     await page.locator('#bay-option').selectOption('Inside');
     await expect(page.locator('#bay-detail')).toBeHidden();
     await ready(page);
     await expect(page.locator('#sign')).not.toHaveAttribute('aria-label', /Judah/);
     await choose(page, 'boeing');
-    await expect(page.locator('#bay-detail')).toHaveValue('Judah');
+    await expect(page.locator('#bay-detail')).toHaveValue('Outer Judah');
     await choose(page, 'siemens');
     await page.locator('#bay-detail').fill('2071A');
     await page.locator('#bay-option').selectOption('Side');
     await expect(page.locator('#bay-detail')).toBeHidden();
+    await choose(page, 'bart');
+    await choose(page, 'muni');
     await choose(page, 'breda-color');
-    await expect(page.locator('#bay-detail')).toHaveValue('Judah');
+    await expect(page.locator('#bay-detail')).toHaveValue('Outer Judah');
+    await choose(page, 'metro');
+    await choose(page, 'lrv');
     await choose(page, 'siemens');
     await expect(page.locator('#bay-detail')).toHaveValue('2071A');
     await expect(page.locator('#bay-name')).toHaveValue('Ocean Beach');

@@ -357,7 +357,13 @@ function selectFamily(family: DesignFamily) {
         // Keep the original fields, including incomplete or invalid input.
         show(family);
         edit();
-    } else load(drafts.get(family) ?? examplesFor(family)[0].design);
+    } else {
+        const draft = drafts.get(family);
+        if (draft?.kind === 'bay') {
+            show(family);
+            populateBay.restore(draft);
+        } else load(draft ?? examplesFor(family)[0].design);
+    }
 }
 
 for (const button of familyButtons) button.onclick = () => selectFamily(button.dataset.family as DesignFamily);
@@ -366,15 +372,23 @@ for (const id of ['mosaic-controls', 'sign-controls', 'bay-controls']) {
 }
 byId('vehicles').addEventListener('click', () => changed.add(currentFamily()));
 
+function customName() {
+    // A valid edit can arrive while the previous frame is still blank.
+    // Use the validated draft even if the worker hasn't painted it yet.
+    if (!('kind' in active)) return active.text ? [name.value, second.value].join(' ').trim() : '';
+    if (active.kind === 'wayfinding') return '';
+    if (active.kind === 'bay' ? validateBay(active) : validateSign(active)) return '';
+    return active.name.replaceAll('\n', ' ');
+}
+
 function switchAgency(agency: Agency) {
     const from = currentFamily();
     if (agency === agencyFor(from)) return;
     const target = lastFamily[agency];
     // Seed a fresh agency with the user's wording. Never replace a draft,
     // even if its name is temporarily blank while the user is typing.
-    if (changed.has(from) && !changed.has(target) && !sign.hidden) {
-        const title = !('kind' in active) ? [name.value, second.value].join(' ').trim()
-            : active.kind === 'wayfinding' ? '' : active.name.replaceAll('\n', ' ');
+    if (changed.has(from) && !changed.has(target)) {
+        const title = customName();
         if (title && isBay(target)) {
             const next = examplesFor(target)[0].design;
             if ('kind' in next && next.kind === 'bay' && !validateBay({ ...next, name: title })) {
@@ -383,11 +397,19 @@ function switchAgency(agency: Agency) {
                 return;
             }
         }
-        if (title && target === 'mosaic' && !drafts.has('station') && title.length <= 72) {
+        if (title && (target === 'station' || target === 'mosaic') && !changed.has('station')) {
             load({ kind: 'station', name: title, placement: 'platform', detail: '', routes: '',
                 accessible: false, elevator: '', wear: 0.1 });
             changed.add('station');
             return;
+        }
+        if (title && (target === 'lirr' || target === 'north')) {
+            const rail = examplesFor(target)[0].design;
+            if ('kind' in rail && (rail.kind === 'north' || rail.kind === 'lirr') && title.length <= 42) {
+                load({ ...rail, name: title, left: '', right: '' });
+                changed.add(target);
+                return;
+            }
         }
     }
     selectFamily(target);
@@ -399,7 +421,7 @@ function load(next: Artwork) {
     if ('kind' in next) {
         if (next.kind === 'bay') {
             show(bayStyle(next.style).family);
-            populateBay(next);
+            populateBay.start(next);
             return;
         }
         show(next.kind);

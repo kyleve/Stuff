@@ -106,12 +106,14 @@ export function setupBayControls(edit: (sign: BaySign) => void) {
         current = { ...current, wear: wear.valueAsNumber / 100 };
         update();
     };
-    return (sign: BaySign) => {
+    function start(sign: BaySign) {
         if (bayStyle(sign.style).family === 'lrv') {
-            lineName = bayStyles.flatMap(style => style.examples).find(example =>
-                example.line && example.line === sign.line && example.option !== 'Inside')?.detail ?? '';
+            const routes = bayStyles.filter(style => style.family === 'lrv' && style.id !== 'siemens');
+            lineName = routes.flatMap(style => style.examples).find(example =>
+                example.line === sign.line && example.detail)?.detail ?? '';
             carNumber = bayExample(bayStyle('siemens')).detail;
         }
         populate(sign);
-    };
+    }
+    return { start, restore: populate };
 }
