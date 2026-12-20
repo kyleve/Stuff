@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bayExample, bayStyle } from '../src/agencies.ts';
-import { bayLink, readBay } from '../src/bay-links.ts';
-import { illuminate } from '../src/illumination.ts';
-import { initial } from '../src/design.ts';
-import { environments, type Lighting } from '../src/lighting.ts';
-import { editableLink, readDesign } from '../src/links.ts';
-import { signExamples } from '../src/sign-library.ts';
-import { readSign, signLink } from '../src/sign-links.ts';
+import { bayExample, bayStyle } from '../src/signs/agencies.ts';
+import { bayLink, readBay } from '../src/signs/bay/bay-links.ts';
+import { illuminate } from '../src/rendering/illumination.ts';
+import { initial } from '../src/mosaic/design.ts';
+import { environments, type Lighting } from '../src/rendering/lighting.ts';
+import { editableLink, readDesign } from '../src/mosaic/links.ts';
+import { signExamples } from '../src/signs/mta/sign-library.ts';
+import { readSign, signLink } from '../src/signs/sign-links.ts';
 
 void test('the lamp changes reflected light while preserving lit dots, transparency and legacy tiles', () => {
     const view = { x: 0, y: 0, width: 4, height: 1 };

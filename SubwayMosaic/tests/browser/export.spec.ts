@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { editableLink } from '../../src/links.ts';
-import { initial } from '../../src/design.ts';
+import { editableLink } from '../../src/mosaic/links.ts';
+import { initial } from '../../src/mosaic/design.ts';
 
 async function openExport(page: Page, hash = '') {
     await page.goto('./' + hash);

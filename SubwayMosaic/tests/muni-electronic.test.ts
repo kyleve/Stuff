@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bayExample, bayStyle } from '../src/agencies.ts';
-import { siemensLayout } from '../src/muni-lrv.ts';
+import { bayExample, bayStyle } from '../src/signs/agencies.ts';
+import { siemensLayout } from '../src/signs/muni/muni-lrv.ts';
 
 void test('the Siemens amber grid follows the editable face when the route, emblem or fleet number changes', () => {
     const style = bayStyle('siemens');

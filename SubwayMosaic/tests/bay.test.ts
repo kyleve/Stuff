@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { agencyFor, bayExample, bayStyle, bayStyles, examplesFor, familyFor, familyKeys, isBay, modelView } from '../src/agencies.ts';
-import type { BaySign } from '../src/bay-art.ts';
-import { bayLink, readBay, validateBay } from '../src/bay-links.ts';
-import { signImage } from '../src/sign-render.ts';
+import { agencyFor, bayExample, bayStyle, bayStyles, examplesFor, familyFor, familyKeys, isBay, modelView } from '../src/signs/agencies.ts';
+import type { BaySign } from '../src/signs/bay/bay-art.ts';
+import { bayLink, readBay, validateBay } from '../src/signs/bay/bay-links.ts';
+import { signImage } from '../src/signs/sign-render.ts';
 
 const address = 'https://example.org/Stuff/subway-tile/?a=1';
 const measure = (s: string, size: number) => s.length * size * 0.55;

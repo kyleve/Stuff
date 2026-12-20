@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { alphabet, initial, lettering, maxLength, type Style } from '../src/design.ts';
-import { compose, framing } from '../src/layout.ts';
-import { render } from '../src/render.ts';
-import { irtFrame, irtInset } from '../src/irt-frame.ts';
-import { indGlyph, indPitch } from '../src/ind.ts';
-import { classicGlyph } from '../src/classic.ts';
+import { alphabet, initial, lettering, maxLength, type Style } from '../src/mosaic/design.ts';
+import { compose, framing } from '../src/mosaic/layout.ts';
+import { render } from '../src/mosaic/render.ts';
+import { irtFrame, irtInset } from '../src/mosaic/irt-frame.ts';
+import { indGlyph, indPitch } from '../src/mosaic/ind.ts';
+import { classicGlyph } from '../src/mosaic/classic.ts';
 
 void test('typing normalizes case and punctuation without silently dropping unsupported characters', () => {
     assert.equal(lettering('  St.  John’s – Ave  ').text, "ST. JOHN'S - AVE");

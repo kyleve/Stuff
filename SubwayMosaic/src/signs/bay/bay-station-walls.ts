@@ -1,0 +1,112 @@
+import * as THREE from 'three';
+import type { BaySign } from './bay-art.ts';
+import { box } from '../../rendering/scene-parts.ts';
+import { cladding, finish, lamp, repeat, seam, shadow, tube } from './bay-station-materials.ts';
+
+export function market(scene: THREE.Scene, sign: BaySign, w: number, h: number) {
+    const blue = sign.option === 'Montgomery blue';
+    const steel = finish(0x534944, .65, .37);
+    const cream = cladding(['#847969', '#f6f4ea', '#dad4c9'], 31, 2, seam);
+    const paint = cladding(blue ? ['#1751a5', '#1a54bb', '#154090'] : ['#cd2934', '#c71d2a', '#ac1622'], 31, 1, seam);
+    box(scene, cream, [31 * w, 16, .25], [0, h / 2, -.26]);
+    box(scene, paint, [31 * w, h, .11], [0, 0, -.08]);
+    const top = h / 2;
+    shadow(scene, 31 * w, .24, [0, top - .09, .015]);
+    tube(scene, steel, 31 * w, .052, [0, top + .084, 0]);
+    repeat(scene, steel, [.112, .173, .148], Array.from({ length: 45 }, (_, i) => [(i - 22) * 2.68 + .86, top + .08, 0]));
+    // A pair of contact shadows crosses the panel above the red raceway.
+    const shade = new THREE.MeshBasicMaterial({ color: 0x331a09, transparent: true, opacity: .13 });
+    for (const lift of [.7, .83]) box(scene, shade, [31 * w, .036, .01], [0, top + lift, -.121]);
+    box(scene, steel, [31 * w, .025, .07], [0, -top, -.045]);
+    box(scene, steel, [31 * w, .22, 12], [0, top + 2.92, 4]);
+    repeat(scene, finish(0x9c9186), [74, .13, .13], Array.from({ length: 52 }, (_, i) => [0, top + 2.8, i * .18]));
+    box(scene, new THREE.MeshBasicMaterial({ color: 0xfff7e3 }), [60, .09, .49], [0, top + 2.676, 3.1]);
+    box(scene, steel, [31 * w, 2, 8], [0, -top - 2.38, 2]);
+    for (const z of [1.3, 2.8]) tube(scene, steel, 60, .08, [0, -top - 1.35, z]);
+    lamp(scene, 0xfff6e3, 3.4, [-2, top + 2.1, 1.5]);
+}
+
+export function central(scene: THREE.Scene, w: number) {
+    const span = w + .8;
+    const enamel = cladding(['#b9b5af', '#fffdf5', '#e5ded0'], 1, 1, ctx => {
+        ctx.fillStyle = '#151311';
+        ctx.fillRect(0, 0, 512, 18);
+        ctx.fillRect(0, 0, 512 * .113 / span, 512);
+        // The staggered perforations remain round when bilingual lettering
+        // increases the panel width without changing its height.
+        ctx.scale(512 / span, 512 / 3.24);
+        for (let row = 0; row < 16; row++) {
+            for (let x = .45 + row % 2 * .16; x < span - .25; x += .32) {
+                ctx.beginPath();
+                ctx.arc(x, .54 + row * .16, .054, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+    });
+    const conduit = finish(0x191613, .24, .65);
+    const clasp = finish(0xaaa291, .71, .28);
+    const backing = cladding(['#786e61', '#342e29', '#100f0e'], 15, 1, seam);
+    box(scene, backing, [15 * span, 3.31, .2], [0, 0, -1]);
+    for (const y of [-1.26, -.85, .83, 1.18]) {
+        tube(scene, conduit, span, .16, [0, y, -.58]);
+        shadow(scene, span, .19, [0, y - .19, -.83]);
+        tube(scene, clasp, .12, .173, [.26 * w, y, -.58]);
+        if (y < 0) tube(scene, finish(0xe6b846), .22, .165, [.18 * w, y, -.58]);
+    }
+    // Leave one bay open for the recessed name board and its conduits.
+    const bays: [number, number, number][] = [];
+    for (let col = -6; col <= 6; col++) {
+        for (let row = -8; row <= 8; row++) {
+            if (col || row) bays.push([col * span, row * 3.24, -.08]);
+        }
+    }
+    repeat(scene, enamel, [span, 3.24, .25], bays);
+    for (const x of [-w / 3, w / 3]) box(scene, clasp, [.09, 2.96, .26], [x, 0, -.45]);
+    shadow(scene, span, .51, [0, 1.35, -.28]);
+    shadow(scene, w, .46, [0, -.71, -.35]);
+    lamp(scene, 0xfff4dd, 1.73, [-3.1, 1.7, 2]);
+}
+
+export function bartWall(scene: THREE.Scene, sign: BaySign, w: number, h: number, wall: boolean) {
+    const stripe = sign.style === 'bart-stripe';
+    const steel = finish(0x28201e, .56, .41);
+    const clip = finish(0x634c40, .65, .33);
+    const top = stripe ? h / 2 : h / 2 + 1.58;
+    const z = stripe ? .009 : -.12;
+    const span = wall ? 120 : 6.48;
+    if (stripe || wall) {
+        for (const y of [top - .285, top - 1.065]) {
+            tube(scene, steel, span, .043, [0, y, z]);
+            for (const x of [-8.82, -2.94, 2.94, 8.82]) {
+                if (Math.abs(x) > span / 2) continue;
+                tube(scene, clip, .096, .065, [x, y, z]);
+                tube(scene, steel, .018, .013, [x, y, z + .066], 'z');
+            }
+        }
+    }
+    if (!wall) return;
+    const red = sign.option === 'Montgomery burgundy';
+    const band = cladding(red ? ['#642338', '#843549', '#6b2839'] : ['#b9411b', '#e55b31', '#b93914'], 20, 1, seam);
+    if (stripe) {
+        band.metalness = .032;
+        band.roughness = .63;
+        for (const x of [-3.26, 3.26]) box(scene, clip, [.019, h, .01], [x, 0, .004]);
+    } else {
+        shadow(scene, w, .18, [0, -h / 2 - .086, -.212]);
+    }
+    shadow(scene, span, .22, [0, top - 1.42, -.216]);
+    const plaster = cladding(['#c6b89f', '#e2dac6', '#cdc3ac'], 21, 7, seam);
+    box(scene, plaster, [120, 18, .13], [0, top - 1.32 - 9, -.325]);
+    box(scene, band, [120, 1.32, .1], [0, top - .66, z - .084]);
+    const slats = finish(0xb39677, .28, .58);
+    box(scene, steel, [120, .2, 30], [0, top + .19, 14]);
+    repeat(scene, slats, [.119, .13, 24], Array.from({ length: 720 }, (_, i) => [(i - 360) * .136, top + .075, 11.77]));
+    box(scene, steel, [120, .11, .21], [0, top - .023, 4.15]);
+    box(scene, clip, [112, .33, .62], [0, top - .09, 6.66]);
+    const bulb = new THREE.MeshBasicMaterial({ color: 0xfffce4 });
+    for (const x of [-3.6, 0, 3.6]) box(scene, bulb, [3.35, .06, .155], [x, top - .094, 4.16]);
+    lamp(scene, 0xffe8c5, 1.85, [-2.46, top - .31, 2.11]);
+    box(scene, steel, [120, .5, 38], [0, top - 4.4, 16]);
+    repeat(scene, clip, [.19, .09, 2.7], Array.from({ length: 105 }, (_, i) => [(i - 52) * .65, top - 4.14, 1.55]));
+    for (const z of [.83, 2.4]) tube(scene, clip, 112, .08, [0, top - 4.1, z]);
+}

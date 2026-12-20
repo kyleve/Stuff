@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { initial, type Design } from '../src/design.ts';
-import { editableLink, readDesign } from '../src/links.ts';
+import { initial, type Design } from '../src/mosaic/design.ts';
+import { editableLink, readDesign } from '../src/mosaic/links.ts';
 
 const address = 'https://example.test/Stuff/subway-tile/';
 const full: Design = {

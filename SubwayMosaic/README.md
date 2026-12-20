@@ -209,6 +209,12 @@ mise exec -- npm run test:browser --workspace stuff-subway-mosaic
 
 Browser tests use the running server on port 4397, Chromium and WebKit. If the browsers are missing, run `mise exec -- npx playwright install --only-shell chromium webkit`.
 
+### Where to make changes
+
+The [Astro page](src/pages/index.astro) loads the [editor](src/editor/), where the controls, styles and export dialog live. The [rendering code](src/rendering/) coordinates the paint worker, lighting and 3D capture.
+
+For tile lettering and borders, start in [mosaic](src/mosaic/). For modern signs, start in [signs](src/signs/). The [MTA](src/signs/mta/), [Muni](src/signs/muni/) and [BART](src/signs/bart/) folders contain agency-specific artwork. Muni and BART share [station and vehicle models](src/signs/bay/).
+
 ## GitHub Pages
 
 The [Pages workflow](../.github/workflows/installer-pages.yml) publishes [Station Type](https://kyleve.github.io/Stuff/subway-tile/) alongside the [app library](https://kyleve.github.io/Stuff/apps/) and Flyover. The [site builder](../Tools/InstallerKit/Site/README.md#production-build) sets `SUBWAY_TILE_URL` from the feed directory. Astro uses that URL for the asset path, canonical link and social previews. Local builds default to `/`. Editable links keep the current host and path, so a link copied from a local preview only works where that server is reachable.
@@ -236,7 +242,7 @@ The [Muni fleet archive](https://www.sfmta.com/blog/muni-light-rail-through-year
 
 ### Modern New York signs
 
-The [sign library](src/sign-library.ts) links to the reference photographs. The editor draws the signs and hardware locally. The tiled backdrop is an illustration. The proportions are estimates from photographs and can vary between platforms and eras.
+The [sign library](src/signs/mta/sign-library.ts) links to the reference photographs. The editor draws the signs and hardware locally. The tiled backdrop is an illustration. The proportions are estimates from photographs and can vary between platforms and eras.
 
 - At [Columbus Circle](https://commons.wikimedia.org/wiki/File:59th_Street_Columbus_Circle_Station_Sign.jpg), the wheelchair symbol leads the elevator directions below the routes. At [62 Street](https://commons.wikimedia.org/wiki/File:62nd_Street_Station_Sign.jpg) it follows the name. The [42 St column](https://commons.wikimedia.org/wiki/File:42_Street_Eighth_column_and_ramp_vc.jpg) leaves space below the smaller two-line destination.
 - Compare the [downtown A C E](https://commons.wikimedia.org/wiki/File:Stairs_to_downtown_A_C_E_platform_at_42nd_Street_Port_Authority_Bus_Terminal.jpg) with the [Jay St elevator](https://commons.wikimedia.org/wiki/File:Jay_Street_MetroTech_td_22_-_IND.jpg). Route colors, the accessibility blue and Metro-North line colors come from [MTA Colors](https://data.ny.gov/Transportation/MTA-Colors/3uhz-sej2).
@@ -246,7 +252,7 @@ The [sign library](src/sign-library.ts) links to the reference photographs. The 
 
 These are original interpretations. Individual stations varied even within the same era. The [Transit Museum’s history of station tilework](https://www.nytransitmuseum.org/wp-content/uploads/2019/12/Miles-of-TilesPreandPost_COMBINED.pdf#page=29) and its [history of the IND](https://www.nytransitmuseum.org/wp-content/uploads/2026/03/DEEP-DIVE-REVISED-IND-100-years-3-22-26.pdf#page=2) give context for the three periods.
 
-The [station library](src/stations.ts) pairs each example with its reference. Compare the two lines and separate arrow at [81st Street](https://commons.wikimedia.org/wiki/File:81_Street_wall_vc.jpg) with the smaller second line at [Grand Av – Newtown](https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_Grand_Avenue-Newton_Mosaic.jpg). The monarch is an original nod to the museum station’s [For Want of a Nail](https://www.mta.info/agency/arts-design/collection/for-want-of-a-nail). The editor draws every example from tile shapes so the lettering and artwork stay editable.
+The [station library](src/mosaic/stations.ts) pairs each example with its reference. Compare the two lines and separate arrow at [81st Street](https://commons.wikimedia.org/wiki/File:81_Street_wall_vc.jpg) with the smaller second line at [Grand Av – Newtown](https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_Grand_Avenue-Newton_Mosaic.jpg). The monarch is an original nod to the museum station’s [For Want of a Nail](https://www.mta.info/agency/arts-design/collection/for-want-of-a-nail). The editor draws every example from tile shapes so the lettering and artwork stay editable.
 
 - **Early IRT** combines the rounded, nearly even strokes of [Columbus Circle](https://commons.wikimedia.org/wiki/File:Columbus_Circle_Mosaic_Tile.jpg) and [Columbia University](https://commons.wikimedia.org/wiki/File:116th_Street_Columbia_University_Mosaic_Tile.jpg) with a vine, bell flowers and rosettes inspired by [33rd Street](https://commons.wikimedia.org/wiki/File:33rd_Street_IRT_003.JPG).
 - **Dual Contracts** takes the flared serifs, curved R, wedge separators and layered framing from [Prince Street](https://commons.wikimedia.org/wiki/File:Prince_Street_BMT_002.JPG). The background course follows each stroke before straight rows resume. [Paul Shaw’s account of Louise Fili’s reconstruction](https://www.printmag.com/featured/take-the-sva-train-louise-fili-s-homage-to-new-york-s-subway-signage/) illustrates why that extra course matters.

@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { examplesFor, familyFor, familyKeys, isBay, renderExample } from '../src/agencies.ts';
-import { initial } from '../src/design.ts';
-import { rectangle } from '../src/geometry.ts';
-import { compose, framing } from '../src/layout.ts';
-import { editableLink, readDesign } from '../src/links.ts';
-import { panelCamera } from '../src/scene-camera.ts';
-import { render, tileRelief } from '../src/render.ts';
-import { readSign, signLink } from '../src/sign-links.ts';
-import { signImage } from '../src/sign-render.ts';
+import { examplesFor, familyFor, familyKeys, isBay, renderExample } from '../src/signs/agencies.ts';
+import { initial } from '../src/mosaic/design.ts';
+import { rectangle } from '../src/rendering/geometry.ts';
+import { compose, framing } from '../src/mosaic/layout.ts';
+import { editableLink, readDesign } from '../src/mosaic/links.ts';
+import { panelCamera } from '../src/rendering/scene-camera.ts';
+import { render, tileRelief } from '../src/mosaic/render.ts';
+import { readSign, signLink } from '../src/signs/sign-links.ts';
+import { signImage } from '../src/signs/sign-render.ts';
 
 const url = 'https://example.org/Stuff/subway-tile/';
 const measure = (value: string, size: number) => value.length * size * .55;

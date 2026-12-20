@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { signExamples } from '../src/sign-library.ts';
-import { panels, rect } from '../src/sign-layout.ts';
-import { signImage } from '../src/sign-render.ts';
-import type { TransitSign } from '../src/signs.ts';
+import { signExamples } from '../src/signs/mta/sign-library.ts';
+import { panels, rect } from '../src/signs/sign-layout.ts';
+import { signImage } from '../src/signs/sign-render.ts';
+import type { TransitSign } from '../src/signs/signs.ts';
 
 const measure = (s: string, size: number) => s.length * size * 0.55;
 const job = { wall: false, width: 1024, format: 'svg' as const };

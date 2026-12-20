@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Vector3 } from 'three';
-import { sceneCamera } from '../src/scene-camera.ts';
+import { sceneCamera } from '../src/rendering/scene-camera.ts';
 
 void test('each background margin reframes the whole cabinet, even for a phone or panoramic export', () => {
     for (const view of ['led', '3d'] as const) {
