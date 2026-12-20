@@ -114,11 +114,31 @@ Require a way to condition publication on the exact revision across **all** writ
 
 Measure contention and unused staged data as well as retained bytes. Establish how to prove an uncertain upload cannot be referenced by a late request before collecting it. A record count or elapsed time alone cannot establish that. Test an independent restore from before compaction plus newer accepted edits before any destructive trial. A backup by itself cannot restore edits that came later.
 
+## When can a device edit offline?
+
+A tablet opens offline. It last synced yesterday. In one run nothing has changed. In another the phone has already triggered compaction by publishing many commits. The tablet sees the same local data in both. A startup check based only on time since last sync cannot tell whether its edits can still merge.
+
+Test a minimum period during which the service guarantees it will still accept merges from a verified starting state. This is a proposal. Compaction may start earlier, but it must preserve that ability through the promised period, even under the count limit. Measure the storage cost. If that guarantee is infeasible, revisit the retention policy before promising safe offline editing.
+
+For an otherwise authorized installation, exercise the [access hook](02-local-contexts.md#check-access-before-editing) on both sides of the boundary.
+
+| Evidence for this copy | Decision |
+| --- | --- |
+| A reliable local check shows the guarantee still holds. | Allow local edits, even offline. Access to iCloud still requires its own checks. |
+| The guarantee has ended or the device cannot establish that it holds. | Require verification before editing. Keep pending work. The service may still support a normal retry. |
+| The service confirms this copy can no longer merge. | Require a [full resync](#test-a-forced-resync). Restore access only after installing a verified current copy and rechecking authority. |
+
+Bind evidence to the exact last synced state as well as the account, history and installation. Reopen an older file on the same tablet with evidence from a newer sync. It must stay locked until checked. Reopening the app, a failed attempt or a local edit cannot extend the guarantee.
+
+Test clock rollback, restart, a suspended app that wakes past the deadline and a session left open across it. A local deadline can pause editing. Only confirmed expiry and verified replacement permit dropping pending work.
+
+Extend the [compaction model](../../Where/Specifications/CloudSyncKitCompaction/README.md) alongside the resync checks below. Separate the service's support for the starting state, the device's evidence and the point at which a local save becomes durable. Require a failure if count pressure breaks a still-valid promise, or a startup-only check allows a commit after permission lapses. Witness a permitted offline save and a successful check that resumes editing with the queue intact. Repeat these schedules against the adapter.
+
 ## Test a forced resync
 
 A tablet that can no longer merge from its last synced state can discard its unpublished edits and start from a verified current copy. The service must establish that this starting state has expired for the same account and history. A failed fetch, missing receipt, account switch or newer checkpoint alone cannot establish that. If expiry is uncertain, keep the queue. Never treat an incomplete download as a replacement.
 
-The tablet [extends a trip from March 10 to March 12](README.md#when-a-device-must-start-fresh). It receives no reply. Replay these orders against a controllable transport. Check the tablet after [restart](02-local-contexts.md#replace-an-expired-copy) and compare a clean reader.
+While allowed to edit, the tablet [extends a trip from March 10 to March 12](README.md#when-a-device-must-start-fresh). It receives no reply. Replay these orders against a controllable transport. Check the tablet after [restart](02-local-contexts.md#replace-an-expired-copy) and compare a clean reader.
 
 | Order | Required outcome |
 | --- | --- |
@@ -134,7 +154,7 @@ Run `./tla-check CloudSyncKitCompaction CloudSyncKitCommitVisibility`. Require w
 
 ## What the local experiment cannot settle
 
-- **While offline.** Preserve [the existing product decision](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/README.md#q-01). An established compatible installation with no evidence of a switch should allow ordinary local edits and authorized recording without expiry. An unseen switch can leave local history visible until detected. Local use grants no transfer rights.
+- **While offline.** [The account decision in #738](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/README.md#q-01) permits local use on an established compatible installation when identity is unavailable and there is no evidence of a switch. CloudSyncKit adds a separate [history check](#when-can-a-device-edit-offline) for stores subject to expiry. This narrows the earlier proposal for indefinite offline writes and recording. It requires neither a network round trip on every launch nor a retention check for data that never syncs. A known switch still revokes access.
 - **Through transfer.** Test account A → B → A, stale completions, process death, failed receipt withdrawal, a replaced file and queued GPS or restore work. For example, a stale access receipt could let the share extension append to the old store after the host has revoked access. Verify actual account ownership through commit. Keep reset and removal barriers effective. A cached identity cannot prove who is signed in.
 - **On first sync.** A fresh tablet seeing only v6 cannot distinguish a complete account from a delayed v7 publication. Demonstrate a trustworthy initial read, a monotonic account requirement independent of device names and check-ins, and eligibility to advance it. Keep each payload inseparable from its minimum. Preserve unknown compatible changes on older clients.
 - **On reconnect.** Show that older edits and deletes cannot destroy unseen incompatible data. Delayed required dependencies need recovery or an explicit unavailable result. Empty history and an incomplete download must remain distinguishable.

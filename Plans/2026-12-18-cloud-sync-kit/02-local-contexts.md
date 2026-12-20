@@ -33,11 +33,35 @@ A read can apply that tree to the editor’s baseline to produce a temporary fla
 
 The tree tells us what rolls back together. A later edit can still rely on a value supplied by a child. [Check what survives rollback](#rolling-back-a-child) before accepting the change.
 
+## Check access before editing
+
+The trip through March 10 is still on disk. [Where hides it](04-where.md#use-the-existing-launch-gate) until the tablet can safely open that history. Consumers own the lock screen and Retry action. CloudSyncKit reports the decision and enforces it even if the consumer misses an update.
+
+Illustrative Swift for a returning installation. Here `store` is the library handle available before opening user history. Its access stream delivers the current decision and subsequent changes without a gap. This sketch omits account and compatibility failures, which still take precedence.
+
+```swift
+enum StoreAccess {
+    case checking
+    case needsVerification
+    case resyncRequired
+    case ready
+}
+
+for await access in store.access {
+    // The launch coordinator combines this with the app's other access checks.
+    launch.update(access)
+}
+```
+
+Start in `.checking`. Only `.ready` permits editing. Retry repeats [verification](03-transport.md#when-can-a-device-edit-offline). Success can restore access to the same copy. An unavailable check leaves the consumer in `.needsVerification` with the queue intact. Confirmed expiry requires `.resyncRequired` until [replacement](#replace-an-expired-copy) succeeds, even across restart. Delay an old successful response until after withdrawal and verify it cannot reopen access.
+
+Bind root and child contexts to the admitted copy. Recheck on resume and enforce access through the actual save, including for transactions started before withdrawal. Pause a sheet save and a root save, withdraw access, then let both finish. Neither may succeed against the old copy, publish a change or enqueue an upload. After recovery a fresh context can save. The old one stays invalid.
+
 ## Proposed context API
 
 The store owns infrastructure and exposes a root context. Keep reading, observation and editing on contexts. Root reads see committed values. Offer short transactions for actions and child contexts for longer work. A child can observe its own drafts. Existing [WhereStore](../../Where/WhereCore/Sources/Persistence/WhereStore.swift#L62-L68) nested `perform` calls share one transaction and cannot provide this independently cancelable sheet.
 
-Illustrative Swift at the WhereCore boundary. Omitted details include error presentation, cancellation and registration. The proposal leaves domain values immutable. An editor can expose ordinary mutable draft fields.
+Illustrative Swift at the WhereCore boundary once access is ready. Omitted details include error presentation, cancellation and registration. The proposal leaves domain values immutable. An editor can expose ordinary mutable draft fields.
 
 ```swift
 let root = store.context
@@ -312,4 +336,4 @@ Identify the smallest Where editor and query that exercise the contract. Verify 
 
 When adding the library, follow the [target contract](../../.agents/references/targets.md#targets) and [module documentation rules](../../.agents/references/repository-docs.md). Keep declarations in `Shared/CloudSyncKit`, register the library in `Package.swift` and ordinary tests in `Tests/Project.swift` and `TestSuites.swift`. Decide the macro implementation and physical store after measuring. No app rollout here.
 
-[US-01–04 · R-01–05, R-08](README.md#requirements) · [X-01–04](README.md#exclusions)
+[US-01–04 · R-01–06, R-08](README.md#requirements) · [X-01–04](README.md#exclusions)

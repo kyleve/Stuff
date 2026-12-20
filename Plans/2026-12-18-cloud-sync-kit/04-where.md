@@ -4,11 +4,27 @@
 
 A traveler who upgrades should still recognize every trip, day entered by hand, corrected GPS point and attachment. A device returning months later must neither revive a deletion nor apply work to somebody else's history. A new reader should display the same totals as the original installation.
 
+## Use the existing launch gate
+
+A traveler starts Where on a tablet that has been offline for months. If CloudSyncKit needs to verify that this copy can still merge, show a **lock screen with Retry** before revealing history. Keep the calendar and editor unavailable. An ordinary offline launch with [valid evidence](03-transport.md#when-can-a-device-edit-offline) can proceed under the usual account, compatibility and recording checks.
+
+Feed [CloudSyncKit's access decision](02-local-contexts.md#check-access-before-editing) into the existing [launch gate](../../Where/WhereUI/Sources/Launch/WhereLaunchSteps.swift#L306-L316). It precedes [scope creation](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift#L173-L189) on foreground and headless launch. Keep verification outside the store session so recovery can run while consumers are locked out. Use the [existing outer presentation](../../Where/WhereUI/Sources/RootView.swift#L172-L184).
+
+Retry checks again. If unavailable, stay locked with the queue intact. If the copy can still merge, resume normally. If expiry is confirmed, stay locked until a verified replacement is installed and admitted. Interrupt that download and restart. The traveler must never see the old editor flash onscreen or receive a fresh empty trip list while the check is pending.
+
+Test warm resume separately. Today the outer presentation keeps the session mounted during `.checking`. At cold launch there is no history to reveal. On resume the prior calendar may still be mounted. Wake after the offline guarantee ends and delay verification. Mask that calendar before the first visible frame and keep recording paused while waiting.
+
+Exercise a background launch and a lock while an editor is open. Adapt [Where's retirement path](../../Where/WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift#L43-L106) to stop recording, block [intents](../../Where/Where/Sources/RegularApplicationRuntime.swift#L207-L215) and retire the old session. Preserve recording consent. Keep track of the old session through a pending check. Today retirement on a block depends on whether the previous decision allowed access, which an intervening check could obscure.
+
+Prevent new [widget history reads](../../Where/WhereCore/Sources/Compatibility/AppGroupDataAccess.swift#L76-L86) and share writes even without a foreground app. Hold a [share extension write](../../Where/WhereCore/Sources/Evidence/SharedEvidenceWriter.swift#L36-L53) across withdrawal before the [actual save](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L941-L963). It must fail even if access later recovers.
+
+Extend the [existing stale-opening tests](../../Where/WhereUI/Tests/WhereCompatibilityModelTests.swift#L278-L333). Deliver an earlier success after a second lockout. It cannot reveal the calendar, resume GPS or release the gate. Revisit [CompatibilityLockout](../../Where/Specifications/CompatibilityLockout/README.md) and [CompatibilityRefresh](../../Where/Specifications/CompatibilityRefresh/README.md) when mapping the new decision. Run `./tla-check CompatibilityLockout CompatibilityRefresh` with updated cases before adoption. Existing results predate the new input.
+
 ## Prove one workflow before moving the rest
 
 Propose starting with planned stays in an isolated copy. Keep the existing [WhereStore boundary](../../Where/WhereCore/Sources/Persistence/WhereStore.swift), [forecast rules](../../Where/WhereCore/Sources/Forecasting/AGENTS.md) and preview checks while comparing the existing result and CloudSyncKit's current values. Require unchanged trips to match. In the [independent edit example](README.md#what-should-survive-a-save), the phone changes France to Spain while the offline tablet extends the trip from March 10 to March 12. Where's whole-stay selection can lose Spain. CloudSyncKit must preserve both Spain and March 12. Compare original authors and revision evidence after a [consolidated upload](README.md#what-survives-many-saves) as well as the dates on screen. Keep one authoritative writer. Do not dual-write personal history as an experiment.
 
-Repeat that trip with [forced resync after expiry](03-transport.md#test-a-forced-resync). If the tablet never published March 12, the calendar can return to **Spain through March 10**. If the service accepted the extension but the receipt was lost, require **Spain through March 12**. Verify the calendar and reports agree after restart. Neither an upgrade nor an account switch proves expiry.
+Repeat that trip with [forced resync after expiry](03-transport.md#test-a-forced-resync). If the tablet saved March 12 while allowed to edit but never published it, the calendar can return to **Spain through March 10**. If the service accepted the extension but the receipt was lost, require **Spain through March 12**. Verify the calendar and reports agree after restart. Neither an upgrade nor an account switch proves expiry.
 
 Replay [the two matching drafts](02-local-contexts.md#what-the-commit-tree-preserves) in the stay editor. Check that rolling back the sheet restores both dates and preserves only a region change made outside it. On a second installation, verify that a canceled parent publishes nothing and that an accepted move and the parent's destination appear together only after the parent saves.
 
