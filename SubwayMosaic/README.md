@@ -52,6 +52,18 @@ Open **Light rail**, then **Station library** and choose **N Judah**. Try the fo
 
 <img src="mobile.jpg" width="285" alt="Muni’s destination editor on a phone"> <img src="direction.jpg" width="285" alt="BART’s Daly City and Millbrae sign with the SFO airplane and platform one on a phone">
 
+### Try the Powell lightbox in 3D
+
+Open **BART → Lightbox → Backlit station name**. Change **View** from **Front** to **3D scene**. Type another station name or move the elevator to the right. Both views use the same lettering, wear and exit symbols. Try **Night** to see the platform dim around the lit sign.
+
+![Powell station in the 3D editor with exit symbols, suspended lightbox and the station lighting menu](powell-scene.jpg)
+
+**Copy link** remembers the view. The app loads [Three.js](public/three-LICENSE.txt) only when a scene is requested. If the browser cannot draw it, the editor returns to **Front** and keeps your wording and lighting.
+
+**PNG** saves the perspective view. Uncheck **Include background and supports** to isolate the casing, or choose **Wallpaper** to show more of the platform. **SVG** opens the flat front view for editing.
+
+<img src="powell-export.jpg" width="555" alt="Powell in a landscape iPad wallpaper proof with one row of background margin"> <img src="powell-phone-preview.jpg" width="180" alt="Portrait phone proof with ceiling space for a clock above the suspended sign">
+
 ## Make a New York subway sign
 
 Under **MTA**, try 81 St – Museum of Natural History in the mosaic library, then switch to **Station** to see the entrance sign for the same stop.
@@ -160,6 +172,7 @@ The [Muni fleet archive](https://www.sfmta.com/blog/muni-light-rail-through-year
 - The [Trans-Lite drawings and interior photos in Emily Sneddon’s essay](https://emilysneddon.com/fran-sans-essay) informed the segmented alphabet. The exterior approximates twelve small cells per row and adds cells for long names. Letters outside the drawn alphabet use system type.
 - [SFMTA’s Siemens specification, page 11](https://www.sfmta.com/sites/default/files/agendaitems/2016/8-16-16%20Item%2012%20Contract%20Modification%20-%20LRV4%20procurement.pdf#page=11) calls for a color route field and amber destination LEDs. Compare the [special test car](https://www.sfmta.com/blog/100-and-counting-more-new-trains-join-sfmta-fleet). The Caltrain example combines a documented destination with the side display layout.
 - The [Powell](https://metrorouteatlas.net/blog/postcontent/img/20210521a-1.png) and [Montgomery](https://urbanrail.net/am/snfr/pix/sf-muni-montgomery.htm) boarding markers sit closer to the name here so both fit on a phone. Compare the wall panels with [Castro’s polished column](https://www.sfmta.com/projects/muni-metro-station-enhancements) and [Chinatown’s perforated panels](https://lahueandassociates.com/sfmta-central-subway/).
+- The [Powell platform photograph](https://i.abcnewsfe.com/a/ac750661-432e-4b5a-9727-a0b21bf1ed28/powell-gty-er-240703_1720025545159_hpMain_16x9.jpg?w=1600) informed the hanging hardware, illuminated face and orange band in the 3D scene. The camera, lighting and platform geometry are illustrative.
 - [BART’s design account](https://www.bart.gov/news/articles/2010/news20101117) shows how the color band and stacked lettering work together. See the [Lake Merritt archive](https://www.bart.gov/50years/photos/10) for the early hanging signs and [BART’s train illustrations](https://www.bart.gov/about/projects/cars) for the destination matrix. The in-app reference links include galleries, technical documents and illustrations.
 
 ### Modern New York signs
@@ -183,6 +196,8 @@ The [station library](src/stations.ts) pairs each example with its reference. Co
 ## Rendering and limits
 
 Signs start with measured lettering and local vector shapes. The Breda front uses those same segment paths to draw the LCD cells, illuminated strokes and their reflection under glass. A browser worker shades the sign or mosaic and keeps surface detail anchored to the artwork as you change the frame. Emissive panels keep their highlights when the ambient light falls.
+
+The 3D view maps the backlit name plate onto a diffuser in a WebGL 2 scene. The camera renders once per change. Large downloads use adjacent sections of the same projection in a buffer of at most 2,048 × 2,048 pixels. The final PNG keeps the full requested dimensions. The plate texture is 2,624 × 432 pixels, so fine lettering has a limit at high magnification.
 
 The browser worker lays out tile polygons in world coordinates. Each capital is 16 units tall. IND capitals use 15 courses in that space. The renderer paints visible tile IDs and measures the distance to their boundaries to shade bevels and grout. Seeded color variation and shared corner offsets keep neighboring cuts aligned when the material changes. The SVG uses the same polygons. Some background pieces extend underneath the lettering.
 

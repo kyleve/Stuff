@@ -219,6 +219,13 @@ async function refresh() {
                 compact.matches ? 'compact' : 'wide',
             );
             if (current !== active || pending) continue;
+            if (!image && 'kind' in current && current.kind === 'bay' && current.view === '3d') {
+                // A shared link can open on a device without WebGL. Restore
+                // the actual control so edits and exports match the fallback.
+                populateBay.restore({ ...current, view: undefined });
+                notice.textContent = '3D is unavailable here. Showing the front view instead.';
+                continue;
+            }
             if (!image) {
                 message.textContent = 'Could not render this design. Reload to try again.';
                 sign.hidden = true;

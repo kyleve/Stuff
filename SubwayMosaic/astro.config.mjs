@@ -15,6 +15,11 @@ export default defineConfig({
     trailingSlash: 'always',
     devToolbar: { enabled: false },
     vite: {
+        // Vite otherwise discovers the optional renderer on first use and
+        // reloads the editor, losing the draft that just requested the scene.
+        optimizeDeps: {
+            include: ['three', 'three/addons/environments/RoomEnvironment.js', 'three/addons/geometries/RoundedBoxGeometry.js'],
+        },
         cacheDir: process.env.SUBWAY_TILE_CACHE ? process.env.SUBWAY_TILE_CACHE + '/vite' : './node_modules/.vite',
         server: {
             strictPort: true,

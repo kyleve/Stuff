@@ -90,13 +90,45 @@ async function drawSvg(context: CanvasRenderingContext2D, svg: string) {
     }
 }
 
+async function photographSign(job: SignRequest, measure: Measure) {
+    const { design, frame = {}, preview, wall } = job;
+    if (frame.exact && !validDimensions(frame.exact)) return null;
+    const aspect = frame.exact ?? frame.wallpaper ?? { width: preview === 'compact' ? 1.8 : wall ? 2.9 : 3.8, height: 1 };
+    if (!validSize(aspect, job.width)) return null;
+    // Decode the exact editable plate, independent of the camera crop.
+    const plate = signImage({ design, width: 2624, wall: false, format: 'svg' }, measure);
+    if (!plate) return null;
+    const face = document.createElement('canvas');
+    face.width = plate.width;
+    face.height = plate.height;
+    await drawSvg(face.getContext('2d')!, plate.svg);
+    const { photograph } = await import('./lightbox-camera.ts');
+    const { width, height } = dimensions(aspect, preview ? Math.min(1600, job.width) : job.width);
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const target = canvas.getContext('2d')!;
+    // A nearly square portrait can round to a square at proof resolution.
+    const reserveClock = !!frame.wallpaper && aspect.width < aspect.height;
+    const rendered = photograph(target, face, design.lighting ?? 'station', wall, frame.margin ?? 1, reserveClock);
+    face.width = 0;
+    if (!rendered) return null;
+    const pixels = target.getImageData(0, 0, width, height).data;
+    canvas.width = 0;
+    return { pixels, width, height, aspect };
+}
+
 export async function paintSign(job: SignRequest): Promise<PaintResult | FinishRequest> {
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d')!;
-    const scene = signImage(job, (line, size, weight, family = fontFamily) => {
+    const measure: Measure = (line, size, weight, family = fontFamily) => {
         context.font = weight + ' ' + size + 'px ' + family;
         return context.measureText(line).width;
-    });
+    };
+    if (job.design.kind === 'bay' && job.design.view === '3d' && job.format === 'raster' && !job.vectorProof) {
+        return photographSign(job, measure);
+    }
+    const scene = signImage(job, measure);
     if (!scene) return null;
     const { svg, aspect, width, height, box, view, panel } = scene;
     if (job.format === 'svg') return svg;
