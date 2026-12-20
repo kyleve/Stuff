@@ -407,7 +407,7 @@ cat package-fixture.json
 
     def test_mosaic_changes_run_only_the_previewed_web_checks(self):
         self.write("SubwayMosaic/src/sign.ts", "sign")
-        self.write("SubwayMosaic/arrivals.jpg", "example")
+        self.write("SubwayMosaic/docs/screenshots/arrivals.jpg", "example")
         self.write("SubwayMosaic/README.md", "guide")
         report = self.preview()
         self.assertEqual(["subway mosaic"], report["independent_checks"])

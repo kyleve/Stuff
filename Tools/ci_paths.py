@@ -26,8 +26,10 @@ def subway_mosaic_path(path: str) -> bool:
     # Workspace manifests can change dependency resolution for all three sites.
     # Keep unfamiliar top-level inputs on the full path as well.
     directory, _, relative = path.partition("/")
+    # Git reports both the old and new paths when a screenshot moves.
+    parent, _, filename = relative.rpartition("/")
     return directory == "SubwayMosaic" and (
         relative.startswith(("src/", "public/", "tests/"))
         or relative in {"astro.config.mjs", "playwright.config.ts", "tsconfig.json"}
-        or ("/" not in relative and relative.endswith(".jpg"))
+        or (parent in {"", "docs/screenshots"} and filename.endswith(".jpg"))
     )

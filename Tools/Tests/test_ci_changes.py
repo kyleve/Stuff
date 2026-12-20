@@ -40,6 +40,7 @@ class CIChangesTests(unittest.TestCase):
             "SubwayMosaic/playwright.config.ts",
             "SubwayMosaic/tsconfig.json",
             "SubwayMosaic/arrival.jpg",
+            "SubwayMosaic/docs/screenshots/arrival.jpg",
             "README.md",
         ):
             self.repo.write(path, "change")
@@ -59,6 +60,8 @@ class CIChangesTests(unittest.TestCase):
         for path in (
             "SubwayMosaic/package.json",
             "SubwayMosaic/.npmrc",
+            "SubwayMosaic/docs/screenshots/generate.py",
+            "SubwayMosaic/docs/other.jpg",
             "SubwayMosaicOther/src/app.ts",
             "package-lock.json",
             "eslint.config.mjs",
