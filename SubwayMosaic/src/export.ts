@@ -293,10 +293,10 @@ export function setupExport(getDesign: () => Artwork) {
         byId('margin-label').textContent = sign ? 'Background margin' : 'Wall margin';
         if (isFlat(design)) {
             vectorDetail.textContent = 'Scalable artwork cropped to the sign edges. Text uses local fonts. Choose PNG to preserve the exact lettering.';
+        } else if (design.view) {
+            vectorDetail.textContent = 'SVG shows the editable front view. Choose PNG to keep the 3D scene.';
         } else if ('kind' in design && design.kind === 'bay') {
-            vectorDetail.textContent = design.view
-                ? 'SVG shows the editable front view. Choose PNG to keep the 3D scene.'
-                : 'Editable shapes with local type or drawn segments. Choose PNG for photographic lighting and reflections.';
+            vectorDetail.textContent = 'Editable shapes with local type or drawn segments. Choose PNG for photographic lighting and reflections.';
         } else {
             vectorDetail.textContent = sign
                 ? 'Editable text and shapes using local fonts. Choose PNG for full lighting and texture.' : tileDetail;

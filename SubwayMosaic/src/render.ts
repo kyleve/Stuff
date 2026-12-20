@@ -78,7 +78,10 @@ function distances(ids: Uint32Array, width: number) {
     return d;
 }
 
-export function render(mosaic: Mosaic, view: View, width: number, wallVisible = true, height = Math.round(view.height * width / view.width)) {
+export function render(
+    mosaic: Mosaic, view: View, width: number, wallVisible = true,
+    height = Math.round(view.height * width / view.width), relief?: Uint8ClampedArray,
+) {
     const pitch = width / view.width;
     const ids = rasterize(mosaic, view, width, height, wallVisible);
     const d = distances(ids, width);
@@ -150,6 +153,16 @@ export function render(mosaic: Mosaic, view: View, width: number, wallVisible = 
             if (edge > 0 && col > 0 && col + 1 < width && row > 0 && row + 1 < height) {
                 const normal = (d[i + width] - d[i - width]) * 0.51 + (d[i + 1] - d[i - 1]) * 0.21;
                 bevel = edge * (normal * (normal > 0 ? 67 : 30) - 16);
+            }
+            if (relief) {
+                // The same visible cuts drive the mesh, the glaze and hit
+                // testing. A concealed field tile must not emboss a letter.
+                const slope = (u * tile.tiltX + v * tile.tiltY) * (large ? 48 : 26);
+                relief[i] = amount * ((1 - edge * edge) * 166 + 49 + slope + tile.gloss * 19 + cloud * 7 + rough * 3);
+                // Leave specular reflection and bevel lighting to the 3D lights.
+                glaze = 0;
+                bevel = 0;
+                face = cloud * 9 + rough * 5;
             }
             glaze = min(0.92, glaze * gloss);
             const body = amount * (light * exposure * (1 - 0.14 * edge) - glaze);

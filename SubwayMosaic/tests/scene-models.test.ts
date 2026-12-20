@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { examplesFor, familyFor, familyKeys, isBay } from '../src/agencies.ts';
+import { compose, framing } from '../src/layout.ts';
+import { editableLink, readDesign } from '../src/links.ts';
+import { panelCamera } from '../src/scene-camera.ts';
+import { render } from '../src/render.ts';
+import { readSign, signLink } from '../src/sign-links.ts';
+import { signImage } from '../src/sign-render.ts';
+
+const url = 'https://example.org/Stuff/subway-tile/';
+const measure = (value: string, size: number) => value.length * size * .55;
+
+void test('MTA 3D links open in the same editor and retain the editable sign artwork', () => {
+    for (const family of familyKeys.filter(key => !isBay(key))) {
+        for (const { design: front } of examplesFor(family)) {
+            assert.equal(familyFor(front), family);
+            if (!('kind' in front)) {
+                const design = { ...front, view: 'model' as const };
+                assert.equal(familyFor(design), family);
+                const hash = new URL(editableLink(design, url)).hash;
+                assert.deepEqual(readDesign(hash), design);
+                assert.equal(readDesign(hash + '&view=model'), undefined);
+                assert.equal(readDesign(hash.replace('view=model', 'view=led')), undefined);
+                continue;
+            }
+            assert.ok(front.kind !== 'bay');
+            const design = { ...front, view: 'model' as const };
+            assert.equal(familyFor(design), family);
+            const hash = new URL(signLink(design, url)).hash;
+            assert.deepEqual(readSign(hash), design);
+            assert.equal(readSign(hash + '&view=flat'), undefined);
+            const flat = readSign(hash.replace('view=model', 'view=flat'));
+            if (design.kind === 'station' || design.kind === 'wayfinding') {
+                assert.deepEqual(flat, { ...front, flat: true });
+            } else assert.equal(flat, undefined);
+            const frame = { width: 1024, format: 'svg' as const, wall: false };
+            const svg = signImage({ ...frame, design }, measure)!.svg;
+            assert.equal(svg, signImage({ ...frame, design: front }, measure)!.svg);
+        }
+    }
+});
+
+void test('tile relief uses the original paint indices and leaves open grout at the base', () => {
+    const design = examplesFor('mosaic')[0].design;
+    assert.ok(!('kind' in design));
+    const mosaic = compose({ ...design, view: 'model' });
+    const view = framing(mosaic, false, 'wide');
+    const relief = new Uint8ClampedArray(1160 * 400);
+    const model = render(mosaic, view, 1160, false, 400, relief);
+    const original = render(mosaic, view, 1160, false, 400);
+    assert.deepEqual(model.ids, original.ids);
+    assert.ok(relief.some(value => value > 200));
+    assert.equal(relief[0], 0);
+    assert.equal(model.pixels[3], 0);
+});
+
+void test('portrait scene framing clears the clock even on columns and respects every margin step', () => {
+    for (const bounds of [{ width: .44, height: 5 }, { width: 8, height: 1.2 }]) {
+        for (const aspect of [.25, 9 / 19.5, .99]) {
+            let previous = 0;
+            for (const margin of [0, 1, 6]) {
+                const camera = panelCamera(bounds, aspect, true, margin, true);
+                const visible = 2 * camera.position.z * Math.tan(camera.fov * Math.PI / 360);
+                assert.ok(visible > previous);
+                assert.ok(.57 - bounds.height / (2 * visible) >= 1 / 3 - 1e-8);
+                assert.ok(bounds.width < aspect * visible);
+                previous = visible;
+            }
+        }
+    }
+});

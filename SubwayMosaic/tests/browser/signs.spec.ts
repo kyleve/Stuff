@@ -37,7 +37,8 @@ test('flat station artwork survives edits and exports solid color right to the s
     await expect(page.locator('#sign-lighting')).toBeHidden();
     await expect(page.locator('#sign-wear')).toBeHidden();
     await choose(page, 'lirr');
-    await expect(page.locator('#sign-mode')).toBeHidden();
+    await expect(page.locator('#flat-mode')).toBeHidden();
+    await expect(page.locator('#mode-2d')).toBeChecked();
     await expect(page.locator('#sign-lighting')).toBeVisible();
     await choose(page, 'station');
     await expect(page.locator('#flat-mode')).toBeChecked();

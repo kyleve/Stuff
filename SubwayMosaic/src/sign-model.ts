@@ -1,0 +1,73 @@
+import { bayStyle } from './agencies.ts';
+import type { BayPanel } from './bay-art.ts';
+import { validateBay } from './bay-links.ts';
+import { capture } from './capture.ts';
+import { panelCamera } from './scene-camera.ts';
+import type { ScenePlate } from './scene-parts.ts';
+import { fontFamily, panels, rect, type Measure, type Panel } from './sign-layout.ts';
+import { validateSign } from './sign-links.ts';
+import { display, drawSvg, type SignRequest } from './sign-render.ts';
+import { scuffs } from './sign-surface.ts';
+import { dimensions, validDimensions, validSize } from './size.ts';
+import { buildMta } from './mta-scene.ts';
+import { buildBayStation } from './bay-station-scene.ts';
+import { buildVehicle } from './vehicle-scene.ts';
+
+// Keep the lettering in panel coordinates. The renderer supplies the
+// housing, highlights, shadows and background separately in world space.
+async function face(panel: Panel | (Panel & BayPanel), design: SignRequest['design'], resolution: number): Promise<ScenePlate> {
+    const { x, y, width, height } = panel;
+    const canvas = document.createElement('canvas');
+    Object.assign(canvas, dimensions(panel, resolution));
+    const ctx = canvas.getContext('2d')!;
+    const pale = design.kind === 'north' || design.kind === 'lirr';
+    const base = design.kind === 'bay' ? '' : rect(0, 0, width, height, pale ? '#f8f8f5' : '#0b0c0e');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas.width}" height="${canvas.height}"
+        viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" font-family="${fontFamily}" color="#f9f9f7" xml:space="preserve">
+        ${base}${panel.face}${scuffs(panel, design.wear, pale)}
+    </svg>`;
+    await drawSvg(ctx, svg);
+    if (design.kind === 'bay' && 'background' in panel) {
+        ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+        display(ctx, design, panel, panel, false);
+    }
+    return { canvas, x, y, width, height };
+}
+
+export async function renderModel(job: SignRequest, measure: Measure) {
+    const { design, wall, preview, frame = {} } = job;
+    if (frame.exact && !validDimensions(frame.exact)) return null;
+    if (design.kind === 'bay' ? validateBay(design) : validateSign(design)) return null;
+    const boards = design.kind === 'bay'
+        ? [{ x: 0, y: 0, ...bayStyle(design.style).render(design, measure) }]
+        : panels(design, measure);
+    const span = Math.max(...boards.map(b => b.width)) / 100;
+    const rise = Math.max(...boards.map(b => b.height + b.y)) / 100;
+    const aspect = frame.exact ?? frame.wallpaper ?? { width: preview === 'compact' ? 1.8 : wall ? 2.9 : span / rise, height: 1 };
+    if (!validSize(aspect, job.width)) return null;
+    const size = dimensions(aspect, preview ? Math.min(job.width, 1600) : job.width);
+    const thumbnail = !!preview && job.width <= 480;
+    const resolution = thumbnail ? 1024 : Math.min(4096, Math.max(2048, job.width));
+    const plates = await Promise.all(boards.map(board => face(board, design, resolution)));
+    const canvas = document.createElement('canvas');
+    Object.assign(canvas, size);
+    const target = canvas.getContext('2d')!;
+    const ratio = size.width / size.height;
+    const reserveClock = !!frame.wallpaper && aspect.width < aspect.height;
+    const camera = panelCamera({ width: span, height: rise }, ratio, wall, frame.margin ?? 1, reserveClock);
+    try {
+        const rendered = capture(target, camera, reserveClock, scene => {
+            if (design.kind !== 'bay') return buildMta(scene, design, plates, wall, thumbnail);
+            const family = bayStyle(design.style).family;
+            if (family === 'lrv' || family === 'streetcar' || design.style === 'bart-vehicle') {
+                buildVehicle(scene, design, plates[0], wall, thumbnail);
+            } else buildBayStation(scene, design, plates[0], wall);
+        });
+        if (!rendered) return null;
+        const pixels = target.getImageData(0, 0, size.width, size.height).data;
+        return { pixels, ...size, aspect };
+    } finally {
+        canvas.width = 0;
+        for (const plate of plates) plate.canvas.width = 0;
+    }
+}

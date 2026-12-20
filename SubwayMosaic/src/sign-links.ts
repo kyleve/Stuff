@@ -41,7 +41,8 @@ export function validateSign(sign: TransitSign): string | undefined {
 function fieldsFor(sign: TransitSign) {
     const fields = new URLSearchParams({ v: '2', kind: sign.kind, wear: String(sign.wear) });
     if (sign.lighting) fields.set('env', sign.lighting);
-    if (isFlat(sign)) fields.set('view', 'flat');
+    if (sign.view) fields.set('view', sign.view);
+    else if (isFlat(sign)) fields.set('view', 'flat');
     if (sign.kind === 'wayfinding') {
         for (const row of sign.rows) {
             fields.append('type', row.type);
@@ -111,7 +112,8 @@ export function readSign(hash: string): TransitSign | undefined {
             left: fields.get('left') ?? '', right: fields.get('right') ?? '',
         };
     } else return;
-    if ((sign.kind === 'station' || sign.kind === 'wayfinding') && fields.get('view') === 'flat') sign.flat = true;
+    if (fields.get('view') === 'model') sign.view = 'model';
+    else if ((sign.kind === 'station' || sign.kind === 'wayfinding') && fields.get('view') === 'flat') sign.flat = true;
     const lighting = readLighting(fields);
     if (lighting === null || validateSign(sign)) return;
     if (lighting) sign.lighting = lighting;

@@ -73,7 +73,7 @@ function describe(current: Artwork) {
     if (current.kind === 'bay') {
         const style = bayStyle(current.style);
         const camera = !current.view ? '' : current.view === 'led' ? 'LED display, straight on'
-            : '3D close-up';
+            : current.view === '3d' ? '3D close-up' : 'Straight on';
         return [agencies[agencyFor(style.family)], style.title, camera, current.line, current.name, current.detail, current.option]
             .filter(Boolean).join(', ');
     }
@@ -228,7 +228,7 @@ async function refresh() {
                 compact.matches ? 'compact' : 'wide',
             );
             if (current !== active || pending) continue;
-            if (!image && 'kind' in current && current.kind === 'bay' && current.view) {
+            if (!image && current.view) {
                 frontMode.checked = true;
                 renderDraft();
                 notice.textContent = '3D is unavailable here. Showing the 2D view instead.';
@@ -244,7 +244,7 @@ async function refresh() {
             pieces = image.pieces;
             message.textContent = '';
             sign.hidden = false;
-            sign.setAttribute('aria-label', describe(current));
+            sign.setAttribute('aria-label', (current.view === 'model' ? '3D scene, ' : '') + describe(current));
             exportButton.disabled = zoom.disabled = copy.disabled = false;
             break;
         }
@@ -334,7 +334,7 @@ function visibleSign(draft: TransitSign): TransitSign {
 }
 
 function editSign(sign: TransitSign) {
-    const draft = { ...sign, lighting: environment(signLight) };
+    const draft: TransitSign = { ...sign, lighting: environment(signLight), view: modelMode.checked ? 'model' : undefined };
     if (draft.kind === 'station' || draft.kind === 'wayfinding') draft.flat = flatMode.checked ? true : undefined;
     byId('sign-environment').hidden = byId('sign-weathering').hidden = isFlat(draft);
     drafts.set(draft.kind, draft);
@@ -348,10 +348,7 @@ function environment(control: HTMLSelectElement) {
 }
 
 function editBay(sign: BaySign) {
-    const view = modelView(sign.style);
-    mode.hidden = modelMode.parentElement!.hidden = modelMode.disabled = !view;
-    if (!view) frontMode.checked = true;
-    const draft = { ...sign, lighting: environment(signLight), view: modelMode.checked ? view : undefined };
+    const draft = { ...sign, lighting: environment(signLight), view: modelMode.checked ? modelView(sign.style) : undefined };
     drafts.set(familyFor(draft), draft);
     const next = visibleBay(draft);
     queue(next, validateBay(next));
@@ -362,6 +359,10 @@ const populateBay = setupBayControls(editBay);
 // Rerender the full draft, including fields hidden by the current placement.
 // Reloading the visible artwork here would discard those edits.
 function renderDraft() {
+    if (!('kind' in active)) {
+        edit({ view: modelMode.checked ? 'model' : undefined });
+        return;
+    }
     const draft = drafts.get(currentFamily())!;
     if (draft.kind === 'bay') editBay(draft);
     else editSign(draft);
@@ -382,9 +383,7 @@ function show(next: Artwork) {
     const family = familyFor(next);
     const flat = family === 'station' || family === 'wayfinding';
     flatMode.parentElement!.hidden = flatMode.disabled = !flat;
-    modelMode.parentElement!.hidden = modelMode.disabled = true;
-    mode.hidden = !flat;
-    if ('kind' in next && next.kind === 'bay' && next.view) modelMode.checked = true;
+    if (next.view) modelMode.checked = true;
     else if (isFlat(next)) flatMode.checked = true;
     else frontMode.checked = true;
     const agency = agencyFor(family);
@@ -423,9 +422,14 @@ function selectFamily(family: DesignFamily) {
 
 for (const button of familyButtons) button.onclick = () => selectFamily(button.dataset.family as DesignFamily);
 for (const id of ['mosaic-controls', 'sign-controls', 'bay-controls']) {
-    byId(id).addEventListener('input', () => changed.add(currentFamily()));
+    const controls = byId(id);
+    controls.addEventListener('input', () => changed.add(currentFamily()));
+    // Shuffle, route rows and vehicle choices can change a design without
+    // firing input. Keep those drafts when carrying text between agencies.
+    controls.addEventListener('click', event => {
+        if (event.target instanceof Element && event.target.closest('button:not(#guide-button)')) changed.add(currentFamily());
+    });
 }
-byId('vehicles').addEventListener('click', () => changed.add(currentFamily()));
 
 function customName() {
     // A valid edit can arrive while the previous frame is still blank.
@@ -487,7 +491,7 @@ function load(next: Artwork) {
     paint.checked = false;
     design = { ...next };
     tileLight.value = next.lighting ?? 'station';
-    lines(!!next.line2);
+    lines(next.line2 !== undefined);
     name.value = next.text;
     second.value = next.line2 ?? '';
     slider.value = String(Math.round(next.wear * 100));

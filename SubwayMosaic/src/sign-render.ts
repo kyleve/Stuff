@@ -1,5 +1,5 @@
 import { bayStyle } from './agencies.ts';
-import { rect, type BaySign } from './bay-art.ts';
+import { rect, type BayPanel, type BaySign } from './bay-art.ts';
 import { validateBay } from './bay-links.ts';
 import { paintBartDisplay } from './bart-display-surface.ts';
 import { paintBreda } from './breda-surface.ts';
@@ -14,7 +14,7 @@ import { plate, scuffs, setting } from './sign-surface.ts';
 import { isFlat, type TransitSign } from './signs.ts';
 import { dimensions, validDimensions, validSize } from './size.ts';
 
-type SignRequest = Omit<PaintRequest, 'design'> & { design: TransitSign | BaySign };
+export type SignRequest = Omit<PaintRequest, 'design'> & { design: TransitSign | BaySign };
 
 function fit(box: View, compact: boolean): View {
     const aspect = compact ? 1.8 : 2.9;
@@ -89,7 +89,30 @@ export function signImage(job: SignRequest, measure: Measure) {
     return { svg, aspect, ...size, box, view, boards: image.boards ?? [box], panel: image.panel };
 }
 
-async function drawSvg(context: CanvasRenderingContext2D, svg: string) {
+export function display(
+    context: CanvasRenderingContext2D, design: BaySign, panel: BayPanel, view: View, wall: boolean,
+) {
+    const box = { x: 0, y: 0, width: panel.width, height: panel.height };
+    switch (design.style) {
+        case 'breda':
+            if (surfaceFor(design) === 'breda') paintBreda(context, design, panel, view, wall, design.lighting ?? 'station');
+            break;
+        case 'breda-color':
+        case 'siemens':
+            paintElectronic(context, design, box, view, wall);
+            break;
+        case 'pcc':
+        case 'boeing':
+            paintRollsign(context, design, panel, view, wall);
+            break;
+        case 'bart-vehicle':
+        case 'bart-arrival':
+            paintBartDisplay(context, design, box, view, wall);
+            break;
+    }
+}
+
+export async function drawSvg(context: CanvasRenderingContext2D, svg: string) {
     const image = new Image();
     const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
     try {
@@ -143,8 +166,10 @@ export async function paintSign(job: SignRequest): Promise<PaintResult | FinishR
         context.font = weight + ' ' + size + 'px ' + family;
         return context.measureText(line).width;
     };
-    if (job.design.kind === 'bay' && job.design.view && job.format === 'raster' && !job.vectorProof) {
-        return photographSign(job, measure);
+    if (job.design.view && job.format === 'raster' && !job.vectorProof) {
+        if (job.design.view !== 'model') return photographSign(job, measure);
+        const { renderModel } = await import('./sign-model.ts');
+        return renderModel(job, measure);
     }
     const scene = signImage(job, measure);
     if (!scene) return null;
@@ -161,23 +186,7 @@ export async function paintSign(job: SignRequest): Promise<PaintResult | FinishR
     const scale = width / view.width;
     context.setTransform(scale, 0, 0, scale, -view.x * scale, -view.y * scale);
     if (!vectorProof && panel && design.kind === 'bay') {
-        switch (design.style) {
-            case 'breda':
-                if (cab) paintBreda(context, design, panel, view, wall, lighting);
-                break;
-            case 'breda-color':
-            case 'siemens':
-                paintElectronic(context, design, box, view, wall);
-                break;
-            case 'pcc':
-            case 'boeing':
-                paintRollsign(context, design, panel, view, wall);
-                break;
-            case 'bart-vehicle':
-            case 'bart-arrival':
-                paintBartDisplay(context, design, box, view, wall);
-                break;
-        }
+        display(context, design, panel, view, wall);
     }
     if (!vectorProof) {
         // The rail name board and direction plate have an open gap between them.

@@ -53,7 +53,7 @@ export function readBay(hash: string): BaySign | undefined {
         option: fields.get('option') ?? '', wear: Number(fields.get('wear')),
     };
     const view = fields.get('view');
-    if (view === '3d' || view === 'led') sign.view = view;
+    if (view === '3d' || view === 'led' || view === 'model') sign.view = view;
     // All four retired station cameras used the same backlit artwork.
     if (sign.style === 'bart-lightbox' && view && ['platform', 'across', 'passenger', 'close'].includes(view)) {
         if (fields.getAll('view').length !== 1) return;

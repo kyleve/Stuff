@@ -49,7 +49,7 @@ export interface RailSign {
     lighting?: Lighting;
 }
 
-export type TransitSign = StationSign | Wayfinding | RailSign;
+export type TransitSign = (StationSign | Wayfinding | RailSign) & { view?: 'model' };
 export type Artwork = Design | TransitSign | BaySign;
 
 export function isFlat(design: Artwork) {
