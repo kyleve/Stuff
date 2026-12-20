@@ -80,7 +80,7 @@ export function photographTiles(image: Painting, surface: TileRelief, design: De
             shader.uniforms.station = { value: station };
             shader.uniforms.pitch = { value: surface.pitch };
             shader.uniforms.wallTop = { value: surface.top };
-            shader.uniforms.stripPower = { value: (design.gloss ?? .5) * (station ? .9 : night ? .28 : 0) };
+            shader.uniforms.stripPower = { value: surface.reflectStrip ? (design.gloss ?? .5) * (station ? .9 : night ? .28 : 0) : 0 };
             shader.fragmentShader = `
                 uniform bool station;
                 uniform float pitch, wallTop, stripPower;

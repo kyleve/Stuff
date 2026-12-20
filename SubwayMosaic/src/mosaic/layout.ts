@@ -2,7 +2,7 @@ import { layWall, stationWall } from './walls/wall.ts';
 import { stepInset } from './tablets.ts';
 import { historicTablet } from './heritage.ts';
 import { random, rectangle, type Material, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
-import { colorsFor, type Design, type Palette } from './design.ts';
+import { colorsFor, paintFinish, type Design, type Palette } from './design.ts';
 import { noise } from '../rendering/noise.ts';
 import { indPitch } from './ind.ts';
 import { irtFrame, irtInset } from './irt-frame.ts';
@@ -153,7 +153,8 @@ function groutBed({ x, y, width, height }: View): View {
     return { x: x + inset, y: y + inset, width: width - 2 * inset, height: height - 2 * inset };
 }
 
-function placer(tiles: Tile[], colors: Palette, ind: boolean, backdrop = false) {
+function placer(tiles: Tile[], colors: Palette, ind: boolean, layer: 'tile' | 'paint' | 'wall') {
+    const backdrop = layer === 'wall';
     const finish = random(156);
     const irregularity = ind ? 0.42 : 1;
     return (points: Polygon, material: Material, elevation = 0, color = colors[material]) => {
@@ -167,7 +168,10 @@ function placer(tiles: Tile[], colors: Palette, ind: boolean, backdrop = false) 
         // Wallpaper adds rows above the sign. Seed the wall by location so
         // existing wall tiles keep their glaze when the crop changes.
         const dice = backdrop ? random(Math.round(x * 8191 + y * 63533)) : finish;
-        const tint = material === 'letter' || material === 'wall' || material === 'porcelain' ? 0.52 : 1;
+        // Painted curves are made of several selectable strokes. Avoid
+        // tinting each segment independently where two curves meet.
+        const ink = layer === 'paint' && material === 'letter' && elevation > 0;
+        const tint = ink ? 0 : material === 'letter' || material === 'wall' || material === 'porcelain' ? 0.52 : 1;
         const shade = (dice() + dice() - 1) * 19 * tint;
         const hue = (dice() - 0.5) * 13 * tint;
         const hex = parseInt(color.slice(1), 16);
@@ -234,7 +238,7 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
     const ind = design.style === 'ind';
     const colors = colorsFor(design);
     const tiles: Tile[] = [];
-    const place = placer(tiles, colors, ind);
+    const place = placer(tiles, colors, ind, paintFinish(design.tablet) ? 'paint' : 'tile');
 
     const { width, height, inset } = design.tablet
         ? historicTablet(design.tablet, design, place) : nameTablet(design, place);
@@ -261,7 +265,7 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
         wallArea: pattern.area, wallPitch: pattern.pitch,
     };
     const wall: Tile[] = [];
-    const backdrop = placer(wall, colors, ind, true);
+    const backdrop = placer(wall, colors, ind, 'wall');
     layWall(pattern, design, {
         ...subject, area: pattern.area, crop: wallCrop(mosaic), white: colors.wall,
         tile: (shape, color, elevation) => backdrop(shape, 'wall', elevation, color),

@@ -1,5 +1,10 @@
 const forgotten = 'https://forgotten-ny.com/';
 
+// A wall polygon's elevation also identifies the surface at a given
+// depth. The lighting pass needs the same values as the wall builder.
+export const westEndGlass = .15, westEndReflection = .18;
+export const woodsideSky = .1, woodsideBulb = 1.7;
+
 export const vintageWalls = {
     westEnd: {
         title: '50 St · West End',

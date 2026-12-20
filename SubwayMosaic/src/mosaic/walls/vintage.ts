@@ -1,6 +1,6 @@
 import { random, rectangle, type PlaceTile, type Point, type Polygon } from '../../rendering/geometry.ts';
 import type { Design } from '../design.ts';
-import { vintageWalls } from './vintage-catalog.ts';
+import { vintageWalls, westEndGlass, westEndReflection, woodsideBulb, woodsideSky } from './vintage-catalog.ts';
 import { placeLine, typeset } from '../lines.ts';
 import type { WallContext, WallSubject, WallTile } from './geometry.ts';
 import type { VintageWall } from './vintage-catalog.ts';
@@ -140,8 +140,8 @@ function westEnd({ sign, crop, tile, white }: WallContext) {
         box(u, y - 36, 52, h + 42, shade);
         for (let i = 0; i < 4; i++) {
             const a = u + 2 + 12 * i;
-            box(a, y - 36, 11, 31, '#becdd5', .15);
-            tile([[a, y - 22], [a + 11, y - 31], [a + 11, y - 5], [a, y - 5]], '#e5e6db', .18);
+            box(a, y - 36, 11, 31, '#becdd5', westEndGlass);
+            tile([[a, y - 22], [a + 11, y - 31], [a + 11, y - 5], [a, y - 5]], '#e5e6db', westEndReflection);
             box(a - .7, y - 36, .7, 32, light, .9);
         }
         box(u, y - 4, 52, 2, wood);
@@ -184,21 +184,26 @@ function woodside({ sign, crop, tile, white }: WallContext) {
     const post = x + w / 2;
     const blue = '#356887', edge = '#1f3c4f';
     for (let u = start(post - 120, 240, crop.x); u < crop.x + crop.width; u += 240) {
-        for (let v = y + 24; v > crop.y; v -= 100) box(u, v - 100, 240, 100, white, .1);
+        for (let v = y + 24; v > crop.y; v -= 100) box(u, v - 100, 240, 100, white, woodsideSky);
     }
     for (let i = Math.floor((crop.x - post) / 52); post + 52 * i < crop.x + crop.width; i++) {
         const rand = random(3 + i * 1579);
-        const u = post + i * 52, roof = y + 2 + rand() * 15;
-        const brick = rand() < .5 ? '#a68864' : '#ab7250';
+        const u = post + i * 52, roof = y + 8 + rand() * 13;
+        const brick = rand() < .5 ? '#a08b6b' : '#ae876a';
         const bottom = crop.y + crop.height;
-        for (let v = roof; v < bottom; v += 66) box(u, v, 52, 66, brick, .2);
+        for (let v = roof; v < bottom; v += 66) {
+            box(u, v, 52, 66, brick, .2);
+            box(u + 48, v, 4, 66, '#665449', .25);
+        }
+        box(u + 2, roof + 2, 48, 1, '#66513d', .25);
         box(u + 3, roof - 5, 6, 5, '#756452', .3);
         box(u + 2, roof - 6, 8, 1.2, '#604f42', .4);
         box(u, roof, 52, 1.6, '#705b47', .3);
         for (let v = roof + 4; v < bottom; v += 11) {
             for (let col = 0; col < 6; col++) {
                 const a = u + 3 + col * 8;
-                box(a, v, 4, 6, rand() < .3 ? '#92908a' : '#514945', .25);
+                box(a, v, 4, 6, rand() < .28 ? '#7e858a' : '#2d2c28', .25);
+                box(a, v + 2.7, 4, .55, '#958975', .3);
                 box(a - .5, v + 6, 5, 1, '#c9b79a', .4);
             }
         }
@@ -215,11 +220,20 @@ function woodside({ sign, crop, tile, white }: WallContext) {
         tile([[post, y - 22], [a, y - 35], [a, y - 33], [post, y - 20]], blue, .9);
         box(a - 1.5, y - 35, 3, 7, edge, 1.2);
         box(a - 3, y - 29, 6, 4, '#47616c', 1);
-        tile([[a - 4, y - 26], [a + 4, y - 26], [a + 7, y - 22], [a + 13, y - 18],
-            [a + 13, y - 17], [a - 13, y - 17], [a - 13, y - 18], [a - 7, y - 22]], '#f2e9d7', 1.45);
-        tile([[a - 4, y - 26], [a, y - 26], [a - 7, y - 17], [a - 13, y - 17]], '#bdb6ab', 1.4);
-        tile(disc(a, y - 17, 3.5), '#ede0bc', 1.2);
-        box(a - 13, y - 18, 26, 2, edge, 1.6);
+        // Seen from below, the reflectors have a dark elliptical opening
+        // and a white rolled edge. The left side of each shade faces the sun.
+        const shade: Polygon = [
+            [-13, -17], [-12, -19], [-6, -22], [-4, -26], [4, -26],
+            [6, -22], [12, -19], [13, -17],
+        ];
+        tile(shade.map(([dx, dy]) => [a + dx, y + dy]), '#e9e7da', 1.45);
+        tile([[a + 1, y - 26], [a + 4, y - 26], [a + 6, y - 22], [a + 12, y - 19],
+            [a + 13, y - 17], [a + 8, y - 17]], '#777b7f', 1.5);
+        for (const [r, v, tone] of [[13, -17, '#f5ebd6'], [12.6, -16.6, '#141b26']] as const) {
+            tile(disc(0, 0, r).map(([dx, dy]) => [a + dx, y + v + dy * .24]), tone, 1.55);
+        }
+        tile(disc(a, y - 17, 1.8), '#c6c1a7', woodsideBulb);
+        for (const k of [-1, 1]) tile(disc(a + k * 1.45, y - 33, .48), '#89abb9', 1.25);
     }
     box(x - 3, y - 3, w + 6, h + 6, '#587879', 1);
     box(x - 3, y - 3, w + 6, 1.2, '#91a9a4', 1.35);

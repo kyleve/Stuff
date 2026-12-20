@@ -1,6 +1,8 @@
 import { random } from '../rendering/geometry.ts';
 import { groutColor } from './design.ts';
 import type { Mosaic, View } from './layout.ts';
+import { softenDistance } from './walls/platform-depth.ts';
+import { periodFinish, reflectsTube } from './walls/period-finish.ts';
 import { noise } from '../rendering/noise.ts';
 
 const { abs, min, max, ceil } = Math;
@@ -85,6 +87,7 @@ export function tileRelief(mosaic: Mosaic, view: View, width: number, height: nu
         data: new Uint8ClampedArray(width * height * 2),
         pitch: width / view.width,
         top: view.y + mosaic.inset,
+        reflectStrip: reflectsTube(mosaic),
     };
 }
 
@@ -98,6 +101,7 @@ export function render(
     const ids = rasterize(mosaic, view, width, height, wallVisible);
     const d = distances(ids, width);
     const pixels = new Uint8ClampedArray(width * height * 4);
+    const finish = periodFinish(mosaic, pixels, relief);
     const dice = random(104);
     const { wear, style } = mosaic.design;
     const gloss = (mosaic.design.gloss ?? 0.5) * 2;
@@ -140,12 +144,23 @@ export function render(
             // A whole plaque can span dozens of ordinary tiles. Limit the
             // glaze gradient across a casting to keep both ends illuminated.
             const cast = tile.elevation > 0 || (!wall && (ceramic || (plaque && y > mosaic.height + mosaic.inset)));
-            const u = cast ? clamp((x - tile.x) / 24 + .5) - .5 : (x - tile.x) / (large ? 6 : 1);
-            const v = cast ? clamp((y - tile.y) / 16 + .5) - .5 : (y - tile.y) / (large ? 4 : 1);
             const cloud = noise(x * 0.83, y * 0.83);
             const rough = noise(x * 6.74, y * 6.74);
             const fleck = noise(x * 17 + 19, y * 17 + 73);
             const offCenter = min(1.8, abs((x - lightCenter) * falloff));
+            const chip = wear * max(0, rough + fleck - 0.39) * 0.29;
+            const joint = (large ? 0.06 : 0.03) + rough * 0.028 + fleck * 0.016 + cloud * 0.012 + chip;
+            const rim = d[i] * scale - joint;
+            const amount = clamp(0.5 + rim * min(49, pitch * 1.03));
+            const edge = 1 - clamp(rim / (cast ? 0.25 : large ? 0.125 : 0.076));
+            let bevel = 0;
+            if (edge > 0 && col > 0 && col + 1 < width && row > 0 && row + 1 < height) {
+                const normal = (d[i + width] - d[i - width]) * 0.51 + (d[i + 1] - d[i - 1]) * 0.21;
+                bevel = edge * (normal * (normal > 0 ? 67 : 30) - 16);
+            }
+            if (finish?.(tile, i, x, y, edge, bevel, cloud, rough, fleck, dust, offCenter)) continue;
+            const u = cast ? clamp((x - tile.x) / 24 + .5) - .5 : (x - tile.x) / (large ? 6 : 1);
+            const v = cast ? clamp((y - tile.y) / 16 + .5) - .5 : (y - tile.y) / (large ? 4 : 1);
             const light = overhead - 0.066 * offCenter ** 2 + 0.1 * noise(x * 0.078, y * 0.089);
             const edgeDistance = max(-x, x - mosaic.width, -y, y - mosaic.height);
             const patina = clamp((noise(x * 0.22 - 21, y * 0.21) + 0.03) * 2) * wear;
@@ -171,16 +186,6 @@ export function render(
                 if (above !== grout) face -= 19 * max(0, mosaic.tiles[above].elevation - tile.elevation);
             }
             face -= patina * (tile.material === 'letter' || wall ? 34 : 13);
-            const chip = wear * max(0, rough + fleck - 0.39) * 0.29;
-            const joint = (large ? 0.06 : 0.03) + rough * 0.028 + fleck * 0.016 + cloud * 0.012 + chip;
-            const rim = d[i] * scale - joint;
-            const amount = clamp(0.5 + rim * min(49, pitch * 1.03));
-            const edge = 1 - clamp(rim / (cast ? 0.25 : large ? 0.125 : 0.076));
-            let bevel = 0;
-            if (edge > 0 && col > 0 && col + 1 < width && row > 0 && row + 1 < height) {
-                const normal = (d[i + width] - d[i - width]) * 0.51 + (d[i + 1] - d[i - 1]) * 0.21;
-                bevel = edge * (normal * (normal > 0 ? 67 : 30) - 16);
-            }
             // Keep the painted bevels, patina and frame shadow in the
             // color map. Many of these details are smaller than a mesh cell.
             if (relief) {
@@ -211,5 +216,6 @@ export function render(
             pixels[4 * i + 3] = 255;
         }
     }
+    if (wallVisible) softenDistance(mosaic, ids, pixels, width, height, pitch);
     return { pixels, width, height, ids };
 }
