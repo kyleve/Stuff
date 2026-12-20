@@ -59,7 +59,7 @@ void test('a 3D view can travel with a lightbox link and still exports an editab
     assert.equal(signImage({ ...job, design }, measure)!.svg, signImage({ ...job, design: flat }, measure)!.svg);
 });
 
-void test('retired station camera links preserve the lightbox artwork in the original close-up', () => {
+void test('retired station camera links preserve the lightbox artwork in the 3D close-up', () => {
     const sign = { ...bayExample(bayStyle('bart-lightbox')), name: 'Glen Park', lighting: 'night' as const };
     const hash = new URL(bayLink(sign, address)).hash;
     const arrival = bayExample(bayStyle('bart-arrival'));

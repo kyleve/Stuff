@@ -54,8 +54,7 @@ export function readBay(hash: string): BaySign | undefined {
     };
     const view = fields.get('view');
     if (view === '3d' || view === 'led') sign.view = view;
-    // Old station cameras all shared the backlit artwork. Preserve the
-    // sign and lighting in the original close-up when opening those links.
+    // All four retired station cameras used the same backlit artwork.
     if (sign.style === 'bart-lightbox' && view && ['platform', 'across', 'passenger', 'close'].includes(view)) {
         if (fields.getAll('view').length !== 1) return;
         sign.view = '3d';

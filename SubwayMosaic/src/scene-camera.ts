@@ -11,11 +11,12 @@ export function sceneCamera(view: BaySign['view'], aspect: number, wall: boolean
         const halfHeight = wall ? Math.max(.91 * 1.32, 2.96 / aspect) * size : Math.max(.97, 2.63 / aspect);
         camera.fov = MathUtils.radToDeg(2 * Math.atan(halfHeight / 6));
     } else {
-        // Preserve the original close-up in shared lightbox links.
-        const distance = wall ? .35 + margin * .0457 : .336;
-        camera.fov = MathUtils.radToDeg(2 * Math.atan(distance * Math.max(1 / aspect, .255)));
-        camera.position.set(-3.8, -1.7, 9);
-        camera.lookAt(-.36, 0, 0);
+        // Face the diffuser head-on. Stepping back keeps the 6.6-wide
+        // casing at about 80% of the default frame, including both ends.
+        camera.position.z = 10.5;
+        const halfWidth = wall ? 3.675 + margin * .48 : 3.53;
+        const halfHeight = halfWidth * Math.max(1 / aspect, .255);
+        camera.fov = MathUtils.radToDeg(2 * Math.atan(halfHeight / camera.position.z));
     }
     camera.updateProjectionMatrix();
     return camera;

@@ -75,15 +75,15 @@ Edit a line in **3D** and switch to **2D**. Both renderers use the same text, pl
 
 </details>
 
-### Try the original lightbox close-up
+### View the lightbox straight on
 
-Links to the former station cameras now open the original **3D close-up** with the same lettering, lighting and exit symbols. To start a new design, open **BART → Lightbox → Backlit station name**. Select **3D** below the preview. Type another station name or move the elevator to the right. Both views use the same lettering, wear and exit symbols. Try **Night** to see the platform dim around the lit sign.
+Open **BART → Lightbox → Backlit station name** and choose **3D** below the preview. The camera faces the sign straight on. Type another station name or move the elevator to the right, then try **Night** to see the platform dim around the lit sign. Older 3D links open in this view with the same lettering, lighting, wear and exit symbols.
 
 ![Powell station in the 3D editor with exit symbols, suspended lightbox and the station lighting menu](powell-scene.jpg)
 
 **Copy link** remembers the view. The app loads [Three.js](public/three-LICENSE.txt) only when a scene is requested. If the browser cannot draw it, the editor returns to **2D** and keeps your wording and lighting.
 
-**PNG** saves the perspective view. Uncheck **Include background and supports** to isolate the casing, or choose **Wallpaper** to show more of the platform. **SVG** opens the flat front view for editing.
+**PNG** saves the rendered view. Uncheck **Include background and supports** to isolate the casing, or choose **Wallpaper** to show more of the platform. **SVG** opens the flat front view for editing.
 
 <img src="powell-export.jpg" width="555" alt="Powell in a landscape iPad wallpaper proof with one row of background margin"> <img src="powell-phone-preview.jpg" width="180" alt="Portrait phone proof with ceiling space for a clock above the suspended sign">
 
@@ -229,7 +229,7 @@ The [station library](src/stations.ts) pairs each example with its reference. Co
 
 Signs start with measured lettering and local vector shapes. The Breda front uses those same segment paths to draw the LCD cells, illuminated strokes and their reflection under glass. A browser worker shades the sign or mosaic and keeps surface detail anchored to the artwork as you change the frame. Emissive panels keep their highlights when the ambient light falls.
 
-The original lightbox close-up maps the backlit name plate onto a diffuser in a WebGL 2 scene. The renderer updates on edits.
+The lightbox maps the backlit name plate onto a diffuser in a WebGL 2 scene. The camera faces the plate directly so its edges stay parallel while the platform behind it retains depth.
 
 The arrival board shares its 180 × 50 lamp mask with the 2D design. Three.js draws each lens and approximates the reflected red light with six point lights. Each follows the brightness and position of the lit cells in its part of the display. SVG downloads keep the editable front artwork.
 

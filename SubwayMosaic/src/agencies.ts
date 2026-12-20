@@ -37,7 +37,7 @@ export function familyFor(design: Artwork): DesignFamily {
     return design.kind === 'bay' ? bayStyle(design.style).family : design.kind;
 }
 
-// Shared URLs distinguish the angled lightbox and the illuminated board.
+// Keep the original view IDs in shared lightbox and arrival board links.
 export function modelView(style: string): BaySign['view'] {
     if (style === 'bart-lightbox') return '3d';
     if (style === 'bart-arrival') return 'led';

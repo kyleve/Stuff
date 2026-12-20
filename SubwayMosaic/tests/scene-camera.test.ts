@@ -27,11 +27,17 @@ void test('each background margin reframes the whole cabinet, even for a phone o
     }
 });
 
-void test('the arrival board stays square to the camera', () => {
-    const camera = sceneCamera('led', 16 / 9, true, 1);
-    camera.updateMatrixWorld();
-    const a = new Vector3(-2.5, .91, 0).project(camera);
-    const b = new Vector3(2.5, .91, 0).project(camera);
-    assert.equal(a.y, b.y);
-    assert.equal(a.x, -b.x);
+void test('the arrival board and lightbox face the camera straight on', () => {
+    for (const view of ['led', '3d'] as const) {
+        const [w, h] = view === 'led' ? [2.5, .91] : [3.3, .56];
+        const camera = sceneCamera(view, 2.9, true, 1);
+        camera.updateMatrixWorld();
+        const left = new Vector3(-w, h, 0).project(camera);
+        const right = new Vector3(w, h, 0).project(camera);
+        const bottom = new Vector3(w, -h, 0).project(camera);
+        assert.equal(left.y, right.y);
+        assert.equal(left.x, -right.x);
+        assert.equal(right.x, bottom.x);
+        assert.equal(right.y, -bottom.y);
+    }
 });
