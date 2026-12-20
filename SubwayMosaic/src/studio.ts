@@ -4,6 +4,10 @@ import { setupExport } from './export.ts';
 import { balanceLines } from './lines.ts';
 import { editableLink, readDesign } from './links.ts';
 import { byId, draw, progressIndicator, raster } from './painting.ts';
+import { setupSignControls } from './sign-controls.ts';
+import { signExamples } from './sign-library.ts';
+import { readSign, signLink, validateSign } from './sign-links.ts';
+import { families, placements, type Artwork, type Family, type TransitSign } from './signs.ts';
 import { selectPanel, setupPickers } from './pickers.ts';
 
 const second = byId<HTMLInputElement>('second');
@@ -36,7 +40,35 @@ const eras = document.querySelectorAll<HTMLInputElement>('input[name="style"]');
 const samples = document.querySelectorAll<HTMLCanvasElement>('[data-style]');
 let design = { ...initial };
 
-const previewProgress = progressIndicator(byId('progress'), 'Updating mosaic…');
+let active: Artwork = design;
+const previewProgress = progressIndicator(byId('progress'), () => 'kind' in active ? 'Updating sign…' : 'Updating mosaic…');
+const drafts = new Map<TransitSign['kind'], TransitSign>();
+
+function currentFamily(): Family {
+    return 'kind' in active ? active.kind : 'mosaic';
+}
+
+function describe(current: Artwork) {
+    if (!('kind' in current)) {
+        const name = [current.text, current.line2].filter(Boolean).join(' / ');
+        const signs = current.directions?.map(d => d.text + ' (' + d.arrow + ')') ?? [];
+        return [name + ' in the ' + styles[current.style].title + ' style', ...signs, current.motif].filter(Boolean).join(', ');
+    }
+    if (current.kind === 'wayfinding') {
+        return current.rows.map(row => [
+            row.arrow, row.type === 'exit' && 'Exit', row.accessible && 'Accessible',
+            row.text, row.type !== 'text' && row.routes,
+        ].filter(Boolean).join(' ')).join(', ');
+    }
+    if (current.kind === 'station') {
+        const entrance = current.placement === 'entrance';
+        return [placements[current.placement], current.name, current.detail, entrance && current.routes,
+            current.placement !== 'column' && current.accessible && 'Accessible',
+            entrance && current.accessible && current.elevator].filter(Boolean).join(', ');
+    }
+    return [families[current.kind], current.name, current.left && '← ' + current.left,
+        current.right && '→ ' + current.right].filter(Boolean).join(', ');
+}
 
 
 function updatePalette() {
@@ -140,7 +172,7 @@ sign.onpointermove = (event) => {
 sign.onpointerup = (event) => {
     if (!drag || drag.id !== event.pointerId) return;
     if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5) {
-        if (paint.checked && !byId('materials').hidden) {
+        if (!('kind' in active) && paint.checked && !byId('materials').hidden) {
             drag = undefined;
             paintTile(event.clientX, event.clientY);
             return;
@@ -158,21 +190,23 @@ sign.onlostpointercapture = () => {
 // must never replace the new name or re-enable exporting invalid input.
 const compact = matchMedia('(max-width: 700px)');
 let painting = false;
+let pending: Artwork | undefined;
 async function refresh() {
     if (painting) return;
     painting = true;
     try {
-        while (design.text) {
-            const current = design;
+        while (pending) {
+            const current = pending;
+            pending = undefined;
             const image = await raster(
                 current,
                 Math.min(2880, Math.max(1600, Math.ceil(wall.clientWidth * 2.3))),
                 true,
                 compact.matches ? 'compact' : 'wide',
             );
-            if (current !== design) continue;
+            if (current !== active || pending) continue;
             if (!image) {
-                message.textContent = 'Could not render the mosaic. Reload to try again.';
+                message.textContent = 'Could not render this design. Reload to try again.';
                 sign.hidden = true;
                 break;
             }
@@ -180,10 +214,7 @@ async function refresh() {
             pieces = image.pieces;
             message.textContent = '';
             sign.hidden = false;
-            const name = [current.text, current.line2].filter(Boolean).join(' / ');
-            const signs = current.directions?.map(d => d.text + ' (' + d.arrow + ')') ?? [];
-            const description = [name + ' in the ' + styles[current.style].title + ' style', ...signs, current.motif];
-            sign.setAttribute('aria-label', description.filter(Boolean).join(', '));
+            sign.setAttribute('aria-label', describe(current));
             exportButton.disabled = zoom.disabled = copy.disabled = false;
             break;
         }
@@ -224,7 +255,6 @@ function edit(changes: Partial<Design> = {}) {
     };
     byId('length').textContent = auto ? 'Auto · 2 lines' : name.value.length + ' / ' + name.maxLength;
     byId('wear-value').textContent = slider.value + '%';
-    byId('validation').textContent = problem ?? '';
     name.setAttribute('aria-invalid', String(!!error && !!name.value.trim() || auto && !!extra?.error));
     second.setAttribute('aria-invalid', String(!auto && !!extra?.error));
     byId<HTMLButtonElement>('balance').disabled = !!error || !!extra?.error || (name.value + second.value).trim().length < 2;
@@ -233,23 +263,69 @@ function edit(changes: Partial<Design> = {}) {
     byId('art-tab').classList.toggle('used', !!design.motif);
     byId('materials-tab').classList.toggle('used', !!design.colors || !!design.grout || design.light !== undefined || design.gloss !== undefined || !!design.paint?.length);
     paintTip();
-    notice.textContent = '';
     updatePalette();
     if (changes.style || document.activeElement === name || !design.text) setZoom(false);
+    queue(design, design.text ? undefined : problem || '');
+}
+
+function queue(next: Artwork, problem?: string) {
+    active = next;
+    pending = problem === undefined ? next : undefined;
+    notice.textContent = '';
+    byId('validation').textContent = problem ?? '';
     exportButton.disabled = zoom.disabled = copy.disabled = true;
-    stage.setAttribute('aria-busy', String(!!design.text));
-    previewProgress(!!design.text);
-    if (!design.text) {
+    stage.setAttribute('aria-busy', String(!!pending));
+    previewProgress(!!pending);
+    if (!pending) {
+        setZoom(false);
         sign.hidden = true;
-        message.textContent = !problem ? 'Type a name to begin' : 'Check the highlighted text';
+        message.textContent = !problem ? 'Type a name to begin' : 'Check the text below';
         return;
     }
     message.textContent = '';
     void refresh();
 }
 
-function load(next: Design) {
+function editSign(next: TransitSign) {
+    drafts.set(next.kind, next);
+    queue(next, validateSign(next));
+}
+
+const populateSign = setupSignControls(editSign);
+const familyButtons = document.querySelectorAll<HTMLButtonElement>('[data-family]');
+const headings = {
+    station: 'Subway station', wayfinding: 'Wayfinding', lirr: 'Long Island Rail Road', north: 'Metro-North Railroad',
+};
+
+function show(family: Family) {
+    for (const button of familyButtons) button.setAttribute('aria-pressed', String(button.dataset.family === family));
+    byId('mosaic-tabs').hidden = byId('mosaic-controls').hidden = family !== 'mosaic';
+    byId('sign-controls').hidden = byId('sign-heading').hidden = family === 'mosaic';
+    if (family !== 'mosaic') byId('sign-heading').textContent = headings[family];
+    setZoom(false);
     pieces = undefined;
+}
+
+for (const button of familyButtons) {
+    button.onclick = () => {
+        const family = button.dataset.family as Family;
+        if (family === currentFamily()) return;
+        if (family === 'mosaic') {
+            // Keep the original fields, including incomplete or invalid input.
+            show(family);
+            edit();
+        } else load(drafts.get(family) ?? signExamples[family][0].design);
+    };
+}
+
+function load(next: Artwork) {
+    if ('kind' in next) {
+        show(next.kind);
+        populateSign(next);
+        editSign(next);
+        return;
+    }
+    show('mosaic');
     paint.checked = false;
     design = { ...next };
     lines(!!next.line2);
@@ -264,7 +340,6 @@ function load(next: Design) {
     });
     for (const input of eras) input.checked = input.value === next.style;
     for (const input of artwork) input.checked = input.value === (next.motif ?? '');
-    setZoom(false);
     selectPanel('design', design);
     edit();
 }
@@ -279,7 +354,11 @@ for (const field of [name, second, layout, ...labels.flatMap(d => [d.field, d.ar
     field.oninput = () => recut();
 }
 slider.oninput = () => edit();
-compact.onchange = () => { pieces = undefined; edit(); };
+compact.onchange = () => {
+    pieces = undefined;
+    if ('kind' in active) editSign(active);
+    else edit();
+};
 for (const input of eras) input.onchange = () => recut({ style: input.value as Style, palette: 0, colors: undefined });
 for (const input of swatches) input.onchange = () => edit({ palette: Number(input.value), colors: undefined });
 for (const input of artwork) input.onchange = () => recut({ motif: input.value ? input.value as Motif : undefined });
@@ -326,17 +405,17 @@ byId('shuffle').onclick = () => {
 };
 byId('reset').onclick = () => {
     history.replaceState(null, '', location.pathname + location.search);
-    load(initial);
+    load('kind' in active ? signExamples[active.kind][0].design : initial);
 };
 
 async function shareLink() {
-    const current = design;
-    const url = editableLink(current, window.location.href);
+    const current = active;
+    const url = 'kind' in current ? signLink(current, location.href) : editableLink(current, location.href);
     try {
         await navigator.clipboard.writeText(url);
-        if (current === design) notice.textContent = 'Editable link copied.';
+        if (current === active) notice.textContent = 'Editable link copied.';
     } catch {
-        if (current !== design) return;
+        if (current !== active) return;
         const manual = byId<HTMLInputElement>('manual-link');
         manual.value = url;
         byId<HTMLDialogElement>('link-dialog').showModal();
@@ -357,13 +436,13 @@ function openLink() {
     // Browser history can restore another design under a modal. Invalidate
     // the old file, preview and manual-copy link before switching walls.
     for (const dialog of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) dialog.close();
-    const shared = readDesign(location.hash);
+    const shared = readSign(location.hash) ?? readDesign(location.hash);
     load(shared ?? initial);
     if (location.hash && !shared) notice.textContent = 'This link could not be read. Showing the original design.';
 }
 window.addEventListener('hashchange', openLink);
-setupPickers(() => design, load);
-setupExport(() => design);
+setupPickers(() => design, load, currentFamily);
+setupExport(() => active);
 openLink();
 
 for (const sample of samples) {

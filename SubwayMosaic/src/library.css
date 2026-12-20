@@ -1,0 +1,20 @@
+.library-controls,
+.library-controls label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.library-controls {
+    flex-wrap: wrap;
+    padding-right: 36px;
+    gap: 6px 24px;
+}
+
+.library-controls label {
+    font-weight: 700;
+}
+
+#library .station-choice canvas {
+    object-fit: contain;
+}

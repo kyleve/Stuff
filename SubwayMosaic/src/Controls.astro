@@ -8,7 +8,8 @@ const tabs = [
 ];
 ---
 <div class="toolbar">
-    <div role="tablist" aria-label="Edit mosaic">
+    <h2 id="sign-heading" hidden></h2>
+    <div id="mosaic-tabs" role="tablist" aria-label="Edit mosaic">
         {tabs.map(([id, label, path]) => (
             <button role="tab" id={id + '-tab'} aria-controls={id} aria-selected={id === 'design' ? 'true' : 'false'} tabindex={id === 'design' ? 0 : -1}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d={path}/></svg>
@@ -29,6 +30,7 @@ const tabs = [
 </div>
 <p role="status" id="notice"></p>
 <p role="alert" id="validation"></p>
+<div id="mosaic-controls">
 <section id="design" role="tabpanel" aria-labelledby="design-tab" class="controls">
     <div class="text-controls">
         <div class="caption">
@@ -148,6 +150,7 @@ const tabs = [
         <p id="paint-tip" role="status"></p>
     </div>
 </section>
+</div>
 <dialog id="link-dialog" aria-labelledby="link-title">
     <form method="dialog"><button aria-label="Close link" class="close">×</button></form>
     <h2 id="link-title">Editable link</h2>

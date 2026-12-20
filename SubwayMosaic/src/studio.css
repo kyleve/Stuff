@@ -27,6 +27,7 @@ body {
 }
 
 .signboard,
+header nav,
 main {
     max-width: 1264px;
     margin: auto;
@@ -156,7 +157,44 @@ header {
 }
 
 .signboard {
-    padding-block: 20px 17px;
+    padding-block: 17px 8px;
+}
+
+header nav {
+    display: flex;
+    align-items: stretch;
+    gap: clamp(24px, 3.4vw, 42px);
+}
+
+header [data-family] {
+    border-radius: 0;
+    padding: 0;
+    min-height: 50px;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: #c9c9c9;
+    white-space: nowrap;
+    outline-offset: -2px;
+}
+
+header [aria-pressed='true'] {
+    color: white;
+    box-shadow: inset 0 -5px var(--yellow);
+}
+
+header [data-family]:enabled:hover {
+    color: white;
+    background: transparent;
+    box-shadow: inset 0 -3px white;
+}
+
+#sign-heading {
+    font-size: 22px;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+    padding-block: 13px;
+    margin: 0;
 }
 
 .actions,
@@ -627,17 +665,31 @@ a {
 @media (width <= 700px) {
     #wall { aspect-ratio: 1.8; }
 
+    header nav {
+        justify-content: space-between;
+        gap: 0;
+    }
+
+    header [data-family] {
+        min-height: 41px;
+        font-size: clamp(12px, 3.6vw, 17px);
+    }
+
+    #sign-heading {
+        font-size: 17px;
+    }
+
     header {
         border-width: 7px;
         box-shadow: inset 0 2px white;
     }
 
     .signboard {
-        padding-block: 11px 9px;
+        padding-block: 9px 5px;
     }
 
     main {
-        padding-top: 18px;
+        padding-top: 14px;
     }
 
     h1 {
@@ -646,7 +698,7 @@ a {
     }
 
     .actions {
-        gap: 4px;
+        gap: 9px;
     }
 
     #library-button {
@@ -688,14 +740,14 @@ a {
     .controls {
         display: flex;
         flex-direction: column;
-        gap: 18px;
-        padding-top: 20px;
+        gap: 13px;
+        padding-top: 15px;
     }
 
 
     .caption,
     legend {
-        margin-bottom: 10px;
+        margin-bottom: 8px;
     }
 
     .choices label {
@@ -721,7 +773,7 @@ a {
 
     .palette-line {
         position: absolute;
-        top: -34px;
+        top: -32px;
         right: 0;
         margin-top: 0;
     }
@@ -758,6 +810,7 @@ a {
 
 @media (width <= 370px) {
     .signboard,
+    header nav,
     main {
         padding-inline: 14px;
     }
@@ -1204,6 +1257,6 @@ select {
     color: var(--quiet);
 }
 
-main:has(#materials:not([hidden]) #paint:checked) #sign {
+main:has(#mosaic-controls:not([hidden]) #materials:not([hidden]) #paint:checked) #sign {
     cursor: crosshair;
 }

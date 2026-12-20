@@ -1,0 +1,97 @@
+---
+import './sign-controls.css';
+import { bearings, placements, rowTypes } from './signs.ts';
+
+const stripes = {
+    'LIRR blue': '#268dd3', 'Harlem blue': '#0039a6', 'Hudson green': '#009b3a', 'New Haven red': '#e00034',
+};
+---
+<div id="sign-controls" hidden>
+    <div id="station-fields" hidden>
+        <div class="sign-options">
+            <fieldset aria-label="Sign placement">
+                <div class="sign-placements">
+                    {Object.entries(placements).map(([key, label]) => (
+                        <label><input type="radio" name="placement" value={key} />{label}</label>
+                    ))}
+                </div>
+            </fieldset>
+            <label class="sign-check"><input id="station-accessible" type="checkbox" />Accessible</label>
+        </div>
+        <div class="sign-line">
+            <label class="station-lettering">Station lettering
+                <textarea id="station-name" rows="3" maxlength="72" autocomplete="off" aria-describedby="validation"></textarea>
+            </label>
+            <label>Subheading
+                <textarea id="station-detail" rows="2" maxlength="60" placeholder="Optional" autocomplete="off" aria-describedby="validation"></textarea>
+            </label>
+            <label class="sign-routes">Routes
+                <input id="station-routes" type="text" placeholder="e.g. B C" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+                <span aria-hidden="true"></span>
+            </label>
+        </div>
+        <label id="elevator-field">Elevator directions
+            <textarea id="station-elevator" rows="2" maxlength="80" placeholder="Optional" autocomplete="off" aria-describedby="validation"></textarea>
+        </label>
+    </div>
+    <div id="way-fields" hidden>
+        {[0, 1, 2].map(i => (
+            <fieldset class="sign-line way-row" aria-label={'Row ' + (i + 1)}>
+                <label class="way-arrow">Arrow
+                    <select id={'way-arrow-' + i}>
+                        {Object.entries(bearings).map(([symbol, title]) => (
+                            <option value={symbol}>{symbol} {title}</option>
+                        ))}
+                    </select>
+                </label>
+                <label class="way-type">Type
+                    <select id={'way-type-' + i}>
+                        {Object.entries(rowTypes).map(([type, title]) => (
+                            <option value={type}>{title}</option>
+                        ))}
+                    </select>
+                </label>
+                <label class="sign-routes">Routes
+                    <input id={'way-routes-' + i} type="text" placeholder="e.g. B C" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+                    <span aria-hidden="true"></span>
+                </label>
+                <label class="way-message">Destination
+                    <textarea id={'way-text-' + i} rows="2" maxlength="60" autocomplete="off" aria-describedby="validation"></textarea>
+                </label>
+                <div class="way-actions">
+                    <label class="sign-check"><input id={'way-accessible-' + i} type="checkbox" />Accessible</label>
+                    <button id={'way-remove-' + i} aria-label={'Remove row ' + (i + 1)}>Remove</button>
+                </div>
+            </fieldset>
+        ))}
+        <button id="way-add">+ Add row</button>
+    </div>
+    <div id="rail-fields" hidden>
+        <div class="sign-line">
+            <label>Stop name
+                <input id="rail-name" type="text" maxlength="42" autocomplete="off" aria-describedby="validation" />
+            </label>
+            <label>← Left direction
+                <input id="rail-left" type="text" maxlength="32" placeholder="Optional" autocomplete="off" />
+            </label>
+            <label>Right direction →
+                <input id="rail-right" type="text" maxlength="32" placeholder="Optional" autocomplete="off" />
+            </label>
+        </div>
+        <div class="sign-options">
+            <div class="rail-stripes">
+                <label for="rail-band">Stripe color</label>
+                {Object.entries(stripes).map(([label, color]) => (
+                    <button value={color} aria-label={label} title={label} style={{'--stripe': color}}></button>
+                ))}
+                <input type="color" id="rail-band" title="Custom stripe color" />
+            </div>
+            <label class="sign-check"><input id="rail-italic" type="checkbox" />Slanted lettering</label>
+        </div>
+    </div>
+    <div class="sign-wear">
+        <label for="sign-wear">Surface wear</label>
+        <input type="range" id="sign-wear" min="0" max="100" />
+        <output for="sign-wear"></output>
+    </div>
+</div>

@@ -1,14 +1,15 @@
-import type { Design } from './design.ts';
+import type { Artwork } from './signs.ts';
 import type { ExportFrame } from './layout.ts';
-import { byId, draw, progressIndicator, raster, request } from './painting.ts';
+import { byId, draw, progressIndicator, raster, request, type StudioRequest } from './painting.ts';
 import { devices, dimensions, validDimensions, validSize, type Size } from './size.ts';
-import type { PaintRequest } from './paint.worker.ts';
 
-async function createFile(job: PaintRequest) {
+async function createFile(job: StudioRequest) {
     const { design } = job;
-    const slug = [design.text, design.line2].join(' ').toLowerCase()
+    const title = 'kind' in design ? design.kind === 'wayfinding' ? design.rows[0].text : design.name
+        : [design.text, design.line2].join(' ');
+    const slug = title.toLowerCase()
         .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'station';
-    const name = slug + '-' + design.style;
+    const name = slug + '-' + ('kind' in design ? design.kind : design.style);
     const image = await request(job);
     if (typeof image === 'string') {
         return new File([image], name + '.svg', { type: 'image/svg+xml;charset=utf-8' });
@@ -29,7 +30,7 @@ function downloadFile(file: File) {
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
 
-export function setupExport(getDesign: () => Design) {
+export function setupExport(getDesign: () => Artwork) {
     const sheet = byId<HTMLDialogElement>('export');
     const proof = byId<HTMLCanvasElement>('proof');
     const expand = byId<HTMLButtonElement>('expand-proof');
@@ -52,7 +53,9 @@ export function setupExport(getDesign: () => Design) {
     const error = byId('download-error');
     const sample = new File([], 'station.png', { type: 'image/png' });
     const supportsFiles = typeof navigator.share === 'function' && navigator.canShare?.({ files: [sample] });
-    let design: Design;
+    const vectorDetail = byId('vector-detail');
+    const tileDetail = vectorDetail.textContent;
+    let design: Artwork;
     let aspect: Size | undefined;
     let prepared: File | undefined;
     let version = 0;
@@ -274,6 +277,12 @@ export function setupExport(getDesign: () => Design) {
     };
     byId('export-button').onclick = () => {
         design = getDesign();
+        const sign = 'kind' in design;
+        byId('export-title').textContent = sign ? 'Export sign' : 'Export mosaic';
+        byId('art-frame').textContent = sign ? 'Sign' : 'Mosaic';
+        byId('background-label').textContent = sign ? 'Include background and supports' : 'Include surrounding wall';
+        byId('margin-label').textContent = sign ? 'Background margin' : 'Wall margin';
+        vectorDetail.textContent = sign ? 'Editable text and shapes. Lettering uses Helvetica Neue or the nearest available font.' : tileDetail;
         error.textContent = '';
         prepared = undefined;
         proof.hidden = true;
