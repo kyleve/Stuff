@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { waitForPreview } from './preview.ts';
 
 function pixels(page: Page, selector = '#sign') {
     return page.locator(selector).evaluate((canvas: HTMLCanvasElement) => {
@@ -11,31 +12,30 @@ function pixels(page: Page, selector = '#sign') {
 
 test('the selected environment follows each draft and SVG previews omit photographic effects', async ({ page }) => {
     await page.goto('./');
-    const ready = () => expect(page.locator('#preview')).toHaveAttribute('aria-busy', 'false');
     const light = page.locator('#sign-lighting');
-    await ready();
+    await waitForPreview(page);
     await page.locator('#materials-tab').click();
     const station = await pixels(page);
     await page.locator('#tile-lighting').selectOption('night');
-    await ready();
+    await waitForPreview(page);
     expect(await pixels(page)).toBeLessThan(station);
     await page.locator('[data-agency=muni]').click();
     await page.locator('[data-family=lrv]').click();
     await page.locator('[data-vehicle=breda]').click();
-    await ready();
+    await waitForPreview(page);
     const results = new Set<number>();
     for (const id of ['station', 'sunset', 'night', 'studio', 'daylight']) {
         await light.selectOption(id);
-        await ready();
+        await waitForPreview(page);
         results.add(await pixels(page));
     }
     expect(results.size).toBe(5);
     await page.locator('#bay-name').fill('Sunset');
     await page.locator('[data-agency=mta]').click();
-    await ready();
+    await waitForPreview(page);
     await expect(page.locator('#tile-lighting')).toHaveValue('night');
     await page.locator('[data-agency=muni]').click();
-    await ready();
+    await waitForPreview(page);
     await expect(light).toHaveValue('daylight');
     await page.locator('#export-button').click();
     const proof = async () => {

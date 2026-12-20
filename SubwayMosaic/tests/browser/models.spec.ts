@@ -1,10 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { mosaic3DTimeout, prepareMosaic3D } from './mosaic-3d.ts';
+import { waitForPreview } from './preview.ts';
+
+const boeing = './#v=3&style=boeing&name=Ocean+Beach&line=N&detail=Judah&option=&wear=0.1';
 
 async function ready(page: Page, timeout = 20_000) {
+    await waitForPreview(page, timeout);
     await expect(page.locator('#export-button')).toBeEnabled({ timeout });
-    await expect(page.locator('#preview')).toHaveAttribute('aria-busy', 'false');
     await expect(page.locator('#notice')).toBeEmpty();
 }
 
@@ -26,7 +29,7 @@ async function open(page: Page, id: string) {
 test.beforeEach(async ({ page }, { tags }) => {
     test.slow();
     if (tags.includes('@mosaic')) await prepareMosaic3D(page, 2);
-    await page.goto('./');
+    await page.goto(tags.includes('@vehicle') ? boeing : './');
     await ready(page);
     test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), 'WebGL 2 required');
 });
@@ -117,8 +120,7 @@ test('switching renderers preserves unfinished mosaic fields and the same painte
     await expect(page.locator('#direction-1')).toHaveValue('EXIT');
 });
 
-test('the Boeing preview shows both ivory pillars outside the marker lights in 2D and 3D', async ({ page }) => {
-    await page.goto('./#v=3&style=boeing&name=Ocean+Beach&line=N&detail=Judah&option=&wear=0.1');
+test('the Boeing preview shows both ivory pillars outside the marker lights in 2D and 3D', { tag: '@vehicle' }, async ({ page }) => {
     for (const mode of ['2d', '3d']) {
         await page.locator('#mode-' + mode).check();
         await ready(page);
@@ -139,10 +141,7 @@ test('the Boeing preview shows both ivory pillars outside the marker lights in 2
     }
 });
 
-test('vehicle styles keep the selected renderer and their line or car number', async ({ page }) => {
-    await open(page, 'muni');
-    await open(page, 'lrv');
-    await open(page, 'boeing');
+test('vehicle styles keep the selected renderer and their line or car number', { tag: '@vehicle' }, async ({ page }) => {
     const detail = page.locator('#bay-detail');
     await detail.fill('Custom line');
     await open(page, 'siemens');

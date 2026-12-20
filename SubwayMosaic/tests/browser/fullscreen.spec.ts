@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
+import { waitForPreview } from './preview.ts';
 
 async function framed(page: Page) {
     const sign = page.locator('#sign');
-    await expect(page.locator('#preview')).toHaveAttribute('aria-busy', 'false');
+    await waitForPreview(page);
     await expect.poll(() => sign.evaluate((canvas: HTMLCanvasElement) => {
         const { width, height } = canvas.getBoundingClientRect();
         return Math.abs(canvas.width * height / (canvas.height * width) - 1);
