@@ -6,6 +6,18 @@ A traveler who upgrades should still recognize every trip, day entered by hand, 
 
 ## Use the existing launch gate
 
+On a replacement phone, keep [the first download](03-transport.md#verify-the-first-download) behind the gate. Show progress while syncing and a lock screen with Retry if the download cannot finish. Allow the sync work needed to recover. Withhold history, data-dependent setup choices, editing and recording across foreground and background launches. This rule applies to synced histories only.
+
+Today [onboarding discovery](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift#L425-L445) waits for an import when mirroring is enabled. Test a successful import that contains trips but omits Ontario and another phone's recent recording activity. Never flash the [region picker](../../Where/WhereUI/Sources/Onboarding/OnboardingFlowModel.swift#L124-L145) or [recommend recording](../../Where/WhereCore/Sources/Devices/RecordingOnboardingRecommendation.swift#L15-L30) based on that partial result.
+
+Deliver both records and delay the only GPS sample placing the traveler in Ontario on March 10. Setup now has the right inputs, but the first report could still omit a day. Use one opening rule across features so Where can take the traveler straight from setup to a complete report. Keep waiting through restart. Once the full copy is installed and admitted, skip region selection, account for the other recorder in the recommendation and include March 10 in the report. The traveler still confirms the recording choice.
+
+Repeat with a verified empty history. Allow normal new-user setup. Repeat offline with no evidence of emptiness. Only Retry is available.
+
+Exercise [the exception for recorder consent](../../Where/WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift#L97-L106) with both an empty account and [an existing account on an older data version](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift#L241-L264). Either can require a recording device before admission. That requirement cannot prove emptiness. Verify the full download privately without requiring consent first. Delay Ontario in the second case and check that the exception stays closed. After verification, allow just the required consent if admission depends on it. Keep discovery, recommendations, history and GPS blocked until admission.
+
+### Returning to an existing copy
+
 A traveler starts Where on a tablet that has been offline for months. When CloudSyncKit requires a check-in, show a **lock screen with Retry** before revealing history. Keep the calendar and editor unavailable. A [recent successful sync](03-transport.md#when-can-a-device-edit-offline) permits ordinary offline launch under the usual access checks, even if the traveler has never edited a trip on this tablet.
 
 Feed [CloudSyncKit's access decision](02-local-contexts.md#check-access-before-editing) into the existing [launch gate](../../Where/WhereUI/Sources/Launch/WhereLaunchSteps.swift#L306-L316). It precedes [scope creation](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift#L173-L189) on foreground and headless launch. Keep verification outside the store session so recovery can run while consumers are locked out. Use the [existing outer presentation](../../Where/WhereUI/Sources/RootView.swift#L172-L184).

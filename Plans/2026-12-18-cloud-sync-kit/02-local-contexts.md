@@ -37,7 +37,7 @@ The tree tells us what rolls back together. [The order in which the parent accep
 
 The trip through March 10 is still on disk. [Where hides it](04-where.md#use-the-existing-launch-gate) until the tablet can safely open that history. Consumers own the lock screen and Retry action. CloudSyncKit reports the decision and enforces it even if the consumer misses an update.
 
-Illustrative Swift for a returning installation. Here `store` is the library handle available before opening user history. Its access stream delivers the current decision and subsequent changes without a gap. This sketch omits account and compatibility failures, which still take precedence.
+Illustrative Swift for a synced store. Here `store` is the library handle available before opening user history. Its access stream delivers the current decision and subsequent changes without a gap. This sketch omits account and compatibility failures, which still take precedence.
 
 ```swift
 enum StoreAccess {
@@ -53,7 +53,9 @@ for await access in store.access {
 }
 ```
 
-Start in `.checking`. Only `.ready` permits editing. For a returning synced store, use [time since the last successful sync](03-transport.md#when-can-a-device-edit-offline) to decide whether it needs to check in. A local save cannot refresh `lastSuccessfulSyncAt`. A failed background attempt leaves the previous timestamp in force.
+Start in `.checking`. Only `.ready` permits consumers to read, observe or edit history. On first sync, let the library download privately. If interrupted, report `.needsVerification` and support Retry. Withhold the first `.ready` until the library has [verified and installed the full history](03-transport.md#verify-the-first-download) and the other access checks pass. Even an empty query result could send someone into the wrong setup flow.
+
+For a returning synced store, use [time since the last successful sync](03-transport.md#when-can-a-device-edit-offline) to decide whether it needs to check in. A local save cannot refresh `lastSuccessfulSyncAt`. A failed background attempt leaves the previous timestamp in force.
 
 If the check is due and cannot complete, report `.needsVerification` with the queue intact. Retry can restore access to the same copy.
 
@@ -300,15 +302,16 @@ let summaries = root.observe { snapshot in
 
 This sketch uses illustrative query types. Deliver an initial result and subsequent relevant snapshots without missing an intervening update during subscription. Capture all reads for one result at the same local revision. Include inserts and removals that change query membership. Recomputing after every commit is sufficient initially. A slow observer may skip superseded snapshots if it catches up to a complete one. Preserve separate local and external origins for [Where's reconciliation](../../Where/WhereCore/README.md#persistence--writes).
 
-Use typed references and declared requirements where Where needs them. A missing required member or dependency keeps a commit staged. Report what is pending, retain the last safe result when permitted and allow unrelated complete work. On a first read without a safe result, show unavailability. Genuinely incompatible active data still triggers the existing lockout. An optional profile can arrive later without suppressing a valid GPS sample. Missing, explicitly cleared and deleted are distinct states.
+After the first sync, use typed references and declared requirements where Where needs them. A missing required member or dependency keeps a commit staged. Report what is pending, retain the last safe result when permitted and allow unrelated complete work. If a query has no safe result, report it as unavailable. Genuinely incompatible active data still triggers the existing lockout. An optional profile can arrive later without suppressing a valid GPS sample. Missing, explicitly cleared and deleted are distinct states.
 
-Illustrative delivery of the same linked move from another device, assuming both versions are supported and access is still valid.
+Illustrative delivery of the same linked move to two compatible devices. The returning tablet has a complete copy with both dates set to March 10. The new phone is downloading the account for the first time.
 
-| Received so far | Calendar with an earlier safe result | New reader without a baseline |
+| Received so far | Returning tablet | New phone |
 | --- | --- | --- |
 | Only the first change | 10 / 10, update pending | Waiting for history |
 | Restart, still missing the second | 10 / 10, update pending | Waiting for history |
-| Both changes, verified dependencies and [complete initial baseline](03-transport.md) | **12 / 12** | **12 / 12** |
+| Both changes and dependencies verified, older GPS history still downloading on the phone | **12 / 12** | Waiting for history |
+| [Full history verified and installed](03-transport.md#verify-the-first-download) on the phone | **12 / 12** | **12 / 12** |
 
 An import context stages incoming fragments durably across downloads and restarts. Resolve dependencies, apply the declared policies and validate the complete result before committing it to the root through the same atomic publication path as a local save. Preserve the original identities and external origin. Replaying a download cannot create a fresh local edit or echo an upload. Keep network waits outside the storage transaction.
 

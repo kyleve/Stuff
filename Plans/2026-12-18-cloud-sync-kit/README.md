@@ -63,6 +63,12 @@ Take the [same trip](#what-should-survive-a-save). The phone has published Spain
 
 A newer checkpoint, a timeout or the device's clock cannot establish expiry. [Q-04](#q-04) still needs a trustworthy way to tell which starting states the service supports. [Q-06](#q-06) records the retention decision.
 
+## When a new device can open Where
+
+A traveler replaces a phone. The trips arrive first. Ontario and the other phone's recent recording activity are still downloading. The calendar might look convincing, yet Where could ask the traveler to choose regions again and suggest enabling recording on a second phone.
+
+Wait for [the complete first sync](03-transport.md#verify-the-first-download) before making any of those decisions. Show progress and offer Retry if the download stalls. Only a verified empty history can establish that the traveler is starting fresh. Once Where has a complete copy, [later updates](02-local-contexts.md#observe-a-result-across-types) can arrive independently.
+
 ## Before the first edit
 
 A traveler opens a tablet and wants to extend the trip to March 12. The last edit might have been a year ago even though the tablet synced this morning. Or the traveler might have edited the trip yesterday without syncing for months.
@@ -75,6 +81,7 @@ If the time since that sync exceeds the configured retention interval, [Where sh
 
 ## Review focus
 
+- [A replacement phone](04-where.md#use-the-existing-launch-gate) Why wait for old GPS samples even if both stays and the region choices have arrived?
 - [Before the first edit](#before-the-first-edit) Why can a successful sync with no changes keep a tablet editable while a local edit cannot?
 - [Three returns from offline use](#when-a-device-must-start-fresh) When may March 12 disappear, and why can't the tablet decide from its missing receipt?
 - [A lost checkpoint reply](01a-compaction.md#candidate-to-challenge) What keeps a retry from deleting data that a newer publication still needs?
@@ -122,6 +129,8 @@ December 20 · the owner requested a startup hook and chose a lock screen with R
 December 20 · the owner chose [time since the last successful sync](#before-the-first-edit) and accepted early expiry after count-triggered compaction. Reviewed Q-04, Q-06 and outlines 02–04 on #754. [03](03-transport.md#when-can-a-device-edit-offline) owns verification of sync completion and both reconnect outcomes. No further execution requested.
 
 December 20 · the owner chose [newest-first undo](#q-06) for pending commits. Reviewed outlines 02–04 and the roadmap on #754. [02](02-local-contexts.md#rolling-back-a-child) owns the undo checks. Evidence for complete delivery and compaction remains open. No implementation requested.
+
+December 20 · the owner chose [a complete first sync](#when-a-new-device-can-open-where) before opening Where. Reviewed [Q-04](#q-04) and outlines 02–04 on #754. Proof of completeness remains open in 03. No implementation requested.
 
 ## What crosses the boundary?
 
@@ -197,7 +206,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 
 - **US-01** A traveler edits the same trip on two offline devices and keeps both independent changes when both can still sync incrementally.
 - **US-02** Someone editing linked stays can dismiss a sheet, undo pending commits newest first while preserving earlier work, or cancel the whole editor. Other screens see only complete saves. An unresolved trip cannot stop independent work.
-- **US-03** A returning traveler can edit offline after a recent successful sync. [Before editing resumes](#before-the-first-edit), a device overdue for sync must check in. Unpublished edits can be lost on confirmed expiry, even after a recent sync. Published changes survive and accounts stay isolated.
+- **US-03** A replacement phone waits for [the full history](#when-a-new-device-can-open-where) before suggesting setup choices. A returning traveler can edit offline after a recent successful sync. [Before editing resumes](#before-the-first-edit), a device overdue for sync must check in. Unpublished edits can be lost on confirmed expiry, even after a recent sync. Published changes survive and accounts stay isolated.
 - **US-04** A Where developer can declare a rule once for saves, rollback and imports without writing a new sync protocol for each feature.
 
 ## Requirements
@@ -207,7 +216,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 | R-01 | Preserve typed identity, Swift values and declarative model policies behind a context API. Compose standard and custom merge rules for fields and groups. Let them reuse validators declared on the type. Require an explicit failure policy for each validator at compile time. | US-04 | [02](02-local-contexts.md), [04](04-where.md) |
 | R-02 | Save only net field edits and explicit decisions. Combine independent edits. Default to the latest scalar edit and let explicit deletion beat concurrent edits to the same ID. Preserve revisions, authors and times through selection, consolidation and retries. | US-01 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-03 | Validate authored changes and the complete result at each commit boundary. Preserve nested identity. Validate and undo the newest pending commit and its subtree atomically. Publish the surviving outer commit atomically across types, including after partial delivery. Superseded intermediate states may be skipped. | US-02 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
-| R-04 | Preserve unknown compatible data. Prevent incompatible policy execution, unsafe reads, partial reports and destructive older writes, including through delete, reconnect and recovery. | US-03 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| R-04 | Verify and install the full synced history before first use, including setup decisions. Preserve unknown compatible data. Prevent incompatible policy execution, unsafe reads, partial reports and destructive older writes, including through delete, reconnect and recovery. | US-03 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-05 | Keep local edits durable and fast to query. Measure revision cost. Recover current values and pending work across restart, index repair and ordinary retries. Only a [forced resync after expiry](#when-a-device-must-start-fresh) may drop unpublished edits from the expired copy during reconnect. | US-01, US-03, US-04 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-06 | Use time since the last successful sync for the [offline access check](02-local-contexts.md#check-access-before-editing). Report access at startup and when it changes. Enforce permission through commit. Isolate accounts, generations, recording authority, extension grants and pending work through transfer, retirement and restart. | US-03 | [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-07 | Demonstrate preservation across real devices, upgrades, backups and recovery before changing production behavior. | US-03 | [03](03-transport.md), [04](04-where.md) |
@@ -261,6 +270,8 @@ December 20 · [forced resync](#when-a-device-must-start-fresh) now permits a na
 December 20 · the owner wants consumers to [check access before editing](#before-the-first-edit) to reduce the risk of immediately losing a new save. The owner chose [a lock screen with Retry](04-where.md#use-the-existing-launch-gate) over read-only access while verification is needed. [02](02-local-contexts.md#check-access-before-editing) proposes the hook.
 
 December 20 · the owner chose `lastSuccessfulSyncAt` for the local check, including successful syncs that found no changes. [03](03-transport.md#when-can-a-device-edit-offline) must establish what proves completion for the current copy, how to detect actual expiry and how to verify a replacement. The choice of timestamp is settled. These transport questions still block adoption.
+
+December 20 · the owner chose [one complete first download](#when-a-new-device-can-open-where) across all synced types. Opening features separately could offer the wrong actions even before a traveler reads a report. [02](02-local-contexts.md#check-access-before-editing) keeps the copy private and [04](04-where.md#use-the-existing-launch-gate) checks onboarding. [03](03-transport.md#verify-the-first-download) must still prove completeness, including an empty account and changes during download.
 
 ### Q-05
 
@@ -376,9 +387,14 @@ December 20, 2026 · source `dc94bdba2` on #754. Reviewed newest-first undo acro
 - An independent reader flagged ambiguity between typing directly in the parent and accepting a second child. Separated the two cases and checked the dates after each undo.
 - Independent technical review identified typing during a suspended undo. Added a check for newer draft changes even when the latest commit ID is unchanged. Rechecked the transport case with the removed child last. The completed experiments did not model pending undo.
 
+December 20, 2026 · source `93067a9db` on #754. Reviewed complete first sync in 02–04.
+
+- An independent reader asked why setup waits for an old GPS sample. Added the missing Ontario day in the first report and compared a new phone with a returning tablet.
+- Independent technical review found that an existing account can also require recorder consent before admission. Added both cases, checked the order of verification and consent, and clarified how a region change during download reaches setup. Proving that order against a transport and modeling the download remain open. No runtime or model checks ran for this revision.
+
 ## Review and delivery
 
-[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Forced resync, startup access, the last successful sync rule and newest-first undo revise outlines 02–04. All four postdate 01a's checks.
+[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Forced resync, startup access, the last successful sync rule, newest-first undo and complete first sync revise outlines 02–04. All five postdate 01a's checks.
 
 | Decision | Named revision |
 | --- | --- |
@@ -396,3 +412,4 @@ December 20, 2026 · source `dc94bdba2` on #754. Reviewed newest-first undo acro
 | [Startup access](#before-the-first-edit) | `d85fa25b-f90e-4299-ac82-6666e52cd180` |
 | [Last successful sync](03-transport.md#when-can-a-device-edit-offline) | `f8b4fa9d-04ed-4b44-baa2-a22efa2fa2cd` |
 | [Newest-first undo](02-local-contexts.md#rolling-back-a-child) | `088b3ee0-379d-4336-94c1-96cf300ca463` |
+| [Complete first sync](03-transport.md#verify-the-first-download) | `fbbf78a1-ba0d-4425-af25-25bd17846c97` |

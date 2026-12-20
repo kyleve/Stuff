@@ -13,9 +13,21 @@ A separate problem arises on first sync. A new tablet needs to know the minimum 
 
 The visible records alone cannot distinguish these histories. A successful download can still leave a reader without enough evidence to proceed.
 
+## Verify the first download
+
+Before [Where chooses a setup flow](04-where.md#use-the-existing-launch-gate), verify one complete history for the current account and generation across **all synced types**. Include old GPS samples and their corrections, trips, regions, device records, attachments, deletions and the evidence needed to interpret outstanding commits and conflicts. A [checkpoint](#check-checkpoint-publication) can replace superseded edits if it preserves those facts and decisions. A complete download can still contain a [conflict awaiting a decision](#recover-without-syncing-an-issue).
+
+**Proposal to test.** The tablet starts downloading revision 40. The phone publishes Ontario in 41 during the download. At the end of the bulk transfer, get a verified point to catch up to, here 41. Require everything through 41 before opening Where. A later compatible save at 42 can follow through ordinary sync. Prove there is no gap even if the phone keeps writing.
+
+Recheck ownership, generation, compatibility and continued support for 41 at installation and admission. A higher incompatible requirement blocks access. If 41 can no longer be verified, fetch a new complete copy. Keep versions separate.
+
+Install the verified copy and record its first successful sync together before [opening access](02-local-contexts.md#check-access-before-editing). Test a crash on either side of installation. An empty page, an import callback or a timestamp from another copy proves nothing about completeness. Require positive evidence even when the history really is empty.
+
+Model a delayed final record, an account switch during download and a racing version increase in PlusCal before choosing a transport. Check that no partial or incompatible history becomes visible. As a negative control, let the first successful import unlock access and require a counterexample. Replay the schedules against the adapter. [Q-04](README.md#q-04) stays open until the actual service can supply the required evidence.
+
 ## What must the receiver know?
 
-Start with France and two stays sharing March 10. The tablet shows France and 10 / 10, the departure of the first stay and arrival of the second. Compare two histories with the same final values.
+Start with a tablet that has finished first sync. It shows France and 10 / 10, the departure of the first stay and arrival of the second. Compare two histories with the same final values.
 
 The [outer commit and its children](02-local-contexts.md#what-the-commit-tree-preserves) are part of sync state.
 
