@@ -1,7 +1,7 @@
 import type { Design } from './design.ts';
 import type { View } from './layout.ts';
 import { byId, draw, progressIndicator, raster, request } from './painting.ts';
-import { dimensions, validDimensions, validSize, type Size } from './size.ts';
+import { devices, dimensions, validDimensions, validSize, type Size } from './size.ts';
 import type { PaintRequest } from './paint.worker.ts';
 
 async function createFile(job: PaintRequest) {
@@ -103,6 +103,10 @@ export function setupExport(getDesign: () => Design) {
         byId('share-status').textContent = prepared ? 'PNG ready. Tap Share now to choose an app.' : '';
     }
 
+    function frame() {
+        return { wallpaper: wallpaper.checked ? devices.phone : undefined, exact: exactSize() };
+    }
+
     async function updateProof() {
         const current = ++version;
         const requested = exactSize();
@@ -120,7 +124,7 @@ export function setupExport(getDesign: () => Design) {
         }
         progress(true);
         try {
-            const image = await raster(design, 1024, surround.checked, undefined, wallpaper.checked, requested);
+            const image = await raster(design, 1024, surround.checked, undefined, frame());
             if (current !== version || !sheet.open) return;
             if (!image) throw new Error('Preview unavailable');
             draw(proof, image);
@@ -167,8 +171,8 @@ export function setupExport(getDesign: () => Design) {
             const size = exactSize();
             const edge = size ? Math.max(size.width, size.height) : longEdge();
             const file = prepared ?? await createFile({
-                design, exact: size, width: png.checked ? edge : 1024,
-                wall: surround.checked, wallpaper: wallpaper.checked, format: png.checked ? 'raster' : 'svg',
+                design, frame: frame(), width: png.checked ? edge : 1024,
+                wall: surround.checked, format: png.checked ? 'raster' : 'svg',
             });
             if (current !== version || !sheet.open) return;
             if (button === share) {

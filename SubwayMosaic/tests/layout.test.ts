@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { initial, maxLength, type Design } from '../src/design.ts';
 import { balanceLines, compose, framing, type Mosaic, type View } from '../src/layout.ts';
 import { render } from '../src/render.ts';
-import { dimensions } from '../src/size.ts';
+import { devices, dimensions } from '../src/size.ts';
 
 const coney: Design = {
     ...initial, style: 'irt', text: 'CONEY ISLAND', line2: 'STILLWELL AV', layout: 'subtitle',
@@ -110,8 +110,8 @@ function fits(mosaic: Mosaic, view: View) {
 
 void test('exact phone dimensions keep tall designs below the clock', () => {
     const screen = { width: 1170, height: 2532 };
-    const phone = compose({ ...initial, text: 'I', line2: 'I', motif: 'monogram' }, true, screen);
-    const view = framing(phone, true, undefined, true, screen);
+    const phone = compose({ ...initial, text: 'I', line2: 'I', motif: 'monogram' }, { wallpaper: devices.phone, exact: screen });
+    const view = framing(phone, true);
     fits(phone, view);
     assert.ok(phone.bounds.y > view.y + view.height / 3);
     assert.deepEqual(dimensions(view, 2532), screen);
@@ -120,7 +120,7 @@ void test('exact phone dimensions keep tall designs below the clock', () => {
 void test('all crops include the sign, arrows and artwork even when directions overhang a short name', () => {
     for (const design of [museum, coney, { ...coney, text: 'I', line2: 'I', motif: 'bridge' as const }]) {
         const ordinary = compose(design);
-        const phone = compose(design, true);
+        const phone = compose(design, { wallpaper: devices.phone });
         assert.deepEqual(ordinary.tiles.filter(t => t.material !== 'wall'), phone.tiles.filter(t => t.material !== 'wall'));
         fits(ordinary, framing(ordinary, false));
         fits(ordinary, framing(ordinary, true));
@@ -129,11 +129,47 @@ void test('all crops include the sign, arrows and artwork even when directions o
             fits(ordinary, frame);
             assert.ok(Math.abs(frame.width / frame.height - (preview === 'compact' ? 1.8 : 2.9)) < 1e-8);
         }
-        const wallpaper = framing(phone, true, undefined, true);
+        const wallpaper = framing(phone, true);
         fits(phone, wallpaper);
         assert.ok(Math.abs(wallpaper.width / wallpaper.height - 9 / 19.5) < 1e-8);
         assert.ok(phone.bounds.y > wallpaper.y + wallpaper.height / 3);
         assert.ok(phone.tiles.some(t => t.material === 'wall' && t.y < wallpaper.y + 4));
         assert.ok(phone.tiles.some(t => t.material === 'wall' && t.y > wallpaper.y + wallpaper.height - 4));
+    }
+});
+
+void test('the wall margin adds tile heights on every side without recutting the design', () => {
+    for (const design of [initial, coney, museum]) {
+        const snug = compose(design, { margin: 0 });
+        const roomy = compose(design, { margin: 3.5 });
+        const crop = framing(roomy, true);
+        const pitch = design.style === 'ind' ? 5.8 : 4.5;
+        assert.deepEqual(framing(snug, true), snug.bounds);
+        assert.deepEqual(framing(roomy, false), snug.bounds);
+        assert.deepEqual(framing(snug, true, 'compact'), framing(roomy, true, 'compact'));
+        assert.equal(crop.x, snug.bounds.x - 3.5 * pitch);
+        assert.equal(crop.y, snug.bounds.y - 3.5 * pitch);
+        assert.equal(crop.width, snug.bounds.width + 7 * pitch);
+        assert.equal(crop.height, snug.bounds.height + 7 * pitch);
+        const foreground = (sign: Mosaic) => sign.tiles.filter(t => t.material !== 'wall');
+        assert.deepEqual(foreground(snug), foreground(roomy));
+    }
+});
+
+void test('wallpaper ratios and clock clearance hold as the margin grows', () => {
+    for (const screen of Object.values(devices)) {
+        const sign = compose(museum, { wallpaper: screen, margin: 6 });
+        const view = framing(sign, true);
+        const tight = framing(compose(museum, { wallpaper: screen, margin: 0 }), true);
+        fits(sign, view);
+        assert.ok(view.width > tight.width && view.height > tight.height);
+        assert.ok(Math.abs(view.width / view.height - screen.width / screen.height) < 1e-8);
+        if (screen.width < screen.height) assert.ok(sign.bounds.y > view.y + view.height / 3);
+        else assert.ok(Math.abs(view.y + view.height / 2 - sign.bounds.y - sign.bounds.height / 2) < 1e-8);
+        for (const x of [view.x, view.x + view.width]) {
+            for (const y of [view.y, view.y + view.height]) {
+                assert.ok(sign.tiles.some(t => t.material === 'wall' && Math.abs(t.x - x) < 3 && Math.abs(t.y - y) < 3));
+            }
+        }
     }
 });

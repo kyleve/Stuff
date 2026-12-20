@@ -1,16 +1,15 @@
 import type { Design } from './design.ts';
-import { compose, framing, type Preview, type View } from './layout.ts';
+import { compose, framing, type ExportFrame, type Preview, type View } from './layout.ts';
 import { render } from './render.ts';
 import { svg } from './svg.ts';
-import { dimensions, validDimensions, validSize, type Size } from './size.ts';
+import { dimensions, validDimensions, validSize } from './size.ts';
 
 export interface PaintRequest {
     design: Design;
     wall: boolean;
     width: number;
     preview?: Preview;
-    wallpaper?: boolean;
-    exact?: Size;
+    frame?: ExportFrame;
     format: 'raster' | 'svg';
 }
 
@@ -22,10 +21,11 @@ export type PaintResult = Painting | string | null;
 
 self.onmessage = ({ data }: MessageEvent<PaintRequest>) => {
     try {
-        const { design, wall, width, format, preview, wallpaper, exact } = data;
+        const { design, wall, width, format, preview, frame } = data;
+        const exact = frame?.exact;
         if (exact && !validDimensions(exact)) throw new Error('Invalid image dimensions');
-        const mosaic = compose(design, wallpaper, wall ? exact : undefined);
-        const view = framing(mosaic, wall, preview, wallpaper, exact);
+        const mosaic = compose(design, frame);
+        const view = framing(mosaic, wall, preview);
         if (format === 'svg') {
             self.postMessage(svg(mosaic, view, wall));
         } else {

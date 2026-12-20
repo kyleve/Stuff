@@ -1,6 +1,5 @@
 import type { Design } from './design.ts';
-import type { Preview } from './layout.ts';
-import type { Size } from './size.ts';
+import type { ExportFrame, Preview } from './layout.ts';
 import type { Painting, PaintRequest, PaintResult } from './paint.worker.ts';
 
 export function byId<T extends HTMLElement = HTMLElement>(id: string) {
@@ -45,8 +44,8 @@ export function request(job: PaintRequest) {
     });
 }
 
-export async function raster(design: Design, width: number, wall: boolean, preview?: Preview, wallpaper?: boolean, exact?: Size) {
-    const image = await request({ design, width, wall, preview, wallpaper, exact, format: 'raster' });
+export async function raster(design: Design, width: number, wall: boolean, preview?: Preview, frame?: ExportFrame) {
+    const image = await request({ design, width, wall, preview, frame, format: 'raster' });
     return image && typeof image !== 'string' ? image : null;
 }
 

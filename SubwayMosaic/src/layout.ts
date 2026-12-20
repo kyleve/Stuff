@@ -27,6 +27,7 @@ export interface Mosaic {
     inset: number;
     bounds: View;
     backing: View[];
+    frame: ExportFrame;
 }
 
 export type View = { x: number; y: number; width: number; height: number };
@@ -34,23 +35,20 @@ export type View = { x: number; y: number; width: number; height: number };
 // All measurements are relative to the upper-left corner of the colored field.
 export type Preview = 'compact' | 'wide';
 
-export function framing(mosaic: Mosaic, wall: boolean, preview?: Preview, wallpaper = false, exact?: Size): View {
+export interface ExportFrame {
+    margin?: number;
+    wallpaper?: Size;
+    exact?: Size;
+}
+
+function wallPitch(mosaic: Mosaic) {
+    return mosaic.design.style === 'ind' ? 5.8 : 4.5;
+}
+
+export function framing(mosaic: Mosaic, wall: boolean, preview?: Preview): View {
     const box = mosaic.bounds;
     const cx = box.x + box.width / 2;
     const cy = box.y + box.height / 2;
-    if (wallpaper) {
-        // Keep the top third free for the clock, even for a tall monogram.
-        const ratio = exact ? exact.width / exact.height : 9 / 19.5;
-        const width = Math.max(72, box.width + 18, box.height * 19.5 / 9 * ratio);
-        const height = width / ratio;
-        return { x: cx - width / 2, y: cy - height * 0.57, width, height };
-    }
-    if (exact) {
-        const ratio = exact.width / exact.height;
-        const width = Math.max(box.width + (wall ? 12 : 0), (box.height + (wall ? 10 : 0)) * ratio);
-        const height = width / ratio;
-        return { x: cx - width / 2, y: cy - height / 2, width, height };
-    }
     if (preview) {
         const compact = preview === 'compact';
         const aspect = compact ? 1.8 : 2.9;
@@ -64,10 +62,28 @@ export function framing(mosaic: Mosaic, wall: boolean, preview?: Preview, wallpa
         const height = width / aspect;
         return { x: cx - width / 2, y: cy - height / 2, width, height };
     }
-    if (!wall) return box;
-    const height = box.height + 10;
-    const width = Math.max(1.8 * height, box.width + 12);
-    return { x: cx - width / 2, y: cy - height / 2, width, height };
+    const { margin = 1, exact, wallpaper } = mosaic.frame;
+    const padding = wall ? margin * wallPitch(mosaic) : 0;
+    const screen = exact ?? (wall ? wallpaper : undefined);
+    if (!screen) {
+        if (!wall) return box;
+        return {
+            x: box.x - padding, y: box.y - padding,
+            width: box.width + 2 * padding, height: box.height + 2 * padding,
+        };
+    }
+    // A fixed frame must grow on both axes together. Measure all the cuts
+    // before adding the margin so even an overhanging arrow stays in frame.
+    const ratio = screen.width / screen.height;
+    const clock = wall && wallpaper && ratio < 1;
+    const paddedHeight = box.height + 2 * padding;
+    // In portrait the top third is for the clock. Keep the sign centered
+    // at 57% of the screen with room above and below it, even for tall art.
+    const center = clock ? 0.57 : 0.5;
+    const usable = clock ? 2 * (center - 1 / 3) : 1;
+    const height = Math.max((box.width + 2 * padding) / ratio, paddedHeight / usable);
+    const width = height * ratio;
+    return { x: cx - width / 2, y: cy - height * center, width, height };
 }
 
 function surround(
@@ -104,16 +120,15 @@ function dualFrame(width: number, height: number, tile: PlaceTile) {
     surround(width, height, 4, 4, 8, 'outer', tile);
 }
 
-function wallTiles(mosaic: Mosaic, wallpaper: boolean, tile: PlaceTile, exact?: Size) {
+function wallTiles(mosaic: Mosaic, tile: PlaceTile) {
     const { inset, width, height } = mosaic;
     const frames = [framing(mosaic, true), framing(mosaic, true, 'wide'), framing(mosaic, true, 'compact')];
-    if (wallpaper || exact) frames.push(framing(mosaic, true, undefined, wallpaper, exact));
     const top = Math.min(...frames.map(view => view.y)) - 1;
     const bottom = Math.max(...frames.map(view => view.y + view.height)) + 1;
     const left = Math.min(...frames.map(view => view.x)) - 1;
     const right = Math.max(...frames.map(view => view.x + view.width)) + 1;
     const square = mosaic.design.style === 'ind';
-    const h = square ? 5.8 : 4.5;
+    const h = wallPitch(mosaic);
     const w = square ? h : 2 * h;
     for (let row = Math.floor((top + inset) / h); row * h - inset < bottom; row++) {
         const start = -inset - (square ? 0 : ((row & 1) * w) / 2);
@@ -173,7 +188,7 @@ function placer(tiles: Tile[], colors: Palette, ind: boolean): PlaceTile {
 
 // One unit is one ordinary Prince Street tessera. The IND grid is 15 rows
 // per capital, so a common 16-unit cap height takes slightly larger pieces.
-export function compose(design: Design, wallpaper = false, exact?: Size): Mosaic {
+export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
     const { style } = design;
     const ind = style === 'ind';
     const early = style === 'irt';
@@ -237,9 +252,9 @@ export function compose(design: Design, wallpaper = false, exact?: Size): Mosaic
     }
     const backing = [groutBed({ x: -inset, y: -inset, width: width + 2 * inset, height: height + 2 * inset })];
     if (strip) backing.push(groutBed(strip));
-    const mosaic = { design, tiles, width, height, inset, bounds: bounds(tiles), backing };
+    const mosaic = { design, tiles, width, height, inset, bounds: bounds(tiles), backing, frame };
     const wall: Tile[] = [];
-    wallTiles(mosaic, wallpaper, placer(wall, colors, ind), exact);
+    wallTiles(mosaic, placer(wall, colors, ind));
     mosaic.tiles = wall.concat(tiles);
     return mosaic;
 }

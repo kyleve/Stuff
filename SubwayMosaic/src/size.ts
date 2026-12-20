@@ -2,6 +2,14 @@ import type { View } from './layout.ts';
 
 export type Size = Pick<View, 'width' | 'height'>;
 
+export const devices = {
+    phone: { name: 'Phone', width: 9, height: 19.5 },
+    ipad: { name: 'iPad', width: 3, height: 4 },
+    laptop: { name: 'Laptop', width: 16, height: 10 },
+    desktop: { name: 'Desktop', width: 16, height: 9 },
+    wide: { name: 'Ultrawide', width: 21, height: 9 },
+};
+
 export function validDimensions({ width, height }: Size) {
     // Very tall or narrow frames can also require hundreds of thousands of
     // wall tiles, even when the requested number of pixels is small.

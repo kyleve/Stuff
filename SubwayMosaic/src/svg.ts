@@ -39,7 +39,7 @@ function extent({ x, y, width, height }: View) {
     return `x="${round(x)}" y="${round(y)}" width="${round(width)}" height="${round(height)}"`;
 }
 
-export function svg(mosaic: Mosaic, view: View, wall = view.width > mosaic.bounds.width): string {
+export function svg(mosaic: Mosaic, view: View, wall: boolean): string {
     const { line2, directions } = mosaic.design;
     const text = [mosaic.design.text, line2, ...(directions ?? []).map(d => d.text)].filter(Boolean).join(' / ');
     const title = text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');

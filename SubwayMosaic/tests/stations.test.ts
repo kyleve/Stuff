@@ -4,7 +4,7 @@ import { initial, styles, type Design } from '../src/design.ts';
 import { compose, framing } from '../src/layout.ts';
 import { editableLink, readDesign } from '../src/links.ts';
 import { render } from '../src/render.ts';
-import { dimensions, validSize } from '../src/size.ts';
+import { devices, dimensions, validSize } from '../src/size.ts';
 import { stations } from '../src/stations.ts';
 import { svg } from '../src/svg.ts';
 
@@ -26,11 +26,11 @@ void test('glass, lighting and custom colors change the painted and vector finis
     const mosaic = compose(initial);
     const view = framing(mosaic, true);
     const before = render(mosaic, view, 480);
-    const original = svg(mosaic, view);
+    const original = svg(mosaic, view, true);
     for (const finish of [{ colors: { letter: '#cc9900' } }, { grout: '#88ddff' }, { gloss: 0 }, { light: 0.8 }]) {
         const after = compose({ ...initial, ...finish });
         assert.notDeepEqual(render(after, view, 480).pixels, before.pixels);
-        assert.notEqual(svg(after, view), original);
+        assert.notEqual(svg(after, view, true), original);
     }
 });
 
@@ -38,7 +38,7 @@ void test('transparent exports retain separate sign backing and leave the wall a
     const design: Design = { ...initial, directions: [{ text: 'EXIT', arrow: 'both' }], motif: 'bridge' };
     const mosaic = compose(design);
     const view = framing(mosaic, false);
-    const xml = svg(mosaic, view);
+    const xml = svg(mosaic, view, false);
     const beds = Array.from(xml.matchAll(/<rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/g),
         ([, x, y, width, height]) => ({ x: Number(x), y: Number(y), width: Number(width), height: Number(height) }));
     assert.equal(beds.length, 2);
@@ -53,8 +53,8 @@ void test('transparent exports retain separate sign backing and leave the wall a
 });
 
 void test('custom export sizes preserve the requested long edge in both orientations', () => {
-    const mosaic = compose(initial, true);
-    const wallpaper = framing(mosaic, true, undefined, true);
+    const mosaic = compose(initial, { wallpaper: devices.phone });
+    const wallpaper = framing(mosaic, true);
     assert.deepEqual(dimensions(wallpaper, 2532), { width: 1169, height: 2532 });
     const view = framing(mosaic, false);
     assert.equal(dimensions(view, 2049).width, 2049);
@@ -66,9 +66,9 @@ void test('custom export sizes preserve the requested long edge in both orientat
 void test('the same painted piece survives wallpaper framing and transparent SVG export', () => {
     const design: Design = { ...initial, paint: [{ tile: 0, color: '#ee2309' }] };
     for (const wallpaper of [false, true]) {
-        const mosaic = compose(design, wallpaper);
+        const mosaic = compose(design, wallpaper ? { wallpaper: devices.phone } : {});
         assert.deepEqual(mosaic.tiles.find(t => t.material !== 'wall')!.rgb, [238, 35, 9]);
-        const vector = svg(mosaic, framing(mosaic, false));
+        const vector = svg(mosaic, framing(mosaic, false), false);
         expectRedPiece(vector);
     }
 
