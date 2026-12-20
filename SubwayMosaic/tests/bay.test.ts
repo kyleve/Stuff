@@ -31,12 +31,11 @@ void test('Bay Area 3D links keep each sign in its existing editor and preserve 
     for (const style of bayStyles) {
         const hash = new URL(bayLink(bayExample(style), address)).hash;
         const view = modelView(style.id);
-        const expected = style.id === 'bart-lightbox' ? '3d' : style.id === 'bart-arrival' ? 'led' : undefined;
+        const expected = style.id === 'bart-lightbox' ? '3d' : style.id === 'bart-arrival' ? 'led' : 'model';
         assert.equal(view, expected, style.id);
         for (const candidate of ['3d', 'led', 'model', 'flat']) {
             assert.equal(!!readBay(hash + '&view=' + candidate), candidate === expected, style.id);
         }
-        if (!view) continue;
         for (const example of style.examples) {
             const front = bayExample(style, example);
             const design: BaySign = { ...front, view };

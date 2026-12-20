@@ -21,7 +21,7 @@ export interface BaySign {
     option: string;
     wear: number;
     lighting?: Lighting;
-    view?: '3d' | 'led';
+    view?: '3d' | 'led' | 'model';
 }
 
 // Each drawing owns the fittings immediately around its sign. Export can

@@ -18,11 +18,11 @@ const tabs = [
             </button>
         ))}
     </div>
-    <fieldset id="sign-mode" aria-label="Sign rendering" hidden>
+    <fieldset id="sign-mode" aria-label="Sign rendering">
         <div class="sign-placements">
             <label><input id="mode-2d" type="radio" name="sign-mode" value="2d" checked />2D</label>
             <label><input id="mode-3d" type="radio" name="sign-mode" value="3d" />3D</label>
-            <label><input id="flat-mode" type="radio" name="sign-mode" value="flat" />Flat</label>
+            <label hidden><input id="flat-mode" type="radio" name="sign-mode" value="flat" />Flat</label>
         </div>
     </fieldset>
     <div class="tools">
@@ -95,9 +95,10 @@ const tabs = [
         </div>
         <div class="palette-line"><span id="palette-name"></span></div>
         <div class="caption">
-            <label for="wear">Weathering</label><output id="wear-value" for="wear">40%</output>
+            <label for="wear">Weathering</label>
+            <input type="range" id="wear" min="0" max="100" value="40" />
+            <output id="wear-value" for="wear">40%</output>
         </div>
-        <input type="range" id="wear" min="0" max="100" value="40" />
     </fieldset>
 </section>
 <section id="directions" role="tabpanel" aria-labelledby="directions-tab" hidden>

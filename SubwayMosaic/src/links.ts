@@ -6,6 +6,7 @@ export function editableLink(design: Design, address: string) {
     const fields = new URLSearchParams({
         v: '1', name: design.text, style: design.style, palette: String(design.palette), wear: String(design.wear),
     });
+    if (design.view) fields.set('view', design.view);
     if (design.lighting) fields.set('env', design.lighting);
     if (design.line2) {
         fields.set('line', design.line2);
@@ -49,6 +50,10 @@ export function readDesign(hash: string): Design | undefined {
     const lighting = readLighting(fields);
     if (lighting === null) return;
     const design: Design = { text, style, palette, wear };
+    if (fields.has('view')) {
+        if (fields.getAll('view').length !== 1 || fields.get('view') !== 'model') return;
+        design.view = 'model';
+    }
     if (lighting) design.lighting = lighting;
     if (fields.has('line')) {
         const line = fields.get('line');

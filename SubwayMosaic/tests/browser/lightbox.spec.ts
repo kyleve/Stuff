@@ -56,7 +56,8 @@ test('only the optional 3D view loads the renderer and the same design exports a
     expect(svg).not.toContain('<image');
     await page.locator('#bay-style').selectOption('bart-classic');
     await ready(page);
-    await expect(model).toBeHidden();
+    await expect(model).toBeChecked();
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /Original suspended sign/);
 });
 
 test('the 3D proof reserves clock space before rounding and fills the widest supported crop', async ({ page }) => {
@@ -129,6 +130,16 @@ test('a 3D link without WebGL keeps the text and lighting in a working front vie
     await expect(page.locator('#bay-name')).toHaveValue('Fruitvale');
     await expect(page.locator('#bay-option')).toHaveValue('3');
     await expect(page.locator('[data-family=bartArrivals]')).toHaveAttribute('aria-pressed', 'true');
+
+    await page.goto('./');
+    await ready(page);
+    await page.locator('#shuffle').click();
+    const name = await page.locator('#name').inputValue();
+    await page.locator('#mode-3d').click();
+    await ready(page);
+    await expect(page.locator('#notice')).toContainText('3D is unavailable');
+    await expect(page.locator('#mode-2d')).toBeChecked();
+    await expect(page.locator('#name')).toHaveValue(name);
 });
 
 const arrival = './#v=3&style=bart-arrival&name=Millbrae&line=%2F+Caltrain&detail=8-car%2C+YL+line&option=2&wear=0.1';

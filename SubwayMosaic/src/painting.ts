@@ -57,7 +57,15 @@ export async function request(job: StudioRequest) {
             return null;
         }
     }
-    return submit({ ...job, design: job.design });
+    const result = await submit({ ...job, design: job.design });
+    if (!result || typeof result === 'string' || !result.relief) return result;
+    try {
+        const { photographTiles } = await import('./mosaic-scene.ts');
+        return photographTiles(result, result.relief, job.design);
+    } catch (error) {
+        console.error(error);
+        return null;
+    }
 }
 
 export async function raster(design: Artwork, width: number, wall: boolean, preview?: Preview, frame?: ExportFrame, vectorProof = false) {

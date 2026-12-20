@@ -86,7 +86,7 @@ export function setupPickers(
             while (dialog.open && pending.length) {
                 const { canvas, design } = pending.shift()!;
                 if (canvas.hasAttribute('data-loaded')) continue;
-                const scene = 'kind' in design && design.kind === 'bay' && design.view;
+                const scene = design.view;
                 let image = await raster(design, scene ? 400 : 620, true, 'wide');
                 if (!image && scene) {
                     image = await raster({ ...design, view: undefined }, 620, true, 'wide');

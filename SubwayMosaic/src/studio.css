@@ -474,9 +474,15 @@ small {
 }
 
 .caption:has(#wear-value) {
-    margin: 18px 0 2px;
+    flex-wrap: wrap;
+    margin: 18px 0 0;
     font-size: 16px;
     font-weight: 700;
+}
+
+#wear {
+    order: 1;
+    margin-top: 2px;
 }
 
 input[type='range'] {
@@ -749,8 +755,8 @@ a {
     .controls {
         display: flex;
         flex-direction: column;
-        gap: 13px;
-        padding-top: 15px;
+        gap: 10px;
+        padding-top: 11px;
     }
 
 
@@ -794,7 +800,20 @@ a {
     }
 
     .caption:has(#wear-value) {
-        margin-top: 12px;
+        margin-top: 10px;
+        gap: 12px;
+    }
+
+    #wear {
+        order: 0;
+        flex: 1;
+        min-width: 0;
+        margin-top: 0;
+    }
+
+    #wear-value {
+        min-width: 36px;
+        text-align: right;
     }
 
     dialog {
@@ -922,6 +941,11 @@ select {
     .environment svg { display: none; }
 }
 
+.toolbar :where(#sign-mode) label {
+    min-width: 44px;
+    text-align: center;
+}
+
 #sign-mode {
     font-size: 15px;
     font-weight: 600;
@@ -929,7 +953,7 @@ select {
 }
 
 @media (width <= 820px) {
-    .toolbar:has(#sign-mode:not([hidden])) #sign-heading {
+    #sign-heading {
         position: absolute;
         clip-path: inset(50%);
         width: 1px;
@@ -943,13 +967,29 @@ select {
     }
 
     #sign-mode label { padding-inline: 10px; }
+
+    .toolbar:has(#mosaic-tabs:not([hidden])) {
+        flex-wrap: wrap;
+        gap: 0;
+    }
+
+    #mosaic-tabs:not([hidden]) + #sign-mode { margin-block: 0; }
+
+    #mosaic-tabs {
+        order: 1;
+        flex-basis: 100%;
+        justify-content: space-between;
+    }
 }
 
-@media (width <= 365px) {
-    #sign-mode label { padding-inline: 6px; }
+@media (width <= 389px) {
+    #sign-mode label {
+        min-width: 36px;
+        padding-inline: 6px;
+    }
 
-    .toolbar:has(#sign-mode:not([hidden])) #sign-lighting {
-        max-width: 112px;
+    #sign-lighting {
+        max-width: min(112px, 31vw);
         font-size: 13px;
     }
 }
@@ -1215,7 +1255,7 @@ select {
     }
 
     [role='tab'] {
-        min-height: 46px;
+        min-height: 42px;
         padding: 0;
         font-size: 14px;
         letter-spacing: -0.02em;

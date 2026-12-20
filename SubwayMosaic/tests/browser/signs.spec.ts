@@ -21,12 +21,23 @@ async function download(page: Page) {
     return readFile(await (await pending).path());
 }
 
+async function copyLink(page: Page) {
+    await page.evaluate(() => {
+        Object.defineProperty(navigator, 'clipboard', {
+            value: { writeText: (s: string) => { document.body.dataset.copy = s; } },
+        });
+    });
+    await page.locator('#copy-link').click();
+    return (await page.locator('body').getAttribute('data-copy'))!;
+}
+
 test.beforeEach(async ({ page }) => {
     await page.goto('./');
     await ready(page);
 });
 
 test('flat station artwork survives edits and exports solid color right to the sign edges', async ({ page }) => {
+    await expect(page.locator('#flat-mode')).toBeHidden();
     await choose(page, 'station');
     await page.locator('#sign-lighting').selectOption('night');
     await page.locator('#sign-wear').fill('77');
@@ -37,7 +48,8 @@ test('flat station artwork survives edits and exports solid color right to the s
     await expect(page.locator('#sign-lighting')).toBeHidden();
     await expect(page.locator('#sign-wear')).toBeHidden();
     await choose(page, 'lirr');
-    await expect(page.locator('#sign-mode')).toBeHidden();
+    await expect(page.locator('#flat-mode')).toBeVisible();
+    await expect(page.locator('#mode-2d')).toBeChecked();
     await expect(page.locator('#sign-lighting')).toBeVisible();
     await choose(page, 'station');
     await expect(page.locator('#flat-mode')).toBeChecked();
@@ -148,11 +160,6 @@ test('switching mid-render keeps the edited mosaic and the station design indepe
 });
 
 test('a copied wayfinding link restores rows and rejects an extra direction field', async ({ page, context }) => {
-    await page.evaluate(() => {
-        Object.defineProperty(navigator, 'clipboard', {
-            value: { writeText: (s: string) => { document.body.dataset.copy = s; } },
-        });
-    });
     await choose(page, 'wayfinding');
     const rows = page.locator('[id^=way-text-]:visible');
     for (let count = await rows.count(); count > 1; count--) await page.locator('#way-remove-0').click();
@@ -167,9 +174,8 @@ test('a copied wayfinding link restores rows and rejects an extra direction fiel
     await page.locator('#sign-wear').fill('73');
     await page.locator('#flat-mode').check();
     await ready(page);
-    await page.locator('#copy-link').click();
-    await expect(page.locator('body')).toHaveAttribute('data-copy', /#v=2&kind=wayfinding/);
-    const href = (await page.locator('body').getAttribute('data-copy'))!;
+    const href = await copyLink(page);
+    expect(href).toContain('#v=2&kind=wayfinding');
     const other = await context.newPage();
     await other.goto(href);
     await ready(other);
@@ -188,12 +194,54 @@ test('a copied wayfinding link restores rows and rejects an extra direction fiel
     await other.close();
 });
 
+test('a flat LIRR link keeps the stripe and leaves a transparent gap above the direction board', async ({ page }) => {
+    await choose(page, 'lirr');
+    await page.locator('#flat-mode').check();
+    await page.locator('#rail-name').fill('Mineola');
+    await page.locator('#rail-band').fill('#ff00ff');
+    await page.locator('#rail-left').fill('New York');
+    await page.locator('#rail-right').clear();
+    await ready(page);
+    const href = await copyLink(page);
+    expect(href).toContain('view=flat');
+    await choose(page, 'north');
+    await page.evaluate(hash => { location.hash = hash; }, new URL(href).hash);
+    await expect(page.locator('[data-family=lirr]')).toHaveAttribute('aria-pressed', 'true');
+    await ready(page);
+    await expect(page.locator('#flat-mode')).toBeChecked();
+    await expect(page.locator('#rail-name')).toHaveValue('Mineola');
+    await page.locator('#export-button').click();
+    await expect(page.locator('#download')).toBeEnabled();
+    const samples = await page.locator('#proof').evaluate((c: HTMLCanvasElement) => {
+        const pixel = (x: number, y: number) => Array.from(c.getContext('2d')!.getImageData(x, y, 1, 1).data);
+        return {
+            stripe: pixel(0, 0), name: pixel(0, c.height / 4),
+            gap: pixel(c.width / 2, c.height / 2), directions: pixel(c.width / 2, c.height - 1),
+        };
+    });
+    expect(samples).toEqual({
+        stripe: [255, 0, 255, 255], name: [255, 255, 255, 255],
+        gap: [0, 0, 0, 0], directions: [255, 255, 255, 255],
+    });
+    await page.keyboard.press('Escape');
+    await page.locator('#rail-left').clear();
+    await ready(page);
+    await page.locator('#export-button').click();
+    await page.locator('input[value=svg]').check();
+    const svg = (await download(page)).toString();
+    expect(svg).toContain('>Mineola</text>');
+    expect(svg).toContain('fill="#ff00ff"');
+    expect(svg).toMatch(/viewBox="0 0 [\d.]+ 100"/);
+    expect(svg).not.toMatch(/<path|<defs|<image/);
+});
+
 test('commuter rail edits survive a library selection on the other railroad and reach the PNG proof', async ({ page }) => {
     await choose(page, 'lirr');
     await page.locator('#rail-name').fill('Ocean Beach');
     await page.locator('#rail-band').fill('#ff00ff');
     await page.locator('#rail-italic').check();
     await choose(page, 'north');
+    await page.locator('#flat-mode').check();
     await page.locator('#rail-name').fill('River View');
     await page.locator('#library-button').click();
     const library = page.locator('#library');
@@ -203,7 +251,9 @@ test('commuter rail edits survive a library selection on the other railroad and 
     await example.click();
     await ready(page);
     await expect(page.locator('#rail-name')).not.toHaveValue('River View');
+    await expect(page.locator('#flat-mode')).toBeChecked();
     await choose(page, 'lirr');
+    await expect(page.locator('#mode-2d')).toBeChecked();
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', /Ocean Beach/);
     await expect(page.locator('#rail-italic')).toBeChecked();
     await page.locator('#export-button').click();
@@ -249,14 +299,9 @@ test('hidden entrance instructions stay in the local draft without blocking anot
     await page.locator('input[name=placement][value=platform]').check();
     await ready(page);
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', /Accessible/);
-    await page.evaluate(() => {
-        Object.defineProperty(navigator, 'clipboard', {
-            value: { writeText: (s: string) => { document.body.dataset.copy = s; } },
-        });
-    });
-    await page.locator('#copy-link').click();
-    await expect(page.locator('body')).toHaveAttribute('data-copy', /placement=platform/);
-    await expect(page.locator('body')).not.toHaveAttribute('data-copy', /invalid|routes=BC/);
+    const href = await copyLink(page);
+    expect(href).toContain('placement=platform');
+    expect(href).not.toMatch(/invalid|routes=BC/);
     await choose(page, 'north');
     await choose(page, 'station');
     await page.locator('input[name=placement][value=entrance]').check();

@@ -26,6 +26,7 @@ export interface Direction {
 export const maxPaint = 96;
 
 export interface Design {
+    view?: 'model';
     text: string;
     style: Style;
     palette: number;

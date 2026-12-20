@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { signExamples } from '../src/sign-library.ts';
-import { panels } from '../src/sign-layout.ts';
+import { panels, rect } from '../src/sign-layout.ts';
 import { signImage } from '../src/sign-render.ts';
 import type { TransitSign } from '../src/signs.ts';
 
@@ -22,25 +22,27 @@ void test('the sign art stays identical across transparent, wallpaper and proof 
     }
 });
 
-void test('flat subway plates keep the layout and omit the station, hardware and lighting in every crop', () => {
-    for (const { design } of [...signExamples.station, ...signExamples.wayfinding]) {
-        assert.ok(design.kind === 'station' || design.kind === 'wayfinding');
+void test('flat MTA plates keep the layout and omit the station, hardware and lighting in every crop', () => {
+    for (const { design } of Object.values(signExamples).flat()) {
         const flat = { ...design, flat: true as const };
         const board = signImage({ ...job, design: flat, wall: true, frame: { margin: 6 } }, measure)!;
         const scene = signImage({ ...job, design }, measure)!;
         assert.deepEqual(board.view, board.box);
-        const { face } = panels(design, measure)[0];
-        assert.ok(scene.svg.includes(face));
-        assert.ok(board.svg.includes(face));
         assert.doesNotMatch(board.svg, /<defs|opacity|gradient|url\(|<image|filter/i);
-        assert.match(board.svg, /fill="#000"/);
         const worn = signImage({ ...job, design: { ...flat, wear: 1, lighting: 'night' } }, measure)!;
         assert.equal(worn.svg, board.svg);
         const proof = signImage({ ...job, design: flat, preview: 'compact', wall: true }, measure)!;
-        assert.ok(proof.svg.includes(face));
         const exact = signImage({ ...job, design: flat, frame: { exact: { width: 1024, height: 768 } } }, measure)!;
         assert.equal(exact.height, 768);
-        assert.ok(exact.svg.includes(face));
+        const paper = design.kind === 'lirr' || design.kind === 'north' ? '#fff' : '#000';
+        for (const { x, y, width, height, face } of panels(design, measure)) {
+            assert.ok(scene.svg.includes(face));
+            for (const image of [board, proof, exact]) {
+                if (y) assert.ok(image.svg.includes(`translate(${x} ${y})`));
+                assert.ok(image.svg.includes(rect(0, 0, width, height, paper)));
+                assert.ok(image.svg.includes(face));
+            }
+        }
     }
 });
 
@@ -55,6 +57,9 @@ void test('custom messages remain text and the widest direction sets the rail fr
     assert.equal(image.aspect.width, measure(design.left, 37) + 90);
     assert.equal(image.aspect.height, 270);
     assert.deepEqual(image.boards.map(({ y, height }) => [y, height]), [[0, 100], [170, 100]]);
+    const flat = signImage({ ...job, design: { ...design, flat: true } }, measure)!;
+    assert.deepEqual(flat.view, image.box);
+    assert.ok(flat.svg.includes(`translate(${image.box.x} 170)`));
     assert.equal(signImage({ ...job, design: { ...design, band: 'url(evil)' } }, measure), undefined);
 });
 

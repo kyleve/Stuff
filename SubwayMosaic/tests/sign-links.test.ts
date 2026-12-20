@@ -26,6 +26,8 @@ const rail: RailSign = {
 void test('sign links retain all fields and keep the design out of the page request', () => {
     const signs: TransitSign[] = [
         { ...station, flat: true, lighting: 'night' }, { ...way, flat: true },
+        { ...rail, flat: true, lighting: 'sunset' },
+        { ...rail, kind: 'north', flat: true, italic: true, left: '', right: 'Track 1' },
         station, { ...station, placement: 'column', name: '駅'.repeat(72), detail: '北'.repeat(60), elevator: '東'.repeat(80) },
         { ...station, placement: 'platform', name: '  <27> & 7 + 8 # 1  ' }, way, rail,
         { ...rail, kind: 'north', name: 'Katonah', italic: true, left: '', right: '' },
@@ -43,7 +45,7 @@ void test('sign links retain all fields and keep the design out of the page requ
 void test('reject invalid label lengths, line counts and markup in non-text fields', () => {
     const train = new URL(signLink(rail, address)).hash;
     const subway = new URL(signLink(station, address)).hash;
-    assert.equal(readSign(train + '&view=flat'), undefined);
+    assert.equal(readSign(train + '&view=flat&view=model'), undefined);
     assert.equal(readSign(subway + '&view=flat&view=flat'), undefined);
     assert.equal(readSign(subway + '&view=3d'), undefined);
     const invalid: TransitSign[] = [

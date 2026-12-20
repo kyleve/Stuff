@@ -41,6 +41,7 @@ export function familyFor(design: Artwork): DesignFamily {
 export function modelView(style: string): BaySign['view'] {
     if (style === 'bart-lightbox') return '3d';
     if (style === 'bart-arrival') return 'led';
+    return 'model';
 }
 
 export type Rendering = '2d' | '3d' | 'flat';
@@ -49,9 +50,8 @@ export function renderExample(design: Artwork, mode: Rendering): Artwork {
     if ('kind' in design && design.kind === 'bay') {
         return { ...design, view: mode === '3d' ? modelView(design.style) : undefined };
     }
-    if (mode === 'flat' && 'kind' in design && (design.kind === 'station' || design.kind === 'wayfinding')) {
-        return { ...design, flat: true };
-    }
+    if (mode === '3d') return { ...design, view: 'model' };
+    if (mode === 'flat' && 'kind' in design) return { ...design, flat: true };
     return design;
 }
 

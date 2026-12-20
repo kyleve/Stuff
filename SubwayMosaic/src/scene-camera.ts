@@ -1,5 +1,6 @@
 import { MathUtils, PerspectiveCamera } from 'three';
 import type { BaySign } from './bay-art.ts';
+import type { Size } from './size.ts';
 
 // Keep the same viewpoint when a wallpaper spans multiple GPU render tiles.
 export function sceneCamera(view: BaySign['view'], aspect: number, wall: boolean, margin: number) {
@@ -19,5 +20,22 @@ export function sceneCamera(view: BaySign['view'], aspect: number, wall: boolean
         camera.fov = MathUtils.radToDeg(2 * Math.atan(halfHeight / camera.position.z));
     }
     camera.updateProjectionMatrix();
+    return camera;
+}
+
+// Both boards of a rail sign share this camera. Fit the taller or wider
+// envelope before applying the margin, just as in the 2D preview.
+export function panelCamera(bounds: Size, aspect: number, wall: boolean, margin: number, reserveClock: boolean) {
+    const { width, height } = bounds;
+    const distance = Math.max(6, 1.5 * Math.max(width, height));
+    const padding = 1 + (margin - 1) * .095;
+    // The camera drops the center to 57% on a phone wallpaper. At zero
+    // margin the lettering still needs to clear the top third for the clock.
+    const vertical = reserveClock ? height / (2 * (.57 - 1 / 3)) * (1 + margin * .095)
+        : height * 1.32 * padding;
+    const extent = wall ? Math.max(width * 1.15 / aspect * padding, vertical)
+        : Math.max(width / aspect, height) * 1.1;
+    const camera = new PerspectiveCamera(MathUtils.radToDeg(2 * Math.atan(extent / (2 * distance))), aspect, .1, 500);
+    camera.position.z = distance;
     return camera;
 }
