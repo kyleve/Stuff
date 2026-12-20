@@ -116,5 +116,14 @@ export function setupBayControls(edit: (sign: BaySign) => void) {
         }
         populate(sign);
     }
-    return { start, restore: populate };
+    // Resetting a vehicle also resets the hidden name or number used
+    // by the other fleets. Keep both available for Undo reset.
+    function rememberVehicle() {
+        const previous = { lineName, carNumber };
+        return () => {
+            lineName = previous.lineName;
+            carNumber = previous.carNumber;
+        };
+    }
+    return { start, restore: populate, rememberVehicle };
 }

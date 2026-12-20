@@ -25,6 +25,9 @@ const labels = [0, 1].map(i => ({
 }));
 const copy = byId<HTMLButtonElement>('copy-link');
 const notice = byId('notice');
+const reset = byId<HTMLButtonElement>('reset');
+let recover: (() => void) | undefined;
+
 const paint = byId<HTMLInputElement>('paint');
 const tip = byId('paint-tip');
 const undo = byId<HTMLButtonElement>('undo');
@@ -153,6 +156,7 @@ function setZoom(value: boolean, x = 0.5, y = 0.5) {
     stage.classList.toggle('zoomed', value);
     zoom.title = value ? 'Zoom out' : 'Zoom in';
     zoom.setAttribute('aria-label', zoom.title);
+    zoom.querySelector('span')!.textContent = value ? 'Zoom out' : 'Zoom';
     zoom.setAttribute('aria-pressed', String(value));
     position(x, y);
 }
@@ -230,6 +234,7 @@ sign.onlostpointercapture = () => {
 // must never replace the new name or re-enable exporting invalid input.
 const compact = matchMedia('(max-width: 700px)');
 let painting = false;
+let validDraft = false;
 let pending: Artwork | undefined;
 async function refresh() {
     if (painting) return;
@@ -248,7 +253,10 @@ async function refresh() {
             if (obsolete()) continue;
             if (!image && current.view) {
                 frontMode.checked = true;
+                // An automatic fallback is still the same user edit.
+                const restore = recover;
                 renderDraft();
+                if (restore) offerUndo(restore);
                 notice.textContent = '3D is unavailable here. Showing the 2D view instead.';
                 continue;
             }
@@ -321,7 +329,7 @@ function edit(changes: Partial<Design> = {}) {
     byId<HTMLButtonElement>('add-line').disabled = !!error && name.value.length > maxLength;
     byId('directions-tab').classList.toggle('used', !!directions.length);
     byId('art-tab').classList.toggle('used', !!design.motif);
-    byId('materials-tab').classList.toggle('used', !!design.lighting || !!design.colors || !!design.grout || design.light !== undefined || design.gloss !== undefined || !!design.paint?.length);
+    byId('materials-tab').classList.toggle('used', !!design.colors || !!design.grout || design.light !== undefined || design.gloss !== undefined || !!design.paint?.length);
     paintTip();
     updatePalette();
     if (changes.background || changes.style || document.activeElement === name || !design.text) setZoom(false);
@@ -329,8 +337,11 @@ function edit(changes: Partial<Design> = {}) {
 }
 
 function queue(next: Artwork, problem?: string) {
+    if (recover) offerUndo(undefined);
     active = next;
-    pending = problem === undefined ? next : undefined;
+    validDraft = problem === undefined;
+    pending = validDraft ? next : undefined;
+    copy.removeAttribute('data-copied');
     notice.textContent = '';
     byId('validation').textContent = problem ?? '';
     exportButton.disabled = zoom.disabled = copy.disabled = true;
@@ -404,7 +415,10 @@ mode.onchange = signLight.onchange = () => {
     changed.add(currentFamily());
     renderDraft();
 };
-tileLight.onchange = () => edit({ lighting: environment(tileLight) });
+tileLight.onchange = () => {
+    changed.add('mosaic');
+    edit({ lighting: environment(tileLight) });
+};
 const agencyButtons = document.querySelectorAll<HTMLButtonElement>('[data-agency]');
 const familyButtons = document.querySelectorAll<HTMLButtonElement>('[data-family]');
 const headings = {
@@ -427,6 +441,7 @@ function show(next: Artwork) {
         button.setAttribute('aria-pressed', String(button.dataset.family === family));
     }
     byId('mosaic-tabs').hidden = byId('mosaic-controls').hidden = family !== 'mosaic';
+    byId('tile-environment').hidden = family !== 'mosaic';
     byId('sign-environment').hidden = byId('sign-heading').hidden = family === 'mosaic';
     byId('sign-controls').hidden = !mtaSign;
     byId('bay-controls').hidden = !isBay(family);
@@ -555,9 +570,14 @@ for (const field of [name, second, layout, ...labels.flatMap(d => [d.field, d.ar
 }
 slider.oninput = () => edit();
 compact.onchange = () => {
+    // A different crop is still the same draft, including its validation
+    // and any pending opportunity to undo a reset.
+    if (!validDraft) return;
     pieces = undefined;
-    if ('kind' in active) queue(active, active.kind === 'bay' ? validateBay(active) : validateSign(active));
-    else edit();
+    pending = active;
+    stage.setAttribute('aria-busy', 'true');
+    previewProgress(true);
+    void refresh();
 };
 for (const input of eras) input.onchange = () => recut({
     style: input.value as Style, palette: 0, colors: undefined, tablet: undefined, ordinals: undefined,
@@ -631,21 +651,69 @@ byId('shuffle').onclick = () => {
     setZoom(false);
     recut();
 };
-byId('reset').onclick = () => {
+function offerUndo(restore: (() => void) | undefined) {
+    recover = restore;
+    const action = restore ? 'Undo reset' : 'Reset';
+    reset.toggleAttribute('data-recover', !!restore);
+    reset.title = restore ? action : 'Reset design';
+    reset.setAttribute('aria-label', action);
+    reset.querySelector('span')!.textContent = action;
+}
+
+// Use the original fields for mosaics. A blank destination, an invalid
+// character or an automatic line break may be absent in the rendered design.
+function beforeReset() {
+    const family = currentFamily();
+    const wasEdited = changed.has(family);
+    const address = location.href;
+    const draft = drafts.get(family) ?? {
+        ...design, text: name.value, line2: layout.hidden ? undefined : second.value,
+        directions: labels.map(({ field, arrow }) => ({ text: field.value, arrow: arrow.value as Direction['arrow'] })),
+    };
+    const panel = document.querySelector('[role="tab"][aria-selected="true"]')!.getAttribute('aria-controls')!;
+    const paintingTiles = paint.checked;
+    const vehicle = populateBay.rememberVehicle();
+    return () => {
+        history.replaceState(null, '', address);
+        load(draft);
+        if (wasEdited) changed.add(family);
+        if ('kind' in draft) {
+            if (draft.kind === 'bay') vehicle();
+        } else {
+            selectPanel(panel, design);
+            paint.checked = paintingTiles;
+            paintTip();
+        }
+    };
+}
+
+reset.onclick = () => {
+    if (recover) {
+        recover();
+        return;
+    }
+    const restore = beforeReset();
     history.replaceState(null, '', location.pathname + location.search);
     changed.delete(currentFamily());
     const example = !('kind' in active) ? princeStreet : active.kind === 'bay'
         ? bayExample(bayStyle(active.style)) : examplesFor(active.kind)[0].design;
     load(renderExample(example, rendering()));
+    offerUndo(restore);
 };
 
+let copyFeedback: number | undefined;
 async function shareLink() {
     const current = active;
     const url = !('kind' in current) ? editableLink(current, location.href)
         : current.kind === 'bay' ? bayLink(current, location.href) : signLink(current, location.href);
     try {
         await navigator.clipboard.writeText(url);
-        if (current === active) notice.textContent = 'Editable link copied.';
+        if (current === active) {
+            notice.textContent = 'Editable link copied.';
+            copy.setAttribute('data-copied', '');
+            clearTimeout(copyFeedback);
+            copyFeedback = window.setTimeout(() => copy.removeAttribute('data-copied'), 2200);
+        }
     } catch {
         if (current !== active) return;
         const manual = byId<HTMLInputElement>('manual-link');

@@ -54,13 +54,7 @@ export function framing(mosaic: Mosaic, wall: boolean, preview?: Preview): View 
     if (preview) {
         const compact = preview === 'compact';
         const aspect = compact ? 1.8 : 2.9;
-        // A direction or illustration can reach into the bottom corner.
-        // Fit it above or beside the zoom button, whichever leaves more room.
-        const { line2, motif, directions } = mosaic.design;
-        const beside = box.width / (compact ? 0.72 : 0.84);
-        const above = box.height * 2 * aspect;
-        const clear = line2 || motif || directions?.length ? Math.min(above, beside) : 0;
-        const width = Math.max(compact ? 112 : 145, box.width + 12, (box.height + 10) * aspect, clear);
+        const width = Math.max(compact ? 112 : 145, box.width + 12, (box.height + 10) * aspect);
         const height = width / aspect;
         return { x: cx - width / 2, y: cy - height / 2, width, height };
     }

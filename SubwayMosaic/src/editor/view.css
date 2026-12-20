@@ -1,0 +1,194 @@
+.view-bar {
+    --surface: #171717;
+    --highlight: #383838;
+
+    display: flex;
+    align-items: center;
+    padding: 5px 12px;
+    gap: 16px;
+    background: var(--surface);
+    color: white;
+    border-radius: 0 0 5px 5px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+[data-network='bart'] .view-bar {
+    --surface: #073450;
+    --highlight: #26546f;
+}
+
+[data-network='muni'] .view-bar {
+    --surface: #302522;
+    --highlight: #51423d;
+}
+
+.view-bar :focus-visible, .view-bar label:has(:focus-visible) {
+    outline: 2px solid white;
+    outline-offset: 1px;
+}
+
+#sign-mode, .view-actions {
+    flex: none;
+}
+
+#sign-mode .sign-placements {
+    background: var(--highlight);
+    gap: 1px;
+}
+
+#sign-mode label {
+    min-width: 48px;
+    padding: 8px 12px;
+    text-align: center;
+}
+
+#sign-mode label:hover {
+    background: #ffffff26;
+}
+
+#sign-mode label:has(:checked) {
+    background: var(--accent);
+    color: var(--selected);
+}
+
+.environment {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    position: relative;
+    min-width: 44px;
+    flex: 0 1 149px;
+    container-type: inline-size;
+}
+
+.environment select {
+    font: inherit;
+    appearance: none;
+    color: white;
+    background: transparent;
+    padding: 0 22px 0 30px;
+    min-height: 44px;
+    min-width: 0;
+    width: 100%;
+}
+
+.environment option {
+    color: black;
+    background: white;
+}
+
+.environment svg {
+    position: absolute;
+    pointer-events: none;
+    left: 4px;
+}
+
+.environment svg:last-child {
+    width: 15px;
+    right: 3px;
+    left: auto;
+}
+
+.view-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.view-actions button {
+    min-height: 44px;
+    min-width: 44px;
+    font-size: inherit;
+    padding-inline: 11px;
+    font-weight: inherit;
+}
+
+.view-actions button[aria-pressed='true'],
+.view-actions button:enabled:hover,
+.environment select:hover {
+    background: var(--highlight);
+}
+
+#copy-link[data-copied] {
+    color: var(--selected);
+    background: var(--accent);
+}
+
+#copy-link[data-copied] svg:first-child,
+#copy-link:not([data-copied]) .check,
+#zoom[aria-pressed='true'] #plus {
+    display: none;
+}
+
+#reset[data-recover] {
+    font-weight: 700;
+    background: var(--accent);
+    color: var(--selected);
+}
+
+@media (width <= 700px) {
+    #reset[data-recover] svg { display: none; }
+
+    #reset[data-recover] span {
+        display: block;
+        font-size: 12px;
+        width: 42px;
+        line-height: 1.1;
+    }
+}
+
+@media (width <= 820px) {
+    .view-bar {
+        gap: 8px;
+        padding: 3px 6px;
+        font-size: 14px;
+    }
+
+    .view-actions button {
+        gap: 6px;
+        padding: 0 8px;
+    }
+
+    #sign-mode label {
+        padding: 10px 6px;
+        min-width: 40px;
+    }
+}
+
+@media (width <= 580px) {
+    .view-actions button { padding: 0; }
+    .view-actions span { display: none; }
+
+    .view-bar {
+        gap: 4px;
+        font-size: 14px;
+    }
+
+    .environment select {
+        padding-inline: 27px 19px;
+        font-size: 16px;
+        max-width: 100%;
+    }
+}
+
+/* Keep the native menu and its accessible value when the full label
+   would be truncated between the sun and the chevron. */
+@container (width < 144px) {
+    .environment select {
+        width: 44px;
+        padding: 0;
+        text-indent: -200px;
+    }
+
+    .environment svg:last-child {
+        left: 27px;
+        right: auto;
+    }
+}
+
+@media (width <= 389px) {
+    .view-actions { gap: 0; }
+    #sign-mode label { min-width: 38px; }
+}

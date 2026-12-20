@@ -4,6 +4,7 @@ import { agencies, agencyFor, allFamilies, familyKeys } from '../signs/agencies.
 import { bartPath, wormPath } from '../signs/bay/bay-art.ts';
 import BayControls from '../editor/BayControls.astro';
 import SignControls from '../editor/SignControls.astro';
+import ViewBar from '../editor/ViewBar.astro';
 import Controls from '../editor/Controls.astro';
 import Library from '../editor/Library.astro';
 import Export from '../editor/Export.astro';
@@ -77,12 +78,10 @@ const previewAlt = 'STATION TYPE in cream mosaic letters on blue tiles with a go
                     <div id="wall">
                         <canvas id="sign" role="img" aria-label="Station name mosaic" hidden></canvas>
                     </div>
-                    <button id="zoom" title="Zoom in" aria-label="Zoom in" disabled>
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7.1"/><path d="m15.5 15.5 6 6M7 10h6"/><path id="plus" d="M10 7v6"/></svg>
-                    </button>
+                    <p id="progress" class="progress" role="status">Laying tiles…</p>
+                    <p id="message" role="status"></p>
                 </div>
-                <p id="progress" class="progress" role="status">Laying tiles…</p>
-                <p id="message" role="status"></p>
+                <ViewBar />
             </section>
 
             <Controls />
