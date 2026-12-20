@@ -1,4 +1,5 @@
-#sign-controls {
+#sign-controls,
+#bay-controls {
     padding-block: 22px;
     font-size: 15px;
     font-weight: 700;
@@ -71,7 +72,7 @@
     min-width: 0;
 }
 
-#sign-controls :is(input[type='text'], select, textarea) {
+:is(#sign-controls, #bay-controls) :is(input[type='text'], select, textarea) {
     display: block;
     margin-top: 5px;
     font: 400 17px/1.3 Helvetica, 'Helvetica Neue', Arial, sans-serif;
@@ -187,7 +188,8 @@
     margin-top: 16px;
 }
 
-#sign-wear { flex: 0 1 240px; }
+#sign-wear,
+#bay-wear { flex: 0 1 240px; }
 
 .sign-wear label { flex-shrink: 0; }
 

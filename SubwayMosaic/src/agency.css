@@ -1,0 +1,233 @@
+:root {
+    --accent: var(--yellow);
+    --selected: var(--ink);
+    --switch: #343434;
+}
+
+:root[data-network='muni'] {
+    --paper: #fcf8f0;
+    --ink: #28211e;
+    --quiet: #665950;
+    --line: #d9cdc1;
+    --soft: #f5e9de;
+    --accent: #c83226;
+    --tint: #ffe2d8;
+    --switch: #ebe4da;
+    --top: linear-gradient(#c63025 45%, #f77d2b 45% 78%, #ffc754 78%);
+}
+
+:root[data-network='bart'] {
+    --paper: #f3f8fb;
+    --ink: #082b43;
+    --quiet: #475e70;
+    --line: #c6d9e1;
+    --soft: #dfecf2;
+    --accent: #00699a;
+    --tint: #c8edff;
+    --switch: #e1edf3;
+    --mast: white;
+    --top: linear-gradient(#003a60 45%, #009eda 45%);
+
+    font-family: Frutiger, 'Frutiger Next', 'Trebuchet MS', 'Segoe UI', sans-serif;
+}
+
+:root:not([data-network='mta']) {
+    --selected: white;
+
+    accent-color: var(--accent);
+}
+
+.signboard {
+    gap: 12px;
+}
+
+.agencies {
+    display: flex;
+    border-radius: 7px;
+    background: var(--switch);
+    padding: 3px;
+    gap: 3px;
+}
+
+.agencies button {
+    flex: 1;
+    font-weight: bold;
+    min-width: 78px;
+    min-height: 38px;
+    outline-offset: 1px;
+}
+
+.agencies button[aria-pressed='false']:hover {
+    color: var(--ink);
+    background: white;
+}
+
+.agencies button[aria-pressed='true'] {
+    color: var(--selected);
+    background: var(--accent);
+}
+
+.agencies button[aria-pressed='true']::before {
+    content: '';
+    width: 5px;
+    height: 10px;
+    border: solid currentcolor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+    margin-top: -3px;
+}
+
+.muni-mark,
+.bart-mark,
+:root:not([data-network='mta']) .routes {
+    display: none;
+}
+
+.muni-mark,
+.bart-mark {
+    width: auto;
+    height: 1.23em;
+    stroke: none;
+    fill: #cd2d22;
+}
+
+[data-network='muni'] .muni-mark,
+[data-network='bart'] .bart-mark {
+    display: block;
+}
+
+:root:not([data-network='mta']) header {
+    color: var(--ink);
+    border-top: 0;
+    box-shadow: inset 0 -1px var(--line);
+    background: var(--top) top / 100% 10px no-repeat, var(--mast, var(--paper));
+    padding-top: 10px;
+}
+
+:root:not([data-network='mta']) header [data-family] {
+    color: var(--ink);
+}
+
+:root:not([data-network='mta']) header [data-family]:is([aria-pressed='true'], :hover) {
+    color: var(--accent);
+    box-shadow: inset 0 -4px var(--accent);
+}
+
+:root:not([data-network='mta']) #export-button {
+    background: var(--accent);
+    color: white;
+}
+
+:root:not([data-network='mta']) #library-button:hover {
+    background: var(--soft);
+}
+
+:root:not([data-network='mta']) .actions :focus-visible {
+    outline-color: var(--ink);
+}
+
+#vehicles {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(6px, 1.5vw, 16px);
+    margin-bottom: 20px;
+}
+
+#vehicles button {
+    flex-direction: column;
+    font-weight: bold;
+    padding: 5px 5px 7px;
+    background: white;
+    gap: 5px;
+    box-shadow: inset 0 0 0 1px var(--line);
+}
+
+#vehicles canvas {
+    border-radius: 2px;
+    aspect-ratio: 2.9;
+    object-fit: cover;
+    max-height: 86px;
+}
+
+#vehicles button:hover {
+    box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+#vehicles [aria-pressed='true'] {
+    background: var(--accent);
+    box-shadow: none;
+    color: white;
+}
+
+.bay-fields {
+    display: flex;
+    align-items: flex-end;
+    gap: 14px 18px;
+    flex-wrap: wrap;
+}
+
+.bay-fields label {
+    flex: 1 1 170px;
+    min-width: 0;
+}
+
+.bay-fields label:has(#bay-style) { flex-basis: 242px; }
+.bay-fields label:has(#bay-option) { flex-basis: 222px; }
+.bay-fields label:has(#bay-name) { flex: 2 1 240px; }
+.bay-fields label:has(#bay-line[maxlength='8'], #bay-line[maxlength='2']) { flex: 0.35 1 70px; }
+
+#bay-controls :is(select, input[type='text']) {
+    font-family: inherit;
+    border-color: #948b82;
+}
+
+#bay-controls .bay-fields select {
+    appearance: none;
+    background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='m1 1 5 5 5-5' stroke='%2319212d' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 10px center;
+    padding-right: 28px;
+}
+
+@media (701px <= width <= 1050px) {
+    .agencies button {
+        min-width: 66px;
+        padding-inline: 8px;
+    }
+
+    h1 {
+        font-size: 3.35vw;
+        gap: 10px;
+    }
+    .actions { gap: 3px; }
+    #library-button span { display: none; }
+}
+
+@media (width <= 700px) {
+    .signboard {
+        flex-wrap: wrap;
+        gap: 7px 0;
+    }
+
+    .agencies {
+        order: 1;
+        width: 100%;
+    }
+    .agencies button { min-height: 34px; }
+    #bay-controls { padding-top: 14px; }
+    .bay-fields { gap: 12px; }
+    .bay-fields label { flex-basis: 44%; }
+    .bay-fields label:has(#bay-name) { flex-basis: 60%; }
+
+    #vehicles button {
+        font-size: clamp(11px, 3vw, 15px);
+        padding: 3px 3px 5px;
+        line-height: 1.1;
+    }
+}
+
+@media (width <= 500px) {
+    #vehicles {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        margin-bottom: 14px;
+    }
+    #vehicles button { font-size: 13px; }
+}

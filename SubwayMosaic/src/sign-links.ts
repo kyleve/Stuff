@@ -1,6 +1,6 @@
 import { bearings, placements, rowTypes, type TransitSign, type WayRow } from './signs.ts';
 
-function label(text: string, limit: number, lines = 1) {
+export function label(text: string, limit: number, lines = 1) {
     // Preserve explicit line breaks and reject characters that cannot be
     // serialized as XML or would silently change in a URL.
     return text.length <= limit && text.split('\n').length <= lines &&

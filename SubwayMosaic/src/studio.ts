@@ -1,3 +1,7 @@
+import { agencies, agencyFor, allFamilies, bayExample, bayStyle, examplesFor, isBay, type Agency, type DesignFamily } from './agencies.ts';
+import type { BaySign } from './bay-art.ts';
+import { setupBayControls, visibleBay } from './bay-controls.ts';
+import { bayLink, readBay, validateBay } from './bay-links.ts';
 import { colorsFor, groutColor, initial, lettering, maxLength, maxPaint, styles, type Design, type Direction, type Motif, type Style, type TileColor } from './design.ts';
 import type { Painting } from './paint.worker.ts';
 import { setupExport } from './export.ts';
@@ -5,9 +9,8 @@ import { balanceLines } from './lines.ts';
 import { editableLink, readDesign } from './links.ts';
 import { byId, draw, progressIndicator, raster } from './painting.ts';
 import { setupSignControls } from './sign-controls.ts';
-import { signExamples } from './sign-library.ts';
 import { readSign, signLink, validateSign } from './sign-links.ts';
-import { families, placements, type Artwork, type Family, type TransitSign } from './signs.ts';
+import { families, placements, type Artwork, type TransitSign } from './signs.ts';
 import { selectPanel, setupPickers } from './pickers.ts';
 
 const second = byId<HTMLInputElement>('second');
@@ -42,10 +45,13 @@ let design = { ...initial };
 
 let active: Artwork = design;
 const previewProgress = progressIndicator(byId('progress'), () => 'kind' in active ? 'Updating sign…' : 'Updating mosaic…');
-const drafts = new Map<TransitSign['kind'], TransitSign>();
+const drafts = new Map<DesignFamily, TransitSign | BaySign>();
+const lastFamily: Record<Agency, DesignFamily> = { mta: 'mosaic', muni: 'metro', bart: 'stripe' };
+const changed = new Set<DesignFamily>();
 
-function currentFamily(): Family {
-    return 'kind' in active ? active.kind : 'mosaic';
+function currentFamily(): DesignFamily {
+    if (!('kind' in active)) return 'mosaic';
+    return active.kind === 'bay' ? bayStyle(active.style).family : active.kind;
 }
 
 function describe(current: Artwork) {
@@ -53,6 +59,11 @@ function describe(current: Artwork) {
         const name = [current.text, current.line2].filter(Boolean).join(' / ');
         const signs = current.directions?.map(d => d.text + ' (' + d.arrow + ')') ?? [];
         return [name + ' in the ' + styles[current.style].title + ' style', ...signs, current.motif].filter(Boolean).join(', ');
+    }
+    if (current.kind === 'bay') {
+        const style = bayStyle(current.style);
+        return [agencies[agencyFor(style.family)], style.title, current.line, current.name, current.detail, current.option]
+            .filter(Boolean).join(', ');
     }
     if (current.kind === 'wayfinding') {
         return current.rows.map(row => [
@@ -310,34 +321,109 @@ function editSign(draft: TransitSign) {
 }
 
 const populateSign = setupSignControls(editSign);
+const populateBay = setupBayControls(draft => {
+    drafts.set(bayStyle(draft.style).family, draft);
+    const next = visibleBay(draft);
+    queue(next, validateBay(next));
+});
+const agencyButtons = document.querySelectorAll<HTMLButtonElement>('[data-agency]');
 const familyButtons = document.querySelectorAll<HTMLButtonElement>('[data-family]');
 const headings = {
     station: 'Subway station', wayfinding: 'Wayfinding', lirr: 'Long Island Rail Road', north: 'Metro-North Railroad',
 };
 
-function show(family: Family) {
-    for (const button of familyButtons) button.setAttribute('aria-pressed', String(button.dataset.family === family));
+function show(family: DesignFamily) {
+    const agency = agencyFor(family);
+    lastFamily[agency] = family;
+    document.documentElement.dataset.network = agency;
+    for (const button of agencyButtons) button.setAttribute('aria-pressed', String(button.dataset.agency === agency));
+    for (const button of familyButtons) {
+        button.hidden = agencyFor(button.dataset.family as DesignFamily) !== agency;
+        button.setAttribute('aria-pressed', String(button.dataset.family === family));
+    }
     byId('mosaic-tabs').hidden = byId('mosaic-controls').hidden = family !== 'mosaic';
-    byId('sign-controls').hidden = byId('sign-heading').hidden = family === 'mosaic';
-    if (family !== 'mosaic') byId('sign-heading').textContent = headings[family];
+    byId('sign-heading').hidden = family === 'mosaic';
+    byId('sign-controls').hidden = family === 'mosaic' || isBay(family);
+    byId('bay-controls').hidden = !isBay(family);
+    if (family !== 'mosaic') byId('sign-heading').textContent = isBay(family)
+        ? agencies[agency] + ' · ' + allFamilies[family] : headings[family];
     setZoom(false);
     pieces = undefined;
 }
 
-for (const button of familyButtons) {
-    button.onclick = () => {
-        const family = button.dataset.family as Family;
-        if (family === currentFamily()) return;
-        if (family === 'mosaic') {
-            // Keep the original fields, including incomplete or invalid input.
+function selectFamily(family: DesignFamily) {
+    if (family === currentFamily()) return;
+    if (family === 'mosaic') {
+        // Keep the original fields, including incomplete or invalid input.
+        show(family);
+        edit();
+    } else {
+        const draft = drafts.get(family);
+        if (draft?.kind === 'bay') {
             show(family);
-            edit();
-        } else load(drafts.get(family) ?? signExamples[family][0].design);
-    };
+            populateBay.restore(draft);
+        } else load(draft ?? examplesFor(family)[0].design);
+    }
 }
+
+for (const button of familyButtons) button.onclick = () => selectFamily(button.dataset.family as DesignFamily);
+for (const id of ['mosaic-controls', 'sign-controls', 'bay-controls']) {
+    byId(id).addEventListener('input', () => changed.add(currentFamily()));
+}
+byId('vehicles').addEventListener('click', () => changed.add(currentFamily()));
+
+function customName() {
+    // A valid edit can arrive while the previous frame is still blank.
+    // Use the validated draft even if the worker hasn't painted it yet.
+    if (!('kind' in active)) return active.text ? [name.value, second.value].join(' ').trim() : '';
+    if (active.kind === 'wayfinding') return '';
+    if (active.kind === 'bay' ? validateBay(active) : validateSign(active)) return '';
+    return active.name.replaceAll('\n', ' ');
+}
+
+function switchAgency(agency: Agency) {
+    const from = currentFamily();
+    if (agency === agencyFor(from)) return;
+    const target = lastFamily[agency];
+    // Seed a fresh agency with the user's wording. Never replace a draft,
+    // even if its name is temporarily blank while the user is typing.
+    if (changed.has(from) && !changed.has(target)) {
+        const title = customName();
+        if (title && isBay(target)) {
+            const next = examplesFor(target)[0].design;
+            if ('kind' in next && next.kind === 'bay' && !validateBay({ ...next, name: title })) {
+                load({ ...next, name: title });
+                changed.add(target);
+                return;
+            }
+        }
+        if (title && (target === 'station' || target === 'mosaic') && !changed.has('station')) {
+            load({ kind: 'station', name: title, placement: 'platform', detail: '', routes: '',
+                accessible: false, elevator: '', wear: 0.1 });
+            changed.add('station');
+            return;
+        }
+        if (title && (target === 'lirr' || target === 'north')) {
+            const rail = examplesFor(target)[0].design;
+            if ('kind' in rail && (rail.kind === 'north' || rail.kind === 'lirr') && title.length <= 42) {
+                load({ ...rail, name: title, left: '', right: '' });
+                changed.add(target);
+                return;
+            }
+        }
+    }
+    selectFamily(target);
+}
+
+for (const button of agencyButtons) button.onclick = () => switchAgency(button.dataset.agency as Agency);
 
 function load(next: Artwork) {
     if ('kind' in next) {
+        if (next.kind === 'bay') {
+            show(bayStyle(next.style).family);
+            populateBay.start(next);
+            return;
+        }
         show(next.kind);
         populateSign(next);
         editSign(next);
@@ -374,7 +460,7 @@ for (const field of [name, second, layout, ...labels.flatMap(d => [d.field, d.ar
 slider.oninput = () => edit();
 compact.onchange = () => {
     pieces = undefined;
-    if ('kind' in active) queue(active, validateSign(active));
+    if ('kind' in active) queue(active, active.kind === 'bay' ? validateBay(active) : validateSign(active));
     else edit();
 };
 for (const input of eras) input.onchange = () => recut({ style: input.value as Style, palette: 0, colors: undefined });
@@ -423,12 +509,15 @@ byId('shuffle').onclick = () => {
 };
 byId('reset').onclick = () => {
     history.replaceState(null, '', location.pathname + location.search);
-    load('kind' in active ? signExamples[active.kind][0].design : initial);
+    changed.delete(currentFamily());
+    load(!('kind' in active) ? initial : active.kind === 'bay'
+        ? bayExample(bayStyle(active.style)) : examplesFor(active.kind)[0].design);
 };
 
 async function shareLink() {
     const current = active;
-    const url = 'kind' in current ? signLink(current, location.href) : editableLink(current, location.href);
+    const url = !('kind' in current) ? editableLink(current, location.href)
+        : current.kind === 'bay' ? bayLink(current, location.href) : signLink(current, location.href);
     try {
         await navigator.clipboard.writeText(url);
         if (current === active) notice.textContent = 'Editable link copied.';
@@ -454,12 +543,16 @@ function openLink() {
     // Browser history can restore another design under a modal. Invalidate
     // the old file, preview and manual-copy link before switching walls.
     for (const dialog of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) dialog.close();
-    const shared = readSign(location.hash) ?? readDesign(location.hash);
+    const shared = readBay(location.hash) ?? readSign(location.hash) ?? readDesign(location.hash);
     load(shared ?? initial);
+    if (shared) changed.add(currentFamily());
     if (location.hash && !shared) notice.textContent = 'This link could not be read. Showing the original design.';
 }
 window.addEventListener('hashchange', openLink);
-setupPickers(() => design, load, currentFamily);
+setupPickers(() => design, example => {
+    load(example);
+    changed.add(currentFamily());
+}, currentFamily);
 setupExport(() => active);
 openLink();
 

@@ -1,0 +1,27 @@
+---
+import { bayStyle } from './agencies.ts';
+---
+<section id="bay-controls" aria-labelledby="sign-heading" hidden>
+    <div id="vehicles" role="group" aria-label="Light rail display">
+        {['boeing', 'breda', 'breda-color', 'siemens'].map(id => (
+            <button data-vehicle={id} aria-pressed="false">
+                <canvas aria-hidden="true"></canvas>
+                {bayStyle(id).title}
+            </button>
+        ))}
+    </div>
+    <div class="bay-fields">
+        <label>Sign style<select id="bay-style"></select></label>
+        <label><span></span><select id="bay-option"></select></label>
+        {['name', 'line', 'detail'].map(key => (
+            <label><span></span>
+                <input id={'bay-' + key} type="text" autocomplete="off" aria-describedby="validation" />
+            </label>
+        ))}
+    </div>
+    <div class="sign-wear">
+        <label for="bay-wear">Sign wear</label>
+        <input type="range" id="bay-wear" min="0" max="100" value="10" />
+        <output for="bay-wear" id="bay-amount"></output>
+    </div>
+</section>

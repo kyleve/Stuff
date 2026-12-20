@@ -1,19 +1,22 @@
 ---
 import { styles } from '../design.ts';
-import { families } from '../signs.ts';
+import { agencies, agencyFor, allFamilies, familyKeys } from '../agencies.ts';
+import { bartPath, wormPath } from '../bay-art.ts';
+import BayControls from '../BayControls.astro';
 import SignControls from '../SignControls.astro';
 import Controls from '../Controls.astro';
 import Library from '../Library.astro';
 import Export from '../Export.astro';
 import '../studio.css';
+import '../agency.css';
 
-const title = 'Station Type · NYC Subway Mosaics & Transit Signs';
-const description = 'Make a New York City subway mosaic, station sign or wayfinding board. Try Long Island Rail Road and Metro-North lettering. Save a PNG or editable SVG.';
+const title = 'Station Type · MTA, Muni & BART Signs';
+const description = 'Make a New York subway mosaic, a Muni destination display or a BART station sign. Customize lettering from real transit signs and save a PNG or SVG.';
 const preview = new URL('station-type.jpg', Astro.site).href;
 const previewAlt = 'STATION TYPE in cream mosaic letters on blue tiles with a gold floral border.';
 ---
 <!doctype html>
-<html lang="en" prefix="og: https://ogp.me/ns#">
+<html lang="en" data-network="mta" prefix="og: https://ogp.me/ns#">
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -42,8 +45,15 @@ const previewAlt = 'STATION TYPE in cream mosaic letters on blue tiles with a go
             <div class="signboard">
                 <h1>
                     <span class="routes" aria-hidden="true"><span>N</span><span>Y</span><span>C</span></span>
+                    <svg class="muni-mark" aria-hidden="true" viewBox="0 0 445 218"><path d={wormPath} /></svg>
+                    <svg class="bart-mark" aria-hidden="true" viewBox="0 0 100 64" set:html={bartPath} />
                     Station Type
                 </h1>
+                <div class="agencies" role="group" aria-label="Transit agency">
+                    {Object.entries(agencies).map(([key, title]) =>
+                        <button data-agency={key} aria-pressed={key === 'mta' ? 'true' : 'false'}>{title}</button>
+                    )}
+                </div>
                 <div class="actions">
                     <button id="library-button" aria-label="Station library" aria-haspopup="dialog" title="Station library">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
@@ -56,8 +66,8 @@ const previewAlt = 'STATION TYPE in cream mosaic letters on blue tiles with a go
                 </div>
             </div>
             <nav aria-label="Design type">
-                {Object.entries(families).map(([key, title]) => (
-                    <button data-family={key} aria-pressed={key === 'mosaic' ? 'true' : 'false'}>{title}</button>
+                {familyKeys.map(key => (
+                    <button data-family={key} hidden={agencyFor(key) !== 'mta'} aria-pressed={key === 'mosaic' ? 'true' : 'false'}>{allFamilies[key]}</button>
                 ))}
             </nav>
         </header>
@@ -77,6 +87,7 @@ const previewAlt = 'STATION TYPE in cream mosaic letters on blue tiles with a go
 
             <Controls />
             <SignControls />
+            <BayControls />
         </main>
         <Library />
         <Export />

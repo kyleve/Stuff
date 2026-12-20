@@ -1,3 +1,4 @@
+import type { BaySign } from './bay-art.ts';
 import type { Design } from './design.ts';
 
 export const families = {
@@ -43,7 +44,7 @@ export interface RailSign {
 }
 
 export type TransitSign = StationSign | Wayfinding | RailSign;
-export type Artwork = Design | TransitSign;
+export type Artwork = Design | TransitSign | BaySign;
 
 // The same trunk colors apply to route discs on entrances and transfers.
 // https://data.ny.gov/Transportation/MTA-Colors/3uhz-sej2

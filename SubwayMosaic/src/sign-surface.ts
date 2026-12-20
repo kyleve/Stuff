@@ -3,7 +3,7 @@ import type { View } from './layout.ts';
 import { rect, type Panel } from './sign-layout.ts';
 import type { TransitSign } from './signs.ts';
 
-function gradient(id: string, stops: string[], vertical = false) {
+export function gradient(id: string, stops: string[], vertical = false) {
     const direction = vertical ? 'x2="0" y2="1"' : '';
     return `<linearGradient id="${id}" ${direction}>` +
         stops.map((color, i) => `<stop offset="${i / (stops.length - 1)}" stop-color="${color}"/>`).join('') + '</linearGradient>';
@@ -83,7 +83,7 @@ export function setting(sign: TransitSign, view: View, box: View) {
 
 // Layer fine scratches and edge chips over both the enamel and the ink.
 // Seeding in panel coordinates keeps marks in place through crop changes.
-function scuffs(panel: Panel, wear: number, pale: boolean) {
+export function scuffs(panel: Pick<Panel, 'width' | 'height'>, wear: number, pale: boolean) {
     if (!wear) return '';
     const dice = random(1291);
     const { width, height } = panel;

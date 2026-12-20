@@ -1,12 +1,12 @@
 ---
 import { styles } from './design.ts';
-import { signExamples } from './sign-library.ts';
+import { bayStyle, examplesFor, familyKeys } from './agencies.ts';
 import { families, placements, rowTypes, type Artwork } from './signs.ts';
-import { stations } from './stations.ts';
 import './library.css';
 
 function description(design: Artwork) {
     if (!('kind' in design)) return styles[design.style].title;
+    if (design.kind === 'bay') return bayStyle(design.style).title;
     if (design.kind === 'station') return placements[design.placement];
     if (design.kind === 'wayfinding') return design.rows.map(row => rowTypes[row.type]).join(' · ');
     return families[design.kind];
@@ -18,17 +18,15 @@ function description(design: Artwork) {
         <div class="library-controls">
             <h2 id="library-title">Station library</h2>
             <label>Browse
-                <select id="library-family">
-                    {Object.entries(families).map(([key, name]) => <option value={key}>{name}</option>)}
-                </select>
+                <select id="library-family"></select>
             </label>
         </div>
     </div>
     <p>Choose a design to customize. Open a photo to see the original sign.</p>
     <div class="library-grid" id="library-grid"></div>
-    {Object.entries({ mosaic: stations, ...signExamples }).map(([family, examples]) => (
+    {familyKeys.map(family => (
         <template id={'library-' + family}>
-            {examples.map(({name, design, source}) => (
+            {examplesFor(family).map(({name, design, source}) => (
                 <div class="station">
                     <button class="station-choice" aria-label={'Use ' + name}>
                         <canvas aria-hidden="true"></canvas>

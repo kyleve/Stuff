@@ -1,12 +1,15 @@
+import { bayStyle } from './agencies.ts';
+import { rect, type BaySign } from './bay-art.ts';
+import { validateBay } from './bay-links.ts';
 import { exportFrame, type View } from './layout.ts';
 import type { PaintRequest, PaintResult } from './paint.worker.ts';
 import { fontFamily, panels, type Measure } from './sign-layout.ts';
 import { validateSign } from './sign-links.ts';
-import { plate, setting } from './sign-surface.ts';
+import { plate, scuffs, setting } from './sign-surface.ts';
 import type { TransitSign } from './signs.ts';
 import { dimensions, validDimensions, validSize } from './size.ts';
 
-type SignRequest = Omit<PaintRequest, 'design'> & { design: TransitSign };
+type SignRequest = Omit<PaintRequest, 'design'> & { design: TransitSign | BaySign };
 
 function fit(box: View, compact: boolean): View {
     const aspect = compact ? 1.8 : 2.9;
@@ -15,9 +18,18 @@ function fit(box: View, compact: boolean): View {
     return { x: box.x + (box.width - width) / 2, y: (box.height - height) / 2, width, height };
 }
 
-export function signImage(job: SignRequest, measure: Measure) {
-    const { design, frame = {}, wall, preview } = job;
-    if (validateSign(design) || (frame.exact && !validDimensions(frame.exact))) return;
+function scene(design: TransitSign | BaySign, measure: Measure, wall: boolean) {
+    if (design.kind === 'bay') {
+        if (validateBay(design)) return;
+        const panel = bayStyle(design.style).render(design, measure);
+        const { width, height } = panel;
+        const finish = rect(0, 0, width, height, 'url(#sheen)') + scuffs(panel, design.wear, false);
+        return {
+            box: { x: 0, y: 0, width, height },
+            draw: (view: View) => (wall ? panel.background(view) : '') + panel.face + finish,
+        };
+    }
+    if (validateSign(design)) return;
     const boards = panels(design, measure);
     // The two rail boards share a center, but either one can be wider.
     const width = Math.max(...boards.map(board => board.width));
@@ -25,6 +37,19 @@ export function signImage(job: SignRequest, measure: Measure) {
         x: (boards[0].width - width) / 2, y: 0, width,
         height: Math.max(...boards.map(board => board.y + board.height)),
     };
+    return {
+        box,
+        draw: (view: View) => (wall ? setting(design, view, box) : '')
+            + boards.map(board => plate(board, design, wall)).join(''),
+    };
+}
+
+export function signImage(job: SignRequest, measure: Measure) {
+    const { design, frame = {}, wall, preview } = job;
+    if (frame.exact && !validDimensions(frame.exact)) return;
+    const image = scene(design, measure, wall);
+    if (!image) return;
+    const { box, draw } = image;
     const crop = preview ? fit(box, preview === 'compact') : exportFrame(box, wall, frame, 40);
     const aspect = frame.exact ?? frame.wallpaper ?? crop;
     if (!validSize(aspect, job.width)) return;
@@ -46,8 +71,7 @@ export function signImage(job: SignRequest, measure: Measure) {
                 <stop offset="1" stop-color="#000" stop-opacity=".085"/>
             </linearGradient>
         </defs>
-        ${wall ? setting(design, view, box) : ''}
-        ${boards.map(board => plate(board, design, wall)).join('')}
+        ${draw(view)}
     </svg>`;
     return { svg, aspect, ...size };
 }
@@ -55,8 +79,8 @@ export function signImage(job: SignRequest, measure: Measure) {
 export async function paintSign(job: SignRequest): Promise<PaintResult> {
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d')!;
-    const scene = signImage(job, (line, size, weight) => {
-        context.font = weight + ' ' + size + 'px ' + fontFamily;
+    const scene = signImage(job, (line, size, weight, family = fontFamily) => {
+        context.font = weight + ' ' + size + 'px ' + family;
         return context.measureText(line).width;
     });
     if (!scene) return null;

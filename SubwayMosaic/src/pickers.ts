@@ -1,9 +1,8 @@
 import { colorsFor, type Design, type Motif } from './design.ts';
 import { placeMotif } from './motifs.ts';
 import { byId, draw, raster } from './painting.ts';
-import { signExamples } from './sign-library.ts';
-import { families, type Artwork, type Family } from './signs.ts';
-import { stations } from './stations.ts';
+import { agencyFor, allFamilies, examplesFor, familyKeys, type DesignFamily } from './agencies.ts';
+import type { Artwork } from './signs.ts';
 
 function paintArtwork(design: Design) {
     const colors = colorsFor(design);
@@ -33,7 +32,7 @@ export function selectPanel(id: string, design: Design) {
     if (id === 'art') paintArtwork(design);
 }
 
-export function setupPickers(getDesign: () => Design, load: (design: Artwork) => void, currentFamily: () => Family) {
+export function setupPickers(getDesign: () => Design, load: (design: Artwork) => void, currentFamily: () => DesignFamily) {
     const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
     tabs.forEach((tab, i) => {
         tab.onclick = () => selectPanel(tab.getAttribute('aria-controls')!, getDesign());
@@ -52,9 +51,9 @@ export function setupPickers(getDesign: () => Design, load: (design: Artwork) =>
     const filter = byId<HTMLSelectElement>('library-family');
     const grid = byId('library-grid');
     type Card = { element: Element; canvas: HTMLCanvasElement; design: Artwork };
-    const groups = new Map<Family, Card[]>();
-    for (const family of Object.keys(families) as Family[]) {
-        const examples = family === 'mosaic' ? stations : signExamples[family];
+    const groups = new Map<DesignFamily, Card[]>();
+    for (const family of familyKeys) {
+        const examples = examplesFor(family);
         const template = byId<HTMLTemplateElement>('library-' + family);
         groups.set(family, Array.from(template.content.children, (element, index) => {
             const { design } = examples[index];
@@ -86,16 +85,19 @@ export function setupPickers(getDesign: () => Design, load: (design: Artwork) =>
             loading = false;
         }
     }
-    function browse(family: Family) {
+    function browse(family: DesignFamily) {
         filter.value = family;
         pending = groups.get(family)!.slice();
         grid.replaceChildren(...pending.map(card => card.element));
         dialog.scrollTop = 0;
         void thumbnails();
     }
-    filter.onchange = () => browse(filter.value as Family);
+    filter.onchange = () => browse(filter.value as DesignFamily);
     byId('library-button').onclick = () => {
+        const family = currentFamily();
+        filter.replaceChildren(...familyKeys.filter(key => agencyFor(key) === agencyFor(family))
+            .map(key => new Option(allFamilies[key], key)));
         dialog.showModal();
-        browse(currentFamily());
+        browse(family);
     };
 }
