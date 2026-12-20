@@ -14,7 +14,7 @@ export const familyKeys = Object.keys(allFamilies) as DesignFamily[];
 
 const bayAgencies: Record<BayFamily, Agency> = {
     metro: 'muni', column: 'muni', lrv: 'muni', streetcar: 'muni', stop: 'muni',
-    stripe: 'bart', lightbox: 'bart', bartWay: 'bart', bartTrain: 'bart',
+    stripe: 'bart', lightbox: 'bart', bartWay: 'bart', bartTrain: 'bart', bartArrivals: 'bart',
 };
 
 export function isBay(family: DesignFamily): family is BayFamily {

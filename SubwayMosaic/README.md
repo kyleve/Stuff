@@ -52,7 +52,7 @@ Open **Light rail**, then **Station library** and choose **N Judah**. Try the fo
 
 ## Make a BART sign
 
-**Platform** offers a stripe above the tracks or a stacked station name at eye level. Try Montgomery in both. **Lightbox** switches between a backlit name with exit symbols and the suspended signs of the 1970s. In **Wayfinding**, set a platform number and airport symbol or pair two directions. Under **Train**, pick the line color on a destination sign or edit the three rows of a red platform display.
+**Platform** offers a stripe above the tracks or a stacked station name at eye level. Try Montgomery in both. **Lightbox** switches between a backlit name with exit symbols and the suspended signs of the 1970s. In **Wayfinding**, set a platform number and airport symbol or pair two directions. Under **Train**, edit the destination and line color on the train. Open **Arrivals** to set the platform number and three lines of red LED text. The two tabs keep separate drafts.
 
 <img src="fleet.jpg" width="410" alt="Amber Daly City display with a blue route square behind the windshield"> <img src="arrivals.jpg" width="410" alt="Red three-line Millbrae display suspended under the platform lights">
 
@@ -60,7 +60,7 @@ Open **Light rail**, then **Station library** and choose **N Judah**. Try the fo
 
 ### Compare the arrival board in 2D and 3D
 
-Open **BART → Train → Platform arrival board**. Choose **3D** below the preview. The board faces you straight on. Try **Night**, then clear the second and third lines. The illuminated dots change the red glow on the hardware and ceiling above the display.
+Open **BART → Arrivals**. Choose **3D** below the preview. The board faces you straight on. Try **Night**, then clear the second and third lines. The illuminated dots change the red glow on the hardware and ceiling above the display.
 
 <img src="scene-arrival.jpg" width="570" alt="A straight-on 3D arrival board with three editable lines for Millbrae and the platform number"> <img src="scene-phone.jpg" width="220" alt="The same LED scene on a phone at night">
 
@@ -69,7 +69,7 @@ Edit a line in **3D** and switch to **2D**. Both renderers use the same text, pl
 <details>
 <summary>See the BART library and phone wallpaper</summary>
 
-![The Train library with two destination displays and three editable arrival boards](scene-library.jpg)
+![Three editable platform displays in the Arrivals library](scene-library.jpg)
 
 <img src="scene-phone-export.jpg" width="230" alt="The arrival board exported as a portrait phone wallpaper">
 

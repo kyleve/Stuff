@@ -119,8 +119,7 @@ test('a 3D link without WebGL keeps the text and lighting in a working front vie
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', /Market/);
     await expect(page.locator('#notice')).toBeEmpty();
 
-    await page.locator('[data-family=bartTrain]').click();
-    await page.locator('#bay-style').selectOption('bart-arrival');
+    await page.locator('[data-family=bartArrivals]').click();
     await page.locator('#bay-name').fill('Fruitvale');
     await page.locator('#bay-option').selectOption('3');
     await page.locator('#mode-3d').click();
@@ -129,12 +128,12 @@ test('a 3D link without WebGL keeps the text and lighting in a working front vie
     await expect(page.locator('#mode-2d')).toBeChecked();
     await expect(page.locator('#bay-name')).toHaveValue('Fruitvale');
     await expect(page.locator('#bay-option')).toHaveValue('3');
-    await expect(page.locator('#bay-style')).toHaveValue('bart-arrival');
+    await expect(page.locator('[data-family=bartArrivals]')).toHaveAttribute('aria-pressed', 'true');
 });
 
 const arrival = './#v=3&style=bart-arrival&name=Millbrae&line=%2F+Caltrain&detail=8-car%2C+YL+line&option=2&wear=0.1';
 
-test('Lightbox and Train remember their renderers and share edits between 2D and 3D', async ({ page }) => {
+test('Lightbox and Arrivals remember their renderers and share edits between 2D and 3D', async ({ page }) => {
     test.slow();
     await page.goto(link + '&view=platform&env=night');
     await ready(page);
@@ -145,8 +144,7 @@ test('Lightbox and Train remember their renderers and share edits between 2D and
     await expect(model).toBeChecked();
     await expect(page.locator('#sign-lighting')).toHaveValue('night');
     await name.fill('Glen Park');
-    await page.locator('[data-family=bartTrain]').click();
-    await page.locator('#bay-style').selectOption('bart-arrival');
+    await page.locator('[data-family=bartArrivals]').click();
     await name.fill('Richmond');
     await page.locator('#sign-lighting').selectOption('daylight');
     await model.check();
@@ -161,7 +159,7 @@ test('Lightbox and Train remember their renderers and share edits between 2D and
     await ready(page);
     await expect(name).toHaveValue('Glen Park');
     await expect(model).toBeChecked();
-    await page.locator('[data-family=bartTrain]').click();
+    await page.locator('[data-family=bartArrivals]').click();
     await ready(page);
     await expect(page.locator('#mode-2d')).toBeChecked();
     await expect(name).toHaveValue('East Bay');
@@ -190,7 +188,7 @@ test('changing lit LEDs alters the red light on the canopy above the board', asy
         await expect(page.locator('#notice')).toContainText('3D is unavailable');
         return;
     }
-    await expect(page.locator('[data-family=bartTrain]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-family=bartArrivals]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#mode-3d')).toBeChecked();
     async function reflectedRed() {
         await page.locator('#export-button').click();

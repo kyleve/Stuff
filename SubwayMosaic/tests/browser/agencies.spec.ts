@@ -190,16 +190,15 @@ test('the agency library opens a bilingual sign and its editable link restores t
     await expect(other.locator('#notice')).toContainText('could not be read');
 });
 
-test('BART platform variants keep Montgomery and can export a portrait train wallpaper', async ({ page }) => {
+test('BART platform variants keep Montgomery and can export a portrait arrivals wallpaper', async ({ page }) => {
     await choose(page, 'bart');
     await page.locator('#library-button').click();
-    await expect(page.locator('#library-family option')).toHaveText(['Platform', 'Lightbox', 'Wayfinding', 'Train']);
+    await expect(page.locator('#library-family option')).toHaveText(['Platform', 'Lightbox', 'Wayfinding', 'Train', 'Arrivals']);
     await page.getByRole('button', { name: 'Use Montgomery', exact: true }).click();
     await page.locator('#bay-style').selectOption('bart-eye');
     await expect(page.locator('#bay-name')).toHaveValue('Montgomery');
     await expect(page.locator('#bay-option')).toHaveValue('Montgomery burgundy');
-    await choose(page, 'bartTrain');
-    await page.locator('#bay-style').selectOption('bart-arrival');
+    await choose(page, 'bartArrivals');
     await page.locator('#bay-name').fill('Richmond');
     await ready(page);
     await page.locator('#export-button').click();
@@ -207,6 +206,36 @@ test('BART platform variants keep Montgomery and can export a portrait train wal
     await page.locator('input[name=size][value="2048"]').check();
     const data = await download(page);
     expect([data.readUInt32BE(16), data.readUInt32BE(20)]).toEqual([945, 2048]);
+});
+
+test('BART Train and Arrivals have their own drafts and library examples', async ({ page }) => {
+    await choose(page, 'bart');
+    const name = page.locator('#bay-name');
+    const option = page.locator('#bay-option');
+    const style = page.locator('#bay-style');
+    await choose(page, 'bartTrain');
+    await expect(style).toBeHidden();
+    await name.fill('Concord');
+    await option.selectOption('Green');
+    await choose(page, 'bartArrivals');
+    await expect(style).toBeHidden();
+    await expect(name).toHaveValue('Millbrae');
+    await name.fill('Richmond');
+    await option.selectOption('4');
+    await choose(page, 'bartTrain');
+    await expect(name).toHaveValue('Concord');
+    await expect(option).toHaveValue('Green');
+    await choose(page, 'bartArrivals');
+    await expect(name).toHaveValue('Richmond');
+    await expect(option).toHaveValue('4');
+
+    await page.locator('#library-button').click();
+    const menu = page.locator('#library-family');
+    const examples = page.locator('#library-grid .station-choice');
+    await expect(menu).toHaveValue('bartArrivals');
+    await expect(examples).toHaveText(['Millbrae · Caltrain', 'San Francisco · Antioch', 'Last ride · 2024']);
+    await menu.selectOption('bartTrain');
+    await expect(examples).toHaveText(['Daly City · Blue Line', 'Open House · 2016']);
 });
 
 test('agency controls fit narrow widths and both new themes expose accessible controls', async ({ page }) => {

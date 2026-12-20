@@ -122,7 +122,7 @@ export const bartDisplays: BayStyle[] = [
         ],
     },
     {
-        id: 'bart-arrival', family: 'bartTrain', title: 'Platform arrival board', render: arrival,
+        id: 'bart-arrival', family: 'bartArrivals', title: 'Platform arrival board', render: arrival,
         nameLabel: 'First line', lineLabel: 'Second line', detailLabel: 'Third line', nameLimit: 24, lineLimit: 24, detailLimit: 24,
         optionLabel: 'Platform', options: ['1', '2', '3', '4'],
         examples: [
