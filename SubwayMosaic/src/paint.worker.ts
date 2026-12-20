@@ -3,7 +3,7 @@ import type { Lighting } from './lighting.ts';
 import type { View } from './layout.ts';
 import type { Design } from './design.ts';
 import { compose, framing, type ExportFrame, type Preview } from './layout.ts';
-import { render } from './render.ts';
+import { render, tileRelief, type TileRelief } from './render.ts';
 import { svg } from './svg.ts';
 import { dimensions, validDimensions, validSize, type Size } from './size.ts';
 
@@ -19,7 +19,7 @@ export interface PaintRequest {
 
 export type Painting = Omit<ReturnType<typeof render>, 'ids'> & {
     aspect: Size;
-    relief?: Uint8ClampedArray<ArrayBuffer>;
+    relief?: TileRelief;
     pieces?: { ids: Uint32Array; first: number };
 };
 export type PaintResult = Painting | string | null;
@@ -54,7 +54,7 @@ self.onmessage = ({ data }: MessageEvent<PaintRequest | FinishRequest>) => {
             const aspect = exact ?? frame?.wallpaper ?? view;
             if (!validSize(aspect, width)) throw new Error('Invalid image size');
             const size = dimensions(aspect, width);
-            const relief = design.view && !data.vectorProof ? new Uint8ClampedArray(size.width * size.height) : undefined;
+            const relief = design.view && !data.vectorProof ? tileRelief(mosaic, view, size.width, size.height) : undefined;
             const { ids, ...image } = render(mosaic, view, size.width, wall, size.height, relief);
             if (!data.vectorProof && !relief) illuminate(image, view, mosaic.bounds, 'mosaic', design.lighting ?? 'station', design.wear);
             // Reuse the rasterizer's topmost tile IDs for accurate picking,
@@ -62,7 +62,7 @@ self.onmessage = ({ data }: MessageEvent<PaintRequest | FinishRequest>) => {
             const pieces = preview ? { ids, first: mosaic.tiles.findIndex(t => t.material !== 'wall') } : undefined;
             const transfer = [image.pixels.buffer];
             if (pieces) transfer.push(ids.buffer);
-            if (relief) transfer.push(relief.buffer);
+            if (relief) transfer.push(relief.data.buffer);
             self.postMessage({ ...image, aspect, pieces, relief }, { transfer });
         }
     } catch (error) {

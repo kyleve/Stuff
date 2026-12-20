@@ -142,7 +142,9 @@ Choose **Flat** to print the lettering and stripe on white boards. **PNG** and *
 
 The library includes four stations from each of three periods and an imagined Coney Island wall. In the 81 St example, replace both lines with your own words. The IND lettering, museum arrow and monarch stay in place.
 
-![The Environment menu above Gloss and Lighting in the Materials tab](materials.jpg)
+Choose **3D** and zoom in on the white tiles above the name. Under **Materials**, try **Station** light and move **Gloss** from zero to full. The fluorescent reflection bends across the glazed faces and breaks at the matte grout. Switch to **Studio** to see the raised edges in softer light. Both views keep your colors and individually painted pieces.
+
+![The 81 St mosaic in 3D with Station lighting and the Gloss control in Materials](materials.jpg)
 
 ![Two lines of cream IND lettering above a left-pointing Museum sign, with a monarch mosaic and the Artwork controls](editor.jpg)
 

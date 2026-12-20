@@ -108,6 +108,26 @@ test('Prince St keeps its deep blue field in 3D and responds to station lighting
     expect(night.brightness).toBeLessThan(station.brightness * .95);
 });
 
+test('the strip reflected in the white wall tiles fades when gloss is turned down', async ({ page }) => {
+    // The top of both Prince St crops includes the white wall above the frame.
+    // Count bright reflections without depending on their exact position.
+    const highlights = () => page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => {
+        const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height * .28);
+        let bright = 0;
+        for (let i = 0; i < data.length; i += 4) {
+            if (Math.min(data[i], data[i + 1], data[i + 2]) > 246) bright++;
+        }
+        return bright / (data.length / 4);
+    });
+    await page.locator('#mode-3d').check();
+    await ready(page);
+    const glazed = await highlights();
+    await page.locator('#materials-tab').click();
+    await page.locator('#gloss').fill('0');
+    await ready(page);
+    expect(glazed).toBeGreaterThan(await highlights() + .005);
+});
+
 test('switching renderers preserves unfinished mosaic fields and the same painted tile', async ({ page }) => {
     await page.locator('#add-line').click();
     await page.locator('#directions-tab').click();

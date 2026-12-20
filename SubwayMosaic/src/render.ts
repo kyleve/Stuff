@@ -78,9 +78,21 @@ function distances(ids: Uint32Array, width: number) {
     return d;
 }
 
+// The red channel drives displacement and bump shading. Green is the
+// roughness channel Three.js expects, so one texture can carry both.
+export function tileRelief(mosaic: Mosaic, view: View, width: number, height: number) {
+    return {
+        data: new Uint8ClampedArray(width * height * 2),
+        pitch: width / view.width,
+        top: view.y + mosaic.inset,
+    };
+}
+
+export type TileRelief = ReturnType<typeof tileRelief>;
+
 export function render(
     mosaic: Mosaic, view: View, width: number, wallVisible = true,
-    height = Math.round(view.height * width / view.width), relief?: Uint8ClampedArray,
+    height = Math.round(view.height * width / view.width), relief?: TileRelief,
 ) {
     const pitch = width / view.width;
     const ids = rasterize(mosaic, view, width, height, wallVisible);
@@ -114,6 +126,7 @@ export function render(
                 pixels[4*i+1] = green + dust * 28;
                 pixels[4*i+2] = blue + dust * 28;
                 pixels[4*i+3] = 255;
+                if (relief) relief.data[2*i+1] = 255;
                 continue;
             }
             const tile = mosaic.tiles[ids[i]];
@@ -131,11 +144,11 @@ export function render(
             let face = (u * tile.tiltX + v * tile.tiltY) * 15 + cloud * 10 + rough * 6;
             let glaze = (1 - 0.65 * v + 0.2 * u) * (ind ? 0.31 : 0.2) * clamp((tile.gloss - 0.77) / 0.23) ** 4;
             if (wall) {
-                // A fluorescent strip reflects at a different angle on each subway tile.
+                // In 3D the reflected strip follows the actual surface normal.
                 const reflection =
                     y + mosaic.inset + 1.54 + 0.24 * cloud + 0.07 * rough + tile.tiltY * 0.82 + u * tile.tiltX;
                 face +=
-                    clamp((1.06 - abs(reflection)) / 0.56) * 44 * gloss -
+                    (relief ? 0 : clamp((1.06 - abs(reflection)) / 0.56) * 44 * gloss) -
                     10 -
                     24 * clamp((mosaic.inset + 0.62 - edgeDistance) * 1.6);
             } else if (large) {
@@ -157,8 +170,18 @@ export function render(
             // Keep the painted bevels, patina and frame shadow in the
             // color map. Many of these details are smaller than a mesh cell.
             if (relief) {
-                const slope = (u * tile.tiltX + v * tile.tiltY) * (large ? 48 : 26);
-                relief[i] = amount * ((1 - edge * edge) * 166 + 49 + slope + tile.gloss * 19 + cloud * 7 + rough * 3);
+                // Anchor each piece to its position, independent of how many
+                // wall tiles were added when framing the wallpaper.
+                const bed = noise(tile.x * 3.1, tile.y * 3.1);
+                const slope = (u * tile.tiltX + v * tile.tiltY) * (large ? 76 : 42);
+                const lip = 1 - clamp(rim / ((large ? .16 : .095) * (1 + .65 * bed)));
+                const crown = 8 * (1 - min(1, u * u + v * v));
+                const surface = (wall ? 159 : 206) + 44 * bed + slope + crown - 147 * lip * lip + cloud * 5 + rough;
+                const pore = max(0, rough + fleck - .28);
+                const mortar = 16 + 8 * cloud - 20 * pore;
+                const ceramic = .57 - .15 * gloss - .17 * tile.gloss + .09 * patina + .04 * rough;
+                relief.data[2*i] = mortar + amount * max(0, surface - mortar);
+                relief.data[2*i+1] = 255 * ((.95 + .1 * fleck) * (1 - amount) + ceramic * amount);
             }
             glaze = min(0.92, glaze * gloss);
             const body = amount * (light * exposure * (1 - 0.14 * edge) - glaze);
