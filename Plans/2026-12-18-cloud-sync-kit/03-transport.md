@@ -34,7 +34,9 @@ Checking only what appears on screen could let a flat list of edits pass. Save e
 
 Repeat the [reversion and equal-time schedules](02-local-contexts.md#save-current-values-and-pending-work-together) after retry and on a clean installation. When the phone changes Spain back to France before saving, the offline tablet's edit to Italy should survive with 12 / 12. For tied moves, require the original winning pair. A retained child cannot independently export an edit reverted by the parent.
 
-Repeat [the two-sheet rollback](02-local-contexts.md#rolling-back-a-child). Keep both devices offline through their saves. The tablet saves March 9–10 before sheet B edits the departure. Deliver the tablet edit and the phone’s outer commit to a clean reader in both orders. The reader must resolve to March 1–8 with the original departure edit. It must neither restore March 5 nor wait for the rolled-back sheet. Verify the same outcome after combining uploads and restarting.
+Test [newest-first undo](02-local-contexts.md#rolling-back-a-child) during a conflict. Both devices start at March 1–10 and stay offline through their saves. The tablet saves 9–10. Later, on the phone, sheet A changes departure to 8 and sheet B changes arrival to 5. Undo B, then save the editor at 1–8. The outer commit must retain A's original departure edit and the March 1 arrival used to validate it.
+
+Deliver the tablet edit and the phone's outer commit to a clean reader in both orders. The independent choices give 9–8. The later valid pair is **1–8**. The reader must neither restore March 5 nor wait for B. Verify the same outcome after combining uploads and restarting.
 
 Try one record per versioned object for mergeable stays. Check whether that representation can preserve the tree and its dependencies or needs separate commit records. A flat snapshot alone cannot express the difference between the two delivery schedules. Keep immutable observations and single-writer state distinct. The [phase 01 replay](01-replay.md#which-states-can-a-reader-see) did not model nested commits.
 

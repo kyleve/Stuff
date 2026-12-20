@@ -17,11 +17,11 @@ The current [preview](../../Where/WhereCore/Sources/Forecasting/PlannedStayEdit.
 | Or cancel the parent | Closed | Closed | 10 / 10 |
 | Or save the parent with the sheet commit | Closed | Closed | **12 / 12** |
 
-The last three rows are alternatives. A sheet reads its parent's draft plus its own edits. Accepting the sheet gives the parent **one identifiable commit** containing both dates. The parent can roll back that commit as a unit while keeping its own edits. Canceling the parent discards the entire pending tree. Only the outer save commits to the root. Recheck the confirmed preview first. A newly linked neighbor needs fresh confirmation.
+The last three rows are alternatives. A sheet reads its parent's draft plus its own edits. Accepting the sheet gives the parent **one identifiable commit** containing both dates. While it is the newest step, the parent can undo it as a unit and keep earlier edits. Canceling the parent discards the entire pending tree. Only the outer save commits to the root. Recheck the confirmed preview first. A newly linked neighbor needs fresh confirmation.
 
 ## What the commit tree preserves
 
-In this illustrative example, both editors show the same stay after the sheet closes. The green box shows which edits belong to the sheet. Both dates must roll back together. Spain survives only if the parent changed the destination.
+In this illustrative example, both editors show the same stay after the sheet closes. The green box shows which edits belong to the sheet. Both dates must roll back together. On the left the parent chose Spain before opening the sheet, so Spain survives. On the right the sheet chose Spain, so undo removes it too.
 
 ![Both drafts show Spain and March 12. Rolling back the sheet restores both dates to March 10, leaving Spain when the editor changed the region and France when the sheet changed it.](illustrations/commit-tree.svg)
 
@@ -31,7 +31,7 @@ A commit is a first-class value that can contain direct changes and child commit
 
 A read can apply that tree to the editor’s baseline to produce a temporary flat snapshot. The reverse is impossible in the example above. Keep the structure for rollback, conflict resolution and sync. Preserve the order of overlapping changes. For example, if the editor adjusts the same field before and after accepting a sheet, two unordered lists of edits and children cannot tell us which value should appear.
 
-The tree tells us what rolls back together. A later edit can still rely on a value supplied by a child. [Check what survives rollback](#rolling-back-a-child) before accepting the change.
+The tree tells us what rolls back together. [The order in which the parent accepted the commits](#rolling-back-a-child) determines which one can be undone next.
 
 ## Check access before editing
 
@@ -79,12 +79,12 @@ try await sheet.apply(confirmedMove)  // Where stages the two dates
 let move = try await sheet.save()     // One commit in the editor
 
 if undoMove {
-    try await editor.rollback(move)
+    try await editor.rollbackLast(expecting: move)
 }
 try await editor.save()               // Publish the remaining tree
 ```
 
-This illustrates the left example with a nonempty sheet. Accepting or rolling back the sheet changes the editor’s observable state in one step. Neither operation changes root readers or queues an upload. An editor-wide rollback discards its own work and accepted children together. Rolling back pending work cannot retract a published commit.
+This illustrates the left example with a nonempty sheet. The proposed `expecting:` argument checks the identity of the latest pending commit. A delayed retry must never undo a different commit. Accepting or undoing the sheet changes the editor’s observable state in one step. Neither operation changes root readers or queues an upload. An editor-wide rollback discards its own work and accepted children together. Rolling back pending work cannot retract a published commit.
 
 The context remembers the original revision and values. Compare net field edits at each save boundary and account separately for [explicit resolutions](#when-the-traveler-keeps-the-displayed-dates). If the only change is France to Spain and back before the outer save, there is no durable revision, root notification or upload. This holds even if the sheet first committed Spain to the parent. If the dates still change, the outer commit must carry their effects without publishing a region edit for either Spain or France. Saving Spain to the root and then saving France expresses a new choice, even if uploads can be combined. A successful save advances the baseline. A lost reply retries the same operation. A failed save keeps the draft available when its authority is still valid.
 
@@ -109,13 +109,13 @@ try await root.transaction { context in
 
 A draft can be incomplete while someone types. At Save, check what the author is committing against the state they edited. Check the proposed result again against the receiving context, including any linked changes. Merge policies choose among competing edits. Validators decide whether a proposed result is permissible. Even a save with no conflicts must pass validation.
 
-Consider three ways to get the same impossible stay. These illustrative examples use exact days in March.
+Consider three requests involving the same impossible stay. These illustrative examples use exact days in March.
 
 | How the proposal arose | Proposed dates | Response |
 | --- | --- | --- |
 | One editor enters arrival 9 and departure 8. | **9–8** | There is no competing edit. The declared `.reject` policy refuses the save. Keep the draft editable. |
 | Starting at 1–10, the phone saves 9–10 and the offline tablet later saves 1–8. | **9–8** | Both authors saved valid stays. The [date policy](#which-dates-should-survive) selects 1–8. The result passes validation. No failure policy runs. |
-| Starting at 9–10, a sheet moves arrival to 1. The parent changes departure to 8, then tries to roll back the sheet. | **9–8** | [Proposal for Q-06](README.md#q-06) · Leave the editor at 1–8 and explain which edit prevents rollback. |
+| Starting at 9–10, sheet A saves arrival 1 and sheet B saves departure 8. The parent requests undo of A alone. | Removing A while keeping B would give **9–8**. | Refuse the [out-of-order request](#rolling-back-a-child) before merging or validating. Leave the draft at 1–8. |
 
 WhereCore supplies deterministic, side-effect-free rules. A [static validator](README.md#what-crosses-the-boundary) can check the two proposed windows. The existing [PlannedStay.validate()](../../Where/WhereCore/Sources/Forecasting/PlannedStay.swift) also checks each window and the region. Keep those checks, including after decoding. A rule spanning two stays must see both proposed stays and the confirmed scope of the move in one consistent view. It cannot infer a link from equal dates alone.
 
@@ -135,15 +135,24 @@ A custom rule can inspect the failed check and the operation, such as save or ro
 
 ### Rolling back a child
 
-Build a temporary view from the editor’s latest authorized baseline. Leave out the selected subtree and reapply the remaining edits in order, preserving their original intent. Reconsider competing changes and validate the result before changing the editor. For example, if the baseline region has advanced from France to Portugal while the sheet showed Spain, rolling back Spain should reveal Portugal. Writing France back would erase a change.
+**Undo the newest pending commit or cancel the whole context.** Each context orders its own pending commits by acceptance. Undo removes one entire subtree, including any commits nested inside it. A caller that wants two undo steps can save two smaller, individually valid child commits into the same editor. Both can still reach the root in a single outer save.
 
-In the third row, the parent's departure edit still needs an earlier arrival. Picking 1–8 as a fallback would put the removed arrival back. There is no concurrent alternative here. Try refusing the rollback atomically and letting the traveler adjust the departure and retry. The same issue arises if the parent moves arrival to March 11 after [the linked move](#one-save-two-stays) to March 12. Restoring the shared day to March 10 would reverse the first stay. Verify that a failed attempt preserves both dates, the pending child and unrelated edits. The exact recovery interaction remains open.
+Start at March 9–10. Move arrival to March 1, then departure to March 8. Compare two ways to group those edits before saving the editor. The calendar stays at March 9–10 throughout.
 
-**A successful rollback can still affect a later conflict.** Start at March 1–10. Sheet A moves arrival to 5. Sheet B changes departure to 8, validating 5–8. Roll back A. The editor shows a valid 1–8. In this proposed test the traveler sees and saves 1–8 in the parent. Keep B's identity and time for departure. Its original 5–8 cannot be an eligible fallback or require the receiver to fetch A.
+| Pending commits in the editor | Current draft | First undo | Second undo |
+| --- | --- | --- | --- |
+| One sheet saves both dates together | 1–8 | **9–10** | Nothing left |
+| A saves arrival, then B saves departure | 1–8 | **1–10** | **9–10** |
 
-An offline tablet saw the original March 1–10 and saved 9–10 before B's edit. Deliver that tablet edit now. Independent choices give 9–8. The [fallback](#which-dates-should-survive) must recover the confirmed **1–8**, never 5–8. [Q-06](README.md#q-06) needs a way to associate the surviving edit with the pair confirmed on outer save while preserving who edited each date.
+In the second row, reject an attempt to undo A first. Repeat with an unrelated destination change in B to show that order alone decides.
 
-Start without automatically tracking reads and writes between commits. Recompute from the baseline and remaining work. Compare costs as the editor grows. Keep the explicit membership, revisions and required endpoints needed for [complete delivery](03-transport.md#what-must-the-receiver-know).
+**What if the parent typed the departure directly after A?** Typing alone creates no commit. The proposed editor requires the traveler to revert that newer draft change before undoing A. To give the departure its own undo step, make that change in a separate child as in the second row.
+
+For an eligible undo, recompute the remaining draft against the current authorized baseline. If the region advanced from France to Portugal while a sheet showed Spain, undoing Spain should reveal Portugal. Recheck the expected commit, draft, access and validation when applying the result. Either apply the whole result at once or leave the draft and pending commits intact.
+
+Pause undo of A while the parent types an unrelated region change. A is still the latest commit, so checking its identity alone could lose the typing. Refuse the stale undo and keep both changes. Also test a failed validation, a duplicate undo and a newer commit arriving during undo. None may remove the wrong work or publish a partial result.
+
+Keep the explicit membership, revisions and endpoints needed for [complete delivery](03-transport.md#what-must-the-receiver-know). Newest-first undo requires no automatic tracking of reads and writes between commits.
 
 ## Which dates should survive?
 
@@ -160,7 +169,7 @@ Always choosing a whole range would lose March 5 in the first row. Keeping which
 
 In the [model declaration](README.md#what-crosses-the-boundary), `Dates` holds an arrival window and a departure window. Each is an exact day or a range whose bounds move together. A conflict group controls which values can be selected together. A commit controls which effects become visible together and can span several such groups and stays.
 
-CloudSyncKit checks ownership, compatibility and completeness, then validates the authored inputs before invoking a merge policy. It removes superseded edits from contention, keeps relevant concurrent alternatives and prepares a read-only `MergeContext<Value>`. A policy sees the proposed field choices and eligible authored candidates with original times, authors and revisions. A grouped candidate includes the other window validated for publication. [Rolling back a sibling](#rolling-back-a-child) can change that window before the outer save.
+CloudSyncKit checks ownership, compatibility and completeness, then validates the authored inputs before invoking a merge policy. It removes superseded edits from contention, keeps relevant concurrent alternatives and prepares a read-only `MergeContext<Value>`. A policy sees the proposed field choices and eligible authored candidates with original times, authors and revisions. A grouped candidate includes the other window validated for publication. [Undoing the newest child](#rolling-back-a-child) must leave no candidate from that child.
 
 In the second row, the proposed pair is March 9–8. The authors validated March 9–10 and March 1–8. The tablet’s 10:00 departure edit wins the pair under `.latestEdit`. March 1 is no longer a contender for arrival on its own, yet remains part of that pair with its original revision and author.
 
@@ -332,7 +341,7 @@ Interrupt the replacement on either side of the local transaction. After restart
 
 Test [an unanswered issue](#when-nobody-responds) without a UI or an active observer. Omit the fallback in a declaration and require a compiler diagnostic. Restore it and check that reobserving after a restart produces one issue for the same unresolved inputs.
 
-December 20 · outline only. Settle the [rollback response](#rolling-back-a-child) with the owner. Exercise [all three March 9–8 cases](#when-to-validate). Try the direct invalid edit in a sheet, a transaction and an outer save. Correct it and retry. Confirm that no failed attempt reaches the next context. Include [an invalid edit masked by a valid later departure](03-transport.md#compare-the-same-outcomes) in the import tests.
+December 20 · outline only. Exercise [both undo sequences](#rolling-back-a-child) and [all three March 9–8 requests](#when-to-validate). Try the direct invalid edit in a sheet, a transaction and an outer save. Correct it and retry. Confirm that no failed attempt reaches the next context. Include [an invalid edit masked by a valid later departure](03-transport.md#compare-the-same-outcomes) in the import tests.
 
 Verify the [Q-02](README.md#q-02) date and deletion decisions on disk. Establish how to recover both validated date pairs from compacted records and measure the extra cost. Repeat [the four-date recovery](experiment-results.md#why-a-valid-save-can-get-stuck) on disk. Verify that a snapshot preserves concurrent candidates and the revisions of fields used for validation. Compare with the [in-memory baseline](experiment-results.md#revision-cost) and measure how requirements grow as neighbors change.
 

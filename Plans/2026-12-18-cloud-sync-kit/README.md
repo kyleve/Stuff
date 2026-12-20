@@ -80,8 +80,8 @@ If the time since that sync exceeds the configured retention interval, [Where sh
 - [A lost checkpoint reply](01a-compaction.md#candidate-to-challenge) What keeps a retry from deleting data that a newer publication still needs?
 - [Three actions with identical dates](02-local-contexts.md#when-the-traveler-keeps-the-displayed-dates) Which one should change the tablet's calendar, and whose revisions should survive?
 - [An unanswered conflict](02-local-contexts.md#when-nobody-responds) Can a traveler keep recording visits for months and resolve a linked trip later without losing either change?
-- [Three ways to get March 9–8](02-local-contexts.md#when-to-validate) Why does rejecting a proposed combination during a merge sometimes leave the failure policy unused?
-- [Same draft, different rollback](02-local-contexts.md#what-the-commit-tree-preserves) Which changes should disappear when the editor rolls back a sheet, and what would a flat result lose?
+- [Three requests involving March 9–8](02-local-contexts.md#when-to-validate) Why does rejecting a proposed combination during a merge sometimes leave the failure policy unused?
+- [One undo step or two](02-local-contexts.md#rolling-back-a-child) How can two editors showing March 1–8 have different results on the first undo without changing the calendar?
 - [What did the traveler delete?](02-local-contexts.md#what-did-the-traveler-delete) Can the reader distinguish an explicit deletion from a change to membership, even after a retry?
 - [Two date conflicts](02-local-contexts.md#which-dates-should-survive) Can a clean reader recover the pair that the later author validated while keeping an independent region change?
 - [A valid trip that stalls](experiment-results.md#why-a-valid-save-can-get-stuck) Can each reader discover every date it needs to validate a move after an intermediate date disappears?
@@ -120,6 +120,8 @@ December 20 · the owner permits discarding unpublished edits on [forced resync 
 December 20 · the owner requested a startup hook and chose a lock screen with Retry. Reviewed [Q-04](#q-04), [Q-06](#q-06) and outlines 02–04 on #754 against the existing offline policy and Where's launch gate. This left the effect of count-triggered compaction on offline access open.
 
 December 20 · the owner chose [time since the last successful sync](#before-the-first-edit) and accepted early expiry after count-triggered compaction. Reviewed Q-04, Q-06 and outlines 02–04 on #754. [03](03-transport.md#when-can-a-device-edit-offline) owns verification of sync completion and both reconnect outcomes. No further execution requested.
+
+December 20 · the owner chose [newest-first undo](#q-06) for pending commits. Reviewed outlines 02–04 and the roadmap on #754. [02](02-local-contexts.md#rolling-back-a-child) owns the undo checks. Evidence for complete delivery and compaction remains open. No implementation requested.
 
 ## What crosses the boundary?
 
@@ -163,7 +165,7 @@ Preserve Swift value semantics and the ability to create values without a databa
 | Change | One deliberate mutation, including a clear or deletion. Retain its identity, original time, author and enough evidence to distinguish supersession from concurrent edits. |
 | Commit | An identifiable unit of change applied atomically to one context. It can contain other commits and retains its identity on retry. Remote readers publish all surviving effects of the outer commit together. |
 | Snapshot | One consistent local view across the reads that produce a result. It cannot establish whether all remote history has arrived. |
-| Context | A scope for reading, observing and applying commits. A parent can roll back an accepted child commit. Only the outer save makes editing work durable and visible to root readers. An import context persists pending input separately. |
+| Context | A scope for reading, observing and applying commits. An editor can undo its newest pending commit or discard the whole draft. Only the outer save makes editing work durable and visible to root readers. An import context persists pending input separately. |
 
 ## What Where actually needs
 
@@ -185,7 +187,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 | --- | --- | --- |
 | 01 | [Test versioned objects, grouped saves and revision costs](01-replay.md) | [Measured locally](experiment-results.md). Read the limits before choosing an API. |
 | 01a | [Check checkpoint handoff with PlusCal](01a-compaction.md) | Carry [the ten counterexamples](../../Where/Specifications/CloudSyncKitCompaction/README.md#failure-traces-to-replay) into the transport checks. |
-| 02 | [Build the local context and observation contract](02-local-contexts.md) | Decide how to roll back [a child with dependent edits](02-local-contexts.md#rolling-back-a-child). Verify inputs for the [Q-02 policies](#q-02). |
+| 02 | [Build the local context and observation contract](02-local-contexts.md) | With [undo order](02-local-contexts.md#rolling-back-a-child) settled, verify inputs for the [Q-02 policies](#q-02) and refine the editor checks. |
 | 03 | [Test SwiftData locally with CKSyncEngine](03-transport.md) | Check delivery of the [four-date case](experiment-results.md#why-a-valid-save-can-get-stuck), identity and recovery. |
 | 04 | [Adopt CloudSyncKit in Where](04-where.md) | After 02 and 03 establish a viable local and remote path. |
 
@@ -194,7 +196,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 ## User stories
 
 - **US-01** A traveler edits the same trip on two offline devices and keeps both independent changes when both can still sync incrementally.
-- **US-02** Someone editing linked stays can dismiss a sheet, roll back an accepted sheet without losing unrelated changes, or cancel the whole editor. Other screens see only complete saves. An unresolved trip cannot stop independent work.
+- **US-02** Someone editing linked stays can dismiss a sheet, undo pending commits newest first while preserving earlier work, or cancel the whole editor. Other screens see only complete saves. An unresolved trip cannot stop independent work.
 - **US-03** A returning traveler can edit offline after a recent successful sync. [Before editing resumes](#before-the-first-edit), a device overdue for sync must check in. Unpublished edits can be lost on confirmed expiry, even after a recent sync. Published changes survive and accounts stay isolated.
 - **US-04** A Where developer can declare a rule once for saves, rollback and imports without writing a new sync protocol for each feature.
 
@@ -204,7 +206,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 | --- | --- | --- | --- |
 | R-01 | Preserve typed identity, Swift values and declarative model policies behind a context API. Compose standard and custom merge rules for fields and groups. Let them reuse validators declared on the type. Require an explicit failure policy for each validator at compile time. | US-04 | [02](02-local-contexts.md), [04](04-where.md) |
 | R-02 | Save only net field edits and explicit decisions. Combine independent edits. Default to the latest scalar edit and let explicit deletion beat concurrent edits to the same ID. Preserve revisions, authors and times through selection, consolidation and retries. | US-01 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
-| R-03 | Validate authored changes and the complete result at each commit boundary. Preserve nested commit identity and atomic rollback. Publish the surviving outer commit atomically across types, including after partial delivery. Superseded intermediate states may be skipped. | US-02 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| R-03 | Validate authored changes and the complete result at each commit boundary. Preserve nested identity. Validate and undo the newest pending commit and its subtree atomically. Publish the surviving outer commit atomically across types, including after partial delivery. Superseded intermediate states may be skipped. | US-02 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-04 | Preserve unknown compatible data. Prevent incompatible policy execution, unsafe reads, partial reports and destructive older writes, including through delete, reconnect and recovery. | US-03 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-05 | Keep local edits durable and fast to query. Measure revision cost. Recover current values and pending work across restart, index repair and ordinary retries. Only a [forced resync after expiry](#when-a-device-must-start-fresh) may drop unpublished edits from the expired copy during reconnect. | US-01, US-03, US-04 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-06 | Use time since the last successful sync for the [offline access check](02-local-contexts.md#check-access-before-editing). Report access at startup and when it changes. Enforce permission through commit. Isolate accounts, generations, recording authority, extension grants and pending work through transfer, retirement and restart. | US-03 | [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
@@ -290,7 +292,9 @@ December 20 · the owner accepts losing unpublished edits from an expired instal
 
 December 20 · the owner accepts that count-triggered compaction can retire a starting state while the device still passes [the local time check](#q-04). This replaces the proposed guaranteed period for merging. [03](03-transport.md#when-can-a-device-edit-offline) must test the resulting forced resync alongside an ordinary retry.
 
-**Still open.** What should the editor offer when rollback would invalidate a later edit? After [a successful rollback](02-local-contexts.md#rolling-back-a-child), how can we preserve the confirmed dates for a future conflict without reviving the removed edit? How can an importer prove the entire surviving outer commit is present, and what evidence can be compacted without changing future outcomes? The logical tree leaves storage format and retention open. [Q-04](#q-04) also governs evidence needed by returning installations.
+December 20 · the owner chose [newest-first undo](02-local-contexts.md#rolling-back-a-child) or canceling the whole context. Separate valid child commits give finer undo steps within one outer save. This replaces the proposal to remove an earlier child while keeping later edits. Even independent later edits must be undone first. Validate the remaining draft before applying an undo atomically. [03](03-transport.md#what-must-the-receiver-know) checks that a later conflict cannot restore an undone edit.
+
+**Still open.** How can an importer prove the entire surviving outer commit is present, and what evidence can be compacted without changing future outcomes? The logical tree leaves storage format and retention open. [Q-04](#q-04) also governs evidence needed by returning installations.
 
 ## Plan review
 
@@ -367,9 +371,14 @@ December 20, 2026 · source `e58239ccc` on #754. Reviewed time since the last su
 - An independent reader needed the reason a recent sync can still lead to replacement. Added the competing device's commit limit to the context example.
 - Independent technical review identified a replayed callback that could extend access without a new sync. Added that case and rechecked the distinction between the local deadline and confirmed expiry. No runtime or model checks ran for this revision.
 
+December 20, 2026 · source `dc94bdba2` on #754. Reviewed newest-first undo across 02–04 and the roadmap.
+
+- An independent reader flagged ambiguity between typing directly in the parent and accepting a second child. Separated the two cases and checked the dates after each undo.
+- Independent technical review identified typing during a suspended undo. Added a check for newer draft changes even when the latest commit ID is unchanged. Rechecked the transport case with the removed child last. The completed experiments did not model pending undo.
+
 ## Review and delivery
 
-[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Forced resync, startup access and the last successful sync rule revise outlines 02–04. All three postdate 01a's checks.
+[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Forced resync, startup access, the last successful sync rule and newest-first undo revise outlines 02–04. All four postdate 01a's checks.
 
 | Decision | Named revision |
 | --- | --- |
@@ -386,3 +395,4 @@ December 20, 2026 · source `e58239ccc` on #754. Reviewed time since the last su
 | [Forced resync](#when-a-device-must-start-fresh) | `c4189c75-0254-4d8f-87f3-8cd63417d5b3` |
 | [Startup access](#before-the-first-edit) | `d85fa25b-f90e-4299-ac82-6666e52cd180` |
 | [Last successful sync](03-transport.md#when-can-a-device-edit-offline) | `f8b4fa9d-04ed-4b44-baa2-a22efa2fa2cd` |
+| [Newest-first undo](02-local-contexts.md#rolling-back-a-child) | `088b3ee0-379d-4336-94c1-96cf300ca463` |

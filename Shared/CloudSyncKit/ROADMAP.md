@@ -56,7 +56,7 @@ The owner confirmed this distinction on December 20. General relationship polici
 
 The [commit tree](../../Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#what-the-commit-tree-preserves) supports nesting. The first Where example needs one sheet whose commit can be rolled back inside its parent. Consider deeper editor workflows, sibling windows, undo and redo of published changes, and automatic query dependency tracking when a real workflow needs them. Check that an unrelated write can avoid recomputation without missing a new result entering a filter. A canceled parent must never publish a surviving child's changes.
 
-For [pending rollback](../../Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#rolling-back-a-child), first recompute and validate the remaining edits. Consider tracking reads and writes between commits only if that approach misses a real constraint or measured costs become excessive. Replay the same editor with and without tracking. Compare the result, rollback latency and bookkeeping cost. Keep the evidence required for complete sync in both runs.
+For [pending rollback](../../Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#rolling-back-a-child), start with newest-first undo or cancel the entire context. Smaller child commits give finer undo steps. Revisit selective undo only if a real workflow needs to remove an earlier commit while retaining later edits. Compare recomputing and validating the remaining work with tracking reads and writes between commits. Measure rollback latency and bookkeeping cost. Keep the evidence required for complete sync in both runs.
 
 ## What can we safely forget?
 
