@@ -58,7 +58,7 @@ try await editor.save()               // Publish the remaining tree
 
 This illustrates the left example with a nonempty sheet. Accepting or rolling back the sheet changes the editor’s observable state in one step. Neither operation changes root readers or queues an upload. An editor-wide rollback discards its own work and accepted children together. Rolling back pending work cannot retract a published commit.
 
-The context remembers the original revision and values. Compare net edits at each save boundary. If the only change is France to Spain and back before the outer save, there is no durable revision, root notification or upload. This holds even if the sheet first committed Spain to the parent. If the dates still change, the outer commit must carry their effects without publishing a region edit for either Spain or France. Saving Spain to the root and then saving France expresses a new choice, even if uploads can be combined. A successful save advances the baseline. A lost reply retries the same operation. A failed save keeps the draft available when its authority is still valid.
+The context remembers the original revision and values. Compare net field edits at each save boundary and account separately for [explicit resolutions](#when-the-traveler-keeps-the-displayed-dates). If the only change is France to Spain and back before the outer save, there is no durable revision, root notification or upload. This holds even if the sheet first committed Spain to the parent. If the dates still change, the outer commit must carry their effects without publishing a region edit for either Spain or France. Saving Spain to the root and then saving France expresses a new choice, even if uploads can be combined. A successful save advances the baseline. A lost reply retries the same operation. A failed save keeps the draft available when its authority is still valid.
 
 If another writer extends the stay, refresh untouched fields and their baselines. If the same field changed before Save, preserve the draft and recheck the preview with the traveler. Apply the same check when a child saves after its parent changed. A known account switch, history replacement or retirement invalidates stale work, including callbacks still in flight.
 
@@ -177,7 +177,7 @@ If neither pair is exact, both remain eligible. If only one is exact, a later ap
 ### What must hold across retries?
 
 - Give each policy the same ordered set for the same evidence, including the [clock rollback](experiment-results.md#when-a-lost-edit-matters). Folding pairs in delivery order can discard a later winner. Require deterministic, side-effect-free rules independent of local time, device identity and arrival order. Check custom rules with permutations and duplicates.
-- CloudSyncKit checks that every selection came from the offered inputs. Preserve each field's original identity, author and time, including the unchanged March 1. Retain evidence of the competing March 9 edit so a retry cannot revive it. A derived selection produces no new authored write.
+- CloudSyncKit checks that every selection came from the offered inputs. Preserve each field's original identity, author and time, including the unchanged March 1. Retain evidence of the competing March 9 edit so a retry cannot revive it. An automatic selection produces no new authored write.
 - After a reader resolves both edits to March 1–8, let the traveler extend only the departure to March 12. Expect **March 1–12**, even after restart and a late copy of the rejected March 9 arrival. March 9–12 would now be valid, but the traveler left March 1 untouched. The new edit must remember which alternatives the editor saw resolved, separately from the original authorship of March 1. Check that a genuinely concurrent edit the reader never saw still competes.
 - Validate the complete result with Where's declared constraints, including linked neighbors. If a required value is unavailable, stage the work and request it. If validation still fails with complete evidence after merging, apply the policies for the remaining failures and preserve the conflict for Where to resolve. Keep the last authorized snapshot or report unavailability. Publish a valid group atomically and notify observers only after durable application.
 - Replay both rows in either order, with separate and combined uploads, after restart and on an empty reader. Require identical dates and provenance. Repeat with a later region edit and a custom preference with and without ties. Verify that a policy cannot bypass validation or create a value. [03](03-transport.md#compare-the-same-outcomes) checks mixed app versions and whether the inputs survive transmission.
@@ -219,7 +219,19 @@ try await root.resolve(issue) { context in
 
 Recheck authority, the issue's inputs and the preview through commit. If a newer change already resolved or altered the conflict, refresh the proposal and prevent a stale write. Otherwise save the correction as a normal validated commit that identifies the competing edits it addresses. Any incoming change can also remove the failure. [Transport checks](03-transport.md#recover-without-syncing-an-issue) cover both paths.
 
-One case remains open under [Q-06](README.md#q-06). The phone still shows the March 12 move. Should explicitly choosing “Keep these dates” record a decision about the conflicting revisions even though the dates on that phone are unchanged? Merely dismissing the issue or saving an untouched draft must remain a no-op for sync.
+### When the traveler keeps the displayed dates
+
+The phone still shows March 1–12 and 12–20. The tablet shortened the second stay to March 10–11 while offline. Once both edits are known, the linked move remains unresolved. Compare three actions starting from that same state.
+
+| Action on the phone | Dates on the phone | What the tablet learns |
+| --- | --- | --- |
+| Save an untouched draft | 1–12 and 12–20 | Nothing. The issue remains open. |
+| Dismiss the prompt | 1–12 and 12–20 | Nothing. Only local presentation changes. |
+| Explicitly choose “Keep these dates” after reviewing both versions | 1–12 and 12–20 | Apply both stays together and clear this conflict once the decision and its inputs are verified. |
+
+**The choice itself is a change.** On a successful outer save, commit the decision with its own identity, author and time. Identify the revisions reviewed and the selected values. Preserve the original revision, author and edit time of every selected field. A comparison of field values alone would miss this decision. Generating fresh date edits could override a change the traveler never saw.
+
+Recheck the competing revisions before accepting the choice. Notify issue observers when it takes effect even if the dates stay the same. Neither of the first two actions creates a commit or queues an upload. A retry of the last action must reuse its commit identity.
 
 ## What did the traveler delete?
 

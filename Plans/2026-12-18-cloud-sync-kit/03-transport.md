@@ -94,6 +94,14 @@ Leave the issue unattended for months of simulated time. Send independent GPS sa
 
 Then confirm both stays with the shared day on March 12 and the second departure on March 14. The correction must cover both competing edits. Deliver it twice, replay the older inputs and verify that each reader sees 12 / 12 through March 14 with no outstanding issue. Repeat with an ordinary edit that resolves the same conflict without opening an issue. Neither path requires someone to mark the issue closed.
 
+Restart from the unresolved conflict before the correction. The phone shows March 1–12 and 12–20. The tablet shows March 1–10 and 10–11. Compare dismissal and an untouched save with [explicitly keeping the phone’s dates](02-local-contexts.md#when-the-traveler-keeps-the-displayed-dates). Only the decision transfers. Restart before upload, retry after a lost reply and deliver the tablet's old March 11 departure again. With complete evidence, the tablet and a clean reader must recover March 1–12 and 12–20, the original field revisions and one decision covering both edits. The issue must clear on all three readers. Repeat after consolidation.
+
+If the decision arrives before the values it selects, keep it pending until the whole result can be verified. A receiver cannot close the issue on the strength of a decision ID alone.
+
+Repeat with a third device that saw only the original stays. It extends the second departure to March 22. Give that edit a UTC time after the original March 20 revision but before the tablet's March 11 edit. Keep it hidden from the phone through the decision.
+
+On a clean reader, deliver the extension before the tablet edit in one run and after the decision in another. Require March 1–12 and 12–22 with the extension's original revision in both runs. The tablet edit can initially beat the extension. Once the traveler rejects that edit, the unseen extension still competes. Discarding it early or stamping March 20 with the decision time could lose it [as in the earlier replay](experiment-results.md#when-a-lost-edit-matters).
+
 Test a stale response after the correction arrives. Also test an answer that goes stale **while the issue stays open**. In a separate run, let the tablet shorten its stay again to March 10–10 before seeing the phone's move. Deliver this newer revision to the phone between previewing the original issue and saving a response. The phone still shows 12 / 12, but issue observers must see the changed evidence. In both cases the stale response must produce no write or upload.
 
 Separately, let two offline devices save different valid corrections before either sees the other. Merge those commits under the usual rules. With equivalent evidence, require the same valid outcome or the same remaining issue. Check access again after an account switch so an old response cannot affect another account.

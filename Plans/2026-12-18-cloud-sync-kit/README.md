@@ -49,6 +49,7 @@ This replaces the [original proposal](https://github.com/kyleve/Stuff/blob/2de4d
 
 ## Review focus
 
+- [Three actions with identical dates](02-local-contexts.md#when-the-traveler-keeps-the-displayed-dates) Which one should change the tablet's calendar, and whose revisions should survive?
 - [An unanswered conflict](02-local-contexts.md#when-nobody-responds) Can a traveler keep recording visits for months and resolve a linked trip later without losing either change?
 - [Three ways to get March 9–8](02-local-contexts.md#when-to-validate) Why does rejecting a proposed combination during a merge sometimes leave the failure policy unused?
 - [Same draft, different rollback](02-local-contexts.md#what-the-commit-tree-preserves) Which changes should disappear when the editor rolls back a sheet, and what would a flat result lose?
@@ -79,7 +80,9 @@ December 20 · the owner requires validation on every commit and wants to defer 
 
 December 20 · the owner requires an explicit failure policy for every validator. Updated [Q-06](#q-06) and outlines 02–04 on #754. The choice of recovery interaction remains open.
 
-December 20 · the owner chose to derive resolution issues from the underlying changes. Updated [Q-06](#q-06) and outlines 02–04 on #754. Next decide how an explicit choice to keep the displayed dates differs from [an unchanged save](02-local-contexts.md#when-nobody-responds). No further execution requested.
+December 20 · the owner chose to derive resolution issues from the underlying changes. Updated [Q-06](#q-06) and outlines 02–04 on #754. This left the meaning of choosing the displayed dates open.
+
+December 20 · the owner confirmed that [keeping the displayed dates](02-local-contexts.md#when-the-traveler-keeps-the-displayed-dates) is a deliberate resolution. Updated [Q-06](#q-06) and outlines 02–04 on #754. Next establish [what evidence must survive delivery](03-transport.md#recover-without-syncing-an-issue) when a decision changes no fields. No further execution requested.
 
 ## What crosses the boundary?
 
@@ -162,13 +165,13 @@ These examples constrain the design. The first experiment uses stays and synthet
 | ID | Behavior | Story | Plans |
 | --- | --- | --- | --- |
 | R-01 | Preserve typed identity, Swift values and declarative model policies behind a context API. Compose standard and custom merge rules for fields and groups. Let them reuse validators declared on the type. Require an explicit failure policy for each validator at compile time. | US-04 | [02](02-local-contexts.md), [04](04-where.md) |
-| R-02 | Save only net edits per commit. Combine independent edits. Default to the latest scalar edit and let explicit deletion beat concurrent edits to the same ID. Preserve revisions, authors and times through selection, consolidation and retries. | US-01 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| R-02 | Save only net field edits and explicit decisions. Combine independent edits. Default to the latest scalar edit and let explicit deletion beat concurrent edits to the same ID. Preserve revisions, authors and times through selection, consolidation and retries. | US-01 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-03 | Validate authored changes and the complete result at each commit boundary. Preserve nested commit identity and atomic rollback. Publish the surviving outer commit atomically across types, including after partial delivery. Superseded intermediate states may be skipped. | US-02 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-04 | Preserve unknown compatible data. Prevent incompatible policy execution, unsafe reads, partial reports and destructive older writes, including through delete, reconnect and recovery. | US-03 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-05 | Keep local edits durable and fast to query. Measure revision cost and recover current values and pending work across restart and index repair. | US-01, US-04 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-06 | Isolate accounts, generations, recording authority, extension grants and pending work through transfer, retirement and restart. | US-03 | [03](03-transport.md), [04](04-where.md) |
 | R-07 | Demonstrate preservation across real devices, upgrades, backups and recovery before changing production behavior. | US-03 | [03](03-transport.md), [04](04-where.md) |
-| R-08 | Derive observable resolution issues from retained evidence. Apply the required fallback immediately. Preserve unresolved work, continue independent commits and recheck corrections against current evidence. | US-02, US-04 | [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| R-08 | Derive observable resolution issues from retained evidence. Apply the required fallback immediately. Preserve unresolved work, continue independent commits and recheck corrections against current evidence. Sync an explicit choice even when displayed values stay the same. | US-02, US-04 | [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 
 ## Exclusions
 
@@ -231,9 +234,11 @@ December 20 · the owner chose [explicit failure policies](02-local-contexts.md#
 
 December 20 · the owner agreed to [derive resolution issues](02-local-contexts.md#when-nobody-responds) and require a fallback that works indefinitely without a person responding. Preserve the underlying evidence. Sync a correction through the ordinary commit path. This avoids a second set of conflicts over whether an issue is open or closed. Design the API now. Where can adopt interactive recovery later.
 
+December 20 · the owner confirmed that an [explicit resolution](02-local-contexts.md#when-the-traveler-keeps-the-displayed-dates) is itself a change. Record which competing revisions the person considered and which values they chose. Preserve the original authorship of those values. This settles the unchanged-value case. Dismissing the prompt or saving an untouched draft leaves the conflict open.
+
 The owner deferred automatic read and write tracking between commits. Start by [recomputing pending work](02-local-contexts.md#rolling-back-a-child) and checking the result. Keep explicit evidence for linked edits and the dates required by the [four-date case](experiment-results.md#why-a-valid-save-can-get-stuck). Revisit [automatic tracking](../../Shared/CloudSyncKit/ROADMAP.md#when-does-a-bigger-editing-or-query-api-help) only if a concrete failure or measured cost justifies it.
 
-**Still open.** What should the editor offer when rollback would invalidate a later edit? If a traveler explicitly chooses the dates already displayed, [what must the correction record](02-local-contexts.md#when-nobody-responds) so the other device can recognize that decision? After [a successful rollback](02-local-contexts.md#rolling-back-a-child), how can we preserve the confirmed dates for a future conflict without reviving the removed edit? How can an importer prove the entire surviving outer commit is present, and what evidence can be compacted without changing future outcomes? The logical tree leaves storage format and retention open. [Q-04](#q-04) also governs evidence needed by returning installations.
+**Still open.** What should the editor offer when rollback would invalidate a later edit? After [a successful rollback](02-local-contexts.md#rolling-back-a-child), how can we preserve the confirmed dates for a future conflict without reviving the removed edit? How can an importer prove the entire surviving outer commit is present, and what evidence can be compacted without changing future outcomes? The logical tree leaves storage format and retention open. [Q-04](#q-04) also governs evidence needed by returning installations.
 
 ## Plan review
 
@@ -280,6 +285,11 @@ December 20, 2026 · source `00303cb42` on #754. Reviewed derived resolution iss
 - An independent reader mistook a successful date fallback for an unresolved conflict. Separated the two scenarios in [Where adoption](04-where.md#prove-one-workflow-before-moving-the-rest) and checked each outcome.
 - Independent technical review found that a stale response could pass a check for an open issue. Added and rechecked [changed evidence with unchanged dates](03-transport.md#recover-without-syncing-an-issue). Clarified when observers need durable evidence. These are proposed checks. Phase 01 supplies no verification of this design.
 
+December 20, 2026 · source `ff6ad2265` on #754. Reviewed explicit resolutions across the overview and outlines 02–04.
+
+- An independent reader identified an ambiguous restart point. Repeated the starting dates on both devices for the [unchanged choice](03-transport.md#recover-without-syncing-an-issue).
+- Independent technical review found that delivering an unseen extension last could hide a lost candidate. Rechecked the proposed orders with the extension arriving before the competing edit and after the decision. The completed experiment did not test explicit resolutions.
+
 ## Review and delivery
 
 [Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. Later revisions apply to outlines 02–04.
@@ -293,4 +303,5 @@ December 20, 2026 · source `00303cb42` on #754. Reviewed derived resolution iss
 | [Nested commits](https://github.com/kyleve/Stuff/blob/ce7b7330803fb15c95718ebb964be1a1153df367/Plans/2026-12-18-cloud-sync-kit/README.md#q-06) | `6f8aa01e-740f-4c0c-a91e-15546b4e9238` |
 | [Commit validation](https://github.com/kyleve/Stuff/blob/5eb7494e353a473e31d15362b79ce215cf551daf/Plans/2026-12-18-cloud-sync-kit/README.md#q-06) | `8cff4d04-d47c-4731-b722-145f7c8cace5` |
 | [Failure policies](https://github.com/kyleve/Stuff/blob/00303cb42b39f5d8c724b6dbae26f2b51aa96aa1/Plans/2026-12-18-cloud-sync-kit/README.md#q-06) | `92c66156-619e-46aa-9b82-ca1186b3c55e` |
-| [Derived resolution issues](#q-06) | `8d747bc4-6939-48d4-b3ea-75a17beb3caa` |
+| [Derived resolution issues](https://github.com/kyleve/Stuff/blob/ff6ad2265c492584bef3339d72600d964d7e4328/Plans/2026-12-18-cloud-sync-kit/README.md#q-06) | `8d747bc4-6939-48d4-b3ea-75a17beb3caa` |
+| [Explicit resolutions](#q-06) | `4a1cd5c1-7eb8-442a-8203-fae116787c56` |
