@@ -12,6 +12,16 @@ Use the strip below the preview to change the rendering, adjust the light, copy 
 
 <img src="docs/screenshots/editor-wide.jpg" width="614" alt="The preview strip below the Prince Street mosaic and the design controls"> <img src="docs/screenshots/editor-phone.jpg" width="178" alt="The same controls below the artwork on a narrow phone">
 
+## Edit in full screen
+
+Choose **Full screen** beside Zoom. The sign fits above a floating panel. Scroll inside the panel to reach more controls. **Hide controls** gives the preview more room while keeping the viewing tools handy. Use **Show controls** to edit again. Short landscape screens start with the panel folded.
+
+<img src="docs/screenshots/fullscreen.jpg" width="614" alt="The full-width Prince Street mosaic above a floating panel of design tools"> <img src="docs/screenshots/fullscreen-phone.jpg" width="178" alt="Prince Street in portrait with a scrollable editing panel at the bottom">
+
+The top menu switches agencies and sign types. **Station library** and **Export** still work here. Choose **Exit full screen** or press Escape to return. On browsers without native full screen, the editor fills the available tab. Switching views keeps your draft and has no effect on the size or framing of a download.
+
+![A BART arrivals board in 3D above its platform and destination fields](docs/screenshots/fullscreen-arrivals.jpg)
+
 ## Change the lighting
 
 Use the sun menu beside **2D** and **3D**. In **Flat** mode the artwork has no lighting effects and this menu disappears. Try **Station**, **Daylight**, **Golden hour**, **Night** or the neutral **Studio** light. Each draft keeps its own choice. Links made before this control was added open in Station light.

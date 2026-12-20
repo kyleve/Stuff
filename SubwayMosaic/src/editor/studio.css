@@ -252,7 +252,7 @@ h1 {
     #library-button span { display: none; }
 }
 
-#library-button:hover {
+:is(#library-button, #exit-fullscreen):hover {
     background: #333;
 }
 
@@ -1252,6 +1252,6 @@ label[for="plaque"] {
     color: var(--quiet);
 }
 
-main:has(#mosaic-controls:not([hidden]) #materials:not([hidden]) #paint:checked) #sign {
+main:has(#editor-panel:not([hidden]) #mosaic-controls:not([hidden]) #materials:not([hidden]) #paint:checked) #sign {
     cursor: crosshair;
 }

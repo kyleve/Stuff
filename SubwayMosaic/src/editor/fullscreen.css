@@ -1,0 +1,217 @@
+#collapse, #exit-fullscreen, #quick-family, #ambient { display: none; }
+
+.immersive {
+    overflow: hidden;
+    scroll-padding: 0;
+}
+
+.immersive body {
+    position: fixed;
+    inset: var(--screen-top, 0) 0 auto;
+    height: var(--screen-height, 100dvh);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: hidden;
+    background: #181716;
+}
+
+.immersive header {
+    border-top: 0;
+    box-shadow: none;
+    padding-top: env(safe-area-inset-top);
+}
+
+.immersive .signboard {
+    width: 100%;
+    max-width: none;
+    padding: 6px max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left));
+    flex-wrap: nowrap;
+    gap: 8px;
+}
+
+.immersive .agencies, .immersive nav, .immersive #fullscreen { display: none; }
+
+.immersive h1 {
+    font-size: 24px;
+    gap: 12px;
+    margin-inline: 10px;
+}
+
+.immersive #quick-family {
+    display: block;
+    margin-right: auto;
+    min-width: 0;
+    height: 42px;
+    padding-inline: 10px;
+    border-radius: 6px;
+    font: inherit;
+    font-weight: 600;
+    min-height: 42px;
+    text-overflow: ellipsis;
+}
+
+.immersive .actions {
+    flex: none;
+    gap: 4px;
+}
+
+.immersive #exit-fullscreen,
+.immersive #collapse {
+    display: inline-flex;
+    min-width: 44px;
+    min-height: 44px;
+}
+
+.immersive #collapse[aria-expanded="false"] svg { transform: rotate(180deg); }
+
+.immersive main {
+    --gutter: clamp(8px, 1.6vw, 24px);
+    --panel: min(1060px, 100% - 2 * var(--gutter));
+
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0 0 max(var(--gutter), env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    container: workspace / size;
+    isolation: isolate;
+    overflow: clip;
+}
+
+.immersive .stage { display: contents; }
+
+.immersive #preview {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    margin-bottom: -12px;
+    container-type: size;
+    display: grid;
+    place-items: center;
+}
+
+.immersive #ambient {
+    display: block;
+    position: absolute;
+    width: 110%;
+    left: -5%;
+    top: 100%;
+    height: 70vh;
+    filter: blur(24px) brightness(0.72);
+}
+
+.immersive #wall {
+    /* Stay inside the aspect ratios supported by the rasterizer, including
+       split-screen windows and short viewports above a phone keyboard. */
+    width: min(100cqw, 1100cqh);
+    height: min(100cqh, 390cqw);
+    aspect-ratio: auto;
+    border-radius: 0;
+}
+
+.immersive .progress { bottom: 23px; }
+
+.immersive .view-bar {
+    z-index: 1;
+    flex: none;
+    width: var(--panel);
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 -4px 20px #0003;
+}
+
+.immersive .view-bar:has([aria-expanded='false']) {
+    width: min(720px, var(--panel));
+    border-radius: 14px;
+    box-shadow: 0 8px 20px #0004;
+}
+
+.immersive #editor-panel {
+    z-index: 1;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    height: min(282px, 34%);
+    width: var(--panel);
+    background: var(--paper);
+    border-radius: 0 0 14px 14px;
+    box-shadow: 0 12px 32px #0004;
+    overflow: hidden;
+}
+
+.immersive .toolbar {
+    margin: 0;
+    padding-inline: clamp(10px, 1.6vw, 22px);
+}
+
+.immersive [role='tab'] { min-height: 44px; }
+
+.immersive #sign-heading {
+    font-size: 18px;
+    padding-block: 8px;
+}
+
+.immersive #fields {
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 0 clamp(10px, 1.6vw, 22px) 16px;
+    scroll-padding-block: 12px;
+}
+
+.immersive .controls { padding-top: 14px; }
+
+@media (width <= 980px) {
+    .immersive h1 { display: none; }
+}
+
+@media (width <= 700px) {
+    .view-actions span, #exit-fullscreen span { display: none; }
+    .immersive #exit-fullscreen { padding: 0; }
+    .immersive #editor-panel { height: 41%; }
+    .immersive .toolbar { padding-inline: 8px; }
+    .immersive #library-button svg { display: block; }
+    .immersive #library-button b { display: none; }
+    .immersive #quick-family { flex: 1; }
+}
+
+@media (width <= 389px) {
+    .view-bar {
+        padding-inline: 3px;
+        gap: 1px;
+    }
+
+    .view-actions button { min-width: 39px; }
+    .immersive #export-button svg { display: block; }
+    .immersive #export-button span { display: none; }
+}
+
+@media (height <= 520px) {
+    .immersive #editor-panel { height: 47%; }
+    .immersive .signboard { padding-block: 0; }
+}
+
+/* A landscape keyboard can leave less height than the two rows of
+   tools. Keep the active input and the exit button within reach. */
+@container workspace (height < 310px) {
+    .immersive #editor-panel {
+        height: 56%;
+    }
+
+    .immersive #editor-panel:focus-within {
+        min-height: min(110px, 90%);
+    }
+}
+
+@container workspace (height < 185px) {
+    .immersive .view-bar:has([aria-expanded="true"]),
+    .immersive .toolbar {
+        display: none;
+    }
+
+    .immersive #editor-panel {
+        height: 72%;
+        border-radius: 12px;
+    }
+}

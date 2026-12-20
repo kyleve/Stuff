@@ -175,7 +175,20 @@
 
 /* Keep the native menu and its accessible value when the full label
    would be truncated between the sun and the chevron. */
-@container (width < 144px) {
+@container (104px <= width < 144px) {
+    .environment select {
+        padding-inline: 25px 15px;
+    }
+
+    .environment:has([value="sunset"]:checked) svg:first-child { display: none; }
+
+    .environment:has([value="sunset"]:checked) select {
+        padding-inline: 2px 16px;
+        font-size: 14px;
+    }
+}
+
+@container (width < 104px) {
     .environment select {
         width: 44px;
         padding: 0;

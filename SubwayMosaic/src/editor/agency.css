@@ -118,7 +118,7 @@
     color: white;
 }
 
-:root:not([data-network='mta']) #library-button:hover {
+:root:not([data-network='mta']) :is(#library-button, #exit-fullscreen):hover {
     background: var(--soft);
 }
 

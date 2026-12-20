@@ -47,6 +47,7 @@ function paintArtwork(design: Design) {
 }
 
 export function selectPanel(id: string, design: Design) {
+    byId('fields').scrollTop = 0;
     for (const tab of document.querySelectorAll<HTMLButtonElement>('[role="tab"]')) {
         const panel = byId(tab.getAttribute('aria-controls')!);
         const selected = panel.id === id;

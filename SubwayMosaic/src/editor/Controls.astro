@@ -9,6 +9,7 @@ const tabs = [
     ['materials', 'Materials', 'M3 3h18v18H3zM3 9h18M3 15h18M9 3v6M15 9v6M9 15v6'],
 ];
 ---
+<div id="editor-panel">
 <div class="toolbar">
     <h2 id="sign-heading" hidden></h2>
     <div id="mosaic-tabs" role="tablist" aria-label="Edit mosaic">
@@ -24,6 +25,7 @@ const tabs = [
         <span>Reset</span>
     </button>
 </div>
+<div id="fields">
 <p role="status" id="notice"></p>
 <p role="alert" id="validation"></p>
 <div id="mosaic-controls">
@@ -188,6 +190,9 @@ const tabs = [
         <p id="paint-tip" role="status"></p>
     </div>
 </section>
+</div>
+<slot />
+</div>
 </div>
 <dialog id="link-dialog" aria-labelledby="link-title">
     <form method="dialog"><button aria-label="Close link" class="close">×</button></form>
