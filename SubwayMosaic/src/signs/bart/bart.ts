@@ -242,6 +242,8 @@ function transfer(sign: BaySign, measure: Measure) {
 
 const downtown = 'https://www.bart.gov/news/articles/2010/news20101117';
 const archive = 'https://www.bart.gov/50years/photos/';
+const urbanRail = 'https://www.urbanrail.net/am/snfr/pix/BART-';
+const eastBay = 'https://s.hdnux.com/photos/01/21/22/54/21310260/4/rawImage.jpg';
 const names = { optionLabel: 'Station color', options: stripes };
 
 export const bartStyles: BayStyle[] = [
@@ -273,6 +275,10 @@ export const bartStyles: BayStyle[] = [
             { title: 'Lake Merritt · 1972', name: 'Lake Merritt', source: archive + '10' },
             { title: 'Powell · 1973', name: 'Powell', source: 'https://www.bart.gov/sites/default/files/images/50_years_basic_page/1973_Powell_Square.JPG' },
             { title: 'Embarcadero · 1976', name: 'Embarcadero', source: archive + '13' },
+            { title: 'Civic Center', name: 'Civic Center', source: urbanRail + 'Civic-Center-01.JPG' },
+            { title: 'Downtown Berkeley', name: 'Berkeley', source: urbanRail + 'Berkeley-06.JPG' },
+            { title: 'Fremont', name: 'Fremont', source: urbanRail + 'Fremont-02.JPG' },
+            { title: 'Richmond', name: 'Richmond', source: urbanRail + 'Richmond-01.JPG' },
         ],
     },
     {
@@ -282,7 +288,12 @@ export const bartStyles: BayStyle[] = [
         examples: [
             { title: 'Daly City · SFO', name: 'Daly City, Millbrae', line: '1', source: 'https://www.bart.gov/news/articles/2024/news20240312' },
             { title: 'East Bay · Platform 2', name: 'Richmond, Antioch,', detail: 'Dublin/Pleasanton, Berryessa', line: '2', option: 'Left',
-                source: 'https://s.hdnux.com/photos/01/21/22/54/21310260/4/rawImage.jpg' },
+                source: eastBay },
+            { title: 'Dublin/Pleasanton · Platform 1', name: 'Dublin/Pleasanton', line: '1', option: 'Left',
+                source: 'https://sfbayca.com/2022/03/16/bart-station-reopens-after-second-track-fatality-this-year/' },
+            { title: 'Millbrae · Platform 1', name: 'Daly City, Millbrae', line: '1', option: 'Right · SFO', source: eastBay },
+            { title: 'East Bay · Pittsburg/Bay Point', name: 'Richmond, Pittsburg/Bay Point,', detail: 'Dublin/Pleasanton, Fremont',
+                option: 'Right', source: 'https://s.hdnux.com/photos/47/63/63/10435790/4/rawImage.jpg' },
         ],
     },
     {

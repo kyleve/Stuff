@@ -19,7 +19,7 @@ test('customize a station and restore the artwork, signs and finish on a second 
     await page.goto('./');
     await page.locator('#library-button').click();
     const library = page.locator('#library');
-    await expect(library.locator('a')).toHaveCount(12);
+    await expect(library.locator('a')).toHaveCount(stations.filter(station => station.source).length);
     await expect(library.locator('.station-choice')).toHaveCount(stations.length);
     await expect(library.locator('canvas[data-loaded]').first()).toBeVisible();
     await library.getByRole('button', { name: /Use 81 St/ }).click();
@@ -113,18 +113,19 @@ test('copy link works from a selected example and after editing without changing
     });
     await page.goto('./');
     await page.locator('#library-button').click();
-    await page.locator('.station-choice').last().click();
+    const coneyIsland = page.getByRole('button', { name: 'Use Coney Island (concept)' });
+    await coneyIsland.click();
     await ready(page);
     await page.locator('#copy-link').click();
     await expect(page.locator('#notice')).toContainText('copied');
     const href = await page.locator('body').getAttribute('data-copy');
-    expect(readDesign(new URL(href!).hash)).toEqual(stations.at(-1)!.design);
+    expect(readDesign(new URL(href!).hash)).toEqual(stations.find(station => station.name === 'Coney Island (concept)')!.design);
     await page.locator('#second').fill('Boardwalk');
     await ready(page);
     await page.locator('#copy-link').click();
     await expect(page.locator('body')).toHaveAttribute('data-copy', /BOARDWALK/);
     await page.locator('#library-button').click();
-    await page.locator('.station-choice').last().click();
+    await coneyIsland.click();
     await expect(page.locator('#second')).toHaveValue('STILLWELL AV');
 });
 
