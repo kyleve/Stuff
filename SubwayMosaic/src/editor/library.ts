@@ -1,3 +1,4 @@
+import { sceneMode } from '../rendering/context.ts';
 import { histories } from '../mosaic/history.ts';
 import { previews } from './previews.ts';
 import { byId } from '../rendering/painting.ts';
@@ -132,7 +133,7 @@ export function setupLibrary(
         results.scrollTop = 0;
         const count = cards.length + (cards.length === 1 ? ' design' : ' designs');
         byId('library-title').textContent = group?.name ?? (['street', 'sf'].includes(family.value) ? 'Street library' : 'Station library');
-        const note = flatUnavailable ? 'Flat is available for MTA signs and street names. Choose 2D or 3D to include other designs.'
+        const note = flatUnavailable ? 'Flat is available for MTA signs and street names. Switch off Flat to include other designs.'
             : skipped ? skipped + ' hidden because the lettering doesn’t fit. Try a shorter name or simpler characters.'
             : group?.note ?? 'Choose a design to edit. Open a photo to see the original.';
         byId('library-count').textContent = count + ' · ' + note;
@@ -181,7 +182,7 @@ export function setupLibrary(
         browse();
     };
     empty.querySelector('button')!.onclick = () => {
-        if (mode.value === 'flat') mode.value = '2d';
+        mode.value = sceneMode();
         reset('all');
         query.focus();
     };
@@ -235,6 +236,9 @@ export function setupLibrary(
         grid.replaceChildren();
     };
     byId('library-button').onclick = () => {
+        const scene = mode.options[0];
+        scene.value = sceneMode();
+        scene.text = scene.value === '3d' ? '3D' : 'Standard';
         mode.value = rendering();
         dialog.showModal();
         reset(currentFamily());

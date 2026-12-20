@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { waitForPreview } from './preview.ts';
+import { disableWebGL, waitForPreview } from './preview.ts';
 
 function pixels(page: Page, selector = '#sign') {
     return page.locator(selector).evaluate((canvas: HTMLCanvasElement) => {
@@ -9,6 +9,10 @@ function pixels(page: Page, selector = '#sign') {
         return total;
     });
 }
+
+test.beforeEach(async ({ context }) => {
+    await disableWebGL(context);
+});
 
 test('the selected environment follows each draft and SVG previews omit photographic effects', async ({ page }) => {
     await page.goto('./');

@@ -3,11 +3,10 @@ import { environments } from '../rendering/lighting.ts';
 import './view.css';
 ---
 <div class="view-bar" role="group" aria-label="Preview controls">
-    <fieldset id="sign-mode" aria-label="Sign rendering">
+    <fieldset id="sign-mode" hidden aria-label="Sign rendering">
         <div class="sign-placements">
-            <label><input id="mode-2d" type="radio" name="sign-mode" value="2d" checked />2D</label>
-            <label><input id="mode-3d" type="radio" name="sign-mode" value="3d" />3D</label>
-            <label hidden><input id="flat-mode" type="radio" name="sign-mode" value="flat" />Flat</label>
+            <label><input id="mode-3d" type="radio" name="sign-mode" value="3d" checked /><span id="scene-label">3D</span></label>
+            <label><input id="flat-mode" type="radio" name="sign-mode" value="flat" />Flat</label>
         </div>
     </fieldset>
     {['tile', 'sign'].map(key => (

@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { examplesFor } from '../../src/signs/agencies.ts';
-import { waitForPreview } from './preview.ts';
+import { disableWebGL, waitForPreview } from './preview.ts';
 
 async function ready(page: Page) {
     await waitForPreview(page);
@@ -23,7 +23,8 @@ async function download(page: Page) {
     return readFile(await (await pending).path());
 }
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, context }) => {
+    await disableWebGL(context);
     await page.goto('./');
     await ready(page);
 });

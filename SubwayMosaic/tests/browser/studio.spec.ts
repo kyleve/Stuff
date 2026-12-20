@@ -1,16 +1,21 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import { mosaic3DTimeout, prepareMosaic3D } from './mosaic-3d.ts';
 import { AxeBuilder } from '@axe-core/playwright';
-import { waitForPreview } from './preview.ts';
+import { disableWebGL, waitForPreview } from './preview.ts';
 
-async function ready(page: Page) {
-    await waitForPreview(page);
+async function ready(page: Page, timeout?: number) {
+    await waitForPreview(page, timeout);
     await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeEnabled();
 }
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, { tags }) => {
+    if (tags.includes('@mosaic')) {
+        test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), 'WebGL 2 required');
+        await prepareMosaic3D(page, 1);
+    } else await disableWebGL(page);
     await page.goto('./');
-    await ready(page);
+    await ready(page, tags.includes('@mosaic') ? mosaic3DTimeout() : undefined);
 });
 
 test('the icon and painting worker load under the editor path', async ({ page }) => {
@@ -108,7 +113,7 @@ test('preview tools leave the artwork clear and follow the current draft', async
     await page.locator('#reset').click();
     await page.getByRole('button', { name: 'Undo reset' }).click();
     await expect(page.locator('#flat-mode')).toBeChecked();
-    await page.locator('#mode-2d').check();
+    await page.locator('#mode-3d').check();
     await expect(light).toHaveValue('sunset');
     await page.locator('#reset').click();
     await page.locator('[data-agency=bart]').click();
@@ -152,24 +157,24 @@ async function holdRender(page: Page) {
     });
 }
 
-test('switching back to 2D skips the superseded WebGL capture', async ({ page }) => {
+test('switching to Flat before the mosaic worker returns skips the superseded GPU capture', { tag: '@mosaic' }, async ({ page }) => {
     const render = await holdRender(page);
     await page.evaluate(() => {
-        const canvas = HTMLCanvasElement.prototype;
-        const original = Object.getOwnPropertyDescriptor(canvas, 'getContext')!.value as typeof canvas.getContext;
-        canvas.getContext = new Proxy(original, {
-            apply(target, receiver, args: unknown[]) {
-                if (args[0] === 'webgl2') document.body.dataset.captured = 'yes';
-                return Reflect.apply(target, receiver, args) as RenderingContext | null;
-            },
-        });
+        const gl = WebGL2RenderingContext.prototype;
+        const original = Object.getOwnPropertyDescriptor(gl, 'drawElements')!.value as typeof gl.drawElements;
+        gl.drawElements = function (...args) {
+            document.body.dataset.captured = 'yes';
+            original.apply(this, args);
+        };
     });
-    await page.locator('#mode-3d').check();
+    await page.locator('#name').fill('Bowery');
     await render.evaluate(r => r.started);
-    await page.locator('#mode-2d').check();
+    await page.locator('[data-family=station]').click();
+    await page.locator('#flat-mode').check();
     await render.evaluate(r => r.release());
     await ready(page);
     await expect(page.locator('body')).not.toHaveAttribute('data-captured', 'yes');
+    await expect(page.locator('#flat-mode')).toBeChecked();
     await expect(page.locator('#notice')).toBeEmpty();
 });
 

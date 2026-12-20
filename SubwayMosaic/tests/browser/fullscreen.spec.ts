@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { waitForPreview } from './preview.ts';
+import { disableWebGL, waitForPreview } from './preview.ts';
 
 async function framed(page: Page) {
     const sign = page.locator('#sign');
@@ -10,6 +10,10 @@ async function framed(page: Page) {
     })).toBeLessThan(0.01);
     await expect(page.locator('#export-button')).toBeEnabled();
 }
+
+test.beforeEach(async ({ context }) => {
+    await disableWebGL(context);
+});
 
 test('full screen fills the tab and preserves the draft without changing browser mode', async ({ page }) => {
     await page.goto('./');

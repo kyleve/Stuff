@@ -1,3 +1,4 @@
+import { sceneMode } from '../rendering/context.ts';
 import { histories } from '../mosaic/history.ts';
 import { previews } from '../editor/previews.ts';
 import { byId } from '../rendering/painting.ts';
@@ -79,7 +80,8 @@ export function openArchive(load: (design: Artwork) => void, mode: Rendering) {
 
     function card({ entry, era, designer }: Work) {
         const article = element('article');
-        const design = renderExample(entry.design, mode);
+        // A mosaic has no Flat option. Preview it as it will open in the editor.
+        const design = renderExample(entry.design, entry.family === 'mosaic' ? sceneMode() : mode);
         const button = element('button', '', 'archive-edit');
         button.setAttribute('aria-label', 'Edit ' + entry.name + ' · ' + entry.detail);
         button.onclick = () => load(design);

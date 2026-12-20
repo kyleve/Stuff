@@ -1,11 +1,12 @@
+import { modelSurface } from './context.ts';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 // Share one offscreen context. A capture renders all export tiles synchronously.
 function setup() {
-    const canvas = document.createElement('canvas');
-    const context = canvas.getContext('webgl2', { alpha: true, antialias: true });
-    if (!context) return;
+    const surface = modelSurface();
+    if (!surface) return;
+    const { canvas, context } = surface;
     const renderer = new THREE.WebGLRenderer({ canvas, context, alpha: true, antialias: true });
     const room = new RoomEnvironment();
     const generator = new THREE.PMREMGenerator(renderer);

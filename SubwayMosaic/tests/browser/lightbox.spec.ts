@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { waitForPreview } from './preview.ts';
+import { disableWebGL, waitForPreview } from './preview.ts';
 
 const link = './#v=3&style=bart-lightbox&name=Powell&line=&detail=&option=Elevator+left&wear=0.1';
 
@@ -15,7 +15,7 @@ async function download(page: Page) {
     return readFile(await (await pending).path());
 }
 
-test('only the optional 3D view loads the renderer and the same design exports as a flat SVG or transparent scene', async ({ page }) => {
+test('a legacy lightbox opens in 3D and exports as a flat SVG or transparent scene', async ({ page }) => {
     test.slow();
     const files: string[] = [];
     page.on('request', request => {
@@ -23,23 +23,22 @@ test('only the optional 3D view loads the renderer and the same design exports a
     });
     await page.goto(link);
     await ready(page);
-    expect(files).toEqual([]);
     const supported = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
     const model = page.locator('#mode-3d');
-    await model.click();
-    await ready(page);
-    expect(files.length).toBeGreaterThan(0);
+    await expect(page.locator('#sign-mode')).toBeHidden();
     if (!supported) {
         await expect(page.locator('#notice')).toContainText('3D is unavailable');
         return;
     }
+    expect(files.length).toBeGreaterThan(0);
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /3D close-up.*Powell/);
     await expect(model).toBeChecked();
     const name = page.locator('#bay-name');
     await name.clear();
     await page.locator('#sign-lighting').selectOption('night');
     await name.fill('Rockridge');
     await ready(page);
-    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /Rockridge/);
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /3D close-up.*Rockridge/);
     await expect(model).toBeChecked();
     await page.locator('#export-button').click();
     await page.locator('#include-wall').uncheck();
@@ -68,7 +67,7 @@ test('the 3D proof reserves clock space before rounding and fills the widest sup
     await page.goto(link + '&view=3d');
     await ready(page);
     if (!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))) {
-        await expect(page.locator('#mode-2d')).toBeChecked();
+        await expect(page.locator('#notice')).toContainText('3D is unavailable');
         return;
     }
     await expect(page.locator('#mode-3d')).toBeChecked();
@@ -106,34 +105,26 @@ test('the 3D proof reserves clock space before rounding and fills the widest sup
 });
 
 test('a 3D link without WebGL keeps the text and lighting in a working front view', async ({ page }) => {
-    await page.addInitScript(() => {
-        const canvas = HTMLCanvasElement.prototype;
-        const original = Object.getOwnPropertyDescriptor(canvas, 'getContext')!.value as typeof canvas.getContext;
-        canvas.getContext = new Proxy(original, {
-            apply(target, receiver, args: unknown[]) {
-                if (args[0] === 'webgl2') return null;
-                return Reflect.apply(target, receiver, args) as RenderingContext | null;
-            },
-        });
-    });
+    await disableWebGL(page);
     await page.goto(link + '&view=3d&env=sunset');
     await ready(page);
     await expect(page.locator('#notice')).toContainText('3D is unavailable');
-    await expect(page.locator('#mode-2d')).toBeChecked();
+    await expect(page.locator('#sign-mode')).toBeHidden();
+    const sign = page.locator('#sign');
+    await expect(sign).toHaveAttribute('aria-label', /Powell/);
+    await expect(sign).not.toHaveAttribute('aria-label', /3D/);
     await expect(page.locator('#sign-lighting')).toHaveValue('sunset');
     await expect(page.locator('#bay-name')).toHaveValue('Powell');
     await page.locator('#bay-name').fill('Market');
     await ready(page);
-    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /Market/);
+    await expect(sign).toHaveAttribute('aria-label', /Market/);
     await expect(page.locator('#notice')).toBeEmpty();
 
     await page.locator('[data-family=bartArrivals]').click();
     await page.locator('#bay-name').fill('Fruitvale');
     await page.locator('#bay-option').selectOption('3');
-    await page.locator('#mode-3d').click();
     await ready(page);
-    await expect(page.locator('#notice')).toContainText('3D is unavailable');
-    await expect(page.locator('#mode-2d')).toBeChecked();
+    await expect(sign).toHaveAttribute('aria-label', /Fruitvale/);
     await expect(page.locator('#bay-name')).toHaveValue('Fruitvale');
     await expect(page.locator('#bay-option')).toHaveValue('3');
     await expect(page.locator('[data-family=bartArrivals]')).toHaveAttribute('aria-pressed', 'true');
@@ -143,49 +134,42 @@ test('a 3D link without WebGL keeps the text and lighting in a working front vie
     const samples = page.locator('canvas[data-style][width="390"]');
     await expect(samples).toHaveCount(0);
     await page.locator('[data-agency=mta]').click();
+    await expect(page.getByRole('radio', { name: 'Standard', exact: true })).toBeChecked();
     await page.locator('[data-family=mosaic]').click();
     await ready(page);
     await expect(samples).toHaveCount(3);
     await page.locator('#shuffle').click();
     const name = await page.locator('#name').inputValue();
-    await page.locator('#mode-3d').click();
     await ready(page);
-    await expect(page.locator('#notice')).toContainText('3D is unavailable');
-    await expect(page.locator('#mode-2d')).toBeChecked();
-    await expect(page.locator('#name')).toHaveValue(name);
+    await expect(page.locator('#sign-mode')).toBeHidden();
+    await expect(sign).toHaveAttribute('aria-label', name + ' in the Dual Contracts style');
 });
 
 const arrival = './#v=3&style=bart-arrival&name=Millbrae&line=%2F+Caltrain&detail=8-car%2C+YL+line&option=2&wear=0.1';
 
-test('Lightbox and Arrivals remember their renderers and share edits between 2D and 3D', async ({ page }) => {
+test('Lightbox and Arrivals keep their own lighting, wording and camera', async ({ page }) => {
     test.slow();
     await page.goto(link + '&view=platform&env=night');
     await ready(page);
     if (!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))) return;
     const name = page.locator('#bay-name');
-    const model = page.locator('#mode-3d');
+    const sign = page.locator('#sign');
     await expect(page.locator('[data-family=lightbox]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(model).toBeChecked();
+    await expect(sign).toHaveAttribute('aria-label', /3D close-up.*Powell/);
     await expect(page.locator('#sign-lighting')).toHaveValue('night');
     await name.fill('Glen Park');
     await page.locator('[data-family=bartArrivals]').click();
-    await name.fill('Richmond');
-    await page.locator('#sign-lighting').selectOption('daylight');
-    await model.check();
-    await ready(page);
-    await expect(name).toHaveValue('Richmond');
-    await expect(page.locator('#sign-lighting')).toHaveValue('daylight');
     await name.fill('East Bay');
-    await page.locator('#mode-2d').check();
+    await page.locator('#sign-lighting').selectOption('daylight');
     await ready(page);
-    await expect(name).toHaveValue('East Bay');
+    await expect(sign).toHaveAttribute('aria-label', /LED display.*East Bay/);
     await page.locator('[data-family=lightbox]').click();
     await ready(page);
-    await expect(name).toHaveValue('Glen Park');
-    await expect(model).toBeChecked();
+    await expect(sign).toHaveAttribute('aria-label', /3D close-up.*Glen Park/);
+    await expect(page.locator('#sign-lighting')).toHaveValue('night');
     await page.locator('[data-family=bartArrivals]').click();
     await ready(page);
-    await expect(page.locator('#mode-2d')).toBeChecked();
+    await expect(page.locator('#sign-lighting')).toHaveValue('daylight');
     await expect(name).toHaveValue('East Bay');
 });
 
@@ -197,9 +181,9 @@ test('a 3D arrival exports the edited wording and stays in 3D when a library exa
     const name = page.locator('#bay-name');
     const model = page.locator('#mode-3d');
     await name.fill('East Bay');
-    await model.check();
     await ready(page);
     await expect(model).toBeChecked();
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /LED display.*East Bay/);
     await page.locator('#export-button').click();
     await page.locator('input[value=svg]').check();
     const svg = (await download(page)).toString();
