@@ -1,0 +1,147 @@
+/* The two selectors share a row on phones, below the title and actions. */
+.systems {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.systems .agencies button::before { flex-shrink: 0; }
+.systems .sections button[aria-pressed='true']::before { display: none; }
+
+[data-network='mta'] .sections button[aria-pressed='true'] {
+    color: #111;
+    background: #fff;
+}
+.immersive .systems, .street-mark, #city { display: none; }
+
+:root[data-network='sf'] {
+    --ink: #171b1c;
+    --accent: #171b1c;
+    --switch: #ebeae6;
+    --top: linear-gradient(#151719 44%, #fff 44% 64%, #151719 64%);
+    --mast: #fff;
+}
+
+[data-network='sf'] .street-mark {
+    display: block;
+    width: 1.18em;
+    height: 1.18em;
+    fill: currentcolor;
+    stroke: none;
+}
+
+[data-network='sf'] :is(#networks, header nav) { display: none; }
+
+[data-network='sf'] #city {
+    display: block;
+    order: 2;
+    font-weight: 700;
+    padding-inline: 10px;
+}
+[data-network='sf']:not(.immersive) .signboard { padding-bottom: 14px; }
+
+[data-network='sf'] .sections button[aria-pressed='true'] {
+    background: #f9cb28;
+    color: #111;
+}
+
+[data-network='sf'] .station-meta b {
+    background: #171b1c;
+    color: #fff;
+}
+
+.street-fields {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 18px;
+    padding-top: 16px;
+}
+
+.street-fields label {
+    font-weight: 700;
+    min-width: 0;
+}
+
+.street-fields :is(input, select) {
+    display: block;
+    margin-top: 7px;
+    width: 100%;
+    min-width: 0;
+    height: 48px;
+    font: inherit;
+    font-weight: 400;
+    border: 1px solid #979790;
+    background: white;
+    border-radius: 6px;
+    padding-inline: 12px;
+}
+
+.street-note {
+    font-size: 14px;
+    color: var(--quiet);
+    margin: 12px 0;
+}
+
+.street-note a {
+    margin-left: .3em;
+    color: #20577d;
+    font-weight: 700;
+}
+
+@media (width <= 1150px) {
+    .systems { gap: 6px; }
+
+    .systems .agencies button {
+        min-width: 64px;
+        padding-inline: 7px;
+    }
+    .signboard #library-button span { display: none; }
+}
+
+@media (701px <= width <= 980px) {
+    .signboard:has(.systems) { flex-wrap: wrap; }
+
+    .systems {
+        order: 1;
+        width: 100%;
+    }
+    .systems .agencies { flex: 1; }
+    .systems #networks { flex: 1.6; }
+
+    .systems #city {
+        flex: 1;
+        text-align: center;
+    }
+}
+
+@media (width <= 700px) {
+    .systems {
+        order: 1;
+        width: 100%;
+    }
+
+    .systems .agencies {
+        flex: 2;
+        width: auto;
+    }
+    .systems #networks { flex: 3; }
+
+    .systems .agencies button {
+        min-width: 0;
+        padding-inline: 3px;
+        font-size: clamp(12px, 3.5vw, 15px);
+    }
+    .systems .agencies button[aria-pressed='true']::before { display: none; }
+
+    .systems #city {
+        flex: 1.5;
+        text-align: right;
+        padding: 0;
+        font-size: 14px;
+    }
+
+    .street-fields {
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+    }
+    .street-fields label:first-child { grid-column: 1/-1; }
+}

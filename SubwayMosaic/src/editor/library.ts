@@ -1,7 +1,7 @@
 import { histories } from '../mosaic/history.ts';
 import { previews } from './previews.ts';
 import { byId } from '../rendering/painting.ts';
-import { agencies, renderExample, type DesignFamily, type Rendering } from '../signs/agencies.ts';
+import { systems, renderExample, type DesignFamily, type Rendering } from '../signs/agencies.ts';
 import type { Artwork } from '../signs/signs.ts';
 import { catalog, collections, matches, searchTerms, series, tryText, type Entry } from './catalog.ts';
 
@@ -73,8 +73,8 @@ export function setupLibrary(
             }
         };
         const badge = node.querySelector('b')!;
-        badge.textContent = agencies[entry.agency];
-        badge.dataset.network = entry.agency;
+        badge.textContent = systems[entry.system];
+        badge.dataset.network = entry.system;
         const detail = node.querySelector('.station-meta span')!;
         detail.textContent = entry.detail;
         const link = node.querySelector('a')!;
@@ -96,7 +96,7 @@ export function setupLibrary(
         let skipped = 0;
         let flatUnavailable = false;
         const filtered = catalog.filter(entry =>
-            (family.value === 'all' || family.value === entry.agency || family.value === entry.family)
+            (family.value === 'all' || family.value === entry.system || family.value === entry.family)
             && (!onlySaved() || stars.has(entry.id))
             && (!group || group.includes(entry)) && matches(entry, terms));
         const sequence = group?.sequence;
@@ -108,7 +108,7 @@ export function setupLibrary(
             // A favorite or search can return just the original panel. Let it
             // take lettering too, but avoid two identical previews together.
             if (hasAdaptation && !('kind' in entry.design) && entry.design.tablet === 'panel') continue;
-            if (mode.value === 'flat' && (entry.agency !== 'mta' || entry.family === 'mosaic')) {
+            if (mode.value === 'flat' && (entry.system !== 'mta' && entry.system !== 'sf' || entry.family === 'mosaic')) {
                 flatUnavailable = true;
                 continue;
             }
@@ -131,8 +131,8 @@ export function setupLibrary(
         grid.classList.toggle('collection', Boolean(group && collections.includes(group)));
         results.scrollTop = 0;
         const count = cards.length + (cards.length === 1 ? ' design' : ' designs');
-        byId('library-title').textContent = group?.name ?? 'Station library';
-        const note = flatUnavailable ? 'Flat is available for MTA signs. Choose 2D or 3D to include other designs.'
+        byId('library-title').textContent = group?.name ?? (['street', 'sf'].includes(family.value) ? 'Street library' : 'Station library');
+        const note = flatUnavailable ? 'Flat is available for MTA signs and street names. Choose 2D or 3D to include other designs.'
             : skipped ? skipped + ' hidden because the lettering doesn’t fit. Try a shorter name or simpler characters.'
             : group?.note ?? 'Choose a design to edit. Open a photo to see the original.';
         byId('library-count').textContent = count + ' · ' + note;

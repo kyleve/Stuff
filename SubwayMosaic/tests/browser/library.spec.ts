@@ -53,7 +53,7 @@ test('search, preview and cancel leave the original name untouched', async ({ pa
     await expect(page.locator('#library-empty')).toBeVisible();
     await page.uncheck('#library-try');
     await expect(page.locator('.station-choice')).toHaveText(['Bleecker St']);
-    await page.getByRole('button', { name: 'Close station library' }).click();
+    await page.getByRole('button', { name: 'Close library' }).click();
     await expect(name).toHaveValue('Park');
 });
 

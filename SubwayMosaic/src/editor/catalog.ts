@@ -1,9 +1,10 @@
+import { streetEras, validateStreet } from '../streets/street.ts';
 import { backgroundFor, plaqueText } from '../mosaic/walls/catalog.ts';
 import { lostCollections } from '../mosaic/history.ts';
 import { openingStops } from '../mosaic/opening.ts';
 import { lettering, maxLength, styles } from '../mosaic/design.ts';
 import { balanceLines } from '../mosaic/lines.ts';
-import { agencies, agencyFor, allFamilies, bayStyle, examplesFor, familyKeys } from '../signs/agencies.ts';
+import { systems, systemFor, allFamilies, bayStyle, examplesFor, familyKeys } from '../signs/agencies.ts';
 import { validateBay } from '../signs/bay/bay-links.ts';
 import { validateSign } from '../signs/sign-links.ts';
 import { families, placements, rowTypes, type Artwork } from '../signs/signs.ts';
@@ -22,6 +23,7 @@ function description(design: Artwork) {
         if (design.tablet === 'inlaidArrow' || design.tablet === 'inlaidSerif') return 'Inlaid arrow';
         return styles[design.style].title;
     }
+    if (design.kind === 'street') return streetEras[design.era] + ' · Flat';
     if (design.kind === 'bay') return bayStyle(design.style).title;
     if (design.kind === 'station') return placements[design.placement];
     if (design.kind === 'wayfinding') return [...new Set(design.rows.map(row => rowTypes[row.type]))].join(' · ');
@@ -31,6 +33,7 @@ function description(design: Artwork) {
 function wording(design: Artwork) {
     if (!('kind' in design)) return [design.text, design.line2, plaqueText(backgroundFor(design)), ...(design.directions?.map(item => item.text) ?? [])];
     switch (design.kind) {
+        case 'street': return [design.name, design.block, 'Streets SF'];
         case 'bay': return [design.name, design.line, design.detail, design.option];
         case 'wayfinding': return design.rows.flatMap(row => [row.text, row.routes, ...row.routes]);
         case 'station': return [design.name, design.detail, design.routes, ...design.routes];
@@ -46,11 +49,11 @@ export function searchTerms(text: string) {
 
 const entries = familyKeys.flatMap(family => examplesFor(family).map(example => {
     const { name, design } = example;
-    const agency = agencyFor(family);
+    const system = systemFor(family);
     const detail = description(design);
-    const terms = searchTerms([name, agencies[agency], allFamilies[family], detail, ...wording(design)].join(' '));
+    const terms = searchTerms([name, systems[system], allFamilies[family], detail, ...wording(design)].join(' '));
     // Adding an example or rearranging the collection must not shift a saved favorite.
-    return { ...example, family, agency, detail, terms, id: family + '/' + name };
+    return { ...example, family, system, detail, terms, id: family + '/' + name };
 }));
 
 type Example = (typeof entries)[number];
@@ -198,6 +201,10 @@ export function tryText(design: Artwork, text: string): Artwork | undefined {
             ...design, tablet: design.tablet === 'panel' ? 'broadway' : design.tablet,
             text: first, line2: second || undefined, layout: second ? design.layout ?? 'equal' : undefined,
         };
+    }
+    if (design.kind === 'street') {
+        const sample = { ...design, name };
+        return validateStreet(sample) ? undefined : sample;
     }
     if (design.kind === 'bay') {
         const sample = { ...design, name };

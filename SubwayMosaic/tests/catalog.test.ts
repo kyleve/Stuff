@@ -1,3 +1,4 @@
+import { readStreet, streetLink } from '../src/streets/street.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { catalog, collections, matches, searchTerms, series, tryText } from '../src/editor/catalog.ts';
@@ -29,6 +30,8 @@ void test('preview lettering fits editable links and leaves the original untouch
         assert.equal(tryText(entry.design, '  '), entry.design);
         if (!('kind' in sample)) {
             assert.equal(readDesign(new URL(editableLink(sample, address)).hash)?.text, 'SUNSET');
+        } else if (sample.kind === 'street') {
+            assert.deepEqual(readStreet(new URL(streetLink(sample, address)).hash), sample);
         } else if (sample.kind === 'bay') {
             assert.equal(readBay(new URL(bayLink(sample, address)).hash)?.name, 'Sunset');
         } else {

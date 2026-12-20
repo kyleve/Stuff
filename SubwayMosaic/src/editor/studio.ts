@@ -1,4 +1,6 @@
-import { agencies, agencyFor, allFamilies, bayExample, bayStyle, examplesFor, familyFor, isBay, modelView, renderExample, type Agency, type DesignFamily, type Rendering } from '../signs/agencies.ts';
+import { setupStreetControls } from '../streets/controls.ts';
+import { readStreet, streetEras, streetLink, validateStreet, type StreetSign } from '../streets/street.ts';
+import { systems, systemFor, allFamilies, bayExample, bayStyle, examplesFor, familyFor, isBay, modelView, renderExample, type Agency, type DesignFamily, type Rendering } from '../signs/agencies.ts';
 import type { BaySign } from '../signs/bay/bay-art.ts';
 import { setupBayControls, visibleBay } from './bay-controls.ts';
 import { bayLink, readBay, validateBay } from '../signs/bay/bay-links.ts';
@@ -60,7 +62,8 @@ let design = { ...princeStreet };
 
 let active: Artwork = design;
 const previewProgress = progressIndicator(byId('progress'), () => 'kind' in active ? 'Updating sign…' : 'Updating mosaic…');
-const drafts = new Map<DesignFamily, TransitSign | BaySign>();
+const drafts = new Map<DesignFamily, TransitSign | BaySign | StreetSign>();
+let lastTransit: DesignFamily = 'mosaic';
 const lastFamily: Record<Agency, DesignFamily> = { mta: 'mosaic', muni: 'metro', bart: 'stripe' };
 const changed = new Set<DesignFamily>();
 
@@ -83,11 +86,15 @@ function describe(current: Artwork) {
         const arrow = frame === 'inlaidArrow' || frame === 'inlaidSerif' ? 'arrow pointing left' : '';
         return [description, arrow, ...signs, current.motif].filter(Boolean).join(', ');
     }
+    if (current.kind === 'street') {
+        return ['San Francisco', streetEras[current.era], current.name, current.block && current.block + ' ' + current.arrow]
+            .filter(Boolean).join(', ');
+    }
     if (current.kind === 'bay') {
         const style = bayStyle(current.style);
         const camera = !current.view ? '' : current.view === 'led' ? 'LED display, straight on'
             : current.view === '3d' ? '3D close-up' : 'Straight on';
-        return [agencies[agencyFor(style.family)], style.title, camera, current.line, current.name, current.detail, current.option]
+        return [systems[systemFor(style.family)], style.title, camera, current.line, current.name, current.detail, current.option]
             .filter(Boolean).join(', ');
     }
     if (current.kind === 'wayfinding') {
@@ -415,6 +422,14 @@ function editBay(sign: BaySign) {
 
 const populateBay = setupBayControls(editBay);
 
+function editStreet(sign: StreetSign) {
+    drafts.set('street', sign);
+    byId('sign-environment').hidden = true;
+    queue(sign, validateStreet(sign));
+}
+
+const populateStreet = setupStreetControls(editStreet);
+
 // Rerender the full draft, including fields hidden by the current placement.
 // Reloading the visible artwork here would discard those edits.
 function renderDraft() {
@@ -424,6 +439,7 @@ function renderDraft() {
     }
     const draft = drafts.get(currentFamily())!;
     if (draft.kind === 'bay') editBay(draft);
+    else if (draft.kind === 'street') editStreet(draft);
     else editSign(draft);
 }
 
@@ -438,7 +454,9 @@ tileLight.onchange = () => {
 const quickFamily = byId<HTMLSelectElement>('quick-family');
 quickFamily.onchange = () => {
     const family = quickFamily.value as DesignFamily;
-    switchAgency(agencyFor(family), family);
+    const system = systemFor(family);
+    if (system === 'sf' || currentFamily() === 'street') selectFamily(family);
+    else switchAgency(system, family);
 };
 const agencyButtons = document.querySelectorAll<HTMLButtonElement>('[data-agency]');
 const familyButtons = document.querySelectorAll<HTMLButtonElement>('[data-family]');
@@ -450,17 +468,29 @@ function show(next: Artwork) {
     const family = familyFor(next);
     quickFamily.value = family;
     byId('fields').scrollTop = 0;
-    const mtaSign = family !== 'mosaic' && !isBay(family);
+    const street = family === 'street';
+    const mtaSign = !street && family !== 'mosaic' && !isBay(family);
+    mode.hidden = street;
     flatMode.parentElement!.hidden = flatMode.disabled = !mtaSign;
     if (next.view) modelMode.checked = true;
     else if (isFlat(next)) flatMode.checked = true;
     else frontMode.checked = true;
-    const agency = agencyFor(family);
-    lastFamily[agency] = family;
+    const agency = systemFor(family);
+    if (agency !== 'sf') {
+        lastFamily[agency] = family;
+        lastTransit = family;
+    }
+    byId('transit').setAttribute('aria-pressed', String(!street));
+    byId('streets').setAttribute('aria-pressed', String(street));
+    byId('street-controls').hidden = !street;
+    const library = street ? 'Street library' : 'Station library';
+    byId('library-label').textContent = library;
+    byId('library-button').title = library;
+    byId('library-button').setAttribute('aria-label', library);
     document.documentElement.dataset.network = agency;
     for (const button of agencyButtons) button.setAttribute('aria-pressed', String(button.dataset.agency === agency));
     for (const button of familyButtons) {
-        button.hidden = agencyFor(button.dataset.family as DesignFamily) !== agency;
+        button.hidden = systemFor(button.dataset.family as DesignFamily) !== agency;
         button.setAttribute('aria-pressed', String(button.dataset.family === family));
     }
     byId('mosaic-tabs').hidden = byId('mosaic-controls').hidden = family !== 'mosaic';
@@ -468,8 +498,8 @@ function show(next: Artwork) {
     byId('sign-environment').hidden = byId('sign-heading').hidden = family === 'mosaic';
     byId('sign-controls').hidden = !mtaSign;
     byId('bay-controls').hidden = !isBay(family);
-    if (family !== 'mosaic') byId('sign-heading').textContent = isBay(family)
-        ? agencies[agency] + ' · ' + allFamilies[family] : headings[family];
+    if (family !== 'mosaic') byId('sign-heading').textContent = street ? 'Street names' : isBay(family)
+        ? systems[agency] + ' · ' + allFamilies[family] : headings[family];
     setZoom(false);
     pieces = undefined;
 }
@@ -490,8 +520,11 @@ function selectFamily(family: DesignFamily) {
     }
 }
 
+// Street names and transit destinations keep independent, unfinished drafts.
+byId('transit').onclick = () => selectFamily(lastTransit);
+byId('streets').onclick = () => selectFamily('street');
 for (const button of familyButtons) button.onclick = () => selectFamily(button.dataset.family as DesignFamily);
-for (const id of ['mosaic-controls', 'sign-controls', 'bay-controls']) {
+for (const id of ['mosaic-controls', 'sign-controls', 'bay-controls', 'street-controls']) {
     const controls = byId(id);
     controls.addEventListener('input', () => changed.add(currentFamily()));
     // Shuffle, route rows and vehicle choices can change a design without
@@ -508,6 +541,7 @@ function customName() {
         if (active.tablet === 'panel' || !active.text) return '';
         return [name.value, second.value].join(' ').trim();
     }
+    if (active.kind === 'street') return validateStreet(active) ? '' : active.name;
     if (active.kind === 'wayfinding') return '';
     if (active.kind === 'bay' ? validateBay(active) : validateSign(active)) return '';
     return active.name.replaceAll('\n', ' ');
@@ -518,7 +552,7 @@ function switchAgency(agency: Agency, choice?: DesignFamily) {
     const target = choice ?? lastFamily[agency];
     // An explicit Mosaic selection must always open the tile editor. Only
     // the general MTA shortcut can use a platform sign for an incoming name.
-    if (agency === agencyFor(from) || choice === 'mosaic') {
+    if (agency === systemFor(from) || choice === 'mosaic') {
         selectFamily(target);
         return;
     }
@@ -557,6 +591,10 @@ for (const button of agencyButtons) button.onclick = () => switchAgency(button.d
 function load(next: Artwork) {
     show(next);
     if ('kind' in next) {
+        if (next.kind === 'street') {
+            populateStreet(next);
+            return;
+        }
         signLight.value = next.lighting ?? 'station';
         if (next.kind === 'bay') {
             populateBay.start(next);
@@ -736,6 +774,7 @@ let copyFeedback: number | undefined;
 async function shareLink() {
     const current = active;
     const url = !('kind' in current) ? editableLink(current, location.href)
+        : current.kind === 'street' ? streetLink(current, location.href)
         : current.kind === 'bay' ? bayLink(current, location.href) : signLink(current, location.href);
     try {
         await navigator.clipboard.writeText(url);
@@ -767,7 +806,7 @@ function openLink() {
     // Browser history can restore another design under a modal. Invalidate
     // the old file, preview and manual-copy link before switching walls.
     for (const dialog of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) dialog.close();
-    const shared = readBay(location.hash) ?? readSign(location.hash) ?? readDesign(location.hash);
+    const shared = readStreet(location.hash) ?? readBay(location.hash) ?? readSign(location.hash) ?? readDesign(location.hash);
     load(shared ?? princeStreet);
     if (shared) changed.add(currentFamily());
     if (location.hash && !shared) notice.textContent = 'This link could not be read. Showing the original design.';

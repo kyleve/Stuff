@@ -1,3 +1,4 @@
+import type { StreetSign } from '../streets/street.ts';
 import type { Lighting } from '../rendering/lighting.ts';
 import type { BaySign } from './bay/bay-art.ts';
 import type { Design } from '../mosaic/design.ts';
@@ -48,7 +49,7 @@ export interface RailSign {
 }
 
 export type TransitSign = (StationSign | Wayfinding | RailSign) & { view?: 'model'; flat?: true };
-export type Artwork = Design | TransitSign | BaySign;
+export type Artwork = Design | TransitSign | BaySign | StreetSign;
 
 export function isFlat(design: Artwork) {
     return 'flat' in design && design.flat === true;

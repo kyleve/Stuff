@@ -1,5 +1,5 @@
 ---
-import { agencies, agencyFor, allFamilies, familyKeys } from '../signs/agencies.ts';
+import { systems, systemFor, allFamilies, familyKeys } from '../signs/agencies.ts';
 import { collections, series } from './catalog.ts';
 import './library.css';
 import Archive from '../archive/Archive.astro';
@@ -12,17 +12,17 @@ import Archive from '../archive/Archive.astro';
             <button id="library-saved" aria-pressed="false">
                 <span aria-hidden="true" class="saved-icon">★</span> Favorites
             </button>
-            <form method="dialog"><button aria-label="Close station library">×</button></form>
+            <form method="dialog"><button aria-label="Close library">×</button></form>
         </div>
     </div>
     <div class="library-filters">
         <input id="library-query" type="search" aria-label="Search all designs" placeholder="Search all" autocomplete="off" />
         <select id="library-family" aria-label="Browse by agency or sign type">
             <option value="all">All designs</option>
-            {Object.entries(agencies).map(([key, title]) => (
+            {Object.entries(systems).map(([key, title]) => (
                 <optgroup label={title}>
                     <option value={key}>All {title}</option>
-                    {familyKeys.filter(family => agencyFor(family) === key).map(family => (
+                    {familyKeys.filter(family => systemFor(family) === key).map(family => (
                         <option value={family}>{allFamilies[family]}</option>
                     ))}
                 </optgroup>

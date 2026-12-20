@@ -17,7 +17,8 @@ async function createFile(job: StudioRequest, proof: HTMLCanvasElement, obsolete
         : design.tablet === 'panel' ? '72 St panel' : [design.text, design.line2].join(' ');
     const slug = title.toLowerCase()
         .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'station';
-    const style = 'kind' in design && design.kind !== 'bay' ? design.kind : design.style;
+    const style = 'kind' in design && design.kind === 'street' ? 'sf-' + design.era
+        : 'kind' in design && design.kind !== 'bay' ? design.kind : design.style;
     const name = slug + '-' + style + (isFlat(design) ? '-flat' : '');
     // Saving is enabled only after the proof matches the current format and
     // crop. At its native size the PNG already has the final rendered pixels.
@@ -309,7 +310,9 @@ export function setupExport(getDesign: () => Artwork) {
         byId('art-frame').textContent = sign ? 'Sign' : 'Mosaic';
         byId('background-label').textContent = sign ? 'Include background and supports' : 'Include surrounding wall';
         byId('margin-label').textContent = sign ? 'Background margin' : 'Wall margin';
-        if (isFlat(design)) {
+        if ('kind' in design && design.kind === 'street') {
+            vectorDetail.textContent = 'Scalable street plates with outlined lettering. The space around the plates is transparent.';
+        } else if (isFlat(design)) {
             vectorDetail.textContent = 'Scalable artwork cropped to the sign edges. Text uses local fonts. Choose PNG to preserve the exact lettering.';
         } else if (design.view) {
             vectorDetail.textContent = 'SVG shows the editable front view. Choose PNG to keep the 3D scene.';
