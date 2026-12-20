@@ -1,8 +1,8 @@
 import type { Design } from './design.ts';
-import { compose, framing, type ExportFrame, type Preview, type View } from './layout.ts';
+import { compose, framing, type ExportFrame, type Preview } from './layout.ts';
 import { render } from './render.ts';
 import { svg } from './svg.ts';
-import { dimensions, validDimensions, validSize } from './size.ts';
+import { dimensions, validDimensions, validSize, type Size } from './size.ts';
 
 export interface PaintRequest {
     design: Design;
@@ -14,7 +14,7 @@ export interface PaintRequest {
 }
 
 export type Painting = Omit<ReturnType<typeof render>, 'ids'> & {
-    view: View;
+    aspect: Size;
     pieces?: { ids: Uint32Array; first: number };
 };
 export type PaintResult = Painting | string | null;
@@ -29,15 +29,18 @@ self.onmessage = ({ data }: MessageEvent<PaintRequest>) => {
         if (format === 'svg') {
             self.postMessage(svg(mosaic, view, wall));
         } else {
-            if (!validSize(view, width)) throw new Error('Invalid image size');
-            const size = dimensions(view, width);
+            // Deriving a screen ratio from the crop can push a half pixel
+            // across the rounding boundary as the wall margin changes.
+            const aspect = exact ?? frame?.wallpaper ?? view;
+            if (!validSize(aspect, width)) throw new Error('Invalid image size');
+            const size = dimensions(aspect, width);
             const { ids, ...image } = render(mosaic, view, size.width, wall, size.height);
             // Reuse the rasterizer's topmost tile IDs for accurate picking,
             // including zoomed views and the cuts inside letter shapes.
             const pieces = preview ? { ids, first: mosaic.tiles.findIndex(t => t.material !== 'wall') } : undefined;
             const transfer = [image.pixels.buffer];
             if (pieces) transfer.push(ids.buffer);
-            self.postMessage({ ...image, view, pieces }, { transfer });
+            self.postMessage({ ...image, aspect, pieces }, { transfer });
         }
     } catch (error) {
         console.error(error);

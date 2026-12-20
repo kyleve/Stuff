@@ -1,6 +1,4 @@
-import type { View } from './layout.ts';
-
-export type Size = Pick<View, 'width' | 'height'>;
+export type Size = { width: number; height: number };
 
 export const devices = {
     phone: { name: 'Phone', width: 9, height: 19.5 },
@@ -19,12 +17,12 @@ export function validDimensions({ width, height }: Size) {
 
 // Round the short side only. Rounding the width first in a portrait crop
 // and deriving the height from it can change the requested long edge.
-export function dimensions(view: View, longEdge: number) {
-    const scale = longEdge / Math.max(view.width, view.height);
-    return { width: Math.round(view.width * scale), height: Math.round(view.height * scale) };
+export function dimensions(view: Size, longEdge: number) {
+    const longest = Math.max(view.width, view.height);
+    return { width: Math.round(view.width * longEdge / longest), height: Math.round(view.height * longEdge / longest) };
 }
 
-export function validSize(view: View, longEdge: number) {
+export function validSize(view: Size, longEdge: number) {
     const { width, height } = dimensions(view, longEdge);
     // Each output pixel also needs tile, distance and canvas buffers.
     return Number.isInteger(longEdge) && longEdge >= 128 && longEdge <= 8192 && width * height <= 4096 ** 2;
