@@ -2,7 +2,7 @@ import { agencies, agencyFor, allFamilies, bayExample, bayStyle, examplesFor, fa
 import type { BaySign } from '../signs/bay/bay-art.ts';
 import { setupBayControls, visibleBay } from './bay-controls.ts';
 import { bayLink, readBay, validateBay } from '../signs/bay/bay-links.ts';
-import { colorsFor, groutColor, initial, lettering, maxLength, maxPaint, styles, type Design, type Direction, type Motif, type Style, type TileColor } from '../mosaic/design.ts';
+import { colorsFor, groutColor, initial, lettering, maxLength, maxPaint, panelName, styles, type Design, type Direction, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
 import type { Painting } from '../rendering/paint.worker.ts';
 import { setupExport } from './export.ts';
 import { isLighting } from '../rendering/lighting.ts';
@@ -46,6 +46,7 @@ const message = byId('message');
 const zoom = byId<HTMLButtonElement>('zoom');
 const exportButton = byId<HTMLButtonElement>('export-button');
 const guide = byId<HTMLDialogElement>('guide');
+const tablet = byId<HTMLSelectElement>('tablet');
 const swatches = document.querySelectorAll<HTMLInputElement>('input[name="palette"]');
 const eras = document.querySelectorAll<HTMLInputElement>('input[name="style"]');
 const samples = document.querySelectorAll<HTMLCanvasElement>('[data-style]');
@@ -67,7 +68,8 @@ function rendering(): Rendering {
 
 function describe(current: Artwork) {
     if (!('kind' in current)) {
-        const name = [current.text, current.line2].filter(Boolean).join(' / ');
+        const name = current.tablet === 'panel' ? '72 St on Broadway, blue and buff decorative mosaic panel'
+            : [current.text, current.line2].filter(Boolean).join(' / ');
         const signs = current.directions?.map(d => d.text + ' (' + d.arrow + ')') ?? [];
         return [name + ' in the ' + styles[current.style].title + ' style', ...signs, current.motif].filter(Boolean).join(', ');
     }
@@ -96,6 +98,10 @@ function describe(current: Artwork) {
 
 
 function updatePalette() {
+    byId('tablet-picker').hidden = design.style !== 'irt';
+    tablet.value = design.tablet ?? '';
+    byId('lettering').hidden = design.tablet === 'panel';
+    byId('panel-note').hidden = design.tablet !== 'panel';
     const palettes = styles[design.style].palettes;
     swatches.forEach((input, i) => {
         const p = palettes[i];
@@ -161,7 +167,7 @@ function paintTip() {
     tip.textContent = !paint.checked && !count ? '' :
         count === maxPaint ? 'All ' + maxPaint + ' strokes used. Undo a stroke to paint again.' :
         (paint.checked ? 'Tap a tile on the sign or artwork. Use the magnifier for detail. ' : '') +
-        'Changing the text, layout, style or artwork clears painted tiles. ' + count + ' / ' + maxPaint;
+        'Changing the text, layout, style, frame, directions or artwork clears painted tiles. ' + count + ' / ' + maxPaint;
 }
 
 function paintTile(x: number, y: number) {
@@ -266,10 +272,13 @@ function lines(enabled: boolean) {
 }
 
 function edit(changes: Partial<Design> = {}) {
-    const style = changes.style ?? design.style;
-    const input = lettering(name.value, name.maxLength);
+    const next = { ...design, ...changes };
+    // Keep unpublished lettering in the controls so Add lettering can restore
+    // it. The plain panel's links, initials and exports only use its own name.
+    const panel = next.tablet === 'panel';
+    const input = lettering(panel ? panelName : name.value, name.maxLength);
     const auto = layout.hidden && input.text.length > maxLength;
-    const [text, last] = auto ? balanceLines(input.text, style) : [input.text, second.value];
+    const [text, last] = auto ? balanceLines(input.text, next.style) : [input.text, panel ? '' : second.value];
     const { error } = input;
     const extra = last.trim() ? lettering(last) : undefined;
     let problem = name.value.trim() ? error : '';
@@ -282,7 +291,7 @@ function edit(changes: Partial<Design> = {}) {
         else if (label) directions.push({ text: label.text, arrow: arrow.value as Direction['arrow'] });
     });
     design = {
-        ...design, ...changes, text: problem ? '' : text, line2: extra?.text,
+        ...next, text: problem ? '' : text, line2: extra?.text,
         layout: auto || layout.value !== 'subtitle' ? 'equal' : 'subtitle',
         directions, wear: slider.valueAsNumber / 100,
     };
@@ -439,7 +448,10 @@ for (const id of ['mosaic-controls', 'sign-controls', 'bay-controls']) {
 function customName() {
     // A valid edit can arrive while the previous frame is still blank.
     // Use the validated draft even if the worker hasn't painted it yet.
-    if (!('kind' in active)) return active.text ? [name.value, second.value].join(' ').trim() : '';
+    if (!('kind' in active)) {
+        if (active.tablet === 'panel' || !active.text) return '';
+        return [name.value, second.value].join(' ').trim();
+    }
     if (active.kind === 'wayfinding') return '';
     if (active.kind === 'bay' ? validateBay(active) : validateSign(active)) return '';
     return active.name.replaceAll('\n', ' ');
@@ -527,7 +539,15 @@ compact.onchange = () => {
     if ('kind' in active) queue(active, active.kind === 'bay' ? validateBay(active) : validateSign(active));
     else edit();
 };
-for (const input of eras) input.onchange = () => recut({ style: input.value as Style, palette: 0, colors: undefined });
+for (const input of eras) input.onchange = () => recut({
+    style: input.value as Style, palette: 0, colors: undefined, tablet: undefined,
+});
+tablet.onchange = () => recut({ tablet: tablet.value ? tablet.value as Tablet : undefined });
+byId('add-name').onclick = () => {
+    recut({ tablet: 'broadway' });
+    name.focus();
+    name.select();
+};
 for (const input of swatches) input.onchange = () => edit({ palette: Number(input.value), colors: undefined });
 for (const input of artwork) input.onchange = () => recut({ motif: input.value ? input.value as Motif : undefined });
 for (const input of colors) {

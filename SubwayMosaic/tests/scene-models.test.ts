@@ -62,7 +62,7 @@ void test('raised ceramic has individual glaze and a recessed, rough joint that 
     const mosaic = compose(initial);
     mosaic.tiles = [0, 1].map(x => ({
         material: 'field', shape: rectangle(x, 0, 1, 1), x: x + .5, y: .5,
-        tiltX: .3, tiltY: 0, gloss: x, rgb: [20, 40, 90],
+        elevation: 0, tiltX: .3, tiltY: 0, gloss: x, rgb: [20, 40, 90],
     }));
     const scan = (gloss: number) => {
         const surface = { ...mosaic, design: { ...initial, gloss } };

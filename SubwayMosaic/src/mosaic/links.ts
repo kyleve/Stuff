@@ -1,11 +1,12 @@
 import { readLighting } from '../rendering/lighting.ts';
-import { arrows, lettering, maxLength, maxPaint, motifs, styles, tileColors, type Design, type Direction, type TileColor } from './design.ts';
+import { arrows, lettering, maxLength, maxPaint, motifs, panelName, styles, tablets, tileColors, type Design, type Direction, type TileColor } from './design.ts';
 
 export function editableLink(design: Design, address: string) {
     const url = new URL(address);
     const fields = new URLSearchParams({
         v: '1', name: design.text, style: design.style, palette: String(design.palette), wear: String(design.wear),
     });
+    if (design.tablet) fields.set('tablet', design.tablet);
     if (design.view) fields.set('view', design.view);
     if (design.lighting) fields.set('env', design.lighting);
     if (design.line2) {
@@ -50,6 +51,12 @@ export function readDesign(hash: string): Design | undefined {
     const lighting = readLighting(fields);
     if (lighting === null) return;
     const design: Design = { text, style, palette, wear };
+    if (fields.has('tablet')) {
+        const tablet = fields.get('tablet');
+        if (style !== 'irt' || fields.getAll('tablet').length !== 1 || !member(tablets, tablet)) return;
+        if (tablet === 'panel' && (text !== panelName || fields.has('line'))) return;
+        design.tablet = tablet;
+    }
     if (fields.has('view')) {
         if (fields.getAll('view').length !== 1 || fields.get('view') !== 'model') return;
         design.view = 'model';

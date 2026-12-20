@@ -1,4 +1,4 @@
-import { initial, type Design } from './design.ts';
+import { initial, panelName, type Design } from './design.ts';
 
 export interface Station {
     name: string;
@@ -9,6 +9,14 @@ export interface Station {
 // Each photograph anchors the spelling, colors and arrow direction to one
 // platform. The opposite platform may point to a different exit.
 const commons = 'https://commons.wikimedia.org/wiki/File:';
+
+const broadway: Design = {
+    style: 'irt', palette: 1, text: panelName, wear: 0.32, gloss: 0.65,
+    colors: {
+        field: '#1c314d', rim: '#d3b678', outer: '#46503b', trim: '#697f9f',
+        accent: '#ae8137', letter: '#fff1ce', wall: '#efece3',
+    },
+};
 
 export const stations: Station[] = [
     {
@@ -26,6 +34,16 @@ export const stations: Station[] = [
         name: 'Prince St',
         source: commons + 'Prince_Street_BMT_002.JPG',
         design: { ...initial },
+    },
+    {
+        name: '72 St · Historic panel',
+        source: commons + '72nd_Street_IRT_Broadway_001.JPG',
+        design: { ...broadway, tablet: 'panel' },
+    },
+    {
+        name: '72 St · Lettering adaptation',
+        source: commons + '72nd_Street_IRT_9263.JPG',
+        design: { ...broadway, tablet: 'broadway' },
     },
     {
         name: 'Columbus Circle',
@@ -75,7 +93,7 @@ export const stations: Station[] = [
         name: 'Wall St',
         source: commons + 'Wall_Street_Mosaic_Tile.jpg',
         design: {
-            style: 'irt', palette: 0, wear: 0.25, text: 'WALL ST',
+            style: 'irt', palette: 0, wear: 0.25, text: 'WALL ST', motif: 'stockade',
             colors: { field: '#19152f', outer: '#9ea685', rim: '#8a9677', trim: '#354843', accent: '#d8ad63' },
         },
     },
@@ -117,10 +135,10 @@ export const stations: Station[] = [
         name: 'Astor Place',
         source: commons + 'NYCS_IRT_LexAve_AstorPl_WallTiles01.jpg',
         design: {
-            style: 'irt', palette: 1, wear: 0.45, text: 'ASTOR PL',
+            style: 'irt', palette: 1, wear: 0.45, text: 'ASTOR PL.', tablet: 'astor', motif: 'beaver',
             colors: {
-                field: '#1c2236', letter: '#d3af71', outer: '#375137',
-                rim: '#ba9866', trim: '#2a3e34', accent: '#805239',
+                field: '#191d2a', letter: '#bf995d', outer: '#365438',
+                rim: '#987948', trim: '#203323', accent: '#834636',
             },
         },
     },
@@ -129,26 +147,29 @@ export const stations: Station[] = [
         source: commons + 'Bleecker_Street_IRT_001.JPG',
         design: {
             style: 'irt', palette: 1, wear: 0.35,
-            text: 'BLEECKER', line2: 'STREET', layout: 'equal',
-            colors: { field: '#153b7f', outer: '#172738', rim: '#37638c', trim: '#132441', accent: '#4c7192' },
+            text: 'BLEECKER', line2: 'STREET', layout: 'equal', tablet: 'bleecker', gloss: 0.8, grout: '#433d38',
+            colors: {
+                field: '#163e80', outer: '#101626', trim: '#122b50', rim: '#254b82',
+                accent: '#467397', letter: '#ffedc8', wall: '#ece9dd',
+            },
         },
     },
     {
         name: '14 St – Union Square',
         source: commons + 'NYC_subway_Union_Square_49.JPG',
         design: {
-            style: 'irt', palette: 0, wear: 0.2, text: 'UNION SQUARE',
-            colors: { field: '#34452c', outer: '#ece6d9', rim: '#ddd8c8', trim: '#c8c3b8', accent: '#f7f0df' },
+            style: 'irt', palette: 0, wear: 0.2, text: 'UNION SQUARE', tablet: 'union',
+            colors: { field: '#30472f', letter: '#fcf3df', outer: '#ede8da', trim: '#bbb2a3', rim: '#dcd7c9', accent: '#f4f0e5' },
         },
     },
     {
         name: 'Old City Hall',
         source: commons + 'City_Hall_Station_(32092)b.jpg',
         design: {
-            style: 'irt', palette: 1, wear: 0.5, text: 'CITY HALL',
+            style: 'irt', palette: 1, wear: 0.5, text: 'CITY HALL', tablet: 'city',
             colors: {
-                field: '#efe9d9', letter: '#10264c', outer: '#597567',
-                rim: '#80927a', trim: '#be7924', accent: '#dc9439',
+                field: '#f2ead7', letter: '#0c2554', outer: '#d68d27',
+                trim: '#445b47', rim: '#678471', accent: '#a3ac89',
             },
         },
     },

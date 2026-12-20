@@ -41,7 +41,8 @@ function extent({ x, y, width, height }: View) {
 
 export function svg(mosaic: Mosaic, view: View, wall: boolean): string {
     const { line2, directions } = mosaic.design;
-    const text = [mosaic.design.text, line2, ...(directions ?? []).map(d => d.text)].filter(Boolean).join(' / ');
+    const names = mosaic.design.tablet === 'panel' ? ['72 St decorative panel'] : [mosaic.design.text, line2];
+    const text = [...names, ...(directions ?? []).map(d => d.text)].filter(Boolean).join(' / ');
     const title = text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
     const grout = groutColor(mosaic.design);
     const box = [view.x, view.y, view.width, view.height].map(round).join(' ');

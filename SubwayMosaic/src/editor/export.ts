@@ -14,7 +14,7 @@ async function encodePng(canvas: HTMLCanvasElement, name: string) {
 async function createFile(job: StudioRequest, proof: HTMLCanvasElement, obsolete: () => boolean) {
     const { design } = job;
     const title = 'kind' in design ? design.kind === 'wayfinding' ? design.rows[0].text : design.name
-        : [design.text, design.line2].join(' ');
+        : design.tablet === 'panel' ? '72 St panel' : [design.text, design.line2].join(' ');
     const slug = title.toLowerCase()
         .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'station';
     const style = 'kind' in design && design.kind !== 'bay' ? design.kind : design.style;

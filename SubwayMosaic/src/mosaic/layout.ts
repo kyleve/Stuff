@@ -1,3 +1,5 @@
+import { courses } from './broadway.ts';
+import { historicTablet } from './heritage.ts';
 import { random, rectangle, type Material, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
 import { colorsFor, type Design, type Palette } from './design.ts';
 import { noise } from '../rendering/noise.ts';
@@ -18,6 +20,7 @@ export interface Tile {
     tiltX: number;
     tiltY: number;
     gloss: number;
+    elevation: number;
 }
 export interface Mosaic {
     design: Design;
@@ -141,9 +144,14 @@ function wallTiles(mosaic: Mosaic, tile: PlaceTile) {
         const y = row * h - inset;
         for (let col = Math.floor((left - start) / w); col * w + start < right; col++) {
             const x = col * w + start;
+            if (mosaic.design.tablet === 'panel' && y >= 0 && y + h <= height) continue;
             if (x >= -inset && x + w <= width + inset && y >= -inset && y + h <= height + inset) continue;
             tile(rectangle(x, y, w, h), 'wall');
         }
+    }
+    if (mosaic.design.tablet === 'panel') {
+        courses(4 * Math.floor(left / 4), 0, height, tile);
+        courses(width, 4 * Math.ceil(right / 4), height, tile);
     }
 }
 
@@ -169,10 +177,10 @@ function groutBed({ x, y, width, height }: View): View {
     return { x: x + inset, y: y + inset, width: width - 2 * inset, height: height - 2 * inset };
 }
 
-function placer(tiles: Tile[], colors: Palette, ind: boolean): PlaceTile {
+function placer(tiles: Tile[], colors: Palette, ind: boolean, backdrop = false): PlaceTile {
     const finish = random(156);
     const irregularity = ind ? 0.42 : 1;
-    return (points, material) => {
+    return (points, material, elevation = 0) => {
         // Distorting shared corners in world space keeps adjacent pieces together.
         const shape = points.map(([x, y]): Point => [
             x + irregularity * (0.16 * noise(0.36 * x, 0.27 * y) + 0.078 * noise(2 * x, 1.4 * y)),
@@ -182,19 +190,19 @@ function placer(tiles: Tile[], colors: Palette, ind: boolean): PlaceTile {
         const y = shape.reduce((sum, p) => sum + p[1], 0) / shape.length;
         // Wallpaper adds rows above the sign. Seed the wall by location so
         // existing wall tiles keep their glaze when the crop changes.
-        const dice = material === 'wall' ? random(Math.round(x * 8191 + y * 63533)) : finish;
-        const tint = material === 'letter' || material === 'wall' ? 0.52 : 1;
+        const dice = backdrop ? random(Math.round(x * 8191 + y * 63533)) : finish;
+        const tint = material === 'letter' || material === 'wall' || material === 'porcelain' ? 0.52 : 1;
         const shade = (dice() + dice() - 1) * 19 * tint;
         const hue = (dice() - 0.5) * 13 * tint;
         const hex = parseInt(colors[material].slice(1), 16);
         const rgb: Tile['rgb'] = [(hex >> 16) + shade + hue, ((hex >> 8) & 255) + shade, (hex & 255) + shade - hue];
-        tiles.push({ shape, material, x, y, rgb, tiltX: dice() - 0.5, tiltY: dice() - 0.5, gloss: dice() });
+        tiles.push({ shape, material: backdrop ? 'wall' : material, x, y, rgb, elevation, tiltX: dice() - 0.5, tiltY: dice() - 0.5, gloss: dice() });
     };
 }
 
 // One unit is one ordinary Prince Street tessera. The IND grid is 15 rows
 // per capital, so a common 16-unit cap height takes slightly larger pieces.
-export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
+function nameTablet(design: Design, place: PlaceTile) {
     const { style } = design;
     const ind = style === 'ind';
     const early = style === 'irt';
@@ -209,10 +217,6 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
     const width = Math.ceil(Math.max(run + 2 * margin, 18) / pitch - 1e-8) * pitch;
     const padding = second ? (subtitle && !ind ? 5 : 3) * pitch : early ? 3 : 2 * pitch;
     const height = 16 + 2 * padding + (second ? 4 * pitch + 16 * scale : 0);
-    const colors = colorsFor(design);
-    const tiles: Tile[] = [];
-    const place = placer(tiles, colors, ind);
-
     if (ind) surround(width, height, 0, inset, inset, 'outer', place);
     else if (early) irtFrame(width, height, place);
     else dualFrame(width, height, place);
@@ -247,6 +251,17 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
         }
         placeLine(second, center(second.width * scale), cy, scale, place);
     }
+    return { width, height, inset };
+}
+
+export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
+    const ind = design.style === 'ind';
+    const colors = colorsFor(design);
+    const tiles: Tile[] = [];
+    const place = placer(tiles, colors, ind);
+
+    const { width, height, inset } = design.tablet
+        ? historicTablet(design.tablet, design, place) : nameTablet(design, place);
     const strip = placeExtras(design, width / 2, height + inset, width + 2 * inset, place);
     // Indices count only the foreground. Wider wallpaper crops prepend
     // more wall tiles, but the same stroke must still land on the same cut.
@@ -260,7 +275,7 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
     if (strip) backing.push(groutBed(strip));
     const mosaic = { design, tiles, width, height, inset, bounds: bounds(tiles), backing, frame };
     const wall: Tile[] = [];
-    wallTiles(mosaic, placer(wall, colors, ind));
+    wallTiles(mosaic, placer(wall, colors, ind, true));
     mosaic.tiles = wall.concat(tiles);
     return mosaic;
 }

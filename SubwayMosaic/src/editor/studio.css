@@ -1009,6 +1009,24 @@ select {
     font-size: 14px;
 }
 
+#tablet-picker:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 16px;
+    font-weight: bold;
+}
+
+#tablet {
+    flex: 1;
+    min-width: 0;
+    font-weight: normal;
+}
+
+#panel-note button {
+    margin-top: 12px;
+}
+
 #era {
     position: relative;
 }
@@ -1073,7 +1091,7 @@ select {
 
 #art .choices {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(8, minmax(0, 1fr));
     gap: 20px;
 }
 
