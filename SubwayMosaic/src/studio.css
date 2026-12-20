@@ -178,7 +178,7 @@ header [data-family] {
     outline-offset: -2px;
 }
 
-header [aria-pressed='true'] {
+header [data-family][aria-pressed='true'] {
     color: white;
     box-shadow: inset 0 -5px var(--yellow);
 }
@@ -755,6 +755,7 @@ a {
     }
 
     .sample {
+        aspect-ratio: 1.9;
         max-height: 106px;
     }
 
@@ -765,6 +766,7 @@ a {
 
     .swatch {
         max-width: 62px;
+        max-height: 42px;
     }
 
     #glazes {

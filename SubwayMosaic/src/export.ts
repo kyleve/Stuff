@@ -9,7 +9,7 @@ async function createFile(job: StudioRequest) {
         : [design.text, design.line2].join(' ');
     const slug = title.toLowerCase()
         .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'station';
-    const name = slug + '-' + ('kind' in design ? design.kind : design.style);
+    const name = slug + '-' + ('kind' in design && design.kind !== 'bay' ? design.kind : design.style);
     const image = await request(job);
     if (typeof image === 'string') {
         return new File([image], name + '.svg', { type: 'image/svg+xml;charset=utf-8' });
@@ -282,7 +282,9 @@ export function setupExport(getDesign: () => Artwork) {
         byId('art-frame').textContent = sign ? 'Sign' : 'Mosaic';
         byId('background-label').textContent = sign ? 'Include background and supports' : 'Include surrounding wall';
         byId('margin-label').textContent = sign ? 'Background margin' : 'Wall margin';
-        vectorDetail.textContent = sign ? 'Editable text and shapes. Lettering uses Helvetica Neue or the nearest available font.' : tileDetail;
+        vectorDetail.textContent = 'kind' in design && design.kind === 'bay'
+            ? 'Vector artwork. Lettering uses local fonts or individual segments and dots.'
+            : sign ? 'Editable text and shapes. Lettering uses Helvetica Neue or the nearest available font.' : tileDetail;
         error.textContent = '';
         prepared = undefined;
         proof.hidden = true;

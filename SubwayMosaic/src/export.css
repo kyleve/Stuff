@@ -144,7 +144,7 @@
 .export-choices label:has(:checked) {
     box-shadow: inset 0 0 0 1px var(--ink);
     border-color: var(--ink);
-    background: #fff4c9;
+    background: var(--tint, #fff4c9);
 }
 
 .export-choices input {
