@@ -411,13 +411,7 @@ function show(family: DesignFamily) {
 
 function selectFamily(family: DesignFamily) {
     if (family === currentFamily()) return;
-    if (family === 'scenes' && 'kind' in active && active.kind === 'bay') {
-        const id = active.style;
-        if (scenes.some(scene => scene.id === id)) {
-            openScene(id);
-            return;
-        }
-    }
+    if (family === 'scenes') return openScene('bart-arrival');
     if (family === 'mosaic') {
         // Keep the original fields, including incomplete or invalid input.
         show(family);

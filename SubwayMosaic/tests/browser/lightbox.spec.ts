@@ -143,10 +143,17 @@ test('a retired station link opens the close-up and Scenes keeps its own arrival
     await expect(page.locator('#bay-view')).toHaveValue('3d');
     await expect(page.locator('#sign-lighting')).toHaveValue('night');
     await name.fill('Glen Park');
+    await page.locator('[data-family=bartTrain]').click();
+    await page.locator('#bay-style').selectOption('bart-arrival');
+    await name.fill('Richmond');
+    await page.locator('#sign-lighting').selectOption('daylight');
+    await page.locator('[data-family=lightbox]').click();
     await scenes.click();
     await ready(page);
     await expect(page.locator('#bay-style')).toHaveValue('bart-arrival');
     await expect(page.locator('#bay-style option[value=bart-lightbox]')).toHaveCount(0);
+    await expect(name).toHaveValue('Richmond');
+    await expect(page.locator('#sign-lighting')).toHaveValue('daylight');
     await expect(page.locator('#bay-view')).toBeHidden();
     await name.fill('East Bay');
     await ready(page);
