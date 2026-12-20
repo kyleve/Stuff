@@ -85,13 +85,23 @@ Consider three ways to get the same impossible stay. These illustrative examples
 
 | How the proposal arose | Proposed dates | Response |
 | --- | --- | --- |
-| One editor enters arrival 9 and departure 8. | **9–8** | Reject the save. Keep the draft editable. There is no competing edit to select. |
-| Starting at 1–10, the phone saves 9–10 and the offline tablet later saves 1–8. | **9–8** | Both authors saved valid stays. The [date policy](#which-dates-should-survive) selects 1–8. Validate the whole result. |
+| One editor enters arrival 9 and departure 8. | **9–8** | There is no competing edit. The declared `.reject` policy refuses the save. Keep the draft editable. |
+| Starting at 1–10, the phone saves 9–10 and the offline tablet later saves 1–8. | **9–8** | Both authors saved valid stays. The [date policy](#which-dates-should-survive) selects 1–8. The result passes validation. No failure policy runs. |
 | Starting at 9–10, a sheet moves arrival to 1. The parent changes departure to 8, then tries to roll back the sheet. | **9–8** | [Proposal for Q-06](README.md#q-06) · Leave the editor at 1–8 and explain which edit prevents rollback. |
 
 WhereCore supplies deterministic, side-effect-free rules. A [static validator](README.md#what-crosses-the-boundary) can check the two proposed windows. The existing [PlannedStay.validate()](../../Where/WhereCore/Sources/Forecasting/PlannedStay.swift) also checks each window and the region. Keep those checks, including after decoding. A rule spanning two stays must see both proposed stays and the confirmed scope of the move in one consistent view. It cannot infer a link from equal dates alone.
 
 CloudSyncKit runs the same domain rules for a sheet save, a short transaction, an outer save and a complete import. For a sheet, check the changes and everything needed to validate them in the parent's draft. The outer save rechecks the surviving tree against the current root. A local failure leaves the receiving context unchanged and creates no commit, notification of a successful save or upload. Keep the draft for correction while permitted. An import keeps unresolved evidence staged and never creates a local edit. [Missing inputs and unsupported versions](#observe-a-result-across-types) must be handled before invoking a policy.
+
+### When a failure policy runs
+
+A validator may run several times while a merge tries different combinations. A failed check inside `.mergeIfValid` lets the merge try its fallback. In the second row, rejecting the entire commit at the first failed check would discard a valid solution.
+
+Require a failure policy for **every declared validator**. The [model sketch](README.md#what-crosses-the-boundary) puts `onFailure: .reject` beside the rule. Alternatively, generated registration could require one argument per validator. Add a second validator to a model that already has one. Require a compiler diagnostic identifying the missing policy on the new validator. Supply it and check that the same example compiles. A shared policy can serve many validators. There is no implicit default.
+
+Use the declared policy only if the operation still fails validation after the applicable merge rules have finished. When there is no eligible merge, as with a directly authored invalid stay, the failure is already final for this attempt. Missing records, unsupported versions and lost authority follow their own paths. None is a failed domain rule.
+
+As a first design, let a policy reject the operation or return a typed issue for Where to resolve. A custom rule can inspect the failed check and the operation, such as save or rollback. Keep it deterministic and free of side effects. It cannot select values, change the draft, start a second merge or bypass validation. CloudSyncKit preserves the prior state. Where decides what to present. A corrected retry must pass validation again.
 
 ### Rolling back a child
 
@@ -120,7 +130,7 @@ Always choosing a whole range would lose March 5 in the first row. Keeping which
 
 In the [model declaration](README.md#what-crosses-the-boundary), `Dates` holds an arrival window and a departure window. Each is an exact day or a range whose bounds move together. A conflict group controls which values can be selected together. A commit controls which effects become visible together and can span several such groups and stays.
 
-CloudSyncKit checks ownership, compatibility and completeness, then validates the authored inputs before invoking a policy. It removes superseded edits from contention, keeps relevant concurrent alternatives and prepares a read-only `MergeContext<Value>`. A policy sees the proposed field choices and eligible authored candidates with original times, authors and revisions. A grouped candidate includes the other window validated for publication. [Rolling back a sibling](#rolling-back-a-child) can change that window before the outer save.
+CloudSyncKit checks ownership, compatibility and completeness, then validates the authored inputs before invoking a merge policy. It removes superseded edits from contention, keeps relevant concurrent alternatives and prepares a read-only `MergeContext<Value>`. A policy sees the proposed field choices and eligible authored candidates with original times, authors and revisions. A grouped candidate includes the other window validated for publication. [Rolling back a sibling](#rolling-back-a-child) can change that window before the outer save.
 
 In the second row, the proposed pair is March 9–8. The authors validated March 9–10 and March 1–8. The tablet’s 10:00 departure edit wins the pair under `.latestEdit`. March 1 is no longer a contender for arrival on its own, yet remains part of that pair with its original revision and author.
 
@@ -167,9 +177,17 @@ If neither pair is exact, both remain eligible. If only one is exact, a later ap
 - Give each policy the same ordered set for the same evidence, including the [clock rollback](experiment-results.md#when-a-lost-edit-matters). Folding pairs in delivery order can discard a later winner. Require deterministic, side-effect-free rules independent of local time, device identity and arrival order. Check custom rules with permutations and duplicates.
 - CloudSyncKit checks that every selection came from the offered inputs. Preserve each field's original identity, author and time, including the unchanged March 1. Retain evidence of the competing March 9 edit so a retry cannot revive it. A derived selection produces no new authored write.
 - After a reader resolves both edits to March 1–8, let the traveler extend only the departure to March 12. Expect **March 1–12**, even after restart and a late copy of the rejected March 9 arrival. March 9–12 would now be valid, but the traveler left March 1 untouched. The new edit must remember which alternatives the editor saw resolved, separately from the original authorship of March 1. Check that a genuinely concurrent edit the reader never saw still competes.
-- Validate the complete result with Where's declared constraints, including linked neighbors. If a required value is unavailable, stage the work and request it. If every choice fails validation even with complete evidence, preserve the conflict for Where to resolve. Keep the last authorized snapshot or report unavailability. Publish a valid group atomically and notify observers only after durable application.
-- Start with March 1–10 and 10–20. The phone moves the shared day to 12. The offline tablet later changes the second departure to 11. Falling back to 10–11 for that stay alone would leave 12 / 10. Both stays would be individually valid, yet the phone's confirmed move would be split. Require a coherent result for the whole move or keep it staged. Repeat with the neighbor explicitly excluded in the phone's preview. Then the phone changes only the first stay's departure, so 12 / 10 is intentional.
+- Validate the complete result with Where's declared constraints, including linked neighbors. If a required value is unavailable, stage the work and request it. If validation still fails with complete evidence after merging, apply the policies for the remaining failures and preserve the conflict for Where to resolve. Keep the last authorized snapshot or report unavailability. Publish a valid group atomically and notify observers only after durable application.
 - Replay both rows in either order, with separate and combined uploads, after restart and on an empty reader. Require identical dates and provenance. Repeat with a later region edit and a custom preference with and without ties. Verify that a policy cannot bypass validation or create a value. [03](03-transport.md#compare-the-same-outcomes) checks mixed app versions and whether the inputs survive transmission.
+
+### Which rule still fails after merging?
+
+Give the date validator and the linked move validator distinguishable failure policies. Start with March 1–10 and 10–20. The phone moves the shared day to 12. The offline tablet later shortens the second stay to 10–11. Supply all required evidence and use the declared date fallback.
+
+The independent choices for the second stay give 12–11. The fallback restores 10–11, which is valid. The first stay still ends on 12. The proposed boundary is now **12 / 10**.
+
+- **Confirmed move.** Both stays are individually valid, but this would split the confirmed move. With no further merge rule to reconcile the two stays, only the linked move's failure policy runs. Keep the conflict staged. Neither half of the move can appear on its own.
+- **Neighbor explicitly excluded.** Repeat with the phone changing only the first departure. The tablet's second stay is already valid. Publish 12 / 10 as intended. No failure policy runs.
 
 ## What did the traveler delete?
 
