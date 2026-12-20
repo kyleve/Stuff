@@ -1,4 +1,4 @@
-import type { Polygon } from '../../rendering/geometry.ts';
+import type { Point, Polygon } from '../../rendering/geometry.ts';
 import type { View } from '../layout.ts';
 
 // All cuts share the tablet's coordinate system. The wall can extend beyond
@@ -17,4 +17,10 @@ export interface WallContext extends WallSubject {
     crop: View;
     tile: WallTile;
     white: string;
+}
+
+export function disc(x: number, y: number, r: number) {
+    const steps = r > 5 ? 40 : 10;
+    return Array.from({ length: steps }, (_, i): Point =>
+        [x + r * Math.cos(2 * Math.PI * i / steps), y + r * Math.sin(2 * Math.PI * i / steps)]);
 }
