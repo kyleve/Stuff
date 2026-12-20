@@ -1,6 +1,6 @@
 # 01a. Can a device safely retire old sync history?
 
-**Status** `executing` · **Depends on** [01 · Versioned objects](01-replay.md) · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
+**Status** `complete` · **Depends on** [01 · Versioned objects](01-replay.md) · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
 
 A phone starts compacting its database after a commit count or age threshold. Either can start an attempt. Neither proves that it is safe to delete anything.
 
@@ -43,7 +43,7 @@ Keep the old recoverable data through verification and confirmed publication. Th
 
 ## Progress and resume point
 
-December 20 · design source `96b6f0652` and the owner's compaction discussion. [Independent review](README.md#plan-review) complete. Read #754 at 22:19 UTC with no comments, reviews or threads. The owner requested this model. Ran it under revision `da1ed199-aaef-4a86-9065-d55db10edca3` on [#754](https://github.com/kyleve/Stuff/pull/754). [Q-06](README.md#q-06) owns the design decision. Carry each counterexample into [03](03-transport.md) before any transport adoption. [Q-04](README.md#q-04) still governs fresh baselines and evidence removal.
+December 20 · design source `96b6f0652` and the owner's compaction discussion. [Independent review](README.md#plan-review) complete. Read #754 at 22:19 UTC with no comments, reviews or threads. The owner requested this model. Ran it under revision `da1ed199-aaef-4a86-9065-d55db10edca3` on [#754](https://github.com/kyleve/Stuff/pull/754). [Q-06](README.md#q-06) owns the design decision. The [model and counterexamples](https://github.com/kyleve/Stuff/commit/f591d121edc2d77b3e5b3ca16c18ab027c8d2a24) are published in that PR. [03](03-transport.md#check-checkpoint-publication) owns the adapter replay. [Q-04](README.md#q-04) still governs fresh baselines and evidence removal.
 
 [US-01–03 · R-02–05, R-08](README.md#requirements) · [X-01–04](README.md#exclusions)
 

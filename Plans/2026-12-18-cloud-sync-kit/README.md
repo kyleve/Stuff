@@ -87,7 +87,7 @@ December 20 · the owner chose to derive resolution issues from the underlying c
 
 December 20 · the owner confirmed that [keeping the displayed dates](02-local-contexts.md#when-the-traveler-keeps-the-displayed-dates) is a deliberate resolution. Updated [Q-06](#q-06) and outlines 02–04 on #754. The [delivery checks](03-transport.md#recover-without-syncing-an-issue) remain proposed.
 
-December 20 · the owner requested TLA+ and PlusCal reasoning about who can compact history and how to avoid data loss. Reviewed [01a](01a-compaction.md), a bounded [Q-06](#q-06) follow-up to the completed experiment on #754. The primary agent owns modeling and reporting in this worktree on `plan/mr-sync`. Checked the [bounded candidate and controls](01a-compaction.md#progress-and-resume-point). Reviewed the traces and added transport checks. Publish the model and evidence on the same PR. No production work, live sync trial or deletion requested.
+December 20 · the owner requested TLA+ and PlusCal reasoning about who can compact history and how to avoid data loss. Reviewed [01a](01a-compaction.md), a bounded [Q-06](#q-06) follow-up to the completed experiment on #754. The primary agent owns modeling and reporting in this worktree on `plan/mr-sync`. Checked the [bounded candidate and controls](01a-compaction.md#progress-and-resume-point). Reviewed the traces and added transport checks. Published the model on #754. Next establish whether the proposed publication and recovery boundaries can be implemented in [03](03-transport.md#check-checkpoint-publication). No production work, live sync trial or deletion requested.
 
 ## What crosses the boundary?
 
