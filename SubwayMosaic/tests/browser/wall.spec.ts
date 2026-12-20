@@ -1,0 +1,207 @@
+import { expect, test, type Page } from '@playwright/test';
+import { AxeBuilder } from '@axe-core/playwright';
+import { stations } from '../../src/stations.ts';
+import { readDesign } from '../../src/links.ts';
+
+async function ready(page: Page) {
+    await expect(page.locator('#copy-link')).toBeEnabled();
+    await expect(page.locator('#preview')).toHaveAttribute('aria-busy', 'false');
+}
+
+async function panel(page: Page, title: string) {
+    await page.getByRole('tab', { name: title }).click();
+}
+
+test('customize a station and restore the artwork, signs and finish on a second screen', async ({ page }) => {
+    await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', { value: undefined });
+    });
+    await page.goto('./');
+    await page.locator('#library-button').click();
+    const library = page.locator('#library');
+    await expect(library.locator('a')).toHaveCount(12);
+    await expect(library.locator('.station-choice')).toHaveCount(stations.length);
+    await expect(library.locator('canvas[data-loaded]').first()).toBeVisible();
+    await library.getByRole('button', { name: /Use 81 St/ }).click();
+    await ready(page);
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /NATURAL HISTORY.*MUSEUM \(left\).*monarch/);
+    await page.locator('#name').fill('Sea & Sky');
+    await page.locator('#second').fill("Children's Museum");
+    await page.locator('#layout').selectOption('subtitle');
+    await panel(page, 'Directions');
+    await page.locator('#arrow-0').selectOption('both');
+    await page.locator('#direction-1').fill('Planetarium');
+    await panel(page, 'Artwork');
+    await page.getByLabel('Whale').check();
+    await panel(page, 'Materials');
+    await page.locator('input[data-color="letter"]').fill('#edcba9');
+    await page.locator('input[data-color="grout"]').fill('#234567');
+    await page.locator('#gloss').fill('77');
+    await page.locator('#light').fill('33');
+    await ready(page);
+    await page.locator('#copy-link').click();
+    const url = new URL(await page.locator('#manual-link').inputValue());
+    expect(url.pathname).toBe(new URL(page.url()).pathname);
+    expect(readDesign(url.hash)).toMatchObject({
+        text: 'SEA & SKY', line2: "CHILDREN'S MUSEUM", layout: 'subtitle', style: 'ind', motif: 'whale',
+        directions: [{ text: 'MUSEUM', arrow: 'both' }, { text: 'PLANETARIUM', arrow: 'right' }],
+        colors: { letter: '#edcba9', field: '#221f4b' }, grout: '#234567', light: 0.33, gloss: 0.77,
+    });
+    const other = await page.context().newPage();
+    await other.setViewportSize({ width: page.viewportSize()!.width > 700 ? 390 : 1280, height: 844 });
+    await other.goto(url.href);
+    await ready(other);
+    await expect(other.locator('#name')).toHaveValue('SEA & SKY');
+    await expect(other.locator('#sign')).toHaveAttribute('aria-label', /SEA & SKY.*PLANETARIUM.*whale/);
+    await panel(other, 'Materials');
+    await expect(other.locator('#light')).toHaveValue('33');
+    await expect(other.locator('input[data-color="grout"]')).toHaveValue('#234567');
+    await other.locator('#reset').click();
+    await ready(other);
+    expect(new URL(other.url()).hash).toBe('');
+    await expect(other.locator('#sign')).toHaveAttribute('aria-label', 'PRINCE ST in the Dual Contracts style');
+    await other.locator('#library-button').click();
+    await other.locator('.station-choice').first().click();
+    await ready(other);
+    await expect(other.locator('#name')).toHaveValue(stations[0].design.text);
+    await other.close();
+});
+
+test('manual and balanced name layouts reject invalid text on either line or direction', async ({ page }) => {
+    await page.goto('./#v=1&style=broken');
+    await expect(page.locator('#notice')).toContainText('could not be read');
+    const errors: string[] = [];
+    page.on('pageerror', err => errors.push(err.message));
+    await page.locator('#name').fill('34TH STREET – PENN STATION');
+    await ready(page);
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /PENN STATION/);
+    await page.locator('#name').fill('A VERY LONG NAME WITH AN EMOJI 🗽');
+    for (const button of ['balance', 'copy-link', 'export-button']) {
+        await expect(page.locator('#' + button)).toBeDisabled();
+    }
+    expect(errors).toEqual([]);
+    await page.locator('#name').fill('81ST ST.·MUSEUM OF NATURAL HISTORY.');
+    await ready(page);
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /MUSEUM OF \/ NATURAL HISTORY/);
+    await page.locator('#balance').click();
+    await expect(page.locator('#second')).toHaveValue('NATURAL HISTORY.');
+    await page.locator('#second').fill('<');
+    await expect(page.locator('#copy-link')).toBeDisabled();
+    await expect(page.locator('#export-button')).toBeDisabled();
+    await page.locator('#remove-line').click();
+    await page.locator('#add-line').click();
+    await page.locator('#second').fill('Children’s Museum');
+    await page.locator('#balance').click();
+    await ready(page);
+    expect(errors).toEqual([]);
+    await page.locator('#name').fill('81ST ST.·MUSEUM OF');
+    await page.locator('#second').fill('Museum');
+    await panel(page, 'Directions');
+    await page.locator('#direction-0').fill('🗽');
+    await expect(page.locator('#validation')).toContainText('Destination 1');
+    await expect(page.locator('#export-button')).toBeDisabled();
+    await page.locator('#direction-0').clear();
+    await ready(page);
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /MUSEUM OF \/ MUSEUM/);
+});
+
+test('copy link works from a selected example and after editing without changing the original', async ({ page }) => {
+    await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', {
+            value: { writeText: (s: string) => { document.body.dataset.copy = s; } },
+        });
+    });
+    await page.goto('./');
+    await page.locator('#library-button').click();
+    await page.locator('.station-choice').last().click();
+    await ready(page);
+    await page.locator('#copy-link').click();
+    await expect(page.locator('#notice')).toContainText('copied');
+    const href = await page.locator('body').getAttribute('data-copy');
+    expect(readDesign(new URL(href!).hash)).toEqual(stations.at(-1)!.design);
+    await page.locator('#second').fill('Boardwalk');
+    await ready(page);
+    await page.locator('#copy-link').click();
+    await expect(page.locator('body')).toHaveAttribute('data-copy', /BOARDWALK/);
+    await page.locator('#library-button').click();
+    await page.locator('.station-choice').last().click();
+    await expect(page.locator('#second')).toHaveValue('STILLWELL AV');
+});
+
+test('library and keyboard-operated design panels fit and expose accessible controls', async ({ page }) => {
+    await page.goto('./');
+    await ready(page);
+    await page.locator('#library-button').click();
+    const check = async () => {
+        const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+        expect(result.violations.map(v => [v.id, v.nodes.map(n => n.target)])).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    };
+    await check();
+    await page.locator('.station-choice').first().click();
+    await ready(page);
+    await page.locator('#design-tab').focus();
+    for (const tab of ['design', 'directions', 'art', 'materials']) {
+        await expect(page.locator('#' + tab)).toBeVisible();
+        await check();
+        await page.keyboard.press('ArrowRight');
+    }
+    await expect(page.locator('#design-tab')).toBeFocused();
+});
+
+test('history navigation dismisses an export for the previous wall', async ({ page }) => {
+    const suffix = '&style=dual&palette=0&wear=0.4';
+    await page.goto('./#v=1&name=UNION+SQ' + suffix);
+    await ready(page);
+    await page.evaluate(hash => { location.hash = hash; }, '#v=1&name=GRAND+CENTRAL' + suffix);
+    await expect(page.locator('#name')).toHaveValue('GRAND CENTRAL');
+    await page.locator('#export-button').click();
+    await expect(page.locator('#proof')).toBeVisible();
+    await page.goBack();
+    await expect(page.locator('#export')).toBeHidden();
+    await ready(page);
+    await expect(page.locator('#name')).toHaveValue('UNION SQ');
+});
+
+test('a tap while zoomed paints the actual foreground tile, with undo and a shareable color', async ({ page }) => {
+    await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', {
+            value: { writeText: (s: string) => { document.body.dataset.copy = s; } },
+        });
+    });
+    await page.goto('./');
+    await ready(page);
+    await panel(page, 'Materials');
+    await page.locator('#paint').check();
+    await page.locator('#brush').fill('#ff0077');
+    await page.locator('#zoom').click();
+    const sign = page.locator('#sign');
+    const sample = () => sign.evaluate((canvas: HTMLCanvasElement) => {
+        // A pointer lands on a CSS pixel. Inspect the pieces near it in the
+        // higher-resolution painting, including either side of a grout joint.
+        const region = canvas.getContext('2d')!.getImageData(canvas.width / 2 - 24, canvas.height / 2 - 24, 48, 48);
+        let pink = 0;
+        for (let i = 0; i < region.data.length; i += 4) {
+            if (region.data[i] > 170 && region.data[i + 1] < 75 && region.data[i + 2] > 50) pink++;
+        }
+        return pink;
+    });
+    const original = await sample();
+    const box = (await page.locator('#wall').boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await ready(page);
+    await expect(page.locator('#undo')).toBeEnabled();
+    expect(await sample()).toBeGreaterThan(original);
+    await page.locator('#copy-link').click();
+    const link = await page.locator('body').getAttribute('data-copy');
+    expect(readDesign(new URL(link!).hash)?.paint?.[0].color).toBe('#ff0077');
+    await page.locator('#undo').click();
+    await ready(page);
+    expect(await sample()).toEqual(original);
+    await page.goto(link!);
+    await ready(page);
+    expect(await sample()).toBeGreaterThan(original);
+    await page.locator('#name').fill('New cuts');
+    await panel(page, 'Materials');
+    await expect(page.locator('#clear-paint')).toBeDisabled();
+});

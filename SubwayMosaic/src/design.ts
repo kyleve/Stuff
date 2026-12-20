@@ -2,13 +2,48 @@ import type { Material } from './geometry.ts';
 
 export type Style = 'irt' | 'dual' | 'ind';
 export type Palette = Record<Material, string> & { name: string };
+export const motifs = {
+    monarch: 'Monarch',
+    whale: 'Whale',
+    flower: 'Flower',
+    bridge: 'Bridge',
+    monogram: 'Initials',
+} as const;
+export type Motif = keyof typeof motifs;
+export const tileColors = {
+    field: 'Field', letter: 'Letters', outer: 'Border', rim: 'Rim',
+    trim: 'Trim', accent: 'Accent', wall: 'Wall',
+};
+export type TileColor = keyof typeof tileColors;
+export const arrows = { left: '← Left', right: '→ Right', both: '↔ Both', none: 'No arrow' };
+export interface Direction {
+    text: string;
+    arrow: keyof typeof arrows;
+}
+
+// Leave space in the shared URL for both station lines and directions.
+export const maxPaint = 96;
 
 export interface Design {
     text: string;
     style: Style;
     palette: number;
     wear: number;
+    line2?: string;
+    layout?: 'equal' | 'subtitle';
+    directions?: Direction[];
+    motif?: Motif;
+    colors?: Partial<Record<TileColor, string>>;
+    grout?: string;
+    gloss?: number;
+    light?: number;
+    paint?: { tile: number; color: string }[];
 }
+
+const enamel = {
+    ink: '#191713', ivory: '#fff1cd', orange: '#ee8321', gold: '#edb33d',
+    ocean: '#2c5982', sky: '#83bbca', leaf: '#42744c', coral: '#cc513c',
+};
 
 function palette(
     name: string,
@@ -19,7 +54,7 @@ function palette(
     accent: string,
     letter = '#f3ead4',
 ): Palette {
-    return { name, wall: '#e5e3da', field, outer, rim, trim, accent, letter };
+    return { ...enamel, name, wall: '#e5e3da', field, outer, rim, trim, accent, letter };
 }
 
 function band(name: string, border: string, field = '#15171c'): Palette {
@@ -66,15 +101,25 @@ export const styles = {
 
 export const initial: Design = { text: 'PRINCE ST', style: 'dual', palette: 0, wear: 0.4 };
 export const maxLength = 24;
-export const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,'-&!/";
+export const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,'-&!/·";
+
+export function colorsFor(design: Design): Palette {
+    return { ...styles[design.style].palettes[design.palette], ...design.colors };
+}
+
+export function groutColor({ style, wear, grout }: Design) {
+    if (grout) return grout;
+    const base = Math.round((style === 'ind' ? 123 : 149) - 46 * wear);
+    return '#' + [base + 6, base + 2, base - 8].map(n => n.toString(16).padStart(2, '0')).join('');
+}
 
 /** Never silently omit characters from someone's sign. */
-export function lettering(input: string): { text: string; error?: string } {
+export function lettering(input: string, limit = maxLength): { text: string; error?: string } {
     const text = input.trim().replace(/\s+/g, ' ').replace(/[‘’]/g, "'").replace(/[–—]/g, '-').toUpperCase();
     if (!text) return { text: '', error: 'Enter a name to make a mosaic.' };
-    if (text.length > maxLength) return { text: '', error: 'Use up to 24 characters.' };
+    if (text.length > limit) return { text: '', error: 'Use up to ' + limit + ' characters.' };
     if (Array.from(text).some((c) => !alphabet.includes(c))) {
-        return { text: '', error: "Use A–Z, 0–9, spaces or these marks  . , ' - & ! /" };
+        return { text: '', error: "Use A–Z, 0–9, spaces or these marks  . , ' - & ! / ·" };
     }
     return { text };
 }

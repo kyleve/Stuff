@@ -1,0 +1,25 @@
+---
+import { stations } from './stations.ts';
+import { styles } from './design.ts';
+---
+<dialog id="library" aria-labelledby="library-title">
+    <div class="library-heading">
+        <form method="dialog"><button aria-label="Close station library" class="close">×</button></form>
+        <h2 id="library-title">Station library</h2>
+    </div>
+    <p>Choose a wall to customize. Explore 12 stations based on photographs and one imagined design.</p>
+    <div class="library-grid">
+        {stations.map(({name, design, source}, index) => (
+            <div class="station">
+                <button class="station-choice" data-station={index} aria-label={'Use ' + name}>
+                    <canvas aria-hidden="true"></canvas>
+                    <span>{name}</span>
+                </button>
+                <div class="station-meta">
+                    <span>{styles[design.style].title}</span>
+                    {source ? <a href={source} target="_blank" rel="noreferrer" aria-label={'Photo of ' + name}>Photo ↗</a> : <span>Imagined wall</span>}
+                </div>
+            </div>
+        ))}
+    </div>
+</dialog>

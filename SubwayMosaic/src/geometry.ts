@@ -1,6 +1,8 @@
 export type Point = [number, number];
 export type Polygon = Point[];
-export type Material = 'wall' | 'outer' | 'rim' | 'trim' | 'accent' | 'field' | 'letter';
+export type Material =
+    | 'wall' | 'outer' | 'rim' | 'trim' | 'accent' | 'field' | 'letter'
+    | 'ink' | 'ivory' | 'orange' | 'gold' | 'ocean' | 'sky' | 'leaf' | 'coral';
 export type PlaceTile = (shape: Polygon, material: Material) => void;
 
 export interface Glyph {

@@ -1,0 +1,382 @@
+#export {
+    max-width: 94vw;
+}
+
+.export-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+}
+
+.proof-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: clamp(110px, 23dvh, 200px);
+    border-radius: 4px;
+    overflow: hidden;
+    background: var(--soft);
+}
+
+#proof {
+    position: absolute;
+    width: auto;
+    max-width: calc(100% - 20px);
+    max-height: calc(100% - 20px);
+    box-shadow: 0 1px 5px #0002;
+}
+
+@media (width >= 800px) {
+    #export {
+        width: min(1000px, 94vw);
+    }
+
+    .export-layout {
+        grid-template-columns: 1fr minmax(360px, 43%);
+        gap: 26px;
+    }
+
+    .proof-wrap {
+        height: auto;
+        min-height: 340px;
+    }
+
+    #proof {
+        max-width: calc(100% - 40px);
+        max-height: calc(100% - 40px);
+    }
+}
+
+#expand-proof {
+    position: absolute;
+    inset: 0;
+    justify-content: end;
+    align-items: end;
+    padding: 7px;
+    background: transparent;
+    outline-offset: -3px;
+    cursor: zoom-in;
+}
+
+#expand-proof:disabled {
+    visibility: hidden;
+}
+
+#expand-proof svg,
+#large-preview span {
+    width: 32px;
+    height: 32px;
+    padding: 6px;
+    background: var(--paper);
+    border-radius: 4px;
+    box-shadow: 0 1px 5px #0003;
+}
+
+#large-preview {
+    padding: 0;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    background: var(--ink);
+}
+
+#large-preview canvas {
+    width: auto;
+    max-width: 100%;
+    max-height: 100%;
+}
+
+#large-preview span {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    line-height: 20px;
+    font-weight: 400;
+    font-size: 24px;
+}
+
+#export:has(#include-wall:not(:checked)) #proof,
+#large-preview.transparent canvas {
+    background: repeating-conic-gradient(white 0 25%, #dededb 0 50%) 0 0 / 14px 14px;
+}
+
+#export legend {
+    margin-bottom: 8px;
+    font-size: 16px;
+}
+
+.export-row {
+    display: grid;
+    grid-template-columns: 2fr 3fr;
+    gap: 18px;
+}
+
+.export-choices {
+    display: flex;
+    gap: 4px;
+}
+
+.export-choices label {
+    display: flex;
+    flex: 1;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    position: relative;
+    min-height: 42px;
+    border: 1px solid #a6a6a2;
+    border-radius: 4px;
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.export-choices label:where(:has(#wallpaper)) {
+    flex: 1.5;
+}
+
+.export-choices label:hover {
+    background: var(--soft);
+}
+
+.export-choices label:has(:checked) {
+    box-shadow: inset 0 0 0 1px var(--ink);
+    border-color: var(--ink);
+    background: #fff4c9;
+}
+
+.export-choices input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    margin: 0;
+    width: 100%;
+    height: 100%;
+}
+
+#devices {
+    position: relative;
+    margin-top: 18px;
+}
+
+#devices label {
+    flex-direction: column;
+    font-size: 13px;
+    padding-block: 8px;
+}
+
+#devices label svg {
+    width: 24px;
+    height: 24px;
+    stroke-width: 1.6;
+}
+
+#rotate {
+    position: absolute;
+    bottom: 100%;
+    right: 0;
+    padding: 0 4px;
+    min-height: 36px;
+    gap: 5px;
+    font-size: 14px;
+}
+
+#aspect,
+#margin-value {
+    color: var(--quiet);
+    font-size: 14px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: normal;
+    margin-left: 6px;
+}
+
+#margin-option {
+    margin-top: 16px;
+}
+
+#margin-option .caption {
+    font-size: 16px;
+    margin-bottom: 2px;
+}
+
+.export-check {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 16px 0 2px;
+}
+
+.export-check input {
+    margin: 0;
+    width: 18px;
+    height: 18px;
+}
+
+#wall-detail,
+#vector-detail,
+#share-status {
+    font-size: 14px;
+}
+
+#wall-detail {
+    padding-left: 27px;
+}
+
+#resolution,
+#vector-detail {
+    margin-top: 16px;
+}
+
+#resolution {
+    position: relative;
+}
+
+#file-detail {
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    color: var(--quiet);
+    margin-bottom: 8px;
+}
+
+#edge-row:not([hidden]),
+#dimension-row:not([hidden]) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 10px;
+    gap: 8px;
+}
+
+#dimension-row label {
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
+}
+
+#dimension-row span {
+    align-self: end;
+    line-height: 40px;
+}
+
+#custom-size input[type='number'] {
+    padding: 8px;
+    border-radius: 4px;
+    border: 1px solid #92928d;
+    text-align: right;
+}
+
+#long-edge {
+    width: 105px;
+}
+
+#dimension-row input {
+    width: 100%;
+    margin-top: 4px;
+    font-size: 16px;
+}
+
+.export-actions {
+    margin-top: 22px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.export-actions button {
+    flex: 1 0 auto;
+    font-weight: 700;
+    min-height: 48px;
+    padding-inline: 12px;
+}
+
+#share-image[hidden] {
+    display: none;
+}
+
+#share-image {
+    border: 1px solid var(--ink);
+}
+
+#share-status:not(:empty) {
+    margin-top: 8px;
+}
+
+.export-actions [aria-busy='true'] {
+    opacity: 1;
+}
+
+.export-actions [aria-busy='true']::before {
+    content: '';
+    width: 13px;
+    height: 13px;
+    border: 2px solid var(--yellow);
+    border-right-color: transparent;
+    border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .export-actions [aria-busy='true']::before {
+        animation: spin 0.8s linear infinite;
+    }
+}
+
+@media (width <= 465px) {
+    .export-row {
+        gap: 10px;
+    }
+
+    .export-choices label {
+        font-size: 13px;
+    }
+
+    #devices label {
+        font-size: 12px;
+    }
+
+    .export-actions button {
+        font-size: 14px;
+        padding-inline: 8px;
+    }
+}
+
+@media (width <= 365px) {
+    #export {
+        padding: 16px;
+    }
+
+    #export .close {
+        top: 10px;
+        right: 10px;
+    }
+
+    .export-actions button {
+        font-size: 13px;
+    }
+
+    #devices label {
+        font-size: 11px;
+    }
+}
+
+@media (width < 320px) {
+    .export-row {
+        grid-template-columns: 1fr;
+    }
+}
+
+#large-preview button {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    background: transparent;
+    cursor: zoom-out;
+}

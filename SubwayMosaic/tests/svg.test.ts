@@ -8,7 +8,7 @@ void test('each tile has an editable polygon in layout order, with optional wall
     for (const style of ['irt', 'dual', 'ind'] as const) {
         const mosaic = compose({ ...initial, text: 'A', style });
         for (const wall of [true, false]) {
-            const output = svg(mosaic, framing(mosaic, wall));
+            const output = svg(mosaic, framing(mosaic, wall), wall);
             const pieces = mosaic.tiles.filter((tile) => wall || tile.material !== 'wall');
             const polygons = Array.from(output.matchAll(/<polygon points="([^"]+)"/g));
             assert.equal(polygons.length, pieces.length);
@@ -26,10 +26,10 @@ void test('each tile has an editable polygon in layout order, with optional wall
 void test('export treats the station name as XML text and preserves the selected finish', () => {
     const mosaic = compose({ ...initial, text: 'A&B', wear: 0 });
     const view = framing(mosaic, false);
-    const clean = svg(mosaic, view);
+    const clean = svg(mosaic, view, false);
     assert.match(clean, /<title>A&amp;B<\/title>/);
-    assert.equal(clean, svg(mosaic, view));
-    assert.notEqual(clean, svg({ ...mosaic, design: { ...mosaic.design, wear: 1 } }, view));
+    assert.equal(clean, svg(mosaic, view, false));
+    assert.notEqual(clean, svg({ ...mosaic, design: { ...mosaic.design, wear: 1 } }, view, false));
     const unsafe = { ...mosaic, design: { ...mosaic.design, text: '</title><script>' } };
-    assert.match(svg(unsafe, view), /&lt;\/title&gt;&lt;script&gt;/);
+    assert.match(svg(unsafe, view, false), /&lt;\/title&gt;&lt;script&gt;/);
 });

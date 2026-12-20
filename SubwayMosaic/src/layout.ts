@@ -1,9 +1,13 @@
 import { random, rectangle, type Material, type PlaceTile, type Point, type Polygon } from './geometry.ts';
-import { styles, type Design } from './design.ts';
+import { colorsFor, type Design, type Palette } from './design.ts';
 import { noise } from './noise.ts';
-import { indGlyph, indPitch } from './ind.ts';
+import { indPitch } from './ind.ts';
 import { irtFrame, irtInset } from './irt-frame.ts';
-import { classicGlyph } from './classic.ts';
+import { placeLine, typeset } from './lines.ts';
+import { diamond, placeExtras } from './directions.ts';
+import type { Size } from './size.ts';
+
+export { balanceLines } from './lines.ts';
 
 export interface Tile {
     shape: Polygon;
@@ -21,6 +25,9 @@ export interface Mosaic {
     width: number;
     height: number;
     inset: number;
+    bounds: View;
+    backing: View[];
+    frame: ExportFrame;
 }
 
 export type View = { x: number; y: number; width: number; height: number };
@@ -28,18 +35,55 @@ export type View = { x: number; y: number; width: number; height: number };
 // All measurements are relative to the upper-left corner of the colored field.
 export type Preview = 'compact' | 'wide';
 
+export interface ExportFrame {
+    margin?: number;
+    wallpaper?: Size;
+    exact?: Size;
+}
+
+function wallPitch(mosaic: Mosaic) {
+    return mosaic.design.style === 'ind' ? 5.8 : 4.5;
+}
+
 export function framing(mosaic: Mosaic, wall: boolean, preview?: Preview): View {
-    const { width, height, inset } = mosaic;
+    const box = mosaic.bounds;
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
     if (preview) {
-        // Keep the controls stationary while editing. Short words retain the
-        // same scale across eras. On phones leave room for the zoom control.
-        const w = Math.max(preview === 'compact' ? 112 : 145, width + 2 * inset + 12);
-        const h = w / (preview === 'compact' ? 1.8 : 2.9);
-        return { x: (width - w) / 2, y: (height - h) / 2, width: w, height: h };
+        const compact = preview === 'compact';
+        const aspect = compact ? 1.8 : 2.9;
+        // A direction or illustration can reach into the bottom corner.
+        // Fit it above or beside the zoom button, whichever leaves more room.
+        const { line2, motif, directions } = mosaic.design;
+        const beside = box.width / (compact ? 0.72 : 0.84);
+        const above = box.height * 2 * aspect;
+        const clear = line2 || motif || directions?.length ? Math.min(above, beside) : 0;
+        const width = Math.max(compact ? 112 : 145, box.width + 12, (box.height + 10) * aspect, clear);
+        const height = width / aspect;
+        return { x: cx - width / 2, y: cy - height / 2, width, height };
     }
-    const h = height + 2 * inset + (wall ? 10 : 0);
-    const w = wall ? Math.max(1.8 * h, width + 2 * inset + 12) : width + 2 * inset;
-    return { x: (width - w) / 2, y: (height - h) / 2, width: w, height: h };
+    const { margin = 1, exact, wallpaper } = mosaic.frame;
+    const padding = wall ? margin * wallPitch(mosaic) : 0;
+    const screen = exact ?? (wall ? wallpaper : undefined);
+    if (!screen) {
+        if (!wall) return box;
+        return {
+            x: box.x - padding, y: box.y - padding,
+            width: box.width + 2 * padding, height: box.height + 2 * padding,
+        };
+    }
+    // A fixed frame must grow on both axes together. Measure all the cuts
+    // before adding the margin so even an overhanging arrow stays in frame.
+    const ratio = screen.width / screen.height;
+    const clock = wall && wallpaper && ratio < 1;
+    const paddedHeight = box.height + 2 * padding;
+    // In portrait the top third is for the clock. Keep the sign centered
+    // at 57% of the screen with room above and below it, even for tall art.
+    const center = clock ? 0.57 : 0.5;
+    const usable = clock ? 2 * (center - 1 / 3) : 1;
+    const height = Math.max((box.width + 2 * padding) / ratio, paddedHeight / usable);
+    const width = height * ratio;
+    return { x: cx - width / 2, y: cy - height * center, width, height };
 }
 
 function surround(
@@ -76,51 +120,53 @@ function dualFrame(width: number, height: number, tile: PlaceTile) {
     surround(width, height, 4, 4, 8, 'outer', tile);
 }
 
-function wallTiles(width: number, height: number, inset: number, square: boolean, tile: PlaceTile) {
-    const h = square ? 5.8 : 4.5;
+function wallTiles(mosaic: Mosaic, tile: PlaceTile) {
+    const { inset, width, height } = mosaic;
+    const frames = [framing(mosaic, true), framing(mosaic, true, 'wide'), framing(mosaic, true, 'compact')];
+    const top = Math.min(...frames.map(view => view.y)) - 1;
+    const bottom = Math.max(...frames.map(view => view.y + view.height)) + 1;
+    const left = Math.min(...frames.map(view => view.x)) - 1;
+    const right = Math.max(...frames.map(view => view.x + view.width)) + 1;
+    const square = mosaic.design.style === 'ind';
+    const h = wallPitch(mosaic);
     const w = square ? h : 2 * h;
-    const padding = Math.ceil((Math.max(112, width + 2 * inset + 12) / 1.8 - height) / (2 * h));
-    const rows = Math.ceil((height + 2 * inset) / h);
-    const extra = Math.ceil(Math.max(12, (145 - width) / 2) / w) + 1;
-    for (let row = -padding; row < rows + padding; row++) {
+    for (let row = Math.floor((top + inset) / h); row * h - inset < bottom; row++) {
         const start = -inset - (square ? 0 : ((row & 1) * w) / 2);
-        for (let x = start - extra * w; x < width + inset + extra * w; x += w) {
-            const y = -inset + row * h;
+        const y = row * h - inset;
+        for (let col = Math.floor((left - start) / w); col * w + start < right; col++) {
+            const x = col * w + start;
             if (x >= -inset && x + w <= width + inset && y >= -inset && y + h <= height + inset) continue;
             tile(rectangle(x, y, w, h), 'wall');
         }
     }
 }
 
-// One unit is one ordinary Prince Street tessera. The IND grid is 15 rows
-// per capital, so a common 16-unit cap height takes slightly larger pieces.
-export function compose(design: Design): Mosaic {
-    const { style, palette, text } = design;
-    const ind = style === 'ind';
-    const early = style === 'irt';
-    const pitch = ind ? indPitch : 1;
-    const inset = ind ? 4 * pitch : early ? irtInset : 8;
-    const colors = styles[style].palettes[palette];
-    const gap = ind ? 2 * pitch : early ? 2.15 : 2.86;
-    const keys = ind ? (text.match(/(?<=\d)(?:ST|ND|RD|TH)\b|./g) ?? []) : Array.from(text);
-    let run = 0;
-    const letters = keys.map((key, i) => {
-        const seed = 7319 + 1337 * i + key.charCodeAt(0);
-        const glyph = ind ? indGlyph(key, seed) : classicGlyph(key, early, seed);
-        if (i > 0) run += ind ? gap : '.,'.includes(key) ? 0.85 : gap;
-        const x = run;
-        run += glyph.width;
-        return { glyph, x };
-    });
-    const margin = ind ? 6 * pitch : early ? 4 : 3.3;
-    const width = Math.ceil(Math.max(run + 2 * margin, 18) / pitch - 1e-8) * pitch;
-    const height = early ? 22 : 16 + 4 * pitch;
-    const left = (width - run) / 2;
-    const top = (height - 16) / 2;
-    const tiles: Tile[] = [];
-    const dice = random(156);
+// Measure the cut pieces rather than assuming the main tablet is widest.
+// A short name can have long directions and a motif extending past both ends.
+function bounds(tiles: Tile[]): View {
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    for (const { shape } of tiles) {
+        for (const [x, y] of shape) {
+            left = Math.min(left, x);
+            top = Math.min(top, y);
+            right = Math.max(right, x);
+            bottom = Math.max(bottom, y);
+        }
+    }
+    return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
+// Grout fills the joints inside each sign. Keep its outer edge under the
+// perimeter tiles so their irregular cuts still define the silhouette.
+function groutBed({ x, y, width, height }: View): View {
+    const inset = 0.15;
+    return { x: x + inset, y: y + inset, width: width - 2 * inset, height: height - 2 * inset };
+}
+
+function placer(tiles: Tile[], colors: Palette, ind: boolean): PlaceTile {
+    const finish = random(156);
     const irregularity = ind ? 0.42 : 1;
-    const place: PlaceTile = (points, material) => {
+    return (points, material) => {
         // Distorting shared corners in world space keeps adjacent pieces together.
         const shape = points.map(([x, y]): Point => [
             x + irregularity * (0.16 * noise(0.36 * x, 0.27 * y) + 0.078 * noise(2 * x, 1.4 * y)),
@@ -128,6 +174,9 @@ export function compose(design: Design): Mosaic {
         ]);
         const x = shape.reduce((sum, p) => sum + p[0], 0) / shape.length;
         const y = shape.reduce((sum, p) => sum + p[1], 0) / shape.length;
+        // Wallpaper adds rows above the sign. Seed the wall by location so
+        // existing wall tiles keep their glaze when the crop changes.
+        const dice = material === 'wall' ? random(Math.round(x * 8191 + y * 63533)) : finish;
         const tint = material === 'letter' || material === 'wall' ? 0.52 : 1;
         const shade = (dice() + dice() - 1) * 19 * tint;
         const hue = (dice() - 0.5) * 13 * tint;
@@ -135,8 +184,29 @@ export function compose(design: Design): Mosaic {
         const rgb: Tile['rgb'] = [(hex >> 16) + shade + hue, ((hex >> 8) & 255) + shade, (hex & 255) + shade - hue];
         tiles.push({ shape, material, x, y, rgb, tiltX: dice() - 0.5, tiltY: dice() - 0.5, gloss: dice() });
     };
+}
 
-    wallTiles(width, height, inset, ind, place);
+// One unit is one ordinary Prince Street tessera. The IND grid is 15 rows
+// per capital, so a common 16-unit cap height takes slightly larger pieces.
+export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
+    const { style } = design;
+    const ind = style === 'ind';
+    const early = style === 'irt';
+    const pitch = ind ? indPitch : 1;
+    const inset = ind ? 4 * pitch : early ? irtInset : 8;
+    const first = typeset(design.text, style);
+    const second = design.line2 ? typeset(design.line2, style) : undefined;
+    const subtitle = second && design.layout === 'subtitle';
+    const scale = subtitle ? 10 * pitch / 16 : 1;
+    const run = Math.max(first.width, (second?.width ?? 0) * scale);
+    const margin = ind ? 6 * pitch : early ? 4 : 3.3;
+    const width = Math.ceil(Math.max(run + 2 * margin, 18) / pitch - 1e-8) * pitch;
+    const padding = second ? (subtitle && !ind ? 5 : 3) * pitch : early ? 3 : 2 * pitch;
+    const height = 16 + 2 * padding + (second ? 4 * pitch + 16 * scale : 0);
+    const colors = colorsFor(design);
+    const tiles: Tile[] = [];
+    const place = placer(tiles, colors, ind);
+
     if (ind) surround(width, height, 0, inset, inset, 'outer', place);
     else if (early) irtFrame(width, height, place);
     else dualFrame(width, height, place);
@@ -151,17 +221,40 @@ export function compose(design: Design): Mosaic {
             x = end;
         }
     }
-    // A contour can project into the next glyph's space. Lay every contour
-    // before any ivory pieces so adjacent letters can never cut one another.
-    for (const layer of ['outline', 'face'] as const) {
-        for (const { glyph, x } of letters) {
-            for (const polygon of glyph[layer]) {
-                place(
-                    polygon.map(([a, b]) => [a + left + x, b + top]),
-                    layer === 'face' ? 'letter' : 'field',
-                );
+
+    // If the IND lines differ by an odd number of squares, center to the
+    // nearest course to avoid a half-tile offset at every stem.
+    const center = (length: number) => ind
+        ? Math.round((width - length) / (2 * pitch)) * pitch + length / 2
+        : width / 2;
+    placeLine(first, center(first.width), padding + 8, 1, place);
+    if (second) {
+        const cy = height - padding - 8 * scale;
+        const space = (width - second.width * scale) / 2;
+        if (subtitle && !ind && space >= 18) {
+            for (const cx of [space / 2, width - space / 2]) {
+                for (let u = -7; u < 7; u++) {
+                    for (let v = -1; v < 1; v++) place(rectangle(cx + u, cy + v, 1, 1), 'trim');
+                }
+                diamond(cx, cy, place);
             }
         }
+        placeLine(second, center(second.width * scale), cy, scale, place);
     }
-    return { design, tiles, width, height, inset };
+    const strip = placeExtras(design, width / 2, height + inset, width + 2 * inset, place);
+    // Indices count only the foreground. Wider wallpaper crops prepend
+    // more wall tiles, but the same stroke must still land on the same cut.
+    for (const { tile, color } of design.paint ?? []) {
+        const piece = tiles[tile];
+        if (!piece) continue;
+        const hex = parseInt(color.slice(1), 16);
+        piece.rgb = [hex >> 16, (hex >> 8) & 255, hex & 255];
+    }
+    const backing = [groutBed({ x: -inset, y: -inset, width: width + 2 * inset, height: height + 2 * inset })];
+    if (strip) backing.push(groutBed(strip));
+    const mosaic = { design, tiles, width, height, inset, bounds: bounds(tiles), backing, frame };
+    const wall: Tile[] = [];
+    wallTiles(mosaic, placer(wall, colors, ind));
+    mosaic.tiles = wall.concat(tiles);
+    return mosaic;
 }

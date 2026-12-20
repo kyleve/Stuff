@@ -372,6 +372,9 @@ export function classicGlyph(ch: string, early: boolean, seed: number): Glyph {
         case '-':
             bar(0, 7.8, 5, early ? thick : 1.46);
             break;
+        case '·':
+            vertical(0, 8 - thick / 2, 8 + thick / 2);
+            break;
         case '.':
         case ',':
             vertical(0, 16 - thick, 16);

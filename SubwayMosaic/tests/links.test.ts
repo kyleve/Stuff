@@ -1,0 +1,36 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { initial, type Design } from '../src/design.ts';
+import { editableLink, readDesign } from '../src/links.ts';
+
+const address = 'https://example.test/Stuff/subway-tile/';
+const full: Design = {
+    ...initial, text: "A & B'S · MUSEUM", layout: 'equal', line2: 'NATURAL HISTORY.', motif: 'monarch',
+    directions: [{ text: '1/2', arrow: 'both' }, { text: '81ST ST', arrow: 'right' }],
+    light: 0, gloss: 1, grout: '#000000', colors: { outer: '#FFFFFF', letter: '#aabbcc' },
+    paint: [{ tile: 0, color: '#002211' }, { tile: 50245, color: '#ee9922' }],
+};
+
+void test('editable links restore the whole wall without putting the name in the page request', () => {
+    for (const design of [initial, full]) {
+        const url = new URL(editableLink(design, address + '#old'));
+        assert.deepEqual(readDesign(url.hash), design);
+        url.hash = '';
+        assert.equal(url.href, address);
+    }
+});
+
+void test('reject unknown, oversized and invalid settings before rendering', () => {
+    const hash = new URL(editableLink(full, address)).hash;
+    for (const [key, value] of Object.entries({
+        v: '3', name: 'x'.repeat(60), line: '<script>', style: '__proto__', palette: '5', wear: 'NaN',
+        layout: 'unknown', art: 'constructor', sign: '12345678901234567', arrow: 'up',
+        outer: 'url(test)', grout: 'red', light: '2', gloss: '-1', paint: '00XYZ!',
+    })) {
+        const params = new URLSearchParams(hash.slice(1));
+        params.set(key, value);
+        assert.equal(readDesign('#' + params.toString()), undefined, key);
+    }
+    assert.equal(readDesign(hash + '&sign=EXIT&arrow=both'), undefined);
+    assert.equal(readDesign(hash + '&x=' + 'a'.repeat(2048)), undefined);
+});

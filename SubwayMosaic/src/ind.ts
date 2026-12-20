@@ -343,6 +343,9 @@ export function indGlyph(ch: string, seed: number): Glyph {
         case ',':
             diagonal([1, 13, 3, 13], [0, 17, 2, 17], 2);
             return finish(3);
+        case '·':
+            block(0, 7, 2, 2);
+            return finish(2);
         case '.':
             block(0, 13, 2, 2);
             return finish(2);

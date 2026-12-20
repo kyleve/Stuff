@@ -1,13 +1,27 @@
-import { initial, lettering, maxLength, styles, type Design, type Style } from './design.ts';
-import type { Preview } from './layout.ts';
-import type { Painting, PaintRequest, PaintResult } from './paint.worker.ts';
+import { colorsFor, groutColor, initial, lettering, maxLength, maxPaint, styles, type Design, type Direction, type Motif, type Style, type TileColor } from './design.ts';
+import type { Painting } from './paint.worker.ts';
+import { setupExport } from './export.ts';
+import { balanceLines } from './lines.ts';
+import { editableLink, readDesign } from './links.ts';
+import { byId, draw, progressIndicator, raster } from './painting.ts';
+import { selectPanel, setupPickers } from './pickers.ts';
 
-function byId<T extends HTMLElement = HTMLElement>(id: string) {
-    const node = document.getElementById(id);
-    if (!node) throw new Error('Missing ' + id);
-    return node as T;
-}
-
+const second = byId<HTMLInputElement>('second');
+const layout = byId<HTMLSelectElement>('layout');
+const labels = [0, 1].map(i => ({
+    field: byId<HTMLInputElement>('direction-' + i),
+    arrow: byId<HTMLSelectElement>('arrow-' + i),
+}));
+const copy = byId<HTMLButtonElement>('copy-link');
+const notice = byId('notice');
+const paint = byId<HTMLInputElement>('paint');
+const tip = byId('paint-tip');
+const undo = byId<HTMLButtonElement>('undo');
+const clear = byId<HTMLButtonElement>('clear-paint');
+let pieces: Painting['pieces'];
+const colors = document.querySelectorAll<HTMLInputElement>('[data-color]');
+const artwork = document.querySelectorAll<HTMLInputElement>('[name="motif"]');
+const finish = ['gloss', 'light'] as const;
 const name = byId<HTMLInputElement>('name');
 const slider = byId<HTMLInputElement>('wear');
 const sign = byId<HTMLCanvasElement>('sign');
@@ -16,71 +30,20 @@ const stage = byId('preview');
 const message = byId('message');
 const zoom = byId<HTMLButtonElement>('zoom');
 const exportButton = byId<HTMLButtonElement>('export-button');
-const sheet = byId<HTMLDialogElement>('export');
-const proof = byId<HTMLCanvasElement>('proof');
-const surround = byId<HTMLInputElement>('include-wall');
-const download = byId<HTMLButtonElement>('download');
 const guide = byId<HTMLDialogElement>('guide');
 const swatches = document.querySelectorAll<HTMLInputElement>('input[name="palette"]');
 const eras = document.querySelectorAll<HTMLInputElement>('input[name="style"]');
-const png = document.querySelector<HTMLInputElement>('input[value="png"]')!;
 const samples = document.querySelectorAll<HTMLCanvasElement>('[data-style]');
 let design = { ...initial };
 
-// Keep one delay across consecutive edits so the indicator stays up until
-// the newest result arrives, even while the user drags the weathering slider.
-function progressIndicator(status: HTMLElement, label: string) {
-    let timer: number | undefined;
-    return (busy: boolean) => {
-        if (!busy) {
-            window.clearTimeout(timer);
-            timer = undefined;
-            status.textContent = '';
-        } else if (timer === undefined && !status.textContent) {
-            timer = window.setTimeout(() => {
-                status.textContent = label;
-            }, 150);
-        }
-    };
-}
 const previewProgress = progressIndicator(byId('progress'), 'Updating mosaic…');
-const proofProgress = progressIndicator(byId('proof-progress'), 'Updating preview…');
 
-// A worker keeps typing and scrolling responsive while shading millions of
-// pixels. It returns exactly one result per request, in posting order.
-const artist = new Worker(new URL('./paint.worker.ts', import.meta.url), { type: 'module' });
-const replies: ((result: PaintResult) => void)[] = [];
-let unavailable = false;
-artist.onmessage = ({ data }: MessageEvent<PaintResult>) => replies.shift()?.(data);
-artist.onerror = () => {
-    unavailable = true;
-    for (const reply of replies.splice(0)) reply(null);
-};
-
-function request(job: PaintRequest) {
-    return new Promise<PaintResult>((resolve) => {
-        if (unavailable) return resolve(null);
-        replies.push(resolve);
-        artist.postMessage(job);
-    });
-}
-
-async function raster(design: Design, width: number, wall: boolean, preview?: Preview) {
-    const image = await request({ design, width, wall, preview, format: 'raster' });
-    return image && typeof image !== 'string' ? image : null;
-}
-
-function draw(canvas: HTMLCanvasElement, image: Painting) {
-    canvas.width = image.width;
-    canvas.height = image.height;
-    canvas.getContext('2d')!.putImageData(new ImageData(image.pixels, image.width, image.height), 0, 0);
-}
 
 function updatePalette() {
     const palettes = styles[design.style].palettes;
     swatches.forEach((input, i) => {
         const p = palettes[i];
-        input.checked = i === design.palette;
+        input.checked = !design.colors && i === design.palette;
         input.setAttribute('aria-label', p.name);
         const label = input.labels![0];
         label.title = p.name;
@@ -88,7 +51,18 @@ function updatePalette() {
         label.style.setProperty('--stripe', design.style === 'ind' ? p.outer : p.trim);
         label.style.setProperty('--end', design.style === 'ind' ? p.letter : p.accent);
     });
-    byId('palette-name').textContent = palettes[design.palette].name;
+    byId('palette-name').textContent = design.colors ? 'Custom colors' : palettes[design.palette].name;
+    const palette = colorsFor(design);
+    for (const input of colors) {
+        const key = input.dataset.color as TileColor | 'grout';
+        input.parentElement!.hidden = design.style === 'ind' && ['trim', 'rim', 'accent'].includes(key);
+        input.value = key === 'grout' ? groutColor(design) : palette[key];
+    }
+    for (const key of finish) {
+        const range = byId<HTMLInputElement>(key);
+        range.value = String(Math.round(100 * (design[key] ?? 0.5)));
+        byId('materials').querySelector('output[for="' + key + '"]')!.textContent = range.value + '%';
+    }
 }
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
@@ -124,6 +98,33 @@ zoom.onkeydown = (event) => {
     );
 };
 let drag: { id: number; x: number; y: number; originX: number; originY: number } | undefined;
+
+function paintTip() {
+    const count = design.paint?.length ?? 0;
+    undo.disabled = clear.disabled = !count;
+    tip.textContent = !paint.checked && !count ? '' :
+        count === maxPaint ? 'All ' + maxPaint + ' strokes used. Undo a stroke to paint again.' :
+        (paint.checked ? 'Tap a tile on the sign or artwork. Use the magnifier for detail. ' : '') +
+        'Changing the text, layout, style or artwork clears painted tiles. ' + count + ' / ' + maxPaint;
+}
+
+function paintTile(x: number, y: number) {
+    if (!pieces || (design.paint?.length ?? 0) >= maxPaint) return;
+    const rect = sign.getBoundingClientRect();
+    const column = Math.floor((x - rect.left) * sign.width / rect.width);
+    const row = Math.floor((y - rect.top) * sign.height / rect.height);
+    const id = pieces.ids[row * sign.width + column];
+    if (id === undefined || id === 0xffffffff || id < pieces.first) {
+        tip.textContent = 'Choose a tile on the sign or artwork. Use Wall to change the surrounding tiles.';
+        return;
+    }
+    const stroke = { tile: id - pieces.first, color: byId<HTMLInputElement>('brush').value };
+    edit({ paint: [...(design.paint ?? []), stroke] });
+}
+
+paint.onchange = paintTip;
+undo.onclick = () => edit({ paint: design.paint?.slice(0, -1) });
+clear.onclick = () => edit({ paint: undefined });
 sign.onpointerdown = (event) => {
     if (!event.isPrimary || event.button !== 0) return;
     sign.setPointerCapture(event.pointerId);
@@ -139,6 +140,11 @@ sign.onpointermove = (event) => {
 sign.onpointerup = (event) => {
     if (!drag || drag.id !== event.pointerId) return;
     if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5) {
+        if (paint.checked && !byId('materials').hidden) {
+            drag = undefined;
+            paintTile(event.clientX, event.clientY);
+            return;
+        }
         const rect = wall.getBoundingClientRect();
         setZoom(!enlarged, (event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height);
     }
@@ -171,10 +177,14 @@ async function refresh() {
                 break;
             }
             draw(sign, image);
+            pieces = image.pieces;
             message.textContent = '';
             sign.hidden = false;
-            sign.setAttribute('aria-label', current.text + ' in the ' + styles[current.style].title + ' style');
-            exportButton.disabled = zoom.disabled = false;
+            const name = [current.text, current.line2].filter(Boolean).join(' / ');
+            const signs = current.directions?.map(d => d.text + ' (' + d.arrow + ')') ?? [];
+            const description = [name + ' in the ' + styles[current.style].title + ' style', ...signs, current.motif];
+            sign.setAttribute('aria-label', description.filter(Boolean).join(', '));
+            exportButton.disabled = zoom.disabled = copy.disabled = false;
             break;
         }
     } finally {
@@ -184,170 +194,178 @@ async function refresh() {
     }
 }
 
+function lines(enabled: boolean) {
+    byId('second-wrap').hidden = layout.hidden = !enabled;
+    byId('add-line').hidden = enabled;
+    name.maxLength = enabled ? maxLength : 2 * maxLength;
+    if (!enabled) second.value = '';
+}
+
 function edit(changes: Partial<Design> = {}) {
-    const { text, error } = lettering(name.value);
-    design = { ...design, ...changes, text, wear: slider.valueAsNumber / 100 };
-    byId('length').textContent = name.value.length + ' / ' + maxLength;
+    const style = changes.style ?? design.style;
+    const input = lettering(name.value, name.maxLength);
+    const auto = layout.hidden && input.text.length > maxLength;
+    const [text, last] = auto ? balanceLines(input.text, style) : [input.text, second.value];
+    const { error } = input;
+    const extra = last.trim() ? lettering(last) : undefined;
+    let problem = name.value.trim() ? error : '';
+    if (extra?.error) problem = 'Second line. ' + extra.error;
+    const directions: Direction[] = [];
+    labels.forEach(({ field, arrow }, index) => {
+        const label = field.value.trim() ? lettering(field.value, field.maxLength) : undefined;
+        field.setAttribute('aria-invalid', String(!!label?.error));
+        if (label?.error) problem = 'Destination ' + (index + 1) + '. ' + label.error;
+        else if (label) directions.push({ text: label.text, arrow: arrow.value as Direction['arrow'] });
+    });
+    design = {
+        ...design, ...changes, text: problem ? '' : text, line2: extra?.text,
+        layout: auto || layout.value !== 'subtitle' ? 'equal' : 'subtitle',
+        directions, wear: slider.valueAsNumber / 100,
+    };
+    byId('length').textContent = auto ? 'Auto · 2 lines' : name.value.length + ' / ' + name.maxLength;
     byId('wear-value').textContent = slider.value + '%';
-    byId('validation').textContent = error && name.value.trim() ? error : '';
-    name.setAttribute('aria-invalid', String(!!byId('validation').textContent));
+    byId('validation').textContent = problem ?? '';
+    name.setAttribute('aria-invalid', String(!!error && !!name.value.trim() || auto && !!extra?.error));
+    second.setAttribute('aria-invalid', String(!auto && !!extra?.error));
+    byId<HTMLButtonElement>('balance').disabled = !!error || !!extra?.error || (name.value + second.value).trim().length < 2;
+    byId<HTMLButtonElement>('add-line').disabled = !!error && name.value.length > maxLength;
+    byId('directions-tab').classList.toggle('used', !!directions.length);
+    byId('art-tab').classList.toggle('used', !!design.motif);
+    byId('materials-tab').classList.toggle('used', !!design.colors || !!design.grout || design.light !== undefined || design.gloss !== undefined || !!design.paint?.length);
+    paintTip();
+    notice.textContent = '';
     updatePalette();
-    if (changes.style || document.activeElement === name || !text) setZoom(false);
-    exportButton.disabled = zoom.disabled = true;
-    stage.setAttribute('aria-busy', String(!!text));
-    previewProgress(!!text);
-    if (!text) {
+    if (changes.style || document.activeElement === name || !design.text) setZoom(false);
+    exportButton.disabled = zoom.disabled = copy.disabled = true;
+    stage.setAttribute('aria-busy', String(!!design.text));
+    previewProgress(!!design.text);
+    if (!design.text) {
         sign.hidden = true;
-        message.textContent = name.value.trim() ? 'Check the station name' : 'Type a name to begin';
+        message.textContent = !problem ? 'Type a name to begin' : 'Check the highlighted text';
         return;
     }
     message.textContent = '';
     void refresh();
 }
 
-name.oninput = () => edit();
-compact.onchange = () => edit();
-slider.oninput = () => edit();
-eras.forEach((input) => {
-    input.onchange = () => edit({ style: input.value as Style, palette: 0 });
-});
-swatches.forEach((input) => {
-    input.onchange = () => edit({ palette: Number(input.value) });
-});
+function load(next: Design) {
+    pieces = undefined;
+    paint.checked = false;
+    design = { ...next };
+    lines(!!next.line2);
+    name.value = next.text;
+    second.value = next.line2 ?? '';
+    slider.value = String(Math.round(next.wear * 100));
+    layout.value = next.layout ?? 'equal';
+    labels.forEach(({ field, arrow }, i) => {
+        const destination = next.directions?.[i];
+        field.value = destination?.text ?? '';
+        arrow.value = destination?.arrow ?? (i ? 'right' : 'left');
+    });
+    for (const input of eras) input.checked = input.value === next.style;
+    for (const input of artwork) input.checked = input.value === (next.motif ?? '');
+    setZoom(false);
+    selectPanel('design', design);
+    edit();
+}
 
-const stations = [
-    'ASTOR PLACE',
-    '23RD ST.',
-    'BROOKLYN',
-    'UNION SQ',
-    'CANAL ST',
-    'ATLANTIC AV',
-    'BOWERY',
-    'GRAND ST',
-    'BROADWAY',
-    '14TH ST.',
-    'CITY HALL',
-];
+// Changing the geometry can give a tile's index to an entirely different
+// piece. Finish-only edits leave both the cut map and the paint intact.
+function recut(changes: Partial<Design> = {}) {
+    pieces = undefined;
+    edit({ ...changes, paint: undefined });
+}
+for (const field of [name, second, layout, ...labels.flatMap(d => [d.field, d.arrow])]) {
+    field.oninput = () => recut();
+}
+slider.oninput = () => edit();
+compact.onchange = () => { pieces = undefined; edit(); };
+for (const input of eras) input.onchange = () => recut({ style: input.value as Style, palette: 0, colors: undefined });
+for (const input of swatches) input.onchange = () => edit({ palette: Number(input.value), colors: undefined });
+for (const input of artwork) input.onchange = () => recut({ motif: input.value ? input.value as Motif : undefined });
+for (const input of colors) {
+    input.oninput = () => {
+        const key = input.dataset.color!;
+        edit(key === 'grout' ? { grout: input.value } : { colors: { ...design.colors, [key]: input.value } });
+    };
+}
+for (const key of finish) {
+    const range = byId<HTMLInputElement>(key);
+    range.oninput = () => edit({ [key]: range.valueAsNumber / 100 });
+}
+byId('restore').onclick = () => edit({ colors: undefined, grout: undefined, gloss: undefined, light: undefined });
+byId('remove-line').onclick = () => {
+    lines(false);
+    name.focus();
+    recut();
+};
+function balance() {
+    const parts = balanceLines([name.value, second.value].join(' '), design.style);
+    lines(true);
+    [name.value, second.value] = parts;
+    layout.value = 'equal';
+    setZoom(false);
+    recut();
+}
+byId('balance').onclick = balance;
+byId('add-line').onclick = () => {
+    if (name.value.length > maxLength) balance();
+    else {
+        lines(true);
+        layout.value = 'equal';
+        edit();
+    }
+    second.focus();
+};
 byId('shuffle').onclick = () => {
-    const options = stations.filter((s) => s !== design.text);
+    const examples = ['ASTOR PLACE', '23RD ST.', 'BROOKLYN', 'UNION SQ', 'CANAL ST', 'BOWERY', 'GRAND ST', 'BROADWAY', 'CITY HALL'];
+    const options = examples.filter(s => s !== design.text);
     name.value = options[Math.floor(Math.random() * options.length)];
     setZoom(false);
-    edit();
+    recut();
 };
 byId('reset').onclick = () => {
-    name.value = initial.text;
-    slider.value = String(100 * initial.wear);
-    eras.forEach((input) => {
-        input.checked = input.value === initial.style;
-    });
-    edit(initial);
+    history.replaceState(null, '', location.pathname + location.search);
+    load(initial);
 };
 
+async function shareLink() {
+    const current = design;
+    const url = editableLink(current, window.location.href);
+    try {
+        await navigator.clipboard.writeText(url);
+        if (current === design) notice.textContent = 'Editable link copied.';
+    } catch {
+        if (current !== design) return;
+        const manual = byId<HTMLInputElement>('manual-link');
+        manual.value = url;
+        byId<HTMLDialogElement>('link-dialog').showModal();
+        manual.select();
+    }
+}
+copy.onclick = () => { void shareLink(); };
 byId('guide-button').onclick = () => guide.showModal();
-for (const dialog of [guide, sheet]) {
+for (const dialog of document.querySelectorAll('dialog')) {
     dialog.addEventListener('click', (event) => {
         if (event.target !== dialog) return;
         const box = dialog.getBoundingClientRect();
-        if (
-            event.clientX < box.left ||
-            event.clientX > box.right ||
-            event.clientY < box.top ||
-            event.clientY > box.bottom
-        )
+        if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom)
             dialog.close();
     });
 }
-
-const exportWidth = 4096;
-let proofNumber = 0;
-async function updateProof() {
-    const version = ++proofNumber;
-    proofProgress(true);
-    const image = await raster(design, 1024, surround.checked);
-    if (version !== proofNumber || !sheet.open) return;
-    proofProgress(false);
-    if (image) draw(proof, image);
-    proof.hidden = !image;
+function openLink() {
+    // Browser history can restore another design under a modal. Invalidate
+    // the old file, preview and manual-copy link before switching walls.
+    for (const dialog of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) dialog.close();
+    const shared = readDesign(location.hash);
+    load(shared ?? initial);
+    if (location.hash && !shared) notice.textContent = 'This link could not be read. Showing the original design.';
 }
-function formatLabel() {
-    byId('file-detail').textContent = png.checked
-        ? '4,096 px on the long edge with glaze, grout and lighting.'
-        : 'Editable vector tiles with simplified shading.';
-    download.textContent = png.checked ? 'Download PNG' : 'Download SVG';
-}
-exportButton.onclick = () => {
-    byId('download-error').textContent = '';
-    proof.hidden = true;
-    sheet.showModal();
-    formatLabel();
-    void updateProof();
-};
-surround.onchange = () => {
-    void updateProof();
-};
-byId('format').onchange = formatLabel;
+window.addEventListener('hashchange', openLink);
+setupPickers(() => design, load);
+setupExport(() => design);
+openLink();
 
-let exportSession = 0;
-function lockExport(locked: boolean) {
-    download.disabled = surround.disabled = byId<HTMLFieldSetElement>('format').disabled = locked;
-    if (locked) download.textContent = 'Preparing file…';
-    else formatLabel();
-}
-sheet.onclose = () => {
-    exportSession++;
-    proofProgress(false);
-    lockExport(false);
-};
-
-async function save() {
-    const session = exportSession;
-    const current = design;
-    const type = png.checked ? 'png' : 'svg';
-    const withWall = surround.checked;
-    lockExport(true);
-    byId('download-error').textContent = '';
-    try {
-        let blob: Blob | null = null;
-        if (type === 'png') {
-            const image = await raster(current, exportWidth, withWall);
-            if (image) {
-                const canvas = document.createElement('canvas');
-                draw(canvas, image);
-                blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-            }
-        } else {
-            const xml = await request({ design: current, width: exportWidth, wall: withWall, format: 'svg' });
-            if (typeof xml === 'string') blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
-        }
-        // A dismissed dialog can reopen for a different design before a PNG
-        // finishes encoding. The earlier request no longer owns the dialog.
-        if (!sheet.open || session !== exportSession) return;
-        if (!blob) throw new Error('No export was produced');
-        const link = document.createElement('a');
-        link.download =
-            (current.text
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/g, '-')
-                .replace(/^-|-$/g, '') || 'station') +
-            '-' +
-            current.style +
-            '.' +
-            type;
-        link.href = URL.createObjectURL(blob);
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href), 30000);
-        sheet.close();
-    } catch {
-        if (!sheet.open || session !== exportSession) return;
-        byId('download-error').textContent = 'Could not create the file. Try again or choose another format.';
-        lockExport(false);
-    }
-}
-download.onclick = () => {
-    void save();
-};
-
-edit();
 for (const sample of samples) {
     const style = sample.dataset.style as Style;
     void raster({ ...initial, text: 'NY', style }, 390, false).then((image) => {
