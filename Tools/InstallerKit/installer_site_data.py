@@ -1,7 +1,6 @@
 """Validate installer publication data and prepare Astro's input and public files."""
 
 from dataclasses import dataclass
-from datetime import datetime
 import hashlib
 import json
 import re
@@ -14,7 +13,7 @@ from Tools.InstallerKit.installer_installation import (
     manifest,
     manifest_path,
     site_url,
-    validate_release,
+    validate_channel,
 )
 from Tools.InstallerKit.installer_update_feed import read_catalog
 
@@ -52,35 +51,6 @@ def app_artwork(app, presentation, base_path, files):
     return {"subtitle": presentation.subtitle, **urls}
 
 
-def validate_channel(app, channel, repository, feed_url, files):
-    name = channel["name"]
-    if (
-        not re.fullmatch(r"main|pr-[1-9][0-9]*", name)
-        or type(channel["active"]) is not bool
-    ):
-        raise ValueError("Invalid update channel")
-    if channel["active"] and not channel["releases"]:
-        raise ValueError("Active channel has no releases")
-    prior = None
-    for release in channel["releases"]:
-        validate_release(release, repository, app["id"], name, feed_url)
-        order = (release["id"]["run"], release["id"]["attempt"])
-        if prior is not None and order >= prior:
-            raise ValueError("Releases must be unique and newest first")
-        prior = order
-        if not re.fullmatch(r"[0-9a-f]{40}", release["sha"]):
-            raise ValueError("Invalid build commit")
-        if not re.fullmatch(
-            r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", release["publishedAt"]
-        ):
-            raise ValueError("Publication date must use UTC")
-        datetime.fromisoformat(release["publishedAt"].replace("Z", "+00:00"))
-        if channel["active"]:
-            files[manifest_path(app["id"], name, release["id"])] = manifest(
-                app, release
-            )
-
-
 def prepare_site(catalog, repository, feed_url, registered_apps=None):
     """Keep catalog, URL, identity, and retirement policy outside the HTML renderer."""
     root = site_url(feed_url)
@@ -112,7 +82,7 @@ def prepare_site(catalog, repository, feed_url, registered_apps=None):
         artwork = app_artwork(app, presentation, base_path, files)
         channels = []
         for channel in app["channels"]:
-            validate_channel(app, channel, repository, feed_url, files)
+            validate_channel(app["id"], channel, repository, feed_url)
             status = channel.get("buildStatus")
             progress = (
                 {
@@ -123,6 +93,9 @@ def prepare_site(catalog, repository, feed_url, registered_apps=None):
                 else None
             )
             if channel["active"]:
+                for build in channel["releases"]:
+                    path = manifest_path(app["id"], channel["name"], build["id"])
+                    files[path] = manifest(app, build)
                 release = channel["releases"][0]
                 for commit in release["commits"]:
                     if not re.fullmatch(

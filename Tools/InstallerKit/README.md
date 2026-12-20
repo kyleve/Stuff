@@ -172,6 +172,11 @@ Custom presentations can render `state` and use the validated `installURL` direc
 
 **App Dev Distribution** uses the shared `installer-distribution.yml` entry point.
 It selects enabled registrations from trusted `main` and calls `installer-distribute-app.yml` on `main` for each app.
+On a normal push to `main`, the Where Dev controller skips signing when both the push and the changes since the last published main build qualify for [Subway Mosaic checks](../README.md#subway-mosaic-changes).
+The second comparison catches native changes when a web push supersedes an earlier build.
+The controller keeps the archive on forced pushes, missing history, a failed or pending build, or an unverifiable release.
+Manual dispatches and labeled PRs keep their normal behavior. Pages publishes the website independently.
+
 The CircleCI API token stays on the GitHub controller. Signing secrets stay in the restricted CircleCI context.
 The installer uses the shared CircleCI transport, which preserves HTTP errors for discovery retries.
 Pipeline and workflow discovery retry HTTP 404 responses within the polling deadline.
