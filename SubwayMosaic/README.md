@@ -22,6 +22,22 @@ Turn on **Try my text** and type a name to see it across the collection. The pre
 
 ![Powell Street collection with a Muni boarding wall and BART platform, lightbox and suspended signs](docs/screenshots/library.jpg)
 
+## Browse the NYC archive
+
+Open **Station library → NYC archive**. Select a point or choose a row with the arrow keys. On a phone, switch between **Map** and **List**. **Fit** brings the filtered stops back into view. Select **Still to model** to find gaps, or **Closed** for the former platforms at Old City Hall, Worth St, 18 St, 91 St and South Ferry.
+
+![Station list, map of New York and designs at the original Broadway 72 St stop](docs/screenshots/archive.jpg)
+
+<img src="docs/screenshots/archive-phone.jpg" width="260" alt="Columbus Circle station search and its route circles on a phone">
+
+Try **Filters → Opened in… → 1904** and choose **Heins & LaFarge**. The year belongs to the platform, even when a photo shows later work. The designers describe [tilework traditions](https://www.nytransitmuseum.org/wp-content/uploads/2019/12/Miles-of-TilesPreandPost_COMBINED.pdf) and the [origins of standardized signage](https://www.nytransitmuseum.org/vignelli/). Individual replacement tablets and modern signs can have different makers.
+
+The station panel groups the designs at that stop. Follow **In this complex** for connecting platforms. **Compare photo** requests the reference from the original host. **Source** opens its page even if the host blocks the embedded image. **Edit** loads the illustrated design with the library’s rendering choice. A mosaic opens in 2D if you had Flat selected. The archive leaves the ordinary library search intact.
+
+The [inventory](src/archive/inventory.ts) captures the [MTA station list](https://data.ny.gov/Transportation/MTA-Subway-Stations/39hk-dx4f) and the opening dates in the four borough lists cited there. The station count uses unique MTA station IDs with at least one design. The 472 active stations comprise 475 platform groups in 424 complexes. West 4 St, 145 St on the IND and Queensboro Plaza each have two stop codes under one station ID. Closed stops are separate. The [Census shoreline](src/archive/shore.ts) and [weekday subway feed](https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip) stay local. The lines connect stops schematically. Route filtering uses weekday daytime stops, so an express passing through a local station does not count.
+
+The [Transit Museum](https://www.nytransitmuseum.org/old-city-hall/) documents the first terminal. The former platform locations and years follow the station histories for [City Hall](https://en.wikipedia.org/wiki/City_Hall_station_(IRT_Lexington_Avenue_Line)), [Worth St](https://en.wikipedia.org/wiki/Worth_Street_station), [18 St](https://en.wikipedia.org/wiki/18th_Street_station_(IRT_Lexington_Avenue_Line)), [91 St](https://en.wikipedia.org/wiki/91st_Street_station_(IRT_Broadway–Seventh_Avenue_Line)) and [South Ferry](https://en.wikipedia.org/wiki/South_Ferry_loops). The outer loop reopened after Sandy. Its closing year is the end of that second period of passenger service.
+
 ## Follow the original 28 stops
 
 In **Station library → Collections → Original 28**, follow the [1904 IRT](https://www.nytransitmuseum.org/subway-day/) from City Hall up the East Side, across 42nd Street and up Broadway to 145th Street. Each card keeps its stop number even when you filter the list. **Try my text** also works on this route.

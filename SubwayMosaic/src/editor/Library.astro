@@ -2,11 +2,13 @@
 import { agencies, agencyFor, allFamilies, familyKeys } from '../signs/agencies.ts';
 import { collections, series } from './catalog.ts';
 import './library.css';
+import Archive from '../archive/Archive.astro';
 ---
 <dialog id="library" aria-labelledby="library-title">
     <div class="library-heading">
         <div>
             <h2 id="library-title">Station library</h2>
+            <button id="archive-toggle" aria-controls="archive" aria-expanded="false">NYC archive</button>
             <button id="library-saved" aria-pressed="false">
                 <span aria-hidden="true" class="saved-icon">★</span> Favorites
             </button>
@@ -48,6 +50,7 @@ import './library.css';
         <div class="library-grid" id="library-grid"></div>
         <div id="library-empty" hidden><p></p><button class="primary">Show all designs</button></div>
     </div>
+    <Archive />
     <template id="library-card">
         <div class="station">
             <button class="station-choice"><canvas aria-hidden="true"></canvas><span></span></button>
