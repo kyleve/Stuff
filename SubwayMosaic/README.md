@@ -27,9 +27,18 @@ While an edit renders, the last finished mosaic stays in place. After 150 ms an 
 
 **Copy link** puts an editable copy of the design in the URL fragment. Anyone with the link can read the text and open their own copy. Zoom and export settings stay local. If the browser blocks clipboard access, copy the selected address manually. Reloading opens the design in the address bar. **Reset** clears the fragment and restores Prince St.
 
-**Export** previews the entire composition even when the editor is zoomed in. Uncheck **Include surrounding wall** for a transparent background with grout between the tiles. **Wallpaper** extends the wall to a portrait frame and leaves the upper third clear for the clock. Select **Custom** and **Exact dimensions** to fit a particular screen without stretching the lettering.
+**Export** previews the entire composition even when the editor is zoomed in. Use **Wall margin** to adjust the surrounding tile from zero to six rows in half-row steps. The default is one row. A row measures one background tile’s height on all four sides. The margin starts at the outermost edge of the name, arrows and artwork.
 
-<img src="export.jpg" width="300" alt="Coney Island wallpaper preview with a custom PNG size of 1,170 × 2,532 pixels">
+- **Mosaic** fits the frame to the composition and margin. Uncheck **Include surrounding wall** for a transparent background with grout between the tiles.
+- **Wallpaper** fills a fixed frame with wall tiles. Choose Phone (9:19.5), iPad (3:4), Laptop (16:10), Desktop (16:9) or Ultrawide (21:9). **Rotate** swaps the width and height. Portrait wallpapers leave the upper third clear for a clock. Landscape wallpapers center the design.
+
+![A landscape iPad wallpaper in the export sheet with three rows of wall margin and the Museum sign centered in a 4:3 frame](export.jpg)
+
+For a specific screen, choose **Custom** and **Exact dimensions** in PNG. Picking a screen preset again returns to long-edge sizing. With a fixed frame, the margin is a minimum. The wall extends along the other axis to fill the screen without stretching the sign. Tap the preview to enlarge it and tap again to return to the controls.
+
+<img src="preview.jpg" width="240" alt="Enlarged phone preview of the Museum wall, with tile above the sign for the clock">
+
+### File formats
 
 - **PNG** renders glaze, weathering, grout and light. Choose a long edge of 1,024, 2,048 or 4,096 pixels, enter a custom length or specify both dimensions. **Share PNG** opens the system share sheet on browsers that support file sharing.
 - **SVG** preserves the individual tile polygons in drawing order and simplifies the lighting for editing.
