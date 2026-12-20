@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { initial, maxLength, type Design } from '../src/design.ts';
 import { balanceLines, compose, framing, type Mosaic, type View } from '../src/layout.ts';
+import { render } from '../src/render.ts';
 
 const coney: Design = {
     ...initial, style: 'irt', text: 'CONEY ISLAND', line2: 'STILLWELL AV', layout: 'subtitle',
@@ -52,6 +53,22 @@ void test('the arrowheads move independently of the name and an unmarked strip l
         assert.notDeepEqual(left, right);
         assert.notDeepEqual(both, right);
     }
+});
+
+void test('both arrows stay lit when a long strip extends far past a single initial', () => {
+    const label = { text: 'W'.repeat(16), arrow: 'both' as const };
+    const sign = compose({ ...initial, text: 'I', directions: [label, label], wear: 0 });
+    const { width, pixels } = render(sign, framing(sign, false), 1280, false);
+    // Only the arrowheads use ivory at the outer ends of the transparent crop.
+    let left = 0, right = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+        const x = (i / 4) % width;
+        if (pixels[i] > 160 && pixels[i + 1] > 160 && pixels[i + 2] > 160) {
+            if (x < width * 0.05) left++;
+            if (x > width * 0.95) right++;
+        }
+    }
+    assert.ok(left > 100 && right > 100, `Bright pixels per arrow: ${left}, ${right}`);
 });
 
 function fits(mosaic: Mosaic, view: View) {

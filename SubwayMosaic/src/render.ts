@@ -89,6 +89,10 @@ export function render(mosaic: Mosaic, view: View, width: number, wallVisible = 
     const exposure = 0.6 + (mosaic.design.light ?? 0.5) * 0.8;
     const jointColor = parseInt(groutColor(mosaic.design).slice(1), 16);
     const red = jointColor >> 16, green = (jointColor >> 8) & 255, blue = jointColor & 255;
+    // Measure light falloff across all the artwork. With only the main
+    // tablet's width, a long direction under a short name fades to black.
+    const lightCenter = mosaic.bounds.x + mosaic.bounds.width * 0.42;
+    const falloff = 2 / max(132, mosaic.bounds.width);
     const ind = style === 'ind';
     const scale = 1 / pitch;
     for (let row = 0, i = 0; row < height; row++) {
@@ -115,7 +119,7 @@ export function render(mosaic: Mosaic, view: View, width: number, wallVisible = 
             const cloud = noise(x * 0.83, y * 0.83);
             const rough = noise(x * 6.74, y * 6.74);
             const fleck = noise(x * 17 + 19, y * 17 + 73);
-            const offCenter = ((x - mosaic.width * 0.42) * 2) / max(132, mosaic.width);
+            const offCenter = (x - lightCenter) * falloff;
             const light = overhead - 0.066 * offCenter ** 2 + 0.1 * noise(x * 0.078, y * 0.089);
             const edgeDistance = max(-x, x - mosaic.width, -y, y - mosaic.height);
             const patina = clamp((noise(x * 0.22 - 21, y * 0.21) + 0.03) * 2) * wear;
