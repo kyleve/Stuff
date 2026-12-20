@@ -32,7 +32,9 @@ Zoom in on **Streetcar** to see the weave of the two blinds. The number 1051 is 
 
 Open **Light rail**, then **Station library** and choose **N Judah**. Try the four previews below the sign. They keep the same destination and line. The line name and Siemens car number are separate, so you can switch back and keep both.
 
-![The four front signs with the same illustrative N Judah to Ocean Beach trip, rendered at the same scale](generations.jpg)
+![The four 2D front previews with the same illustrative N Judah to Ocean Beach trip](generations.jpg)
+
+Look for the two pairs of marker lights outside the Boeing blind. Both Breda displays sit just below the metal strip at the top of the windshield. On the Siemens, the red surround wraps around the car number and the LEDs together. To export just the display, clear **Include background and supports**.
 
 | Display | What to try |
 | --- | --- |
@@ -221,6 +223,8 @@ The MTA editor’s black header, white rule, Helvetica and colored circles draw 
 
 The [Muni fleet archive](https://www.sfmta.com/blog/muni-light-rail-through-years) shows the tall route letter on the Boeing cars, two rows on a Breda K and the number above the Siemens display. [Photographs of car 1400](https://www.streetcarmike.com/muni_breda_1400-1449.html) show different displays on the same vehicle in 2007 and 2010. The controls distinguish them by appearance because the photos alone do not establish a fleetwide changeover date.
 
+- Compare the ivory cab and recessed lights on [Boeing 1320](https://commons.wikimedia.org/wiki/File:MUNI_1320.JPG) with the silver pillars and flat roofline on [Breda 1479A](https://www.sfmta.com/files/images/2025-11/220624_Trans_March_12.jpg). The 2D artwork and the curved 3D shells share the same front drawing. The body stretches with longer destinations.
+- The side displays hang behind a passenger window. See the rounded gasket on [Breda 1400](https://www.streetcarmike.com/sf_may152010/full/sf_117_may152010.jpg) and the slimmer trim on [Siemens 2005](https://www.streetcarmike.com/2018feb/full/2018_feb12_sf_064.jpg).
 - The [Trans-Lite drawings and interior photos in Emily Sneddon’s essay](https://emilysneddon.com/fran-sans-essay) informed the segmented alphabet. The exterior approximates twelve small cells per row and adds cells for long names. Letters outside the drawn alphabet use system type.
 - [SFMTA’s Siemens specification, page 11](https://www.sfmta.com/sites/default/files/agendaitems/2016/8-16-16%20Item%2012%20Contract%20Modification%20-%20LRV4%20procurement.pdf#page=11) calls for a color route field and amber destination LEDs. Compare the [special test car](https://www.sfmta.com/blog/100-and-counting-more-new-trains-join-sfmta-fleet). The Caltrain example combines a documented destination with the side display layout.
 - The [Powell](https://metrorouteatlas.net/blog/postcontent/img/20210521a-1.png) and [Montgomery](https://urbanrail.net/am/snfr/pix/sf-muni-montgomery.htm) boarding markers sit closer to the name here so both fit on a phone. Compare the wall panels with [Castro’s polished column](https://www.sfmta.com/projects/muni-metro-station-enhancements) and [Chinatown’s perforated panels](https://lahueandassociates.com/sfmta-central-subway/).
