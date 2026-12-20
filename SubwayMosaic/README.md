@@ -68,11 +68,17 @@ Choose the same collection in the archive’s **All stations** menu to see where
 
 ![A search for the old name Mott Avenue paired with today’s 149 St–Hostos station](docs/screenshots/lost-archive.jpg)
 
+Open **Before Helvetica → 50 St · West End**. In **Station** light, the steelwork casts shadows across the bench. Choose **Golden hour** to see the light come from the other side or **Studio** to see the wood grain without direct sun. Try **2D** and **3D** with the same light.
+
 The [1949 enamel plate](https://forgotten-ny.com/wp-content/uploads/2016/06/50st.jpg) has broad serif letters. Select **Frame → Platform · Narrow enamel** for the condensed lettering on later pillar signs. The **Raise street suffixes** checkbox changes the ordinal independently.
 
 ![The 50th Street enamel plate set into the wooden windscreen above a bench](docs/screenshots/period.jpg)
 
-These are editable interpretations of photographs. The three inlaid arrows point left as photographed, including [To Hudson Tubes](https://tribecacitizen.com/2018/01/10/nosy-neighbor-what-are-the-hudson-tubes/). The **Directions** tab adds separate strips. [Continental Avenue](https://forgotten-ny.com/2024/07/continental-avenue/) wraps two editable fields into five rows on the center pillar. On the [Lexington Avenue pier](https://www.nytransitmuseum.org/vignelli/), a stencil cuts the digits. Change **Wall → Plaque lettering** to replace LEX. on the small avenue plate. That plate stays with the wall when you export. Platform scenery draws on the photographs, with repeated details to fill wider frames.
+These are editable interpretations of photographs. The three inlaid arrows point left as photographed, including [To Hudson Tubes](https://tribecacitizen.com/2018/01/10/nosy-neighbor-what-are-the-hudson-tubes/). The **Directions** tab adds separate strips. [Continental Avenue](https://forgotten-ny.com/2024/07/continental-avenue/) wraps two editable fields into five rows on the center pillar. On the [Lexington Avenue pier](https://www.nytransitmuseum.org/vignelli/), a stencil cuts the digits. Change **Wall → Plaque lettering** to replace LEX. on the small avenue plate. That plate stays with the wall when you export. The small lettering on the trains and overhead boards is part of the background. Wider frames repeat some of the scenery.
+
+Look for the brush curves on the two glazed blocks at [23 St](https://forgotten-ny.com/wp-content/gallery/subway-style-23rd-st-lexington/23b.jpg) and the worn edges around the [West 4 St number](https://forgotten-ny.com/2021/05/4th-street-sign/). The sign stays sharp against the more distant train. Choose **PNG** to keep the lighting and soft focus, or **SVG** for individual colored shapes.
+
+![Six 3D platform views in Station light showing the Woodside lamps, West 4 St number, Continental Avenue, painted 23, Bergen and the Lexington Avenue stairway](docs/screenshots/period-platforms.jpg)
 
 ## Follow the original 28 stops
 

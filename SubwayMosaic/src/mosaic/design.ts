@@ -25,6 +25,15 @@ export const tablets = {
     viaduct: '125 St · Enamel board',
 };
 export type Tablet = keyof typeof tablets;
+// Letters share a finish with the surface beneath them on these signs.
+export function paintFinish(tablet?: Tablet) {
+    switch (tablet) {
+        case 'serifEnamel': case 'enamel': case 'pillar': return 'enamel';
+        case 'painted': case 'stencil': return tablet;
+        default: return undefined;
+    }
+}
+
 export const motifs = {
     beaver: 'Beaver',
     stockade: 'Stockade',

@@ -1,8 +1,9 @@
 import type { PlaceTile } from '../rendering/geometry.ts';
 import type { Design, Tablet } from './design.ts';
 import { placeLine, typeset } from './lines.ts';
+import { blockWidth, columnFour, paintedBlockCount, paintedDigits } from './pier-numerals.ts';
 import { archiveTablet } from './archive-tablet.ts';
-import { pillarPlate, stencilLine, vintageBoard } from './walls/vintage.ts';
+import { pillarPlate, stencilLine, vintageBoard } from './period-tablets.ts';
 import { caravel } from './caravel.ts';
 import { bleecker } from './bleecker.ts';
 import { broadway } from './broadway.ts';
@@ -40,6 +41,7 @@ export function historicTablet(tablet: Tablet, design: Design, tile: PlaceTile) 
     // West End used serif ordinals. Most other plates squeezed sans
     // capitals onto a narrow pier. Keep the width independent of suffixes.
     const narrow = tablet === 'enamel';
+    const numberPlate = narrow && !design.line2 && /^\d$/.test(design.text);
     const stretch = narrow ? 0.7 : 1;
     const ceramic = tablet !== 'panel' && tablet !== 'broadway';
     const serif = ceramic && !narrow && !['viaduct', 'stepped', 'painted', 'stencil'].includes(tablet);
@@ -51,9 +53,14 @@ export function historicTablet(tablet: Tablet, design: Design, tile: PlaceTile) 
     const scale = design.layout === 'subtitle' ? 0.625 : 1;
     const extra = second ? 4 + 16 * scale : 0;
     const run = Math.max(first.width, (second?.width ?? 0) * scale);
-    const { width, height } = size(tablet, run * stretch, extra);
+    const measured = size(tablet, run * stretch, extra);
+    const blocks = tablet === 'painted' && !second && /^\d+$/.test(design.text)
+        && paintedBlockCount(measured.width) === first.letters.length;
+    const inscription = blocks ? paintedDigits(first) : numberPlate && design.text === '4' ? columnFour : first;
+    const width = blocks ? inscription.width : numberPlate ? blockWidth : measured.width;
+    const height = blocks ? 18.5 : measured.height;
     if (tablet === 'stencil') tile([[0, 0], [width, 0], [width, height], [0, height]], 'field', 1);
-    else if (board) vintageBoard(tablet, width, height, tile);
+    else if (board) vintageBoard(numberPlate ? 'number' : tablet, width, height, tile, measured.width);
     else if (tablet === 'bleecker') bleecker(width, height, tile);
     else if (tablet === 'panel' || tablet === 'broadway') broadway(width, height, tablet === 'panel', tile);
     else if (tablet === 'caravel') caravel(width, height, tile);
@@ -64,12 +71,14 @@ export function historicTablet(tablet: Tablet, design: Design, tile: PlaceTile) 
     if (tablet !== 'panel') {
         const letter: PlaceTile = ceramic ? (polygon, material) => {
             if (material !== 'letter') return;
-            if (narrow) tile(polygon.map(([x, y]) => [width / 2 + (x - width / 2) * stretch, y]), material, 2);
-            else tile(polygon, material, 2);
+            if (narrow) tile(polygon.map(([x, y]) => [width / 2 + (x - width / 2) * stretch, y]), material, 1.65);
+            else tile(polygon, material, tablet === 'painted' ? 1.5 : tablet === 'serifEnamel' ? 1.65 : 2);
         } : tile;
         const center = (height - extra) / 2;
-        placeLine(first, width / 2, center, 1, letter);
+        placeLine(inscription, width / 2, center, 1, letter);
         if (second) placeLine(second, width / 2, center + 12 + 8 * scale, scale, letter);
     }
-    return { width, height, inset: 0 };
+    // A pair of directions can borrow the width of the sign. Resizing
+    // a number plate must not add or drop columns of paintable tiles below.
+    return { width, height, inset: 0, directionWidth: measured.width };
 }

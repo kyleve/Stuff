@@ -55,7 +55,7 @@ self.onmessage = ({ data }: MessageEvent<PaintRequest | FinishRequest>) => {
             if (!validSize(aspect, width)) throw new Error('Invalid image size');
             const size = dimensions(aspect, width);
             const relief = design.view && !data.vectorProof ? tileRelief(mosaic, view, size.width, size.height) : undefined;
-            const { ids, ...image } = render(mosaic, view, size.width, wall, size.height, relief);
+            const { ids, ...image } = render(mosaic, view, size.width, wall, size.height, relief, data.vectorProof);
             if (!data.vectorProof && !relief) illuminate(image, view, wall ? mosaic.wallArea : mosaic.bounds, 'mosaic', design.lighting ?? 'station', design.wear);
             // Reuse the rasterizer's topmost tile IDs for accurate picking,
             // including zoomed views and the cuts inside letter shapes.
