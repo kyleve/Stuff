@@ -305,6 +305,9 @@ for (const dialog of document.querySelectorAll('dialog')) {
     });
 }
 function openLink() {
+    // Browser history can restore another design under a modal. Invalidate
+    // the old file, preview and manual-copy link before switching walls.
+    for (const dialog of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) dialog.close();
     const shared = readDesign(location.hash);
     load(shared ?? initial);
     if (location.hash && !shared) notice.textContent = 'This link could not be read. Showing the original design.';

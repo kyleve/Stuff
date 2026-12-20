@@ -148,3 +148,17 @@ test('library and keyboard-operated design panels fit and expose accessible cont
     }
     await expect(page.locator('#design-tab')).toBeFocused();
 });
+
+test('history navigation dismisses an export for the previous wall', async ({ page }) => {
+    const suffix = '&style=dual&palette=0&wear=0.4';
+    await page.goto('./#v=1&name=UNION+SQ' + suffix);
+    await ready(page);
+    await page.evaluate(hash => { location.hash = hash; }, '#v=1&name=GRAND+CENTRAL' + suffix);
+    await expect(page.locator('#name')).toHaveValue('GRAND CENTRAL');
+    await page.locator('#export-button').click();
+    await expect(page.locator('#proof')).toBeVisible();
+    await page.goBack();
+    await expect(page.locator('#export')).toBeHidden();
+    await ready(page);
+    await expect(page.locator('#name')).toHaveValue('UNION SQ');
+});

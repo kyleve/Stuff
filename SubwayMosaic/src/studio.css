@@ -387,6 +387,11 @@ small {
     box-shadow: 0 0 0 1px var(--ink);
 }
 
+.input-wrap:has([aria-invalid='true']) {
+    border-color: #972f1e;
+    box-shadow: 0 0 0 1px #972f1e;
+}
+
 .input-wrap input {
     width: 100%;
     min-width: 0;
