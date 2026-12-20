@@ -65,10 +65,15 @@ def continue_pipeline(root, environ, transport):
         raise ValueError("Missing continuation key")
     configuration = (root / ".circleci/continue.yml").read_text()
     scope = "full"
-    if decision.skip_validation and not decision.mr_review_only:
-        scope = "skip"
-    elif decision.mr_review_only and not decision.skip_validation:
-        scope = "mr_review"
+    # Subway Mosaic's checks run on GitHub. Only one unambiguous decision
+    # can narrow the native workflow.
+    shortcuts = (
+        decision.skip_validation,
+        decision.mr_review_only,
+        decision.subway_mosaic_only,
+    )
+    if sum(shortcuts) == 1:
+        scope = "mr_review" if decision.mr_review_only else "skip"
     transport(
         Request(
             "https://circleci.com/api/v2/pipeline/continue",

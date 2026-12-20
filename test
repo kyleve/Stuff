@@ -88,6 +88,7 @@ RUN_FLYOVER=true
 RUN_ATTRIBUTION=true
 RUN_BACKUP=true
 RUN_MR_REVIEW=false
+RUN_SUBWAY_MOSAIC=false
 ARCHITECTURE_ONLY=false
 HAS_TEST_ARGUMENTS=false
 HOST_MACROS=false
@@ -101,6 +102,7 @@ Runs this repo's tests against the simulator this checkout owns, streaming
 progress as it goes. With no arguments it runs only the bundles affected by the
 working tree's changes. Normal invocations validate and enforce the Bumper
 Bowling rules. Mr Review-only changes skip unrelated host and rule tests.
+Subway Mosaic-only changes run the editor's Astro check and unit tests.
 Use --dry-run to see which independent checks and host tests will run.
 
 Scope:
@@ -355,6 +357,7 @@ if [ "$SCOPE" = changed ] && [ "$ARCHITECTURE_ONLY" = false ]; then
             'check:flyover command') RUN_FLYOVER=true ;;
             check:attribution) RUN_ATTRIBUTION=true ;;
             'check:backup upgrader') RUN_BACKUP=true ;;
+            'check:subway mosaic') RUN_SUBWAY_MOSAIC=true ;;
             check:*) echo "error: unknown independent check: $item" >&2; exit 1 ;;
             --everything) SCOPE=everything ;;
             MrReviewHostTests) RUN_MR_REVIEW=true ;;
@@ -390,6 +393,11 @@ if [ "$ARCHITECTURE_ONLY" = true ]; then
 fi
 
 if [ "$RUN_HOST_TESTS" = true ]; then
+    if [ "$RUN_SUBWAY_MOSAIC" = true ]; then
+        echo "==> Checking and testing Subway Mosaic"
+        ./prototype check SubwayMosaic
+        mise exec -- npm run test:unit --workspace stuff-subway-mosaic
+    fi
     if [ "$RUN_FLYOVER" = true ] && [ -f Shared/Flyover/Tools/Tests/flyover_test.sh ]; then
         echo "==> Testing flyover command"
         bash Shared/Flyover/Tools/Tests/flyover_test.sh

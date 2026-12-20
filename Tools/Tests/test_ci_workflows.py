@@ -146,9 +146,66 @@ class CIWorkflowTests(unittest.TestCase):
         browsers = next(
             step["run"]
             for step in job["steps"]
-            if step.get("name") == "Flyover browser regressions"
+            if step.get("name") == "Install browsers"
         )
         self.assertIn("playwright install --only-shell chromium webkit", browsers)
+
+    def test_web_job_selects_mosaic_checks_only_after_successful_classification(self):
+        job = self.github["jobs"]["test-web"]
+        self.assertEqual(
+            self.github["jobs"]["changes"]["outputs"]["run_mosaic_browser"],
+            "${{ steps.classify.outputs.run_mosaic_browser }}",
+        )
+        for result, mosaic, browser in (
+            ("success", "true", "true"),
+            ("success", "false", "true"),
+            ("success", "false", "false"),
+            ("success", "", ""),
+            ("failure", "true", "false"),
+        ):
+            with self.subTest(result=result, mosaic=mosaic, browser=browser):
+                values = {
+                    "needs.changes.result": result,
+                    "needs.changes.outputs.subway_mosaic_only": mosaic,
+                    "needs.changes.outputs.run_mosaic_browser": browser,
+                }
+                focused = self.condition(
+                    job["env"]["SUBWAY_MOSAIC_ONLY"],
+                    values,
+                )
+                self.assertEqual(focused, result == "success" and mosaic == "true")
+                values["env.SUBWAY_MOSAIC_ONLY"] = str(focused).lower()
+                commands = "\n".join(
+                    step["run"]
+                    for step in job["steps"]
+                    if "run" in step
+                    and ("if" not in step or self.condition(step["if"], values))
+                )
+                self.assertIn("playwright install", commands)
+                for command in (
+                    "./prototype build SubwayMosaic",
+                    "test:browser --workspace stuff-subway-mosaic",
+                ):
+                    self.assertEqual(
+                        command in commands,
+                        result != "success" or browser != "false",
+                        command,
+                    )
+                for command in (
+                    "eslint SubwayMosaic",
+                    "stylelint 'SubwayMosaic/src/",
+                    "./prototype check SubwayMosaic",
+                    "test:unit --workspace stuff-subway-mosaic",
+                    "test_published_catalog_command_builds_an_empty_site_before_first_publication",
+                    "test_editor_uses_the_feed_directory_on_a_custom_domain",
+                ):
+                    self.assertEqual(command in commands, focused, command)
+                for command in (
+                    "check --workspaces",
+                    "test:unit --workspaces",
+                    "test:browser --workspace stuff-flyover-site",
+                ):
+                    self.assertEqual(command in commands, not focused, command)
 
     def test_boundary_fixtures_run_in_tool_tests_unless_classified_as_unrelated(self):
         jobs = self.github["jobs"]
@@ -328,26 +385,34 @@ class CIWorkflowTests(unittest.TestCase):
         jobs = self.github["jobs"]
         catalog = self.validation_jobs["github_actions"]
         classifier = jobs["changes"]
-        self.assertEqual(
-            classifier["outputs"]["mr_review_only"],
-            "${{ steps.classify.outputs.mr_review_only }}",
-        )
-        marker = next(
-            step
-            for step in classifier["steps"]
-            if step.get("name") == catalog["mr_review_step"]
-        )
-        self.assertEqual(
-            marker["if"], "steps.classify.outputs.mr_review_only == 'true'"
-        )
-        self.assertNotIn("continue-on-error", marker)
+        for scope in ("mr_review", "subway_mosaic"):
+            output = f"{scope}_only"
+            self.assertEqual(
+                classifier["outputs"][output],
+                "${{ steps.classify.outputs." + output + " }}",
+            )
+            marker = next(
+                step
+                for step in classifier["steps"]
+                if step.get("name") == catalog[f"{scope}_step"]
+            )
+            self.assertEqual(marker["if"], f"steps.classify.outputs.{output} == 'true'")
+            self.assertNotIn("continue-on-error", marker)
         self.assertEqual(
             set(catalog["mr_review_skipped_workers"]),
             {"Tool Tests", "Web Checks & Tests"},
         )
-        for result, docs, review in itertools.product(
-            ("success", "failure"), ("true", "false", ""), ("true", "false", "")
+        self.assertEqual(
+            set(catalog["subway_mosaic_skipped_workers"]),
+            set(catalog["workers"]) - {"Web Checks & Tests"},
+        )
+        flags = ("true", "false", "")
+        for result, docs, review, mosaic in itertools.product(
+            ("success", "failure"), flags, flags, flags
         ):
+            # Each positive marker checks the other outputs before the job can succeed.
+            if result == "success" and (docs, review, mosaic).count("true") > 1:
+                continue
             values = {
                 "contains(github.event.pull_request.title, 'NO-CI')": False,
                 "cancelled()": False,
@@ -355,8 +420,9 @@ class CIWorkflowTests(unittest.TestCase):
                 "needs.changes.result": result,
                 "needs.changes.outputs.skip_validation": docs,
                 "needs.changes.outputs.mr_review_only": review,
+                "needs.changes.outputs.subway_mosaic_only": mosaic,
             }
-            with self.subTest(result=result, docs=docs, review=review):
+            with self.subTest(result=result, docs=docs, review=review, mosaic=mosaic):
                 skipped = {
                     job["name"]
                     for key, job in jobs.items()
@@ -368,6 +434,8 @@ class CIWorkflowTests(unittest.TestCase):
                         expected = set(catalog["workers"])
                     elif review == "true":
                         expected = set(catalog["mr_review_skipped_workers"])
+                    elif mosaic == "true":
+                        expected = set(catalog["subway_mosaic_skipped_workers"])
                 self.assertEqual(skipped, expected)
                 for key, name in (
                     ("test-macos", "Host-side regression tests"),

@@ -20,3 +20,14 @@ def documentation_path(path: str) -> bool:
 
 def mr_review_path(path: str) -> bool:
     return path == "mr-review" or path.startswith("MrReview/")
+
+
+def subway_mosaic_path(path: str) -> bool:
+    # Workspace manifests can change dependency resolution for all three sites.
+    # Keep unfamiliar top-level inputs on the full path as well.
+    directory, _, relative = path.partition("/")
+    return directory == "SubwayMosaic" and (
+        relative.startswith(("src/", "public/", "tests/"))
+        or relative in {"astro.config.mjs", "playwright.config.ts", "tsconfig.json"}
+        or ("/" not in relative and relative.endswith(".jpg"))
+    )

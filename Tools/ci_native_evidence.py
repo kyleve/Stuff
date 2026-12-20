@@ -28,18 +28,18 @@ def validated_native_run(
     pr_number,
     jobs_config,
     *,
-    documentation_only=False,
+    skip_native=False,
     mr_review_only=False,
     circle_get=public_circleci_get,
 ):
     """Return the successful CircleCI workflow matching this PR's validation."""
     if not re.fullmatch("[0-9a-f]{40}", head_sha):
         return None
-    if documentation_only and mr_review_only:
+    if skip_native and mr_review_only:
         return None
     if mr_review_only:
         jobs = [jobs_config["mr_review_job"]]
-    elif documentation_only:
+    elif skip_native:
         jobs = [jobs_config["skipped_job"]]
     else:
         jobs = jobs_config["jobs"]

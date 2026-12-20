@@ -28,6 +28,93 @@ class CIChangesTests(unittest.TestCase):
         arguments.update(overrides)
         return ci_changes.classify_changes(self.repo.root, **arguments)
 
+    def test_subway_mosaic_with_docs_selects_the_web_job(self):
+        self.repo.write("SubwayMosaic/README.md", "Guide")
+        self.repo.commit()
+        self.assertTrue(self.decision().skip_validation)
+        for path in (
+            "SubwayMosaic/src/pages/index.astro",
+            "SubwayMosaic/public/help.md",
+            "SubwayMosaic/tests/browser/signs.spec.ts",
+            "SubwayMosaic/astro.config.mjs",
+            "SubwayMosaic/playwright.config.ts",
+            "SubwayMosaic/tsconfig.json",
+            "SubwayMosaic/arrival.jpg",
+            "README.md",
+        ):
+            self.repo.write(path, "change")
+        self.repo.commit()
+        result = self.decision()
+        self.assertTrue(result.subway_mosaic_only)
+        self.assertTrue(result.run_mosaic_browser)
+        self.assertFalse(result.skip_validation or result.mr_review_only)
+        self.assertFalse(result.run_boundary_tests or result.run_installer_preflight)
+        self.assertFalse(self.decision(force=True).subway_mosaic_only)
+        self.assertFalse(self.decision(event="workflow_dispatch").subway_mosaic_only)
+        self.assertFalse(self.decision(base="").subway_mosaic_only)
+
+    def test_mixed_mosaic_changes_and_cross_product_moves_keep_full_coverage(self):
+        self.repo.write("SubwayMosaic/src/sign.ts", "sign")
+        self.repo.commit()
+        for path in (
+            "SubwayMosaic/package.json",
+            "SubwayMosaic/.npmrc",
+            "SubwayMosaicOther/src/app.ts",
+            "package-lock.json",
+            "eslint.config.mjs",
+            "Shared/Flyover/Web/src/app.ts",
+            "MrReview/App/Sources/Scene.swift",
+            "Tools/ci_changes.py",
+        ):
+            with self.subTest(path=path):
+                self.repo.write(path, "shared")
+                self.repo.commit()
+                result = self.decision()
+                self.assertTrue(result.run_mosaic_browser)
+                self.assertFalse(
+                    result.subway_mosaic_only
+                    or result.mr_review_only
+                    or result.skip_validation
+                )
+                self.repo.git("rm", path)
+                self.repo.commit()
+        self.repo.git("mv", "app.py", "SubwayMosaic/src/app.py")
+        self.repo.commit()
+        self.assertFalse(self.decision().subway_mosaic_only)
+
+    def test_mosaic_browser_follows_shared_inputs_and_skips_unrelated_native_edits(
+        self,
+    ):
+        self.repo.write("Shared/Core.swift", "native")
+        self.repo.commit()
+        self.assertFalse(self.decision().run_mosaic_browser)
+        self.assertTrue(self.decision(force=True).run_mosaic_browser)
+        self.assertTrue(self.decision(base="").run_mosaic_browser)
+        for path in (
+            "package-lock.json",
+            "Shared/Flyover/Web/package.json",
+            "Tools/astro_site.py",
+            ".github/workflows/ci.yml",
+        ):
+            with self.subTest(path=path):
+                base = self.repo.git("rev-parse", "HEAD")
+                self.repo.write(path, "shared input")
+                self.repo.commit()
+                self.assertTrue(self.decision(base=base).run_mosaic_browser)
+
+    def test_mosaic_requires_regular_non_executable_files_on_both_sides(self):
+        path = "SubwayMosaic/src/app.ts"
+        self.repo.write(path, "script")
+        (self.repo.root / path).chmod(0o755)
+        base = self.repo.commit()
+        self.assertFalse(self.decision().subway_mosaic_only)
+        (self.repo.root / path).chmod(0o644)
+        self.repo.commit()
+        self.assertFalse(self.decision(base=base).subway_mosaic_only)
+        (self.repo.root / "SubwayMosaic/src/link").symlink_to("../../app.py")
+        self.repo.commit()
+        self.assertFalse(self.decision().subway_mosaic_only)
+
     def test_missing_product_runner_keeps_full_validation(self):
         self.repo.git("rm", "MrReview/Tools/test.rb")
         self.repo.commit()
@@ -357,7 +444,8 @@ class CIChangesTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
             result.stdout,
-            "skip_validation=true\nrun_boundary_tests=false\nrun_installer_preflight=false\nmr_review_only=false\n",
+            "skip_validation=true\nrun_boundary_tests=false\nrun_installer_preflight=false\n"
+            "mr_review_only=false\nsubway_mosaic_only=false\nrun_mosaic_browser=false\n",
         )
         self.assertIn("complete PR diff", result.stderr)
 
@@ -374,6 +462,7 @@ class CIChangesTests(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertEqual(
             stdout.getvalue(),
-            "skip_validation=false\nrun_boundary_tests=true\nrun_installer_preflight=true\nmr_review_only=false\n",
+            "skip_validation=false\nrun_boundary_tests=true\nrun_installer_preflight=true\n"
+            "mr_review_only=false\nsubway_mosaic_only=false\nrun_mosaic_browser=true\n",
         )
         self.assertIn("Running full CI", stderr.getvalue())

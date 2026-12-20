@@ -27,6 +27,8 @@ class ActionsEvidenceTests(unittest.TestCase):
             "workers": ["Compile", "Test"],
             "mr_review_step": "Validate Mr Review scope",
             "mr_review_skipped_workers": ["Test"],
+            "subway_mosaic_step": "Validate Subway Mosaic scope",
+            "subway_mosaic_skipped_workers": ["Compile"],
         }
         self.jobs = {
             name: {
@@ -141,6 +143,26 @@ class ActionsEvidenceTests(unittest.TestCase):
         steps.append(marker)
         self.assertIsNone(self.select())
         steps[:] = [marker]
+        self.assertIsNone(self.select())
+
+    def test_subway_mosaic_requires_matching_workers_and_one_successful_scope(self):
+        steps = self.jobs["Inspect"]["steps"]
+        mosaic = {**steps[0], "name": self.config["subway_mosaic_step"]}
+        reader = {**steps[0], "name": self.config["mr_review_step"]}
+        self.jobs["Compile"]["conclusion"] = "skipped"
+        self.assertIsNone(self.select())
+        steps.extend([mosaic, {**reader, "conclusion": "skipped"}])
+        evidence = self.select()
+        self.assertTrue(evidence.subway_mosaic_only)
+        self.assertFalse(evidence.documentation_only)
+        self.assertFalse(evidence.mr_review_only)
+        for extra in (mosaic, reader):
+            steps[-1] = extra
+            self.assertIsNone(self.select())
+        steps.pop()
+        self.jobs["Test"]["conclusion"] = "skipped"
+        self.assertIsNone(self.select())
+        self.jobs["Compile"]["conclusion"] = "success"
         self.assertIsNone(self.select())
 
     def test_unselected_scope_step_keeps_full_and_documentation_runs_eligible(self):

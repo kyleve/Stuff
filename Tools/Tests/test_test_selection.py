@@ -143,6 +143,23 @@ class SelectionPolicyTests(unittest.TestCase):
             self.assertEqual([], report["skipped"])
             self.assertEqual(["MacrosTests", "MrReviewHostTests"], report["host_tests"])
 
+    def test_mixed_or_uncertain_mosaic_changes_keep_the_full_selection(self):
+        editor = "SubwayMosaic/src/sign.ts"
+        for paths in (
+            ["SubwayMosaic/package.json"],
+            [editor, "package-lock.json"],
+            [editor, "Shared/Core/Sources/Core.swift"],
+            [editor, "Tools/test_runner.py"],
+        ):
+            with self.subTest(paths=paths):
+                report = self.graph.select(paths)
+                self.assertEqual("full", report["mode"])
+                self.assertIn("subway mosaic", report["independent_checks"])
+                self.assertIn("architecture", report["independent_checks"])
+        self.assertEqual(
+            "full", self.graph.select([editor], fallback="missing history")["mode"]
+        )
+
     def test_standalone_packages_and_launcher_do_not_select_unrelated_apps(self):
         for path in (
             "mr-review",
@@ -312,6 +329,10 @@ cat package-fixture.json
             "home/\ncommands.log\n*.xcresult/\ntest work/\ntemporary files/\nTools/__pycache__/\n"
         )
         self.write("Shared/UI/Tests/Support/TestStore.swift", "old")
+        self.fixture._write_executable(
+            self.root / "prototype",
+            '#!/bin/bash\nprintf "prototype %s\\n" "$*" >>"$TOOL_LOG"\n',
+        )
         self.git("add", ".")
         self.git("commit", "-qm", "base")
         self.git("branch", "base")
@@ -383,6 +404,30 @@ cat package-fixture.json
         self.write("App/Sources/Feature.swift", "new")
         self.write("Shared/Core/Tests/Other.swift", "new")
         self.assertEqual(["AppTests", "CoreTests"], self.preview()["selected"])
+
+    def test_mosaic_changes_run_only_the_previewed_web_checks(self):
+        self.write("SubwayMosaic/src/sign.ts", "sign")
+        self.write("SubwayMosaic/arrivals.jpg", "example")
+        self.write("SubwayMosaic/README.md", "guide")
+        report = self.preview()
+        self.assertEqual(["subway mosaic"], report["independent_checks"])
+        self.assertEqual([], report["selected"])
+        self.assertEqual([], report["host_tests"])
+        self.assertEqual(["SubwayMosaic/README.md"], report["ignored_documentation"])
+        self.assertEqual([], self.preview("--skip-host-tests")["independent_checks"])
+        result = self.fixture.run("test", "--base", "base")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("Checking and testing Subway Mosaic", result.stdout)
+        self.assertEqual("", result.stderr)
+        commands = self.fixture.command_log()
+        self.assertIn("prototype check SubwayMosaic", commands)
+        self.assertIn(
+            "mise exec -- npm run test:unit --workspace stuff-subway-mosaic", commands
+        )
+        for unrelated in ("bumper", "xcodebuild", "xcrun", "ruby"):
+            self.assertNotIn(unrelated, commands)
+        result = self.fixture.run("test", "--base", "base", MISE_STATUS="47")
+        self.assertEqual(47, result.returncode)
 
     def test_mr_review_host_only_executes_preview_without_simulator(self):
         self.write("mr-review", "launcher")

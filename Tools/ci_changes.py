@@ -9,9 +9,22 @@ import subprocess
 import sys
 
 from Tools.ci_merge_validation import MissingMergeEvidence, validated_merge
-from Tools.ci_paths import documentation_path, mr_review_path
+from Tools.ci_paths import documentation_path, mr_review_path, subway_mosaic_path
 from Tools.repository import repository_root
 
+
+MOSAIC_BROWSER_INPUTS = {
+    "package.json",
+    "package-lock.json",
+    ".npmrc",
+    ".mise.toml",
+    ".github/workflows/ci.yml",
+    "Tools/ci_changes.py",
+    "Tools/ci_paths.py",
+    "Tools/astro_site.py",
+    "Tools/prototype.py",
+    "prototype",
+}
 
 INSTALLER_PREFLIGHT_INPUTS = (
     "Project.swift",
@@ -48,6 +61,8 @@ class Decision:
     run_boundary_tests: bool = True
     run_installer_preflight: bool = True
     mr_review_only: bool = False
+    subway_mosaic_only: bool = False
+    run_mosaic_browser: bool = True
 
 
 def diff_inputs(raw_diff, scope="PR"):
@@ -59,6 +74,8 @@ def diff_inputs(raw_diff, scope="PR"):
         raise ValueError("Incomplete Git diff")
     docs_only = True
     within_review = True
+    within_mosaic = True
+    mosaic_browser = False
     boundary_tests = False
     installer_preflight = False
     for index in range(0, len(fields), 2):
@@ -83,11 +100,20 @@ def diff_inputs(raw_diff, scope="PR"):
             boundary_tests = True
         if any(fnmatchcase(path, pattern) for pattern in INSTALLER_PREFLIGHT_INPUTS):
             installer_preflight = True
-        if documentation_path(path) and all(
-            mode in (b"000000", b"100644") for mode in modes
-        ):
+        regular = all(mode in (b"000000", b"100644") for mode in modes)
+        if regular and documentation_path(path):
             continue
         docs_only = False
+        # A mixed PR still needs the editor's browser suite. Workspace
+        # manifests share the root npm install even across unrelated sites.
+        if (
+            path.startswith("SubwayMosaic/")
+            or path.endswith("/package.json")
+            or path in MOSAIC_BROWSER_INPUTS
+        ):
+            mosaic_browser = True
+        if not regular or not subway_mosaic_path(path):
+            within_mosaic = False
         # The launcher is executable. A symlink or submodule can reach outside
         # the product, so neither side of such a change can narrow validation.
         if not mr_review_path(path) or any(
@@ -100,6 +126,7 @@ def diff_inputs(raw_diff, scope="PR"):
             f"The complete {scope} diff changes only documentation.",
             run_boundary_tests=False,
             run_installer_preflight=False,
+            run_mosaic_browser=False,
         )
     if within_review:
         return Decision(
@@ -108,12 +135,22 @@ def diff_inputs(raw_diff, scope="PR"):
             run_boundary_tests=False,
             run_installer_preflight=False,
             mr_review_only=True,
+            run_mosaic_browser=False,
+        )
+    if within_mosaic:
+        return Decision(
+            False,
+            f"Only Subway Mosaic and documentation changed in the {scope}. Running Subway Mosaic checks.",
+            run_boundary_tests=False,
+            run_installer_preflight=False,
+            subway_mosaic_only=True,
         )
     return Decision(
         False,
-        f"The {scope} includes inputs outside the Mr Review shortcut.",
+        f"The {scope} includes inputs outside a single supported product. Running full CI.",
         run_boundary_tests=boundary_tests,
         run_installer_preflight=installer_preflight,
+        run_mosaic_browser=mosaic_browser,
     )
 
 
@@ -213,7 +250,11 @@ def classify_changes(
             )
         if evidence:
             return Decision(
-                True, evidence, run_boundary_tests=False, run_installer_preflight=False
+                True,
+                evidence,
+                run_boundary_tests=False,
+                run_installer_preflight=False,
+                run_mosaic_browser=False,
             )
         return Decision(
             False,
@@ -251,6 +292,8 @@ def main(argv=None):
     print(f"run_boundary_tests={str(decision.run_boundary_tests).lower()}")
     print(f"run_installer_preflight={str(decision.run_installer_preflight).lower()}")
     print(f"mr_review_only={str(decision.mr_review_only).lower()}")
+    print(f"subway_mosaic_only={str(decision.subway_mosaic_only).lower()}")
+    print(f"run_mosaic_browser={str(decision.run_mosaic_browser).lower()}")
     return 0
 
 

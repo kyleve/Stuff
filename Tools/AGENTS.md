@@ -57,7 +57,7 @@ These rules also apply when changing a root command or installer that calls this
   Keep build and test inputs outside the top-level `Plans/` directory because all file extensions there qualify as documentation.
   Keep executable and symlink changes outside the documentation shortcut.
 - Preserve required check names when skipping work. Allocate CircleCI macOS runners only after selection.
-  Reuse validation on a non-forced main push only when the landed tree matches one merged PR and both providers completed its full checks. For documentation or Mr Review shortcuts, require matching evidence from both providers and reclassify the entire landed range under the same policy. If another product starts consuming Mr Review, expand coverage or disable that shortcut before relying on it. Run full validation when evidence is missing or ambiguous.
+  Reuse validation on a non-forced main push only when the landed tree matches one merged PR and both providers completed its required checks. For documentation or product shortcuts, require matching evidence from both providers and reclassify the entire landed range under the same policy. If another product starts consuming a scoped product, expand coverage or disable that shortcut before relying on it. Run full validation when evidence is missing or ambiguous.
   Manual full runs and publication workflows keep their own gates.
   Guards: [test_ci_changes.py](Tests/test_ci_changes.py), [test_ci_circleci.py](Tests/test_ci_circleci.py), and [test_ci_workflows.py](Tests/test_ci_workflows.py).
 - Validate guidance in Linux classification before the documentation shortcut and repeat it in required lint.

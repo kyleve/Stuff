@@ -9,7 +9,7 @@ from pathlib import Path, PurePosixPath
 import re
 import subprocess
 
-from ci_paths import documentation_path, mr_review_path
+from ci_paths import documentation_path, mr_review_path, subway_mosaic_path
 from repository import PROJECT_MANIFESTS
 
 
@@ -332,6 +332,8 @@ class Graph:
             for dependency in dependencies:
                 reverse.setdefault(dependency, set()).add(node)
         all_tests = self.bundles | self.host_tests
+        non_docs = {path for path in changed if not documentation_path(path)}
+        mosaic_only = bool(non_docs) and all(map(subway_mosaic_path, non_docs))
         for path in sorted(set(changed)):
             if path in GLOBAL_PATHS or path.startswith(GLOBAL_DIRECTORIES):
                 fallback = fallback or f"global test/build input: {path}"
@@ -354,6 +356,10 @@ class Graph:
                 owners.add(self.bundles["ToolsSnapshotTests"])
             if not owners and documentation_path(path):
                 ignored.append(path)
+                continue
+            # Only waive the unowned-input fallback for a standalone editor
+            # change. Declared native consumers still take precedence.
+            if not owners and mosaic_only:
                 continue
             if review_available and (
                 mr_review_path(path) or path in {"package.json", "package-lock.json"}
@@ -401,7 +407,9 @@ class Graph:
             and any(map(mr_review_path, changed))
             and all(map(mr_review_path, inputs))
         )
-        if fallback or not review_only:
+        if mosaic_only and not fallback and not selected:
+            independent = []
+        elif fallback or not review_only:
             independent.extend(
                 [
                     "architecture rules",
@@ -415,6 +423,8 @@ class Graph:
             for path in inputs
         ):
             independent.append("attribution")
+        if any(path.startswith("SubwayMosaic/") for path in non_docs):
+            independent.append("subway mosaic")
         unit = sorted(
             name for name in self.bundles if not name.endswith("SnapshotTests")
         )
