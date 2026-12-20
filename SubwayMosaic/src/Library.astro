@@ -3,8 +3,10 @@ import { stations } from './stations.ts';
 import { styles } from './design.ts';
 ---
 <dialog id="library" aria-labelledby="library-title">
-    <form method="dialog"><button aria-label="Close station library" class="close">×</button></form>
-    <h2 id="library-title">Station library</h2>
+    <div class="library-heading">
+        <form method="dialog"><button aria-label="Close station library" class="close">×</button></form>
+        <h2 id="library-title">Station library</h2>
+    </div>
     <p>Choose a wall to customize. Explore 12 stations based on photographs and one imagined design.</p>
     <div class="library-grid">
         {stations.map(({name, design, source}, index) => (

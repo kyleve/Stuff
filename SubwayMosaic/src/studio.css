@@ -964,6 +964,20 @@ select {
 #library {
     width: min(1100px, 94vw);
     max-height: 91dvh;
+    padding-top: 0;
+    overscroll-behavior: contain;
+}
+
+.library-heading {
+    position: sticky;
+    top: 0;
+    padding-block: 24px 6px;
+    background: var(--paper);
+    z-index: 1;
+}
+
+.library-heading .close {
+    right: -10px;
 }
 
 #library-title {
