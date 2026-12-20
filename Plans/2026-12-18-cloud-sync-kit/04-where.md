@@ -12,7 +12,9 @@ Today [onboarding discovery](../../Where/WhereUI/Sources/Launch/WhereLaunch.swif
 
 Deliver both records and delay the only GPS sample placing the traveler in Ontario on March 10. Setup now has the right inputs, but the first report could still omit a day. Use one opening rule across features so Where can take the traveler straight from setup to a complete report. Keep waiting through restart. Once the full copy is installed and admitted, skip region selection, account for the other recorder in the recommendation and include March 10 in the report. The traveler still confirms the recording choice.
 
-Repeat with a verified empty history. Allow normal new-user setup. Repeat offline with no evidence of emptiness. Only Retry is available.
+Start again with an empty account. Have the other phone save Ontario before [the catch-up check](03-transport.md#when-to-stop-catching-up), then keep recording. Interrupt the download of Ontario. Retry must lead straight to the saved choice without flashing the picker or waiting for recording to stop. Let an optional pass run out of time. The next sample must appear once through ordinary sync without restarting setup.
+
+Repeat with a history verified empty through both checks. Allow normal new-user setup. Repeat offline with no evidence of emptiness. Only Retry is available.
 
 Exercise [the exception for recorder consent](../../Where/WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift#L97-L106) with both an empty account and [an existing account on an older data version](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift#L241-L264). Either can require a recording device before admission. That requirement cannot prove emptiness. Verify the full download privately without requiring consent first. Delay Ontario in the second case and check that the exception stays closed. After verification, allow just the required consent if admission depends on it. Keep discovery, recommendations, history and GPS blocked until admission.
 

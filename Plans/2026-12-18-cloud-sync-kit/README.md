@@ -67,7 +67,9 @@ A newer checkpoint, a timeout or the device's clock cannot establish expiry. [Q-
 
 A traveler replaces a phone. The trips arrive first. Ontario and the other phone's recent recording activity are still downloading. The calendar might look convincing, yet Where could ask the traveler to choose regions again and suggest enabling recording on a second phone.
 
-Wait for [the complete first sync](03-transport.md#verify-the-first-download) before making any of those decisions. Show progress and offer Retry if the download stalls. Only a verified empty history can establish that the traveler is starting fresh. Once Where has a complete copy, [later updates](02-local-contexts.md#observe-a-result-across-types) can arrive independently.
+Wait for [the complete first sync](03-transport.md#verify-the-first-download) before making any of those decisions. Show progress and offer Retry if the download stalls. Only a verified empty history can establish that the traveler is starting fresh.
+
+Once all the initially known commits are complete, [check again](03-transport.md#when-to-stop-catching-up) and catch up through that point. If this takes a while, CloudSyncKit can try a few more passes before opening Where. Limit that extra wait so a phone recording continuously cannot keep the new device locked. Open on the latest complete, verified copy and let [ordinary sync](02-local-contexts.md#observe-a-result-across-types) continue from there.
 
 ## Before the first edit
 
@@ -81,6 +83,7 @@ If the time since that sync exceeds the configured retention interval, [Where sh
 
 ## Review focus
 
+- [Ontario arrives during setup](03-transport.md#when-to-stop-catching-up) Why must Where wait for the region in 41 when the GPS sample in 42 can arrive after opening?
 - [A replacement phone](04-where.md#use-the-existing-launch-gate) Why wait for old GPS samples even if both stays and the region choices have arrived?
 - [Before the first edit](#before-the-first-edit) Why can a successful sync with no changes keep a tablet editable while a local edit cannot?
 - [Three returns from offline use](#when-a-device-must-start-fresh) When may March 12 disappear, and why can't the tablet decide from its missing receipt?
@@ -131,6 +134,8 @@ December 20 · the owner chose [time since the last successful sync](#before-the
 December 20 · the owner chose [newest-first undo](#q-06) for pending commits. Reviewed outlines 02–04 and the roadmap on #754. [02](02-local-contexts.md#rolling-back-a-child) owns the undo checks. Evidence for complete delivery and compaction remains open. No implementation requested.
 
 December 20 · the owner chose [a complete first sync](#when-a-new-device-can-open-where) before opening Where. Reviewed [Q-04](#q-04) and outlines 02–04 on #754. Proof of completeness remains open in 03. No implementation requested.
+
+December 20 · the owner agreed to [catch up after the initial download](#q-04) and suggested bounded extra passes when that takes a while. Reviewed outlines 02–04 on #754. [03](03-transport.md#when-to-stop-catching-up) owns the comparison and proof of handoff. No implementation requested.
 
 ## What crosses the boundary?
 
@@ -216,7 +221,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 | R-01 | Preserve typed identity, Swift values and declarative model policies behind a context API. Compose standard and custom merge rules for fields and groups. Let them reuse validators declared on the type. Require an explicit failure policy for each validator at compile time. | US-04 | [02](02-local-contexts.md), [04](04-where.md) |
 | R-02 | Save only net field edits and explicit decisions. Combine independent edits. Default to the latest scalar edit and let explicit deletion beat concurrent edits to the same ID. Preserve revisions, authors and times through selection, consolidation and retries. | US-01 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-03 | Validate authored changes and the complete result at each commit boundary. Preserve nested identity. Validate and undo the newest pending commit and its subtree atomically. Publish the surviving outer commit atomically across types, including after partial delivery. Superseded intermediate states may be skipped. | US-02 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
-| R-04 | Verify and install the full synced history before first use, including setup decisions. Preserve unknown compatible data. Prevent incompatible policy execution, unsafe reads, partial reports and destructive older writes, including through delete, reconnect and recovery. | US-03 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| R-04 | Verify and install the full history through the [catch-up check](03-transport.md#when-to-stop-catching-up) before first use, including setup decisions. Bound any extra wait and resume sync without gaps. Preserve unknown compatible data. Prevent incompatible policy execution, unsafe reads, partial reports and destructive older writes, including through delete, reconnect and recovery. | US-03 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-05 | Keep local edits durable and fast to query. Measure revision cost. Recover current values and pending work across restart, index repair and ordinary retries. Only a [forced resync after expiry](#when-a-device-must-start-fresh) may drop unpublished edits from the expired copy during reconnect. | US-01, US-03, US-04 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-06 | Use time since the last successful sync for the [offline access check](02-local-contexts.md#check-access-before-editing). Report access at startup and when it changes. Enforce permission through commit. Isolate accounts, generations, recording authority, extension grants and pending work through transfer, retirement and restart. | US-03 | [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-07 | Demonstrate preservation across real devices, upgrades, backups and recovery before changing production behavior. | US-03 | [03](03-transport.md), [04](04-where.md) |
@@ -272,6 +277,8 @@ December 20 · the owner wants consumers to [check access before editing](#befor
 December 20 · the owner chose `lastSuccessfulSyncAt` for the local check, including successful syncs that found no changes. [03](03-transport.md#when-can-a-device-edit-offline) must establish what proves completion for the current copy, how to detect actual expiry and how to verify a replacement. The choice of timestamp is settled. These transport questions still block adoption.
 
 December 20 · the owner chose [one complete first download](#when-a-new-device-can-open-where) across all synced types. Opening features separately could offer the wrong actions even before a traveler reads a report. [02](02-local-contexts.md#check-access-before-editing) keeps the copy private and [04](04-where.md#use-the-existing-launch-gate) checks onboarding. [03](03-transport.md#verify-the-first-download) must still prove completeness, including an empty account and changes during download.
+
+December 20 · the owner agreed to [one required catch-up](03-transport.md#when-to-stop-catching-up) after the initially known commits are complete. A long pass may warrant a few more attempts. Compare a bounded extra wait with moving straight to ordinary sync. The limits and how to [resume without gaps](03-transport.md#hand-off-to-ordinary-sync) remain open.
 
 ### Q-05
 
@@ -392,9 +399,14 @@ December 20, 2026 · source `93067a9db` on #754. Reviewed complete first sync in
 - An independent reader asked why setup waits for an old GPS sample. Added the missing Ontario day in the first report and compared a new phone with a returning tablet.
 - Independent technical review found that an existing account can also require recorder consent before admission. Added both cases, checked the order of verification and consent, and clarified how a region change during download reaches setup. Proving that order against a transport and modeling the download remain open. No runtime or model checks ran for this revision.
 
+December 20, 2026 · source `04b61cc4c` on #754. Reviewed first sync catch-up across 02–04.
+
+- An independent reader understood the target as the latest save at launch. Defined it at the second check and compared opening immediately after that pass with waiting for another pass.
+- Independent technical review identified a delayed reply that still describes a valid older history. Added a freshness check and distinguished skipping a sample from retaining it for replay. Rechecked the four outcomes and links. Measurements and model checks remain future work.
+
 ## Review and delivery
 
-[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Forced resync, startup access, the last successful sync rule, newest-first undo and complete first sync revise outlines 02–04. All five postdate 01a's checks.
+[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Later decisions on forced resync, startup access, sync timing, undo, first sync and catch-up revise outlines 02–04 and postdate 01a's checks.
 
 | Decision | Named revision |
 | --- | --- |
@@ -413,3 +425,4 @@ December 20, 2026 · source `93067a9db` on #754. Reviewed complete first sync in
 | [Last successful sync](03-transport.md#when-can-a-device-edit-offline) | `f8b4fa9d-04ed-4b44-baa2-a22efa2fa2cd` |
 | [Newest-first undo](02-local-contexts.md#rolling-back-a-child) | `088b3ee0-379d-4336-94c1-96cf300ca463` |
 | [Complete first sync](03-transport.md#verify-the-first-download) | `fbbf78a1-ba0d-4425-af25-25bd17846c97` |
+| [Catching up before launch](03-transport.md#when-to-stop-catching-up) | `abe938fb-9e88-4704-843d-25586d3a5d6b` |

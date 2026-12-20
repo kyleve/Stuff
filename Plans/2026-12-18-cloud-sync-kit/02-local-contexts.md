@@ -53,7 +53,7 @@ for await access in store.access {
 }
 ```
 
-Start in `.checking`. Only `.ready` permits consumers to read, observe or edit history. On first sync, let the library download privately. If interrupted, report `.needsVerification` and support Retry. Withhold the first `.ready` until the library has [verified and installed the full history](03-transport.md#verify-the-first-download) and the other access checks pass. Even an empty query result could send someone into the wrong setup flow.
+Start in `.checking`. Only `.ready` permits consumers to read, observe or edit history. After loading the initial commits privately, [check again for new saves](03-transport.md#when-to-stop-catching-up). Before the first `.ready`, install a verified copy covering everything published through that second check and require the other access checks to pass. If the initial download or required catch-up is interrupted, report `.needsVerification` and support Retry. An unfinished optional pass can continue in the background without exposing partial results.
 
 For a returning synced store, use [time since the last successful sync](03-transport.md#when-can-a-device-edit-offline) to decide whether it needs to check in. A local save cannot refresh `lastSuccessfulSyncAt`. A failed background attempt leaves the previous timestamp in force.
 

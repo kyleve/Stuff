@@ -17,13 +17,38 @@ The visible records alone cannot distinguish these histories. A successful downl
 
 Before [Where chooses a setup flow](04-where.md#use-the-existing-launch-gate), verify one complete history for the current account and generation across **all synced types**. Include old GPS samples and their corrections, trips, regions, device records, attachments, deletions and the evidence needed to interpret outstanding commits and conflicts. A [checkpoint](#check-checkpoint-publication) can replace superseded edits if it preserves those facts and decisions. A complete download can still contain a [conflict awaiting a decision](#recover-without-syncing-an-issue).
 
-**Proposal to test.** The tablet starts downloading revision 40. The phone publishes Ontario in 41 during the download. At the end of the bulk transfer, get a verified point to catch up to, here 41. Require everything through 41 before opening Where. A later compatible save at 42 can follow through ordinary sync. Prove there is no gap even if the phone keeps writing.
+### When to stop catching up
 
-Recheck ownership, generation, compatibility and continued support for 41 at installation and admission. A higher incompatible requirement blocks access. If 41 can no longer be verified, fetch a new complete copy. Keep versions separate.
+A phone can keep recording while a new tablet downloads years of history. Opening immediately could miss a region saved during the download. Waiting for the phone to stop could keep Where locked indefinitely.
 
-Install the verified copy and record its first successful sync together before [opening access](02-local-contexts.md#check-access-before-editing). Test a crash on either side of installation. An empty page, an import callback or a timestamp from another copy proves nothing about completeness. Require positive evidence even when the history really is empty.
+**Required catch-up.** Load the complete history through the initial verified revision. Then check once more for published commits. Fix that second target and fetch only the changes needed to reach it. If it is unchanged, the tablet is already caught up. Even an initially empty history needs the second check.
 
-Model a delayed final record, an account switch during download and a racing version increase in PlusCal before choosing a transport. Check that no partial or incompatible history becomes visible. As a negative control, let the first successful import unlock access and require a counterexample. Replay the schedules against the adapter. [Q-04](README.md#q-04) stays open until the actual service can supply the required evidence.
+Require fresh evidence covering everything published before the second check began. Delay a reply from the initial check until after the phone has saved Ontario. The old reply can still describe a valid history while missing Ontario. Reject it for the second check. Keep Where locked with Retry until the library can establish that fresh target.
+
+Each pass must account for [whole commits](#what-must-the-receiver-know), including children, required records and dependencies, or prove the same effects are covered through its target. Knowing the commit IDs alone is insufficient. A pass may take many pages and retries. Later compatible saves cannot move its target.
+
+**Optional extra passes.** A slow catch-up can itself leave a backlog. Try letting ordinary sync run a little longer before opening Where. Keep the last verified copy available privately. Advance it only after completing another fixed target. Stop waiting when caught up, when another pass fails or when either the extra time or pass limit runs out. Unfinished changes stay staged for ordinary sync.
+
+Illustrative example. The tablet starts at 40. The phone saves Ontario in 41 before the second check, then records a GPS sample in 42 after it. The numbers illustrate publication order in one history.
+
+| When waiting ends | What Where can open | What happens next |
+| --- | --- | --- |
+| The required pass stalls before Ontario arrives | **Nothing** | Retry through 41 while it remains valid. |
+| Reaching 41 takes a minute and Where opens immediately | **41** with Ontario | Ordinary sync applies 42 once. |
+| Reaching 41 takes a minute and an extra pass finishes through 42 | **42** with Ontario and the sample | Ordinary sync picks up after 42. |
+| Reaching 41 takes a minute and the extra time expires during 42 | **41** with Ontario | Ordinary sync finishes 42. |
+
+Compare opening after the required pass with allowing extra passes under continuous recording. Measure time to open, how far behind the first visible history is and the cost of each extra pass. A minute is illustrative. Choose the trigger and limits from those results. Share one budget across extra passes and retries.
+
+### Hand off to ordinary sync
+
+Recheck ownership, generation, compatibility and continued support for the selected revision at installation and admission. A higher incompatible requirement blocks access even during an optional pass. If the copy can no longer be verified, obtain a new complete copy. No timeout can waive these checks.
+
+Install the verified history, its first successful sync time and the point from which ordinary sync must resume in one durable step before [opening access](02-local-contexts.md#check-access-before-editing). Crash on either side of installation. Deliver 42 early, repeat it after restart and separately drop its notification. Require the sample to appear exactly once in each run. An empty page or an import callback cannot establish completeness.
+
+Model the handoff in PlusCal before choosing a transport. Delay a final record, switch accounts or raise the required version during catch-up. Check that no partial or incompatible history becomes visible. With both required targets supported, access otherwise allowed and required deliveries eventually succeeding, check that ongoing compatible writes cannot prevent opening.
+
+Require counterexamples when an old reply satisfies the second check, the first import unlocks Where or a reader skips 42 without storing it durably or being able to fetch it again. Replay the schedules against the adapter. [Q-04](README.md#q-04) stays open until the actual service can supply the required evidence.
 
 ## What must the receiver know?
 
