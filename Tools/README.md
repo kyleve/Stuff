@@ -396,7 +396,9 @@ Selection limits test execution. Builds still compile the chosen schemes. Once t
 
 `./test --all` and `./test --everything` share one test host across twelve library modules. Named bundles, affected tests, and `--only ModuleTests/Suite/test()` keep their original module names. The same identifiers work with `--test-artifacts` from a full build. The full artifact manifest records suite ownership so CircleCI results and failure reruns identify each test by its original module.
 
-Install the site dependencies before the retained installer tests or snapshot builds:
+For [Subway Mosaic changes](#subway-mosaic-changes), local affected selection runs the editor’s Astro check and unit tests. Editor-only changes need no simulator. Mixed changes retain the editor checks alongside native validation. CI also verifies publication and runs both browsers.
+
+Install the site dependencies before these checks, the retained installer tests or snapshot builds:
 
 ```bash
 mise exec -- npm ci
