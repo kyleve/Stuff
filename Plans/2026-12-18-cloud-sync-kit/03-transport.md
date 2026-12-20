@@ -116,23 +116,25 @@ Measure contention and unused staged data as well as retained bytes. Establish h
 
 ## When can a device edit offline?
 
-A tablet opens offline. It last synced yesterday. In one run nothing has changed. In another the phone has already triggered compaction by publishing many commits. The tablet sees the same local data in both. A startup check based only on time since last sync cannot tell whether its edits can still merge.
+For a returning installation, require a check-in when the time since `lastSuccessfulSyncAt` exceeds the configured retention interval. Check at launch and on resume. Enforce the same limit through commit. Keep the usual account, compatibility and recording checks. Only the service can confirm that the starting state has expired.
 
-Test a minimum period during which the service guarantees it will still accept merges from a verified starting state. This is a proposal. Compaction may start earlier, but it must preserve that ability through the promised period, even under the count limit. Measure the storage cost. If that guarantee is infeasible, revisit the retention policy before promising safe offline editing.
+Record when this installation completes a successful sync for the current account, history and local copy. A verified result of **no changes** counts. A local commit, app launch, identity check, single upload receipt or failed or partial sync cannot advance the timestamp on its own. Require evidence of completion for the exact synced state before persisting the new time.
 
-For an otherwise authorized installation, exercise the [access hook](02-local-contexts.md#check-access-before-editing) on both sides of the boundary.
+Restart between receiving and applying changes. An incomplete sync must leave the previous timestamp intact. Separately, replay a successful no-change callback after the deadline with the same account, copy and data. Keep the original completion time. Only a new successful sync can renew access.
 
-| Evidence for this copy | Decision |
+Exercise the [access hook](02-local-contexts.md#check-access-before-editing) on otherwise authorized devices. These examples assume an illustrative six-month interval.
+
+| Last activity | Decision |
 | --- | --- |
-| A reliable local check shows the guarantee still holds. | Allow local edits, even offline. Access to iCloud still requires its own checks. |
-| The guarantee has ended or the device cannot establish that it holds. | Require verification before editing. Keep pending work. The service may still support a normal retry. |
-| The service confirms this copy can no longer merge. | Require a [full resync](#test-a-forced-resync). Restore access only after installing a verified current copy and rechecking authority. |
+| No edits for a year. Yesterday's sync completed with no changes. | Allow offline editing. |
+| Last successful sync seven months ago. The traveler made local edits during the first five months. | Require a check-in. The edits did not restart the clock. Keep them queued while waiting. |
+| Yesterday's sync succeeded. The service now confirms expiry after another device triggered compaction. | Require a [full resync](#test-a-forced-resync) despite the recent timestamp. |
 
-Bind evidence to the exact last synced state as well as the account, history and installation. Reopen an older file on the same tablet with evidence from a newer sync. It must stay locked until checked. Reopening the app, a failed attempt or a local edit cannot extend the guarantee.
+Require verification if the timestamp is missing or unreliable. Reopen an older file with evidence from a newer sync. It must stay locked until checked. Test clock rollback, a session left open past the deadline and a suspended app waking after it. A successful sync can reopen the same copy. A local deadline alone can never authorize discarding queued work.
 
-Test clock rollback, restart, a suspended app that wakes past the deadline and a session left open across it. A local deadline can pause editing. Only confirmed expiry and verified replacement permit dropping pending work.
+Repeat yesterday's sync with the tablet offline today. In one run the phone leaves the starting state usable. In another the phone crosses the commit limit and compaction retires that state. The tablet initially permits the same edit in both runs. On reconnect, require an ordinary retry in the first and verified replacement in the second. The owner accepts losing that unpublished edit in the second run.
 
-Extend the [compaction model](../../Where/Specifications/CloudSyncKitCompaction/README.md) alongside the resync checks below. Separate the service's support for the starting state, the device's evidence and the point at which a local save becomes durable. Require a failure if count pressure breaks a still-valid promise, or a startup-only check allows a commit after permission lapses. Witness a permitted offline save and a successful check that resumes editing with the queue intact. Repeat these schedules against the adapter.
+Extend the [compaction model](../../Where/Specifications/CloudSyncKitCompaction/README.md) alongside the resync checks below. Track local sync age, actual remote expiry and durable save separately. Witness both runs and a successful check with no changes. Require failures if local edits or replayed callbacks renew access, or a startup-only check permits a save past the deadline. Repeat these schedules against the adapter.
 
 ## Test a forced resync
 

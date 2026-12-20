@@ -53,7 +53,11 @@ for await access in store.access {
 }
 ```
 
-Start in `.checking`. Only `.ready` permits editing. Retry repeats [verification](03-transport.md#when-can-a-device-edit-offline). Success can restore access to the same copy. An unavailable check leaves the consumer in `.needsVerification` with the queue intact. Confirmed expiry requires `.resyncRequired` until [replacement](#replace-an-expired-copy) succeeds, even across restart. Delay an old successful response until after withdrawal and verify it cannot reopen access.
+Start in `.checking`. Only `.ready` permits editing. For a returning synced store, use [time since the last successful sync](03-transport.md#when-can-a-device-edit-offline) to decide whether it needs to check in. A local save cannot refresh `lastSuccessfulSyncAt`. A failed background attempt leaves the previous timestamp in force.
+
+If the check is due and cannot complete, report `.needsVerification` with the queue intact. Retry can restore access to the same copy.
+
+Another device can cross the commit limit and trigger compaction just after this tablet synced. Confirmed expiry takes precedence over a recent timestamp. Keep `.resyncRequired` until [replacement](#replace-an-expired-copy) succeeds, even across restart. Delay an old successful response until after withdrawal and verify it cannot reopen access.
 
 Bind root and child contexts to the admitted copy. Recheck on resume and enforce access through the actual save, including for transactions started before withdrawal. Pause a sheet save and a root save, withdraw access, then let both finish. Neither may succeed against the old copy, publish a change or enqueue an upload. After recovery a fresh context can save. The old one stays invalid.
 

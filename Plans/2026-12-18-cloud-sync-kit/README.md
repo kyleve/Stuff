@@ -65,17 +65,17 @@ A newer checkpoint, a timeout or the device's clock cannot establish expiry. [Q-
 
 ## Before the first edit
 
-A traveler opens a tablet after six months and wants to extend the trip to March 12. It would be too late to discover at upload that the tablet needed a fresh copy before it could accept that edit.
+A traveler opens a tablet and wants to extend the trip to March 12. The last edit might have been a year ago even though the tablet synced this morning. Or the traveler might have edited the trip yesterday without syncing for months.
 
-CloudSyncKit should [report access before editing starts](02-local-contexts.md#check-access-before-editing). Consumers must honor the result at launch and on resume. With reliable evidence that the tablet can still merge, the traveler can edit offline.
+CloudSyncKit uses [the last successful sync](03-transport.md#when-can-a-device-edit-offline) for this copy to decide when to check in. A completed sync that found no changes counts. A local save leaves `lastSuccessfulSyncAt` unchanged. Consumers must honor [the access decision](02-local-contexts.md#check-access-before-editing) at launch and on resume. A recent sync permits ordinary offline editing subject to the usual access checks.
 
-If the tablet needs to check in, [Where shows a lock screen with Retry](04-where.md#use-the-existing-launch-gate). History stays hidden, recording pauses and the queue stays intact. A successful check can restore access to the same copy. If the service confirms expiry, finish [installing a verified replacement](03-transport.md#test-a-forced-resync) before offering the editor. The traveler can then save March 12 against the current trip.
+If the time since that sync exceeds the configured retention interval, [Where shows a lock screen with Retry](04-where.md#use-the-existing-launch-gate) until the tablet checks in. History stays hidden, recording pauses and the queue stays intact. A successful sync can restore access to the same copy. If the service confirms expiry, finish [installing a verified replacement](03-transport.md#test-a-forced-resync) before offering the editor. The traveler can then save March 12 against the current trip.
 
-This check prevents starting a new edit on a copy that has already aged out. It cannot guarantee delivery of an earlier offline save if the tablet stays disconnected past the end of support.
+**Accepted risk.** The phone could push the database past its commit limit just after the tablet synced. The tablet can still edit offline. If compaction has made its starting state unusable, a forced resync can discard that new unpublished edit. CloudSyncKit promises no minimum time during which a device can still merge.
 
 ## Review focus
 
-- [Before the first edit](#before-the-first-edit) What lets an offline tablet accept March 12 if the phone can trigger compaction by publishing many commits?
+- [Before the first edit](#before-the-first-edit) Why can a successful sync with no changes keep a tablet editable while a local edit cannot?
 - [Three returns from offline use](#when-a-device-must-start-fresh) When may March 12 disappear, and why can't the tablet decide from its missing receipt?
 - [A lost checkpoint reply](01a-compaction.md#candidate-to-challenge) What keeps a retry from deleting data that a newer publication still needs?
 - [Three actions with identical dates](02-local-contexts.md#when-the-traveler-keeps-the-displayed-dates) Which one should change the tablet's calendar, and whose revisions should survive?
@@ -117,7 +117,9 @@ December 20 · the owner requested TLA+ and PlusCal reasoning about who can comp
 
 December 20 · the owner permits discarding unpublished edits on [forced resync after expiry](#when-a-device-must-start-fresh). Revised and reviewed [Q-06](#q-06), the adoption outlines and roadmap on #754. [03](03-transport.md#test-a-forced-resync) owns the next model check. Further execution awaits a request. No production change or deletion requested.
 
-December 20 · the owner requested a startup hook and chose a lock screen with Retry. Reviewed [Q-04](#q-04), [Q-06](#q-06) and outlines 02–04 on #754 against the existing offline policy and Where's launch gate. Next, [03](03-transport.md#when-can-a-device-edit-offline) must test whether count-triggered compaction can respect offline access. No further execution requested.
+December 20 · the owner requested a startup hook and chose a lock screen with Retry. Reviewed [Q-04](#q-04), [Q-06](#q-06) and outlines 02–04 on #754 against the existing offline policy and Where's launch gate. This left the effect of count-triggered compaction on offline access open.
+
+December 20 · the owner chose [time since the last successful sync](#before-the-first-edit) and accepted early expiry after count-triggered compaction. Reviewed Q-04, Q-06 and outlines 02–04 on #754. [03](03-transport.md#when-can-a-device-edit-offline) owns verification of sync completion and both reconnect outcomes. No further execution requested.
 
 ## What crosses the boundary?
 
@@ -193,7 +195,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 
 - **US-01** A traveler edits the same trip on two offline devices and keeps both independent changes when both can still sync incrementally.
 - **US-02** Someone editing linked stays can dismiss a sheet, roll back an accepted sheet without losing unrelated changes, or cancel the whole editor. Other screens see only complete saves. An unresolved trip cannot stop independent work.
-- **US-03** A returning traveler can edit offline while their copy remains eligible. [Before editing resumes](#before-the-first-edit), a device that needs to check in must verify access or complete a forced resync. Previously unpublished edits can be lost on expiry. Published changes survive and accounts stay isolated.
+- **US-03** A returning traveler can edit offline after a recent successful sync. [Before editing resumes](#before-the-first-edit), a device overdue for sync must check in. Unpublished edits can be lost on confirmed expiry, even after a recent sync. Published changes survive and accounts stay isolated.
 - **US-04** A Where developer can declare a rule once for saves, rollback and imports without writing a new sync protocol for each feature.
 
 ## Requirements
@@ -205,7 +207,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 | R-03 | Validate authored changes and the complete result at each commit boundary. Preserve nested commit identity and atomic rollback. Publish the surviving outer commit atomically across types, including after partial delivery. Superseded intermediate states may be skipped. | US-02 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-04 | Preserve unknown compatible data. Prevent incompatible policy execution, unsafe reads, partial reports and destructive older writes, including through delete, reconnect and recovery. | US-03 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-05 | Keep local edits durable and fast to query. Measure revision cost. Recover current values and pending work across restart, index repair and ordinary retries. Only a [forced resync after expiry](#when-a-device-must-start-fresh) may drop unpublished edits from the expired copy during reconnect. | US-01, US-03, US-04 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
-| R-06 | [Expose access at startup](02-local-contexts.md#check-access-before-editing) and signal changes. Prevent writes without current permission through commit. Isolate accounts, generations, recording authority, extension grants and pending work through transfer, retirement and restart. | US-03 | [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| R-06 | Use time since the last successful sync for the [offline access check](02-local-contexts.md#check-access-before-editing). Report access at startup and when it changes. Enforce permission through commit. Isolate accounts, generations, recording authority, extension grants and pending work through transfer, retirement and restart. | US-03 | [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-07 | Demonstrate preservation across real devices, upgrades, backups and recovery before changing production behavior. | US-03 | [03](03-transport.md), [04](04-where.md) |
 | R-08 | Derive observable resolution issues from retained evidence. Apply the required fallback immediately. Preserve unresolved work, continue independent commits and recheck corrections against current evidence. Sync an explicit choice even when displayed values stay the same. | US-02, US-04 | [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 
@@ -254,7 +256,9 @@ December 20 · the owner confirmed that [explicit deletion](02-local-contexts.md
 
 December 20 · [forced resync](#when-a-device-must-start-fresh) now permits a narrower recovery guarantee for unpublished edits. In [03](03-transport.md#test-a-forced-resync), establish how to verify expiry and the replacement for the same history and reject late uploads from the expired copy. Until then, ordinary refresh rules apply.
 
-December 20 · the owner wants consumers to [check access before editing](#before-the-first-edit) so a newly opened stale device cannot accept a save it will immediately discard. The owner chose [a lock screen with Retry](04-where.md#use-the-existing-launch-gate) over read-only access while verification is needed. [02](02-local-contexts.md#check-access-before-editing) proposes the hook. [03](03-transport.md#when-can-a-device-edit-offline) must establish how long a disconnected writer can rely on its last check, including under a commit limit. The hook is required. The evidence behind it remains open and blocks adoption.
+December 20 · the owner wants consumers to [check access before editing](#before-the-first-edit) to reduce the risk of immediately losing a new save. The owner chose [a lock screen with Retry](04-where.md#use-the-existing-launch-gate) over read-only access while verification is needed. [02](02-local-contexts.md#check-access-before-editing) proposes the hook.
+
+December 20 · the owner chose `lastSuccessfulSyncAt` for the local check, including successful syncs that found no changes. [03](03-transport.md#when-can-a-device-edit-offline) must establish what proves completion for the current copy, how to detect actual expiry and how to verify a replacement. The choice of timestamp is settled. These transport questions still block adoption.
 
 ### Q-05
 
@@ -284,7 +288,7 @@ December 20 · [01a](01a-compaction.md#what-the-race-showed) supports allowing a
 
 December 20 · the owner accepts losing unpublished edits from an expired installation to avoid carrying recovery support indefinitely. [Forced resync](#when-a-device-must-start-fresh) replaces 01a's assumption that every pending edit must survive every refresh. [02](02-local-contexts.md#replace-an-expired-copy) and [03](03-transport.md#test-a-forced-resync) must distinguish expiry from ordinary retries. Already published effects remain protected even if the sender never received confirmation.
 
-Either retention trigger must respect [the startup decision](#q-04). A disconnected tablet cannot see a burst of commits on the phone. [03](03-transport.md#when-can-a-device-edit-offline) proposes testing whether older copies can still merge for a guaranteed period even if the count threshold has triggered compaction.
+December 20 · the owner accepts that count-triggered compaction can retire a starting state while the device still passes [the local time check](#q-04). This replaces the proposed guaranteed period for merging. [03](03-transport.md#when-can-a-device-edit-offline) must test the resulting forced resync alongside an ordinary retry.
 
 **Still open.** What should the editor offer when rollback would invalidate a later edit? After [a successful rollback](02-local-contexts.md#rolling-back-a-child), how can we preserve the confirmed dates for a future conflict without reviving the removed edit? How can an importer prove the entire surviving outer commit is present, and what evidence can be compacted without changing future outcomes? The logical tree leaves storage format and retention open. [Q-04](#q-04) also governs evidence needed by returning installations.
 
@@ -358,9 +362,14 @@ December 20, 2026 · source `ac6757c27` on #754. Reviewed the startup hook and W
 - An independent reader asked whether stored history remains visible while locked. Clarified what stays on disk and what each Retry outcome permits.
 - Independent technical review identified an older file paired with newer evidence and a mounted calendar on warm resume. Added both checks and rechecked the existing gate, presentation and retirement boundaries. The proposed Swift and model changes remain unverified.
 
+December 20, 2026 · source `e58239ccc` on #754. Reviewed time since the last successful sync in 02–04.
+
+- An independent reader needed the reason a recent sync can still lead to replacement. Added the competing device's commit limit to the context example.
+- Independent technical review identified a replayed callback that could extend access without a new sync. Added that case and rechecked the distinction between the local deadline and confirmed expiry. No runtime or model checks ran for this revision.
+
 ## Review and delivery
 
-[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Forced resync and startup access revise outlines 02–04. Neither was part of 01a's checks.
+[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Forced resync, startup access and the last successful sync rule revise outlines 02–04. All three postdate 01a's checks.
 
 | Decision | Named revision |
 | --- | --- |
@@ -376,3 +385,4 @@ December 20, 2026 · source `ac6757c27` on #754. Reviewed the startup hook and W
 | [Compaction](01a-compaction.md) | `da1ed199-aaef-4a86-9065-d55db10edca3` |
 | [Forced resync](#when-a-device-must-start-fresh) | `c4189c75-0254-4d8f-87f3-8cd63417d5b3` |
 | [Startup access](#before-the-first-edit) | `d85fa25b-f90e-4299-ac82-6666e52cd180` |
+| [Last successful sync](03-transport.md#when-can-a-device-edit-offline) | `f8b4fa9d-04ed-4b44-baa2-a22efa2fa2cd` |
