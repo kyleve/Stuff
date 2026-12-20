@@ -25,8 +25,6 @@ export function shadePanel(sign: HTMLCanvasElement) {
 export function setupFullscreen(reframe: () => void) {
     const viewport = window.visualViewport;
     let scroll = 0;
-    let active = false;
-    let native = false;
 
     function expand(open: boolean) {
         panel.hidden = !open;
@@ -59,8 +57,6 @@ export function setupFullscreen(reframe: () => void) {
     });
 
     function leave() {
-        if (!active) return;
-        active = false;
         observer.disconnect();
         viewport?.removeEventListener('resize', fitKeyboard);
         viewport?.removeEventListener('scroll', fitKeyboard);
@@ -71,18 +67,10 @@ export function setupFullscreen(reframe: () => void) {
         window.scrollTo(0, scroll);
         enter.focus({ preventScroll: true });
         reframe();
-        if (native && document.fullscreenElement === root) {
-            // WebKit may reset document scroll when the native window returns.
-            void document.exitFullscreen().then(() => {
-                if (!active) window.scrollTo(0, scroll);
-            }).catch(() => {});
-        }
-        native = false;
     }
 
     enter.onclick = () => {
         scroll = window.scrollY;
-        active = true;
         root.classList.add('immersive');
         expand(window.innerHeight > 500);
         fitKeyboard();
@@ -90,21 +78,11 @@ export function setupFullscreen(reframe: () => void) {
         viewport?.addEventListener('scroll', fitKeyboard);
         observer.observe(wall);
         exit.focus({ preventScroll: true });
-        // The viewport layout also works on phones and in embedded browsers
-        // that don't allow native fullscreen. Only exit a session we started.
-        if (document.fullscreenEnabled && !document.fullscreenElement) {
-            native = true;
-            void root.requestFullscreen().then(() => {
-                // The user may have pressed Exit before the transition finished.
-                if (!active && document.fullscreenElement === root) return document.exitFullscreen();
-            }).catch(() => { native = false; });
-        }
     };
     exit.onclick = leave;
-    document.addEventListener('fullscreenchange', () => {
-        if (native && document.fullscreenElement !== root) leave();
-    });
     document.addEventListener('keydown', event => {
-        if (active && event.key === 'Escape' && !document.querySelector('dialog[open]')) leave();
+        if (event.key === 'Escape' && root.classList.contains('immersive') && !document.querySelector('dialog[open]')) {
+            leave();
+        }
     });
 }

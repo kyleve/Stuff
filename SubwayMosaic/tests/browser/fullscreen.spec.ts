@@ -10,9 +10,24 @@ async function framed(page: Page) {
     await expect(page.locator('#export-button')).toBeEnabled();
 }
 
-test('full screen fits the wall above the floating panel and preserves the draft', async ({ page }) => {
+test('full screen fills the tab and preserves the draft without changing browser mode', async ({ page }) => {
     await page.goto('./');
     await framed(page);
+    // A browser can reject fullscreen requests. Catch the attempt even
+    // when a headless browser would leave the viewport unchanged.
+    const calls = await page.evaluateHandle(() => {
+        const events: string[] = [];
+        Object.defineProperty(document, 'fullscreenEnabled', { value: true });
+        Element.prototype.requestFullscreen = () => {
+            events.push('enter');
+            return Promise.resolve();
+        };
+        document.exitFullscreen = () => {
+            events.push('exit');
+            return Promise.resolve();
+        };
+        return events;
+    });
     const button = page.getByRole('button', { name: 'Full screen', exact: true });
     await button.click();
     await expect(page.locator('#exit-fullscreen')).toBeVisible();
@@ -20,6 +35,7 @@ test('full screen fits the wall above the floating panel and preserves the draft
     const panel = page.locator('#editor-panel');
     const initial = (await page.locator('#wall').boundingBox())!;
     const dock = (await panel.boundingBox())!;
+    expect(initial.width).toBeCloseTo(page.viewportSize()!.width, 0);
     expect(initial.y + initial.height).toBeLessThan(dock.y);
     expect(dock.x).toBeGreaterThan(0);
     expect(dock.y + dock.height).toBeLessThan(page.viewportSize()!.height);
@@ -42,6 +58,7 @@ test('full screen fits the wall above the floating panel and preserves the draft
     await expect(page.locator('#paint')).toBeChecked();
     await page.locator('#exit-fullscreen').click();
     await framed(page);
+    expect(await calls.jsonValue()).toEqual([]);
     await expect(button).toBeFocused();
     await expect(page.locator('#name')).toHaveValue('FULTON ST');
     await expect(page.locator('#undo')).toBeEnabled();
@@ -70,10 +87,7 @@ test('the focused field stays visible when the software keyboard reduces the vie
     }
 });
 
-test('viewport fallback keeps dialogs, invalid edits and other agencies usable', async ({ page }) => {
-    await page.addInitScript(() => {
-        Object.defineProperty(document, 'fullscreenEnabled', { value: false });
-    });
+test('the expanded editor keeps dialogs, invalid edits and other agencies usable', async ({ page }) => {
     await page.goto('./');
     await framed(page);
     await page.setViewportSize({ width: 320, height: 568 });
