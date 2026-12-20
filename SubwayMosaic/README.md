@@ -52,21 +52,38 @@ Open **Light rail**, then **Station library** and choose **N Judah**. Try the fo
 
 ## Make a BART sign
 
-**Platform** offers a stripe above the tracks or a stacked station name at eye level. Try Montgomery in both. **Lightbox** switches between a backlit name with exit symbols and the suspended signs of the 1970s. In **Wayfinding**, set a platform number and airport symbol or pair two directions. Under **Train**, pick the line color on a destination sign or edit the three rows of a red platform display.
+**Platform** offers a stripe above the tracks or a stacked station name at eye level. Try Montgomery in both. **Lightbox** switches between a backlit name with exit symbols and the suspended signs of the 1970s. In **Wayfinding**, set a platform number and airport symbol or pair two directions. Under **Train**, edit the destination and line color on the train. Open **Arrivals** to set the platform number and three lines of red LED text. The two tabs keep separate drafts.
 
 <img src="fleet.jpg" width="410" alt="Amber Daly City display with a blue route square behind the windshield"> <img src="arrivals.jpg" width="410" alt="Red three-line Millbrae display suspended under the platform lights">
 
 <img src="mobile.jpg" width="285" alt="Muni’s destination editor on a phone"> <img src="direction.jpg" width="285" alt="BART’s Daly City and Millbrae sign with the SFO airplane and platform one on a phone">
 
-### Try the Powell lightbox in 3D
+### Compare the arrival board in 2D and 3D
 
-Open **BART → Lightbox → Backlit station name**. Change **View** from **Front** to **3D scene**. Type another station name or move the elevator to the right. Both views use the same lettering, wear and exit symbols. Try **Night** to see the platform dim around the lit sign.
+Open **BART → Arrivals**. Choose **3D** below the preview. The board faces you straight on. Try **Night**, then clear the second and third lines. The illuminated dots change the red glow on the hardware and ceiling above the display.
+
+<img src="scene-arrival.jpg" width="570" alt="A straight-on 3D arrival board with three editable lines for Millbrae and the platform number"> <img src="scene-phone.jpg" width="220" alt="The same LED scene on a phone at night">
+
+Edit a line in **3D** and switch to **2D**. Both renderers use the same text, platform number, wear and lighting. Each editor remembers its selection while the page stays open. **Copy link** includes the renderer so the sign opens in the same view.
+
+<details>
+<summary>See the BART library and phone wallpaper</summary>
+
+![Three editable platform displays in the Arrivals library](scene-library.jpg)
+
+<img src="scene-phone-export.jpg" width="230" alt="The arrival board exported as a portrait phone wallpaper">
+
+</details>
+
+### View the lightbox straight on
+
+Open **BART → Lightbox → Backlit station name** and choose **3D** below the preview. The camera faces the sign straight on. Type another station name or move the elevator to the right, then try **Night** to see the platform dim around the lit sign. Older 3D links open in this view with the same lettering, lighting, wear and exit symbols.
 
 ![Powell station in the 3D editor with exit symbols, suspended lightbox and the station lighting menu](powell-scene.jpg)
 
-**Copy link** remembers the view. The app loads [Three.js](public/three-LICENSE.txt) only when a scene is requested. If the browser cannot draw it, the editor returns to **Front** and keeps your wording and lighting.
+**Copy link** remembers the view. The app loads [Three.js](public/three-LICENSE.txt) only when a scene is requested. If the browser cannot draw it, the editor returns to **2D** and keeps your wording and lighting.
 
-**PNG** saves the perspective view. Uncheck **Include background and supports** to isolate the casing, or choose **Wallpaper** to show more of the platform. **SVG** opens the flat front view for editing.
+**PNG** saves the rendered view. Uncheck **Include background and supports** to isolate the casing, or choose **Wallpaper** to show more of the platform. **SVG** opens the flat front view for editing.
 
 <img src="powell-export.jpg" width="555" alt="Powell in a landscape iPad wallpaper proof with one row of background margin"> <img src="powell-phone-preview.jpg" width="180" alt="Portrait phone proof with ceiling space for a clock above the suspended sign">
 
@@ -88,7 +105,7 @@ The two-row museum transfer is an imagined design. Try the 42 St downtown exampl
 
 ### Print a sign
 
-In **Station** or **Wayfinding**, switch **Scene** to **Flat**. The sign keeps its layout, route colors, arrows, exit blocks and accessibility symbols. The background becomes solid black and the lettering white. Switch back to **Scene** to restore the surroundings, lighting and wear.
+In **Station** or **Wayfinding**, choose **Flat** below the preview. The sign keeps its layout, route colors, arrows, exit blocks and accessibility symbols. The background becomes solid black and the lettering white. Switch back to **2D** to restore the surroundings, lighting and wear.
 
 <img src="flat.jpg" width="410" alt="Museum wayfinding artwork in Flat with the two rows still editable"> <img src="flat-export.jpg" width="410" alt="Flat export showing the artwork cropped to the sign edges at 4,096 pixels">
 
@@ -121,7 +138,7 @@ While an edit renders, the last finished mosaic stays in place. After 150 ms an 
 
 ## Share or export
 
-**Copy link** puts an editable copy of the design in the URL fragment. Anyone with the link can read the text and open their own copy. Zoom and export settings stay local. If the browser blocks clipboard access, copy the selected address manually. Reloading opens the design in the address bar. **Reset** clears the fragment and restores the starting example for the active type. The other drafts stay in memory until you reload. Text from other placements stays in your local draft. For example, switching from Entrance to Column keeps the elevator directions out of the copied link. Flat links retain the Scene lighting and wear settings.
+**Copy link** puts an editable copy of the design in the URL fragment. Anyone with the link can read the text and open their own copy. Zoom and export settings stay local. If the browser blocks clipboard access, copy the selected address manually. Reloading opens the design in the address bar. **Reset** clears the fragment and restores the starting example for the active type. The other drafts stay in memory until you reload. Text from other placements stays in your local draft. For example, switching from Entrance to Column keeps the elevator directions out of the copied link. Flat links retain the lighting and wear settings.
 
 Mosaics use version 1 links and modern New York signs use version 2. Muni and BART use version 3. A link opens the corresponding agency and sign style. An invalid link opens the original Prince St mosaic with a notice.
 
@@ -186,6 +203,7 @@ The [Muni fleet archive](https://www.sfmta.com/blog/muni-light-rail-through-year
 - The [Trans-Lite drawings and interior photos in Emily Sneddon’s essay](https://emilysneddon.com/fran-sans-essay) informed the segmented alphabet. The exterior approximates twelve small cells per row and adds cells for long names. Letters outside the drawn alphabet use system type.
 - [SFMTA’s Siemens specification, page 11](https://www.sfmta.com/sites/default/files/agendaitems/2016/8-16-16%20Item%2012%20Contract%20Modification%20-%20LRV4%20procurement.pdf#page=11) calls for a color route field and amber destination LEDs. Compare the [special test car](https://www.sfmta.com/blog/100-and-counting-more-new-trains-join-sfmta-fleet). The Caltrain example combines a documented destination with the side display layout.
 - The [Powell](https://metrorouteatlas.net/blog/postcontent/img/20210521a-1.png) and [Montgomery](https://urbanrail.net/am/snfr/pix/sf-muni-montgomery.htm) boarding markers sit closer to the name here so both fit on a phone. Compare the wall panels with [Castro’s polished column](https://www.sfmta.com/projects/muni-metro-station-enhancements) and [Chinatown’s perforated panels](https://lahueandassociates.com/sfmta-central-subway/).
+- The [SFO–Millbrae shuttle photograph](https://commons.wikimedia.org/wiki/File:SFO%E2%80%93Millbrae_Shuttle_at_SFIA,_2025.jpg) shows the three red text rows, platform number and light reflected above a cabinet. The 3D canopy is illustrative.
 - The [Powell platform photograph](https://i.abcnewsfe.com/a/ac750661-432e-4b5a-9727-a0b21bf1ed28/powell-gty-er-240703_1720025545159_hpMain_16x9.jpg?w=1600) informed the hanging hardware, illuminated face and orange band in the 3D scene. The camera, lighting and platform geometry are illustrative.
 - [BART’s design account](https://www.bart.gov/news/articles/2010/news20101117) shows how the color band and stacked lettering work together. See the [Lake Merritt archive](https://www.bart.gov/50years/photos/10) for the early hanging signs and [BART’s train illustrations](https://www.bart.gov/about/projects/cars) for the destination matrix. The in-app reference links include galleries, technical documents and illustrations.
 
@@ -211,7 +229,11 @@ The [station library](src/stations.ts) pairs each example with its reference. Co
 
 Signs start with measured lettering and local vector shapes. The Breda front uses those same segment paths to draw the LCD cells, illuminated strokes and their reflection under glass. A browser worker shades the sign or mosaic and keeps surface detail anchored to the artwork as you change the frame. Emissive panels keep their highlights when the ambient light falls.
 
-The 3D view maps the backlit name plate onto a diffuser in a WebGL 2 scene. The camera renders once per change. Large downloads use adjacent sections of the same projection in a buffer of at most 2,048 × 2,048 pixels. The final PNG keeps the full requested dimensions. The plate texture is 2,624 × 432 pixels, so fine lettering has a limit at high magnification.
+The lightbox maps the backlit name plate onto a diffuser in a WebGL 2 scene. The camera faces the plate directly so its edges stay parallel while the platform behind it retains depth.
+
+The arrival board shares its 180 × 50 lamp mask with the 2D design. Three.js draws each lens and approximates the reflected red light with six point lights. Each follows the brightness and position of the lit cells in its part of the display. SVG downloads keep the editable front artwork.
+
+Large downloads use adjacent sections of the same projection in a buffer of at most 2,048 × 2,048 pixels. The final PNG keeps the full requested dimensions. The plate texture is 2,624 × 432 pixels, so fine lettering has a limit at high magnification.
 
 The browser worker lays out tile polygons in world coordinates. Each capital is 16 units tall. IND capitals use 15 courses in that space. The renderer paints visible tile IDs and measures the distance to their boundaries to shade bevels and grout. Seeded color variation and shared corner offsets keep neighboring cuts aligned when the material changes. The SVG uses the same polygons. Some background pieces extend underneath the lettering.
 

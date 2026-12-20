@@ -7,7 +7,7 @@ export type { View } from './layout.ts';
 
 export const bayFamilies = {
     metro: 'Metro wall', column: 'Column', lrv: 'Light rail', streetcar: 'Streetcar', stop: 'Cable car',
-    stripe: 'Platform', lightbox: 'Lightbox', bartWay: 'Wayfinding', bartTrain: 'Train',
+    stripe: 'Platform', lightbox: 'Lightbox', bartWay: 'Wayfinding', bartTrain: 'Train', bartArrivals: 'Arrivals',
 };
 
 export type BayFamily = keyof typeof bayFamilies;
@@ -21,7 +21,7 @@ export interface BaySign {
     option: string;
     wear: number;
     lighting?: Lighting;
-    view?: '3d';
+    view?: '3d' | 'led';
 }
 
 // Each drawing owns the fittings immediately around its sign. Export can

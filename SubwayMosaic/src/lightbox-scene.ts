@@ -127,14 +127,15 @@ function surface(kind: 'wall' | 'floor' | 'ceiling' | 'column' | 'beam') {
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     if (kind === 'ceiling') texture.repeat.set(44, 2.5);
     if (kind === 'beam') texture.repeat.set(44, 0.3);
+    // Center the concrete panels over the lightbox so their dark join
+    // doesn't run down the middle of a straight-on phone wallpaper.
+    if (kind === 'ceiling' || kind === 'beam') texture.offset.x = .5;
     if (kind === 'wall') texture.repeat.set(48, 1);
     if (kind === 'floor') texture.repeat.set(21, 5);
     texture.anisotropy = 4;
     return texture;
 }
 
-// The track wall sits well behind the lightbox. The ceiling beams, column
-// and slats move at different speeds relative to it as the camera turns.
 function platform(scene: THREE.Scene, lighting: Lighting) {
     const preset = settings[lighting];
     const black = new THREE.MeshStandardMaterial({ color: 0x17100e, roughness: 0.61 });
@@ -147,8 +148,6 @@ function platform(scene: THREE.Scene, lighting: Lighting) {
         map: brick, bumpMap: brick, bumpScale: 0.02, roughness: 0.24, envMapIntensity: 0.86, metalness: 0.17,
     });
     scene.background = new THREE.Color(0x131110);
-    // At 12:1 with the full margin the rightmost ray travels almost
-    // parallel to the track wall. Continue the platform to its intersection.
     const span = 384;
     place(scene, new THREE.PlaneGeometry(span, 8), wall, 0, -2.5, -9.5);
     for (const y of [1.125, -0.063]) {

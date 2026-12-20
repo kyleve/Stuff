@@ -1,4 +1,4 @@
-import { agencies, agencyFor, allFamilies, bayExample, bayStyle, examplesFor, isBay, type Agency, type DesignFamily } from './agencies.ts';
+import { agencies, agencyFor, allFamilies, bayExample, bayStyle, examplesFor, familyFor, isBay, modelView, renderExample, type Agency, type DesignFamily, type Rendering } from './agencies.ts';
 import type { BaySign } from './bay-art.ts';
 import { setupBayControls, visibleBay } from './bay-controls.ts';
 import { bayLink, readBay, validateBay } from './bay-links.ts';
@@ -32,6 +32,8 @@ const artwork = document.querySelectorAll<HTMLInputElement>('[name="motif"]');
 const finish = ['gloss', 'light'] as const;
 const name = byId<HTMLInputElement>('name');
 const mode = byId<HTMLFieldSetElement>('sign-mode');
+const frontMode = byId<HTMLInputElement>('mode-2d');
+const modelMode = byId<HTMLInputElement>('mode-3d');
 const flatMode = byId<HTMLInputElement>('flat-mode');
 const signLight = byId<HTMLSelectElement>('sign-lighting');
 const tileLight = byId<HTMLSelectElement>('tile-lighting');
@@ -55,8 +57,11 @@ const lastFamily: Record<Agency, DesignFamily> = { mta: 'mosaic', muni: 'metro',
 const changed = new Set<DesignFamily>();
 
 function currentFamily(): DesignFamily {
-    if (!('kind' in active)) return 'mosaic';
-    return active.kind === 'bay' ? bayStyle(active.style).family : active.kind;
+    return familyFor(active);
+}
+
+function rendering(): Rendering {
+    return modelMode.checked ? '3d' : flatMode.checked ? 'flat' : '2d';
 }
 
 function describe(current: Artwork) {
@@ -67,7 +72,9 @@ function describe(current: Artwork) {
     }
     if (current.kind === 'bay') {
         const style = bayStyle(current.style);
-        return [agencies[agencyFor(style.family)], style.title, current.line, current.name, current.detail, current.option]
+        const camera = !current.view ? '' : current.view === 'led' ? 'LED display, straight on'
+            : '3D close-up';
+        return [agencies[agencyFor(style.family)], style.title, camera, current.line, current.name, current.detail, current.option]
             .filter(Boolean).join(', ');
     }
     if (current.kind === 'wayfinding') {
@@ -221,11 +228,10 @@ async function refresh() {
                 compact.matches ? 'compact' : 'wide',
             );
             if (current !== active || pending) continue;
-            if (!image && 'kind' in current && current.kind === 'bay' && current.view === '3d') {
-                // A shared link can open on a device without WebGL. Restore
-                // the actual control so edits and exports match the fallback.
-                populateBay.restore({ ...current, view: undefined });
-                notice.textContent = '3D is unavailable here. Showing the front view instead.';
+            if (!image && 'kind' in current && current.kind === 'bay' && current.view) {
+                frontMode.checked = true;
+                renderDraft();
+                notice.textContent = '3D is unavailable here. Showing the 2D view instead.';
                 continue;
             }
             if (!image) {
@@ -311,7 +317,7 @@ function queue(next: Artwork, problem?: string) {
 }
 
 // Keep text from other placements in the local draft and out of copied links.
-// Flat links retain lighting and wear so switching to Scene restores the finish.
+// Flat links retain lighting and wear so switching to 2D restores the finish.
 function visibleSign(draft: TransitSign): TransitSign {
     if (draft.kind === 'station') {
         const entrance = draft.placement === 'entrance';
@@ -342,18 +348,28 @@ function environment(control: HTMLSelectElement) {
 }
 
 function editBay(sign: BaySign) {
-    const draft = { ...sign, lighting: environment(signLight) };
-    drafts.set(bayStyle(draft.style).family, draft);
+    const view = modelView(sign.style);
+    mode.hidden = modelMode.parentElement!.hidden = modelMode.disabled = !view;
+    if (!view) frontMode.checked = true;
+    const draft = { ...sign, lighting: environment(signLight), view: modelMode.checked ? view : undefined };
+    drafts.set(familyFor(draft), draft);
     const next = visibleBay(draft);
     queue(next, validateBay(next));
 }
+
 const populateBay = setupBayControls(editBay);
-mode.onchange = signLight.onchange = () => {
-    const family = currentFamily();
-    const draft = drafts.get(family)!;
-    changed.add(family);
+
+// Rerender the full draft, including fields hidden by the current placement.
+// Reloading the visible artwork here would discard those edits.
+function renderDraft() {
+    const draft = drafts.get(currentFamily())!;
     if (draft.kind === 'bay') editBay(draft);
     else editSign(draft);
+}
+
+mode.onchange = signLight.onchange = () => {
+    changed.add(currentFamily());
+    renderDraft();
 };
 tileLight.onchange = () => edit({ lighting: environment(tileLight) });
 const agencyButtons = document.querySelectorAll<HTMLButtonElement>('[data-agency]');
@@ -362,7 +378,15 @@ const headings = {
     station: 'Subway station', wayfinding: 'Wayfinding', lirr: 'Long Island Rail Road', north: 'Metro-North Railroad',
 };
 
-function show(family: DesignFamily) {
+function show(next: Artwork) {
+    const family = familyFor(next);
+    const flat = family === 'station' || family === 'wayfinding';
+    flatMode.parentElement!.hidden = flatMode.disabled = !flat;
+    modelMode.parentElement!.hidden = modelMode.disabled = true;
+    mode.hidden = !flat;
+    if ('kind' in next && next.kind === 'bay' && next.view) modelMode.checked = true;
+    else if (isFlat(next)) flatMode.checked = true;
+    else frontMode.checked = true;
     const agency = agencyFor(family);
     lastFamily[agency] = family;
     document.documentElement.dataset.network = agency;
@@ -372,7 +396,6 @@ function show(family: DesignFamily) {
         button.setAttribute('aria-pressed', String(button.dataset.family === family));
     }
     byId('mosaic-tabs').hidden = byId('mosaic-controls').hidden = family !== 'mosaic';
-    mode.hidden = family !== 'station' && family !== 'wayfinding';
     byId('sign-environment').hidden = byId('sign-heading').hidden = family === 'mosaic';
     byId('sign-controls').hidden = family === 'mosaic' || isBay(family);
     byId('bay-controls').hidden = !isBay(family);
@@ -386,12 +409,12 @@ function selectFamily(family: DesignFamily) {
     if (family === currentFamily()) return;
     if (family === 'mosaic') {
         // Keep the original fields, including incomplete or invalid input.
-        show(family);
+        show(design);
         edit();
     } else {
         const draft = drafts.get(family);
         if (draft?.kind === 'bay') {
-            show(family);
+            show(draft);
             signLight.value = draft.lighting ?? 'station';
             populateBay.restore(draft);
         } else load(draft ?? examplesFor(family)[0].design);
@@ -450,21 +473,17 @@ function switchAgency(agency: Agency) {
 for (const button of agencyButtons) button.onclick = () => switchAgency(button.dataset.agency as Agency);
 
 function load(next: Artwork) {
+    show(next);
     if ('kind' in next) {
         signLight.value = next.lighting ?? 'station';
         if (next.kind === 'bay') {
-            show(bayStyle(next.style).family);
             populateBay.start(next);
             return;
         }
-        show(next.kind);
-        flatMode.checked = isFlat(next);
-        byId<HTMLInputElement>('scene-mode').checked = !flatMode.checked;
         populateSign(next);
         editSign(next);
         return;
     }
-    show('mosaic');
     paint.checked = false;
     design = { ...next };
     tileLight.value = next.lighting ?? 'station';
@@ -549,8 +568,9 @@ byId('shuffle').onclick = () => {
 byId('reset').onclick = () => {
     history.replaceState(null, '', location.pathname + location.search);
     changed.delete(currentFamily());
-    load(!('kind' in active) ? initial : active.kind === 'bay'
-        ? bayExample(bayStyle(active.style)) : examplesFor(active.kind)[0].design);
+    const example = !('kind' in active) ? initial : active.kind === 'bay'
+        ? bayExample(bayStyle(active.style)) : examplesFor(active.kind)[0].design;
+    load(renderExample(example, rendering()));
 };
 
 async function shareLink() {
@@ -591,7 +611,7 @@ window.addEventListener('hashchange', openLink);
 setupPickers(() => design, example => {
     load(example);
     changed.add(currentFamily());
-}, currentFamily);
+}, currentFamily, rendering);
 setupExport(() => active);
 openLink();
 

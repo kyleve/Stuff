@@ -176,6 +176,11 @@
 .bay-fields label:has(#bay-name) { flex: 2 1 240px; }
 .bay-fields label:has(#bay-line[maxlength='8'], #bay-line[maxlength='2']) { flex: 0.35 1 70px; }
 
+#bay-controls.led .bay-fields {
+    display: grid;
+    grid-template-columns: 100px repeat(3, minmax(0, 1fr));
+}
+
 #bay-controls :is(select, input[type='text']) {
     font-family: inherit;
     border-color: #948b82;
@@ -185,6 +190,10 @@
     appearance: none;
     background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='m1 1 5 5 5-5' stroke='%2319212d' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 10px center;
     padding-right: 28px;
+}
+
+@media (500px < width <= 1000px) {
+    #bay-controls.led .bay-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (701px <= width <= 1050px) {
@@ -225,6 +234,8 @@
 }
 
 @media (width <= 500px) {
+    #bay-controls.led .bay-fields { grid-template-columns: 1fr; }
+
     #vehicles {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         margin-bottom: 14px;

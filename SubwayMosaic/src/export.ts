@@ -294,7 +294,7 @@ export function setupExport(getDesign: () => Artwork) {
         if (isFlat(design)) {
             vectorDetail.textContent = 'Scalable artwork cropped to the sign edges. Text uses local fonts. Choose PNG to preserve the exact lettering.';
         } else if ('kind' in design && design.kind === 'bay') {
-            vectorDetail.textContent = design.view === '3d'
+            vectorDetail.textContent = design.view
                 ? 'SVG shows the editable front view. Choose PNG to keep the 3D scene.'
                 : 'Editable shapes with local type or drawn segments. Choose PNG for photographic lighting and reflections.';
         } else {

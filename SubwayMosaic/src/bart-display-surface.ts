@@ -8,7 +8,7 @@ const spill: Record<Lighting, number> = { station: .9, daylight: .34, sunset: .6
 
 // Resolve coverage once at four samples per axis on each diode. Sampling
 // the exported bitmap would change which lamps light up with every crop.
-function coverage(matrix: ReturnType<typeof bartMatrix>) {
+export function lampCoverage(matrix: ReturnType<typeof bartMatrix>) {
     const { x, y, pitch, columns, rows, lines, family } = matrix;
     const canvas = document.createElement('canvas');
     canvas.width = columns * 4;
@@ -29,7 +29,7 @@ function coverage(matrix: ReturnType<typeof bartMatrix>) {
         }
     }
     canvas.width = 0;
-    return cells;
+    return cells.map(area => Math.min(1, Math.max(0, (area - .11) * 1.8)));
 }
 
 function lamps(ctx: CanvasRenderingContext2D, sign: BaySign, light: Lighting) {
@@ -38,7 +38,7 @@ function lamps(ctx: CanvasRenderingContext2D, sign: BaySign, light: Lighting) {
     const width = columns * pitch;
     const height = rows * pitch;
     const { box, disk, vertical, horizontal } = brushes(ctx);
-    const cells = coverage(matrix);
+    const cells = lampCoverage(matrix);
     const rand = random(721);
     const bloom = document.createElement('canvas');
     bloom.width = columns;
@@ -52,7 +52,7 @@ function lamps(ctx: CanvasRenderingContext2D, sign: BaySign, light: Lighting) {
         for (let i = 0; i < columns; i++) {
             const cx = pitch * (i + .5), cy = pitch * (j + .5);
             const tile = route && i < rows;
-            const amount = tile ? 1 : Math.min(1, Math.max(0, (cells[j * columns + i] - .11) * 1.8));
+            const amount = tile ? 1 : cells[j * columns + i];
             disk(cx, cy, pitch * .45, '#00000061');
             disk(cx, cy, pitch * .35, route ? '#424045' : '#511920');
             if (!amount) continue;
