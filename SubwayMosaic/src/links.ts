@@ -1,3 +1,4 @@
+import { readLighting } from './lighting.ts';
 import { arrows, lettering, maxLength, maxPaint, motifs, styles, tileColors, type Design, type Direction, type TileColor } from './design.ts';
 
 export function editableLink(design: Design, address: string) {
@@ -5,6 +6,7 @@ export function editableLink(design: Design, address: string) {
     const fields = new URLSearchParams({
         v: '1', name: design.text, style: design.style, palette: String(design.palette), wear: String(design.wear),
     });
+    if (design.lighting) fields.set('env', design.lighting);
     if (design.line2) {
         fields.set('line', design.line2);
         fields.set('layout', design.layout ?? 'equal');
@@ -44,7 +46,10 @@ export function readDesign(hash: string): Design | undefined {
     if (fields.get('v') !== '1' || !validLine(text) || !member(styles, style)) return;
     if (!fields.get('palette') || !Number.isInteger(palette) || !styles[style].palettes[palette]) return;
     if (!fields.get('wear') || !(wear >= 0 && wear <= 1)) return;
+    const lighting = readLighting(fields);
+    if (lighting === null) return;
     const design: Design = { text, style, palette, wear };
+    if (lighting) design.lighting = lighting;
     if (fields.has('line')) {
         const line = fields.get('line');
         const layout = fields.get('layout');

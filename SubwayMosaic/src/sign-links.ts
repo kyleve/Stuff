@@ -1,3 +1,4 @@
+import { readLighting } from './lighting.ts';
 import { bearings, placements, rowTypes, type TransitSign, type WayRow } from './signs.ts';
 
 export function label(text: string, limit: number, lines = 1) {
@@ -39,6 +40,7 @@ export function validateSign(sign: TransitSign): string | undefined {
 
 function fieldsFor(sign: TransitSign) {
     const fields = new URLSearchParams({ v: '2', kind: sign.kind, wear: String(sign.wear) });
+    if (sign.lighting) fields.set('env', sign.lighting);
     if (sign.kind === 'wayfinding') {
         for (const row of sign.rows) {
             fields.append('type', row.type);
@@ -108,7 +110,9 @@ export function readSign(hash: string): TransitSign | undefined {
             left: fields.get('left') ?? '', right: fields.get('right') ?? '',
         };
     } else return;
-    if (validateSign(sign)) return;
+    const lighting = readLighting(fields);
+    if (lighting === null || validateSign(sign)) return;
+    if (lighting) sign.lighting = lighting;
     // Sorting is stable for repeated row fields. Comparing with the writer
     // rejects extra or missing values and invalid booleans in one place.
     const expected = fieldsFor(sign);

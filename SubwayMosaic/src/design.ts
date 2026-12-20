@@ -1,3 +1,4 @@
+import type { Lighting } from './lighting.ts';
 import type { Material } from './geometry.ts';
 
 export type Style = 'irt' | 'dual' | 'ind';
@@ -29,6 +30,7 @@ export interface Design {
     style: Style;
     palette: number;
     wear: number;
+    lighting?: Lighting;
     line2?: string;
     layout?: 'equal' | 'subtitle';
     directions?: Direction[];
