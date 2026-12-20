@@ -4,7 +4,7 @@ A traveler changes the destination of a stay on their iPhone. Their offline iPad
 
 WhereCore would declare what each change means. **CloudSyncKit** would handle how devices save, exchange and combine those changes. A screen should read an ordinary, consistent local result even after months offline.
 
-**[Phase 01 results](experiment-results.md)** · Independent field edits survived. Keeping just the winning revision gave the wrong answer in four of six clock orders. A linked move also needed the dates used to validate it. The [date and deletion policies](#q-02) were decided afterwards. Their implementation and real delivery remain unverified.
+**[Phase 01 results](experiment-results.md)** · Independent field edits survived. Keeping just the winning revision gave the wrong answer in four of six clock orders. A linked move also needed the dates used to validate it. The [conflict policies](#q-02) and [nested commit rules](#q-06) came later. Their implementation and real delivery remain unverified.
 
 ## What should survive a save?
 
@@ -49,6 +49,7 @@ This replaces the [original proposal](https://github.com/kyleve/Stuff/blob/2de4d
 
 ## Review focus
 
+- [Three ways to get March 9–8](02-local-contexts.md#when-to-validate) When can a conflict policy choose a valid alternative, and what should happen if rolling back a sheet leaves the dates reversed?
 - [Same draft, different rollback](02-local-contexts.md#what-the-commit-tree-preserves) Which changes should disappear when the editor rolls back a sheet, and what would a flat result lose?
 - [What did the traveler delete?](02-local-contexts.md#what-did-the-traveler-delete) Can the reader distinguish an explicit deletion from a change to membership, even after a retry?
 - [Two date conflicts](02-local-contexts.md#which-dates-should-survive) Can a clean reader recover the pair that the later author validated while keeping an independent region change?
@@ -71,11 +72,13 @@ December 20 · the owner agreed to first-class merge policies and composition un
 
 December 20 · integrated the owner's distinction between explicit deletion and conditional removal into [Q-02](#q-02), the outlines and the roadmap on #754. This left [what evidence must survive compaction](#q-06) for discussion. The completed experiment is unchanged. Further execution awaits a request.
 
-December 20 · the owner chose first-class nested commits under [Q-06](#q-06). Updated outlines 02–04 and the roadmap on #754. Next discuss [rollback when later edits depend on the child](02-local-contexts.md#what-the-commit-tree-preserves). Validation dependencies, physical storage and compaction remain open. No further execution requested.
+December 20 · the owner chose first-class nested commits under [Q-06](#q-06). Updated outlines 02–04 and the roadmap on #754. This left dependent edits, physical storage and compaction open.
+
+December 20 · the owner requires validation on every commit and wants to defer automatic dependency tracking. Updated [Q-06](#q-06), outlines 02–04 and the roadmap on #754. Next decide what to offer when [rolling back a child](02-local-contexts.md#rolling-back-a-child) would invalidate a later edit. No further execution requested.
 
 ## What crosses the boundary?
 
-WhereCore owns the meaning of a trip, the rules for valid dates and what someone confirmed in a preview. It declares stable identities, field policies and which relationships matter for a result. CloudSyncKit owns change tracking, deduplication, compatibility checks, storage, transfer and observation. The app still chooses the account, store and recording authority through its existing services. Views continue to use [WhereServices](../../Where/WhereCore/Sources/WhereServices.swift).
+WhereCore owns the meaning of a trip, the rules for valid dates and what someone confirmed in a preview. It declares stable identities, field policies, validators and which relationships matter for a result. CloudSyncKit tracks changes, removes duplicates, checks compatibility and runs the rules at each commit. It also owns storage, transfer and observation. The app still chooses the account, store and recording authority through its existing services. Views continue to use [WhereServices](../../Where/WhereCore/Sources/WhereServices.swift).
 
 Illustrative Swift only. The existing [PlannedStay](../../Where/WhereCore/Sources/Forecasting/PlannedStay.swift) has validated, immutable values. The sketch omits the initializer, nested types, full-model validation and stable field identifiers. Whether macros, property wrappers or a combination generate the declarations is open.
 
@@ -87,15 +90,19 @@ struct PlannedStay: Identifiable, Hashable, Codable, Sendable {
     @Synced(.latestEdit) let arrival: DateWindow
     @Synced(.latestEdit) let departure: DateWindow
 
+    @Validation(\.arrival, \.departure)
+    static func validateDates(_ dates: Dates) throws {
+        guard dates.arrival.latest <= dates.departure.earliest else {
+            throw ValidationError.arrivalAfterDeparture
+        }
+    }
+
     @ConflictGroup(\.arrival, \.departure)
-    static let dates: MergePolicy<Dates> = .mergeIfValid(
-        validating: { $0.arrival.latest <= $0.departure.earliest },
-        otherwise: .latestEdit
-    )
+    static let dates: MergePolicy<Dates> = .mergeIfValid(otherwise: .latestEdit)
 }
 ```
 
-Here `Dates` represents the two complete windows. Each window moves as one value. Use both field choices when valid. Otherwise select the latest valid authored pair as shown in [02](02-local-contexts.md#which-dates-should-survive). WhereCore supplies deterministic rules at merge execution. CloudSyncKit prepares the inputs, checks the selection and enforces Where’s constraints across the stay and its linked neighbors before publishing.
+Here `Dates` holds two complete windows, each of which moves as one value. A static function can check the proposed pair before a `PlannedStay` exists. The proposed macro registers that function for every save. [During a conflict](02-local-contexts.md#which-dates-should-survive), `.mergeIfValid` can ask CloudSyncKit to run the same check on the two field choices. Only a valid [complete result](02-local-contexts.md#when-to-validate) can enter the receiving context.
 
 Preserve Swift value semantics and the ability to create values without a database. Keep SwiftData types, CloudKit identifiers, storage optionality and revision bookkeeping behind the library boundary. [Local contexts](02-local-contexts.md) shows the proposed caller experience.
 
@@ -103,6 +110,7 @@ Preserve Swift value semantics and the ability to create values without a databa
 | --- | --- |
 | Identity | Which logical object this is. Recreating a deleted entry on the same date must be distinguishable from editing the original. |
 | Merge policy | A reusable selection rule for a field or group. Standard and custom rules share one interface. Rules can compose existing choices and chain preferences. |
+| Validator | A deterministic rule that checks proposed values or their relationships. It can reject a proposal. It cannot change it. |
 | Revision | Opaque evidence of the state the editor observed. Two offline writers can both increment the same counter. |
 | Data version | The minimum semantics a reader or writer needs. Separate from the app build, the edit revision and the portable archive format. |
 | Change | One deliberate mutation, including a clear or deletion. Retain its identity, original time, author and enough evidence to distinguish supersession from concurrent edits. |
@@ -129,7 +137,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 | Order | Proposed deliverable | When to refine |
 | --- | --- | --- |
 | 01 | [Test versioned objects, grouped saves and revision costs](01-replay.md) | [Measured locally](experiment-results.md). Read the limits before choosing an API. |
-| 02 | [Build the local context and observation contract](02-local-contexts.md) | Decide how to roll back [a child with dependent edits](02-local-contexts.md#what-the-commit-tree-preserves). Verify inputs for the [Q-02 policies](#q-02). |
+| 02 | [Build the local context and observation contract](02-local-contexts.md) | Decide how to roll back [a child with dependent edits](02-local-contexts.md#rolling-back-a-child). Verify inputs for the [Q-02 policies](#q-02). |
 | 03 | [Test SwiftData locally with CKSyncEngine](03-transport.md) | Check delivery of the [four-date case](experiment-results.md#why-a-valid-save-can-get-stuck), identity and recovery. |
 | 04 | [Adopt CloudSyncKit in Where](04-where.md) | After 02 and 03 establish a viable local and remote path. |
 
@@ -140,15 +148,15 @@ These examples constrain the design. The first experiment uses stays and synthet
 - **US-01** A traveler edits the same trip on two offline devices and keeps both independent changes after reconnecting.
 - **US-02** Someone editing linked stays can dismiss a sheet, roll back an accepted sheet without losing unrelated changes, or cancel the whole editor. Other screens see only complete saves.
 - **US-03** A returning traveler can use authorized local history while offline and trust that reconnecting will preserve newer data and respect account changes.
-- **US-04** A Where developer can declare how a model behaves without writing a new sync protocol for each feature.
+- **US-04** A Where developer can declare a rule once for saves, rollback and imports without writing a new sync protocol for each feature.
 
 ## Requirements
 
 | ID | Behavior | Story | Plans |
 | --- | --- | --- | --- |
-| R-01 | Preserve typed identity, Swift values and declarative model policies behind a context API. Compose standard and custom merge rules for fields and groups. | US-04 | [02](02-local-contexts.md), [04](04-where.md) |
+| R-01 | Preserve typed identity, Swift values and declarative model policies behind a context API. Compose standard and custom merge rules for fields and groups. Let them reuse validators declared on the type. | US-04 | [02](02-local-contexts.md), [04](04-where.md) |
 | R-02 | Save only net edits per commit. Combine independent edits. Default to the latest scalar edit and let explicit deletion beat concurrent edits to the same ID. Preserve revisions, authors and times through selection, consolidation and retries. | US-01 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
-| R-03 | Preserve nested commit identities and atomic rollback in the parent. Publish the surviving outer commit atomically across types, including after partial delivery. Superseded intermediate states may be skipped. | US-02 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| R-03 | Validate authored changes and the complete result at each commit boundary. Preserve nested commit identity and atomic rollback. Publish the surviving outer commit atomically across types, including after partial delivery. Superseded intermediate states may be skipped. | US-02 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-04 | Preserve unknown compatible data. Prevent incompatible policy execution, unsafe reads, partial reports and destructive older writes, including through delete, reconnect and recovery. | US-03 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-05 | Keep local edits durable and fast to query. Measure revision cost and recover current values and pending work across restart and index repair. | US-01, US-04 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-06 | Isolate accounts, generations, recording authority, extension grants and pending work through transfer, retirement and restart. | US-03 | [03](03-transport.md), [04](04-where.md) |
@@ -156,7 +164,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 
 ## Exclusions
 
-- **X-01** Limit the first release to demonstrated Where cases. Policies may select or combine existing values. Synthesis of new values is out of scope. No general relationship engine, counter library, universal schema migration or second consumer required.
+- **X-01** Limit the first release to demonstrated Where cases. Policies may select or combine existing values. Defer automatic tracking of reads and writes between commits. Retain the [evidence for complete delivery](#q-06). Synthesis of new values is out of scope. No general relationship engine, counter library, universal schema migration or second consumer required.
 - **X-02** Keep production launch, the separate control record, backups and automatic mirroring unchanged during experiments. No personal data, deployment, zone cleanup or retirement of existing protections.
 - **X-03** No implicit deletion from absence or cleanup, silent exclusion of unsupported data, or expiry of deletion evidence based solely on elapsed time.
 - **X-04** No final backend, wire format or Swift API commitment. No permanent event log, second database or general conflict recovery UI required.
@@ -209,7 +217,11 @@ December 20 · a [later edit](02-local-contexts.md#what-must-hold-across-retries
 
 December 20 · the owner chose [first-class nested commits](02-local-contexts.md#what-the-commit-tree-preserves). A sheet save becomes one reversible commit in the parent. The outer save preserves its children in a tree. This replaces treating child edits as an undifferentiated part of the parent's draft. A temporary read view may flatten the tree. Commits themselves belong to [sync state](03-transport.md#what-must-the-receiver-know). The phase 01 measurements and model predate this decision.
 
-**Still open.** How should rollback handle later edits that depend on the child? Which validation reads become dependencies? How can an importer prove the entire surviving outer commit is present, and what evidence can be compacted without changing future outcomes? The logical tree leaves storage format and retention open. [Q-04](#q-04) also governs evidence needed by returning installations.
+December 20 · the owner requires [validation at every commit](02-local-contexts.md#when-to-validate), including a sheet save. WhereCore can declare static validators on a type. CloudSyncKit runs them for authored changes and checks the complete result after selection. [`.mergeIfValid`](02-local-contexts.md#one-policy-interface) can reuse the applicable rules. This replaces the duplicate predicate in the original policy sketch.
+
+The owner deferred automatic read and write tracking between commits. Start by [recomputing pending work](02-local-contexts.md#rolling-back-a-child) and checking the result. Keep explicit evidence for linked edits and the dates required by the [four-date case](experiment-results.md#why-a-valid-save-can-get-stuck). Revisit [automatic tracking](../../Shared/CloudSyncKit/ROADMAP.md#when-does-a-bigger-editing-or-query-api-help) only if a concrete failure or measured cost justifies it.
+
+**Still open.** What should the editor offer when rollback would invalidate a later edit? After [a successful rollback](02-local-contexts.md#rolling-back-a-child), how can we preserve the confirmed dates for a future conflict without reviving the removed edit? How can an importer prove the entire surviving outer commit is present, and what evidence can be compacted without changing future outcomes? The logical tree leaves storage format and retention open. [Q-04](#q-04) also governs evidence needed by returning installations.
 
 ## Plan review
 
@@ -241,6 +253,11 @@ December 20, 2026 · source `b4b00fb98` on #754. Reviewed the nested commit revi
 - An independent reader identified two ambiguities. Added the March 11 arrival that depends on the sheet's move and compared one composite save with two independent saves on the receiving tablet. Rechecked the examples and the illustration at 904 and 360 pixels.
 - An independent technical reviewer found that matching visible dates alone could let a flat implementation pass. Added and rechecked [reversion, retry and ordering cases](02-local-contexts.md#save-current-values-and-pending-work-together) and [commit identity checks after import](03-transport.md#what-must-the-receiver-know). These are proposed checks. The existing model and measurements cover flat commits only.
 
+December 20, 2026 · source `ce7b73308` on #754. Reviewed commit validation across the overview, outlines 02–04 and roadmap.
+
+- An independent reader mistook the evidence a save requires for a log of every read. Named the unchanged dates in [the two stays](03-transport.md#what-must-the-receiver-know) and clarified the two delivery orders. Rechecked that March 9–8 is only a proposal.
+- Independent technical review found that a valid later departure could [mask an invalid edit](03-transport.md#compare-the-same-outcomes) and that [rolling back one sheet](02-local-contexts.md#rolling-back-a-child) could leave its dates eligible for a later conflict. Added and rechecked both cases. Phase 01 predates these rules. This documentation revision includes no implementation or new runtime evidence.
+
 ## Review and delivery
 
-[STU-391](https://linear.app/kve/issue/STU-391) · initial proposal `296d6ae5-0ce7-4718-bbfe-19eb8b9a94c3`. [Planning PR #754](https://github.com/kyleve/Stuff/pull/754) also carries the December 19 revision `b2d66a41-a0be-467d-b64a-c32b55220c82` for 01–04. [Phase 01](01-replay.md#progress-and-resume-point) implements that revision as an experiment on the same PR. [December 20 policy revision](https://github.com/kyleve/Stuff/blob/6aa7a9ebf31cc78d3ff5c0250b46db99c67dd7d1/Plans/2026-12-18-cloud-sync-kit/README.md#q-02) `93a999ee-1198-4eb4-a726-facb4a3f05d3` introduced composition. [Deletion revision](https://github.com/kyleve/Stuff/blob/b4b00fb98e38615ad79317f533d829be82e350c9/Plans/2026-12-18-cloud-sync-kit/README.md#q-02) `c17c10cd-3a8b-461b-8a3d-bd34eda31092` completes the conflict decisions for outlines 02–04 on the same PR. [Nested commit revision](#q-06) `6f8aa01e-740f-4c0c-a91e-15546b4e9238` updates those outlines on the same PR. The completed experiment retains its original revision.
+[STU-391](https://linear.app/kve/issue/STU-391) · initial proposal `296d6ae5-0ce7-4718-bbfe-19eb8b9a94c3`. [Planning PR #754](https://github.com/kyleve/Stuff/pull/754) also carries the December 19 revision `b2d66a41-a0be-467d-b64a-c32b55220c82` for 01–04. [Phase 01](01-replay.md#progress-and-resume-point) implements that revision as an experiment on the same PR. [December 20 policy revision](https://github.com/kyleve/Stuff/blob/6aa7a9ebf31cc78d3ff5c0250b46db99c67dd7d1/Plans/2026-12-18-cloud-sync-kit/README.md#q-02) `93a999ee-1198-4eb4-a726-facb4a3f05d3` introduced composition. [Deletion revision](https://github.com/kyleve/Stuff/blob/b4b00fb98e38615ad79317f533d829be82e350c9/Plans/2026-12-18-cloud-sync-kit/README.md#q-02) `c17c10cd-3a8b-461b-8a3d-bd34eda31092` completes the conflict decisions for outlines 02–04 on the same PR. [Nested commit revision](https://github.com/kyleve/Stuff/blob/ce7b7330803fb15c95718ebb964be1a1153df367/Plans/2026-12-18-cloud-sync-kit/README.md#q-06) `6f8aa01e-740f-4c0c-a91e-15546b4e9238` introduced commit trees. [Validation revision](#q-06) `8cff4d04-d47c-4731-b722-145f7c8cace5` updates those outlines on the same PR. The completed experiment retains its original revision.
