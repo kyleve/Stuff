@@ -12,6 +12,7 @@ import { byId, draw, drawSample, progressIndicator, raster, retrySamples } from 
 import { setupSignControls } from './sign-controls.ts';
 import { readSign, signLink, validateSign } from '../signs/sign-links.ts';
 import { families, isFlat, placements, type Artwork, type TransitSign } from '../signs/signs.ts';
+import { setupLibrary } from './library.ts';
 import { selectPanel, setupPickers } from './pickers.ts';
 
 const second = byId<HTMLInputElement>('second');
@@ -616,10 +617,11 @@ function openLink() {
     if (location.hash && !shared) notice.textContent = 'This link could not be read. Showing the original design.';
 }
 window.addEventListener('hashchange', openLink);
-setupPickers(() => design, example => {
+setupPickers(() => design);
+setupLibrary(example => {
     load(example);
     changed.add(currentFamily());
-}, currentFamily, rendering);
+}, currentFamily, rendering, () => changed.has(currentFamily()) ? customName() : '');
 setupExport(() => active);
 openLink();
 
