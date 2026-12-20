@@ -2,7 +2,9 @@
 
 Type a name and turn it into a New York City subway station mosaic. Switch eras to change the lettering, how the pieces fit and the surrounding ornament. Each era has five palettes. Click or tap the sign to zoom, then drag to inspect the joints. With the zoom button focused, use the arrow keys to pan and Escape to zoom out.
 
-![Station Type showing Prince St, a weathering slider, three station styles and five palettes](editor.jpg)
+![Station Type with a black NYC sign above Prince St, a weathering slider, three station styles and five palettes](editor.jpg)
+
+While an edit renders, the last finished mosaic stays in place. After 150 ms an **Updating mosaic…** indicator appears. It stays visible through consecutive edits until the newest design is ready. The indicator stays still when reduced motion is enabled.
 
 Choose **Export** to save the entire design, with or without the surrounding wall. PNG renders glaze, weathering, grout and light at 4,096 pixels on the long edge. SVG preserves the individual tile polygons in drawing order and simplifies the lighting for editing. A zoomed view never crops a download.
 
@@ -30,6 +32,8 @@ mise exec -- npm run test:browser --workspace stuff-subway-mosaic
 Browser tests use the running server on port 4397, Chromium and WebKit. Override the URL with `MOSAIC_URL`. If the browsers are missing, run `mise exec -- npx playwright install --only-shell chromium webkit`. The static build in `SubwayMosaic/dist/` can be served at a site's root. Use HTTP so the browser can load the module worker.
 
 ## Design references
+
+The editor’s black header, white rule, Helvetica and colored circles draw on the subway signs described in [Christopher Bonanos’s essay for Standards Manual](https://standardsmanual.com/products/nyctacompactedition). The circles spell NYC as a wordmark. The header stays outside the exported design.
 
 These are original interpretations. Individual stations varied even within the same era. The [Transit Museum’s history of station tilework](https://www.nytransitmuseum.org/wp-content/uploads/2019/12/Miles-of-TilesPreandPost_COMBINED.pdf#page=29) and its [history of the IND](https://www.nytransitmuseum.org/wp-content/uploads/2026/03/DEEP-DIVE-REVISED-IND-100-years-3-22-26.pdf#page=2) give context for the three periods.
 

@@ -78,11 +78,13 @@ test('a pending render preserves the last sign and clears on invalid input or co
     const status = page.locator('#progress');
     const sign = page.locator('#sign');
     const bounds = await sign.boundingBox();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await name.fill('Broadway');
     await expect(status).toHaveText('Updating mosaic…');
     await expect(status).toBeVisible();
     await expect(page.locator('#export-button')).toBeDisabled();
     await expect(sign).toHaveAttribute('aria-label', 'PRINCE ST in the Dual Contracts style');
+    expect(await status.evaluate((node) => getComputedStyle(node, '::before').animationName)).toBe('spin');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     expect(await status.evaluate((node) => getComputedStyle(node, '::before').animationName)).toBe('none');
     await name.fill('Bowery');
@@ -155,10 +157,13 @@ test('layout and accessible controls at narrow and wide sizes', async ({ page })
     await page.waitForFunction(
         () => document.querySelector('canvas[data-style="ind"]')?.getAttribute('width') === '390',
     );
-    for (const width of [320, 390, 768, 1024, 1280]) {
+    for (const width of [320, 371, 390, 451, 701, 768, 1024, 1280]) {
         await page.setViewportSize({ width, height: 800 });
         await ready(page);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        const title = page.getByRole('heading', { name: 'Station Type', exact: true });
+        const discs = title.locator('.routes');
+        expect((await title.boundingBox())!.height).toBeCloseTo((await discs.boundingBox())!.height, 0);
         if (width !== 390 && width !== 1280) continue;
         for (const id of ['', 'guide-button', 'export-button']) {
             if (id) await page.locator('#' + id).click();

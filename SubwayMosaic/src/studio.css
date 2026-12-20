@@ -1,21 +1,21 @@
 :root {
     color-scheme: light;
 
-    --paper: #fbfaf6;
-    --ink: #182924;
-    --green: #155344;
-    --quiet: #626862;
-    --line: #d3d5cd;
-    --soft: #edece6;
+    --paper: #faf9f6;
+    --ink: #101010;
+    --yellow: #fccc0a;
+    --quiet: #585858;
+    --line: #d4d4d2;
+    --soft: #ebebe8;
 
     color: var(--ink);
     background: var(--paper);
     font:
-        16px/1.4 'Helvetica Neue',
-        Helvetica,
+        16px/1.4 Helvetica,
+        'Helvetica Neue',
         Arial,
         sans-serif;
-    accent-color: var(--green);
+    accent-color: var(--ink);
 }
 
 * {
@@ -23,9 +23,18 @@
 }
 
 body {
+    margin: 0;
+}
+
+.signboard,
+main {
     max-width: 1264px;
     margin: auto;
-    padding: 0 clamp(20px, 5vw, 64px) 40px;
+    padding-inline: clamp(20px, 5vw, 64px);
+}
+
+main {
+    padding-block: clamp(22px, 3.5vh, 36px) 24px;
 }
 
 h1,
@@ -84,10 +93,16 @@ button {
     padding: 0 13px;
     border: 0;
     background: transparent;
-    border-radius: 8px;
+    border-radius: 4px;
     min-height: 42px;
     font-size: 15px;
     font-weight: 500;
+}
+
+.actions button {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
 }
 
 button:enabled:hover {
@@ -100,13 +115,13 @@ button:enabled:active {
 
 button.primary {
     padding-inline: 20px;
-    background: var(--green);
+    background: var(--ink);
     color: white;
-    font-weight: 600;
+    font-weight: 700;
 }
 
 button.primary:enabled:hover {
-    background: #0c4035;
+    background: #343434;
 }
 
 :focus-visible,
@@ -115,7 +130,7 @@ button.primary:enabled:hover {
     outline-offset: 4px;
 }
 
-header,
+.signboard,
 .caption,
 .palette-line {
     display: flex;
@@ -124,21 +139,70 @@ header,
 }
 
 header {
-    padding-block: clamp(22px, 4vh, 40px);
+    background: var(--ink);
+    color: white;
+    border-top: 10px solid var(--ink);
+    box-shadow: inset 0 3px white;
+}
+
+.signboard {
+    padding-block: 20px 17px;
 }
 
 .actions,
 h1 {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 17px;
 }
 
 h1 {
-    letter-spacing: -1.2px;
-    font-size: 28px;
+    font-size: 36px;
+    letter-spacing: -0.035em;
     line-height: 1;
     font-weight: 700;
+}
+
+.routes {
+    display: flex;
+    gap: 0.16em;
+    font-size: 0.8em;
+    letter-spacing: 0;
+}
+
+.routes span {
+    display: grid;
+    place-items: center;
+    width: 1.54em;
+    height: 1.54em;
+    border-radius: 50%;
+    background: #e02626;
+}
+
+.routes span:where(:first-child) {
+    color: var(--ink);
+    background: var(--yellow);
+}
+
+.routes span:where(:last-child) {
+    background: #1264c5;
+}
+
+.actions svg {
+    stroke-width: 2.2;
+}
+
+.actions :focus-visible {
+    outline-color: white;
+}
+
+#guide-button:hover {
+    background: #333;
+}
+
+#export-button {
+    color: var(--ink);
+    background: var(--yellow);
 }
 
 .stage {
@@ -149,7 +213,7 @@ h1 {
 #wall {
     position: relative;
     overflow: hidden;
-    border-radius: 11px;
+    border-radius: 3px;
     aspect-ratio: 2.9;
     background: #e8e6de;
     box-shadow: 0 2px 4px #34250817;
@@ -201,6 +265,15 @@ h1 {
     background: white;
 }
 
+#export-button:disabled,
+#zoom:disabled {
+    transition: opacity 0.1s 0.15s;
+}
+
+#export-button:enabled:hover {
+    background: #ffdc51;
+}
+
 #message {
     position: absolute;
     inset: 50% 0 auto;
@@ -223,7 +296,7 @@ h1 {
     gap: 9px;
     padding: 9px 13px;
     border-radius: 4px;
-    background: #101010;
+    background: var(--ink);
     color: white;
     font-size: 14px;
     font-weight: 600;
@@ -243,7 +316,7 @@ h1 {
     content: '';
     width: 13px;
     height: 13px;
-    border: 2px solid #ffcb05;
+    border: 2px solid var(--yellow);
     border-right-color: transparent;
     border-radius: 50%;
 }
@@ -268,9 +341,9 @@ h1 {
 
 legend,
 .caption {
-    font-size: 16px;
-    font-weight: 600;
-    letter-spacing: -0.35px;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.035em;
     margin-bottom: 13px;
 }
 
@@ -287,15 +360,15 @@ small {
 .input-wrap {
     display: flex;
     align-items: center;
-    border: 1px solid #c8cbc3;
+    border: 1px solid #b3b3b0;
     padding: 3px;
     background: white;
-    border-radius: 9px;
+    border-radius: 4px;
 }
 
 .input-wrap:focus-within {
-    border-color: var(--green);
-    box-shadow: 0 0 0 2px #15534422;
+    border-color: var(--ink);
+    box-shadow: 0 0 0 1px var(--ink);
 }
 
 #name {
@@ -318,7 +391,6 @@ small {
 
 #shuffle {
     min-width: 42px;
-    color: var(--green);
     padding: 0;
 }
 
@@ -330,8 +402,8 @@ small {
 
 .caption:has(#wear-value) {
     margin: 18px 0 2px;
-    font-size: 14px;
-    font-weight: 500;
+    font-size: 16px;
+    font-weight: 700;
 }
 
 #wear {
@@ -352,7 +424,7 @@ small {
     min-width: 0;
     position: relative;
     display: grid;
-    border-radius: 8px;
+    border-radius: 4px;
     text-align: center;
     font-size: 14px;
     line-height: 1.24;
@@ -374,7 +446,7 @@ small {
 .swatch {
     display: block;
     width: 100%;
-    border-radius: 7px;
+    border-radius: 3px;
     box-shadow: 0 0 0 1px var(--line);
     outline: 2px solid transparent;
     outline-offset: 3px;
@@ -395,16 +467,16 @@ small {
 }
 
 .choices :where(label:hover) span {
-    outline-color: #aab6ae;
+    outline-color: #999;
 }
 
 .choices input:checked ~ span {
-    color: var(--green);
-    font-weight: 600;
+    color: var(--ink);
+    font-weight: 700;
 }
 
 .choices label input:checked + span {
-    outline-color: var(--green);
+    outline-color: var(--ink);
 }
 
 #glazes .choices {
@@ -446,15 +518,15 @@ dialog {
     border: 0;
     width: min(510px, 94vw);
     max-height: 90dvh;
-    border-radius: 16px;
+    border-radius: 6px;
     padding: 28px;
     background: var(--paper);
-    box-shadow: 0 20px 64px #0b190f38;
+    box-shadow: 0 20px 64px #0003;
     color: var(--ink);
 }
 
 dialog::backdrop {
-    background: #101a16a1;
+    background: #101010a1;
 }
 
 .close {
@@ -488,13 +560,13 @@ small {
 
 dialog p,
 a {
-    color: #515851;
+    color: var(--quiet);
     font-size: 15px;
     line-height: 1.52;
 }
 
 a {
-    color: var(--green);
+    color: #004da0;
     text-underline-offset: 3px;
 }
 
@@ -524,7 +596,7 @@ a {
 .formats label {
     flex: 1;
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: 4px;
     padding: 12px;
     font-weight: 500;
 }
@@ -534,8 +606,8 @@ a {
 }
 
 .formats label:has(:checked) {
-    border-color: var(--green);
-    background: #e5eee9;
+    border-color: var(--ink);
+    background: var(--soft);
 }
 
 #file-detail {
@@ -583,22 +655,25 @@ a {
     #wall { aspect-ratio: 1.8; }
 
     header {
-        padding-block: 20px;
+        border-width: 7px;
+        box-shadow: inset 0 2px white;
+    }
+
+    .signboard {
+        padding-block: 11px 9px;
+    }
+
+    main {
+        padding-top: 18px;
     }
 
     h1 {
-        font-size: 22px;
+        font-size: clamp(18px, 5.55vw, 29px);
         gap: 9px;
-        letter-spacing: -0.9px;
-    }
-
-    h1 img {
-        width: 30px;
-        height: 30px;
     }
 
     .actions {
-        gap: 6px;
+        gap: 4px;
     }
 
     #guide-button {
@@ -612,6 +687,7 @@ a {
 
     #export-button {
         padding-inline: 13px;
+        font-size: 15px;
         gap: 6px;
         min-height: 40px;
     }
@@ -661,8 +737,7 @@ a {
     .caption:has(#wear-value) {
         order: 1;
         margin: 0 0 -22px;
-        font-size: 16px;
-        font-weight: 600;
+        font-size: 18px;
     }
 
     #wear {
@@ -704,27 +779,25 @@ a {
     }
 }
 
+@media (width <= 450px) {
+    #export-button svg {
+        display: none;
+    }
+}
+
 @media (width <= 370px) {
-    body {
+    .signboard,
+    main {
         padding-inline: 14px;
     }
 
     h1 {
         gap: 6px;
-        font-size: 20px;
-    }
-
-    h1 img {
-        width: 26px;
-        height: 26px;
+        font-size: 5.4vw;
     }
 
     #export-button {
         padding-inline: 10px;
-    }
-
-    #export-button svg {
-        display: none;
     }
 }
 canvas[hidden] { display: none; }
