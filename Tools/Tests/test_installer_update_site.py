@@ -68,7 +68,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                 {"schemaVersion": 3, "apps": []},
             )
             self.assertIn(
-                "No builds are available yet", (output / "index.html").read_text()
+                "No builds are available yet", (output / "apps/index.html").read_text()
             )
             self.assertFalse((output / "manifests").exists())
         self.assertTrue(
@@ -177,7 +177,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         value = catalog()
         files = render_site(value, REPO, FEED_URL)
         self.assertEqual(json.loads(files["updates.json"]), value)
-        self.assertIn(b"Install Where Dev", files["index.html"])
+        self.assertIn(b"Install Where Dev", files["apps/index.html"])
         detail = files["apps/where/pr-42/index.html"].decode()
         self.assertNotIn("<script>", detail)
         self.assertIn("&lt;script&gt;", detail)
@@ -337,12 +337,12 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             relative = f"assets/where/{hashlib.sha256(contents).hexdigest()[:16]}.png"
             self.assertEqual(files[relative], contents)
             for page in (
-                "index.html",
+                "apps/index.html",
                 "apps/where/index.html",
                 "apps/where/main/index.html",
             ):
                 self.assertIn(relative.encode(), files[page])
-        self.assertIn(b'media="(prefers-color-scheme: dark)"', files["index.html"])
+        self.assertIn(b'media="(prefers-color-scheme: dark)"', files["apps/index.html"])
 
     def test_missing_artwork_and_older_build_details_have_explicit_fallbacks(self):
         value = catalog("example", 'Example <Dev> & "App"', "com.example.development")
@@ -413,7 +413,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
     def test_homepage_only_installs_main_and_app_pages_keep_prs_separate(self):
         value = multiple_apps()
         files = render_site(value, REPO, FEED_URL)
-        home = files["index.html"].decode()
+        home = files["apps/index.html"].decode()
         self.assertIn("Where Dev", home)
         self.assertIn("Example Dev", home)
         self.assertNotIn("pr-42", home)
@@ -447,9 +447,9 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         value = catalog()
         value["apps"][0]["channels"] = value["apps"][0]["channels"][1:]
         files = render_site(value, REPO, FEED_URL)
-        self.assertIn(b"Where Dev", files["index.html"])
-        self.assertIn(b"No main build", files["index.html"])
-        self.assertNotIn(b"itms-services", files["index.html"])
+        self.assertIn(b"Where Dev", files["apps/index.html"])
+        self.assertIn(b"No main build", files["apps/index.html"])
+        self.assertNotIn(b"itms-services", files["apps/index.html"])
         self.assertIn(b"itms-services", files["apps/where/index.html"])
 
     def test_astro_build_failure_reports_diagnostics_and_exposes_no_partial_output(
@@ -515,7 +515,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             self.assertEqual(json.loads(files["updates.json"]), value)
             app = value["apps"][0]
             self.assertIn(f"apps/{app['id']}/main/index.html", files)
-            self.assertIn(app["name"].encode(), files["index.html"])
+            self.assertIn(app["name"].encode(), files["apps/index.html"])
         self.assertNotIn("apps/second/index.html", results[0])
         self.assertNotIn("apps/first/index.html", results[1])
 
@@ -556,7 +556,11 @@ class InstallerUpdateSiteTests(unittest.TestCase):
 
                 root = urlsplit(base).path
                 files = render_site(value, REPO, feed)
-                home = files["index.html"].decode()
+                self.assertNotIn("index.html", files)
+                home = files["apps/index.html"].decode()
+                self.assertIn(f'href="{root}apps/"', home)
+                detail = files["apps/where/main/index.html"].decode()
+                self.assertIn(f'href="{root}apps/">All apps</a>', detail)
                 self.assertIn(f'href="{root}apps/where/"', home)
                 self.assertIn(f'src="{root}assets/where/', home)
                 self.assertIn("https%3A%2F%2Finstalls.example%2F", home)

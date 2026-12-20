@@ -16,7 +16,7 @@ A provisioning profile can authorize both databases, so inspecting the profile a
 Apps without this setting keep Xcode’s default export behavior.
 See [Where setup](../../Where/DISTRIBUTION.md#one-time-setup) for the shared signing repository and Apple account checklist.
 
-The homepage shows only the latest successful `main` build for each app.
+The [app library](https://kyleve.github.io/Stuff/apps/) at `/apps/` shows only the latest successful `main` build for each app.
 `/apps/<app-id>/` lists that app's PR builds.
 `/apps/<app-id>/<channel>/` shows a build's install action and incoming commits.
 Apps appear after their first publication or retirement receipt.

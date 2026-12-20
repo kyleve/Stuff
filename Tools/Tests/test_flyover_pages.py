@@ -120,13 +120,17 @@ class FlyoverPagesTests(unittest.TestCase):
     def test_first_deploy_keeps_installer_and_has_empty_index(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            (root / "index.html").write_text("installer")
+            (root / "apps").mkdir()
+            (root / "apps/index.html").write_text("installer")
             with patch(
                 "Tools.flyover_pages.subprocess.check_output", return_value="[[]]"
             ):
                 self.assertIsNone(compose(root, "owner/repo"))
-            self.assertEqual((root / "index.html").read_text(), "installer")
-            self.assertIn("No published", (root / "flyover/index.html").read_text())
+            self.assertEqual((root / "apps/index.html").read_text(), "installer")
+            index = (root / "flyover/index.html").read_text()
+            self.assertIn("No published", index)
+            self.assertIn('href="../apps/"', index)
+            self.assertFalse((root / "index.html").exists())
 
     def test_compose_validates_digest_and_preserves_installer(self):
         for valid in (True, False):
@@ -153,8 +157,8 @@ class FlyoverPagesTests(unittest.TestCase):
                     ],
                 }
                 output = root / "output"
-                output.mkdir()
-                (output / "index.html").write_text("installer")
+                (output / "apps").mkdir(parents=True)
+                (output / "apps/index.html").write_text("installer")
 
                 def download(arguments, **kwargs):
                     shutil.copyfile(archive, Path(arguments[-1]) / "atlases.zip")
@@ -175,4 +179,4 @@ class FlyoverPagesTests(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, "digest"):
                             compose(output, "owner/repo")
                         self.assertFalse((output / "flyover").exists())
-                self.assertEqual((output / "index.html").read_text(), "installer")
+                self.assertEqual((output / "apps/index.html").read_text(), "installer")

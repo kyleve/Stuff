@@ -24,7 +24,7 @@ Start the development server:
 mise exec -- npm run dev --prefix Tools/InstallerKit/Site
 ```
 
-Open `http://localhost:4321/Stuff/`. Astro refreshes the page after a template or stylesheet change.
+Open `http://localhost:4321/Stuff/apps/`. Astro refreshes the page after a template or stylesheet change.
 The default catalog contains two apps, main builds, and PR builds.
 Install links refer to synthetic fixture releases.
 
@@ -63,6 +63,8 @@ The output directory must not exist. Its parent directory must exist.
 Input validation and the Astro build complete before the command exposes the output directory.
 The build includes `updates.json`, exact-build manifests, artwork, CSS, and HTML.
 The feed URL supplies the deployment base path. Custom domains can use `/`.
+The library lives at `apps/` relative to that base. The build leaves the site root without an index page.
+App, channel, manifest and catalog paths stay the same.
 
 ## Structure and contracts
 

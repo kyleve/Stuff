@@ -42,7 +42,7 @@ def main(argv=None):
             if args.mode == "preview":
                 build_astro(environment, output)
             print(
-                f"Fixture: {args.fixture}. Preview: http://localhost:{args.port}{prepared.data['basePath']}",
+                f"Fixture: {args.fixture}. Preview: http://localhost:{args.port}{prepared.data['basePath']}apps/",
                 flush=True,
             )
             print("Install links use synthetic fixture releases.", flush=True)

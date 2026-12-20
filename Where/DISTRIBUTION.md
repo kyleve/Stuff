@@ -10,7 +10,7 @@ The [distribution workflow](../.github/workflows/installer-distribution.yml) pub
 | `main` | Push to `main`, or a manual run on `main` | Latest successful build |
 | `pr-<number>` | Add `installable` to a PR in this repository | Latest successful build while the PR is open and labeled |
 
-Open [the install site](https://kyleve.github.io/Stuff/) in Safari on a registered iPhone or iPad.
+Open [the install site](https://kyleve.github.io/Stuff/apps/) in Safari on a registered iPhone or iPad.
 The homepage lists main builds for all registered apps.
 Open `/apps/where/` for Where PR builds.
 Select **Install Where Dev**, then confirm the iOS installation prompt.

@@ -117,7 +117,7 @@ class InstallerUpdateSiteSnapshotsTests(unittest.TestCase):
         import base64
 
         files = render_site(catalog(), REPO, FEED_URL)
-        html = offline_html(files, "index.html")
+        html = offline_html(files, "apps/index.html")
         assets = {
             path: data for path, data in files.items() if path.startswith("assets/")
         }
