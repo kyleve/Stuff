@@ -1,5 +1,5 @@
 import { classicGlyph } from './classic.ts';
-import { maxLength, type Style } from './design.ts';
+import { lettering, maxLength, type Style } from './design.ts';
 import type { PlaceTile } from './geometry.ts';
 import { indGlyph, indPitch } from './ind.ts';
 
@@ -23,8 +23,13 @@ export function typeset(text: string, style: Style) {
 // A name with many narrow letters can look unbalanced even when each line
 // has the same character count. Find the space nearest the visual midpoint.
 export function balanceLines(input: string, style: Style): [string, string] {
-    const text = input.trim().replace(/\s+/g, ' ');
-    const { letters, width } = typeset(text.toUpperCase(), style);
+    const original = input.trim().replace(/\s+/g, ' ');
+    // An extra space can join two full lines. Measure only supported glyphs,
+    // including normalized curly quotes and long dashes from pasted names.
+    const normalized = lettering(original, maxLength * 2 + 1).text;
+    if (!normalized) return [original, ''];
+    const text = original.length === normalized.length ? original : normalized;
+    const { letters, width } = typeset(normalized, style);
     let split = Math.ceil(text.length / 2);
     let best = Infinity;
     let index = 0;

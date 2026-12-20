@@ -110,10 +110,10 @@ export function groutColor({ style, wear, grout }: Design) {
 }
 
 /** Never silently omit characters from someone's sign. */
-export function lettering(input: string): { text: string; error?: string } {
+export function lettering(input: string, limit = maxLength): { text: string; error?: string } {
     const text = input.trim().replace(/\s+/g, ' ').replace(/[‘’]/g, "'").replace(/[–—]/g, '-').toUpperCase();
     if (!text) return { text: '', error: 'Enter a name to make a mosaic.' };
-    if (text.length > maxLength) return { text: '', error: 'Use up to 24 characters.' };
+    if (text.length > limit) return { text: '', error: 'Use up to ' + limit + ' characters.' };
     if (Array.from(text).some((c) => !alphabet.includes(c))) {
         return { text: '', error: "Use A–Z, 0–9, spaces or these marks  . , ' - & ! / ·" };
     }

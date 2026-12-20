@@ -1,8 +1,11 @@
 ---
-import { initial, styles, maxLength } from '../design.ts';
+import { styles } from '../design.ts';
+import Controls from '../Controls.astro';
+import Library from '../Library.astro';
+import Export from '../Export.astro';
 import '../studio.css';
 
-const entries = Object.entries(styles);
+
 const title = 'Station Type · NYC Subway Mosaics';
 const description = 'Turn your words into a New York City subway mosaic. Choose from three historic styles and save a PNG or editable SVG.';
 const preview = new URL('station-type.jpg', Astro.site).href;
@@ -41,9 +44,9 @@ const previewAlt = 'STATION TYPE in cream mosaic letters on blue tiles with a go
                     Station Type
                 </h1>
                 <div class="actions">
-                    <button id="guide-button" aria-label="Style guide" aria-haspopup="dialog">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg>
-                        <span>Style guide</span>
+                    <button id="library-button" aria-label="Station library" aria-haspopup="dialog" title="Station library">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
+                        <span>Station library</span><b>Library</b>
                     </button>
                     <button class="primary" id="export-button" aria-label="Export" aria-haspopup="dialog" disabled>
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
@@ -66,57 +69,10 @@ const previewAlt = 'STATION TYPE in cream mosaic letters on blue tiles with a go
                 <p id="message" role="status"></p>
             </section>
 
-            <section class="controls" aria-label="Mosaic design">
-                <div class="text-controls">
-                    <div class="caption">
-                        <label for="name">Station name</label>
-                        <span id="length">{initial.text.length} / {maxLength}</span>
-                    </div>
-                    <div class="input-wrap">
-                        <input id="name" maxlength={maxLength} value={initial.text} autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter a name" aria-describedby="validation" />
-                        <button id="shuffle" title="Try another station" aria-label="Try another station">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2c5 0 8 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-3.5m4-5C16 7 17 6 19 6h2m-3-3 3 3-3 3"/></svg>
-                        </button>
-                    </div>
-                    <p role="alert" id="validation"></p>
-                    <div class="caption">
-                        <label for="wear">Weathering</label><output id="wear-value" for="wear">40%</output>
-                    </div>
-                    <input type="range" id="wear" min="0" max="100" value="40" />
-                </div>
-                <fieldset id="era">
-                    <legend>Station style</legend>
-                    <div class="choices">
-                        {entries.map(([key, style]) => (
-                            <label>
-                                <input type="radio" name="style" value={key} checked={key === initial.style} />
-                                <span class="sample"><canvas aria-hidden="true" data-style={key}></canvas></span>
-                                <span>{style.title}</span>
-                            </label>
-                        ))}
-                    </div>
-                </fieldset>
-                <fieldset id="glazes">
-                    <legend>Tile palette</legend>
-                    <div class="choices">
-                        {styles[initial.style].palettes.map((palette, i) => (
-                            <label title={palette.name}>
-                                <input type="radio" name="palette" value={i} aria-label={palette.name} checked={i === 0} />
-                                <span class="swatch"></span>
-                            </label>
-                        ))}
-                    </div>
-                    <div class="palette-line">
-                        <span id="palette-name">{styles[initial.style].palettes[0].name}</span>
-                        <button id="reset" title="Reset design">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4.3 9.7A8 8 0 1 1 4.5 16"/></svg>
-                            Reset
-                        </button>
-                    </div>
-                </fieldset>
-            </section>
+            <Controls />
         </main>
-
+        <Library />
+        <Export />
         <dialog id="guide" aria-labelledby="guide-title">
             <form method="dialog"><button aria-label="Close style guide" class="close">×</button></form>
             <h2 id="guide-title">A guide to the styles</h2>
@@ -134,25 +90,6 @@ const previewAlt = 'STATION TYPE in cream mosaic letters on blue tiles with a go
                 <p>Broad sans-serif strokes and a solid border sit on an aligned grid. Type <b>23rd St.</b> to see the small underlined letters found at <a href="https://commons.wikimedia.org/wiki/File:IND_Eighth_23rd_Street_Mosaic_Name_Tablet.jpg" target="_blank" rel="noreferrer">23rd Street</a>.</p>
             </article>
             <a class="more" href="https://www.nytransitmuseum.org/wp-content/uploads/2019/12/Miles-of-TilesPreandPost_COMBINED.pdf#page=29" target="_blank" rel="noreferrer">New York Transit Museum · Miles of Tiles ↗</a>
-        </dialog>
-        <dialog id="export" aria-labelledby="export-title">
-            <form method="dialog"><button aria-label="Close export" class="close">×</button></form>
-            <h2 id="export-title">Export mosaic</h2>
-            <div class="proof-wrap">
-                <canvas id="proof" aria-hidden="true"></canvas>
-                <p id="proof-progress" class="progress" role="status"></p>
-            </div>
-            <fieldset id="format">
-                <legend>File format</legend>
-                <div class="formats">
-                    <label><input type="radio" name="format" value="png" checked />PNG</label>
-                    <label><input type="radio" name="format" value="svg" />SVG</label>
-                </div>
-            </fieldset>
-            <p id="file-detail" aria-live="polite"></p>
-            <label class="check"><input id="include-wall" type="checkbox" checked />Include surrounding wall</label>
-            <button id="download" class="primary" aria-live="polite">Download PNG</button>
-            <p id="download-error" role="alert"></p>
         </dialog>
         <noscript>Enable JavaScript to create and download a mosaic.</noscript>
         <script>
