@@ -18,7 +18,7 @@ Choose PNG to keep the lighting, reflections and glow. The SVG preview on signs 
 
 **Station library** opens on the current type. Change **Browse** to see the other types for this agency. Follow **Photo** to compare a design with its reference. Selecting an example replaces that type’s draft. Use **Copy link** first to keep it.
 
-![Nine station designs in the library, with green entrance railings, overhead name boards, blue columns and links to the photos](docs/screenshots/library.jpg)
+![Mosaic library from Astor Place to Bushwick Avenue, with reference photos for the Early IRT and Dual Contracts designs](docs/screenshots/library.jpg)
 
 ## Make a Muni sign
 
@@ -44,7 +44,7 @@ Look for the two pairs of marker lights outside the Boeing blind. Both Breda dis
 | Siemens LED | Edit the car number on the front, choose **Side** for the window display or **Test car** for the illuminated Muni emblem. Switch to **Night** to see the light spill from each dot. |
 
 <details>
-<summary>Compare the controls and all eleven light rail examples</summary>
+<summary>Compare the controls and the light rail examples</summary>
 
 ![Muni light rail editor with the four vehicle buttons and separate destination, route and line name fields](docs/screenshots/cars.jpg)
 
@@ -73,7 +73,7 @@ Choose **2D** or **3D** below the preview in any editor. Both views edit the sam
 
 <img src="docs/screenshots/models-mosaic.jpg" width="410" alt="Raised tiles with a monarch and direction strip on the 81 St mosaic"> <img src="docs/screenshots/models-subway.jpg" width="410" alt="A transfer and museum exit on one suspended MTA board with 2D, 3D and Flat controls">
 
-<img src="docs/screenshots/models-library.jpg" width="410" alt="Eleven Muni light rail examples using the 3D renderer"> <img src="docs/screenshots/models-phone.jpg" width="205" alt="Daly City in a BART train cab at night"> <img src="docs/screenshots/models-wallpaper.jpg" width="205" alt="LIRR name and direction boards framed for a phone wallpaper">
+<img src="docs/screenshots/models-library.jpg" width="410" alt="Muni light rail examples using the 3D renderer"> <img src="docs/screenshots/models-phone.jpg" width="205" alt="Daly City in a BART train cab at night"> <img src="docs/screenshots/models-wallpaper.jpg" width="205" alt="LIRR name and direction boards framed for a phone wallpaper">
 
 </details>
 
@@ -88,7 +88,7 @@ Edit a line in **3D** and switch to **2D**. Both renderers use the same text, pl
 <details>
 <summary>See the BART library and phone wallpaper</summary>
 
-![Three editable platform displays in the Arrivals library](docs/screenshots/scene-library.jpg)
+![Editable platform displays in the Arrivals library](docs/screenshots/scene-library.jpg)
 
 <img src="docs/screenshots/scene-phone-export.jpg" width="230" alt="The arrival board exported as a portrait phone wallpaper">
 
@@ -142,7 +142,7 @@ Choose **Flat** to print the lettering and stripe on white boards. **PNG** and *
 
 ## Customize a mosaic
 
-The library includes four stations from each of three periods and an imagined Coney Island wall. In the 81 St example, replace both lines with your own words. The IND lettering, museum arrow and monarch stay in place.
+The library includes 34 photo-based mosaics and an imagined Coney Island wall. Compare the warm lettering on Astor Place, the two lines at Eastern Pkwy and the square IND grid at Steinway St. The frames interpret the period designs, and each photo shows the particular platform that inspired it. In the 81 St example, replace both lines with your own words. The IND lettering, museum arrow and monarch stay in place.
 
 Choose **3D** and zoom in on the white tiles above the name. Under **Materials**, try **Station** light and move **Gloss** from zero to full. The fluorescent reflection bends across the glazed faces and breaks at the matte grout. Switch to **Studio** to see the raised edges in softer light. Both views keep your colors and individually painted pieces.
 
@@ -242,6 +242,8 @@ The [Muni fleet archive](https://www.sfmta.com/blog/muni-light-rail-through-year
 
 ### Modern New York signs
 
+Try **72 St · Broadway** under **Station** for the column on the 1, 2 and 3. Under **Wayfinding**, **72 St · Local & Express** combines the upper and lower signs from the [same staircase](https://commons.wikimedia.org/wiki/File:72_Street_IRT_staircase_vc.jpg) into one editable board.
+
 The [sign library](src/signs/mta/sign-library.ts) links to the reference photographs. The editor draws the signs and hardware locally. The tiled backdrop is an illustration. The proportions are estimates from photographs and can vary between platforms and eras.
 
 - At [Columbus Circle](https://commons.wikimedia.org/wiki/File:59th_Street_Columbus_Circle_Station_Sign.jpg), the wheelchair symbol leads the elevator directions below the routes. At [62 Street](https://commons.wikimedia.org/wiki/File:62nd_Street_Station_Sign.jpg) it follows the name. The [42 St column](https://commons.wikimedia.org/wiki/File:42_Street_Eighth_column_and_ramp_vc.jpg) leaves space below the smaller two-line destination.
@@ -264,7 +266,7 @@ You can keep editing while the preview updates. When a rendering step finishes, 
 
 Signs start with measured lettering and local vector shapes. The Breda front uses those same segment paths to draw the LCD cells, illuminated strokes and their reflection under glass. A browser worker shades the sign or mosaic and keeps surface detail anchored to the artwork as you change the frame. Emissive panels keep their highlights when the ambient light falls.
 
-The front-facing models use the existing sign layouts. Three.js adds physical panels, glazing, mounting hardware and lighting. The Boeing and PCC blinds curve around their rollers. BART and Siemens train displays use raised lenses and approximate the light from many dots with a few lights. The vehicles and station surroundings are illustrative. The photos in the library are references and the app draws the artwork locally.
+The front-facing models use the existing sign layouts. Three.js adds physical panels, glazing, mounting hardware and lighting. The Boeing and PCC blinds curve around their rollers. BART and Siemens train displays use raised lenses and approximate the light from many dots with a few lights. The vehicles and station surroundings are illustrative. For example, the Richmond and Fremont examples use the suspended frame for lettering photographed on posts. The two California Street cable car examples show separate sections of [car 57’s roof board](https://commons.wikimedia.org/wiki/File:San_Francisco_Cable_Cars_55,_56,_and_57_-_San_Francisco,_CA.jpg). The photos in the library are references and the app draws the artwork locally.
 
 For a mosaic, the worker calculates a relief map from the visible tile edges and grout. That map displaces a mesh and supplies fine surface detail for reflections. An orthographic camera keeps the image aligned with the original tile indices for the paintbrush.
 

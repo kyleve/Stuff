@@ -186,6 +186,9 @@ function cable(sign: BaySign, measure: Measure): BayPanel {
     return { width: 1560, height: 100, face, background };
 }
 
+const centralSubway = 'https://lahueandassociates.com/sfmta-central-subway/';
+const california = 'https://commons.wikimedia.org/wiki/File:San_Francisco_Cable_Cars_55,_56,_and_57_-_San_Francisco,_CA.jpg';
+
 export const metroStyles: BayStyle[] = [
     {
         id: 'muni-market', family: 'metro', title: 'Market Street', render: market,
@@ -201,13 +204,19 @@ export const metroStyles: BayStyle[] = [
         id: 'muni-central', family: 'metro', title: 'Central Subway', render: central, detailLabel: 'Second name',
         examples: [
             { title: 'Chinatown - Rose Pak', name: 'Chinatown - Rose Pak', detail: '華埠 - 白蘭站',
-                source: 'https://lahueandassociates.com/sfmta-central-subway/' },
+                source: centralSubway },
+            { title: 'Union Square/Market Street', name: 'Union Square/Market Street', source: centralSubway },
+            { title: 'Yerba Buena/Moscone', name: 'Yerba Buena / Moscone', source: centralSubway },
         ],
     },
     {
         id: 'muni-castro', family: 'column', title: 'Castro', render: castro,
         optionLabel: 'Finish', options: ['Polished', 'Brushed'],
-        examples: [{ title: 'Castro', name: 'Castro', source: 'https://www.sfmta.com/projects/muni-metro-station-enhancements' }],
+        examples: [
+            { title: 'Castro', name: 'Castro', source: 'https://www.sfmta.com/projects/muni-metro-station-enhancements' },
+            { title: 'Castro · Brushed steel', name: 'Castro', option: 'Brushed',
+                source: 'https://hoodline.com/2013/11/driverless-muni-train-takes-off-from-castro-station/' },
+        ],
     },
     {
         id: 'muni-cable', family: 'stop', title: 'Roof board', render: cable,
@@ -217,6 +226,8 @@ export const metroStyles: BayStyle[] = [
                 source: 'https://www.sfmta.com/files/teaser-images/2017/11/powell_street_turn_around_resize.jpg' },
             { title: 'Powell & Mason', name: 'POWELL & MASON Sts.', option: 'Gold',
                 source: 'https://www.sfmta.com/sites/default/files/teaser-images/2019/09/img_9411.jpg' },
+            { title: 'California · Van Ness', name: 'VAN NESS VIA CALIFORNIA ST.', source: california },
+            { title: 'California · Chinatown', name: 'MARKET ST. CHINATOWN NOB HILL', source: california },
         ],
     },
 ];

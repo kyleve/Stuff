@@ -265,6 +265,8 @@ function siemens(sign: BaySign, measure: Measure): BayPanel {
 }
 
 const history = 'https://www.sfmta.com/blog/muni-light-rail-through-years';
+const commons = 'https://commons.wikimedia.org/wiki/File:';
+const streetcarMike = 'https://www.streetcarmike.com/';
 const lineFields = { nameLabel: 'Destination', lineLabel: 'Line', detailLabel: 'Line name' };
 
 export const lrvStyles: BayStyle[] = [
@@ -275,6 +277,10 @@ export const lrvStyles: BayStyle[] = [
             { title: 'N Judah', source: 'https://www.sfmta.com/sites/default/files/agendaitems/2017/7-11-17%20OCSC%20Inner%20Sunset%20Streetscape%20Project.pdf#page=3',
                 line: 'N', detail: 'Judah', name: 'Ocean Beach' },
             { title: 'Inside the N', source: 'https://emilysneddon.com/fran-sans-essay', line: 'N', name: 'Ocean Beach', option: 'Inside' },
+            { title: 'S Shuttle to West Portal', line: 'S', detail: 'Shuttle', name: 'West Portal',
+                source: commons + 'S_Shuttle_train_at_Church_station,_December_2017.jpg' },
+            { title: 'T Third Street to Sunnydale', line: 'T', detail: 'Third Street', name: 'Sunnydale',
+                source: commons + 'Inbound_T_Third_train_at_Church_station,_September_2017.JPG' },
         ], render: breda,
     },
     {
@@ -282,6 +288,8 @@ export const lrvStyles: BayStyle[] = [
         examples: [
             { title: 'N inbound', source: history, line: 'N', detail: 'Judah', name: 'Embarcadero Station' },
             { title: 'N outbound', source: history, line: 'N', detail: 'Judah', name: 'Ocean Beach' },
+            { title: 'M Ocean View to St Francis Circle', line: 'M', detail: 'Ocean View', name: 'St Francis Circle',
+                source: 'https://www.wrm.org/visit/car-roster/passenger-cars/interurban/item/111-san-francisco-municipal-railway-1258' },
         ], render: blinds,
     },
     {
@@ -292,6 +300,16 @@ export const lrvStyles: BayStyle[] = [
             { title: 'L Taraval', source: history, line: 'L', detail: 'Taraval', name: 'Embarcadero Station', option: 'Side' },
             { title: 'T Third Street', source: 'https://www.streetcarmike.com/muni_breda_1450-1499.html',
                 line: 'T', detail: 'Third Street', name: 'Sunnydale & Bayshore' },
+            { title: 'J Church to Balboa Park', line: 'J', detail: 'Church', name: 'Balboa Park Station',
+                source: streetcarMike + 'sf_nov042012/full/sf_1035_nov042012.jpg' },
+            { title: 'K Ingleside to Balboa Pk', line: 'K', detail: 'Ingleside', name: 'Balboa Pk',
+                source: 'https://kevinsbusrail.com/sfmuni/breda/sfmuni_1441.jpg' },
+            { title: 'L Taraval to SF Zoo', line: 'L', detail: 'Taraval', name: 'SF Zoo',
+                source: 'https://www.urbanrail.net/am/snfr/pix/mm-van-ness3.jpg' },
+            { title: 'N Judah to Ocean Beach', line: 'N', detail: 'Judah', name: 'Ocean Beach',
+                source: 'https://www.urbanrail.net/am/snfr/pix/mm-caltrain1.jpg' },
+            { title: 'T Chinatown · 2010 charter', line: 'T', detail: 'Third Street', name: 'Chinatown Station',
+                source: streetcarMike + 'muni_breda_1400-1449.html' },
         ], render: colorBreda,
     },
     {
@@ -303,6 +321,10 @@ export const lrvStyles: BayStyle[] = [
                 line: 'N', name: 'Caltrain', option: 'Side' },
             { title: 'Muni test car', source: 'https://www.sfmta.com/blog/100-and-counting-more-new-trains-join-sfmta-fleet',
                 name: 'Test Car', detail: '2071A', option: 'Test car' },
+            { title: 'N Caltrain · 2006B', line: 'N', name: 'Caltrain', detail: '2006B',
+                source: streetcarMike + '2017nov/full/2017_nov17_sjsf_178.jpg' },
+            { title: 'S Embarcadero · 2005B', line: 'S', name: 'Embarcadero', detail: '2005B',
+                source: commons + 'Muni_2005_as_S_Shuttle_at_Church_station,_April_2018.JPG' },
         ], render: siemens,
     },
     {
@@ -312,6 +334,8 @@ export const lrvStyles: BayStyle[] = [
                 line: 'F', detail: 'Market', name: 'Castro' },
             { title: 'F Market to 17th St', source: 'https://www.streetcar.org/the_past_is_the_present_in_san_francisco/',
                 line: 'F', detail: 'Market', name: 'To 17th St' },
+            { title: "F Market to Fisherman's Wharf", line: 'F', detail: 'Market', name: "Fisherman's Wharf",
+                source: streetcarMike + 'muni_pccstreetcar/muni_pcc1010and1051_turn_3_may132007.jpg' },
         ], render: blinds,
     },
 ];

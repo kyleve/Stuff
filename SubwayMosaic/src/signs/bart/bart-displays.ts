@@ -119,6 +119,8 @@ export const bartDisplays: BayStyle[] = [
         examples: [
             { title: 'Daly City · Blue Line', name: 'Daly City', source: 'https://www.bart.gov/about/projects/cars' },
             { title: 'Open House · 2016', name: 'Open House', source: 'https://commons.wikimedia.org/wiki/File:BART_D_car_on_display_at_Dublin-Pleasanton,_October_2016.jpg' },
+            { title: 'San Francisco · Blue Line', name: 'San Francisco', source: 'https://www.bart.gov/news/articles/2016/news20160329' },
+            { title: 'San Bruno · Red Line', name: 'SAN BRUNO', option: 'Red', source: 'https://www.transitcx.org/post/cx-and-train-car-design' },
         ],
     },
     {
@@ -129,6 +131,16 @@ export const bartDisplays: BayStyle[] = [
             { title: 'Millbrae · Caltrain', name: 'Millbrae', line: '/ Caltrain', detail: '8-car, YL line', option: '2', source: airport },
             { title: 'San Francisco · Antioch', name: 'San Francisco', line: 'Antioch', detail: '8-car, YL line', source: airport },
             { title: 'Last ride · 2024', name: 'Welcome to', line: 'The final ride of', detail: 'the first fleet.', option: '3', source: 'https://www.bart.gov/news/articles/2024/news20240425-0' },
+            { title: 'Richmond · Red Line', name: 'Richmond', line: '6-car, RD line',
+                source: 'https://www.bart.gov/news/articles/2025/news20250502-0' },
+            { title: 'OAK Airport · Berryessa', name: 'OAK Airport', line: '/Berryessa', detail: '7-car, 3-door', option: '2',
+                source: 'https://www.flyertalk.com/forum/san-francisco/2110346-oak-finally-gets-some-bart-love.html' },
+            { title: 'San Francisco · SFO Airport', name: 'San Francisco', line: '/ SFO Airport', detail: '8-car, YL line', option: '2',
+                source: 'https://pbs.twimg.com/media/F5v2bNRbQAAIwx3.jpg' },
+            { title: 'SFO Airport via Millbrae', name: 'SF/Millbrae/', line: 'SFO Airport', detail: '10-car, 2-door', option: '2',
+                source: 'https://www.flyertalk.com/forum/san-francisco/2058341-bart-sfo-note-difference-between-sfo-bound-millbrae-sfo-bound.html' },
+            { title: 'Fleet of the Future · 2016', name: 'Fleet of the Future',
+                source: 'https://www.bart.gov/news/articles/2016/news20160921' },
         ],
     },
 ];

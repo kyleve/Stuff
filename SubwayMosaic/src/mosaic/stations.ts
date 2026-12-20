@@ -114,6 +114,203 @@ export const stations: Station[] = [
         },
     },
     {
+        name: 'Astor Place',
+        source: commons + 'NYCS_IRT_LexAve_AstorPl_WallTiles01.jpg',
+        design: {
+            style: 'irt', palette: 1, wear: 0.45, text: 'ASTOR PL',
+            colors: {
+                field: '#1c2236', letter: '#d3af71', outer: '#375137',
+                rim: '#ba9866', trim: '#2a3e34', accent: '#805239',
+            },
+        },
+    },
+    {
+        name: 'Bleecker St',
+        source: commons + 'Bleecker_Street_IRT_001.JPG',
+        design: {
+            style: 'irt', palette: 1, wear: 0.35,
+            text: 'BLEECKER', line2: 'STREET', layout: 'equal',
+            colors: { field: '#153b7f', outer: '#172738', rim: '#37638c', trim: '#132441', accent: '#4c7192' },
+        },
+    },
+    {
+        name: '14 St – Union Square',
+        source: commons + 'NYC_subway_Union_Square_49.JPG',
+        design: {
+            style: 'irt', palette: 0, wear: 0.2, text: 'UNION SQUARE',
+            colors: { field: '#34452c', outer: '#ece6d9', rim: '#ddd8c8', trim: '#c8c3b8', accent: '#f7f0df' },
+        },
+    },
+    {
+        name: 'Old City Hall',
+        source: commons + 'City_Hall_Station_(32092)b.jpg',
+        design: {
+            style: 'irt', palette: 1, wear: 0.5, text: 'CITY HALL',
+            colors: {
+                field: '#efe9d9', letter: '#10264c', outer: '#597567',
+                rim: '#80927a', trim: '#be7924', accent: '#dc9439',
+            },
+        },
+    },
+    {
+        name: 'Times Sq – 42 St',
+        source: commons + 'Times_Square_Mosaic_Tile.jpg',
+        design: {
+            style: 'irt', palette: 1, wear: 0.4, text: 'TIMES SQUARE',
+            colors: { field: '#21223c', outer: '#90785a', rim: '#63584b', trim: '#53625d', accent: '#ad976a' },
+        },
+    },
+    {
+        name: '96 St – Broadway',
+        source: commons + 'IRT_Broadway-Seventh_96th_Street_Mosaic_Name_Tablet.jpg',
+        design: {
+            style: 'irt', palette: 2, wear: 0.3, text: '96TH ST',
+            colors: { field: '#531c19', outer: '#e2cdb6', rim: '#caa383', trim: '#9e513d', accent: '#657349' },
+        },
+    },
+    {
+        name: '181 St – George Washington Bridge',
+        source: commons + '181st_Street_Mosaic_Tile.jpg',
+        design: {
+            style: 'irt', palette: 1, wear: 0.3,
+            text: '181ST STREET.', line2: 'GEORGE WASHINGTON BRIDGE', layout: 'subtitle',
+            colors: { field: '#191748', outer: '#d5a19b', rim: '#e3cfb6', trim: '#796759', accent: '#7e8a80' },
+        },
+    },
+    {
+        name: 'South Ferry (loop)',
+        source: commons + 'South_Ferry_loop_mosaics.jpg',
+        design: {
+            style: 'irt', palette: 2, wear: 0.5, text: 'SOUTH FERRY',
+            colors: { field: '#4c2021', outer: '#bb8652', rim: '#dbb768', trim: '#303c27', accent: '#a17d3b' },
+        },
+    },
+    {
+        name: '68 St – Hunter College',
+        source: commons + '68th_Street_Hunter_College_Mosaic_Tile.jpg',
+        design: {
+            style: 'dual', palette: 0, wear: 0.25,
+            text: '68TH STREET', line2: 'HUNTER COLLEGE', layout: 'equal',
+            colors: { field: '#252d68', outer: '#708044', rim: '#baaf69', trim: '#305650', accent: '#bcab76' },
+        },
+    },
+    {
+        name: '137 St – City College',
+        source: commons + '137th_Street_City_College_Mosaic_Tile.jpg',
+        design: {
+            style: 'dual', palette: 3, wear: 0.45,
+            text: '137TH STREET', line2: 'CITY COLLEGE', layout: 'equal',
+            colors: {
+                field: '#c48f80', letter: '#181b24', outer: '#66494c',
+                rim: '#28222f', trim: '#b88477', accent: '#392938',
+            },
+        },
+    },
+    {
+        name: 'Eastern Pkwy – Brooklyn Museum',
+        source: commons + 'Eastern_Parkway_Brooklyn_Museum_Mosaic_Tile.jpg',
+        design: {
+            style: 'dual', palette: 0, wear: 0.35,
+            text: 'EASTERN PARKWAY', line2: 'BROOKLYN MUSEUM', layout: 'equal',
+            colors: { field: '#38456a', outer: '#443831', rim: '#bca668', trim: '#586450', accent: '#c3b980' },
+        },
+    },
+    {
+        name: 'Bushwick Av – Aberdeen St',
+        source: commons + 'Bushwick_Avenue_Aberdeen_Street_Station_Mosaic_Tile.jpg',
+        design: {
+            style: 'dual', palette: 2, wear: 0.5,
+            text: 'BUSHWICK AVE.', line2: 'ABERDEEN ST.', layout: 'equal',
+            colors: { field: '#4d3733', outer: '#84674c', rim: '#382b24', trim: '#ccad44', accent: '#57432d' },
+        },
+    },
+    {
+        name: 'DeKalb Av',
+        source: commons + 'DeKalb_Avenue_Mosaic_Tile.jpg',
+        design: {
+            style: 'dual', palette: 0, wear: 0.4, text: 'DEKALB AVE.',
+            colors: { field: '#2b3262', outer: '#1f2e53', rim: '#d3b770', trim: '#507e71', accent: '#e2d7bc' },
+        },
+    },
+    {
+        name: 'Vernon Blvd – Jackson Av',
+        source: commons + 'Vernon_Jackson_Mosaic_Tile.jpg',
+        design: {
+            style: 'dual', palette: 4, wear: 0.4, text: 'VERNON-JACKSON AVE\'S',
+            colors: { field: '#3c334a', outer: '#674840', rim: '#997a45', trim: '#baa66f', accent: '#d9cfab' },
+        },
+    },
+    {
+        name: 'Cypress Av',
+        source: commons + 'Cypress_mosaic_straight_view.jpg',
+        design: {
+            style: 'dual', palette: 4, wear: 0.45, text: 'CYPRESS AVE.',
+            colors: { field: '#241f32', outer: '#59775f', rim: '#637556', trim: '#d4ab51', accent: '#433528' },
+        },
+    },
+    {
+        name: '34 St – Penn Station',
+        source: commons + '34th_Street_Penn_Station_Mosaic_Tile.jpg',
+        design: {
+            style: 'ind', palette: 3, wear: 0.3,
+            text: '34TH STREET', line2: 'PENN. STATION', layout: 'equal',
+            colors: { field: '#78282c', outer: '#17171a', letter: '#f5edda' },
+        },
+    },
+    {
+        name: '50 St – Eighth Av',
+        source: commons + '50th_Street_Station_Mosaic_Tile.jpg',
+        design: {
+            style: 'ind', palette: 0, wear: 0.2, text: '50TH ST.',
+            directions: [{ text: '49', arrow: 'right' }],
+            colors: { field: '#40295c', outer: '#121118' },
+        },
+    },
+    {
+        name: 'Steinway St',
+        source: commons + 'IND_Queens_Boulevard_Steinway_Street_Mosaic.jpg',
+        design: {
+            style: 'ind', palette: 0, wear: 0.25, text: 'STEINWAY ST.',
+            directions: [{ text: 'BROADWAY', arrow: 'left' }],
+            colors: { outer: '#38345d' },
+        },
+    },
+    {
+        name: 'Woodhaven Blvd – Slattery Plaza',
+        source: commons + 'Woodhaven_Blvd_Mosaic_Tile.jpg',
+        design: {
+            style: 'ind', palette: 1, wear: 0.2,
+            text: 'WOODHAVEN BLVD.', line2: 'SLATTERY PLAZA', layout: 'subtitle',
+            colors: { outer: '#89acc4' },
+        },
+    },
+    {
+        name: 'Carroll St',
+        source: commons + 'IND_Carroll_Street_Mosaic.jpg',
+        design: {
+            style: 'ind', palette: 2, wear: 0.3, text: 'CARROLL ST.',
+            directions: [{ text: 'SECOND PL', arrow: 'left' }],
+            colors: { field: '#103619', outer: '#20532c', letter: '#f2eddf' },
+        },
+    },
+    {
+        name: 'Nostrand Av',
+        source: commons + 'IND_Fulton_Nostrand_Avenue_Mosaic_Name_Tablet.jpg',
+        design: {
+            style: 'ind', palette: 4, wear: 0.3, text: 'NOSTRAND AVE.',
+            colors: { field: '#874123', outer: '#d99220' },
+        },
+    },
+    {
+        name: '182–183 Sts',
+        source: commons + 'IND_Concourse_182nd-183rd_Streets_Mosaic_Name_Tablet.jpg',
+        design: {
+            style: 'ind', palette: 3, wear: 0.25, text: '182ND-183RD ST.',
+            directions: [{ text: '182ND ST', arrow: 'right' }],
+            colors: { outer: '#822533' },
+        },
+    },
+    {
         name: 'Coney Island (concept)',
         design: {
             style: 'irt', palette: 1, wear: 0.4,

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { examplesFor } from '../../src/signs/agencies.ts';
 
 async function ready(page: Page) {
     await expect(page.locator('#preview')).toHaveAttribute('aria-busy', 'false');
@@ -161,8 +162,9 @@ test('the agency library opens a bilingual sign and its editable link restores t
     const menu = page.locator('#library-family');
     await expect(menu.locator('option')).toHaveText(['Metro wall', 'Column', 'Light rail', 'Streetcar', 'Cable car']);
     await menu.selectOption('lrv');
-    await expect(page.locator('#library canvas[data-loaded]')).toHaveCount(11);
-    await expect(page.locator('#library a')).toHaveCount(11);
+    const vehicles = examplesFor('lrv');
+    await expect(page.locator('#library canvas[data-loaded]')).toHaveCount(vehicles.length);
+    await expect(page.locator('#library a')).toHaveCount(vehicles.length);
     await menu.selectOption('metro');
     await page.getByRole('button', { name: 'Use Chinatown - Rose Pak' }).click();
     await page.locator('#bay-name').fill('A & B');
@@ -233,9 +235,9 @@ test('BART Train and Arrivals have their own drafts and library examples', async
     const menu = page.locator('#library-family');
     const examples = page.locator('#library-grid .station-choice');
     await expect(menu).toHaveValue('bartArrivals');
-    await expect(examples).toHaveText(['Millbrae · Caltrain', 'San Francisco · Antioch', 'Last ride · 2024']);
+    await expect(examples).toHaveText(examplesFor('bartArrivals').map(item => item.name));
     await menu.selectOption('bartTrain');
-    await expect(examples).toHaveText(['Daly City · Blue Line', 'Open House · 2016']);
+    await expect(examples).toHaveText(examplesFor('bartTrain').map(item => item.name));
 });
 
 test('agency controls fit narrow widths and both new themes expose accessible controls', async ({ page }) => {
