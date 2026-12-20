@@ -2,6 +2,7 @@ import { bayStyle } from './agencies.ts';
 import type { BayPanel } from './bay-art.ts';
 import { validateBay } from './bay-links.ts';
 import { capture } from './capture.ts';
+import { framedPanel, frontProfile, frontSkin, hasFrontSkin } from './lrv-front.ts';
 import { panelCamera } from './scene-camera.ts';
 import type { ScenePlate } from './scene-parts.ts';
 import { fontFamily, panels, rect, type Measure, type Panel } from './sign-layout.ts';
@@ -34,6 +35,21 @@ async function face(panel: Panel | (Panel & BayPanel), design: SignRequest['desi
     return { canvas, x, y, width, height };
 }
 
+async function cabFinish(plate: ScenePlate, boeing: boolean, resolution: number) {
+    const { width, height } = plate;
+    const { roof, shoulder, floor } = frontProfile(width, boeing);
+    const span = width + 2 * shoulder;
+    const canvas = document.createElement('canvas');
+    // The cab extends well below the sign. Bound the longer texture
+    // dimension even on a narrow Boeing with a tall windshield.
+    const ratio = (floor - roof) / span;
+    canvas.width = Math.min(resolution, 3072, Math.floor(4096 / ratio));
+    canvas.height = Math.round(canvas.width * ratio);
+    await drawSvg(canvas.getContext('2d')!, `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas.width}" height="${canvas.height}"
+        viewBox="${-shoulder} ${roof} ${span} ${floor - roof}" preserveAspectRatio="none">${frontSkin(width, height, boeing)}</svg>`);
+    return canvas;
+}
+
 export async function renderModel(job: SignRequest, measure: Measure) {
     const { design, wall, preview, frame = {} } = job;
     if (frame.exact && !validDimensions(frame.exact)) return null;
@@ -49,18 +65,22 @@ export async function renderModel(job: SignRequest, measure: Measure) {
     const thumbnail = !!preview && job.width <= 480;
     const resolution = thumbnail ? 1024 : Math.min(4096, Math.max(2048, job.width));
     const plates = await Promise.all(boards.map(board => face(board, design, resolution)));
+    const skin = wall && design.kind === 'bay' && hasFrontSkin(design)
+        ? await cabFinish(plates[0], design.style === 'boeing', resolution) : undefined;
     const canvas = document.createElement('canvas');
     Object.assign(canvas, size);
     const target = canvas.getContext('2d')!;
     const ratio = size.width / size.height;
     const reserveClock = !!frame.wallpaper && aspect.width < aspect.height;
-    const camera = panelCamera({ width: span, height: rise }, ratio, wall, frame.margin ?? 1, reserveClock);
+    const bounds = wall && design.kind === 'bay' ? framedPanel(design, boards[0]) : undefined;
+    const camera = panelCamera(bounds ? { width: bounds.width / 100, height: bounds.height / 100 }
+        : { width: span, height: rise }, ratio, wall, frame.margin ?? 1, reserveClock);
     try {
         const rendered = capture(target, camera, reserveClock, scene => {
             if (design.kind !== 'bay') return buildMta(scene, design, plates, wall, thumbnail);
             const family = bayStyle(design.style).family;
             if (family === 'lrv' || family === 'streetcar' || design.style === 'bart-vehicle') {
-                buildVehicle(scene, design, plates[0], wall, thumbnail);
+                buildVehicle(scene, design, plates[0], wall, thumbnail, skin);
             } else buildBayStation(scene, design, plates[0], wall);
         });
         if (!rendered) return null;
@@ -68,6 +88,7 @@ export async function renderModel(job: SignRequest, measure: Measure) {
         return { pixels, ...size, aspect };
     } finally {
         canvas.width = 0;
+        if (skin) skin.width = 0;
         for (const plate of plates) plate.canvas.width = 0;
     }
 }

@@ -2,11 +2,35 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bayExample, bayStyle } from '../src/agencies.ts';
 import type { BaySign } from '../src/bay-art.ts';
+import { signImage } from '../src/sign-render.ts';
+
+const measure = (s: string, size: number) => s.length * size * .55;
 
 function panel(id: string, edits: Partial<BaySign> = {}) {
     const style = bayStyle(id);
-    return style.render({ ...bayExample(style), ...edits }, (s, size) => s.length * size * 0.55);
+    return style.render({ ...bayExample(style), ...edits }, measure);
 }
+
+void test('LRV front crops keep both lamp wells or pillars in view without padding the isolated sign', () => {
+    for (const id of ['boeing', 'breda', 'breda-color']) {
+        for (const name of ['Ocean Beach', 'Embarcadero Station', 'W'.repeat(40)]) {
+            const design = { ...bayExample(bayStyle(id)), name };
+            const job = { design, format: 'svg' as const, width: 1450 };
+            const isolated = signImage({ ...job, wall: false }, measure)!;
+            const { box } = isolated;
+            assert.deepEqual(isolated.aspect, box);
+            assert.doesNotMatch(isolated.svg, /id="windshield"/);
+            for (const preview of ['wide', 'compact', undefined] as const) {
+                const { view, svg } = signImage({ ...job, wall: true, preview, frame: { margin: 0 } }, measure)!;
+                const inset = id === 'boeing' ? 86 : 70;
+                assert.ok(view.x <= -inset && view.x + view.width >= box.width + inset);
+                assert.ok(Math.abs(view.y + view.height / 2 - box.height / 2) < .001);
+                assert.match(svg, /id="windshield"/);
+                assert.ok(svg.includes(isolated.panel!.face));
+            }
+        }
+    }
+});
 
 void test('the Breda LCD keeps the 12-cell grid, adding columns for longer names on either row', () => {
     const lit = (svg: string) => svg.match(/fill="url\(#lcd\)"/g)?.length;

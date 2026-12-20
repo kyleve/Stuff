@@ -1,5 +1,5 @@
-import type { BayPanel, BaySign, View } from './bay-art.ts';
-import { brushes, paintCab, reflectGlass, softLayer } from './cab-glass.ts';
+import type { BayPanel, BaySign } from './bay-art.ts';
+import { brushes, reflectGlass, softLayer } from './cab-glass.ts';
 import { random } from './geometry.ts';
 import type { Lighting } from './lighting.ts';
 import { bredaFront, type Cell } from './muni-displays.ts';
@@ -115,20 +115,13 @@ export function indicator(ctx: CanvasRenderingContext2D, x: number, y: number, l
 }
 
 export function paintBreda(
-    ctx: CanvasRenderingContext2D, sign: BaySign, panel: BayPanel, view: View, wall: boolean, light: Lighting,
+    ctx: CanvasRenderingContext2D, sign: BaySign, panel: BayPanel, light: Lighting,
 ) {
     const { box, vertical, screw, disk } = brushes(ctx);
     const { width, height } = panel;
     const { cells } = bredaFront(sign);
     const day = light === 'daylight';
     ctx.save();
-    if (wall) {
-        paintCab(ctx, width, view, light);
-        box(-11, -2, width + 22, 161, '#131417', 9);
-        box(-8, -1, width + 16, 157, '#050607', 8);
-        box(-6, 0, width + 12, 154, vertical(0, 154, '#555355', '#222224', '#181819', '#383531'), 6);
-        box(-4, 1, width + 8, 150, '#000002', 6);
-    }
     // Keep the lens flare inside the physical panel, including on a
     // transparent PNG padded to a custom aspect ratio.
     ctx.beginPath();

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { BaySign } from './bay-art.ts';
+import { windowCab } from './lrv-window-scene.ts';
 import { random } from './geometry.ts';
 import { box, type ScenePlate } from './scene-parts.ts';
 import { cab } from './vehicle-cab.ts';
@@ -42,7 +43,7 @@ function wear(plate: ScenePlate, amount: number) {
 }
 
 export function buildVehicle(
-    scene: THREE.Scene, sign: BaySign, plate: ScenePlate, wall: boolean, thumbnail: boolean,
+    scene: THREE.Scene, sign: BaySign, plate: ScenePlate, wall: boolean, thumbnail: boolean, skin?: HTMLCanvasElement,
 ) {
     const w = plate.width / 100;
     const h = plate.height / 100;
@@ -58,14 +59,15 @@ export function buildVehicle(
     scene.add(sun);
     if (wall) {
         scene.background = new THREE.Color(night ? 0x0d1019 : warm ? 0xe9a479 : day ? 0x9ec5ee : 0x1d1b19);
-        if (!day && !warm && !studio) station(scene, w);
+        if (sign.option !== 'Inside' && !day && !warm && !studio) station(scene, w);
         for (const end of [-1, 1]) {
             const lamp = new THREE.PointLight(end > 0 ? 0xd6eaff : 0xffe9bf, exposure * 3.4, w * 1.5);
             lamp.position.set(end * w * .61, h / 2 + 1.06, 1.94);
             scene.add(lamp);
         }
-        cab(scene, sign, w, h);
+        if (sign.option === 'Side' || sign.option === 'Inside') windowCab(scene, sign, w, h, plate.canvas);
+        else cab(scene, sign, w, h, skin);
     }
     if (!thumbnail) wear(plate, sign.wear);
-    display(scene, sign, plate, thumbnail);
+    display(scene, sign, plate, thumbnail, wall);
 }
