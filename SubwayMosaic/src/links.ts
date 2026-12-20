@@ -1,0 +1,81 @@
+import { arrows, lettering, maxLength, motifs, styles, tileColors, type Design, type Direction, type TileColor } from './design.ts';
+
+export function editableLink(design: Design, address: string) {
+    const url = new URL(address);
+    const fields = new URLSearchParams({
+        v: '1', name: design.text, style: design.style, palette: String(design.palette), wear: String(design.wear),
+    });
+    if (design.line2) {
+        fields.set('line', design.line2);
+        fields.set('layout', design.layout ?? 'equal');
+    }
+    if (design.motif) fields.set('art', design.motif);
+    for (const { text, arrow } of design.directions ?? []) {
+        fields.append('sign', text);
+        fields.append('arrow', arrow);
+    }
+    for (const [key, value] of Object.entries(design.colors ?? {})) fields.set(key, value);
+    if (design.grout) fields.set('grout', design.grout);
+    if (design.light !== undefined) fields.set('light', String(design.light));
+    if (design.gloss !== undefined) fields.set('gloss', String(design.gloss));
+    // A fragment keeps names out of requests to the static site.
+    url.hash = fields.toString();
+    return url.href;
+}
+
+function member<T extends object>(options: T, key: string | null): key is keyof T & string {
+    return key !== null && Object.hasOwn(options, key);
+}
+
+function validLine(text: string | null, limit = maxLength): text is string {
+    return !!text && text.length <= limit && lettering(text).text === text;
+}
+
+export function readDesign(hash: string): Design | undefined {
+    if (hash.length > 2048) return;
+    const fields = new URLSearchParams(hash.replace(/^#/, ''));
+    const text = fields.get('name');
+    const style = fields.get('style');
+    const palette = Number(fields.get('palette'));
+    const wear = Number(fields.get('wear'));
+    if (fields.get('v') !== '1' || !validLine(text) || !member(styles, style)) return;
+    if (!fields.get('palette') || !Number.isInteger(palette) || !styles[style].palettes[palette]) return;
+    if (!fields.get('wear') || !(wear >= 0 && wear <= 1)) return;
+    const design: Design = { text, style, palette, wear };
+    if (fields.has('line')) {
+        const line = fields.get('line');
+        const layout = fields.get('layout');
+        if (!validLine(line) || (layout !== 'equal' && layout !== 'subtitle')) return;
+        design.line2 = line;
+        design.layout = layout;
+    }
+    if (fields.has('art')) {
+        const art = fields.get('art');
+        if (!member(motifs, art)) return;
+        design.motif = art;
+    }
+    const signs = fields.getAll('sign');
+    const choices = fields.getAll('arrow');
+    if (signs.length > 2 || choices.length !== signs.length) return;
+    const directions: Direction[] = [];
+    for (const [i, label] of signs.entries()) {
+        const arrow = choices[i];
+        if (!validLine(label, 16) || !member(arrows, arrow)) return;
+        directions.push({ text: label, arrow });
+    }
+    if (directions.length) design.directions = directions;
+    for (const key of [...Object.keys(tileColors) as TileColor[], 'grout'] as const) {
+        const color = fields.get(key);
+        if (color === null) continue;
+        if (!/^#[0-9a-f]{6}$/i.test(color)) return;
+        if (key === 'grout') design.grout = color;
+        else (design.colors ??= {})[key] = color;
+    }
+    for (const key of ['gloss', 'light'] as const) {
+        if (!fields.has(key)) continue;
+        const amount = Number(fields.get(key));
+        if (!(amount >= 0 && amount <= 1)) return;
+        design[key] = amount;
+    }
+    return design;
+}
