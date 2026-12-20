@@ -14,7 +14,7 @@ extension WhereStylesheet {
         let borderWidth: CGFloat
         let letterPitch: CGFloat
         let minimumPitch: CGFloat
-        let usesNativeName: Bool
+        let usesNativeText: Bool
         let mapSize: CGSize
         let silhouette: CardStyle.RegionShape.Artwork
     }
@@ -57,7 +57,7 @@ enum WhereSubwayTheme {
                     borderWidth: compact ? 8 : 12,
                     letterPitch: compact ? 1.8 : 2.8,
                     minimumPitch: compact ? 1 : 1.6,
-                    usesNativeName: traits.contentSizeCategory.isAccessibilitySize,
+                    usesNativeText: traits.contentSizeCategory.isAccessibilitySize,
                     mapSize: compact ? CGSize(width: 44, height: 36) : CGSize(
                         width: 60,
                         height: 46,
@@ -67,7 +67,7 @@ enum WhereSubwayTheme {
                         extent: CGSize(width: 1, height: 1),
                         scale: 0.95,
                         fillOpacity: 0.28,
-                        stroke: .init(opacity: 0.82, width: 1),
+                        stroke: .init(opacity: 0.6, width: 1),
                     ),
                 ),
             )

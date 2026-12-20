@@ -45,8 +45,8 @@ struct WhereThemeOverridesTests {
         context.traitOverrides.contentSizeCategory = .init(DynamicTypeSize.accessibility1)
         let accessible = try context.stylesheets.get(WhereStylesheet.self)
         for variant in [WhereStylesheet.CardStyle.Variant.regular, .column, .compact] {
-            #expect(sheet.card[variant].mosaic?.usesNativeName == false)
-            #expect(accessible.card[variant].mosaic?.usesNativeName == true)
+            #expect(sheet.card[variant].mosaic?.usesNativeText == false)
+            #expect(accessible.card[variant].mosaic?.usesNativeText == true)
             #expect(!sheet.card[variant].surface.usesReflection)
         }
     }

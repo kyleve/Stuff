@@ -29,18 +29,23 @@ struct SubwayRegionCard: View {
                     style: style,
                     figures: figures,
                 )
-                progress
+                Color.clear
+                    .frame(height: progress.barHeight)
+                    .anchorPreference(key: SubwayCardArtwork.self, value: .bounds) {
+                        SubwayCardArtwork(track: $0)
+                    }
             }
             .foregroundStyle(figures.contentTint)
             .padding(.horizontal, spacing.large)
             .padding(.vertical, spacing.medium)
         }
-        .backgroundPreferenceValue(SubwayName.Selection.self) { line in
+        .backgroundPreferenceValue(SubwayCardArtwork.self) { artwork in
             SubwayField(
                 style: style,
                 field: style.field.color(tint: tint),
                 ink: figures.contentTint,
-                line: line,
+                artwork: artwork,
+                progress: progress,
             )
         }
         .padding(style.borderWidth)

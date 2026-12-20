@@ -6,37 +6,28 @@ import CoreGraphics
 nonisolated struct SubwayMosaic {
     let context: CGContext
 
-    /// Fit the entire field to the lettering. Center the first rows on the
-    /// title so a taller estimate cannot move the letters or their joints.
     func tablet(
         size: CGSize,
-        letterPitch: CGFloat,
+        grid: SubwayGrid,
         field: CGColor,
         letters: CGColor,
-        inscription: SubwayInscription?,
     ) {
-        guard size.width > 0, size.height > 0, letterPitch > 0 else { return }
-        let pitch = inscription.map { min(letterPitch, size.width / $0.tabletWidth) } ?? letterPitch
-        let titleHeight = inscription?.titleHeight(at: letterPitch) ?? size.height
-        let titleRows = ceil(titleHeight / pitch)
-        let originY = (titleHeight / pitch - titleRows) / 2
-        let columns = Int(ceil(size.width / pitch))
-        let rows = Int(ceil(size.height / pitch - originY))
+        guard size.width > 0, size.height > 0 else { return }
         context.saveGState()
         defer { context.restoreGState() }
         let bounds = CGRect(origin: .zero, size: size)
         context.clip(to: bounds)
         context.setFillColor(field)
         context.fill(bounds)
-        context.scaleBy(x: pitch, y: pitch)
-        context.translateBy(x: (size.width / pitch - CGFloat(columns)) / 2, y: originY)
+        context.translateBy(x: grid.origin.x, y: grid.origin.y)
+        context.scaleBy(x: grid.pitch, y: grid.pitch)
         context.setLineJoin(.round)
         context.setLineWidth(0.085)
         context.setStrokeColor(gray: 0.06, alpha: 0.68)
         var glaze = Glaze(seed: 156)
         let tiles = Courses()
-        for row in 0 ..< rows {
-            for column in 0 ..< columns {
+        for row in 0 ..< grid.rows {
+            for column in 0 ..< grid.columns {
                 let x = CGFloat(column)
                 let y = CGFloat(row)
                 let path = tiles.path(for: &glaze)
@@ -49,13 +40,30 @@ nonisolated struct SubwayMosaic {
         }
         tiles.paint(in: context)
 
-        guard let inscription else { return }
-        let left = ((CGFloat(columns) - inscription.width) / 2).rounded()
-        let top = ((titleRows - inscription.height) / 2).rounded()
+        guard let inscription = grid.inscription else { return }
+        let left = ((CGFloat(grid.columns) - inscription.width) / 2).rounded()
+        let top = ((grid.titleRows - inscription.height) / 2).rounded()
+        cuts(inscription, left: left, top: top, ink: letters)
+    }
+
+    func numerals(_ digits: SubwayInscription, in frame: CGRect, grid: SubwayGrid, ink: CGColor) {
+        context.saveGState()
+        defer { context.restoreGState() }
+        context.translateBy(x: grid.origin.x, y: grid.origin.y)
+        context.scaleBy(x: grid.pitch, y: grid.pitch)
+        // Keep the digits next to the localized unit when the title shrinks.
+        let trailing = ((frame.maxX - grid.origin.x) / grid.pitch).rounded()
+        let baseline = ((frame.maxY - grid.origin.y) / grid.pitch).rounded()
+        cuts(digits, left: trailing - digits.width, top: baseline - digits.height, ink: ink)
+    }
+
+    private func cuts(_ inscription: SubwayInscription, left: CGFloat, top: CGFloat, ink: CGColor) {
+        context.setLineJoin(.round)
+        context.setLineWidth(0.085)
         // The diagonal in N overlaps the verticals. Paint each cut in
         // order so opposing windings cannot punch holes in a shared path.
         context.setStrokeColor(gray: 0.12, alpha: 0.52)
-        context.setFillColor(letters)
+        context.setFillColor(ink)
         // Adding rows below the title must not change the glaze on the letters.
         var letterGlaze = Glaze(seed: 7319)
         for letter in inscription.letters {
@@ -144,7 +152,7 @@ nonisolated struct SubwayMosaic {
 
     /// Displace the shared corner, never an individual edge. A small rotation
     /// of the grid would otherwise open cracks between neighboring tile faces.
-    private func corner(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+    func corner(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
         CGPoint(
             x: x + 0.035 * sin(x * 2.73 + y * 1.97),
             y: y + 0.035 * sin(x * 1.43 - y * 2.53),

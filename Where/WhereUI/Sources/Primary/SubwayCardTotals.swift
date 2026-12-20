@@ -50,12 +50,12 @@ private struct SubwayYearMark: View {
         VStack(spacing: 0) {
             Group {
                 if let paths, !paths.watermark.isEmpty {
-                    RegionOutlineArtwork(
-                        path: paths.watermark,
-                        tint: ink,
-                        style: style.silhouette,
-                        constellationPoints: showsRecordedPoints ? paths.constellation : [],
-                        constellationStyle: constellation,
+                    SubwayRegionMap(
+                        paths: paths,
+                        showsRecordedPoints: showsRecordedPoints,
+                        constellation: constellation,
+                        style: style,
+                        ink: ink,
                     )
                 } else {
                     Image(systemSymbol: symbol).font(.title2)
@@ -65,6 +65,28 @@ private struct SubwayYearMark: View {
             Text(verbatim: String(year)).font(.caption.bold()).monospacedDigit()
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// Keep the recorded positions precise while the field draws the coast in tiles.
+private struct SubwayRegionMap: View {
+    let paths: RegionArtworkPaths
+    let showsRecordedPoints: Bool
+    let constellation: WhereStylesheet.CardStyles.Constellation
+    let style: WhereStylesheet.Mosaic
+    let ink: Color
+
+    var body: some View {
+        RegionLocationConstellation(
+            path: paths.watermark,
+            points: showsRecordedPoints ? paths.constellation : [],
+            tint: ink,
+            artworkStyle: style.silhouette,
+            style: constellation,
+        )
+        .anchorPreference(key: SubwayCardArtwork.self, value: .bounds) {
+            SubwayCardArtwork(map: .init(path: paths.watermark, bounds: $0))
+        }
     }
 }
 

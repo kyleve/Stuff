@@ -24,18 +24,16 @@ struct RegionCardProgress: View {
                                     estimatedProgressOpacity,
                                 ))
                                 .frame(width: proxy.size.width * estimatedFraction)
-                            if let estimatedDays, !estimatedDays.isExact {
+                            if let lowerFraction {
                                 Capsule()
                                     .fill(securityPrintTint.opacity(
                                         estimatedProgressOpacity,
                                     ))
-                                    .frame(width: proxy.size
-                                        .width * fraction(for: estimatedDays.lower))
+                                    .frame(width: proxy.size.width * lowerFraction)
                                 Rectangle()
                                     .fill(securityPrintTint)
                                     .frame(width: barHeight / 3)
-                                    .offset(x: proxy.size
-                                        .width * fraction(for: estimatedDays.lower))
+                                    .offset(x: proxy.size.width * lowerFraction)
                             }
                         }
                         Capsule()
@@ -50,12 +48,17 @@ struct RegionCardProgress: View {
             .accessibilityHidden(true)
     }
 
-    private var recordedFraction: Double {
+    var recordedFraction: Double {
         fraction(for: recordedDays)
     }
 
-    private var estimatedFraction: Double? {
+    var estimatedFraction: Double? {
         estimatedDays.map { fraction(for: $0.upper) }
+    }
+
+    var lowerFraction: Double? {
+        guard let estimatedDays, !estimatedDays.isExact else { return nil }
+        return fraction(for: estimatedDays.lower)
     }
 
     private func fraction(for days: Int) -> Double {

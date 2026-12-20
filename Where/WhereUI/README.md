@@ -741,11 +741,16 @@ The count, estimate and progress use the same live values as Standard and Flat.
 
 The [Swift renderer](Sources/Shared/Subway) ports the
 [Station Type IND lettering](../../SubwayMosaic/src/ind.ts). Each capital is
-15 tiles high, with wedge cuts on bends. The tile size that fits the name
-continues behind the count and map so the grout lines run across the whole card.
-Core Graphics paints the joints and seeded glaze directly at card size.
+15 tiles high, with wedge cuts on bends. The name, recorded day count and
+region silhouette use the same grid. The outline samples the projected map
+at one pixel per tile. Recorded points retain their original positions
+above the tiles. Core Graphics paints the joints and seeded glaze at card size.
+
+When a count changes, the cut numerals crossfade in place so their joints
+stay aligned. Progress can fill part of a tile, including on the first day
+of a visit. The estimate range uses the same year fractions as the other themes.
 Long names can break across two lines at the space closest to the visual midpoint.
-The app uses native text for names outside the alphabet, names that would
+The app uses native text for unsupported names and numerals, names that would
 need unreadably small tiles, and accessibility text sizes. VoiceOver always
 receives the original localized name.
 

@@ -178,6 +178,11 @@ enum WhereFormat {
         ))
     }
 
+    /// Drawn numerals follow the same locale as the native count they replace.
+    static func dayNumber(_ days: Int, locale: Locale) -> String {
+        days.formatted(.number.locale(locale))
+    }
+
     /// "day" / "days" — the bare unit, when the count is shown separately.
     static func dayUnit(_ count: Int) -> String {
         count == 1 ? String(localized: .commonDay) : String(localized: .commonDays)
