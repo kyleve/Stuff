@@ -58,6 +58,23 @@ Open **Light rail**, then **Station library** and choose **N Judah**. Try the fo
 
 <img src="mobile.jpg" width="285" alt="Muni’s destination editor on a phone"> <img src="direction.jpg" width="285" alt="BART’s Daly City and Millbrae sign with the SFO airplane and platform one on a phone">
 
+## Switch between 2D and 3D
+
+Choose **2D** or **3D** below the preview in any editor. Both views edit the same design. Try changing the car number on **Muni → Light rail → Siemens LED** in 3D, then switch to 2D. The number, destination and lighting stay put. Changing vehicles keeps the selected renderer. Switching editors restores each editor’s last view.
+
+<img src="models-train-2d.jpg" width="410" alt="Ocean Beach in 2D with the Siemens car number 2006A"> <img src="models-train.jpg" width="410" alt="The same Ocean Beach sign in 3D with the same car number and controls">
+
+**Station library** previews examples in the selected mode when available. The MTA **Station** and **Wayfinding** editors also offer **Flat** for print. A **Copy link** URL opens the same editor and view. Older 3D links still work. Choose **PNG** for the rendered image or **SVG** for the editable front artwork. If WebGL 2 is unavailable, the editor keeps the design and switches to 2D.
+
+<details>
+<summary>See the mosaic and wayfinding controls, the Muni library and phone previews</summary>
+
+<img src="models-mosaic.jpg" width="410" alt="Raised tiles with a monarch and direction strip on the 81 St mosaic"> <img src="models-subway.jpg" width="410" alt="A transfer and museum exit on one suspended MTA board with 2D, 3D and Flat controls">
+
+<img src="models-library.jpg" width="410" alt="Eleven Muni light rail examples using the 3D renderer"> <img src="models-phone.jpg" width="205" alt="Daly City in a BART train cab at night"> <img src="models-wallpaper.jpg" width="205" alt="LIRR name and direction boards framed for a phone wallpaper">
+
+</details>
+
 ### Compare the arrival board in 2D and 3D
 
 Open **BART → Arrivals**. Choose **3D** below the preview. The board faces you straight on. Try **Night**, then clear the second and third lines. The illuminated dots change the red glow on the hardware and ceiling above the display.
@@ -81,7 +98,7 @@ Open **BART → Lightbox → Backlit station name** and choose **3D** below the 
 
 ![Powell station in the 3D editor with exit symbols, suspended lightbox and the station lighting menu](powell-scene.jpg)
 
-**Copy link** remembers the view. The app loads [Three.js](public/three-LICENSE.txt) only when a scene is requested. If the browser cannot draw it, the editor returns to **2D** and keeps your wording and lighting.
+The editor loads [Three.js](public/three-LICENSE.txt) on demand when you choose **3D** or follow a 3D link.
 
 **PNG** saves the rendered view. Uncheck **Include background and supports** to isolate the casing, or choose **Wallpaper** to show more of the platform. **SVG** opens the flat front view for editing.
 
@@ -105,7 +122,7 @@ The two-row museum transfer is an imagined design. Try the 42 St downtown exampl
 
 ### Print a sign
 
-In **Station** or **Wayfinding**, choose **Flat** below the preview. The sign keeps its layout, route colors, arrows, exit blocks and accessibility symbols. The background becomes solid black and the lettering white. Switch back to **2D** to restore the surroundings, lighting and wear.
+In **Station** or **Wayfinding**, choose **Flat** below the preview. The sign keeps its layout, route colors, arrows, exit blocks and accessibility symbols. The background becomes solid black and the lettering white. Choose **2D** or **3D** to restore the surroundings, lighting and wear.
 
 <img src="flat.jpg" width="410" alt="Museum wayfinding artwork in Flat with the two rows still editable"> <img src="flat-export.jpg" width="410" alt="Flat export showing the artwork cropped to the sign edges at 4,096 pixels">
 
@@ -228,6 +245,10 @@ The [station library](src/stations.ts) pairs each example with its reference. Co
 ## Rendering and limits
 
 Signs start with measured lettering and local vector shapes. The Breda front uses those same segment paths to draw the LCD cells, illuminated strokes and their reflection under glass. A browser worker shades the sign or mosaic and keeps surface detail anchored to the artwork as you change the frame. Emissive panels keep their highlights when the ambient light falls.
+
+The front-facing models use the existing sign layouts. Three.js adds physical panels, glazing, mounting hardware and lighting. The Boeing and PCC blinds curve around their rollers. BART and Siemens train displays use raised lenses and approximate the light from many dots with a few lights. The vehicles and station surroundings are illustrative. The photos in the library are references and the app draws the artwork locally.
+
+For a mosaic, the worker calculates a relief map from the visible tile edges and grout. That map displaces a mesh and supplies fine surface detail for reflections. An orthographic camera keeps the image aligned with the original tile indices for the paintbrush.
 
 The lightbox maps the backlit name plate onto a diffuser in a WebGL 2 scene. The camera faces the plate directly so its edges stay parallel while the platform behind it retains depth.
 
