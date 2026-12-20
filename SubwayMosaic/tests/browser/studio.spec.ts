@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { mosaic3DTimeout, prepareMosaic3D } from './mosaic-3d.ts';
+import { webGLTimeout, prepareWebGL } from './webgl.ts';
 import { AxeBuilder } from '@axe-core/playwright';
-import { disableWebGL, waitForPreview } from './preview.ts';
+import { interactionPreview, waitForPreview } from './preview.ts';
 
 async function ready(page: Page, timeout?: number) {
     await waitForPreview(page, timeout);
@@ -12,10 +12,10 @@ async function ready(page: Page, timeout?: number) {
 test.beforeEach(async ({ page }, { tags }) => {
     if (tags.includes('@mosaic')) {
         test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), 'WebGL 2 required');
-        await prepareMosaic3D(page, 1);
-    } else await disableWebGL(page);
+        await prepareWebGL(page, 1);
+    } else await interactionPreview(page);
     await page.goto('./');
-    await ready(page, tags.includes('@mosaic') ? mosaic3DTimeout() : undefined);
+    await ready(page, tags.includes('@mosaic') ? webGLTimeout() : undefined);
 });
 
 test('the icon and painting worker load under the editor path', async ({ page }) => {
@@ -24,6 +24,7 @@ test('the icon and painting worker load under the editor path', async ({ page })
     await expect(page.locator('link[rel="icon"]')).toHaveJSProperty('href', icon.href);
     expect((await page.request.get(icon.href)).ok()).toBe(true);
     expect(page.workers()[0].url().startsWith(directory.href)).toBe(true);
+    await expect(page.locator('#sign')).toHaveAttribute('width', '522');
 });
 
 test('quick edits, style, palette, weathering, zoom and reset', async ({ page }) => {

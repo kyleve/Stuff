@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { disableWebGL, waitForPreview } from './preview.ts';
+import { interactionPreview, waitForPreview } from './preview.ts';
 
 async function framed(page: Page) {
     const sign = page.locator('#sign');
@@ -12,7 +12,9 @@ async function framed(page: Page) {
 }
 
 test.beforeEach(async ({ context }) => {
-    await disableWebGL(context);
+    // In landscape the floating controls leave a shallow strip for the
+    // design. Keep the short side above the 128px minimum for exact crops.
+    await interactionPreview(context, { width: 1024 });
 });
 
 test('full screen fills the tab and preserves the draft without changing browser mode', async ({ page }) => {

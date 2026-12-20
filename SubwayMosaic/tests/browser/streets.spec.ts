@@ -1,9 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { disableWebGL, waitForPreview } from './preview.ts';
+import { interactionPreview, waitForPreview } from './preview.ts';
+import { webGLTimeout, prepareWebGL } from './webgl.ts';
 
 test.beforeEach(async ({ page }, { tags }) => {
-    if (!tags.includes('@model')) await disableWebGL(page);
+    if (!tags.includes('@model')) await interactionPreview(page, { finish: tags.includes('@finish') });
 });
 
 test('Streets and Transit keep unfinished drafts and share the full-window selector', async ({ page }) => {
@@ -87,7 +88,7 @@ test('a failed street image can be retried with the next edit', async ({ page })
     await expect(page.locator('#export-button')).toBeEnabled();
 });
 
-test('era changes keep the draft, isolate the blue plate, and restore the street lighting', async ({ page }) => {
+test('era changes keep the draft, isolate the blue plate, and restore the street lighting', { tag: '@finish' }, async ({ page }) => {
     await page.goto('./');
     await page.locator('#streets').click();
     const light = page.locator('#sign-lighting');
@@ -132,6 +133,7 @@ test('era changes keep the draft, isolate the blue plate, and restore the street
 
 test('Scott keeps the block through a 3D failure, retry and return to Flat', { tag: '@model' }, async ({ page }) => {
     test.slow();
+    await prepareWebGL(page, 1);
     await page.goto('./#v=4&city=sf&era=embossed&name=Scott&block=1400&arrow=right&view=flat');
     await waitForPreview(page);
     await expect(page.locator('#flat-mode')).toBeChecked();
@@ -143,7 +145,7 @@ test('Scott keeps the block through a 3D failure, retry and return to Flat', { t
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', /^San Francisco.*Scott.*1400/);
     await expect(page.locator('#export-button')).toBeEnabled();
     await page.locator('#sign-lighting').selectOption('sunset');
-    await waitForPreview(page, 40_000);
+    await waitForPreview(page, webGLTimeout());
     await expect(page.locator('#notice')).toBeEmpty();
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', /3D scene.*Scott.*1400/);
     await page.locator('#flat-mode').check();

@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { AxeBuilder } from '@axe-core/playwright';
 import { stations } from '../../src/mosaic/stations.ts';
 import { readDesign } from '../../src/mosaic/links.ts';
-import { mosaic3DTimeout, prepareMosaic3D } from './mosaic-3d.ts';
-import { disableWebGL, waitForPreview } from './preview.ts';
+import { webGLTimeout, prepareWebGL } from './webgl.ts';
+import { interactionPreview, waitForPreview } from './preview.ts';
 
 async function ready(page: Page, timeout?: number) {
     await waitForPreview(page, timeout);
@@ -14,8 +14,8 @@ async function panel(page: Page, title: string) {
     await page.getByRole('tab', { name: title }).click();
 }
 
-test.beforeEach(async ({ page }) => {
-    await disableWebGL(page);
+test.beforeEach(async ({ page }, { tags }) => {
+    await interactionPreview(page, { finish: tags.includes('@finish') });
 });
 
 test('customize a station and restore the artwork, signs and finish on a second screen', async ({ page }) => {
@@ -59,7 +59,7 @@ test('customize a station and restore the artwork, signs and finish on a second 
         colors: { letter: '#edcba9', field: '#221f4b' }, grout: '#234567', light: 0.33, gloss: 0.77,
     });
     const other = await page.context().newPage();
-    await disableWebGL(other);
+    await interactionPreview(other);
     await other.setViewportSize({ width: page.viewportSize()!.width > 700 ? 390 : 1280, height: 844 });
     await other.goto(url.href);
     await ready(other);
@@ -178,7 +178,7 @@ test('history navigation dismisses an export for the previous wall', async ({ pa
     await expect(page.locator('#name')).toHaveValue('UNION SQ');
 });
 
-test('a tap while zoomed paints the actual foreground tile, with undo and a shareable color', async ({ page }) => {
+test('a tap while zoomed paints the actual foreground tile, with undo and a shareable color', { tag: '@finish' }, async ({ page }) => {
     await page.addInitScript(() => {
         Object.defineProperty(navigator, 'clipboard', {
             value: { writeText: (s: string) => { document.body.dataset.copy = s; } },
@@ -261,9 +261,9 @@ test('the 72 St panel can become a named tablet and keep its frame in an editabl
 
     // A link copied without WebGL opens in 3D on a capable browser.
     const other = await page.context().newPage();
-    await prepareMosaic3D(other, 2);
+    await prepareWebGL(other, 2);
     await other.goto(url!);
-    await ready(other, mosaic3DTimeout());
+    await ready(other, webGLTimeout());
     await expect(other.locator('#tablet')).toHaveValue('broadway');
     await expect(other.locator('#name')).toHaveValue('WEST SIDE');
     await expect(other.locator('#sign-mode')).toBeHidden();
@@ -274,7 +274,7 @@ test('the 72 St panel can become a named tablet and keep its frame in an editabl
     await panel(other, 'Wall');
     await expect(other.getByRole('radio', { name: '72 St · Broadway' })).toBeChecked();
     await other.getByRole('radio', { name: 'Plain tile' }).check();
-    await ready(other, mosaic3DTimeout());
+    await ready(other, webGLTimeout());
     await expect(other.locator('#wall-photo')).toBeHidden();
     await expect(sign).toHaveAttribute('aria-description', 'Station wall, Plain tile');
     if (supported) await expect(sign).toHaveAttribute('aria-label', /3D scene, WEST SIDE/);
