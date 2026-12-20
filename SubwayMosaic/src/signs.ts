@@ -13,6 +13,7 @@ export const rowTypes = { trains: 'Trains', exit: 'Exit', transfer: 'Transfer', 
 
 export interface StationSign {
     kind: 'station';
+    flat?: true;
     placement: keyof typeof placements;
     name: string;
     detail: string;
@@ -32,6 +33,7 @@ export interface WayRow {
 }
 export interface Wayfinding {
     kind: 'wayfinding';
+    flat?: true;
     rows: WayRow[];
     wear: number;
     lighting?: Lighting;
@@ -49,6 +51,10 @@ export interface RailSign {
 
 export type TransitSign = StationSign | Wayfinding | RailSign;
 export type Artwork = Design | TransitSign | BaySign;
+
+export function isFlat(design: Artwork) {
+    return 'flat' in design && design.flat === true;
+}
 
 // The same trunk colors apply to route discs on entrances and transfers.
 // https://data.ny.gov/Transportation/MTA-Colors/3uhz-sej2

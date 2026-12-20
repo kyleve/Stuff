@@ -2,7 +2,7 @@ import { enamel, foldedEdge, gradient, screw } from './board-material.ts';
 import { random } from './geometry.ts';
 import type { View } from './layout.ts';
 import { rect, type Panel } from './sign-layout.ts';
-import type { TransitSign } from './signs.ts';
+import { isFlat, type TransitSign } from './signs.ts';
 
 export { gradient };
 
@@ -174,12 +174,13 @@ export function scuffs(panel: Pick<Panel, 'width' | 'height'>, wear: number, pal
 
 export function plate(panel: Panel, sign: TransitSign, wall: boolean) {
     const { x, y, width, height, face } = panel;
+    if (isFlat(sign)) return `<g color="#fff">${rect(0, 0, width, height, '#000')}${face}</g>`;
     const pale = sign.kind === 'north' || sign.kind === 'lirr';
     const shadow = wall ? [8, 5, 2].map(depth => rect(1 - depth / 2, 1 + depth / 2, width + depth,
         height + depth / 2, depth === 2 ? '#0e0e0d6e' : '#1c191626')).join('') : '';
     const pins = pale || (sign.kind === 'station' && sign.placement !== 'platform')
         ? [4, width - 4].flatMap(cx => [5, height - 5].map(cy => screw(cx, cy, 1.55))).join('') : '';
-    return `<g transform="translate(${x} ${y})">${shadow}
+    return `<g color="#f9f9f7" transform="translate(${x} ${y})">${shadow}
         ${rect(0, 0, width, height, pale ? '#f8f8f5' : '#0b0c0e')}${face}
         ${rect(0, 0, width, height, 'url(#sheen)')}${enamel(width, height, sign.lighting, 'lacquer-' + y)}
         ${scuffs(panel, sign.wear, pale)}${foldedEdge(width, height)}${pins}

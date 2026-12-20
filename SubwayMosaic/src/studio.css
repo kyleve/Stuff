@@ -286,6 +286,15 @@ h1 {
     pointer-events: none;
 }
 
+#wall.flat {
+    background: #f0f0ee;
+    box-shadow: none;
+}
+
+#wall.flat::after {
+    box-shadow: inset 0 0 0 1px var(--line);
+}
+
 #sign {
     height: 100%;
     position: absolute;
@@ -911,6 +920,38 @@ select {
     #sign-heading { font-size: clamp(14px, 4vw, 17px); }
 
     .environment svg { display: none; }
+}
+
+#sign-mode {
+    font-size: 15px;
+    font-weight: 600;
+    margin: 5px auto 5px 20px;
+}
+
+@media (width <= 820px) {
+    .toolbar:has(#sign-mode:not([hidden])) #sign-heading {
+        position: absolute;
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+    }
+
+    #sign-mode {
+        font-size: 14px;
+        margin-left: 0;
+    }
+
+    #sign-mode label { padding-inline: 10px; }
+}
+
+@media (width <= 365px) {
+    #sign-mode label { padding-inline: 6px; }
+
+    .toolbar:has(#sign-mode:not([hidden])) #sign-lighting {
+        max-width: 112px;
+        font-size: 13px;
+    }
 }
 
 .used::after {

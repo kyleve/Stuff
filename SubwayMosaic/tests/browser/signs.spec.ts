@@ -26,6 +26,86 @@ test.beforeEach(async ({ page }) => {
     await ready(page);
 });
 
+test('flat station artwork survives edits and exports solid color right to the sign edges', async ({ page }) => {
+    await choose(page, 'station');
+    await page.locator('#sign-lighting').selectOption('night');
+    await page.locator('#sign-wear').fill('77');
+    await page.locator('#flat-mode').check();
+    await page.locator('#station-name').fill('Astor Place');
+    await page.locator('#station-routes').fill('6');
+    await ready(page);
+    await expect(page.locator('#sign-lighting')).toBeHidden();
+    await expect(page.locator('#sign-wear')).toBeHidden();
+    await choose(page, 'lirr');
+    await expect(page.locator('#sign-mode')).toBeHidden();
+    await expect(page.locator('#sign-lighting')).toBeVisible();
+    await choose(page, 'station');
+    await expect(page.locator('#flat-mode')).toBeChecked();
+    await page.locator('#export-button').click();
+    await expect(page.locator('#frame-options')).toBeHidden();
+    await expect(page.locator('#wall-option')).toBeHidden();
+    await page.locator('input[value="1024"]').check();
+    const png = await download(page);
+    const samples = await page.evaluate(async src => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        const c = document.createElement('canvas');
+        c.width = image.width;
+        c.height = image.height;
+        const ctx = c.getContext('2d')!;
+        ctx.drawImage(image, 0, 0);
+        const data = ctx.getImageData(0, 0, c.width, c.height).data;
+        const pixel = (index: number) => Array.from(data.slice(index * 4, index * 4 + 4));
+        const colors = new Set<number>();
+        for (let i = 0; i < data.length; i += 4) colors.add(data[i] * 65536 + data[i + 1] * 256 + data[i + 2]);
+        return {
+            corners: [0, c.width - 1, c.width * (c.height - 1), c.width * c.height - 1].map(pixel),
+            green: colors.has(0x009952), white: colors.has(0xffffff),
+        };
+    }, 'data:image/png;base64,' + png.toString('base64'));
+    expect(samples).toEqual({ corners: Array(4).fill([0, 0, 0, 255]), green: true, white: true });
+    await page.locator('#scene-mode').check();
+    await ready(page);
+    await expect(page.locator('#sign-lighting')).toHaveValue('night');
+    await expect(page.locator('#sign-wear')).toHaveValue('77');
+});
+
+test('flat wayfinding ignores the previous wallpaper and supports editable SVG and padded PNG', async ({ page }) => {
+    await choose(page, 'wayfinding');
+    await page.locator('#export-button').click();
+    await page.locator('#wallpaper').check();
+    await page.keyboard.press('Escape');
+    await page.locator('#flat-mode').check();
+    await page.locator('#way-add').click();
+    await page.locator('#way-text-2').fill('A & B');
+    await ready(page);
+    await page.locator('#export-button').click();
+    await expect(page.locator('#devices')).toBeHidden();
+    await page.locator('input[value=svg]').check();
+    const svg = (await download(page)).toString();
+    expect(svg).toContain('A &amp; B');
+    expect(svg).toContain('>Exit</text>');
+    expect(svg).not.toMatch(/<defs|opacity|filter|gradient|<image/i);
+    await page.locator('#export-button').click();
+    await page.locator('#png').check();
+    await page.getByLabel('Custom', { exact: true }).check();
+    await page.getByLabel('Exact dimensions').check();
+    await page.locator('#export-width').fill('800');
+    await page.locator('#export-height').fill('800');
+    await expect(page.locator('#download')).toBeEnabled();
+    const alpha = await page.locator('#proof').evaluate((c: HTMLCanvasElement) =>
+        [0, c.height / 2, c.height - 1].map(y => c.getContext('2d')!.getImageData(c.width / 2, y, 1, 1).data[3]));
+    expect(alpha).toEqual([0, 255, 0]);
+    const bytes = await download(page);
+    expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([800, 800]);
+    await page.locator('#scene-mode').check();
+    await ready(page);
+    await page.locator('#export-button').click();
+    await expect(page.locator('#wallpaper')).toBeChecked();
+    await expect(page.locator('#devices')).toBeVisible();
+});
+
 test('switching mid-render keeps the edited mosaic and the station design independent', async ({ page }) => {
     // Start the mosaic render and switch before the worker can deliver its result.
     await page.evaluate(() => {
@@ -85,6 +165,7 @@ test('a copied wayfinding link restores rows and rejects an extra direction fiel
     await page.locator('#way-type-1').selectOption('exit');
     await page.locator('#way-text-1').fill('Lexington Av');
     await page.locator('#sign-wear').fill('73');
+    await page.locator('#flat-mode').check();
     await ready(page);
     await page.locator('#copy-link').click();
     await expect(page.locator('body')).toHaveAttribute('data-copy', /#v=2&kind=wayfinding/);
@@ -98,6 +179,7 @@ test('a copied wayfinding link restores rows and rejects an extra direction fiel
     await expect(other.locator('#way-arrow-0')).toHaveValue('↖');
     await expect(other.locator('#way-accessible-0')).toBeChecked();
     await expect(other.locator('#sign-wear')).toHaveValue('73');
+    await expect(other.locator('#flat-mode')).toBeChecked();
     await other.locator('#way-remove-0').click();
     await expect(other.locator('#way-type-0')).toHaveValue('exit');
     await expect(other.locator('#way-text-0')).toHaveValue('Lexington Av');

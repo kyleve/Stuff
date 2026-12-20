@@ -1,4 +1,4 @@
-import type { Artwork } from './signs.ts';
+import { isFlat, type Artwork } from './signs.ts';
 import type { ExportFrame } from './layout.ts';
 import { byId, draw, progressIndicator, raster, request, type StudioRequest } from './painting.ts';
 import { devices, dimensions, validDimensions, validSize, type Size } from './size.ts';
@@ -9,7 +9,8 @@ async function createFile(job: StudioRequest) {
         : [design.text, design.line2].join(' ');
     const slug = title.toLowerCase()
         .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'station';
-    const name = slug + '-' + ('kind' in design && design.kind !== 'bay' ? design.kind : design.style);
+    const style = 'kind' in design && design.kind !== 'bay' ? design.kind : design.style;
+    const name = slug + '-' + style + (isFlat(design) ? '-flat' : '');
     const image = await request(job);
     if (typeof image === 'string') {
         return new File([image], name + '.svg', { type: 'image/svg+xml;charset=utf-8' });
@@ -55,6 +56,7 @@ export function setupExport(getDesign: () => Artwork) {
     const supportsFiles = typeof navigator.share === 'function' && navigator.canShare?.({ files: [sample] });
     const vectorDetail = byId('vector-detail');
     const tileDetail = vectorDetail.textContent;
+    const printDetail = byId('flat-detail');
     let design: Artwork;
     let aspect: Size | undefined;
     let prepared: File | undefined;
@@ -116,6 +118,7 @@ export function setupExport(getDesign: () => Artwork) {
     }
 
     function frame(): ExportFrame {
+        if (isFlat(design)) return { exact: exactSize() };
         const screen = devices[device];
         const ratio = rotated ? { width: screen.height, height: screen.width } : screen;
         return {
@@ -132,14 +135,19 @@ export function setupExport(getDesign: () => Artwork) {
         aspect = undefined;
         prepared = undefined;
         error.textContent = '';
-        screens.hidden = !wallpaper.checked;
+        screens.hidden = !crop.wallpaper;
         if (crop.wallpaper) {
             for (const choice of choices) choice.checked = !requested && choice.value === device;
             byId('aspect').textContent = requested ? 'Custom size' : crop.wallpaper.width + ':' + crop.wallpaper.height;
         }
-        surround.checked = wallpaper.checked || includeWall;
-        surround.disabled = wallpaper.checked;
-        byId('wall-option').hidden = wallpaper.checked;
+        const flat = isFlat(design);
+        printDetail.hidden = !flat || !png.checked;
+        printDetail.textContent = requested
+            ? 'The sign keeps its proportions. Extra space is transparent.'
+            : 'Cropped to the sign edges, with solid colors and no surface effects.';
+        surround.checked = !flat && (!!crop.wallpaper || includeWall);
+        surround.disabled = !!crop.wallpaper;
+        byId('wall-option').hidden = flat || !!crop.wallpaper;
         byId('wall-detail').textContent = surround.checked ? 'Uncheck for a transparent background.' : 'The background will be transparent.';
         byId('margin-option').hidden = !surround.checked;
         const rows = margin.value + (margin.valueAsNumber === 1 ? ' row' : ' rows');
@@ -278,11 +286,14 @@ export function setupExport(getDesign: () => Artwork) {
     byId('export-button').onclick = () => {
         design = getDesign();
         const sign = 'kind' in design;
-        byId('export-title').textContent = sign ? 'Export sign' : 'Export mosaic';
+        byId('frame-options').hidden = isFlat(design);
+        byId('export-title').textContent = isFlat(design) ? 'Export flat sign' : sign ? 'Export sign' : 'Export mosaic';
         byId('art-frame').textContent = sign ? 'Sign' : 'Mosaic';
         byId('background-label').textContent = sign ? 'Include background and supports' : 'Include surrounding wall';
         byId('margin-label').textContent = sign ? 'Background margin' : 'Wall margin';
-        if ('kind' in design && design.kind === 'bay') {
+        if (isFlat(design)) {
+            vectorDetail.textContent = 'Scalable artwork cropped to the sign edges. Text uses local fonts. Choose PNG to preserve the exact lettering.';
+        } else if ('kind' in design && design.kind === 'bay') {
             vectorDetail.textContent = design.view === '3d'
                 ? 'SVG shows the editable front view. Choose PNG to keep the 3D scene.'
                 : 'Editable shapes with local type or drawn segments. Choose PNG for photographic lighting and reflections.';

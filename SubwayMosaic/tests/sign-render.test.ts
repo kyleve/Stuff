@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { signExamples } from '../src/sign-library.ts';
+import { panels } from '../src/sign-layout.ts';
 import { signImage } from '../src/sign-render.ts';
 import type { TransitSign } from '../src/signs.ts';
 
@@ -18,6 +19,28 @@ void test('the sign art stays identical across transparent, wallpaper and proof 
         assert.ok(lettering(plain.svg));
         assert.deepEqual(lettering(plain.svg), lettering(screen.svg));
         assert.doesNotMatch(screen.svg, /NaN|undefined/);
+    }
+});
+
+void test('flat subway plates keep the layout and omit the station, hardware and lighting in every crop', () => {
+    for (const { design } of [...signExamples.station, ...signExamples.wayfinding]) {
+        assert.ok(design.kind === 'station' || design.kind === 'wayfinding');
+        const flat = { ...design, flat: true as const };
+        const board = signImage({ ...job, design: flat, wall: true, frame: { margin: 6 } }, measure)!;
+        const scene = signImage({ ...job, design }, measure)!;
+        assert.deepEqual(board.view, board.box);
+        const { face } = panels(design, measure)[0];
+        assert.ok(scene.svg.includes(face));
+        assert.ok(board.svg.includes(face));
+        assert.doesNotMatch(board.svg, /<defs|opacity|gradient|url\(|<image|filter/i);
+        assert.match(board.svg, /fill="#000"/);
+        const worn = signImage({ ...job, design: { ...flat, wear: 1, lighting: 'night' } }, measure)!;
+        assert.equal(worn.svg, board.svg);
+        const proof = signImage({ ...job, design: flat, preview: 'compact', wall: true }, measure)!;
+        assert.ok(proof.svg.includes(face));
+        const exact = signImage({ ...job, design: flat, frame: { exact: { width: 1024, height: 768 } } }, measure)!;
+        assert.equal(exact.height, 768);
+        assert.ok(exact.svg.includes(face));
     }
 });
 

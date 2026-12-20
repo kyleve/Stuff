@@ -10,6 +10,12 @@ const tabs = [
 ---
 <div class="toolbar">
     <h2 id="sign-heading" hidden></h2>
+    <fieldset id="sign-mode" aria-label="Sign rendering" hidden>
+        <div class="sign-placements">
+            <label><input id="scene-mode" type="radio" name="sign-mode" value="scene" checked />Scene</label>
+            <label><input id="flat-mode" type="radio" name="sign-mode" value="flat" />Flat</label>
+        </div>
+    </fieldset>
     <div id="mosaic-tabs" role="tablist" aria-label="Edit mosaic">
         {tabs.map(([id, label, path]) => (
             <button role="tab" id={id + '-tab'} aria-controls={id} aria-selected={id === 'design' ? 'true' : 'false'} tabindex={id === 'design' ? 0 : -1}>

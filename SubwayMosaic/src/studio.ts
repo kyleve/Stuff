@@ -11,7 +11,7 @@ import { editableLink, readDesign } from './links.ts';
 import { byId, draw, progressIndicator, raster } from './painting.ts';
 import { setupSignControls } from './sign-controls.ts';
 import { readSign, signLink, validateSign } from './sign-links.ts';
-import { families, placements, type Artwork, type TransitSign } from './signs.ts';
+import { families, isFlat, placements, type Artwork, type TransitSign } from './signs.ts';
 import { selectPanel, setupPickers } from './pickers.ts';
 
 const second = byId<HTMLInputElement>('second');
@@ -31,6 +31,8 @@ const colors = document.querySelectorAll<HTMLInputElement>('[data-color]');
 const artwork = document.querySelectorAll<HTMLInputElement>('[name="motif"]');
 const finish = ['gloss', 'light'] as const;
 const name = byId<HTMLInputElement>('name');
+const mode = byId<HTMLFieldSetElement>('sign-mode');
+const flatMode = byId<HTMLInputElement>('flat-mode');
 const signLight = byId<HTMLSelectElement>('sign-lighting');
 const tileLight = byId<HTMLSelectElement>('tile-lighting');
 const slider = byId<HTMLInputElement>('wear');
@@ -232,6 +234,7 @@ async function refresh() {
                 break;
             }
             draw(sign, image);
+            wall.classList.toggle('flat', isFlat(current));
             pieces = image.pieces;
             message.textContent = '';
             sign.hidden = false;
@@ -307,8 +310,8 @@ function queue(next: Artwork, problem?: string) {
     void refresh();
 }
 
-// Keep hidden fields in the local draft so switching back restores them.
-// Only visible fields can block rendering or appear in a copied link.
+// Keep text from other placements in the local draft and out of copied links.
+// Flat links retain lighting and wear so switching to Scene restores the finish.
 function visibleSign(draft: TransitSign): TransitSign {
     if (draft.kind === 'station') {
         const entrance = draft.placement === 'entrance';
@@ -326,6 +329,8 @@ function visibleSign(draft: TransitSign): TransitSign {
 
 function editSign(sign: TransitSign) {
     const draft = { ...sign, lighting: environment(signLight) };
+    if (draft.kind === 'station' || draft.kind === 'wayfinding') draft.flat = flatMode.checked ? true : undefined;
+    byId('sign-environment').hidden = byId('sign-weathering').hidden = isFlat(draft);
     drafts.set(draft.kind, draft);
     const next = visibleSign(draft);
     queue(next, validateSign(next));
@@ -343,7 +348,7 @@ function editBay(sign: BaySign) {
     queue(next, validateBay(next));
 }
 const populateBay = setupBayControls(editBay);
-signLight.onchange = () => {
+mode.onchange = signLight.onchange = () => {
     const family = currentFamily();
     const draft = drafts.get(family)!;
     changed.add(family);
@@ -367,6 +372,7 @@ function show(family: DesignFamily) {
         button.setAttribute('aria-pressed', String(button.dataset.family === family));
     }
     byId('mosaic-tabs').hidden = byId('mosaic-controls').hidden = family !== 'mosaic';
+    mode.hidden = family !== 'station' && family !== 'wayfinding';
     byId('sign-environment').hidden = byId('sign-heading').hidden = family === 'mosaic';
     byId('sign-controls').hidden = family === 'mosaic' || isBay(family);
     byId('bay-controls').hidden = !isBay(family);
@@ -452,6 +458,8 @@ function load(next: Artwork) {
             return;
         }
         show(next.kind);
+        flatMode.checked = isFlat(next);
+        byId<HTMLInputElement>('scene-mode').checked = !flatMode.checked;
         populateSign(next);
         editSign(next);
         return;

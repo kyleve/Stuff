@@ -32,7 +32,7 @@ const icons = {
                             <label><input type="radio" name="format" value="svg" />SVG</label>
                         </div>
                     </fieldset>
-                    <fieldset>
+                    <fieldset id="frame-options">
                         <legend>Frame</legend>
                         <div class="export-choices">
                             <label><input type="radio" name="frame" value="mosaic" checked /><span id="art-frame">Mosaic</span></label>
@@ -43,6 +43,7 @@ const icons = {
                         </div>
                     </fieldset>
                 </div>
+                <p id="flat-detail" hidden></p>
                 <fieldset id="devices" hidden>
                     <legend>Screen <span id="aspect"></span></legend>
                     <button type="button" id="rotate">

@@ -12,7 +12,8 @@ export function rect(x: number, y: number, width: number, height: number, fill: 
 }
 
 const ink = '#101113';
-const white = '#f9f9f7';
+// The plate supplies paper white in Flat and warm enamel white in Scene.
+const white = 'currentColor';
 
 // Build the plate from the same runs used to measure it. Keep the advance
 // in the SVG so a different Helvetica substitute still fits between symbols.
