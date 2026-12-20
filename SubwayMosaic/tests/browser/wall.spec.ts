@@ -3,10 +3,11 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { stations } from '../../src/mosaic/stations.ts';
 import { readDesign } from '../../src/mosaic/links.ts';
 import { mosaic3DTimeout, prepareMosaic3D } from './mosaic-3d.ts';
+import { waitForPreview } from './preview.ts';
 
 async function ready(page: Page, timeout?: number) {
+    await waitForPreview(page, timeout);
     await expect(page.locator('#copy-link')).toBeEnabled({ timeout });
-    await expect(page.locator('#preview')).toHaveAttribute('aria-busy', 'false');
 }
 
 async function panel(page: Page, title: string) {

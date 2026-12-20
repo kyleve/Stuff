@@ -1,9 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { AxeBuilder } from '@axe-core/playwright';
+import { waitForPreview } from './preview.ts';
 
 async function ready(page: Page) {
-    await expect(page.locator('#preview')).toHaveAttribute('aria-busy', 'false');
+    await waitForPreview(page);
     await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeEnabled();
 }
 

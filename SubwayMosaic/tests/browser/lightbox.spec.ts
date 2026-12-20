@@ -1,11 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import { waitForPreview } from './preview.ts';
 
 const link = './#v=3&style=bart-lightbox&name=Powell&line=&detail=&option=Elevator+left&wear=0.1';
 
 async function ready(page: Page) {
+    await waitForPreview(page, 20_000);
     await expect(page.locator('#export-button')).toBeEnabled({ timeout: 20000 });
-    await expect(page.locator('#preview')).toHaveAttribute('aria-busy', 'false');
 }
 
 async function download(page: Page) {
@@ -33,8 +34,10 @@ test('only the optional 3D view loads the renderer and the same design exports a
         return;
     }
     await expect(model).toBeChecked();
-    await page.locator('#bay-name').fill('Rockridge');
+    const name = page.locator('#bay-name');
+    await name.clear();
     await page.locator('#sign-lighting').selectOption('night');
+    await name.fill('Rockridge');
     await ready(page);
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', /Rockridge/);
     await expect(model).toBeChecked();
@@ -74,12 +77,11 @@ test('the 3D proof reserves clock space before rounding and fills the widest sup
     await page.getByLabel('Custom', { exact: true }).check();
     await page.getByLabel('Exact dimensions').check();
     const proof = page.locator('#proof');
-    const setSize = async (width: number, height: number) => {
-        await page.locator('#export-width').fill(String(width));
-        await page.locator('#export-height').fill(String(height));
-        await expect(page.locator('#download')).toBeEnabled({ timeout: 15000 });
-    };
-    await setSize(4095, 4096);
+    const width = page.locator('#export-width');
+    const height = page.locator('#export-height');
+    await expect(height).toHaveValue('4096');
+    await width.fill('4095');
+    await expect(page.locator('#download')).toBeEnabled({ timeout: 15000 });
     // The white diffuser should be centered near 57% even when the proof
     // rounds to a square. The clock would otherwise push it down on export.
     const center = await proof.evaluate((c: HTMLCanvasElement) => {
@@ -89,8 +91,13 @@ test('the 3D proof reserves clock space before rounding and fills the widest sup
     });
     expect(center).toBeGreaterThan(.54);
     expect(center).toBeLessThan(.60);
+    // Leave the width blank until the new crop is complete so changing
+    // the margin and height doesn't render two unused 3D proofs.
+    await width.clear();
     await page.locator('#wall-margin').fill('6');
-    await setSize(3072, 256);
+    await height.fill('256');
+    await width.fill('3072');
+    await expect(page.locator('#download')).toBeEnabled({ timeout: 15000 });
     const colors = await proof.evaluate((c: HTMLCanvasElement) => {
         const data = c.getContext('2d')!.getImageData(c.width - 64, c.height - 10, 64, 10).data;
         return new Set(new Uint32Array(data.buffer)).size;
@@ -131,8 +138,14 @@ test('a 3D link without WebGL keeps the text and lighting in a working front vie
     await expect(page.locator('#bay-option')).toHaveValue('3');
     await expect(page.locator('[data-family=bartArrivals]')).toHaveAttribute('aria-pressed', 'true');
 
-    await page.goto('./');
+    // A direct sign link leaves the mosaic styles off the shared worker
+    // until the first visit to the tile editor.
+    const samples = page.locator('canvas[data-style][width="390"]');
+    await expect(samples).toHaveCount(0);
+    await page.locator('[data-agency=mta]').click();
+    await page.locator('[data-family=mosaic]').click();
     await ready(page);
+    await expect(samples).toHaveCount(3);
     await page.locator('#shuffle').click();
     const name = await page.locator('#name').inputValue();
     await page.locator('#mode-3d').click();
@@ -215,25 +228,48 @@ test('changing lit LEDs alters the red light on the canopy above the board', asy
     async function reflectedRed() {
         await page.locator('#export-button').click();
         await expect(page.locator('#download')).toBeEnabled({ timeout: 15000 });
-        const red = await page.locator('#proof').evaluate((canvas: HTMLCanvasElement) => {
+        return page.locator('#proof').evaluate((canvas: HTMLCanvasElement) => {
             const { width, height } = canvas;
             const pixels = canvas.getContext('2d')!.getImageData(width * .35, 0, width * .3, height * .05).data;
             let sum = 0;
             for (let i = 0; i < pixels.length; i += 4) sum += pixels[i] - pixels[i + 1];
             return sum / (pixels.length / 4);
         });
-        await page.keyboard.press('Escape');
-        return red;
     }
     const full = await reflectedRed();
-    await page.locator('#bay-name').fill('I');
+    await page.keyboard.press('Escape');
+    // Count WebGL operations instead of timing a shared runner. Changing
+    // only the message needs fresh textures but the same lighting programs.
+    const calls = await page.evaluateHandle(() => {
+        const counts = { linkProgram: 0, deleteProgram: 0, deleteTexture: 0 };
+        const gl = WebGL2RenderingContext.prototype;
+        for (const key of ['linkProgram', 'deleteProgram', 'deleteTexture'] as const) {
+            const method = Object.getOwnPropertyDescriptor(gl, key)!.value as (...args: unknown[]) => void;
+            gl[key] = new Proxy(method, {
+                apply(target, receiver, args: unknown[]) {
+                    counts[key]++;
+                    Reflect.apply(target, receiver, args);
+                },
+            });
+        }
+        return counts;
+    });
+    // The first line is required. Fill it last so the renderer sees only
+    // the two messages whose reflected light we compare.
+    await page.locator('#bay-name').clear();
     await page.locator('#bay-line').clear();
     await page.locator('#bay-detail').clear();
+    await page.locator('#bay-name').fill('I');
     await ready(page);
     expect(full - await reflectedRed()).toBeGreaterThan(20);
-    await page.locator('#export-button').click();
+    const edit = await calls.jsonValue();
+    expect(edit.linkProgram).toBe(0);
+    expect(edit.deleteTexture).toBeGreaterThan(0);
     await page.locator('#include-wall').uncheck();
     await page.locator('input[name=size][value="1024"]').check();
     const png = await download(page);
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1024, 386]);
+    // Removing the canopy changes the light count. Its unused programs
+    // should have been released by the time the isolated proof is ready.
+    expect((await calls.jsonValue()).deleteProgram).toBeGreaterThan(0);
 });

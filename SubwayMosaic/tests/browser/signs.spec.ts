@@ -2,9 +2,10 @@ import { readFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import type { Family } from '../../src/signs/signs.ts';
+import { waitForPreview } from './preview.ts';
 
 async function ready(page: Page) {
-    await expect(page.locator('#preview')).toHaveAttribute('aria-busy', 'false');
+    await waitForPreview(page);
     await expect(page.locator('#sign')).toBeVisible();
     await expect(page.locator('#export-button')).toBeEnabled();
 }
