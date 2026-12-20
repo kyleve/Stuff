@@ -9,6 +9,9 @@ const black = '#17171a';
 // Count the colored rows separately from the two half-height borders.
 // https://www.nycsubway.org/wiki/IND_Station_Tile_Colors
 const bands = {
+    lostEly: { fill: '#98492b', edge: black, rows: 2, gap: 1 },
+    lostVan: { fill: '#dbab49', edge: black, rows: 2, gap: 1 },
+    lostRowan: { fill: '#6a4f74', edge: black, rows: 2, gap: 1 },
     purple: { fill: '#443d66', edge: black, rows: 2, gap: 1 },
     green: { fill: '#20532c', edge: '#0f341d', rows: 2, gap: 1 },
     blue: { fill: '#427fb0', edge: black, rows: 2, gap: 1 },

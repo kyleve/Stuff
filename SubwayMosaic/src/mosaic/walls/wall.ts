@@ -7,6 +7,10 @@ import { dualArea, dualWall } from './dual.ts';
 import type { WallContext, WallSubject } from './geometry.ts';
 import { indArea, indWall } from './ind.ts';
 import { originalArea, originalWall } from './original.ts';
+import { vintageArea, vintageWall } from './vintage.ts';
+import { vintageWalls, type VintageWall } from './vintage-catalog.ts';
+import { lostArea, lostWall } from './lost-walls.ts';
+import { lostWalls, type LostWall } from './lost-catalog.ts';
 import { platformArea, platformWall } from './platforms.ts';
 import { platformWalls, type PlatformWall } from './platform-catalog.ts';
 import { originalWalls, type OriginalWall } from './original-catalog.ts';
@@ -18,6 +22,14 @@ interface Wall {
     pitch: number;
     square: boolean;
     draw?: (context: WallContext) => void;
+}
+
+function isVintage(id: string): id is VintageWall {
+    return Object.hasOwn(vintageWalls, id);
+}
+
+function isLost(id: string): id is LostWall {
+    return Object.hasOwn(lostWalls, id);
 }
 
 function isPlatform(id: string): id is PlatformWall {
@@ -33,6 +45,13 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
     const { bounds } = subject;
     if (isOriginal(id)) {
         return { area: originalArea(id, subject), square: false, pitch: 4.5, draw: context => originalWall(id, context) };
+    }
+    if (isVintage(id)) {
+        return { area: vintageArea(id, subject), square: false, pitch: 4.5, draw: context => vintageWall(id, context) };
+    }
+    if (isLost(id)) {
+        const { square, pitch } = lostWalls[id];
+        return { area: lostArea(id, subject), square, pitch, draw: context => lostWall(id, context) };
     }
     if (isPlatform(id)) {
         const ind = id === 'chelsea' || id === 'eighth50';
@@ -99,8 +118,9 @@ export function layWall(wall: Wall, design: Design, context: WallContext, place:
     const right = crop.x + crop.width;
     const id = backgroundFor(design);
     const extend = id === 'broadway' && design.tablet === 'panel';
-    // City Hall lays its own Roman brick all the way to the edge.
-    if (id !== 'city' && id !== 'viaduct') {
+    // The Roman brick vault, elevated platform and period scenes each
+    // draw their own surface to the edge of the crop.
+    if (id !== 'city' && id !== 'viaduct' && !isVintage(id)) {
         for (let row = Math.floor((crop.y - sign.y) / h); row * h + sign.y < bottom; row++) {
             const start = sign.x - (square ? 0 : ((row & 1) * w) / 2);
             const y = row * h + sign.y;

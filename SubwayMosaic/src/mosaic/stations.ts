@@ -1,3 +1,5 @@
+import { vintageExamples } from './vintage-stations.ts';
+import { lostExamples } from './lost-stations.ts';
 import { openingExamples } from './opening.ts';
 import { broadway, princeStreet, type Design } from './design.ts';
 
@@ -370,6 +372,8 @@ export const stations: Station[] = [
         },
     },
     ...openingExamples,
+    ...lostExamples,
+    ...vintageExamples,
     {
         name: 'Coney Island (concept)',
         design: {

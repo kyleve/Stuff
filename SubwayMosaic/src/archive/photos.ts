@@ -31,6 +31,9 @@ for (const file of [
 // width. Very long names can have a separate thumbnail filename.
 const commons: [directory: string, file: string, width?: number, thumbnail?: string][] = [
     // Mosaics
+    ['2d', 'Pacific_Street_BMT_4th_Avenue_Mosaics_One.jpg'],
+    ['ad', '23rd_Street_Ely_Avenue_Station_Mosaic_Tile.jpg'],
+    ['dc', 'Briarwood-Van_Wyck_Station_Mosaic_Tile.jpg'],
     ['3e', '81_Street_wall_vc.jpg'],
     ['d4', 'Prince_Street_BMT_002.JPG'],
     ['36', '72nd_Street_IRT_Broadway_001.JPG'],
@@ -112,3 +115,29 @@ for (const [directory, file, width = 960, thumbnail] of commons) {
     const path = `${directory[0]}/${directory}/${name}/${width}px-${thumbnail ?? name}`;
     photos['https://commons.wikimedia.org/wiki/File:' + file] = base + path;
 }
+
+for (const file of ['vernon.jpg', 'rowan.jpg']) {
+    const photo = 'https://forgotten-ny.com/wp-content/uploads/2012/01/' + file;
+    photos[photo] = photo;
+}
+
+photos['https://www.nycsubway.org/perl/show?7911'] =
+    'https://images.cf.nycsubway.org/images/i7000/img_7911.jpg';
+photos['https://forgotten-ny.com/2020/04/new-york-central-mott-haven/'] =
+    'https://forgotten-ny.com/wp-content/uploads/2020/04/NY-central.jpg';
+photos['https://tribecacitizen.com/2018/01/10/nosy-neighbor-what-are-the-hudson-tubes/'] =
+    'https://tribecacitizen.com/wp-content/uploads/2018/01/Hudson-Tubes-sign-at-Cortlandt-subway-station.jpg';
+photos['https://forgotten-ny.com/2016/06/50th-street-el-platform-1949/'] =
+    'https://forgotten-ny.com/wp-content/uploads/2016/06/50st.jpg';
+photos['https://forgotten-ny.com/2014/07/bergen-street-cobble-hill-prospect-heights/'] =
+    'https://forgotten-ny.com/wp-content/uploads/2014/07/bergn.testagrose.jpg';
+photos['https://forgotten-ny.com/2005/11/subway-style-subway-signage-and-lighting-highlights/'] =
+    'https://forgotten-ny.com/wp-content/gallery/subway-style-23rd-st-lexington/23b.jpg';
+photos['https://forgotten-ny.com/2021/05/4th-street-sign/'] =
+    'https://forgotten-ny.com/wp-content/uploads/2021/05/w4-st.jpg';
+photos['https://forgotten-ny.com/2024/07/continental-avenue/'] =
+    'https://forgotten-ny.com/wp-content/uploads/2024/07/continental-FH.jpg';
+photos['https://www.nytransitmuseum.org/vignelli/'] =
+    'https://www.nytransitmuseum.org/wp-content/uploads/2025/10/2005_48_285-large-1-1200x861.webp';
+photos['https://forgotten-ny.com/2001/05/reliquaries-of-the-rails-more-subway-odds-and-ends-featuring-ancient-platform-lighting/'] =
+    'https://forgotten-ny.com/wp-content/uploads/2001/05/61st.lmps_.jpg';

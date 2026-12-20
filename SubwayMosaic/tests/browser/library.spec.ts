@@ -151,3 +151,28 @@ test('closed stops, list navigation and returning to the library keep separate s
     await expect(page.locator('#archive-map canvas')).toHaveCount(1);
     await expect(page.locator('#archive-detail h3')).toHaveText('72 St');
 });
+
+test('Lost New York connects period signs, closed platforms and renamed stops to the editor', async ({ page }) => {
+    await page.goto('./');
+    await page.locator('#library-button').click();
+    await page.selectOption('#library-collection', { label: 'Lost New York' });
+    await expect(page.locator('.station-choice')).toHaveCount(20);
+    await expect(page.locator('#library-grid .station-history').first()).toContainText('1905');
+    await page.selectOption('#library-collection', { label: 'Before Helvetica' });
+    await expect(page.locator('.station-choice')).toHaveCount(7);
+    await page.getByRole('button', { name: /Use 50 St · West End/ }).click();
+    await expect(page.locator('#name')).toHaveValue('50TH. STREET');
+    await expect(page.locator('#tablet')).toHaveValue('serifEnamel');
+    await page.locator('#name').fill('Park Avenue');
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /PARK AVENUE/);
+    await page.locator('#library-button').click();
+    await page.locator('#archive-toggle').click();
+    await page.selectOption('#archive-status', 'Vanished names');
+    await page.fill('#station-query', 'Mott Avenue');
+    await expect(page.locator('#archive-detail h3')).toHaveText('149 St-Hostos');
+    await expect(page.locator('#archive-detail article')).toHaveCount(2);
+    await page.getByRole('button', { name: /Edit N.Y. Central Line/ }).click();
+    await expect(page.locator('#name')).toHaveValue('N.Y. CENTRAL LINE');
+    await expect(page.locator('#tablet')).toHaveValue('inlaidArrow');
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /N.Y. CENTRAL LINE.*arrow pointing left/);
+});

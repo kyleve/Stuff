@@ -1,4 +1,5 @@
 import { backgroundFor, plaqueText } from '../mosaic/walls/catalog.ts';
+import { lostCollections } from '../mosaic/history.ts';
 import { openingStops } from '../mosaic/opening.ts';
 import { lettering, maxLength, styles } from '../mosaic/design.ts';
 import { balanceLines } from '../mosaic/lines.ts';
@@ -7,8 +8,20 @@ import { validateBay } from '../signs/bay/bay-links.ts';
 import { validateSign } from '../signs/sign-links.ts';
 import { families, placements, rowTypes, type Artwork } from '../signs/signs.ts';
 
+function platformSign(tablet: string | undefined) {
+    return tablet === 'pillar' || tablet === 'viaduct' || tablet === 'serifEnamel' || tablet === 'enamel'
+        || tablet === 'stencil' || tablet === 'painted';
+}
+
 function description(design: Artwork) {
-    if (!('kind' in design)) return styles[design.style].title;
+    if (!('kind' in design)) {
+        if (design.tablet === 'pillar') return 'Stacked enamel plate';
+        if (design.tablet === 'enamel' || design.tablet === 'serifEnamel') return 'Enamel plate';
+        if (design.tablet === 'stencil') return 'Stencil';
+        if (design.tablet === 'painted') return 'Painted pier';
+        if (design.tablet === 'inlaidArrow' || design.tablet === 'inlaidSerif') return 'Inlaid arrow';
+        return styles[design.style].title;
+    }
     if (design.kind === 'bay') return bayStyle(design.style).title;
     if (design.kind === 'station') return placements[design.placement];
     if (design.kind === 'wayfinding') return [...new Set(design.rows.map(row => rowTypes[row.type]))].join(' · ');
@@ -48,6 +61,7 @@ export type Collection = {
     note: string;
     includes: (entry: Example) => boolean;
     sequence?: string[];
+    history?: boolean;
 };
 
 export const collections: Collection[] = [
@@ -110,15 +124,22 @@ export const series: Collection[] = [
         sequence: openingStops,
         includes: item => item.family === 'mosaic' && openingStops.includes(item.name),
     },
+    ...lostCollections.map(({ name, note, names }) => ({
+        name, note, sequence: names, history: true,
+        includes: (entry: Example) => entry.family === 'mosaic' && names.includes(entry.name),
+    })),
     {
         name: 'Historic tilework',
         note: 'New York · Explore the original 72 St panel, an editable adaptation and the raised ceramics of the early IRT.',
-        includes: ({ design }) => !('kind' in design) && (!!design.tablet || design.background === 'stockade'),
+        includes: ({ design }) => !('kind' in design) && (!!design.tablet || design.background === 'stockade')
+            && !platformSign(design.tablet),
     },
     {
         name: 'Early IRT',
         note: 'New York · Look closely at the borders framing the letters on these early subway tablets.',
-        includes: ({ design }) => !('kind' in design) && design.style === 'irt',
+        includes: ({ design }) => !('kind' in design) && design.style === 'irt'
+            && !platformSign(design.tablet)
+            && design.tablet !== 'inlaidArrow' && design.tablet !== 'inlaidSerif',
     },
     {
         name: 'Dual Contracts',

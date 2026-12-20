@@ -1,3 +1,4 @@
+import { lostCollections } from '../mosaic/history.ts';
 import { catalog, searchTerms, type Entry } from '../editor/catalog.ts';
 import { inventory, type SubwayStation } from './inventory.ts';
 import { exampleStops } from './mappings.ts';
@@ -28,7 +29,13 @@ export const stops: Stop[] = [
 // particular later replacement tablet to the architect of the original line.
 function tradition({ design }: Entry) {
     if ('kind' in design) return { era: 'Modern signs', designer: 'Unimark / NYCTA' };
-    if (design.tablet === 'viaduct') return { era: 'Platform enamel', designer: 'Unattributed' };
+    if (design.tablet === 'stencil' || design.tablet === 'painted') return { era: 'Painted signs', designer: 'Unattributed' };
+    if (design.tablet === 'inlaidArrow' || design.tablet === 'inlaidSerif') {
+        return { era: 'Inlaid arrows', designer: 'Unattributed' };
+    }
+    if (design.tablet === 'viaduct' || design.tablet === 'enamel' || design.tablet === 'serifEnamel' || design.tablet === 'pillar') {
+        return { era: 'Platform enamel', designer: 'Unattributed' };
+    }
     if (design.style === 'dual') return { era: 'Dual Contracts', designer: 'Squire Vickers' };
     if (design.style === 'ind') return { era: 'Independent Subway', designer: 'Squire Vickers' };
     return { era: 'Early IRT', designer: 'Heins & LaFarge' };
@@ -79,7 +86,10 @@ export interface Filters {
     status?: string;
 }
 
+export const featured = ['Original 28', ...lostCollections.map(group => group.name)];
+
 export function fits(work: Work, f: Filters) {
+    if (f.status && featured.includes(f.status) && !work.entry.topics.includes(searchTerms(f.status))) return false;
     return (!f.era || f.era === work.era) && (!f.designer || f.designer === work.designer);
 }
 
@@ -93,7 +103,7 @@ export function findStops(f: Filters) {
         if (f.line && stop.line !== f.line) return false;
         if (f.route && !stop.routes.includes(f.route)) return false;
         if (f.year && stop.year !== Number(f.year)) return false;
-        if ((f.era || f.designer) && !examples.some(w => fits(w, f))) return false;
+        if ((f.era || f.designer || featured.includes(f.status ?? '')) && !examples.some(w => fits(w, f))) return false;
         return words.every(word => terms.some(term => /^\d+$/.test(word) ? word === term : term.startsWith(word)));
     }).map(({ stop }) => stop);
 }
