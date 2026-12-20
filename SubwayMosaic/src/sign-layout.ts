@@ -2,7 +2,7 @@ import type { View } from './layout.ts';
 import { bearings, routeColor, type RailSign, type StationSign, type TransitSign, type WayRow } from './signs.ts';
 
 export const fontFamily = 'Helvetica Neue, Helvetica, Arial, sans-serif';
-export type Measure = (line: string, size: number, weight: number) => number;
+export type Measure = (line: string, size: number, weight: number, family?: string) => number;
 export interface Panel extends View {
     face: string;
 }

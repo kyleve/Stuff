@@ -55,8 +55,8 @@ export function signImage(job: SignRequest, measure: Measure) {
 export async function paintSign(job: SignRequest): Promise<PaintResult> {
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d')!;
-    const scene = signImage(job, (line, size, weight) => {
-        context.font = weight + ' ' + size + 'px ' + fontFamily;
+    const scene = signImage(job, (line, size, weight, family = fontFamily) => {
+        context.font = weight + ' ' + size + 'px ' + family;
         return context.measureText(line).width;
     });
     if (!scene) return null;
