@@ -62,7 +62,7 @@ function discs(routes: string, size: number) {
 }
 
 // The entrance lettering, route bullets and elevator information have
-// independent sizes. The feed of lines sets the height of the railing.
+// independent sizes. The number of lines sets the railing height.
 function entrance(sign: StationSign, measure: Measure): Panel {
     const name = lettering(measure, sign.name, 36);
     const detail = lettering(measure, sign.detail, 26);
@@ -75,14 +75,16 @@ function entrance(sign: StationSign, measure: Measure): Panel {
     const inline = sign.accessible && !caption;
     const iconTop = (caption ? 20 : 28) + name.height + detail.height;
     const foot = iconTop + (icons.width || inline ? diameter : 0);
-    const height = foot + (caption ? 10 + Math.max(28, elevator.height) : 0) + 15;
+    const single = elevator.height === 17;
+    const height = foot + (caption ? 52 : 15);
+    const captionY = height - (single ? 20 : 31);
     const width = Math.max(caption ? 0 : 345, (caption ? 1 : 1.16) * name.width, 1.1 * detail.width,
         icons.width + (inline ? diameter + 8 : 0), elevator.width + 36) + 32;
     const rule = caption ? 8 : 14;
     const face = rect(0, rule, width, 1.6, white) + name.draw(12, rule + 35) + detail.draw(12, rule + 26 + name.height)
         + icons.draw(13, iconTop + diameter / 2)
         + (inline ? accessible(13 + icons.width + (icons.width ? 8 : 0), iconTop + diameter / 2, diameter) : '')
-        + (caption ? accessible(13, foot + 21, 26) + elevator.draw(47, foot + 23) : '');
+        + (caption ? accessible(13, captionY, single ? 18 : 26) + elevator.draw(single ? 35 : 47, captionY + (single ? 6 : 2)) : '');
     return { x: 0, y: 0, width, height, face };
 }
 
@@ -92,10 +94,11 @@ function station(sign: StationSign, measure: Measure): Panel {
     const name = lettering(measure, sign.name, column ? 32 : 82);
     const detail = lettering(measure, sign.detail, column ? 14 : 42);
     const icon = !column && sign.accessible;
-    const indent = icon ? 88 : column ? 4 : 8;
-    const width = Math.max(column ? 96 : 160, indent + Math.max(name.width, detail.width) + (column ? 6 : 24));
+    const indent = column ? 4 : 8;
+    const end = indent + Math.max(name.width, detail.width);
+    const width = Math.max(column ? 96 : 160, end + (icon ? 80 : column ? 6 : 24));
     const height = Math.max(column ? width * 1.09 : 100, 18 + name.height + detail.height);
-    const face = rect(0, 11, width, 1.5, white) + (icon ? accessible(9, 55, 68) : '')
+    const face = rect(0, 11, width, 1.5, white) + (icon ? accessible(end + 6, 47, 58) : '')
         + name.draw(indent, column ? 40 : 76) + detail.draw(indent, name.height + (column ? 24 : 48));
     return { x: 0, y: 0, width, height, face };
 }
