@@ -160,10 +160,12 @@ test('the agency library opens a bilingual sign and its editable link restores t
     await choose(page, 'muni');
     await page.locator('#library-button').click();
     const menu = page.locator('#library-family');
-    await expect(menu.locator('option')).toHaveText(['Metro wall', 'Column', 'Light rail', 'Streetcar', 'Cable car']);
+    await expect(menu.locator('optgroup[label=Muni] option')).toHaveText(['All Muni', 'Metro wall', 'Column', 'Light rail', 'Streetcar', 'Cable car']);
     await menu.selectOption('lrv');
     const vehicles = examplesFor('lrv');
-    await expect(page.locator('#library canvas[data-loaded]')).toHaveCount(vehicles.length);
+    const last = page.locator('#library canvas').last();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toHaveAttribute('data-loaded', '');
     await expect(page.locator('#library a')).toHaveCount(vehicles.length);
     await menu.selectOption('metro');
     await page.getByRole('button', { name: 'Use Chinatown - Rose Pak' }).click();
@@ -195,8 +197,8 @@ test('the agency library opens a bilingual sign and its editable link restores t
 test('BART platform variants keep Montgomery and can export a portrait arrivals wallpaper', async ({ page }) => {
     await choose(page, 'bart');
     await page.locator('#library-button').click();
-    await expect(page.locator('#library-family option')).toHaveText(['Platform', 'Lightbox', 'Wayfinding', 'Train', 'Arrivals']);
-    await page.getByRole('button', { name: 'Use Montgomery', exact: true }).click();
+    await expect(page.locator('#library-family optgroup[label=BART] option')).toHaveText(['All BART', 'Platform', 'Lightbox', 'Wayfinding', 'Train', 'Arrivals']);
+    await page.getByRole('button', { name: 'Use Montgomery · Above the tracks', exact: true }).click();
     await page.locator('#bay-style').selectOption('bart-eye');
     await expect(page.locator('#bay-name')).toHaveValue('Montgomery');
     await expect(page.locator('#bay-option')).toHaveValue('Montgomery burgundy');

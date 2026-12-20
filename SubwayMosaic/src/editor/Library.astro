@@ -1,43 +1,60 @@
 ---
-import { styles } from '../mosaic/design.ts';
-import { bayStyle, examplesFor, familyKeys } from '../signs/agencies.ts';
-import { families, placements, rowTypes, type Artwork } from '../signs/signs.ts';
+import { agencies, agencyFor, allFamilies, familyKeys } from '../signs/agencies.ts';
+import { collections, series } from './catalog.ts';
 import './library.css';
-
-function description(design: Artwork) {
-    if (!('kind' in design)) return styles[design.style].title;
-    if (design.kind === 'bay') return bayStyle(design.style).title;
-    if (design.kind === 'station') return placements[design.placement];
-    if (design.kind === 'wayfinding') return design.rows.map(row => rowTypes[row.type]).join(' · ');
-    return families[design.kind];
-}
 ---
 <dialog id="library" aria-labelledby="library-title">
     <div class="library-heading">
-        <form method="dialog"><button aria-label="Close station library" class="close">×</button></form>
-        <div class="library-controls">
+        <div>
             <h2 id="library-title">Station library</h2>
-            <label>Browse
-                <select id="library-family"></select>
-            </label>
+            <button id="library-saved" aria-pressed="false">
+                <span aria-hidden="true" class="saved-icon">★</span> Favorites
+            </button>
+            <form method="dialog"><button aria-label="Close station library">×</button></form>
         </div>
     </div>
-    <p>Choose a design to customize. Open a photo to see the original sign.</p>
-    <div class="library-grid" id="library-grid"></div>
-    {familyKeys.map(family => (
-        <template id={'library-' + family}>
-            {examplesFor(family).map(({name, design, source}) => (
-                <div class="station">
-                    <button class="station-choice" aria-label={'Use ' + name}>
-                        <canvas aria-hidden="true"></canvas>
-                        <span>{name}</span>
-                    </button>
-                    <div class="station-meta">
-                        <span>{description(design)}</span>
-                        {source ? <a href={source} target="_blank" rel="noreferrer" aria-label={'Photo of ' + name}>Photo ↗</a> : <span>Imagined design</span>}
-                    </div>
-                </div>
+    <div class="library-filters">
+        <input id="library-query" type="search" aria-label="Search all designs" placeholder="Search all" autocomplete="off" />
+        <select id="library-family" aria-label="Browse by agency or sign type">
+            <option value="all">All designs</option>
+            {Object.entries(agencies).map(([key, title]) => (
+                <optgroup label={title}>
+                    <option value={key}>All {title}</option>
+                    {familyKeys.filter(family => agencyFor(family) === key).map(family => (
+                        <option value={family}>{allFamilies[family]}</option>
+                    ))}
+                </optgroup>
             ))}
-        </template>
-    ))}
+        </select>
+        <select id="library-collection" aria-label="Browse a collection">
+            <option value="">Collections</option>
+            <optgroup label="Stations">
+                {collections.map(group => <option>{group.name}</option>)}
+            </optgroup>
+            <optgroup label="Themes">
+                {series.map(group => <option>{group.name}</option>)}
+            </optgroup>
+        </select>
+        <label class="library-try"><input id="library-try" type="checkbox" /> Try my text</label>
+        <select id="library-view" aria-label="Preview rendering">
+            <option value="2d">2D</option>
+            <option value="3d">3D</option>
+            <option value="flat">Flat</option>
+        </select>
+        <input id="library-text" type="search" hidden aria-label="Your lettering" placeholder="Enter your lettering" autocomplete="off" />
+    </div>
+    <p id="library-count" role="status"></p>
+    <div id="library-results" tabindex="0" role="region" aria-label="Designs">
+        <div class="library-grid" id="library-grid"></div>
+        <div id="library-empty" hidden><p></p><button class="primary">Show all designs</button></div>
+    </div>
+    <template id="library-card">
+        <div class="station">
+            <button class="station-choice"><canvas aria-hidden="true"></canvas><span></span></button>
+            <button class="station-star"><span aria-hidden="true">★</span></button>
+            <div class="station-meta">
+                <b></b><span></span><a target="_blank" rel="noreferrer">Photo ↗</a>
+            </div>
+        </div>
+    </template>
 </dialog>

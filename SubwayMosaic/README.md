@@ -16,9 +16,11 @@ Choose PNG to keep the lighting, reflections and glow. The SVG preview on signs 
 
 ## Choose a starting point
 
-**Station library** opens on the current type. Change **Browse** to see the other types for this agency. Follow **Photo** to compare a design with its reference. Selecting an example replaces that type’s draft. Use **Copy link** first to keep it.
+**Station library** opens on the current type. Search across all three agencies or choose a sign type. Open **Collections** and pick **Powell Street** to compare Muni and BART, or pick a theme such as **Early IRT**. Follow **Photo** to compare a design with its reference. Selecting an example replaces that type’s draft. Use **Copy link** first to keep it.
 
-![Mosaic library from Astor Place to Bushwick Avenue, with reference photos for the Early IRT and Dual Contracts designs](docs/screenshots/library.jpg)
+Turn on **Try my text** and type a name to see it across the collection. The previews keep the original arrows and hardware. A design that cannot fit the lettering drops out of the list. Turn the control off to restore the originals. Stars save the original examples in **Favorites** on this browser. Closing the library leaves the editor alone.
+
+![Powell Street collection with a Muni boarding wall and BART platform, lightbox and suspended signs](docs/screenshots/library.jpg)
 
 ## Make a Muni sign
 

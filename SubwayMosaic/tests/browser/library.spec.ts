@@ -1,0 +1,57 @@
+import { expect, test } from '@playwright/test';
+
+test('compare networks using a custom name, open the model and keep the original favorite', async ({ page }) => {
+    await page.goto('./');
+    await page.locator('#name').fill('Sunset');
+    await page.locator('#library-button').click();
+    const cards = page.locator('.station-choice');
+    await expect(cards.last().locator('canvas')).not.toHaveAttribute('data-loaded', '');
+    await page.selectOption('#library-collection', { label: 'Powell Street' });
+    await expect(cards).toHaveText(['Powell', 'Powell', 'Powell Street Station', 'Powell · Lightbox', 'Powell · 1973']);
+    await page.check('#library-try');
+    await expect(page.locator('#library-text')).toHaveValue('Sunset');
+    await page.selectOption('#library-view', '3d');
+    await page.locator('.station-star').nth(1).click();
+    await cards.nth(1).click();
+    await expect(page.locator('[data-agency="bart"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#bay-name')).toHaveValue('Sunset');
+    await expect(page.locator('#mode-3d')).toBeChecked();
+    const other = await page.context().newPage();
+    await other.goto('./');
+    await other.locator('#library-button').click();
+    await other.locator('.station-star').first().click();
+    await other.close();
+    await page.locator('#library-button').click();
+    await page.locator('#library-saved').click();
+    await expect(cards).toHaveCount(2);
+    await page.locator('.station-star').first().click();
+    await expect(cards).toHaveText(['Powell']);
+    await expect(page.locator('.station-meta b')).toHaveText('BART');
+    await page.locator('.station-star').click();
+    await expect(page.locator('#library-empty')).toBeVisible();
+    await page.locator('#library-empty button').click();
+    await expect(cards.first()).toBeVisible();
+    await page.selectOption('#library-view', 'flat');
+    await page.selectOption('#library-family', 'bart');
+    await page.locator('#library-empty button').click();
+    await expect(page.locator('#library-view')).toHaveValue('2d');
+    await expect(page.locator('.station-meta').getByText('Muni').first()).toBeAttached();
+});
+
+test('search, preview and cancel leave the original name untouched', async ({ page }) => {
+    await page.goto('./');
+    const name = page.locator('#name');
+    await name.fill('Park');
+    await page.locator('#library-button').click();
+    await page.fill('#library-query', '72nd Street');
+    await expect(page.locator('.station-choice')).toContainText(['72 St · Broadway', '72 St · Local & Express']);
+    await page.fill('#library-query', 'Bleecker');
+    await page.selectOption('#library-family', 'mosaic');
+    await page.check('#library-try');
+    await page.fill('#library-text', '東京');
+    await expect(page.locator('#library-empty')).toBeVisible();
+    await page.uncheck('#library-try');
+    await expect(page.locator('.station-choice')).toHaveText(['Bleecker St']);
+    await page.getByRole('button', { name: 'Close station library' }).click();
+    await expect(name).toHaveValue('Park');
+});
