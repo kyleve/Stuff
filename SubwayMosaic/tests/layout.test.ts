@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { initial, maxLength, type Design } from '../src/design.ts';
-import { balanceLines, compose, framing, type Mosaic, type View } from '../src/layout.ts';
-import { render } from '../src/render.ts';
-import { devices, dimensions } from '../src/size.ts';
+import { initial, maxLength, type Design } from '../src/mosaic/design.ts';
+import { balanceLines, compose, framing, type Mosaic, type View } from '../src/mosaic/layout.ts';
+import { render } from '../src/mosaic/render.ts';
+import { devices, dimensions } from '../src/rendering/size.ts';
 
 const coney: Design = {
     ...initial, style: 'irt', text: 'CONEY ISLAND', line2: 'STILLWELL AV', layout: 'subtitle',

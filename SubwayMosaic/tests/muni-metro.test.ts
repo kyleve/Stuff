@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bayExample, bayStyle } from '../src/agencies.ts';
-import type { BaySign } from '../src/bay-art.ts';
+import { bayExample, bayStyle } from '../src/signs/agencies.ts';
+import type { BaySign } from '../src/signs/bay/bay-art.ts';
 
 function panel(id: string, edits: Partial<BaySign> = {}) {
     const style = bayStyle(id);

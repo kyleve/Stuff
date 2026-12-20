@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { initial, styles, type Design } from '../src/design.ts';
-import { compose, framing } from '../src/layout.ts';
-import { editableLink, readDesign } from '../src/links.ts';
-import { render } from '../src/render.ts';
-import { devices, dimensions, validSize } from '../src/size.ts';
-import { stations } from '../src/stations.ts';
-import { svg } from '../src/svg.ts';
+import { initial, styles, type Design } from '../src/mosaic/design.ts';
+import { compose, framing } from '../src/mosaic/layout.ts';
+import { editableLink, readDesign } from '../src/mosaic/links.ts';
+import { render } from '../src/mosaic/render.ts';
+import { devices, dimensions, validSize } from '../src/rendering/size.ts';
+import { stations } from '../src/mosaic/stations.ts';
+import { svg } from '../src/mosaic/svg.ts';
 
 void test('editable station examples cover all eras and restore the same design', () => {
     for (const style of Object.keys(styles)) {

@@ -1,0 +1,114 @@
+import type { Design } from './design.ts';
+import { rectangle, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
+import { placeLine, typeset } from './lines.ts';
+import { placeMotif } from './motifs.ts';
+
+export function diamond(cx: number, cy: number, tile: PlaceTile) {
+    for (const side of [-1, 1]) {
+        for (const up of [-1, 1]) {
+            for (let x = 0; x < 4; x++) {
+                for (let y = 0; y < 4 - x; y++) {
+                    const cut = rectangle(x, y, 1, 1);
+                    if (x + y === 3) cut.splice(2, 1);
+                    tile(cut.map(([u, v]) => [cx + side * u, cy + up * v]), x + y < 2 ? 'accent' : 'outer');
+                }
+            }
+        }
+    }
+}
+
+// Work from the point towards the shaft. Reflect the cuts for a right arrow.
+function arrow(tip: number, cy: number, sign: number, tile: PlaceTile) {
+    const cut = (shape: Polygon) => tile(shape.map(([u, v]) => [tip + sign * u, cy + v]), 'letter');
+    for (const side of [-1, 1]) {
+        for (let y = 0; y < 6; y++) {
+            const a = side * y, b = side * (y + 1);
+            for (const x of [y, y + 1.5]) {
+                cut([[x, a], [x + 1, b], [x + 2.5, b], [x + 1.5, a]]);
+            }
+        }
+        cut([[3, 0], [4, side], [5, side], [5, 0]]);
+        for (let x = 5; x < 17; x++) cut(rectangle(x, 0, 1, side));
+    }
+}
+
+// The IND labels are one row of black tiles with an arrowhead at one
+// end and a notched tail at the other, as at 81 St–Museum of Natural History.
+function indArrow(tip: number, cy: number, sign: number, head: boolean, tile: PlaceTile) {
+    const end: Polygon = head
+        ? [[0, 0], [7, -2.4], [7, -0.8], [11, -0.8], [11, 0.8], [7, 0.8], [7, 2.4]]
+        : [[0, -2.4], [4, -0.8], [11, -0.8], [11, 0.8], [4, 0.8], [0, 2.4], [1.2, 0]];
+    tile(end.map(([u, v]) => [tip + sign * u, cy + v]), 'ivory');
+}
+
+function strip(design: Design, tabletWidth: number) {
+    const ind = design.style === 'ind';
+    const scale = ind ? 1 / 3 : 0.625;
+    const labels = (design.directions ?? []).map(({ text, arrow }) => {
+        const line = typeset(text, design.style);
+        const left = arrow === 'left' || arrow === 'both';
+        const right = arrow === 'right' || arrow === 'both';
+        const indEnds = ind && arrow !== 'none';
+        const prefix = indEnds ? 12 : left ? 22 : 0;
+        const suffix = indEnds ? 12 : right ? 22 : 0;
+        const width = line.width * scale + prefix + suffix;
+        return { line, left, right, prefix, width };
+    });
+    if (!labels.length) return;
+    const total = labels.reduce((sum, label) => sum + label.width, 0);
+    const height = ind ? 6 : 20;
+    const padding = ind ? 1 : 7;
+    const gap = ind ? 6 : 22;
+    const minimum = total + 2 * padding + (labels.length - 1) * gap;
+    // A pair of short directions can share the edges of the tablet above.
+    // Keep longer labels readable by letting the strip extend past the frame.
+    const span = labels.length === 2 && minimum > 0.72 * tabletWidth ? Math.max(tabletWidth, minimum) : minimum;
+    const width = ind ? 6 * Math.ceil(minimum / 6) : Math.ceil(span);
+    function draw(cx: number, cy: number, tile: PlaceTile) {
+        const x = cx - width / 2;
+        const y = cy - height / 2;
+        if (ind) {
+            for (let u = 0; u < width; u += 6) tile(rectangle(x + u, y, 6, 6), 'ink');
+        } else {
+            for (let u = 0; u < width; u++) {
+                for (let v = 0; v < height; v++) {
+                    const edge = Math.min(u, v, width - u - 1, height - v - 1);
+                    tile(rectangle(x + u, y + v, 1, 1), edge === 0 ? 'outer' : edge === 1 ? 'rim' : 'field');
+                }
+            }
+        }
+        const space = labels.length === 1 ? 0 : width - total - 2 * padding;
+        let start = x + (width - total - space) / 2;
+        if (!ind && space) diamond(start + labels[0].width + space / 2, cy, tile);
+        for (const { line, left, right, prefix, width: length } of labels) {
+            if (ind && (left || right)) {
+                indArrow(start, cy, 1, left, tile);
+                indArrow(start + length, cy, -1, right, tile);
+            } else {
+                if (left) arrow(start, cy, 1, tile);
+                if (right) arrow(start + length, cy, -1, tile);
+            }
+            const center = start + prefix + line.width * scale / 2;
+            placeLine(line, center, cy, scale, ind ? (shape) => tile(shape, 'ivory') : tile);
+            start += length + space;
+        }
+        return { x, y, width, height };
+    }
+    return { width, height, draw };
+}
+
+export function placeExtras(design: Design, cx: number, top: number, tabletWidth: number, tile: PlaceTile) {
+    const band = strip(design, tabletWidth);
+    const size = 32;
+    const cy = top + Math.max(design.motif ? size / 2 + 4 : 0, 12 + (band?.height ?? 0) / 2);
+    // Keep the wayfinding centered on long signs. If the artwork would
+    // interfere, center both pieces together and leave a gap between them.
+    const offset = band && design.motif ? Math.max(0, (band.width + 2 * size + 16 - tabletWidth) / 2) : 0;
+    const shift = Math.min(offset, (size + 8) / 2);
+    const stripBounds = band?.draw(cx - shift, cy, tile);
+    if (design.motif) {
+        const right = band ? Math.max(tabletWidth / 2 - size, band.width / 2 - shift + 8 + size / 2) : 0;
+        placeMotif(design.motif, cx + right, cy, size, tile, [design.text, design.line2].join(' '));
+    }
+    return stripBounds;
+}

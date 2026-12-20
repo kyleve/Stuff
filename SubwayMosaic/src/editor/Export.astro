@@ -1,0 +1,124 @@
+---
+import './export.css';
+import { devices } from '../rendering/size.ts';
+
+const icons = {
+    phone: 'M9 2h6q2 0 2 2v16q0 2-2 2H9q-2 0-2-2V4q0-2 2-2M11 19h2',
+    ipad: 'M6 2h12q2 0 2 2v16q0 2-2 2H6q-2 0-2-2V4q0-2 2-2M10 19h4',
+    laptop: 'M4 17V6q0-1 1-1h14q1 0 1 1v11M1 17h22l-2 2H3z',
+    desktop: 'M4 4h16q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V6q0-2 2-2M12 17v4m-4 0h8',
+    wide: 'M2 6q10 2 20 0v10q-10 2-20 0zM12 17v3m-4 0h8',
+};
+---
+
+<dialog id="export" aria-labelledby="export-title">
+    <form method="dialog"><button aria-label="Close export" class="close">×</button></form>
+    <h2 id="export-title">Export mosaic</h2>
+    <div class="export-layout">
+        <div class="proof-wrap">
+            <canvas id="proof" aria-hidden="true" hidden></canvas>
+            <button id="expand-proof" aria-label="Enlarge preview" aria-haspopup="dialog" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>
+            </button>
+            <p id="proof-progress" class="progress" role="status"></p>
+        </div>
+        <div class="export-settings">
+            <fieldset id="export-options" aria-label="File settings">
+                <div class="export-row">
+                    <fieldset id="format">
+                        <legend>File format</legend>
+                        <div class="export-choices">
+                            <label><input id="png" type="radio" name="format" value="png" checked />PNG</label>
+                            <label><input type="radio" name="format" value="svg" />SVG</label>
+                        </div>
+                    </fieldset>
+                    <fieldset id="frame-options">
+                        <legend>Frame</legend>
+                        <div class="export-choices">
+                            <label><input type="radio" name="frame" value="mosaic" checked /><span id="art-frame">Mosaic</span></label>
+                            <label>
+                                <input id="wallpaper" type="radio" name="frame" value="wallpaper" />
+                                Wallpaper
+                            </label>
+                        </div>
+                    </fieldset>
+                </div>
+                <p id="flat-detail" hidden></p>
+                <fieldset id="devices" hidden>
+                    <legend>Screen <span id="aspect"></span></legend>
+                    <button type="button" id="rotate">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>
+                        Rotate
+                    </button>
+                    <div class="export-choices">
+                        {Object.entries(devices).map(([id, device]) => (
+                            <label>
+                                <input type="radio" name="device" value={id} checked={id === 'phone'} />
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons[id as keyof typeof icons]}/></svg>
+                                {device.name}
+                            </label>
+                        ))}
+                    </div>
+                </fieldset>
+                <div id="wall-option">
+                    <label class="export-check">
+                        <input id="include-wall" type="checkbox" checked aria-describedby="wall-detail" />
+                        <span id="background-label">Include surrounding wall</span>
+                    </label>
+                    <p id="wall-detail">Uncheck for a transparent background.</p>
+                </div>
+                <div id="margin-option">
+                    <div class="caption">
+                        <label id="margin-label" for="wall-margin">Wall margin</label>
+                        <output id="margin-value" for="wall-margin">1 row</output>
+                    </div>
+                    <input id="wall-margin" type="range" min="0" max="6" value="1" step="0.5"/>
+                </div>
+                <fieldset id="resolution">
+                    <legend id="size-title">Long edge</legend>
+                    <output id="file-detail" aria-live="polite"></output>
+                    <div class="export-choices">
+                        <label><input type="radio" name="size" value="1024" />1,024</label>
+                        <label><input type="radio" name="size" value="2048" />2,048</label>
+                        <label><input type="radio" name="size" value="4096" checked />4,096</label>
+                        <label><input type="radio" name="size" value="custom" />Custom</label>
+                    </div>
+                    <div id="custom-size" hidden>
+                        <label class="export-check"><input id="exact-size" type="checkbox" />Exact dimensions</label>
+                        <div id="edge-row">
+                            <label for="long-edge">Long edge in pixels</label>
+                            <input id="long-edge" type="number" inputmode="numeric" min="128" max="8192" step="1"
+                                value="4096" aria-describedby="size-error" />
+                        </div>
+                        <div id="dimension-row" hidden>
+                            <label>Width (px)
+                                <input id="export-width" type="number" inputmode="numeric" min="128" max="8192"
+                                    step="1" aria-describedby="size-error" />
+                            </label>
+                            <span aria-hidden="true">×</span>
+                            <label>Height (px)
+                                <input id="export-height" type="number" inputmode="numeric" min="128" max="8192"
+                                    step="1" aria-describedby="size-error" />
+                            </label>
+                        </div>
+                    </div>
+                    <p id="size-error" role="alert"></p>
+                </fieldset>
+                <p id="vector-detail" hidden>Editable vector tiles with simplified shading. Resize freely in a vector editor.</p>
+            </fieldset>
+            <div class="export-actions">
+                <button id="share-image" hidden>Share PNG</button>
+                <button id="download" class="primary" aria-live="polite">Download PNG</button>
+            </div>
+            <p id="share-status" role="status"></p>
+            <p id="download-error" role="alert"></p>
+        </div>
+    </div>
+</dialog>
+
+<dialog id="large-preview" aria-label="Export preview">
+    <button aria-label="Close preview">
+        <canvas aria-hidden="true"></canvas>
+        <span aria-hidden="true">×</span>
+    </button>
+</dialog>

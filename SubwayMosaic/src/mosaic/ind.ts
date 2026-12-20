@@ -1,0 +1,355 @@
+import { type Glyph, type Point, type Polygon, random, rectangle } from '../rendering/geometry.ts';
+
+// On the IND 23rd and 46th Street tablets the large letters stand fifteen
+// squares tall. Three squares usually span a stroke, even as it bends.
+export const indPitch = 16 / 15;
+
+// A cut connects the two edges of a stroke. The cells between successive
+// cuts share the same joints, including the wedges on the inside of a bend.
+type Cut = [number, number, number, number];
+
+function across([x, y, u, v]: Cut, t: number): Point {
+    return [x + (u - x) * t, y + (v - y) * t];
+}
+
+export function indGlyph(ch: string, seed: number): Glyph {
+    const pieces: Polygon[] = [];
+    const roll = random(seed);
+
+    function finish(width: number): Glyph {
+        return {
+            width: width * indPitch,
+            face: pieces.map(poly => poly.map(([x, y]) => [x * indPitch, y * indPitch])),
+            outline: [],
+        };
+    }
+
+    function block(x: number, y: number, width: number, height: number) {
+        for (let row = 0; row < height; row++) {
+            for (let col = 0; col < width; col++) {
+                pieces.push(rectangle(x + col, y + row, 1, 1));
+            }
+        }
+    }
+
+    function band(count: number, cut: (t: number) => Cut, lanes = 3) {
+        let previous = cut(0);
+        for (let i = 1; i <= count; i++) {
+            const next = cut(i === count ? 1 : (i + (roll() - 0.5) * 0.13) / count);
+            for (let j = 0; j < lanes; j++) {
+                const a = j / lanes;
+                const b = (j + 1) / lanes;
+                pieces.push([across(previous, a), across(next, a), across(next, b), across(previous, b)]);
+            }
+            previous = next;
+        }
+    }
+
+    function diagonal(start: Cut, end: Cut, lanes = 3) {
+        const [x, y] = across(start, 0.5);
+        const [u, v] = across(end, 0.5);
+        const length = Math.hypot(u - x, v - y);
+        // Keep the end cuts flush with the cap and baseline. Swing intermediate
+        // cuts toward the normal so they run across rather than along the stroke.
+        const skew = (cut: Cut) =>
+            ((cut[2] - cut[0]) * (u - x) + (cut[3] - cut[1]) * (v - y)) / (2 * length * length);
+        band(Math.round(length), t => {
+            const limit = Math.min(t, 1 - t) * 0.65;
+            const offset = Math.max(-limit, Math.min(limit, skew(start) * (1 - t) + skew(end) * t));
+            return [
+                start[0] + (end[0] - start[0]) * (t + offset),
+                start[1] + (end[1] - start[1]) * (t + offset),
+                start[2] + (end[2] - start[2]) * (t - offset),
+                start[3] + (end[3] - start[3]) * (t - offset),
+            ];
+        }, lanes);
+    }
+
+    // The A and V join over a narrow, flat-ended cap. Building both slopes
+    // one course at a time lets their joints meet on the central seam.
+    function chevron(up: boolean) {
+        for (const side of [-1, 1]) {
+            const x = (offset: number) => 6.5 + side * offset;
+            const y = (height: number) => up ? height : 15 - height;
+            band(14, t => {
+                const outer = t * 15;
+                const inner = outer + (1 - t) * (2.1 - t);
+                return [x(0.65 + 0.39 * outer), y(outer), x(Math.max(0, 0.39 * (inner - 6.2))), y(inner)];
+            });
+        }
+        pieces.push([[5.85, up ? 0 : 15], [7.15, up ? 0 : 15], [6.5, up ? 2.1 : 12.9]]);
+    }
+
+    function arc(x: number, y: number, r: number, from: number, to: number, lanes = 3) {
+        const radians = Math.PI / 180;
+        const length = Math.abs(to - from) * radians * (r - lanes / 2);
+        band(Math.round(length), t => {
+            const angle = (from + (to - from) * t) * radians;
+            const dx = Math.cos(angle);
+            const dy = Math.sin(angle);
+            return [x + r * dx, y + r * dy, x + (r - lanes) * dx, y + (r - lanes) * dy];
+        }, lanes);
+    }
+
+    function bend(count: number, a: Cut, b: Cut, c: Cut, d: Cut, lanes = 3) {
+        band(count, t => {
+            const s = 1 - t;
+            const v = (i: number) => s ** 3 * a[i] + 3 * s * s * t * b[i] + 3 * s * t * t * c[i] + t ** 3 * d[i];
+            return [v(0), v(1), v(2), v(3)];
+        }, lanes);
+    }
+
+    function bowl(top: number, bottom: number, x = 6) {
+        const r = (bottom - top) / 2;
+        block(3, top, x - 3, 3);
+        arc(x, top + r, r, -90, 90);
+        block(3, bottom - 3, x - 3, 3);
+    }
+
+    function roundLetter() {
+        arc(6, 6, 6, 180, 360);
+        block(0, 6, 3, 3);
+        block(9, 6, 3, 3);
+        arc(6, 9, 6, 0, 180);
+    }
+
+    // A raised suffix has its own two-tile strokes. Shrinking normal capitals
+    // would also shrink their joints and leave a fine grid only on these letters.
+    function suffix() {
+        if (ch === 'ST') {
+            bend(5, [5.9, 0.7, 4.9, 2.4], [3, -0.8, 3.1, 1.6], [0, 0.4, 2, 1.8], [0, 2.3, 2, 2.3], 2);
+            bend(6, [0, 2.3, 2, 2.3], [0, 5.2, 2, 3], [4, 4.4, 6, 2.7], [4, 5.7, 6, 5.7], 2);
+            bend(5, [4, 5.7, 6, 5.7], [4, 6.4, 6, 7.6], [2.8, 6.4, 3, 8.8], [1, 5.5, 0, 7.2], 2);
+            block(7, 0, 6, 2);
+            block(9, 2, 2, 6);
+        } else if (ch === 'TH') {
+            block(0, 0, 6, 2);
+            block(2, 2, 2, 6);
+            block(7, 0, 2, 8);
+            block(9, 3, 2, 2);
+            block(11, 0, 2, 8);
+        } else {
+            if (ch === 'ND') {
+                block(0, 0, 2, 8);
+                block(4, 0, 2, 8);
+                diagonal([0, 0, 2, 0], [4, 8, 6, 8], 2);
+            } else {
+                block(0, 0, 2, 8);
+                block(2, 0, 1, 2);
+                block(2, 4, 1, 2);
+                arc(3, 3, 3, -90, 90, 2);
+                diagonal([2, 5.8, 4.4, 5.5], [4, 8, 6.4, 8], 2);
+            }
+            block(7, 0, 2, 8);
+            block(9, 0, 1, 2);
+            block(9, 6, 1, 2);
+            arc(10, 3, 3, -90, 0, 2);
+            block(11, 3, 2, 2);
+            arc(10, 5, 3, 0, 90, 2);
+        }
+        block(0, 10, 13, 2);
+        return finish(13);
+    }
+
+    switch (ch) {
+        case 'ST': case 'ND': case 'RD': case 'TH':
+            return suffix();
+        case 'A':
+            chevron(true);
+            block(4, 10, 5, 3);
+            return finish(13);
+        case 'B':
+            block(0, 0, 3, 15);
+            bowl(0, 9, 5);
+            bowl(6, 15);
+            return finish(11);
+        case 'C': case 'G':
+            arc(6, 6, 6, 180, 335);
+            block(0, 6, 3, 3);
+            if (ch === 'C') {
+                arc(6, 9, 6, 25, 180);
+            } else {
+                arc(6, 9, 6, 0, 180);
+                block(6, 6, 6, 3);
+            }
+            return finish(12);
+        case 'D':
+            block(0, 0, 3, 15);
+            block(3, 0, 3, 3);
+            arc(6, 6, 6, -90, 0);
+            block(9, 6, 3, 3);
+            arc(6, 9, 6, 0, 90);
+            block(3, 12, 3, 3);
+            return finish(12);
+        case 'E': case 'F':
+            block(0, 0, 3, 15);
+            block(3, 0, 7, 3);
+            block(3, 6, 5, 3);
+            if (ch === 'E') block(3, 12, 7, 3);
+            return finish(10);
+        case 'H':
+            block(0, 0, 3, 15);
+            block(3, 6, 6, 3);
+            block(9, 0, 3, 15);
+            return finish(12);
+        case 'I':
+            block(0, 0, 3, 15);
+            return finish(3);
+        case 'J':
+            block(7, 0, 3, 10);
+            arc(5, 10, 5, 0, 165);
+            return finish(10);
+        case 'K':
+            block(0, 0, 3, 15);
+            diagonal([8, 0, 12, 0], [3, 6, 3, 10.5]);
+            diagonal([4, 8, 6.6, 6], [8.4, 15, 12.3, 15]);
+            return finish(12);
+        case 'L':
+            block(0, 0, 3, 15);
+            block(3, 12, 7, 3);
+            return finish(10);
+        case 'M':
+            diagonal([0, 0, 3, 0], [7.5, 13, 7.5, 7.3]);
+            diagonal([15, 0, 12, 0], [7.5, 13, 7.5, 7.3]);
+            block(0, 0, 3, 15);
+            block(12, 0, 3, 15);
+            return finish(15);
+        case 'N':
+            diagonal([2, 4, 3, 0], [9, 15, 10, 11]);
+            block(0, 0, 3, 15);
+            block(9, 0, 3, 15);
+            return finish(12);
+        case 'O': case 'Q':
+            roundLetter();
+            if (ch === 'Q') diagonal([5, 10, 8.6, 10], [9, 16, 12.6, 16]);
+            return finish(12);
+        case 'P': case 'R':
+            block(0, 0, 3, 15);
+            if (ch === 'R') diagonal([4, 9, 7.5, 9], [8, 15, 11.5, 15]);
+            bowl(0, 10);
+            return finish(ch === 'P' ? 11 : 12);
+        case 'S':
+            bend(9, [10, 1.6, 8.5, 4.1], [5.1, -1.5, 5.9, 2.3], [0.5, 0.3, 3.5, 2.8], [0.5, 4.2, 3.5, 4.2]);
+            bend(10, [0.5, 4.2, 3.5, 4.2], [0.5, 9.2, 3.5, 5.7], [8, 9.1, 11, 5.8], [8, 10.6, 11, 10.6]);
+            bend(10, [8, 10.6, 11, 10.6], [8, 12.2, 11, 14.5], [5.9, 12.8, 5.9, 17.1], [1.7, 9.8, 0, 12.4]);
+            return finish(11);
+        case 'T':
+            block(0, 0, 11, 3);
+            block(4, 3, 3, 12);
+            return finish(11);
+        case 'U':
+            block(0, 0, 3, 9);
+            block(9, 0, 3, 9);
+            arc(6, 9, 6, 0, 180);
+            return finish(12);
+        case 'V':
+            chevron(false);
+            return finish(13);
+        case 'W':
+            for (const direction of [-1, 1]) {
+                const x = (offset: number) => 8 + direction * offset;
+                diagonal([x(8), 0, x(5.1), 0], [x(4.5), 15, x(4), 7.7]);
+                diagonal([x(0.5), 0, 8, 7.3], [x(4), 7.7, x(3.5), 15]);
+                block(x(4) - 0.5, 12, 1, 3);
+                pieces.push([[x(4.5), 12], [x(3.5), 12], [x(4), 7.7]]);
+            }
+            block(7.5, 0, 1, 3);
+            pieces.push([[7.5, 3], [8.5, 3], [8, 7.3]]);
+            return finish(16);
+        case 'X':
+            diagonal([8.4, 0, 12, 0], [0, 15, 3.6, 15]);
+            diagonal([0, 0, 3.6, 0], [8.4, 15, 12, 15]);
+            return finish(12);
+        case 'Y':
+            diagonal([0, 0, 3.5, 0], [5, 9, 8, 9]);
+            diagonal([13, 0, 9.5, 0], [8, 9, 5, 9]);
+            block(5, 9, 3, 6);
+            return finish(13);
+        case 'Z':
+            block(0, 0, 11, 3);
+            block(0, 12, 11, 3);
+            diagonal([7.3, 3, 11, 3], [0, 12, 3.7, 12]);
+            return finish(11);
+        case '0':
+            roundLetter();
+            return finish(12);
+        case '1':
+            block(3, 0, 3, 15);
+            diagonal([0, 2.4, 1.6, 4.6], [3, 0, 3, 3.6]);
+            return finish(6);
+        case '2':
+            bend(10, [0, 2, 1.9, 4.4], [4.8, -1.8, 4.6, 2.1], [10, 0.4, 7, 3], [10, 4.3, 7, 4.3]);
+            bend(10, [10, 4.3, 7, 4.3], [10, 8.8, 7, 6.1], [3, 8.9, 0, 6.5], [3, 11.5, 0, 11.5]);
+            block(0, 11, 3, 1);
+            block(0, 12, 10, 3);
+            return finish(10);
+        case '3':
+            bend(8, [0.7, 1.6, 2.4, 4], [4.8, -1.3, 4.4, 2.5], [9.5, 0, 6.5, 2.8], [9.5, 4.5, 6.5, 4.5]);
+            arc(5, 4.5, 4.5, 0, 90);
+            arc(5, 10.5, 4.5, -90, 0);
+            bend(9, [9.5, 10.5, 6.5, 10.5], [9.5, 15.2, 6.5, 12.4], [4.1, 16.6, 4.3, 12.2], [0, 13, 1.9, 10.6]);
+            return finish(10);
+        case '4':
+            block(8, 0, 3, 9);
+            diagonal([8, 0, 8, 4.8], [0, 9, 4.2, 9]);
+            block(0, 9, 13, 3);
+            block(8, 12, 3, 3);
+            return finish(13);
+        case '5':
+            block(1, 0, 9, 3);
+            block(1, 3, 3, 5);
+            block(4, 5, 1, 3);
+            arc(5, 10, 5, -90, 90);
+            bend(5, [5, 15, 5, 12], [3, 15, 4, 12], [1.3, 14.2, 3, 11.8], [0, 13, 2, 10.7]);
+            return finish(10);
+        case '6': case '9':
+            arc(5.5, 10, 5, -145, 180);
+            bend(6, [0.5, 10, 3.5, 10], [0, 7, 3, 7], [0.2, 5, 3, 5.5], [1, 3.6, 3.7, 4.9]);
+            bend(10, [1, 3.6, 3.7, 4.9], [2.7, -0.3, 4.4, 2.8], [7.8, -1.2, 6.2, 2], [11, 2.1, 9, 4.4]);
+            if (ch === '9') {
+                for (const poly of pieces) for (const point of poly) {
+                    point[0] = 11 - point[0];
+                    point[1] = 15 - point[1];
+                }
+            }
+            return finish(11);
+        case '7':
+            block(0, 0, 11, 3);
+            diagonal([7.6, 3, 11, 3], [1.4, 15, 4.8, 15]);
+            return finish(11);
+        case '8':
+            arc(5, 4.5, 4.5, 0, 360);
+            arc(5, 10, 5, 0, 360);
+            return finish(10);
+        case '&':
+            arc(5.4, 4.1, 4.1, 140, 385);
+            bend(7, [9.12, 5.83, 6.4, 4.56], [8.1, 8, 5.8, 5.9], [3, 8.8, 0, 6.4], [3, 10.5, 0, 10.5]);
+            bend(12, [3, 10.5, 0, 10.5], [3, 13.4, 0, 17], [9.3, 12, 11, 16.6], [10.3, 7.6, 13.2, 8.3]);
+            diagonal([2.25, 6.74, 4.56, 4.81], [10, 15, 14.1, 15]);
+            return finish(14);
+        case '!':
+            block(0, 0, 3, 10);
+            block(0, 12, 3, 3);
+            return finish(3);
+        case '/':
+            diagonal([6, 0, 9, 0], [0, 15, 3, 15]);
+            return finish(9);
+        case '-':
+            block(0, 7, 6, 2);
+            return finish(6);
+        case "'":
+            diagonal([1, 0, 3, 0], [0, 4, 2, 4], 2);
+            return finish(3);
+        case ',':
+            diagonal([1, 13, 3, 13], [0, 17, 2, 17], 2);
+            return finish(3);
+        case '·':
+            block(0, 7, 2, 2);
+            return finish(2);
+        case '.':
+            block(0, 13, 2, 2);
+            return finish(2);
+        default:
+            return finish(5);
+    }
+}

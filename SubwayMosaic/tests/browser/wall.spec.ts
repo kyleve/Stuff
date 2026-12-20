@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { AxeBuilder } from '@axe-core/playwright';
-import { stations } from '../../src/stations.ts';
-import { readDesign } from '../../src/links.ts';
+import { stations } from '../../src/mosaic/stations.ts';
+import { readDesign } from '../../src/mosaic/links.ts';
 
 async function ready(page: Page) {
     await expect(page.locator('#copy-link')).toBeEnabled();

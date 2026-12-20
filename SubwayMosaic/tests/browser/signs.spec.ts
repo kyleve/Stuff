@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import type { Family } from '../../src/signs.ts';
+import type { Family } from '../../src/signs/signs.ts';
 
 async function ready(page: Page) {
     await expect(page.locator('#preview')).toHaveAttribute('aria-busy', 'false');

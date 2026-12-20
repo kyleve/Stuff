@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { signExamples } from '../src/sign-library.ts';
-import { readDesign } from '../src/links.ts';
-import { readSign, signLink, validateSign } from '../src/sign-links.ts';
-import type { RailSign, StationSign, TransitSign, Wayfinding } from '../src/signs.ts';
+import { signExamples } from '../src/signs/mta/sign-library.ts';
+import { readDesign } from '../src/mosaic/links.ts';
+import { readSign, signLink, validateSign } from '../src/signs/sign-links.ts';
+import type { RailSign, StationSign, TransitSign, Wayfinding } from '../src/signs/signs.ts';
 
 const address = 'https://example.test/Stuff/subway-tile/?demo=1';
 const station: StationSign = {

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { alphabet, motifs, type Motif } from '../src/design.ts';
-import type { Material, Polygon } from '../src/geometry.ts';
-import { placeMotif } from '../src/motifs.ts';
+import { alphabet, motifs, type Motif } from '../src/mosaic/design.ts';
+import type { Material, Polygon } from '../src/rendering/geometry.ts';
+import { placeMotif } from '../src/mosaic/motifs.ts';
 
 function pieces(motif: Motif, text: string) {
     const tiles: { shape: Polygon; material: Material }[] = [];

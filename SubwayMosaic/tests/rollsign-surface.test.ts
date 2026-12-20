@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bayExample, bayStyle } from '../src/agencies.ts';
-import { rollsignWindows } from '../src/rollsign-surface.ts';
+import { bayExample, bayStyle } from '../src/signs/agencies.ts';
+import { rollsignWindows } from '../src/signs/muni/rollsign-surface.ts';
 
 void test('the two PCC windows follow the SVG blinds when either name widens the sign', () => {
     const style = bayStyle('pcc');

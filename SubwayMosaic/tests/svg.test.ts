@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { initial } from '../src/design.ts';
-import { compose, framing } from '../src/layout.ts';
-import { svg } from '../src/svg.ts';
+import { initial } from '../src/mosaic/design.ts';
+import { compose, framing } from '../src/mosaic/layout.ts';
+import { svg } from '../src/mosaic/svg.ts';
 
 void test('each tile has an editable polygon in layout order, with optional wall tiles', () => {
     for (const style of ['irt', 'dual', 'ind'] as const) {

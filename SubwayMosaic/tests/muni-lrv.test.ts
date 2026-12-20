@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bayExample, bayStyle } from '../src/agencies.ts';
-import type { BaySign } from '../src/bay-art.ts';
-import { signImage } from '../src/sign-render.ts';
+import { bayExample, bayStyle } from '../src/signs/agencies.ts';
+import type { BaySign } from '../src/signs/bay/bay-art.ts';
+import { signImage } from '../src/signs/sign-render.ts';
 
 const measure = (s: string, size: number) => s.length * size * .55;
 

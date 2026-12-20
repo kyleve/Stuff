@@ -1,14 +1,14 @@
 ---
-import { styles } from '../design.ts';
-import { agencies, agencyFor, allFamilies, familyKeys } from '../agencies.ts';
-import { bartPath, wormPath } from '../bay-art.ts';
-import BayControls from '../BayControls.astro';
-import SignControls from '../SignControls.astro';
-import Controls from '../Controls.astro';
-import Library from '../Library.astro';
-import Export from '../Export.astro';
-import '../studio.css';
-import '../agency.css';
+import { styles } from '../mosaic/design.ts';
+import { agencies, agencyFor, allFamilies, familyKeys } from '../signs/agencies.ts';
+import { bartPath, wormPath } from '../signs/bay/bay-art.ts';
+import BayControls from '../editor/BayControls.astro';
+import SignControls from '../editor/SignControls.astro';
+import Controls from '../editor/Controls.astro';
+import Library from '../editor/Library.astro';
+import Export from '../editor/Export.astro';
+import '../editor/studio.css';
+import '../editor/agency.css';
 
 const title = 'Station Type · MTA, Muni & BART Signs';
 const description = 'Make a New York subway mosaic, a Muni destination display or a BART station sign. Customize lettering from real transit signs and save a PNG or SVG.';
@@ -111,7 +111,7 @@ const previewAlt = 'STATION TYPE in cream mosaic letters on blue tiles with a go
         </dialog>
         <noscript>Enable JavaScript to create and download a sign.</noscript>
         <script>
-            import '../studio.ts';
+            import '../editor/studio.ts';
         </script>
     </body>
 </html>

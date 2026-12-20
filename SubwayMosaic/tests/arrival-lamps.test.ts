@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lampBanks } from '../src/arrival-lamps.ts';
+import { lampBanks } from '../src/signs/bart/arrival-lamps.ts';
 
 void test('unlit lamps give no spill and a single lamp emits from its own center', () => {
     const mask = new Float32Array(180 * 50);
