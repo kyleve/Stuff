@@ -2,11 +2,13 @@
 
 import argparse
 from dataclasses import dataclass
+from http.client import HTTPException
 import json
 import os
 from pathlib import Path
 import plistlib
 import re
+import subprocess
 import sys
 import time
 from typing import Optional, Union
@@ -22,7 +24,9 @@ from Tools.InstallerKit.installer_installation import (
     site_url,
     validate_build_details,
     validate_bundle_version,
+    validate_channel,
 )
+from Tools.repository import repository_root
 
 
 LABEL = "installable"
@@ -306,6 +310,86 @@ def source_available(app, plan, repository, fetch):
     )
 
 
+def ensure_push_history(root, sha):
+    # The plan job checks out one commit. The classifier needs ancestry
+    # and file modes, but does not need older file contents or LFS assets.
+    if (
+        subprocess.check_output(
+            ["git", "rev-parse", "--is-shallow-repository"], cwd=root, timeout=10
+        ).strip()
+        == b"true"
+    ):
+        subprocess.run(
+            [
+                "git",
+                "fetch",
+                "--unshallow",
+                "--filter=blob:none",
+                "--no-tags",
+                "origin",
+                sha,
+            ],
+            cwd=root,
+            capture_output=True,
+            timeout=60,
+            check=True,
+        )
+
+
+def subway_only_since_release(app, event, repository, sha):
+    """Skip an automatic Where build only when the published app is current."""
+    # Installer setup also imports this module in a checkout without CI tools.
+    from Tools.ci_changes import classify_diff
+    from Tools.InstallerKit.installer_update_feed import (
+        GitHubUpdateFeed,
+        app_in,
+        channel_in,
+    )
+
+    if app.id != "where" or event.get("forced") is not False or event["after"] != sha:
+        return False
+    try:
+        root = repository_root(__file__)
+        ensure_push_history(root, sha)
+        before = event["before"]
+        if not classify_diff(root, before, sha, pull_request=False).subway_mosaic_only:
+            return False
+
+        # A web push can supersede an earlier app build before it publishes.
+        # Check everything since the last installable release as well.
+        feed = GitHubUpdateFeed(repository, os.environ["GH_TOKEN"])
+        catalog, _ = feed.load()
+        published = app_in(catalog, app.id)
+        channel = channel_in(catalog, app.id, "main")
+        if (
+            not channel
+            or published["bundleIdentifier"] != app.bundle_identifier
+            or channel["active"] is not True
+            or "buildStatus" in channel
+        ):
+            return False
+        validate_channel(app.id, channel, repository, os.environ["INSTALLER_FEED_URL"])
+        base = channel["releases"][0]["sha"]
+        return (
+            base == before
+            or classify_diff(root, base, sha, pull_request=False).subway_mosaic_only
+        )
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+        HTTPException,
+        subprocess.SubprocessError,
+    ) as error:
+        print(
+            f"Cannot verify changes since the last release ({type(error).__name__}). Keeping the archive.",
+            file=sys.stderr,
+        )
+        return False
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("plan", "finish"))
@@ -345,6 +429,16 @@ def main(argv=None):
             if not source_available(app, plan, args.repository, github_fetch):
                 print(
                     f"Skipping {app.id}: source directory is absent at the selected commit.",
+                    file=sys.stderr,
+                )
+                plan = None
+            if (
+                args.event_name == "push"
+                and isinstance(plan, Publication)
+                and subway_only_since_release(app, event, args.repository, args.sha)
+            ):
+                print(
+                    f"Skipping {app.id}: only Subway Mosaic and documentation changed since the last main build.",
                     file=sys.stderr,
                 )
                 plan = None

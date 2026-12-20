@@ -151,6 +151,15 @@ class MergedValidationTests(unittest.TestCase):
         self.native.return_value = None
         self.assertFalse(self.classify(base=self.before).skip_validation)
 
+    def main_update(self):
+        return {
+            "activity_type": "pr_merge",
+            "timestamp": self.pr["merged_at"],
+            "ref": "refs/heads/main",
+            "before": self.before,
+            "after": self.landed,
+        }
+
     def test_subway_mosaic_push_requires_the_skipped_job_and_exact_landed_scope(self):
         self.squash("mosaic", "SubwayMosaic/src/sign.ts", "export const size = 72\n")
         self.actions.return_value = ActionsRun(
@@ -159,6 +168,10 @@ class MergedValidationTests(unittest.TestCase):
             subway_mosaic_only=True,
         )
         self.assert_merge_command("Subway Mosaic push")
+        self.responses["activity?ref=refs/heads/main&per_page=1"] = [
+            {**self.main_update(), "timestamp": "2026-11-19T23:59:59Z"}
+        ]
+        self.assert_merge_command("Subway Mosaic push", base="")
         self.assertTrue(self.native.call_args.kwargs["skip_native"])
         self.assertFalse(self.native.call_args.kwargs["mr_review_only"])
         self.native.reset_mock()
@@ -170,13 +183,7 @@ class MergedValidationTests(unittest.TestCase):
     def test_scoped_merge_uses_the_actual_previous_main_tip_for_circleci(self):
         self.land_mr_review()
         path = "activity?ref=refs/heads/main&per_page=1"
-        update = {
-            "activity_type": "pr_merge",
-            "timestamp": self.pr["merged_at"],
-            "ref": "refs/heads/main",
-            "before": self.before,
-            "after": self.landed,
-        }
+        update = self.main_update()
         self.responses[path] = [update]
         self.assertTrue(self.classify().skip_validation)
         self.responses[path] = [{**update, "before": self.old_main}]
@@ -194,7 +201,7 @@ class MergedValidationTests(unittest.TestCase):
         self.assertFalse(self.classify(base=self.before).skip_validation)
         self.native.assert_not_called()
 
-    def assert_merge_command(self, reason):
+    def assert_merge_command(self, reason, *, base=None):
         stdout, stderr = io.StringIO(), io.StringIO()
         with (
             patch("Tools.ci_changes.repository_root", return_value=self.root),
@@ -214,7 +221,7 @@ class MergedValidationTests(unittest.TestCase):
                     "--head",
                     self.landed,
                     "--base",
-                    self.before,
+                    self.before if base is None else base,
                 ]
             )
         self.assertEqual(status, 0)
@@ -229,21 +236,24 @@ class MergedValidationTests(unittest.TestCase):
     def test_circleci_uses_only_the_matching_main_ref_update_for_missing_before(self):
         self.actions.return_value = ActionsRun(self.actions.return_value.url, True)
         path = "activity?ref=refs/heads/main&per_page=1"
-        update = {
-            "activity_type": "pr_merge",
-            "timestamp": self.pr["merged_at"],
-            "ref": "refs/heads/main",
-            "before": self.before,
-            "after": self.landed,
-        }
+        update = self.main_update()
         self.responses[path] = [update]
         self.assertTrue(self.classify().skip_validation)
+        # The PR merged at midnight. CircleCI has no base SHA in its event.
+        update["timestamp"] = "2026-11-19T23:59:59Z"
+        self.assert_merge_command("documentation-only push", base="")
+        self.sleep.assert_not_called()
+        self.native.reset_mock()
         for updates in (
             [],
             [update, update],
             [{**update, "ref": "refs/heads/other"}],
             [{**update, "after": self.head}],
             [{**update, "timestamp": "2026-11-19T00:00:00Z"}],
+            [{**update, "timestamp": "2026-11-19T23:59:58Z"}],
+            [{**update, "timestamp": "2026-11-20T00:00:01Z"}],
+            [{**update, "timestamp": "2026-11-20T00:00:00"}],
+            [{**update, "timestamp": None}],
             [{**update, "activity_type": "push"}],
             [{**update, "before": self.old_main}],
             [{**update, "before": "invalid"}],
@@ -251,6 +261,10 @@ class MergedValidationTests(unittest.TestCase):
             with self.subTest(updates=updates):
                 self.responses[path] = updates
                 self.assertFalse(self.classify().skip_validation)
+        self.pr["merged_at"] = update["timestamp"] = "2026-11-31T00:00:00Z"
+        self.responses[path] = [update]
+        self.assertFalse(self.classify().skip_validation)
+        self.native.assert_not_called()
 
     def test_waits_for_empty_or_unmerged_pr_association(self):
         for initial in ([], [dict(self.pr, state="open", merged_at=None)]):

@@ -1,5 +1,6 @@
 """Canonical HTTPS locations and OTA manifests for registered iOS app releases."""
 
+from datetime import datetime
 import plistlib
 import re
 from urllib.parse import urlsplit, urlencode
@@ -88,6 +89,31 @@ def validate_release(release, repository, app_id, channel, feed_url):
         if channel == "main":
             raise ValueError("Main releases cannot have a pull request title")
         validate_pull_request_title(release["pullRequestTitle"])
+
+
+def validate_channel(app_id, channel, repository, feed_url):
+    name = channel["name"]
+    if (
+        not re.fullmatch(r"main|pr-[1-9][0-9]*", name)
+        or type(channel["active"]) is not bool
+    ):
+        raise ValueError("Invalid update channel")
+    if channel["active"] and not channel["releases"]:
+        raise ValueError("Active channel has no releases")
+    prior = None
+    for release in channel["releases"]:
+        validate_release(release, repository, app_id, name, feed_url)
+        order = (release["id"]["run"], release["id"]["attempt"])
+        if prior is not None and order >= prior:
+            raise ValueError("Releases must be unique and newest first")
+        prior = order
+        if not re.fullmatch(r"[0-9a-f]{40}", release["sha"]):
+            raise ValueError("Invalid build commit")
+        if not re.fullmatch(
+            r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", release["publishedAt"]
+        ):
+            raise ValueError("Publication date must use UTC")
+        datetime.fromisoformat(release["publishedAt"].replace("Z", "+00:00"))
 
 
 def manifest(app, release):
