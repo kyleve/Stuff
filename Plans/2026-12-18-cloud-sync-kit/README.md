@@ -4,7 +4,7 @@ A traveler changes the destination of a stay on their iPhone. Their offline iPad
 
 WhereCore would declare what each change means. **CloudSyncKit** would handle how devices save, exchange and combine those changes. A screen should read an ordinary, consistent local result even after months offline.
 
-**[Phase 01 results](experiment-results.md)** · Independent field edits survived. Keeping just the winning revision gave the wrong answer in four of six clock orders. A linked move also needed the dates used to validate it. These local experiments support further investigation. Domain conflicts and real delivery remain open.
+**[Phase 01 results](experiment-results.md)** · Independent field edits survived. Keeping just the winning revision gave the wrong answer in four of six clock orders. A linked move also needed the dates used to validate it. The [date fallback](02-local-contexts.md#which-dates-should-survive) is a subsequent design decision. Concurrent deletion and real delivery remain open.
 
 ## What should survive a save?
 
@@ -22,7 +22,7 @@ Keeping both whole revisions preserves evidence, yet neither says which field th
 
 ## What survives many saves?
 
-**Start with versioned objects.** An outer save groups all its edits into one local commit. Last write wins for each independently editable value. A recipient needs the combined result and can skip intermediate saves. A later destination edit cannot override a departure the author left untouched.
+**Start with versioned objects.** An outer save groups all its edits into one local commit. Last write wins by default for each independently editable value. [Declared merge policies](02-local-contexts.md#one-policy-interface) can refine that choice. A recipient needs the combined result and can skip intermediate saves. A later destination edit cannot override a departure the author left untouched.
 
 Illustrative offline edits to the same stay. Both devices start in France through March 10. Times are UTC on the same day.
 
@@ -49,6 +49,7 @@ This replaces the [original proposal](https://github.com/kyleve/Stuff/blob/2de4d
 
 ## Review focus
 
+- [Two date conflicts](02-local-contexts.md#which-dates-should-survive) Can a clean reader recover the pair that the later author validated while keeping an independent region change?
 - [A valid trip that stalls](experiment-results.md#why-a-valid-save-can-get-stuck) Can each reader discover every date it needs to validate a move after an intermediate date disappears?
 - [Clock rollback](experiment-results.md#when-a-lost-edit-matters) Which competing values can be discarded safely before the next writer reconnects?
 - [Three saves, one upload](#what-survives-many-saves) Could combining edits accidentally advance the timestamp of the departure edit and erase the tablet's change?
@@ -62,13 +63,15 @@ December 18, 2026 · [STU-391](https://linear.app/kve/issue/STU-391) · source [
 
 December 19 · revised [#754](https://github.com/kyleve/Stuff/pull/754) at the owner's request after the transport and storage discussion. Reviewed the [local experiment](01-replay.md), three outlines and roadmap. The owner chose [CloudSyncKit](#q-01) as the module name. The revised plan review covered 01 for execution. [Domain conflicts](#q-02), [transport](#q-03), [first sync](#q-04) and [complete delivery](#q-06) still need evidence before adoption.
 
-December 19 · the owner requested execution of **01 only**. The primary agent integrated the [local experiment](01-replay.md#progress-and-resume-point), the reviewers' model and cost fixtures, and the [results](experiment-results.md) on `plan/mr-sync` in the current Stuff worktree. [#754](https://github.com/kyleve/Stuff/pull/754) carries the plan and experiment. Next discuss [the two unresolved conflicts](experiment-results.md#two-unresolved-outcomes) and [delivery evidence](#q-06) before refining 02 or 03. No later phase, production change or live trial was requested.
+December 19 · the owner requested execution of **01 only**. The primary agent integrated the [local experiment](01-replay.md#progress-and-resume-point), the reviewers' model and cost fixtures, and the [results](experiment-results.md) on `plan/mr-sync` in the current Stuff worktree. [#754](https://github.com/kyleve/Stuff/pull/754) carries the plan and experiment. The experiment left [two unresolved conflicts](experiment-results.md#two-unresolved-outcomes) and [delivery evidence](#q-06) for discussion. No later phase, production change or live trial was requested.
+
+December 20 · the owner agreed to first-class merge policies and composition under [Q-02](#q-02). Updated the design, outlines and roadmap for #754. Next discuss concurrent deletion with the owner. [02](02-local-contexts.md#what-must-hold-across-retries) and [03](03-transport.md#compare-the-same-outcomes) still need to establish that new readers and later edits can recover the intended result. Phase 01 is complete. No further execution requested.
 
 ## What crosses the boundary?
 
 WhereCore owns the meaning of a trip, the rules for valid dates and what someone confirmed in a preview. It declares stable identities, field policies and which relationships matter for a result. CloudSyncKit owns change tracking, deduplication, compatibility checks, storage, transfer and observation. The app still chooses the account, store and recording authority through its existing services. Views continue to use [WhereServices](../../Where/WhereCore/Sources/WhereServices.swift).
 
-Illustrative Swift only. The existing [PlannedStay](../../Where/WhereCore/Sources/Forecasting/PlannedStay.swift) has validated, immutable values. The sketch omits the initializer, validation, nested types and stable field identifiers. Whether macros, property wrappers or a combination generate the declarations is open.
+Illustrative Swift only. The existing [PlannedStay](../../Where/WhereCore/Sources/Forecasting/PlannedStay.swift) has validated, immutable values. The sketch omits the initializer, nested types, full-model validation and stable field identifiers. Whether macros, property wrappers or a combination generate the declarations is open.
 
 ```swift
 @SyncedModel(.mergeable)
@@ -77,14 +80,23 @@ struct PlannedStay: Identifiable, Hashable, Codable, Sendable {
     @Synced(.latestEdit) let region: Region
     @Synced(.latestEdit) let arrival: DateWindow
     @Synced(.latestEdit) let departure: DateWindow
+
+    @ConflictGroup(\.arrival, \.departure)
+    static let dates: MergePolicy<Dates> = .mergeIfValid(
+        validating: { $0.arrival.latest <= $0.departure.earliest },
+        otherwise: .latestEdit
+    )
 }
 ```
 
-Here each date window moves as one value. All its components win or lose together even though arrival and departure can merge independently. Where must still validate the combined stay and its linked neighbors. Preserve Swift value semantics and the ability to create values without a database. Keep SwiftData types, CloudKit identifiers, storage optionality and revision bookkeeping behind the library boundary. [Local contexts](02-local-contexts.md) shows the proposed caller experience.
+Here `Dates` represents the two complete windows. Each window moves as one value. Use both field choices when valid. Otherwise select the latest valid authored pair as shown in [02](02-local-contexts.md#which-dates-should-survive). WhereCore supplies deterministic rules at merge execution. CloudSyncKit prepares the inputs, checks the selection and enforces Where’s constraints across the stay and its linked neighbors before publishing.
+
+Preserve Swift value semantics and the ability to create values without a database. Keep SwiftData types, CloudKit identifiers, storage optionality and revision bookkeeping behind the library boundary. [Local contexts](02-local-contexts.md) shows the proposed caller experience.
 
 | Concept | Meaning |
 | --- | --- |
 | Identity | Which logical object this is. Recreating a deleted entry on the same date must be distinguishable from editing the original. |
+| Merge policy | A reusable selection rule for a field or group. Standard and custom rules share one interface. Rules can compose existing choices and chain preferences. |
 | Revision | Opaque evidence of the state the editor observed. Two offline writers can both increment the same counter. |
 | Data version | The minimum semantics a reader or writer needs. Separate from the app build, the edit revision and the portable archive format. |
 | Change | One deliberate mutation, including a clear or deletion. Retain its identity, original time, author and enough evidence to distinguish supersession from concurrent edits. |
@@ -111,7 +123,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 | Order | Proposed deliverable | When to refine |
 | --- | --- | --- |
 | 01 | [Test versioned objects, grouped saves and revision costs](01-replay.md) | [Measured locally](experiment-results.md). Read the limits before choosing an API. |
-| 02 | [Build the local context and observation contract](02-local-contexts.md) | Review the [unresolved conflicts](experiment-results.md#two-unresolved-outcomes) and the evidence a snapshot must retain. |
+| 02 | [Build the local context and observation contract](02-local-contexts.md) | Decide [edit versus deletion](#q-02) and verify that the [date fallback](02-local-contexts.md#which-dates-should-survive) has enough evidence. |
 | 03 | [Test SwiftData locally with CKSyncEngine](03-transport.md) | Check delivery of the [four-date case](experiment-results.md#why-a-valid-save-can-get-stuck), identity and recovery. |
 | 04 | [Adopt CloudSyncKit in Where](04-where.md) | After 02 and 03 establish a viable local and remote path. |
 
@@ -128,17 +140,17 @@ These examples constrain the design. The first experiment uses stays and synthet
 
 | ID | Behavior | Story | Plans |
 | --- | --- | --- | --- |
-| R-01 | Preserve typed identity, Swift values and declarative model and field policies behind a context API. | US-04 | [02](02-local-contexts.md), [04](04-where.md) |
-| R-02 | Save only net edits per commit. Merge independent values, resolve competing scalar edits by last write, and preserve original authors and times through consolidation and retries. | US-01 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md) |
+| R-01 | Preserve typed identity, Swift values and declarative model policies behind a context API. Compose standard and custom merge rules for fields and groups. | US-04 | [02](02-local-contexts.md), [04](04-where.md) |
+| R-02 | Save only net edits per commit. Combine independent edits and default to last write for scalar conflicts. Preserve original revisions, authors and times through selection, consolidation and retries. | US-01 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md) |
 | R-03 | Make each outer save atomic. Publish consistent snapshots across types, nested edits, rollback and partial delivery. Superseded intermediate states may be skipped. | US-02 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md) |
-| R-04 | Preserve unknown compatible data. Prevent incompatible reads, partial reports and destructive older writes, including through delete, reconnect and recovery. | US-03 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| R-04 | Preserve unknown compatible data. Prevent incompatible policy execution, unsafe reads, partial reports and destructive older writes, including through delete, reconnect and recovery. | US-03 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-05 | Keep local edits durable and fast to query. Measure revision cost and recover current values and pending work across restart and index repair. | US-01, US-04 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-06 | Isolate accounts, generations, recording authority, extension grants and pending work through transfer, retirement and restart. | US-03 | [03](03-transport.md), [04](04-where.md) |
 | R-07 | Demonstrate preservation across real devices, upgrades, backups and recovery before changing production behavior. | US-03 | [03](03-transport.md), [04](04-where.md) |
 
 ## Exclusions
 
-- **X-01** Limit the first release to demonstrated Where cases. No general relationship engine, counter library, universal schema migration or second consumer required.
+- **X-01** Limit the first release to demonstrated Where cases. Policies may select or combine existing values. Synthesis of new values is out of scope. No general relationship engine, counter library, universal schema migration or second consumer required.
 - **X-02** Keep production launch, the separate control record, backups and automatic mirroring unchanged during experiments. No personal data, deployment, zone cleanup or retirement of existing protections.
 - **X-03** No implicit deletion from absence, silent exclusion of unsupported data, or expiry of deletion evidence based solely on elapsed time.
 - **X-04** No final backend, wire format or Swift API commitment. No permanent event log, second database or general conflict recovery UI required.
@@ -159,9 +171,15 @@ These examples constrain the design. The first experiment uses stays and synthet
 
 ### Q-02
 
-**Open · R-02–04, remaining cases block final policies in 02 and adoption in 04.** December 19 owner discussion settled ordinary conflicts. Use last write wins per field or indivisible value. For disconnected edits use the later original UTC edit, its author and a stable tie-break, as in the [shared-edit decisions](../2026-11-29-region-selection/README.md#decisions-and-review). Test a [shared tie-break](01-replay.md#when-two-moves-tie) so equal-time moves cannot split a pair. There is no general conflict picker. Preserve Where's existing preview checks when another edit is already visible before Save. Backup Merge has its own rules.
+**Open · R-01–04, concurrent deletion blocks final policies in 02 and adoption in 04.** December 19 owner discussion settled ordinary conflicts. Use last write wins by default per field or indivisible value. For disconnected edits use the later original UTC edit, its author and a stable tie-break, as in the [shared-edit decisions](../2026-11-29-region-selection/README.md#decisions-and-review). Use a [shared tie-break](01-replay.md#when-two-moves-tie) so equal-time moves cannot split a pair. There is no general conflict picker. Preserve Where's existing preview checks when another edit is already visible before Save. Backup Merge has its own rules.
 
-December 19 · [01](experiment-results.md#when-a-lost-edit-matters) reproduced the clock-order failure and verified the shared tie-break in the replay. Keep concurrent candidates until superseded for the next experiment. Review [reversed dates and deletion versus editing](experiment-results.md#two-unresolved-outcomes) with the owner before 02. Holding the second input preserved evidence but left different valid snapshots on different readers. Settle whole-day overrides under [the manual-day plan](../2026-11-29-region-selection/03-manual-day-edits.md) before adopting that model.
+December 19 · [01](experiment-results.md#when-a-lost-edit-matters) reproduced the clock-order failure and verified the shared tie-break in the replay. Keep concurrent candidates until superseded for the next experiment. For [reversed dates and deletion versus editing](experiment-results.md#two-unresolved-outcomes), holding the second input preserved evidence but left different valid snapshots on different readers.
+
+December 20 · the owner approved [first-class merge policies](02-local-contexts.md#one-policy-interface), including custom rules, chained preferences and composition of existing fields. CloudSyncKit owns the process around policy execution. Selection and composition are in scope. [Synthesis](../../Shared/CloudSyncKit/ROADMAP.md#which-field-policies-deserve-built-in-support) is deferred until a real workflow requires it.
+
+For [reversed dates](02-local-contexts.md#which-dates-should-survive), use the independent choices when valid and otherwise select the most recent valid authored date pair. This replaces the experiment's temporary hold for that case when the evidence is available. [01](experiment-results.md#two-unresolved-outcomes) did not test this rule. [02](02-local-contexts.md#what-must-hold-across-retries) must verify convergence and [03](03-transport.md#compare-the-same-outcomes) must verify preservation and mixed-version behavior.
+
+**Remaining decision.** When an edit and a deliberate deletion of the same ID are concurrent, which result should both devices present? Retain both inputs pending that decision. An incompatible client stays blocked regardless of the eventual choice. Settle whole-day overrides under [the manual-day plan](../2026-11-29-region-selection/03-manual-day-edits.md) before adopting that model.
 
 ### Q-03
 
@@ -177,7 +195,9 @@ December 19 · [01](experiment-results.md#when-a-lost-edit-matters) reproduced t
 
 ### Q-06
 
-**Open · R-02–05, blocks committing to the representation in 02 and 03.** Can each recipient recognize all surviving parts of a save after overlapping writes replace individual records? December 19 · [01](experiment-results.md#why-a-valid-save-can-get-stuck) reached the latest linked pair, but membership alone stalled when dates depended on other fields. Carrying forward the surviving requirements and the opposite endpoints used during validation let all four dates apply together. Check the cost of longer chains and [what CloudKit actually delivers](03-transport.md#what-must-the-receiver-know). A server accepting a batch cannot establish the receiving UI's state.
+**Open · R-02–05, blocks committing to the representation in 02 and 03.** Can each recipient recognize all surviving parts of a save after overlapping writes replace individual records? December 19 · [01](experiment-results.md#why-a-valid-save-can-get-stuck) reached the latest linked pair, but membership alone stalled when dates depended on other fields. Carrying forward the surviving requirements and the opposite endpoints used during validation let all four dates apply together.
+
+December 20 · a [later edit](02-local-contexts.md#what-must-hold-across-retries) must also distinguish the alternatives already resolved from a genuinely unseen change, even when a selected field keeps an earlier revision. Check the cost of longer chains and [what CloudKit actually delivers](03-transport.md#what-must-the-receiver-know). A server accepting a batch cannot establish the receiving UI's state.
 
 ## Plan review
 
@@ -193,6 +213,12 @@ December 19, 2026 · same source revisions. The change to versioned objects requ
 - An independent technical reviewer found that an unrelated tablet edit could hide a lost departure and that per-field tie-breaks could split a linked move. Added a run without the tablet edit, a non-exact date window and a proposed check of a shared commit tie-break across all 24 delivery orders. Both reviewers rechecked the affected examples. The unresolved production choices do not prevent the local experiment.
 - These are proposed tests. No Swift or model execution, benchmarks or CloudKit trials ran during the revision.
 
+December 20, 2026 · source `6074199b5` on #754. Reviewed the policy revision across the overview, outlines 02–04 and roadmap.
+
+- An independent reader asked why the tablet's later edit could select an older arrival. Clarified the date windows, the pair each writer validated and the provenance of March 1. Rechecked the examples independently and clarified when the editor had seen both changes.
+- An independent technical reviewer found two cases the original comparison missed. Added a [later extension and linked move](02-local-contexts.md#what-must-hold-across-retries), including an explicitly excluded neighbor. Rechecked both schedules and the clean-reader requirement. The phase 01 model covers one writer and fixed outer endpoints. It supplies no verification for these new cases.
+- Documentation only. Checked references, tables and phase dependencies. The Swift sketches illustrate the design. No library implementation, simulation, model run or live trial for this revision.
+
 ## Review and delivery
 
-[STU-391](https://linear.app/kve/issue/STU-391) · initial proposal `296d6ae5-0ce7-4718-bbfe-19eb8b9a94c3`. [Planning PR #754](https://github.com/kyleve/Stuff/pull/754) also carries the December 19 revision `b2d66a41-a0be-467d-b64a-c32b55220c82` for 01–04. [Phase 01](01-replay.md#progress-and-resume-point) implements that revision as an experiment on the same PR. The library and downstream outlines have no production implementation.
+[STU-391](https://linear.app/kve/issue/STU-391) · initial proposal `296d6ae5-0ce7-4718-bbfe-19eb8b9a94c3`. [Planning PR #754](https://github.com/kyleve/Stuff/pull/754) also carries the December 19 revision `b2d66a41-a0be-467d-b64a-c32b55220c82` for 01–04. [Phase 01](01-replay.md#progress-and-resume-point) implements that revision as an experiment on the same PR. [December 20 policy revision](#q-02) `93a999ee-1198-4eb4-a726-facb4a3f05d3` applies to outlines 02–04 on the same PR. It leaves the completed experiment and its named revision intact.

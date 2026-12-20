@@ -45,6 +45,10 @@ Start with **local-only SwiftData and [CKSyncEngine](https://developer.apple.com
 
 Use the same linked moves, split deliveries, repeated acknowledgements, incompatible writes and account changes for any candidate. Race two conditional saves to one object. Retry from the latest server record, preserving unfamiliar fields, timestamps and newer edits. Verify per-record outcomes, then read a tagged edit in both directions and on a clean installation. Inspect values and identities independently of [sync activity](../2026-12-02-where-cloudkit-diagnostics/README.md#what-a-timeline-can-tell-us).
 
+Use the [two date conflicts](02-local-contexts.md#which-dates-should-survive) to test the evidence in the latest records. Starting at March 1–10, the phone moves arrival to March 9. The tablet still sees March 1 when it later shortens the stay to March 8. A reference to a discarded March 1 cannot supply the tablet's valid March 1–8 pair. A clean reader must recover the actual values and their original revisions after consolidation. Drop the companion value deliberately and verify that the reader waits or recovers it. After a reader resolves both changes to March 1–8 and makes the [follow-up edit to March 12](02-local-contexts.md#what-must-hold-across-retries), deliver the old March 9 arrival last. Verify that a clean reader also gets March 1–12 and can distinguish that retry from a new edit.
+
+Repeat with two app versions that would select different pairs from identical inputs. Treat a change in merge semantics as a compatibility change. Establish the required policy version before executing a rule or writing back. Verify that unsupported clients preserve the evidence and cannot publish a conflicting result. Include this evidence in the [first-read and reconnect checks](#what-the-local-experiment-cannot-settle).
+
 Compare separate and combined transfers for [01's offline workloads](01-replay.md#what-grows-with-each-save). Record attempts, retries, payload bytes, elapsed time to a complete result and first-sync cost. Report actual network bytes separately when observable.
 
 ## What the local experiment cannot settle

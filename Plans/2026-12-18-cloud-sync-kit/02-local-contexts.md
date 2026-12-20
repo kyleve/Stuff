@@ -39,7 +39,7 @@ The context remembers the original revision and values. Compare net edits at sav
 
 If another writer extends the stay, refresh untouched fields and their baselines. If the same field changed before Save, preserve the draft and recheck the preview with the traveler. Apply the same check when a child saves after its parent changed. A known account switch, history replacement or retirement invalidates stale work, including callbacks still in flight.
 
-For edits made while disconnected, merge independent fields automatically. For competing edits to one field, keep the later original edit and its author. [Q-02](README.md#q-02) still covers invalid date combinations and an edit racing a deletion.
+When disconnected writers have already saved, apply the [declared merge policies](#which-dates-should-survive). They cannot waive the preview checks for an open editor.
 
 A short transaction can stage changes to multiple values without saving them separately. In this illustrative sketch the caller has already confirmed a linked move. The transaction must still validate that preview before committing.
 
@@ -53,6 +53,73 @@ try await root.transaction { context in
     try context.update(next)
 }
 ```
+
+## Which dates should survive?
+
+Both devices start with March 1–10. The phone changes arrival at 09:00 UTC. The offline tablet changes departure at 10:00 UTC. In both examples the tablet validated March 1–8. The dates below are the proposed outcomes for an isolated stay.
+
+| Phone saved | Tablet saved | Independent field choices | Publish on every reader |
+| --- | --- | --- | --- |
+| March 5–10 | March 1–8 | March 5–8 is valid | **March 5–8** from both devices |
+| March 9–10 | March 1–8 | March 9–8 is invalid | **March 1–8** from the later date edit |
+
+Always choosing a whole range would lose March 5 in the first row. Keeping whichever valid edit arrived first left devices disagreeing in [phase 01](experiment-results.md#two-unresolved-outcomes). The proposed fallback chooses the latest eligible, valid pair the author saw when saving a date. An unrelated region change at 11:00 neither advances that pair's time nor gets rolled back with the dates.
+
+### One policy interface
+
+In the [model declaration](README.md#what-crosses-the-boundary), `Dates` holds an arrival window and a departure window. Each is an exact day or a range whose bounds move together. A conflict group controls which values can be selected together. A commit controls which effects become visible together and can span several such groups and stays.
+
+CloudSyncKit checks ownership, compatibility and dependencies before invoking a policy. It removes superseded edits from contention, keeps relevant concurrent alternatives and prepares a read-only `MergeContext<Value>`. A policy sees the proposed field choices and eligible authored candidates with original times, authors and revisions. A grouped candidate includes the other window the editor validated.
+
+In the second row, the proposed pair is March 9–8. The authors validated March 9–10 and March 1–8. The tablet’s 10:00 departure edit wins the pair under `.latestEdit`. March 1 is no longer a contender for arrival on its own, yet remains part of that pair with its original revision and author.
+
+The proposal may contain reversed dates, so evaluate it as a pair of windows before constructing a validated `PlannedStay`.
+
+**Executing the merge is the only customization point.** A `MergePolicy<Value>` is a reusable rule. Built-in and custom policies take the same context and return a `MergeResolution<Value>` selecting supplied candidates or their existing fields. For example, the standard rule could use the same operation available to WhereCore. This is illustrative Swift.
+
+```swift
+extension MergePolicy {
+    static func mergeIfValid(
+        validating isValid: @escaping @Sendable (Value) -> Bool,
+        otherwise fallback: Self
+    ) -> Self {
+        .custom { context in
+            if isValid(context.merged.value) {
+                return .use(context.merged)
+            }
+            return fallback.resolve(context)
+        }
+    }
+}
+```
+
+| Standard rule | Selection |
+| --- | --- |
+| `.latestEdit` (default), `.earliestEdit` | Choose the later or earlier original UTC edit among the remaining candidates. For exact ties prefer the greater stable commit ID across all fields. |
+| `.maximum`, `.minimum` | Select an existing extreme of a comparable value. |
+| `.preferNonNil` | Prefer populated optional values among concurrent alternatives. An observed, deliberate clear supersedes the previous value before this comparison. |
+| `.mergeIfValid(validating:otherwise:)` | Use the proposed combination if valid. Otherwise run the supplied fallback on the authored alternatives. |
+| `.custom` | Supply a deterministic domain rule with the same restricted inputs and outputs. |
+
+**Policies compose in two ways.** A fallback can itself be a policy chain. Each preference in a chain narrows the choices, passing ties to the next rule. For example, a hypothetical Where rule could prefer pairs with two exact windows and use recency to settle ties.
+
+```swift
+let preferExact = MergePolicy<Dates>.prefer {
+    $0.arrival.isExact && $0.departure.isExact
+}
+let fallback = preferExact.then(.latestEdit)
+```
+
+If neither pair is exact, both remain eligible. If only one is exact, a later approximate pair cannot re-enter consideration. This illustrates composition. The proposed stay fallback above uses recency alone. A policy may also combine existing fields from different inputs, as in March 5–8. It cannot turn an arrival on March 9 into a new departure on March 9, issue a new revision or discard evidence.
+
+### What must hold across retries?
+
+- Give each policy the same ordered set for the same evidence, including the [clock rollback](experiment-results.md#when-a-lost-edit-matters). Folding pairs in delivery order can discard a later winner. Require deterministic, side-effect-free rules independent of local time, device identity and arrival order. Check custom rules with permutations and duplicates.
+- CloudSyncKit checks that every selection came from the offered inputs. Preserve each field's original identity, author and time, including the unchanged March 1. Retain evidence of the competing March 9 edit so a retry cannot revive it. A derived selection produces no new authored write.
+- After a reader resolves both edits to March 1–8, let the traveler extend only the departure to March 12. Expect **March 1–12**, even after restart and a late copy of the rejected March 9 arrival. March 9–12 would now be valid, but the traveler left March 1 untouched. The new edit must remember which alternatives the editor saw resolved, separately from the original authorship of March 1. Check that a genuinely concurrent edit the reader never saw still competes.
+- Validate the complete result with Where's declared constraints, including linked neighbors. If a required value is unavailable, stage the work and request it. If every choice fails validation even with complete evidence, preserve the conflict for Where to resolve. Keep the last authorized snapshot or report unavailability. Publish a valid group atomically and notify observers only after durable application.
+- Start with March 1–10 and 10–20. The phone moves the shared day to 12. The offline tablet later changes the second departure to 11. Falling back to 10–11 for that stay alone would leave 12 / 10. Both stays would be individually valid, yet the phone's confirmed move would be split. Require a coherent result for the whole move or keep it staged. Repeat with the neighbor explicitly excluded in the phone's preview. Then the phone changes only the first stay's departure, so 12 / 10 is intentional.
+- Replay both rows in either order, with separate and combined uploads, after restart and on an empty reader. Require identical dates and provenance. Repeat with a later region edit and a custom preference with and without ties. Verify that a policy cannot bypass validation or create a value. [03](03-transport.md#compare-the-same-outcomes) checks mixed app versions and whether the inputs survive transmission.
 
 ## Observe a result across types
 
@@ -88,7 +155,7 @@ Repeat [01's measurements](01-replay.md#what-grows-with-each-save) using disposa
 
 ## Refinement and resume point
 
-December 19 · outline only. Before refining the API, decide [reversed dates and concurrent deletion](experiment-results.md#two-unresolved-outcomes). Repeat [the four-date recovery](experiment-results.md#why-a-valid-save-can-get-stuck) on disk. Verify that a snapshot preserves concurrent candidates and the revisions of fields used for validation. Compare with the [in-memory baseline](experiment-results.md#revision-cost) and measure how requirements grow as neighbors change.
+December 20 · outline only. [Q-02](README.md#q-02) records the policy decision and the remaining edit versus delete question. Establish how to recover both validated date pairs from compacted records and measure the extra cost. Repeat [the four-date recovery](experiment-results.md#why-a-valid-save-can-get-stuck) on disk. Verify that a snapshot preserves concurrent candidates and the revisions of fields used for validation. Compare with the [in-memory baseline](experiment-results.md#revision-cost) and measure how requirements grow as neighbors change.
 
 Identify the smallest Where editor and query that exercise the contract. Verify sibling writes through commit, a delayed child, the canceled parent, subscription races, retries and reopening a temporary file. Repeat [#738's competing save](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L126-L164) on disk. A v6 writer prepares to delete a row. A second writer saves a v7 change to it after the v6 writer's final check but before its delete commits. Reopen the file. Verify the raw v7 payload and requirement survive together, a v6 reader cannot use incompatible data, and retrying cannot reapply the delete. A pre-save check alone failed this test in #738.
 
