@@ -1,14 +1,52 @@
 # Station Type
 
-Choose **Mosaic**, **Station**, **Wayfinding**, **LIRR** or **Metro-North** in the header. Try 81 St – Museum of Natural History in the mosaic library, then switch to Station to see the entrance sign for the same stop. Each type keeps its own draft while the page stays open.
+Choose **MTA**, **Muni** or **BART** at the top. The header, controls, library and export sheet follow the agency. For a quick comparison, open Muni and BART before editing either. Both start at Powell, one station with two very different signs.
+
+<img src="muni.jpg" width="410" alt="Muni’s red Powell panel and boarding marker"> <img src="bart.jpg" width="410" alt="BART’s orange Powell stripe between black conduits">
+
+Each type keeps a draft while the page stays open. When you switch agencies, a valid name can carry over to an untouched template if it fits. Try typing a name on Muni’s Metro wall and opening BART. Edit the name again and switch back to see your original wording. The editor uses a platform board to bring a name into an untouched MTA station editor.
 
 ## Choose a starting point
 
-**Station library** opens on the current type. Change **Browse** to see other types. Follow **Photo** to compare a design with its reference. Selecting an example replaces that type’s draft. Use **Copy link** first to keep it.
+**Station library** opens on the current type. Change **Browse** to see the other types for this agency. Follow **Photo** to compare a design with its reference. Selecting an example replaces that type’s draft. Use **Copy link** first to keep it.
 
 ![Nine station designs in the library, with green entrance railings, overhead name boards, blue columns and links to the photos](library.jpg)
 
-## Make a subway sign
+## Make a Muni sign
+
+**Metro wall** opens on Market Street. Pick Powell red or Montgomery blue and clear the boarding label to remove its oval. Choose **Central Subway** to edit both names on the Chinatown – Rose Pak panel. **Column** wraps vertical lettering around a Castro-style steel post. **Streetcar** pairs two PCC rollsigns and **Cable car** puts a gold or maroon board above the windows.
+
+### Compare four light rail displays
+
+Open **Light rail**, then **Station library** and choose **N Judah**. Try the four previews below the sign. They keep the same destination and line. The line name and Siemens car number are separate, so you can switch back and keep both.
+
+![The four front signs with the same illustrative N Judah to Ocean Beach trip, rendered at the same scale](generations.jpg)
+
+| Display | What to try |
+| --- | --- |
+| Boeing | Change Ocean Beach to Embarcadero Station to split the destination across two lines. |
+| Breda LCD | Switch **Front** to **Inside** for a single line of segmented capitals. |
+| Breda color | Switch to **Side** to move the line name beside the route disc. |
+| Siemens LED | Edit the car number on the front, choose **Side** for the window display or **Test car** for the illuminated Muni emblem. |
+
+<details>
+<summary>Compare the controls and all eleven light rail examples</summary>
+
+![Muni light rail editor with the four vehicle buttons and separate destination, route and line name fields](cars.jpg)
+
+![Light rail library showing the front, interior, side and test car options](examples.jpg)
+
+</details>
+
+## Make a BART sign
+
+**Platform** offers a stripe above the tracks or a stacked station name at eye level. Try Montgomery in both. **Lightbox** switches between a backlit name with exit symbols and the suspended signs of the 1970s. In **Wayfinding**, set a platform number and airport symbol or pair two directions. Under **Train**, pick the line color on a destination sign or edit the three rows of a red platform display.
+
+<img src="mobile.jpg" width="285" alt="Muni’s destination editor on a phone"> <img src="direction.jpg" width="285" alt="BART’s Daly City and Millbrae sign with the SFO airplane and platform one on a phone">
+
+## Make a New York subway sign
+
+Under **MTA**, try 81 St – Museum of Natural History in the mosaic library, then switch to **Station** to see the entrance sign for the same stop.
 
 **Station** offers three placements. Choose **Entrance** for a name, optional subheading and up to eight route circles. Check **Accessible** to add a wheelchair symbol and elevator directions. **Platform** hangs the name from brackets. **Column** mounts a near-square plate on a steel beam. Press Return to break the name across up to three lines.
 
@@ -49,13 +87,15 @@ While an edit renders, the last finished mosaic stays in place. After 150 ms an 
 
 **Copy link** puts an editable copy of the design in the URL fragment. Anyone with the link can read the text and open their own copy. Zoom and export settings stay local. If the browser blocks clipboard access, copy the selected address manually. Reloading opens the design in the address bar. **Reset** clears the fragment and restores the starting example for the active type. The other drafts stay in memory until you reload. Hidden fields stay in your local draft. For example, switching from Entrance to Column keeps the elevator directions out of the copied link.
 
-Mosaic links still use version 1. The four new types use version 2. An invalid link opens the original Prince St mosaic with a notice.
+Mosaics use version 1 links and modern New York signs use version 2. Muni and BART use version 3. A link opens the corresponding agency and sign style. An invalid link opens the original Prince St mosaic with a notice.
 
 **Export** previews the entire composition even when the editor is zoomed in. Use **Wall margin** or **Background margin** to adjust the surrounding tile from zero to six rows in half-row steps. The default is one row. A row measures one background tile’s height on all four sides. The margin starts at the outermost edge of the name, arrows and artwork.
 
 - **Mosaic** fits the frame to the composition and margin. Uncheck **Include surrounding wall** for a transparent background with grout between the tiles.
-- **Sign** fits the boards. Use **Background margin** to adjust the tile surround. Uncheck **Include background and supports** to isolate the boards on transparency.
-- **Wallpaper** fills a fixed frame with wall tiles. Choose Phone (9:19.5), iPad (3:4), Laptop (16:10), Desktop (16:9) or Ultrawide (21:9). **Rotate** swaps the width and height. Portrait wallpapers leave the upper third clear for a clock. Landscape wallpapers center the design.
+- **Sign** fits the boards. Use **Background margin** to show more or less of the station or vehicle. Uncheck **Include background and supports** to isolate the sign on transparency.
+- **Wallpaper** extends the setting to fill a fixed frame. Choose Phone (9:19.5), iPad (3:4), Laptop (16:10), Desktop (16:9) or Ultrawide (21:9). **Rotate** swaps the width and height. Portrait wallpapers leave the upper third clear for a clock. Landscape wallpapers center the design.
+
+![BART’s Powell lightbox and ceiling slats extended to fill an iPad wallpaper](wallpaper.jpg)
 
 ![A landscape iPad wallpaper in the export sheet with two rows of background margin and Mastic – Shirley centered in a 4:3 frame](export.jpg)
 
@@ -66,7 +106,7 @@ For a specific screen, choose **Custom** and **Exact dimensions** in PNG. Pickin
 ### File formats
 
 - **PNG** renders glaze, weathering, grout and light. Choose a long edge of 1,024, 2,048 or 4,096 pixels, enter a custom length or specify both dimensions. **Share PNG** opens the system share sheet on browsers that support file sharing.
-- **SVG** preserves the individual tile polygons in drawing order and simplifies the lighting for editing. Modern signs keep editable text and vector shapes. The editor measures Helvetica Neue, Helvetica, Arial or the local sans-serif fallback. The font is not embedded. Save a PNG to preserve the exact lettering you see.
+- **SVG** preserves the individual tile polygons in drawing order and simplifies the lighting for editing. Signs use editable text and vector shapes. The Breda segments and emblems are drawn as paths. Other lettering uses local fonts, including Helvetica and Frutiger where available. SVG files omit font data. Save a PNG to preserve the exact lettering you see.
 
 ## Run locally
 
@@ -101,9 +141,18 @@ The static HTML includes Open Graph and large-image card metadata. Every link us
 
 ## Design references
 
-The editor’s black header, white rule, Helvetica and colored circles draw on the subway signs described in [Christopher Bonanos’s essay for Standards Manual](https://standardsmanual.com/products/nyctacompactedition). The circles spell NYC as a wordmark. The header stays outside the exported design.
+The MTA editor’s black header, white rule, Helvetica and colored circles draw on the subway signs described in [Christopher Bonanos’s essay for Standards Manual](https://standardsmanual.com/products/nyctacompactedition). The circles spell NYC as a wordmark. The header stays outside the exported design.
 
-### Modern signs
+### San Francisco and the Bay Area
+
+The [Muni fleet archive](https://www.sfmta.com/blog/muni-light-rail-through-years) shows the tall route letter on the Boeing cars, two rows on a Breda K and the number above the Siemens display. [Photographs of car 1400](https://www.streetcarmike.com/muni_breda_1400-1449.html) show different displays on the same vehicle in 2007 and 2010. The controls distinguish them by appearance because the photos alone do not establish a fleetwide changeover date.
+
+- The [Trans-Lite drawings and interior photos in Emily Sneddon’s essay](https://emilysneddon.com/fran-sans-essay) informed the segmented alphabet. The exterior approximates twelve small cells per row and adds cells for long names. Letters outside the drawn alphabet use system type.
+- [SFMTA’s Siemens specification, page 11](https://www.sfmta.com/sites/default/files/agendaitems/2016/8-16-16%20Item%2012%20Contract%20Modification%20-%20LRV4%20procurement.pdf#page=11) calls for a color route field and amber destination LEDs. Compare the [special test car](https://www.sfmta.com/blog/100-and-counting-more-new-trains-join-sfmta-fleet). The Caltrain example combines a documented destination with the side display layout.
+- The [Powell](https://metrorouteatlas.net/blog/postcontent/img/20210521a-1.png) and [Montgomery](https://urbanrail.net/am/snfr/pix/sf-muni-montgomery.htm) boarding markers sit closer to the name here so both fit on a phone. Compare the wall panels with [Castro’s polished column](https://www.sfmta.com/projects/muni-metro-station-enhancements) and [Chinatown’s perforated panels](https://lahueandassociates.com/sfmta-central-subway/).
+- [BART’s design account](https://www.bart.gov/news/articles/2010/news20101117) shows how the color band and stacked lettering work together. See the [Lake Merritt archive](https://www.bart.gov/50years/photos/10) for the early hanging signs and [BART’s train illustrations](https://www.bart.gov/about/projects/cars) for the destination matrix. The in-app reference links include galleries, technical documents and illustrations.
+
+### Modern New York signs
 
 The [sign library](src/sign-library.ts) links to the reference photographs. The editor draws the signs and hardware locally. The tiled backdrop is an illustration. The proportions are estimates from photographs and can vary between platforms and eras.
 
@@ -125,6 +174,6 @@ The [station library](src/stations.ts) pairs each example with its reference. Co
 
 The browser worker lays out tile polygons in world coordinates. Each capital is 16 units tall. IND capitals use 15 courses in that space. The renderer paints visible tile IDs and measures the distance to their boundaries to shade bevels and grout. Seeded color variation and shared corner offsets keep neighboring cuts aligned when the material changes. The SVG uses the same polygons. Some background pieces extend underneath the lettering.
 
-Names fit two lines of up to 24 characters each. Each destination fits 16 characters. The app renders Latin A–Z, numerals, spaces and the marks `. , ' - & ! / ·`. Lowercase becomes uppercase, repeated spaces collapse and pasted curly apostrophes and long dashes become straight apostrophes and hyphens.
+Mosaic names fit two lines of up to 24 characters each. Each destination fits 16 characters. The app renders Latin A–Z, numerals, spaces and the marks `. , ' - & ! / ·`. Lowercase becomes uppercase, repeated spaces collapse and pasted curly apostrophes and long dashes become straight apostrophes and hyphens.
 
 Custom PNG lengths accept whole numbers from 128 to 8,192 pixels. Exact dimensions also require an aspect ratio between 1:4 and 12:1. The renderer limits each PNG to 16,777,216 pixels to bound memory use. All rendering and downloads run locally.
