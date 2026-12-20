@@ -129,6 +129,11 @@ void test('all crops include the sign, arrows and artwork even when directions o
             fits(ordinary, frame);
             assert.ok(Math.abs(frame.width / frame.height - (preview === 'compact' ? 1.8 : 2.9)) < 1e-8);
         }
+        const viewport = compose(design, { exact: { width: 390, height: 428 } });
+        const full = framing(viewport, true, 'compact');
+        fits(viewport, full);
+        assert.ok(Math.abs(full.width / full.height - 390 / 428) < 1e-8);
+        assert.deepEqual(ordinary.tiles.filter(t => t.material !== 'wall'), viewport.tiles.filter(t => t.material !== 'wall'));
         const wallpaper = framing(phone, true);
         fits(phone, wallpaper);
         assert.ok(Math.abs(wallpaper.width / wallpaper.height - 9 / 19.5) < 1e-8);

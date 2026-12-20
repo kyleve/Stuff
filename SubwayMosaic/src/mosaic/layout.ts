@@ -51,7 +51,7 @@ export function framing(mosaic: Mosaic, wall: boolean, preview?: Preview): View 
     const box = wall ? mosaic.wallArea : mosaic.bounds;
     const cx = box.x + box.width / 2;
     const cy = box.y + box.height / 2;
-    if (preview) {
+    if (preview && !mosaic.frame.exact) {
         const compact = preview === 'compact';
         const aspect = compact ? 1.8 : 2.9;
         const width = Math.max(compact ? 112 : 145, box.width + 12, (box.height + 10) * aspect);

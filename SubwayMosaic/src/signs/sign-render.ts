@@ -20,8 +20,7 @@ export type SignRequest = Omit<PaintRequest, 'design'> & {
     obsolete?: () => boolean;
 };
 
-function fit(box: View, compact: boolean): View {
-    const aspect = compact ? 1.8 : 2.9;
+function fit(box: View, aspect: number): View {
     const width = Math.max(box.width * 1.15, box.height * 1.32 * aspect);
     const height = width / aspect;
     return { x: box.x + (box.width - width) / 2, y: box.y + (box.height - height) / 2, width, height };
@@ -63,7 +62,8 @@ export function signImage(job: SignRequest, measure: Measure) {
     if (!image) return;
     const { box, draw } = image;
     const bounds = wall && design.kind === 'bay' ? framedPanel(design, box) : box;
-    const crop = preview ? fit(bounds, preview === 'compact') : exportFrame(bounds, wall, frame, 40);
+    const ratio = frame.exact ? frame.exact.width / frame.exact.height : preview === 'compact' ? 1.8 : 2.9;
+    const crop = preview ? fit(bounds, ratio) : exportFrame(bounds, wall, frame, 40);
     const aspect = frame.exact ?? frame.wallpaper ?? crop;
     if (!validSize(aspect, job.width)) return;
     const size = dimensions(aspect, job.width);

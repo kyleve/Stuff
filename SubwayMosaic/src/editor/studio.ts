@@ -4,6 +4,7 @@ import { setupBayControls, visibleBay } from './bay-controls.ts';
 import { bayLink, readBay, validateBay } from '../signs/bay/bay-links.ts';
 import { colorsFor, groutColor, initial, princeStreet, lettering, maxLength, maxPaint, panelName, styles, tablets, type Design, type Direction, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
 import type { Painting } from '../rendering/paint.worker.ts';
+import { fullscreenFrame, setupFullscreen, shadePanel } from './fullscreen.ts';
 import { setupExport } from './export.ts';
 import { isLighting } from '../rendering/lighting.ts';
 import { balanceLines } from '../mosaic/lines.ts';
@@ -216,7 +217,7 @@ sign.onpointermove = (event) => {
 sign.onpointerup = (event) => {
     if (!drag || drag.id !== event.pointerId) return;
     if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5) {
-        if (!('kind' in active) && paint.checked && !byId('materials').hidden) {
+        if (!('kind' in active) && paint.checked && !byId('materials').hidden && !byId('editor-panel').hidden) {
             drag = undefined;
             paintTile(event.clientX, event.clientY);
             return;
@@ -244,9 +245,9 @@ async function refresh() {
             const current = pending;
             pending = undefined;
             const obsolete = () => current !== active || !!pending;
+            const width = Math.min(2880, Math.max(1600, Math.ceil(wall.clientWidth * 2.3)));
             const image = await raster({
-                design: current,
-                width: Math.min(2880, Math.max(1600, Math.ceil(wall.clientWidth * 2.3))),
+                design: current, width, frame: fullscreenFrame(width),
                 wall: true,
                 preview: compact.matches ? 'compact' : 'wide',
             }, obsolete);
@@ -266,6 +267,7 @@ async function refresh() {
                 break;
             }
             draw(sign, image);
+            shadePanel(sign);
             retrySamples();
             wall.classList.toggle('flat', isFlat(current));
             pieces = image.pieces;
@@ -419,6 +421,11 @@ tileLight.onchange = () => {
     changed.add('mosaic');
     edit({ lighting: environment(tileLight) });
 };
+const quickFamily = byId<HTMLSelectElement>('quick-family');
+quickFamily.onchange = () => {
+    const family = quickFamily.value as DesignFamily;
+    switchAgency(agencyFor(family), family);
+};
 const agencyButtons = document.querySelectorAll<HTMLButtonElement>('[data-agency]');
 const familyButtons = document.querySelectorAll<HTMLButtonElement>('[data-family]');
 const headings = {
@@ -427,6 +434,8 @@ const headings = {
 
 function show(next: Artwork) {
     const family = familyFor(next);
+    quickFamily.value = family;
+    byId('fields').scrollTop = 0;
     const mtaSign = family !== 'mosaic' && !isBay(family);
     flatMode.parentElement!.hidden = flatMode.disabled = !mtaSign;
     if (next.view) modelMode.checked = true;
@@ -490,10 +499,15 @@ function customName() {
     return active.name.replaceAll('\n', ' ');
 }
 
-function switchAgency(agency: Agency) {
+function switchAgency(agency: Agency, choice?: DesignFamily) {
     const from = currentFamily();
-    if (agency === agencyFor(from)) return;
-    const target = lastFamily[agency];
+    const target = choice ?? lastFamily[agency];
+    // An explicit Mosaic selection must always open the tile editor. Only
+    // the general MTA shortcut can use a platform sign for an incoming name.
+    if (agency === agencyFor(from) || choice === 'mosaic') {
+        selectFamily(target);
+        return;
+    }
     // Seed a fresh agency with the user's wording. Never replace a draft,
     // even if its name is temporarily blank while the user is typing.
     if (changed.has(from) && !changed.has(target)) {
@@ -569,7 +583,7 @@ for (const field of [name, second, layout, ...labels.flatMap(d => [d.field, d.ar
     field.oninput = () => recut();
 }
 slider.oninput = () => edit();
-compact.onchange = () => {
+function reframe() {
     // A different crop is still the same draft, including its validation
     // and any pending opportunity to undo a reset.
     if (!validDraft) return;
@@ -578,7 +592,10 @@ compact.onchange = () => {
     stage.setAttribute('aria-busy', 'true');
     previewProgress(true);
     void refresh();
-};
+}
+compact.onchange = reframe;
+setupFullscreen(reframe);
+
 for (const input of eras) input.onchange = () => recut({
     style: input.value as Style, palette: 0, colors: undefined, tablet: undefined, ordinals: undefined,
 });

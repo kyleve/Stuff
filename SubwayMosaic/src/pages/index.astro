@@ -10,6 +10,7 @@ import Library from '../editor/Library.astro';
 import Export from '../editor/Export.astro';
 import '../editor/studio.css';
 import '../editor/agency.css';
+import '../editor/fullscreen.css';
 
 const title = 'Station Type · MTA, Muni & BART Signs';
 const description = 'Make a New York subway mosaic, a Muni destination display or a BART station sign. Customize lettering from real transit signs and save a PNG or SVG.';
@@ -55,6 +56,9 @@ const previewAlt = 'STATION TYPE in cream mosaic letters on blue tiles with a go
                         <button data-agency={key} aria-pressed={key === 'mta' ? 'true' : 'false'}>{title}</button>
                     )}
                 </div>
+                <select id="quick-family" aria-label="Agency and design type">
+                    {familyKeys.map(key => <option value={key}>{agencies[agencyFor(key)]} · {allFamilies[key]}</option>)}
+                </select>
                 <div class="actions">
                     <button id="library-button" aria-label="Station library" aria-haspopup="dialog" title="Station library">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
@@ -63,6 +67,10 @@ const previewAlt = 'STATION TYPE in cream mosaic letters on blue tiles with a go
                     <button class="primary" id="export-button" aria-label="Export" aria-haspopup="dialog" disabled>
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
                         <span>Export</span>
+                    </button>
+                    <button id="exit-fullscreen" aria-label="Exit full screen" title="Exit full screen">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3"/></svg>
+                        <span>Exit full screen</span>
                     </button>
                 </div>
             </div>
@@ -75,6 +83,7 @@ const previewAlt = 'STATION TYPE in cream mosaic letters on blue tiles with a go
         <main>
             <section aria-label="Design preview" class="stage">
                 <div id="preview" aria-busy="true">
+                    <canvas id="ambient" width="48" height="12" aria-hidden="true"></canvas>
                     <div id="wall">
                         <canvas id="sign" role="img" aria-label="Station name mosaic" hidden></canvas>
                     </div>
@@ -84,9 +93,10 @@ const previewAlt = 'STATION TYPE in cream mosaic letters on blue tiles with a go
                 <ViewBar />
             </section>
 
-            <Controls />
-            <SignControls />
-            <BayControls />
+            <Controls>
+                <SignControls />
+                <BayControls />
+            </Controls>
         </main>
         <Library />
         <Export />
