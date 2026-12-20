@@ -59,6 +59,7 @@ export async function request(job: StudioRequest, obsolete?: () => boolean) {
     if ('kind' in job.design) {
         try {
             const result = await paintSign({ ...job, design: job.design, obsolete });
+            if (obsolete?.()) return null;
             return result && typeof result !== 'string' && 'image' in result ? submit(result) : result;
         } catch (error) {
             console.error(error);
