@@ -1,3 +1,4 @@
+import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 test('compare networks using a custom name, open the model and keep the original favorite', async ({ page }) => {
@@ -75,4 +76,78 @@ test('Original 28 follows the route and supports a separate editable shield', as
     await expect(badge).toBeHidden();
     await page.click('#design-tab');
     await expect(page.locator('#name')).toHaveValue('33RD ST');
+});
+
+test('browse the subway by line and date, inspect a source on demand and edit a tablet', async ({ page }) => {
+    let photos = 0;
+    await page.route('https://**/*', route => {
+        photos++;
+        return route.fulfill({ status: 404 });
+    });
+    await page.goto('./');
+    await page.locator('#library-button').click();
+    await page.locator('#archive-toggle').click();
+    await expect(page.locator('#archive-count')).toContainText('472 active stations');
+    await expect(page.locator('#archive-detail h3')).toHaveText('72 St');
+    await page.locator('#archive-map').getByRole('button', { name: 'Zoom in', exact: true }).click();
+    await page.locator('#archive-filters').click();
+    await page.selectOption('#archive-borough', 'Queens');
+    await page.locator('#archive-filters').click();
+    await page.locator('#archive-map').getByRole('button', { name: 'Fit stations' }).click();
+    const map = page.locator('#archive-map canvas');
+    // The selected dot has a yellow ring. Its top edge must be
+    // clickable even when the fitted markers crowd the zoom controls.
+    await expect.poll(() => map.evaluate((canvas: HTMLCanvasElement) => {
+        const { width, height } = canvas;
+        const box = canvas.getBoundingClientRect();
+        const pixels = canvas.getContext('2d')!.getImageData(0, 0, width, height).data;
+        for (let i = 0; i < pixels.length; i += 4) {
+            if (pixels[i] !== 252 || pixels[i + 1] !== 204 || pixels[i + 2] !== 10) continue;
+            return document.elementFromPoint(box.x + (i / 4 % width) * box.width / width,
+                box.y + Math.floor(i / 4 / width) * box.height / height) === canvas;
+        }
+        return false;
+    })).toBe(true);
+    await page.locator('#archive-filters').click();
+    await page.selectOption('#archive-borough', '');
+    await page.selectOption('#archive-route', '1');
+    await page.selectOption('#archive-year', '1904');
+    await page.selectOption('#archive-designer', 'Heins & LaFarge');
+    await page.fill('#station-query', 'Columbus');
+    await expect(page.locator('#archive-list button')).toHaveCount(1);
+    await expect(page.locator('#archive-detail article')).toHaveCount(2);
+    await expect(page.locator('#archive')).toBeVisible();
+    expect(await page.locator('#archive').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+    expect(result.violations.map(v => [v.id, v.nodes.map(n => n.target)])).toEqual([]);
+    expect(photos).toBe(0);
+    await page.getByRole('button', { name: 'Compare photo' }).last().click();
+    await expect(page.locator('#archive-detail figcaption')).toContainText('Photo unavailable');
+    expect(photos).toBe(1);
+    await page.getByRole('button', { name: /Edit Columbus Circle · Faience/ }).click();
+    await expect(page.locator('#name')).toHaveValue('COLUMBUS');
+    await expect(page.locator('#second')).toHaveValue('CIRCLE');
+});
+
+test('closed stops, list navigation and returning to the library keep separate search state', async ({ page }) => {
+    await page.goto('./');
+    await page.locator('#library-button').click();
+    await page.fill('#library-query', 'Steinway');
+    await page.locator('#archive-toggle').click();
+    await page.selectOption('#archive-status', 'Closed');
+    await expect(page.locator('#archive-list button')).toHaveCount(5);
+    const toggle = page.locator('#archive-list-toggle');
+    if (await toggle.isVisible()) await toggle.click();
+    const list = page.locator('#archive-list');
+    await list.locator('[aria-current]').press('End');
+    await expect(page.locator('#archive-detail h3')).toHaveText('Worth St');
+    await expect(page.locator('#archive-detail')).toContainText('Closed 1962');
+    await page.fill('#station-query', 'unknown');
+    await expect(page.locator('#archive-detail h3')).toHaveText('No matching stations');
+    await page.locator('#archive-reset').click();
+    await page.locator('#archive-toggle').click();
+    await expect(page.locator('#library-query')).toHaveValue('Steinway');
+    await page.locator('#archive-toggle').click();
+    await expect(page.locator('#archive-map canvas')).toHaveCount(1);
+    await expect(page.locator('#archive-detail h3')).toHaveText('72 St');
 });
