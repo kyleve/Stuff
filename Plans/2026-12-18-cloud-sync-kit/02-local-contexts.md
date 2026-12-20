@@ -1,6 +1,6 @@
 # 02. Edit and observe consistent local state
 
-**Status** `outline` · **Depends on** [01 · Versioned objects](01-replay.md) · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
+**Status** `outline` · **Depends on** [01 · Versioned objects](01-replay.md) and [01a · Compaction](01a-compaction.md) for refresh checks · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
 
 A traveler opens a stay editor, changes a date in a sheet, accepts the sheet and then cancels the editor. The calendar should never show that change. If the traveler instead saves the editor, every affected stay should appear together and survive a restart, even while iCloud is unreachable.
 
@@ -293,6 +293,8 @@ Check interruption on either side of saving and combining queued work, including
 Repeat [01's measurements](01-replay.md#what-grows-with-each-save) using disposable files with explicit URLs and sync disabled, following [TemporaryHistoryStore](../../Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L150-L179). Measure the database and sidecars at the same lifecycle point. Report cold open, linked reads, durable save latency, observation delay, memory and disk growth. Include five years of synthetic hourly GPS samples and repeated corrections. Store immutable samples and attachment bytes once where possible.
 
 ## Refinement and resume point
+
+After a [checkpoint replaces old history](01a-compaction.md), reopen a disposable local copy on a stale baseline. Test an interrupted refresh with an unacknowledged edit, its original observed values and an unresolved import. Verify all three survive until current coverage or safe reconciliation is established. A forced refresh must preserve local-only state. It must never replay pending work into another account or a reset history.
 
 Test [an unanswered issue](#when-nobody-responds) without a UI or an active observer. Omit the fallback in a declaration and require a compiler diagnostic. Restore it and check that reobserving after a restart produces one issue for the same unresolved inputs.
 

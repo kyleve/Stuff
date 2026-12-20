@@ -6,6 +6,8 @@ WhereCore would declare what each change means. **CloudSyncKit** would handle ho
 
 **[Phase 01 results](experiment-results.md)** · Independent field edits survived. Keeping just the winning revision gave the wrong answer in four of six clock orders. A linked move also needed the dates used to validate it. The [conflict policies](#q-02) and [nested commit rules](#q-06) came later. Their implementation and real delivery remain unverified.
 
+**[Compaction check](01a-compaction.md#what-the-race-showed)** · Checking just before sending a replacement can lose a later save. The bounded candidate kept every required fact reachable by checking the revision at publication and keeping uncertain uploads. No production compaction or data removal is authorized.
+
 ## What should survive a save?
 
 Illustrative replay with the same starting stay, exact dates and two independent edits. The region and departure are the only fields shown.
@@ -85,7 +87,7 @@ December 20 · the owner chose to derive resolution issues from the underlying c
 
 December 20 · the owner confirmed that [keeping the displayed dates](02-local-contexts.md#when-the-traveler-keeps-the-displayed-dates) is a deliberate resolution. Updated [Q-06](#q-06) and outlines 02–04 on #754. The [delivery checks](03-transport.md#recover-without-syncing-an-issue) remain proposed.
 
-December 20 · the owner requested TLA+ and PlusCal reasoning about who can compact history and how to avoid data loss. Reviewed [01a](01a-compaction.md), a bounded [Q-06](#q-06) follow-up to the completed experiment on #754. The primary agent owns modeling and reporting in this worktree on `plan/mr-sync`. Next run the requested model. No production work, live sync trial or deletion requested.
+December 20 · the owner requested TLA+ and PlusCal reasoning about who can compact history and how to avoid data loss. Reviewed [01a](01a-compaction.md), a bounded [Q-06](#q-06) follow-up to the completed experiment on #754. The primary agent owns modeling and reporting in this worktree on `plan/mr-sync`. Checked the [bounded candidate and controls](01a-compaction.md#progress-and-resume-point). Reviewed the traces and added transport checks. Publish the model and evidence on the same PR. No production work, live sync trial or deletion requested.
 
 ## What crosses the boundary?
 
@@ -150,12 +152,12 @@ These examples constrain the design. The first experiment uses stays and synthet
 | Order | Proposed deliverable | When to refine |
 | --- | --- | --- |
 | 01 | [Test versioned objects, grouped saves and revision costs](01-replay.md) | [Measured locally](experiment-results.md). Read the limits before choosing an API. |
-| 01a | [Check checkpoint handoff with PlusCal](01a-compaction.md) | Test concurrent publishers, interrupted cleanup and an offline writer before choosing a transport. |
+| 01a | [Check checkpoint handoff with PlusCal](01a-compaction.md) | Carry [the ten counterexamples](../../Where/Specifications/CloudSyncKitCompaction/README.md#failure-traces-to-replay) into the transport checks. |
 | 02 | [Build the local context and observation contract](02-local-contexts.md) | Decide how to roll back [a child with dependent edits](02-local-contexts.md#rolling-back-a-child). Verify inputs for the [Q-02 policies](#q-02). |
 | 03 | [Test SwiftData locally with CKSyncEngine](03-transport.md) | Check delivery of the [four-date case](experiment-results.md#why-a-valid-save-can-get-stuck), identity and recovery. |
 | 04 | [Adopt CloudSyncKit in Where](04-where.md) | After 02 and 03 establish a viable local and remote path. |
 
-The planning horizon is [01a](01a-compaction.md). 02 and 03 remain outlines. They can be refined independently of each other. If a smaller case fails, keep the trace and revisit the design before expanding the API.
+[01a](01a-compaction.md) checks the handoff only. 02 and 03 remain outlines. They can be refined independently of each other. If a smaller case fails, keep the trace and revisit the design before expanding the API.
 
 ## User stories
 
@@ -244,6 +246,8 @@ The owner deferred automatic read and write tracking between commits. Start by [
 
 December 20 · the owner suggested a configurable commit count and about six months of history, accepting a fresh download on long-dormant devices. Count distinct published outer commits across the database. A bundled import counts once. Children, field count and retries add nothing. Treat 50,000 as an illustration. Either threshold can request [compaction](01a-compaction.md). Neither establishes that deletion is safe. A stale installation must preserve unpublished edits through any refresh. Compaction keeps the same account and history. Reset and Replace have different authority.
 
+December 20 · [01a](01a-compaction.md#what-the-race-showed) supports allowing any eligible device to prepare a checkpoint in one compatible history. The simulated authority accepted only a complete conditional replacement. A manifest independent of a device's current download was essential. This is a requirement to test in [03](03-transport.md#check-checkpoint-publication). It does not settle the physical record design or prove that every existing client participates.
+
 **Still open.** What should the editor offer when rollback would invalidate a later edit? After [a successful rollback](02-local-contexts.md#rolling-back-a-child), how can we preserve the confirmed dates for a future conflict without reviving the removed edit? How can an importer prove the entire surviving outer commit is present, and what evidence can be compacted without changing future outcomes? The logical tree leaves storage format and retention open. [Q-04](#q-04) also governs evidence needed by returning installations.
 
 ## Plan review
@@ -301,9 +305,14 @@ December 20, 2026 · source `96b6f0652` on #754. Reviewed 01a for the bounded ex
 - An independent reader asked which data survives and what to do about an uncertain upload. Added the unchanged dates and distinguished a retention trigger from permission to delete.
 - An independent technical reviewer identified a restart before publication reaches the server. Added both that failure and the lost reply after publication. Rechecked the two schedules and the separate obligation for unpublished edits. The current plan permits model checking only. The adoption outlines remain open.
 
+December 20, 2026 · experiment design `7bd5e04b7` on #754. Reviewed the compaction results and the follow-up checks in 02 and 03.
+
+- An independent reader asked what a checkpoint should be checked against. Clarified why the captured head must describe the required data independently of a local download. Reviewed the race illustration at 904 and 360 pixels.
+- Independent technical review added a check at submission alone, an incomplete local source and a witness that refresh occurs after actual retirement. Checked the generated actions and traces again. A separate results review confirmed the counts and clarified that competing devices still require an atomic publication authority. The bounded result establishes no CloudKit or backup guarantee.
+
 ## Review and delivery
 
-[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions apply to outlines 02–04. The compaction revision also covers 01a.
+[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03.
 
 | Decision | Named revision |
 | --- | --- |

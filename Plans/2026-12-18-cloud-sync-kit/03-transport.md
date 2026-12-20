@@ -1,6 +1,6 @@
 # 03. Can CloudKit deliver complete results after missed saves?
 
-**Status** `outline` · **Depends on** [01 · Versioned objects](01-replay.md) for experiments · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
+**Status** `outline` · **Depends on** [01 · Versioned objects](01-replay.md) and [01a · Compaction](01a-compaction.md) · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
 
 A phone saves a correction underground and changes iCloud accounts before reconnecting. The correction must survive for the original account. It must never reach the new account.
 
@@ -105,6 +105,14 @@ On a clean reader, deliver the extension before the tablet edit in one run and a
 Test a stale response after the correction arrives. Also test an answer that goes stale **while the issue stays open**. In a separate run, let the tablet shorten its stay again to March 10–10 before seeing the phone's move. Deliver this newer revision to the phone between previewing the original issue and saving a response. The phone still shows 12 / 12, but issue observers must see the changed evidence. In both cases the stale response must produce no write or upload.
 
 Separately, let two offline devices save different valid corrections before either sees the other. Merge those commits under the usual rules. With equivalent evidence, require the same valid outcome or the same remaining issue. Check access again after an account switch so an old response cannot affect another account.
+
+## Check checkpoint publication
+
+Use the [01a failure traces](../../Where/Specifications/CloudSyncKitCompaction/README.md#failure-traces-to-replay) as deterministic regression cases before adopting a transport. Repeat them with temporary stores and a controllable adapter before any authorized live trial. A second reader must reconstruct the selected values, authors, decision evidence and remaining work after each interruption. In particular, interrupt a download that still needs an old input. Refresh from a verified current checkpoint without mixing versions or losing unpublished edits.
+
+Require a way to condition publication on the exact revision across **all** writers, including older versions, or isolate writes that cannot satisfy that condition. Try a racing append between sending a request and its acceptance. If the comparison cannot be enforced, retain the existing history and reject this retirement design. The proposed record for one history has no authority over account access or launch.
+
+Measure contention and unused staged data as well as retained bytes. Establish how to prove an uncertain upload cannot be referenced by a late request before collecting it. A record count or elapsed time alone cannot establish that. Test an independent restore from before compaction plus newer accepted edits before any destructive trial. A backup by itself cannot restore edits that came later.
 
 ## What the local experiment cannot settle
 

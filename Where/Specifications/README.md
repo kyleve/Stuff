@@ -40,6 +40,8 @@ unchanged before returning.
 
 - [CloudSyncKitCommitVisibility](CloudSyncKitCommitVisibility/README.md) checks whether linked
   moves stay complete across partial delivery, consolidation, restart and retry.
+- [CloudSyncKitCompaction](CloudSyncKitCompaction/README.md) checks checkpoint publication,
+  late writes, uncertain replies and retirement of the previous history.
 
 ## Compatibility verification
 

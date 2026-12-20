@@ -1,8 +1,10 @@
 # 01a. Can a device safely retire old sync history?
 
-**Status** `ready` · **Depends on** [01 · Versioned objects](01-replay.md) · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
+**Status** `executing` · **Depends on** [01 · Versioned objects](01-replay.md) · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
 
-A phone starts compacting its database after a commit count or age threshold. Either can start an attempt. Neither proves that it is safe to delete anything. A tablet publishes a correction while the phone is still copying. If the phone replaces the history it sees at the end with the copy it made at the start, the correction disappears. A backup made before the tablet wrote would miss it too.
+A phone starts compacting its database after a commit count or age threshold. Either can start an attempt. Neither proves that it is safe to delete anything.
+
+A tablet publishes a correction while the phone is still copying. If the phone replaces the history it sees at the end with the copy it made at the start, the correction disappears. A backup made before the tablet wrote would miss it too.
 
 **Question.** Can any compatible device attempt compaction while every required effect of published work stays recoverable and unpublished offline work survives a forced refresh? The owner requested bounded PlusCal reasoning on December 20. The [earlier model](../../Where/Specifications/CloudSyncKitCommitVisibility/README.md) tests one writer and partial receipt. It has no competing checkpoint publishers or deletion.
 
@@ -12,12 +14,24 @@ A checkpoint is a durable replacement for a specific set of older commits. A sma
 
 For example, a traveler chooses [“Keep these dates”](02-local-contexts.md#when-the-traveler-keeps-the-displayed-dates). Saving only the dates loses which competing edits the traveler reviewed. The model represents the required outcome and that evidence separately. It need not reconstruct every superseded value.
 
-1. Keep the published inputs. A candidate captures the head, stages a new checkpoint under a fresh identity and verifies both the data and the evidence required to use it.
+1. Keep the published inputs. A candidate captures the head, stages a new checkpoint under a fresh identity and checks it against the head's independent description of the required data and evidence. Comparing against the device's own download could miss an omitted record. If anything is missing, defer publication.
 2. Publish only if the head still matches the captured revision **at the write**. Every writer must participate. A competing write changes that revision. A rejected attempt must refresh before trying again.
 3. Keep the inputs until publication is confirmed. Then retire only the exact inputs covered by that publication. If the reply is lost, recover from durable state. A changed head alone cannot show that a staged checkpoint is safe to delete.
 4. A returning client can replace a stale baseline. Keep its pending work until the published history covers each stable edit identity. Recheck and retry a stale write against the refreshed state.
 
-Consider a phone that publishes a checkpoint and crashes before seeing the reply. The tablet adds a new commit to that checkpoint. The phone now sees a different head, but the tablet still needs the checkpoint. A cleanup routine that deletes the phone's apparent failed upload can break a valid history. Check which checkpoint the current head actually references. Leave the upload intact whenever its status is uncertain. A crash before the request reaches the server poses a second risk. The old head may still be current when the device restarts. Deleting the apparently unused checkpoint now would let the delayed request publish a broken reference. Test both orderings separately.
+Consider a phone that publishes a checkpoint and crashes before seeing the reply. The tablet adds a new commit to that checkpoint. The phone now sees a different head, but the tablet still needs the checkpoint. A cleanup routine that deletes the phone's apparent failed upload can break a valid history. Check which checkpoint the current head actually references. Leave the upload intact whenever its status is uncertain.
+
+A crash before the request reaches the server poses a second risk. The old head may still be current when the device restarts. Deleting the apparently unused checkpoint now would let the delayed request publish a broken reference. Test both orderings separately.
+
+## What the race showed
+
+![The tablet adds B after the phone submits a copy of A. Checking only at submission hides B. Checking again at publication rejects the stale copy and keeps both edits.](illustrations/compaction.svg)
+
+This illustrates the [Preflight counterexample](../../Where/Specifications/CloudSyncKitCompaction/README.md#failure-traces-to-replay). A is the original history and B is a new tablet edit. Even a full check at submission is too early. Checking only whether the checkpoint ID changed also fails because the newer history can still use the same checkpoint.
+
+**Decision for the next experiment.** Let devices compete to prepare a replacement. Require a conditional publication by every writer. Only a confirmed winner may initiate cleanup of its covered inputs. Keep uncertain candidates intact. No device needed to be the sole compactor. The publication authority still had to compare and replace the head atomically. How to prevent starvation or reclaim abandoned uploads is still open.
+
+Keep the old recoverable data through verification and confirmed publication. The model assumes that durable storage preserves what it accepted. Before a destructive trial, independently test restoration and recovery of newer commits. No lifetime for a second backup follows from this result.
 
 ## Verification and limits
 
@@ -29,6 +43,8 @@ Consider a phone that publishes a checkpoint and crashes before seeing the reply
 
 ## Progress and resume point
 
-December 20 · design source `96b6f0652` and the owner's compaction discussion. [Independent review](README.md#plan-review) complete. Read #754 at 22:19 UTC with no comments, reviews or threads. The owner requested this model. Run it under revision `da1ed199-aaef-4a86-9065-d55db10edca3` on [#754](https://github.com/kyleve/Stuff/pull/754). [Q-06](README.md#q-06) owns the design decision. Carry each counterexample into [03](03-transport.md) before any transport adoption. [Q-04](README.md#q-04) still governs fresh baselines and evidence removal.
+December 20 · design source `96b6f0652` and the owner's compaction discussion. [Independent review](README.md#plan-review) complete. Read #754 at 22:19 UTC with no comments, reviews or threads. The owner requested this model. Ran it under revision `da1ed199-aaef-4a86-9065-d55db10edca3` on [#754](https://github.com/kyleve/Stuff/pull/754). [Q-06](README.md#q-06) owns the design decision. Carry each counterexample into [03](03-transport.md) before any transport adoption. [Q-04](README.md#q-04) still governs fresh baselines and evidence removal.
 
 [US-01–03 · R-02–05, R-08](README.md#requirements) · [X-01–04](README.md#exclusions)
+
+December 20 · [18 compaction cases](../../Where/Specifications/CloudSyncKitCompaction/README.md#cases-and-results) and nine earlier visibility cases matched the expected outcomes. The candidate exhausted 123 and 94,769 distinct states. Ten weaker designs failed and six schedules were witnessed. The initial run exposed a guard reading the refreshed revision too late. Corrected it and the recovery witness with parallel assignments, checked the generated translation and reran. [Next checks](03-transport.md#check-checkpoint-publication) remain proposed. No Swift, device, storage or CloudKit test ran.
