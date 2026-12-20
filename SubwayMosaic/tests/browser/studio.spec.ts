@@ -68,20 +68,87 @@ test('invalid and blank input never exports an older design', async ({ page }) =
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', 'GRAND ST in the Dual Contracts style');
 });
 
-test('a pending render preserves the last sign and clears on invalid input or completion', async ({ page }) => {
-    // Pause a real render request so even a fast machine reaches the delayed indicator.
+// Hold the next request on the worker so the test controls the edit or
+// cancellation that overtakes it, independent of rendering speed.
+async function holdRender(page: Page) {
     await expect(page.locator('[data-style="ind"]')).toHaveAttribute('width', '390');
-    const pending = await page.workers()[0].evaluateHandle(() => {
+    return page.workers()[0].evaluateHandle(() => {
         let held: MessageEvent;
         const paint = self.onmessage;
-        self.onmessage = (event) => {
-            held = event;
-        };
-        return () => {
-            self.onmessage = paint;
-            self.dispatchEvent(held);
+        const started = new Promise<void>(resolve => {
+            self.onmessage = event => {
+                held = event;
+                resolve();
+            };
+        });
+        return {
+            started,
+            release() {
+                self.onmessage = paint;
+                self.dispatchEvent(held);
+            },
         };
     });
+}
+
+test('switching back to 2D skips the superseded WebGL capture', async ({ page }) => {
+    const render = await holdRender(page);
+    await page.evaluate(() => {
+        const canvas = HTMLCanvasElement.prototype;
+        const original = Object.getOwnPropertyDescriptor(canvas, 'getContext')!.value as typeof canvas.getContext;
+        canvas.getContext = new Proxy(original, {
+            apply(target, receiver, args: unknown[]) {
+                if (args[0] === 'webgl2') document.body.dataset.captured = 'yes';
+                return Reflect.apply(target, receiver, args) as RenderingContext | null;
+            },
+        });
+    });
+    await page.locator('#mode-3d').check();
+    await render.evaluate(r => r.started);
+    await page.locator('#mode-2d').check();
+    await render.evaluate(r => r.release());
+    await ready(page);
+    await expect(page.locator('body')).not.toHaveAttribute('data-captured', 'yes');
+    await expect(page.locator('#notice')).toBeEmpty();
+});
+
+test('a failed first worker leaves the editor and style samples recoverable on the next edit', async ({ page }) => {
+    const url = page.workers()[0].url();
+    await page.route(url, route => route.fulfill({
+        contentType: 'text/javascript',
+        body: 'self.onmessage = () => { throw new Error("Simulated startup failure"); };',
+    }), { times: 1 });
+    await page.reload();
+    await expect(page.locator('#message')).toContainText('Could not render');
+    await expect(page.locator('#export-button')).toBeDisabled();
+    await page.locator('#name').fill('Grand St');
+    await ready(page);
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', 'GRAND ST in the Dual Contracts style');
+    await expect(page.locator('canvas[data-style][width="390"]')).toHaveCount(3);
+});
+
+test('closing Export before the worker responds skips PNG encoding', async ({ page }) => {
+    await page.locator('#export-button').click();
+    await expect(page.locator('#download')).toBeEnabled();
+    const render = await holdRender(page);
+    await page.evaluate(() => {
+        HTMLCanvasElement.prototype.toBlob = callback => {
+            document.body.dataset.encoded = 'yes';
+            callback(null);
+        };
+    });
+    await page.locator('#download').click();
+    await render.evaluate(r => r.started);
+    await page.getByRole('button', { name: 'Close export' }).click();
+    await render.evaluate(r => r.release());
+    // The same worker must return the export before it can finish this edit.
+    await page.locator('#name').fill('Bowery');
+    await ready(page);
+    await expect(page.locator('body')).not.toHaveAttribute('data-encoded', 'yes');
+});
+
+test('a pending render preserves the last sign and clears on invalid input or completion', async ({ page }) => {
+    const pending = await holdRender(page);
     const name = page.getByLabel('Station name');
     const status = page.locator('#progress');
     const sign = page.locator('#sign');
@@ -102,7 +169,7 @@ test('a pending render preserves the last sign and clears on invalid input or co
     await expect(page.locator('#message')).toHaveText('Type a name to begin');
     await name.fill('Prince');
     await expect(status).toBeVisible();
-    await pending.evaluate((release) => release());
+    await pending.evaluate(r => r.release());
     await ready(page);
     await expect(status).toBeEmpty();
     await expect(sign).toHaveAttribute('aria-label', 'PRINCE in the Dual Contracts style');

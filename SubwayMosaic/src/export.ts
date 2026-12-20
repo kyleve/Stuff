@@ -3,7 +3,15 @@ import type { ExportFrame } from './layout.ts';
 import { byId, draw, progressIndicator, raster, request, type StudioRequest } from './painting.ts';
 import { devices, dimensions, validDimensions, validSize, type Size } from './size.ts';
 
-async function createFile(job: StudioRequest) {
+const proofEdge = 1024;
+
+async function encodePng(canvas: HTMLCanvasElement, name: string) {
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('PNG encoding failed');
+    return new File([blob], name + '.png', { type: blob.type });
+}
+
+async function createFile(job: StudioRequest, proof: HTMLCanvasElement, obsolete: () => boolean) {
     const { design } = job;
     const title = 'kind' in design ? design.kind === 'wayfinding' ? design.rows[0].text : design.name
         : [design.text, design.line2].join(' ');
@@ -11,16 +19,22 @@ async function createFile(job: StudioRequest) {
         .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'station';
     const style = 'kind' in design && design.kind !== 'bay' ? design.kind : design.style;
     const name = slug + '-' + style + (isFlat(design) ? '-flat' : '');
-    const image = await request(job);
+    // Saving is enabled only after the proof matches the current format and
+    // crop. At its native size the PNG already has the final rendered pixels.
+    if (job.format === 'raster' && job.width === proofEdge) return encodePng(proof, name);
+    const image = await request(job, obsolete);
+    if (obsolete()) return;
     if (typeof image === 'string') {
         return new File([image], name + '.svg', { type: 'image/svg+xml;charset=utf-8' });
     }
     if (!image) throw new Error('Image rendering failed');
     const canvas = document.createElement('canvas');
-    draw(canvas, image);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-    if (!blob) throw new Error('PNG encoding failed');
-    return new File([blob], name + '.png', { type: blob.type });
+    try {
+        draw(canvas, image);
+        return await encodePng(canvas, name);
+    } finally {
+        canvas.width = 0;
+    }
 }
 
 function downloadFile(file: File) {
@@ -130,6 +144,7 @@ export function setupExport(getDesign: () => Artwork) {
 
     async function updateProof() {
         const current = ++version;
+        const obsolete = () => current !== version || !sheet.open;
         const crop = frame();
         const requested = crop.exact;
         aspect = undefined;
@@ -165,19 +180,21 @@ export function setupExport(getDesign: () => Artwork) {
         if (rendering) return;
         rendering = true;
         try {
-            const image = await raster(design, 1024, surround.checked, undefined, crop, !png.checked);
-            if (current !== version || !sheet.open) return;
+            const image = await raster({
+                design, width: proofEdge, wall: surround.checked, frame: crop, vectorProof: !png.checked,
+            }, obsolete);
+            if (obsolete()) return;
             if (!image) throw new Error('Preview unavailable');
             draw(proof, image);
             proof.hidden = false;
             aspect = image.aspect;
         } catch {
-            if (current !== version || !sheet.open) return;
+            if (obsolete()) return;
             proof.hidden = true;
             error.textContent = 'Could not preview this frame. Reopen Export to retry.';
         } finally {
             rendering = false;
-            if (current === version && sheet.open) {
+            if (!obsolete()) {
                 progress(false);
                 updateControls();
             } else if (sheet.open) void updateProof();
@@ -235,6 +252,7 @@ export function setupExport(getDesign: () => Artwork) {
 
     async function save(button: HTMLButtonElement) {
         const current = version;
+        const obsolete = () => current !== version || !sheet.open;
         error.textContent = '';
         expand.disabled = download.disabled = share.disabled = options.disabled = true;
         button.setAttribute('aria-busy', 'true');
@@ -243,10 +261,10 @@ export function setupExport(getDesign: () => Artwork) {
             const size = exactSize();
             const edge = size ? Math.max(size.width, size.height) : longEdge();
             const file = prepared ?? await createFile({
-                design, frame: frame(), width: png.checked ? edge : 1024,
+                design, frame: frame(), width: png.checked ? edge : proofEdge,
                 wall: surround.checked, format: png.checked ? 'raster' : 'svg',
-            });
-            if (current !== version || !sheet.open) return;
+            }, proof, obsolete);
+            if (!file || obsolete()) return;
             if (button === share) {
                 if (!navigator.canShare({ files: [file] })) {
                     error.textContent = 'This file cannot be shared here. Download the PNG instead.';
@@ -260,14 +278,14 @@ export function setupExport(getDesign: () => Artwork) {
                 }
                 await navigator.share({ files: [file] });
             } else downloadFile(file);
-            if (current === version && sheet.open) sheet.close();
+            if (!obsolete()) sheet.close();
         } catch (reason) {
-            if (current !== version || !sheet.open || (reason instanceof DOMException && reason.name === 'AbortError')) return;
+            if (obsolete() || (reason instanceof DOMException && reason.name === 'AbortError')) return;
             error.textContent = button === share
                 ? 'Could not share this image. Download the PNG instead.'
                 : 'Could not create the file. Try a smaller size or another format.';
         } finally {
-            if (current === version && sheet.open) {
+            if (!obsolete()) {
                 options.disabled = false;
                 button.removeAttribute('aria-busy');
                 updateControls();

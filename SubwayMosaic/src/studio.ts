@@ -8,7 +8,7 @@ import { setupExport } from './export.ts';
 import { isLighting } from './lighting.ts';
 import { balanceLines } from './lines.ts';
 import { editableLink, readDesign } from './links.ts';
-import { byId, draw, progressIndicator, raster } from './painting.ts';
+import { byId, draw, drawSample, progressIndicator, raster, retrySamples } from './painting.ts';
 import { setupSignControls } from './sign-controls.ts';
 import { readSign, signLink, validateSign } from './sign-links.ts';
 import { families, isFlat, placements, type Artwork, type TransitSign } from './signs.ts';
@@ -221,13 +221,14 @@ async function refresh() {
         while (pending) {
             const current = pending;
             pending = undefined;
-            const image = await raster(
-                current,
-                Math.min(2880, Math.max(1600, Math.ceil(wall.clientWidth * 2.3))),
-                true,
-                compact.matches ? 'compact' : 'wide',
-            );
-            if (current !== active || pending) continue;
+            const obsolete = () => current !== active || !!pending;
+            const image = await raster({
+                design: current,
+                width: Math.min(2880, Math.max(1600, Math.ceil(wall.clientWidth * 2.3))),
+                wall: true,
+                preview: compact.matches ? 'compact' : 'wide',
+            }, obsolete);
+            if (obsolete()) continue;
             if (!image && current.view) {
                 frontMode.checked = true;
                 renderDraft();
@@ -235,11 +236,12 @@ async function refresh() {
                 continue;
             }
             if (!image) {
-                message.textContent = 'Could not render this design. Reload to try again.';
+                message.textContent = 'Could not render this design. Edit it to try again.';
                 sign.hidden = true;
                 break;
             }
             draw(sign, image);
+            retrySamples();
             wall.classList.toggle('flat', isFlat(current));
             pieces = image.pieces;
             message.textContent = '';
@@ -623,7 +625,5 @@ openLink();
 
 for (const sample of samples) {
     const style = sample.dataset.style as Style;
-    void raster({ ...initial, text: 'NY', style }, 390, false).then((image) => {
-        if (image) draw(sample, image);
-    });
+    void drawSample(sample, { design: { ...initial, text: 'NY', style }, width: 390, wall: false });
 }

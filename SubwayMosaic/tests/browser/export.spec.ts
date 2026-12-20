@@ -42,6 +42,29 @@ test('changing the wall margin reframes the mosaic equally in the proof, PNG and
     expect(height * 1024 / width).toBeCloseTo(loose, 0);
 });
 
+test('a 1024px PNG reuses the current proof and a larger PNG gets its own render', async ({ page }) => {
+    const sheet = await openExport(page);
+    await sheet.getByLabel('1,024').check();
+    await sheet.getByLabel('Include surrounding wall').uncheck();
+    await expect(sheet.locator('#download')).toBeEnabled();
+    const sizes = await page.workers()[0].evaluateHandle(() => {
+        const widths: number[] = [];
+        self.addEventListener('message', (event: MessageEvent<{ width: number }>) => {
+            widths.push(event.data.width);
+        });
+        return widths;
+    });
+    const png = await downloadFile(page);
+    expect(png.readUInt32BE(16)).toBe(1024);
+    expect(await sizes.jsonValue()).toEqual([]);
+
+    await page.locator('#export-button').click();
+    await sheet.getByLabel('2,048').check();
+    const larger = await downloadFile(page);
+    expect(larger.readUInt32BE(16)).toBe(2048);
+    expect(await sizes.jsonValue()).toEqual([1024, 2048]);
+});
+
 test('wallpaper enforces a wall, validates the pixel budget and exports the displayed dimensions', async ({ page }) => {
     const sheet = await openExport(page);
     const wall = sheet.getByLabel('Include surrounding wall');

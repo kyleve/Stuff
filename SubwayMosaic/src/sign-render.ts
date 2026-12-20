@@ -15,7 +15,10 @@ import { plate, scuffs, setting } from './sign-surface.ts';
 import { isFlat, type TransitSign } from './signs.ts';
 import { dimensions, validDimensions, validSize } from './size.ts';
 
-export type SignRequest = Omit<PaintRequest, 'design'> & { design: TransitSign | BaySign };
+export type SignRequest = Omit<PaintRequest, 'design'> & {
+    design: TransitSign | BaySign;
+    obsolete?: () => boolean;
+};
 
 function fit(box: View, compact: boolean): View {
     const aspect = compact ? 1.8 : 2.9;
@@ -153,12 +156,14 @@ async function photographSign(job: SignRequest, measure: Measure) {
     const target = canvas.getContext('2d')!;
     // A nearly square portrait can round to a square at proof resolution.
     const reserveClock = !!frame.wallpaper && aspect.width < aspect.height;
-    const rendered = photograph(target, face, design, wall, frame.margin ?? 1, reserveClock);
-    if (face) face.width = 0;
-    if (!rendered) return null;
-    const pixels = target.getImageData(0, 0, width, height).data;
-    canvas.width = 0;
-    return { pixels, width, height, aspect };
+    try {
+        if (job.obsolete?.() || !photograph(target, face, design, wall, frame.margin ?? 1, reserveClock)) return null;
+        const pixels = target.getImageData(0, 0, width, height).data;
+        return { pixels, width, height, aspect };
+    } finally {
+        if (face) face.width = 0;
+        canvas.width = 0;
+    }
 }
 
 export async function paintSign(job: SignRequest): Promise<PaintResult | FinishRequest> {
@@ -171,7 +176,7 @@ export async function paintSign(job: SignRequest): Promise<PaintResult | FinishR
     if (job.design.view && job.format === 'raster' && !job.vectorProof) {
         if (job.design.view !== 'model') return photographSign(job, measure);
         const { renderModel } = await import('./sign-model.ts');
-        return renderModel(job, measure);
+        return job.obsolete?.() ? null : renderModel(job, measure);
     }
     const scene = signImage(job, measure);
     if (!scene) return null;
@@ -185,6 +190,10 @@ export async function paintSign(job: SignRequest): Promise<PaintResult | FinishR
     const surface = surfaceFor(design);
     if (vectorProof || wall || surface !== 'breda') await drawSvg(context, svg);
     const scale = width / view.width;
+    if (job.obsolete?.()) {
+        canvas.width = 0;
+        return null;
+    }
     context.setTransform(scale, 0, 0, scale, -view.x * scale, -view.y * scale);
     if (!vectorProof && panel && design.kind === 'bay') {
         display(context, design, panel, view, wall);

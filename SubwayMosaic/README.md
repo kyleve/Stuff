@@ -254,6 +254,8 @@ The [station library](src/stations.ts) pairs each example with its reference. Co
 
 ## Rendering and limits
 
+You can keep editing while the preview updates. When a rendering step finishes, the editor can skip the remaining work for an older design. Closing Export before the render returns skips PNG encoding. If a browser worker stops unexpectedly, the next edit starts a new one.
+
 Signs start with measured lettering and local vector shapes. The Breda front uses those same segment paths to draw the LCD cells, illuminated strokes and their reflection under glass. A browser worker shades the sign or mosaic and keeps surface detail anchored to the artwork as you change the frame. Emissive panels keep their highlights when the ambient light falls.
 
 The front-facing models use the existing sign layouts. Three.js adds physical panels, glazing, mounting hardware and lighting. The Boeing and PCC blinds curve around their rollers. BART and Siemens train displays use raised lenses and approximate the light from many dots with a few lights. The vehicles and station surroundings are illustrative. The photos in the library are references and the app draws the artwork locally.

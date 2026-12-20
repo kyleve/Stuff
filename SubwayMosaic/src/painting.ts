@@ -1,6 +1,5 @@
 import { paintSign } from './sign-render.ts';
 import type { Artwork } from './signs.ts';
-import type { ExportFrame, Preview } from './layout.ts';
 import type { FinishRequest, Painting, PaintRequest, PaintResult } from './paint.worker.ts';
 
 export function byId<T extends HTMLElement = HTMLElement>(id: string) {
@@ -26,31 +25,41 @@ export function progressIndicator(status: HTMLElement, label: string | (() => st
     };
 }
 
-// A worker keeps typing and scrolling responsive while shading millions of
-// pixels. It returns exactly one result per request, in posting order.
-const artist = new Worker(new URL('./paint.worker.ts', import.meta.url), { type: 'module' });
-const replies: ((result: PaintResult) => void)[] = [];
-let unavailable = false;
-artist.onmessage = ({ data }: MessageEvent<PaintResult>) => replies.shift()?.(data);
-artist.onerror = () => {
-    unavailable = true;
-    for (const reply of replies.splice(0)) reply(null);
-};
+// Replies arrive in posting order. A lost reply invalidates that worker's
+// queue. Resolve its callers together and start fresh on the next request.
+function startArtist() {
+    const worker = new Worker(new URL('./paint.worker.ts', import.meta.url), { type: 'module' });
+    const replies: ((result: PaintResult) => void)[] = [];
+    worker.onmessage = ({ data }: MessageEvent<PaintResult>) => replies.shift()?.(data);
+    worker.onerror = worker.onmessageerror = () => {
+        worker.terminate();
+        if (artist?.worker === worker) artist = undefined;
+        for (const reply of replies.splice(0)) reply(null);
+    };
+    return { worker, replies };
+}
 
+let artist: ReturnType<typeof startArtist> | undefined;
 export type StudioRequest = Omit<PaintRequest, 'design'> & { design: Artwork };
 
 function submit(job: PaintRequest | FinishRequest) {
-    return new Promise<PaintResult>((resolve) => {
-        if (unavailable) return resolve(null);
-        artist.postMessage(job, 'image' in job ? [job.image.pixels.buffer] : []);
-        replies.push(resolve);
+    return new Promise<PaintResult>(resolve => {
+        try {
+            const { worker, replies } = artist ??= startArtist();
+            worker.postMessage(job, 'image' in job ? [job.image.pixels.buffer] : []);
+            replies.push(resolve);
+        } catch (error) {
+            console.error(error);
+            resolve(null);
+        }
     });
 }
 
-export async function request(job: StudioRequest) {
+export async function request(job: StudioRequest, obsolete?: () => boolean) {
     if ('kind' in job.design) {
         try {
-            const result = await paintSign({ ...job, design: job.design });
+            const result = await paintSign({ ...job, design: job.design, obsolete });
+            if (obsolete?.()) return null;
             return result && typeof result !== 'string' && 'image' in result ? submit(result) : result;
         } catch (error) {
             console.error(error);
@@ -58,18 +67,21 @@ export async function request(job: StudioRequest) {
         }
     }
     const result = await submit({ ...job, design: job.design });
+    // An edit or a closed dialog can make the worker's result obsolete.
+    // Drop it before importing Three.js or starting a synchronous GPU pass.
+    if (obsolete?.()) return null;
     if (!result || typeof result === 'string' || !result.relief) return result;
     try {
         const { photographTiles } = await import('./mosaic-scene.ts');
-        return photographTiles(result, result.relief, job.design);
+        return obsolete?.() ? null : photographTiles(result, result.relief, job.design);
     } catch (error) {
         console.error(error);
         return null;
     }
 }
 
-export async function raster(design: Artwork, width: number, wall: boolean, preview?: Preview, frame?: ExportFrame, vectorProof = false) {
-    const image = await request({ design, width, wall, preview, frame, format: 'raster', vectorProof });
+export async function raster(job: Omit<StudioRequest, 'format'>, obsolete?: () => boolean) {
+    const image = await request({ ...job, format: 'raster' }, obsolete);
     return image && typeof image !== 'string' ? image : null;
 }
 
@@ -77,4 +89,21 @@ export function draw(canvas: HTMLCanvasElement, image: Painting) {
     canvas.width = image.width;
     canvas.height = image.height;
     canvas.getContext('2d')!.putImageData(new ImageData(image.pixels, image.width, image.height), 0, 0);
+}
+
+// The style and vehicle buttons normally paint only once. A worker failure
+// can lose the whole batch. Retry just the missing samples after the editor
+// next renders successfully, so persistent failures cannot start a retry loop.
+type Sample = Omit<StudioRequest, 'format'>;
+const missingSamples = new Map<HTMLCanvasElement, Sample>();
+
+export async function drawSample(canvas: HTMLCanvasElement, job: Sample) {
+    const image = await raster(job);
+    if (image) draw(canvas, image);
+    else missingSamples.set(canvas, job);
+}
+
+export function retrySamples() {
+    for (const [canvas, job] of missingSamples) void drawSample(canvas, job);
+    missingSamples.clear();
 }
