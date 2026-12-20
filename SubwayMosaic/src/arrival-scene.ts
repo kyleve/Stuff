@@ -1,23 +1,9 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { arrivalLamps } from './arrival-lamps.ts';
 import type { BaySign } from './bay-art.ts';
 import { random } from './geometry.ts';
 import { fontFamily } from './sign-layout.ts';
-
-type Point = [number, number, number];
-
-function place(scene: THREE.Scene, geometry: THREE.BufferGeometry, material: THREE.Material, center: Point) {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.set(...center);
-    scene.add(mesh);
-    return mesh;
-}
-
-function box(scene: THREE.Scene, material: THREE.Material, size: Point, center: Point, radius = 0) {
-    const geometry = radius ? new RoundedBoxGeometry(...size, 1, radius) : new THREE.BoxGeometry(...size);
-    return place(scene, geometry, material, center);
-}
+import { box, place } from './scene-parts.ts';
 
 function coating(sign: BaySign) {
     const canvas = document.createElement('canvas');
