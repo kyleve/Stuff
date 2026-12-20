@@ -1060,6 +1060,7 @@ select {
 }
 
 #directions,
+#walls,
 #art,
 #materials {
     padding-block: 28px;
@@ -1087,6 +1088,32 @@ select {
     color: var(--quiet);
     font-size: 15px;
     max-width: 38ch;
+}
+
+#walls .choices {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 22px 16px;
+}
+
+#walls .sample {
+    aspect-ratio: 2.5;
+}
+
+.wall-note {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px 16px;
+    color: var(--quiet);
+    font-size: 15px;
+    margin: -6px 0 22px;
+}
+
+.wall-note a {
+    color: var(--ink);
+    font-weight: 600;
+    text-underline-offset: 3px;
 }
 
 #art .choices {
@@ -1171,6 +1198,10 @@ select {
         grid-template-columns: repeat(3, 1fr);
     }
 
+    #walls .choices {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
     [role='tab'] svg {
         display: none;
     }
@@ -1247,6 +1278,10 @@ select {
         padding-block: 22px;
     }
 
+    #walls .choices {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
     #art .choices {
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 20px 14px;
@@ -1272,7 +1307,7 @@ select {
 
 @media (width <= 420px) {
     [role='tablist'] {
-        gap: 10px;
+        gap: 4px;
     }
 
     [role='tab'] {

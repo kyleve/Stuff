@@ -25,7 +25,7 @@ export function courses(left: number, right: number, height: number, tile: Place
 // with a rope of rosettes on each side. The lettering option reuses these
 // same courses, turned across the top and bottom of an expanded field.
 // https://commons.wikimedia.org/wiki/File:72nd_Street_IRT_Broadway_001.JPG
-export function broadway(width: number, height: number, panel: boolean, tile: PlaceTile) {
+export function broadway(width: number, height: number, panel: boolean | 'ornament', tile: PlaceTile) {
     function fill(x: number, y: number, w: number, h: number, color: Material) {
         const across = Math.max(1, Math.round(w));
         const rows = Math.max(1, Math.round(h));
@@ -89,8 +89,10 @@ export function broadway(width: number, height: number, panel: boolean, tile: Pl
 
     if (panel) {
         const cx = width / 2;
-        courses(0, width, height, tile);
-        for (const side of [-1, 1]) pendant(cx + side * 66);
+        if (panel === true) {
+            courses(0, width, height, tile);
+            for (const side of [-1, 1]) pendant(cx + side * 66);
+        }
         fill(cx - 30, 10, 60, 98, 'outer');
         border(cx - 30, 10, 60, 98, ['trim', 'trim']);
         fill(cx - 21, 17, 42, 88, 'rim');

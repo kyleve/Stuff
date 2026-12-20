@@ -56,7 +56,7 @@ self.onmessage = ({ data }: MessageEvent<PaintRequest | FinishRequest>) => {
             const size = dimensions(aspect, width);
             const relief = design.view && !data.vectorProof ? tileRelief(mosaic, view, size.width, size.height) : undefined;
             const { ids, ...image } = render(mosaic, view, size.width, wall, size.height, relief);
-            if (!data.vectorProof && !relief) illuminate(image, view, mosaic.bounds, 'mosaic', design.lighting ?? 'station', design.wear);
+            if (!data.vectorProof && !relief) illuminate(image, view, wall ? mosaic.wallArea : mosaic.bounds, 'mosaic', design.lighting ?? 'station', design.wear);
             // Reuse the rasterizer's topmost tile IDs for accurate picking,
             // including zoomed views and the cuts inside letter shapes.
             const pieces = preview ? { ids, first: mosaic.tiles.findIndex(t => t.material !== 'wall') } : undefined;

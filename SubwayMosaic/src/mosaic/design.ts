@@ -1,3 +1,4 @@
+import type { Background } from './walls/catalog.ts';
 import type { Lighting } from '../rendering/lighting.ts';
 import type { Material } from '../rendering/geometry.ts';
 
@@ -42,6 +43,7 @@ export interface Design {
     text: string;
     style: Style;
     tablet?: Tablet;
+    background?: Background;
     palette: number;
     wear: number;
     lighting?: Lighting;
@@ -116,13 +118,29 @@ export const styles = {
     },
 } satisfies Record<Style, { title: string; year: string; palettes: Palette[] }>;
 
+export const broadway: Design = {
+    background: 'broadway', style: 'irt', palette: 1, text: panelName, wear: 0.32, gloss: 0.65,
+    colors: {
+        field: '#1c314d', rim: '#d3b678', outer: '#46503b', trim: '#697f9f',
+        accent: '#ae8137', letter: '#fff1ce',
+    },
+};
+
 export const initial: Design = { text: 'PRINCE ST', style: 'dual', palette: 0, wear: 0.4 };
+export const princeStreet: Design = { ...initial, background: 'prince' };
 export const maxLength = 24;
 export const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,'-&!/·";
 
+// Station glazes belong to the selected wall. Only a custom material
+// should follow the user from cream museum tile to City Hall brick.
+const wallGlazes: Partial<Record<Background, string>> = {
+    city: '#b47b56', museum: '#efe9d9', bleecker: '#ece9dd',
+};
+
 export function colorsFor(design: Design): Palette {
     const base = styles[design.style].palettes[design.palette];
-    return { ...base, ...design.colors, porcelain: design.colors?.wall ?? base.wall };
+    const wall = design.colors?.wall ?? wallGlazes[design.background ?? 'plain'] ?? base.wall;
+    return { ...base, ...design.colors, wall, porcelain: design.colors?.wall ?? base.wall };
 }
 
 export function groutColor({ style, wear, grout }: Design) {

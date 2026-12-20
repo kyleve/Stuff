@@ -1,4 +1,4 @@
-import { initial, panelName, type Design } from './design.ts';
+import { broadway, princeStreet, type Design } from './design.ts';
 
 export interface Station {
     name: string;
@@ -10,30 +10,23 @@ export interface Station {
 // platform. The opposite platform may point to a different exit.
 const commons = 'https://commons.wikimedia.org/wiki/File:';
 
-const broadway: Design = {
-    style: 'irt', palette: 1, text: panelName, wear: 0.32, gloss: 0.65,
-    colors: {
-        field: '#1c314d', rim: '#d3b678', outer: '#46503b', trim: '#697f9f',
-        accent: '#ae8137', letter: '#fff1ce', wall: '#efece3',
-    },
-};
-
 export const stations: Station[] = [
     {
         name: '81 St – Museum of Natural History',
         source: commons + '81_Street_wall_vc.jpg',
         design: {
+            background: 'museum',
             style: 'ind', palette: 0, wear: 0.4,
             text: '81ST ST.·MUSEUM OF', line2: 'NATURAL HISTORY.', layout: 'equal',
             directions: [{ text: 'MUSEUM', arrow: 'left' }],
             motif: 'monarch',
-            colors: { field: '#221f4b', outer: '#101314', letter: '#f6ebd3', wall: '#efe9d9' },
+            colors: { field: '#221f4b', outer: '#101314', letter: '#f6ebd3' },
         },
     },
     {
         name: 'Prince St',
         source: commons + 'Prince_Street_BMT_002.JPG',
-        design: { ...initial },
+        design: princeStreet,
     },
     {
         name: '72 St · Historic panel',
@@ -75,6 +68,7 @@ export const stations: Station[] = [
         name: 'Canal St',
         source: commons + 'Canal_Street_Mosaic_Tile.jpg',
         design: {
+            background: 'canal',
             style: 'dual', palette: 3, wear: 0.35, text: 'CANAL ST.',
             colors: { field: '#dcca82', outer: '#9b5741', rim: '#7a3729', trim: '#6a9280', accent: '#bf8a59' },
         },
@@ -83,6 +77,7 @@ export const stations: Station[] = [
         name: 'Grand Av – Newtown',
         source: commons + 'IND_Queens_Boulevard_Grand_Avenue-Newton_Mosaic.jpg',
         design: {
+            background: 'blue',
             style: 'ind', palette: 1, wear: 0.25,
             text: 'GRAND AVE.', line2: 'NEWTOWN', layout: 'subtitle',
             directions: [{ text: '54TH AVE', arrow: 'left' }],
@@ -93,7 +88,8 @@ export const stations: Station[] = [
         name: 'Wall St',
         source: commons + 'Wall_Street_Mosaic_Tile.jpg',
         design: {
-            style: 'irt', palette: 0, wear: 0.25, text: 'WALL ST', motif: 'stockade',
+            background: 'stockade',
+            style: 'irt', palette: 0, wear: 0.25, text: 'WALL ST',
             colors: { field: '#19152f', outer: '#9ea685', rim: '#8a9677', trim: '#354843', accent: '#d8ad63' },
         },
     },
@@ -101,6 +97,7 @@ export const stations: Station[] = [
         name: 'Montrose Av',
         source: commons + 'Montrose_Avenue_Mosaic_Tile_005.jpg',
         design: {
+            background: 'montrose',
             style: 'dual', palette: 4, wear: 0.55, text: 'MONTROSE AVE',
             colors: { field: '#3a3355', outer: '#9f8860', rim: '#413f73', trim: '#d6a448', accent: '#383462' },
         },
@@ -109,6 +106,7 @@ export const stations: Station[] = [
         name: '46 St',
         source: commons + 'IND_Queens_Boulevard_46th_Street_Mosaic.jpg',
         design: {
+            background: 'purple',
             style: 'ind', palette: 0, wear: 0.3, text: '46TH ST.',
             directions: [{ text: '48TH ST', arrow: 'left' }],
             colors: { outer: '#49436c' },
@@ -135,7 +133,8 @@ export const stations: Station[] = [
         name: 'Astor Place',
         source: commons + 'NYCS_IRT_LexAve_AstorPl_WallTiles01.jpg',
         design: {
-            style: 'irt', palette: 1, wear: 0.45, text: 'ASTOR PL.', tablet: 'astor', motif: 'beaver',
+            background: 'astor',
+            style: 'irt', palette: 1, wear: 0.45, text: 'ASTOR PL.', tablet: 'astor',
             colors: {
                 field: '#191d2a', letter: '#bf995d', outer: '#365438',
                 rim: '#987948', trim: '#203323', accent: '#834636',
@@ -146,11 +145,12 @@ export const stations: Station[] = [
         name: 'Bleecker St',
         source: commons + 'Bleecker_Street_IRT_001.JPG',
         design: {
+            background: 'bleecker',
             style: 'irt', palette: 1, wear: 0.35,
             text: 'BLEECKER', line2: 'STREET', layout: 'equal', tablet: 'bleecker', gloss: 0.8, grout: '#433d38',
             colors: {
                 field: '#163e80', outer: '#101626', trim: '#122b50', rim: '#254b82',
-                accent: '#467397', letter: '#ffedc8', wall: '#ece9dd',
+                accent: '#467397', letter: '#ffedc8',
             },
         },
     },
@@ -166,6 +166,7 @@ export const stations: Station[] = [
         name: 'Old City Hall',
         source: commons + 'City_Hall_Station_(32092)b.jpg',
         design: {
+            background: 'city',
             style: 'irt', palette: 1, wear: 0.5, text: 'CITY HALL', tablet: 'city',
             colors: {
                 field: '#f2ead7', letter: '#0c2554', outer: '#d68d27',
@@ -265,6 +266,7 @@ export const stations: Station[] = [
         name: 'Cypress Av',
         source: commons + 'Cypress_mosaic_straight_view.jpg',
         design: {
+            background: 'cypress',
             style: 'dual', palette: 4, wear: 0.45, text: 'CYPRESS AVE.',
             colors: { field: '#241f32', outer: '#59775f', rim: '#637556', trim: '#d4ab51', accent: '#433528' },
         },
@@ -273,6 +275,7 @@ export const stations: Station[] = [
         name: '34 St – Penn Station',
         source: commons + '34th_Street_Penn_Station_Mosaic_Tile.jpg',
         design: {
+            background: 'penn',
             style: 'ind', palette: 3, wear: 0.3,
             text: '34TH STREET', line2: 'PENN. STATION', layout: 'equal',
             colors: { field: '#78282c', outer: '#17171a', letter: '#f5edda' },
@@ -291,6 +294,7 @@ export const stations: Station[] = [
         name: 'Steinway St',
         source: commons + 'IND_Queens_Boulevard_Steinway_Street_Mosaic.jpg',
         design: {
+            background: 'purple',
             style: 'ind', palette: 0, wear: 0.25, text: 'STEINWAY ST.',
             directions: [{ text: 'BROADWAY', arrow: 'left' }],
             colors: { outer: '#38345d' },
@@ -300,6 +304,7 @@ export const stations: Station[] = [
         name: 'Woodhaven Blvd – Slattery Plaza',
         source: commons + 'Woodhaven_Blvd_Mosaic_Tile.jpg',
         design: {
+            background: 'woodhaven',
             style: 'ind', palette: 1, wear: 0.2,
             text: 'WOODHAVEN BLVD.', line2: 'SLATTERY PLAZA', layout: 'subtitle',
             colors: { outer: '#89acc4' },
@@ -309,6 +314,7 @@ export const stations: Station[] = [
         name: 'Carroll St',
         source: commons + 'IND_Carroll_Street_Mosaic.jpg',
         design: {
+            background: 'green',
             style: 'ind', palette: 2, wear: 0.3, text: 'CARROLL ST.',
             directions: [{ text: 'SECOND PL', arrow: 'left' }],
             colors: { field: '#103619', outer: '#20532c', letter: '#f2eddf' },
@@ -318,6 +324,7 @@ export const stations: Station[] = [
         name: 'Nostrand Av',
         source: commons + 'IND_Fulton_Nostrand_Avenue_Mosaic_Name_Tablet.jpg',
         design: {
+            background: 'maize',
             style: 'ind', palette: 4, wear: 0.3, text: 'NOSTRAND AVE.',
             colors: { field: '#874123', outer: '#d99220' },
         },
@@ -326,6 +333,7 @@ export const stations: Station[] = [
         name: '182–183 Sts',
         source: commons + 'IND_Concourse_182nd-183rd_Streets_Mosaic_Name_Tablet.jpg',
         design: {
+            background: 'claret',
             style: 'ind', palette: 3, wear: 0.25, text: '182ND-183RD ST.',
             directions: [{ text: '182ND ST', arrow: 'right' }],
             colors: { outer: '#822533' },

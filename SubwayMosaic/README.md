@@ -32,7 +32,7 @@ The [Landmarks Preservation Commission report](https://s-media.nyc.gov/agencies/
 
 ![The unlettered Broadway panel in the editor, with the Add lettering button and Early IRT frame menu](docs/screenshots/broadway.jpg)
 
-**Add lettering** adapts those details to frame your words. For a different shape, choose **Early IRT** in **Design** and change **Frame**. The frame follows the width of one or two lines. Choosing a different frame keeps your colors. To get the station’s own palette, start from **Historic tilework** in the library.
+**Add lettering** places your words between two copies of the historic panel. This arrangement is an illustration. For a different shape, choose **Early IRT** in **Design** and change **Frame**. The frame follows the width of one or two lines. Choosing a named frame loads its matching wall when available and keeps your custom colors. To get the station’s own palette, start from **Historic tilework** in the library.
 
 ![The Historic tilework collection, including Bleecker Street, Old City Hall, Union Square, Wall Street and Astor Place](docs/screenshots/heritage.jpg)
 
@@ -158,6 +158,16 @@ Choose **Flat** to print the lettering and stripe on white boards. **PNG** and *
 | --- | --- | --- | --- |
 | <img src="docs/screenshots/lirr.jpg" width="200" alt="Mastic – Shirley and directions to New York and Points East on platform supports"> | <img src="docs/screenshots/lirr-flat.jpg" width="200" alt="The same two blue-striped boards in Flat"> | <img src="docs/screenshots/north.jpg" width="200" alt="New Rochelle on the platform with slanted lettering and a red stripe"> | <img src="docs/screenshots/north-flat.jpg" width="200" alt="The same New Rochelle name board in Flat"> |
 
+## Choose a station wall
+
+Open **MTA → Mosaic → Wall**. Select a thumbnail to change the setting around your name. Try moving Prince St from its hanging diamonds to the green arch at Old City Hall, then select **Plain tile** to see the tablet on its own. The photo link above the choices opens a view of the selected station.
+
+![Prince Street with a hanging diamond frieze and the 18 choices under Wall](docs/screenshots/walls.jpg)
+
+The library starts each example on its matching wall when available. Your words, directions, artwork and painted pieces stay in place when you change walls. Under **Materials**, the **Wall** color overrides the base tile or brick color. **Restore palette and finish** brings back the station colors for the wall. An editable link remembers your choice. Older links keep their original tile or Broadway panel.
+
+The [wall catalog](src/mosaic/walls/catalog.ts) links each design to a photograph. The friezes and piers repeat with the crop. The arch and panels expand to accommodate the lettering. Compare the [carved Astor Place beavers](https://commons.wikimedia.org/wiki/File:Astor_Place_IRT_009.JPG), [patterned Prince St border](https://commons.wikimedia.org/wiki/File:NYC_Subway_-_Prince_Street_Station_-_Sign.jpg) and [IND color bands](https://www.nycsubway.org/wiki/IND_Station_Tile_Colors). Steinway St shares the violet band used for 46 St. The trilobite and ammonite are original illustrations inspired by the [fossil reliefs at 81 St](https://commons.wikimedia.org/wiki/File:81_Street_wall_vc.jpg).
+
 ## Customize a mosaic
 
 The mosaic library spans the three subway eras and includes an imagined Coney Island wall. Compare the warm lettering on Astor Place, the two lines at Eastern Pkwy and the square IND grid at Steinway St. The frames interpret the period designs, and each photo shows the particular platform that inspired it. In the 81 St example, replace both lines with your own words. The IND lettering, museum arrow and monarch stay in place.
@@ -169,6 +179,7 @@ Choose **3D** and zoom in on the white tiles above the name. Under **Materials**
 ![Two lines of cream IND lettering above a left-pointing Museum sign, with a monarch mosaic and the Artwork controls](docs/screenshots/editor.jpg)
 
 - **Design** changes the lettering, border, palette and weathering. Longer names wrap automatically. **Balance lines** measures the letters to choose a break. Use **Add a line** to place the break yourself, then choose **Equal lines** or **Subtitle**.
+- **Wall** changes the background in both 2D and 3D. The station photo link is available for every choice except **Plain tile**.
 - **Directions** adds a separate sign for up to two destinations, each with its own arrows. Clear both names to remove the sign.
 - **Artwork** adds a beaver, stockade, monarch, whale, flower, bridge or initials taken from the station name.
 - **Materials** adjusts tile and grout colors, gloss and lighting. Turn on **Paint single tiles**, choose a brush color and tap a piece on the sign or artwork. **Undo** removes the last stroke. **Clear paint** removes all strokes.
@@ -185,9 +196,9 @@ While an edit renders, the last finished mosaic stays in place. After 150 ms an 
 
 Mosaics use version 1 links and modern New York signs use version 2. Muni and BART use version 3. A link opens the corresponding agency and sign style. An invalid link opens the original Prince St mosaic with a notice.
 
-**Export** previews the entire composition even when the editor is zoomed in. Use **Wall margin** or **Background margin** to adjust the surrounding tile from zero to six rows in half-row steps. The default is one row. A row measures one background tile’s height on all four sides. The margin starts at the outermost edge of the name, arrows and artwork.
+**Export** previews the entire composition even when the editor is zoomed in. Use **Wall margin** or **Background margin** to adjust the surrounding tile from zero to six rows in half-row steps. The default is one row. A row measures one background tile’s height on all four sides.
 
-- **Mosaic** fits the frame to the composition and margin. Uncheck **Include surrounding wall** for a transparent background with grout between the tiles. The upright white tiles within the 72 St panel and the inset white corners at Bleecker Street belong to the artwork, so they stay in the export.
+- **Mosaic** fits the frame around the artwork and the selected wall details. **Wall margin** adds extra courses beyond them. Uncheck **Include surrounding wall** for a transparent background with grout between the tiles. The upright white tiles within the 72 St panel and the inset white corners at Bleecker Street belong to the artwork, so they stay in the export.
 - **Sign** fits the boards. Use **Background margin** to show more or less of the station or vehicle. Uncheck **Include background and supports** to isolate the sign on transparency.
 - **Wallpaper** extends the setting to fill a fixed frame. Choose Phone (9:19.5), iPad (3:4), Laptop (16:10), Desktop (16:9) or Ultrawide (21:9). **Rotate** swaps the width and height. Portrait wallpapers leave the upper third clear for a clock. Landscape wallpapers center the design.
 

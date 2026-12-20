@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { colorsFor, initial, type Design } from '../src/mosaic/design.ts';
+import { compose, framing, type View } from '../src/mosaic/layout.ts';
+import { editableLink, readDesign } from '../src/mosaic/links.ts';
+import { render } from '../src/mosaic/render.ts';
+import { stations } from '../src/mosaic/stations.ts';
+import { svg } from '../src/mosaic/svg.ts';
+import { backgroundFor, backgrounds, type Background } from '../src/mosaic/walls/catalog.ts';
+import { devices } from '../src/rendering/size.ts';
+
+const choices = Object.keys(backgrounds) as Background[];
+const url = 'https://example.test/Stuff/subway-tile/';
+
+function surrounds(outer: View, inner: View) {
+    return outer.x <= inner.x && outer.y <= inner.y &&
+        outer.x + outer.width >= inner.x + inner.width - 1e-6 &&
+        outer.y + outer.height >= inner.y + inner.height - 1e-6;
+}
+
+void test('station examples cover every wall and keep the full composition in both previews and wallpaper', () => {
+    for (const id of choices) {
+        const preset = stations.find(({ design }) => backgroundFor(design) === id && design.tablet !== 'panel');
+        assert.ok(preset, id);
+        if (id !== 'plain') assert.match(backgrounds[id].photo, /^https:\/\//);
+        const mosaic = compose(preset.design, { wallpaper: devices.phone });
+        assert.ok(surrounds(mosaic.wallArea, mosaic.bounds), id);
+        for (const mode of ['wide', 'compact', undefined] as const) {
+            assert.ok(surrounds(framing(mosaic, true, mode), mosaic.wallArea), id);
+        }
+        const wall = mosaic.tiles.filter(t => t.material === 'wall');
+        assert.ok(wall.every(t => t.shape.length >= 3 && Number.isFinite(t.x + t.y + t.elevation)), id);
+        if (id !== 'plain') assert.ok(wall.some(t => Math.max(...t.rgb) - Math.min(...t.rgb) > 30), id);
+    }
+});
+
+void test('swapping walls preserves the painted foreground, transparent PNG pixels and SVG paths', () => {
+    const design: Design = {
+        ...initial, text: 'I', directions: [{ text: 'CENTRAL PARK', arrow: 'right' }],
+        motif: 'monarch', paint: [{ tile: 42, color: '#be4131' }],
+    };
+    const plain = compose(design);
+    const view = framing(plain, false);
+    const pixels = render(plain, view, 256, false).pixels;
+    const paths = svg(plain, view, false);
+    for (const background of choices) {
+        const result = compose({ ...design, background }, { margin: 5 });
+        assert.ok(surrounds(result.wallArea, result.bounds), background);
+        assert.deepEqual(framing(result, false), view, background);
+        assert.deepEqual(render(result, view, 256, false).pixels, pixels, background);
+        assert.equal(svg(result, view, false), paths, background);
+        assert.deepEqual(result.tiles.filter(t => t.material !== 'wall')[42].rgb, [190, 65, 49], background);
+    }
+});
+
+void test('old links keep their original tile and panel extensions, independently of wall paint', () => {
+    const hash = '#v=1&name=PRINCE+ST&style=dual&palette=0&wear=0.4&wall=%23ddccbb';
+    const original = readDesign(hash)!;
+    assert.equal(backgroundFor(original), 'plain');
+    const panel = readDesign('#v=1&name=72+ST&style=irt&palette=1&wear=0.4&tablet=panel')!;
+    assert.equal(backgroundFor(panel), 'broadway');
+    const plain: Design = { ...panel, background: 'plain' };
+    assert.deepEqual(readDesign(new URL(editableLink(plain, url)).hash), plain);
+    assert.ok(compose(panel).tiles.length > compose(plain).tiles.length);
+    const selected = readDesign(hash + '&background=bleecker');
+    assert.deepEqual(selected, { ...original, background: 'bleecker' });
+    for (const invalid of ['', 'other', 'constructor', 'plain&background=prince']) {
+        assert.equal(readDesign(hash + '&background=' + invalid), undefined);
+    }
+});
+
+void test('City Hall uses Roman brick across templates while honoring a custom wall color', () => {
+    for (const { design } of stations) {
+        assert.equal(colorsFor({ ...design, background: 'city' }).wall, '#b47b56');
+    }
+    assert.equal(colorsFor({ ...initial, background: 'city', colors: { wall: '#c68a66' } }).wall, '#c68a66');
+});

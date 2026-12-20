@@ -1,8 +1,10 @@
 ---
 import { initial, styles, tablets, maxLength, motifs, tileColors, arrows } from '../mosaic/design.ts';
 import { environments } from '../rendering/lighting.ts';
+import { backgrounds } from '../mosaic/walls/catalog.ts';
 const tabs = [
     ['design', 'Design', 'M4 6V4h16v2M12 4v16M8 20h8'],
+    ['walls', 'Wall', 'M2 3h20v18H2zM2 9h20M2 15h20M12 3v6M7 9v6M17 9v6M12 15v6'],
     ['directions', 'Directions', 'M12 2v3M12 19v3M4 5h13l4 3-4 3H4zM20 13H7l-4 3 4 3h13z'],
     ['art', 'Artwork', 'M12 2l4 6 6 4-6 4-4 6-4-6-6-4 6-4zM12 8l4 4-4 4-4-4z'],
     ['materials', 'Materials', 'M3 3h18v18H3zM3 9h18M3 15h18M9 3v6M15 9v6M9 15v6'],
@@ -108,6 +110,24 @@ const tabs = [
             <label for="wear">Weathering</label>
             <input type="range" id="wear" min="0" max="100" value="40" />
             <output id="wear-value" for="wear">40%</output>
+        </div>
+    </fieldset>
+</section>
+<section id="walls" role="tabpanel" aria-labelledby="walls-tab" hidden>
+    <fieldset>
+        <legend>Station wall</legend>
+        <div class="wall-note">
+            <p>Library stations use matching walls when available. Switching walls keeps your lettering and artwork.</p>
+            <a id="wall-photo" target="_blank" rel="noreferrer" hidden></a>
+        </div>
+        <div class="choices">
+            {Object.entries(backgrounds).map(([key, { title }]) => (
+                <label>
+                    <input type="radio" name="background" value={key}/>
+                    <span class="sample"><canvas aria-hidden="true" data-wall={key} width="400" height="160"></canvas></span>
+                    <span>{title}</span>
+                </label>
+            ))}
         </div>
     </fieldset>
 </section>

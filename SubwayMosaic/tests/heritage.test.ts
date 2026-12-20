@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { tablets, type Design } from '../src/mosaic/design.ts';
+import { initial, tablets, type Design } from '../src/mosaic/design.ts';
 import { compose, framing } from '../src/mosaic/layout.ts';
 import { editableLink, readDesign } from '../src/mosaic/links.ts';
 import { render, tileRelief } from '../src/mosaic/render.ts';
@@ -26,12 +26,17 @@ void test('historic frames fit long and short inscriptions, with a separate unle
 });
 
 void test('raised letters and plaques keep the same painted pieces in a new crop and in SVG', () => {
-    for (const item of stations.filter(s => s.design.tablet || s.design.motif === 'stockade')) {
-        const design = item.design;
+    const examples = stations.filter(s => s.design.tablet);
+    // These plaques also appear in the new walls. Exercise their separate,
+    // paintable Artwork versions even if a library template omits them.
+    for (const motif of ['beaver', 'stockade'] as const) {
+        examples.push({ name: motif, design: { ...initial, motif } });
+    }
+    for (const { name, design } of examples) {
         const original = compose(design);
         const tiles = original.tiles.filter(t => t.material !== 'wall');
         const index = tiles.findIndex(t => t.elevation > 0);
-        assert.ok(index >= 0, item.name);
+        assert.ok(index >= 0, name);
         const painted = compose({ ...design, paint: [{ tile: index, color: '#ac3211' }] }, { margin: 6 });
         const piece = painted.tiles.filter(t => t.material !== 'wall')[index];
         assert.deepEqual(piece.shape, tiles[index].shape);
@@ -50,7 +55,7 @@ void test('only early IRT links accept a known historic frame', () => {
     const design = stations.find(s => s.design.tablet === 'bleecker')!.design;
     const hash = new URL(editableLink(design, 'https://example.org/')).hash;
     assert.equal(readDesign(hash.replace('irt', 'dual')), undefined);
-    assert.equal(readDesign(hash.replace('bleecker', 'unknown')), undefined);
+    assert.equal(readDesign(hash.replace('tablet=bleecker', 'tablet=unknown')), undefined);
     assert.equal(readDesign(hash + '&tablet=panel'), undefined);
 });
 
