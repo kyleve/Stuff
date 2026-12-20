@@ -13,6 +13,7 @@ export const tablets = {
     union: 'Union Square',
     city: 'Old City Hall',
     stepped: '28 St · Stepped faience',
+    caravel: 'Columbus Circle · Faience',
     viaduct: '125 St · Enamel board',
 };
 export type Tablet = keyof typeof tablets;

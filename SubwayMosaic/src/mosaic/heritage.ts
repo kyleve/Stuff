@@ -1,6 +1,7 @@
 import type { PlaceTile } from '../rendering/geometry.ts';
 import type { Design, Tablet } from './design.ts';
 import { placeLine, typeset } from './lines.ts';
+import { caravel } from './caravel.ts';
 import { bleecker } from './bleecker.ts';
 import { broadway } from './broadway.ts';
 import { enamelBoard } from './walls/viaduct.ts';
@@ -11,6 +12,7 @@ import { stepped, tabletFrame } from './tablets.ts';
 function size(tablet: Tablet, run: number, extra: number) {
     switch (tablet) {
         case 'stepped': return { width: run + 36, height: 40 + extra };
+        case 'caravel': return { width: run + 66, height: 50 + extra };
         case 'viaduct': return { width: run + 26, height: 32 + extra };
         case 'panel': return { width: 204, height: 116 };
         case 'broadway': return { width: Math.ceil(run + 54), height: 66 + extra };
@@ -35,6 +37,7 @@ export function historicTablet(tablet: Tablet, design: Design, tile: PlaceTile) 
     const { width, height } = size(tablet, run, extra);
     if (tablet === 'bleecker') bleecker(width, height, tile);
     else if (tablet === 'panel' || tablet === 'broadway') broadway(width, height, tablet === 'panel', tile);
+    else if (tablet === 'caravel') caravel(width, height, tile);
     else if (tablet === 'viaduct') enamelBoard(width, height, tile);
     else if (tablet === 'stepped') stepped(width, height, tile);
     else tabletFrame(tablet, width, height, tile);

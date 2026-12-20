@@ -7,6 +7,8 @@ import { dualArea, dualWall } from './dual.ts';
 import type { WallContext, WallSubject } from './geometry.ts';
 import { indArea, indWall } from './ind.ts';
 import { originalArea, originalWall } from './original.ts';
+import { platformArea, platformWall } from './platforms.ts';
+import { platformWalls, type PlatformWall } from './platform-catalog.ts';
 import { originalWalls, type OriginalWall } from './original-catalog.ts';
 import { viaductArea, viaductWall } from './viaduct.ts';
 import { irtArea, irtWall } from './irt.ts';
@@ -16,6 +18,10 @@ interface Wall {
     pitch: number;
     square: boolean;
     draw?: (context: WallContext) => void;
+}
+
+function isPlatform(id: string): id is PlatformWall {
+    return Object.hasOwn(platformWalls, id);
 }
 
 function isOriginal(id: string): id is OriginalWall {
@@ -28,7 +34,20 @@ export function stationWall(design: Design, subject: WallSubject): Wall {
     if (isOriginal(id)) {
         return { area: originalArea(id, subject), square: false, pitch: 4.5, draw: context => originalWall(id, context) };
     }
+    if (isPlatform(id)) {
+        const ind = id === 'chelsea' || id === 'eighth50';
+        const irt = id === 'bridge181' || id === 'ferry';
+        return {
+            area: platformArea(id, subject), square: !irt, pitch: irt ? 4.5 : ind ? 5.8 : 9,
+            draw: context => platformWall(id, context),
+        };
+    }
     switch (id) {
+        case 'caravels':
+            return {
+                area: originalArea('columbus', subject), square: false, pitch: 4.5,
+                draw: context => originalWall('columbus', context, true),
+            };
         case 'viaduct':
             return { area: viaductArea(subject), square: false, pitch: 4.5, draw: viaductWall };
         case 'plain':

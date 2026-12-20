@@ -285,3 +285,28 @@ test('legacy 72 St links keep their wall through lettering and a named frame sel
     await panel(page, 'Design');
     await expect(page.locator('#tablet')).toHaveValue('bleecker');
 });
+
+test('find and apply a second wall at the same station without replacing the name', async ({ page, browserName }) => {
+    await page.goto('./');
+    await ready(page);
+    const name = await page.locator('#name').inputValue();
+    await panel(page, 'Wall');
+    const search = page.getByRole('searchbox', { name: 'Find a wall' });
+    await search.fill('nothing here');
+    await expect(page.locator('#wall-count')).toHaveText('No matching walls');
+    await search.fill('Steinway');
+    await expect(page.getByRole('radio', { name: '46 St · Steinway St' })).toBeVisible();
+    await search.fill('137th Street');
+    await expect(page.locator('#wall-count')).toHaveText('2 walls');
+    await search.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+    await expect(page.getByRole('radio', { name: '137 St', exact: true })).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Space');
+    await ready(page);
+    await expect(page.locator('#wall-photo')).toHaveAttribute('href', /137th_Street_City_College/);
+    await panel(page, 'Design');
+    await expect(page.locator('#name')).toHaveValue(name);
+    await panel(page, 'Wall');
+    await expect(search).toHaveValue('');
+    await expect(page.getByRole('radio', { name: '137 St · City College' })).toBeChecked();
+});

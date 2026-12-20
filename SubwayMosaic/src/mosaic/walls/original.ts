@@ -128,7 +128,7 @@ function cornice(tile: WallTile, w: number, f: Finish, meander: boolean) {
     }
 }
 
-export function originalWall(id: OriginalWall, context: WallContext) {
+export function originalWall(id: OriginalWall, context: WallContext, pairedShips = false) {
     const { area, crop, tile, white } = context;
     const badge = context.badge || originalWalls[id].badge;
     const f = finishes[id];
@@ -178,7 +178,7 @@ export function originalWall(id: OriginalWall, context: WallContext) {
     }
     for (let i = Math.floor((crop.x - area.x) / w); area.x + i * w < end; i++) {
         const cut = shift(start + i * w);
-        pier(cut, id, f, badge, height, white, i);
+        pier(cut, id, f, badge, height, white, pairedShips ? 0 : i);
     }
 }
 

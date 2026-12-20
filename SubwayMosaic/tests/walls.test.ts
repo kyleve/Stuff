@@ -18,6 +18,12 @@ function surrounds(outer: View, inner: View) {
         outer.y + outer.height >= inner.y + inner.height - 1e-6;
 }
 
+void test('every photo-based mosaic opens with a matching wall', () => {
+    for (const { design, name, source } of stations) {
+        if (source) assert.notEqual(backgroundFor(design), 'plain', name);
+    }
+});
+
 void test('station examples cover every wall and keep the full composition in both previews and wallpaper', () => {
     for (const id of choices) {
         const preset = stations.find(({ design }) => backgroundFor(design) === id && design.tablet !== 'panel');
