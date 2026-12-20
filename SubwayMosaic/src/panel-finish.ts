@@ -23,7 +23,7 @@ export function surfaceFor(sign: TransitSign | BaySign): Surface {
 
 // Collect only light emitted by the lettering. A reduced buffer produces a
 // soft halo without blurring the dots in the original display or its trim.
-function scatter(ctx: CanvasRenderingContext2D, box: View, view: View, strength: number) {
+export function scatter(ctx: CanvasRenderingContext2D, box: View, view: View, strength: number) {
     const { width, height } = box;
     const scale = ctx.canvas.width / view.width;
     softLayer(ctx, width, height, 5, strength, layer => {
@@ -39,17 +39,18 @@ function scatter(ctx: CanvasRenderingContext2D, box: View, view: View, strength:
 function glass(ctx: CanvasRenderingContext2D, sign: BaySign, panel: View, view: View, light: Lighting) {
     const { width, height } = panel;
     const { box, vertical, horizontal, screw } = brushes(ctx);
-    const blind = sign.style === 'pcc' || sign.style === 'boeing';
-    const glow = sign.style === 'bart-arrival' || sign.style === 'siemens' ? .54 : .33;
-    scatter(ctx, panel, view, (blind ? .15 : glow) * (light === 'night' ? 1.4 : light === 'daylight' ? .19 : 1));
+    if (sign.style !== 'breda' && sign.style !== 'breda-color' && sign.style !== 'siemens') return;
+    const glow = sign.style === 'siemens' ? .54 : .33;
+    scatter(ctx, panel, view, glow * (light === 'night' ? 1.4 : light === 'daylight' ? .19 : 1));
+    if (sign.style === 'siemens' && sign.option !== 'Side') return;
     ctx.save();
-    ctx.globalAlpha = blind ? .78 : .68;
+    ctx.globalAlpha = .68;
     ctx.scale(1, height / 150);
     reflectGlass(ctx, width, light);
     ctx.restore();
     box(0, 0, width, height, vertical(0, height, '#00000092', '#201c1500', '#0c0e1200', '#18151208', '#00000065'));
     box(0, 0, width, 7, vertical(0, 7, '#111216', '#5b5551', '#131415', '#0000006b'));
-    const trim = sign.style === 'bart-arrival' ? 3 : 6;
+    const trim = 6;
     box(0, height - trim, width, trim, vertical(height - trim, trim, '#00000055', '#434240', '#1f1e21', '#070707'));
     for (const x of [0, width - 5]) {
         box(x, 0, 5, height, horizontal(x, 5, '#100e10', '#474444', '#111113'));

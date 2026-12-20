@@ -24,6 +24,10 @@ Choose PNG to keep the lighting, reflections and glow. The SVG preview on signs 
 
 **Metro wall** opens on Market Street. Pick Powell red or Montgomery blue and clear the boarding label to remove its oval. Choose **Central Subway** to edit both names on the Chinatown – Rose Pak panel. **Column** wraps vertical lettering around a Castro-style steel post. **Streetcar** pairs two PCC rollsigns and **Cable car** puts a gold or maroon board above the windows.
 
+Zoom in on **Streetcar** to see the weave of the two blinds. The number 1051 is part of the illustrative car body and disappears when you export without a background. On **Cable car**, switch the board color to see the painted panel between its two brackets.
+
+<img src="pcc.jpg" width="410" alt="F Market and Castro on separate cloth rolls behind rounded glass"> <img src="cable.jpg" width="410" alt="Maroon Powell and Hyde roof board above wooden window frames">
+
 ### Compare four light rail displays
 
 Open **Light rail**, then **Station library** and choose **N Judah**. Try the four previews below the sign. They keep the same destination and line. The line name and Siemens car number are separate, so you can switch back and keep both.
@@ -32,10 +36,10 @@ Open **Light rail**, then **Station library** and choose **N Judah**. Try the fo
 
 | Display | What to try |
 | --- | --- |
-| Boeing | Change Ocean Beach to Embarcadero Station to split the destination across two lines. |
-| Breda LCD | Switch **Front** to **Inside** for a single line of segmented capitals. |
+| Boeing | Change Ocean Beach to Embarcadero Station to split the destination across two lines on the cloth blind. |
+| Breda LCD | Switch **Front** to **Inside** for a single line of segmented capitals below the hold-on notice. |
 | Breda color | Switch to **Side** to move the line name beside the route disc. |
-| Siemens LED | Edit the car number on the front, choose **Side** for the window display or **Test car** for the illuminated Muni emblem. |
+| Siemens LED | Edit the car number on the front, choose **Side** for the window display or **Test car** for the illuminated Muni emblem. Switch to **Night** to see the light spill from each dot. |
 
 <details>
 <summary>Compare the controls and all eleven light rail examples</summary>
@@ -49,6 +53,8 @@ Open **Light rail**, then **Station library** and choose **N Judah**. Try the fo
 ## Make a BART sign
 
 **Platform** offers a stripe above the tracks or a stacked station name at eye level. Try Montgomery in both. **Lightbox** switches between a backlit name with exit symbols and the suspended signs of the 1970s. In **Wayfinding**, set a platform number and airport symbol or pair two directions. Under **Train**, pick the line color on a destination sign or edit the three rows of a red platform display.
+
+<img src="fleet.jpg" width="410" alt="Amber Daly City display with a blue route square behind the windshield"> <img src="arrivals.jpg" width="410" alt="Red three-line Millbrae display suspended under the platform lights">
 
 <img src="mobile.jpg" width="285" alt="Muni’s destination editor on a phone"> <img src="direction.jpg" width="285" alt="BART’s Daly City and Millbrae sign with the SFO airplane and platform one on a phone">
 
@@ -70,7 +76,7 @@ Under **MTA**, try 81 St – Museum of Natural History in the mosaic library, th
 
 **Station** offers three placements. Choose **Entrance** for a name, optional subheading and up to eight route circles. Check **Accessible** to add a wheelchair symbol and elevator directions. **Platform** hangs the name from brackets. **Column** mounts a near-square plate on a steel beam. Press Return to break the name across up to three lines.
 
-<img src="station.jpg" width="280" alt="81 Street entrance on a phone, with the name on three lines and the B and C circles below">
+<img src="station.jpg" width="280" alt="Columbus Circle entrance on a phone with route circles and elevator directions"> <img src="station-flat.jpg" width="280" alt="The same entrance in Flat with the railing and glass removed">
 
 **Wayfinding** holds up to three rows. Choose one of eight arrow directions or no arrow. **Trains** puts the circles after the destination. **Transfer** puts them first. **Exit** adds a red block. **Text** omits the circles. Each destination can span two lines.
 
@@ -79,6 +85,14 @@ Enter route letters and digits in order, with or without spaces. Unassigned char
 ![Two editable wayfinding rows directing riders to the B and C and a museum exit](wayfinding.jpg)
 
 The two-row museum transfer is an imagined design. Try the 42 St downtown example to see how the A, C and E circles sit beside a two-line destination.
+
+### Print a sign
+
+In **Station** or **Wayfinding**, switch **Scene** to **Flat**. The sign keeps its layout, route colors, arrows, exit blocks and accessibility symbols. The background becomes solid black and the lettering white. Switch back to **Scene** to restore the surroundings, lighting and wear.
+
+<img src="flat.jpg" width="410" alt="Museum wayfinding artwork in Flat with the two rows still editable"> <img src="flat-export.jpg" width="410" alt="Flat export showing the artwork cropped to the sign edges at 4,096 pixels">
+
+Open **Export** and choose **PNG** to keep the lettering exactly as shown. Pick a long edge for a tight crop. If **Exact dimensions** specifies a different shape, the sign stays centered and the extra space is transparent. Choose **SVG** to edit the text and symbols in a drawing app. The SVG uses fonts installed on the computer that opens it.
 
 ## Make a commuter rail sign
 
@@ -107,7 +121,7 @@ While an edit renders, the last finished mosaic stays in place. After 150 ms an 
 
 ## Share or export
 
-**Copy link** puts an editable copy of the design in the URL fragment. Anyone with the link can read the text and open their own copy. Zoom and export settings stay local. If the browser blocks clipboard access, copy the selected address manually. Reloading opens the design in the address bar. **Reset** clears the fragment and restores the starting example for the active type. The other drafts stay in memory until you reload. Hidden fields stay in your local draft. For example, switching from Entrance to Column keeps the elevator directions out of the copied link.
+**Copy link** puts an editable copy of the design in the URL fragment. Anyone with the link can read the text and open their own copy. Zoom and export settings stay local. If the browser blocks clipboard access, copy the selected address manually. Reloading opens the design in the address bar. **Reset** clears the fragment and restores the starting example for the active type. The other drafts stay in memory until you reload. Text from other placements stays in your local draft. For example, switching from Entrance to Column keeps the elevator directions out of the copied link. Flat links retain the Scene lighting and wear settings.
 
 Mosaics use version 1 links and modern New York signs use version 2. Muni and BART use version 3. A link opens the corresponding agency and sign style. An invalid link opens the original Prince St mosaic with a notice.
 

@@ -104,6 +104,57 @@ test('vehicle changes preserve the destination and distinguish a line name from 
     expect(svg).not.toContain('Judah');
 });
 
+test('isolated PNGs retain the PCC’s rounded corners and the BART route LEDs', async ({ page }) => {
+    async function isolated(agency: string, family: string) {
+        await choose(page, agency);
+        await choose(page, family);
+        await page.locator('#export-button').click();
+        await page.locator('#include-wall').uncheck();
+        await page.locator('input[name=size][value="2048"]').check();
+        return 'data:image/png;base64,' + (await download(page)).toString('base64');
+    }
+
+    const streetcar = await isolated('muni', 'streetcar');
+    const train = await isolated('bart', 'bartTrain');
+    const samples = await page.evaluate(async ({ streetcar, train }) => {
+        async function pixels(src: string) {
+            const image = new Image();
+            image.src = src;
+            await image.decode();
+            const ctx = document.createElement('canvas').getContext('2d')!;
+            ctx.canvas.width = image.width;
+            ctx.canvas.height = image.height;
+            ctx.drawImage(image, 0, 0);
+            return ctx.getImageData(0, 0, image.width, image.height);
+        }
+        const pcc = await pixels(streetcar);
+        const alpha = (x: number, y: number) => pcc.data[4 * (y * pcc.width + x) + 3];
+        const right = pcc.width - 3, bottom = pcc.height - 3;
+        const bart = await pixels(train);
+        // Inside the blue 16×16 route square, white LED cores lift the red
+        // channel and blue light spills into the gaps. Skip the shaded rim.
+        const pixel = (x: number, y: number) =>
+            4 * (Math.floor(y * bart.height / 88) * bart.width + Math.floor(x * bart.width / 736));
+        let coreLift = 0, blueSpill = 0, count = 0;
+        for (let y = 16; y < 72; y += 4) {
+            for (let x = 16; x < 72; x += 4) {
+                const gap = pixel(x, y);
+                coreLift += bart.data[pixel(x + 2, y + 2)] - bart.data[gap];
+                blueSpill += bart.data[gap + 2];
+                count++;
+            }
+        }
+        return {
+            corners: [alpha(2, 2), alpha(right, 2), alpha(2, bottom), alpha(right, bottom)],
+            rim: alpha(pcc.width / 2, 3), coreLift: coreLift / count, blueSpill: blueSpill / count,
+        };
+    }, { streetcar, train });
+    expect(samples.corners).toEqual([0, 0, 0, 0]);
+    expect(samples.rim).toBe(255);
+    expect(samples.coreLift).toBeGreaterThan(35);
+    expect(samples.blueSpill).toBeGreaterThan(170);
+});
+
 test('the agency library opens a bilingual sign and its editable link restores the theme', async ({ page, context }) => {
     await choose(page, 'muni');
     await page.locator('#library-button').click();

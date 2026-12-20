@@ -114,6 +114,16 @@
     gap: 18px;
 }
 
+.export-row:has(#frame-options[hidden]) {
+    grid-template-columns: 1fr;
+}
+
+#flat-detail {
+    margin: 14px 0 0;
+    font-size: 14px;
+    color: var(--quiet);
+}
+
 .export-choices {
     display: flex;
     gap: 4px;

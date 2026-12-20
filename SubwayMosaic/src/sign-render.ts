@@ -1,14 +1,17 @@
 import { bayStyle } from './agencies.ts';
 import { rect, type BaySign } from './bay-art.ts';
 import { validateBay } from './bay-links.ts';
+import { paintBartDisplay } from './bart-display-surface.ts';
 import { paintBreda } from './breda-surface.ts';
 import { finishPanel, surfaceFor } from './panel-finish.ts';
 import { exportFrame, type View } from './layout.ts';
+import { paintElectronic } from './muni-electronic.ts';
 import type { FinishRequest, PaintRequest, PaintResult } from './paint.worker.ts';
+import { paintRollsign } from './rollsign-surface.ts';
 import { fontFamily, panels, type Measure } from './sign-layout.ts';
 import { validateSign } from './sign-links.ts';
 import { plate, scuffs, setting } from './sign-surface.ts';
-import type { TransitSign } from './signs.ts';
+import { isFlat, type TransitSign } from './signs.ts';
 import { dimensions, validDimensions, validSize } from './size.ts';
 
 type SignRequest = Omit<PaintRequest, 'design'> & { design: TransitSign | BaySign };
@@ -47,7 +50,10 @@ function scene(design: TransitSign | BaySign, measure: Measure, wall: boolean) {
 }
 
 export function signImage(job: SignRequest, measure: Measure) {
-    const { design, frame = {}, wall, preview } = job;
+    const { design, preview } = job;
+    const flat = isFlat(design);
+    const wall = job.wall && !flat;
+    const frame = flat ? { exact: job.frame?.exact } : job.frame ?? {};
     if (frame.exact && !validDimensions(frame.exact)) return;
     const image = scene(design, measure, wall);
     if (!image) return;
@@ -59,21 +65,26 @@ export function signImage(job: SignRequest, measure: Measure) {
     // Rounding the short edge can leave a sliver beyond the SVG viewBox.
     // Extend the background to those pixels without stretching the sign.
     const unit = Math.max(crop.width / size.width, crop.height / size.height);
-    const view = {
+    // A print cut runs right to the edges. Fit its exact viewBox to the
+    // rounded pixel size so a half-pixel of transparency can't frame the PNG.
+    const tight = flat && !preview && !frame.exact;
+    const view = tight ? box : {
         x: crop.x + (crop.width - size.width * unit) / 2,
         y: crop.y + (crop.height - size.height * unit) / 2,
         width: size.width * unit, height: size.height * unit,
     };
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${size.height}" viewBox="${view.x} ${view.y} ${view.width} ${view.height}" font-family="${fontFamily}" xml:space="preserve">
-        <defs>
+    const finish = flat ? '' : `<defs>
             <linearGradient id="sheen" x2=".12" y2="1">
                 <stop stop-color="#fff" stop-opacity=".12"/>
                 <stop offset=".32" stop-color="#fff" stop-opacity=".015"/>
                 <stop offset=".65" stop-color="#000" stop-opacity=".025"/>
                 <stop offset="1" stop-color="#000" stop-opacity=".085"/>
             </linearGradient>
-        </defs>
-        ${draw(view)}
+        </defs>`;
+    const fitPixels = tight && job.format === 'raster' ? ' preserveAspectRatio="none"' : '';
+    const svgHeight = tight && job.format === 'svg' ? size.width * box.height / box.width : size.height;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${svgHeight}" viewBox="${view.x} ${view.y} ${view.width} ${view.height}"${fitPixels} font-family="${fontFamily}" xml:space="preserve">
+        ${finish}${draw(view)}
     </svg>`;
     return { svg, aspect, ...size, box, view, boards: image.boards ?? [box], panel: image.panel };
 }
@@ -134,15 +145,32 @@ export async function paintSign(job: SignRequest): Promise<PaintResult | FinishR
     if (job.format === 'svg') return svg;
     canvas.width = width;
     canvas.height = height;
-    const { design, vectorProof, wall } = job;
+    const { design, wall } = job;
+    const vectorProof = job.vectorProof || isFlat(design);
     const lighting = design.lighting ?? 'station';
     const surface = surfaceFor(design);
     const cab = !vectorProof && surface === 'breda';
     if (!cab) await drawSvg(context, svg);
     const scale = width / view.width;
     context.setTransform(scale, 0, 0, scale, -view.x * scale, -view.y * scale);
-    if (cab && panel && design.kind === 'bay') {
-        paintBreda(context, design, panel, view, wall, lighting);
+    if (!vectorProof && panel && design.kind === 'bay') {
+        switch (design.style) {
+            case 'breda':
+                if (cab) paintBreda(context, design, panel, view, wall, lighting);
+                break;
+            case 'breda-color':
+            case 'siemens':
+                paintElectronic(context, design, box, view, wall);
+                break;
+            case 'pcc':
+            case 'boeing':
+                paintRollsign(context, design, panel, view, wall);
+                break;
+            case 'bart-vehicle':
+            case 'bart-arrival':
+                paintBartDisplay(context, design, box, view, wall);
+                break;
+        }
     }
     if (!vectorProof) {
         // The rail name board and direction plate have an open gap between them.

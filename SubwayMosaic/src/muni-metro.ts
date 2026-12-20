@@ -1,4 +1,5 @@
 import { escapeText, rect, text, wormPath, type BayPanel, type BaySign, type BayStyle, type Measure, type View } from './bay-art.ts';
+import { foldedEdge, screw } from './board-material.ts';
 import { gradient } from './sign-surface.ts';
 
 function worm(x: number, y: number, width: number) {
@@ -122,29 +123,63 @@ function cable(sign: BaySign, measure: Measure): BayPanel {
     const gold = sign.option === 'Gold';
     const family = 'Georgia, Times New Roman, serif';
     const length = Math.min(1420, measure(sign.name, 78, 700, family) * 1.58);
-    const face = `<defs>${gradient('brass', ['#72502d', '#ffdf8b', '#bb8238', '#533323'])}</defs>`
-        + rect(0, 0, 1560, 100, '#39281e') + rect(5, 5, 1550, 90, gold ? '#ffcd5e' : '#67212c')
-        + [5, 1517].map(left => rect(left, 0, 38, 100, 'url(#brass)')
-            + `<circle cx="${left + 18}" cy="48" r="6" fill="#4a3124"/>`).join('')
+    const colors = gold ? ['#956027', '#efb94b', '#f8ce66', '#edbc50', '#ba802d']
+        : ['#37121d', '#6b2130', '#792636', '#681b29', '#43131b'];
+    const face = `<defs>
+        ${gradient('board', colors, true)}
+        ${gradient('brass', gold ? ['#654123', '#f6cc7d', '#97612d', '#d7ab65', '#453020']
+            : ['#383835', '#dbd7c4', '#7e7969', '#c3beac', '#383331'])}
+        ${gradient('edge', ['#c8b492', '#5f4430', '#1b110c'], true)}
+        </defs>`
+        + rect(0, 0, 1560, 100, '#231816') + rect(0, 1, 1560, 6, 'url(#edge)')
+        + rect(0, 6, 1560, 88, 'url(#board)') + rect(0, 94, 1560, 6, 'url(#edge)')
+        + [5, 1517].map(left => rect(left - 3, 1, 46, 99, '#100c0977')
+            + rect(left, 0, 38, 100, 'url(#brass)') + rect(left, 6, 38, 2, '#fff4ca96')
+            + rect(left, 91, 38, 3, '#2015088a')
+            + [22, 76].map(y => `<circle cx="${left + 19}" cy="${y}" r="8" fill="#362922" stroke="#e8d6a5"/>`
+                + screw(left + 19, y, 6)).join('')).join('')
+        + foldedEdge(1560, 100)
         + `<text x="780" y="76" text-anchor="middle" font-family="${family}" font-size="78" font-weight="700"
             letter-spacing="9" textLength="${length}" lengthAdjust="spacingAndGlyphs" fill="${gold ? '#302319' : '#ffd657'}">${escapeText(sign.name)}</text>`;
     function background(view: View) {
         const { x, y, width, height } = view;
-        const paint = gold ? '#591b20' : '#133d34';
+        const paint = gold ? '#591b20' : '#103b32';
+        const glint = sign.lighting === 'sunset' ? '#ffd19c' : '#d6e8ee';
+        const arch = 'M25 59 Q195 -1 365 59 V380 H25Z';
         return `<defs>
-            ${gradient('glass', ['#222224', '#374748', '#2c3335', '#495d62', '#232828'])}
-            <pattern id="clerestory" width="400" height="202" patternUnits="userSpaceOnUse">
-                ${rect(0, 0, 400, 202, '#885728')}${rect(12, 11, 376, 180, 'url(#glass)')}
+            ${gradient('glass', ['#141718', '#26302f', '#3f4847', '#191f20'], true)}
+            ${gradient('wood', ['#402111', '#a65c27', '#c38947', '#d69b57', '#945326'], true)}
+            ${gradient('molding', ['#4d3120', '#ffd892', '#bf803d', '#522c12', '#321d14'], true)}
+            ${gradient('roof', ['#ffeabc', '#aa8b62', '#574632', '#ceaa7d', '#261b11'], true)}
+            <pattern id="grain" width="280" height="23" patternUnits="userSpaceOnUse">
+                <path d="M0 4Q67 7 105 4T280 4M0 16Q78 11 128 16T280 16" fill="none" stroke="#461a0c42"/>
+                <path d="M0 8H131M84 21H272M245 2H280" stroke="#fff1be42"/>
+            </pattern>
+            <pattern id="clerestory" width="390" height="200" y="-106" patternUnits="userSpaceOnUse">
+                ${rect(0, 0, 390, 200, 'url(#wood)')}${rect(0, 0, 390, 200, 'url(#grain)')}
+                ${rect(17, 6, 356, 171, '#28190f')}${rect(22, 11, 346, 154, 'url(#glass)')}
+                <path d="M23 15H358L210 33H86Z M206 84L365 38V52L251 84Z"
+                    fill="${glint}" opacity="${sign.lighting === 'studio' ? 0 : .15}"/>
+                ${rect(189, 5, 13, 161, 'url(#brass)')}${rect(22, 11, 346, 16, '#100e0c6b')}
+                ${screw(0, 54, 5)}${screw(390, 54, 5)}
             </pattern>
             <pattern id="windows" width="390" height="400" patternUnits="userSpaceOnUse" y="176">
-                ${rect(0, 0, 390, 400, '#da9744')}
-                <path d="M25 59 Q195 -1 365 59 V380 H25Z" stroke="#704224" stroke-width="11" fill="url(#glass)"/>
-                ${rect(0, 0, 9, 400, 'url(#brass)')}${rect(14, 4, 4, 387, '#f5cb7a')}
+                ${rect(0, 0, 390, 400, 'url(#wood)')}${rect(0, 0, 390, 400, 'url(#grain)')}
+                <path d="${arch}" stroke="#fac67e" stroke-width="18" fill="none"/>
+                <path d="${arch}" stroke="#623117" stroke-width="14" fill="url(#glass)"/>
+                <path d="${arch}" stroke="#20120b" stroke-width="5" fill="none"/>
+                <path d="M34 66Q195 14 356 66V84Q195 28 34 84Z M63 63V374H75V60Z M290 51V374H301V55Z" fill="#17130fc2"/>
+                <path d="M31 109L165 48H203L31 169Z M31 183L246 49H261L31 203Z M170 374L359 224V292L264 374Z"
+                    fill="${glint}" opacity="${sign.lighting === 'studio' ? 0 : .11}"/>
+                ${rect(28, 303, 334, 10, 'url(#molding)')}${rect(0, 0, 13, 400, paint)}
+                ${rect(0, 0, 5, 400, 'url(#brass)')}${rect(14, 4, 2, 387, '#f5cb7a')}
+                ${screw(31, 24, 4)}${screw(359, 24, 4)}
             </pattern></defs>`
-            + rect(x, y, width, height, '#ccdeea') + rect(x, -141, width, 27, '#efe4c9')
-            + rect(x, -118, width, 243, 'url(#clerestory)') + rect(x, -117, width, 21, '#3a2719')
-            + rect(x, 100, width, height, paint) + rect(x, 102, width, 31, '#eed8b9')
-            + rect(x, 128, width, 6, '#885c35') + rect(x, 146, width, 8, '#e4b354')
+            + rect(x, y, width, height, '#ccdeea') + rect(x, -141, width, 36, 'url(#roof)')
+            + rect(x, -106, width, 211, 'url(#clerestory)') + rect(x, -106, width, 16, '#130e0a7d')
+            + rect(x, 100, width, height, paint) + rect(x, 100, width, 31, 'url(#roof)')
+            + rect(x, 128, width, 6, '#271713') + rect(x, 146, width, 8, 'url(#molding)')
+            + rect(x, 164, width, 13, 'url(#molding)')
             + rect(x, 176, width, 400, 'url(#windows)') + rect(x, 584, width, 6, '#e4b354')
             + rect(x, 817, width, 8, '#e4b354') + rect(x, 833, width, 36, '#eed8b9');
     }

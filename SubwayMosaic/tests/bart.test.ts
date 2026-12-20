@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bayExample, bayStyle } from '../src/agencies.ts';
+import { bartMatrix } from '../src/bart-displays.ts';
 import type { BaySign } from '../src/bay-art.ts';
 
 function panel(id: string, edits: Partial<BaySign> = {}) {
@@ -45,4 +46,35 @@ void test('onboard LEDs retain mixed case and platform displays capitalize the t
     const arrival = panel('bart-arrival', { name: 'East Bay', line: '<via>', detail: '6-car', option: '4' });
     assert.deepEqual([...arrival.face.matchAll(/<text [^>]*>([^<]*)<\/text>/g)].map(m => m[1]),
         ['EAST BAY', '&lt;VIA&gt;', '6-CAR', 'PLATFORM 4']);
+});
+
+void test('the BART lamp grid and editable type share the same bounds at the character limit', () => {
+    const name = 'W'.repeat(24);
+    for (const id of ['bart-vehicle', 'bart-arrival']) {
+        const sign = { ...bayExample(bayStyle(id)), name };
+        const { face } = panel(id, sign);
+        const { x, y, rows, columns, pitch, route, lines } = bartMatrix(sign);
+        const height = rows * pitch;
+        const width = columns * pitch;
+        const first = lines[0];
+        assert.match(face, new RegExp(`<text x="${first.center}" y="${first.baseline}"[^>]+textLength="${first.maxWidth}"`));
+        if (id === 'bart-vehicle') {
+            assert.ok(route);
+            assert.ok(face.includes(`width="${height}" height="${height}" fill="${route}"`));
+        }
+        for (const line of lines) {
+            assert.ok(line.center - line.maxWidth / 2 >= x + (route ? height : 0));
+            assert.ok(line.center + line.maxWidth / 2 <= x + width);
+            assert.ok(line.baseline > y && line.baseline < y + height);
+        }
+    }
+});
+
+void test('BART leaves space for accented capitals inside the lamp mask', () => {
+    for (const id of ['bart-vehicle', 'bart-arrival']) {
+        const sign = { ...bayExample(bayStyle(id)), name: 'SAN JOSÉ' };
+        const { lines, y } = bartMatrix(sign);
+        assert.ok(lines[0].baseline - lines[0].size >= y);
+        assert.equal(bartMatrix({ ...sign, name: sign.name.normalize('NFD') }).lines[0].size, lines[0].size);
+    }
 });
