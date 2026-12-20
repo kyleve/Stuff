@@ -1,0 +1,14 @@
+import type { View } from './layout.ts';
+
+// Round the short side only. Rounding the width first in a portrait crop
+// and deriving the height from it can change the requested long edge.
+export function dimensions(view: View, longEdge: number) {
+    const scale = longEdge / Math.max(view.width, view.height);
+    return { width: Math.round(view.width * scale), height: Math.round(view.height * scale) };
+}
+
+export function validSize(view: View, longEdge: number) {
+    const { width, height } = dimensions(view, longEdge);
+    // Each output pixel also needs tile, distance and canvas buffers.
+    return Number.isInteger(longEdge) && longEdge >= 128 && longEdge <= 8192 && width * height <= 4096 ** 2;
+}

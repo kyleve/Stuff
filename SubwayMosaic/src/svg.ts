@@ -1,5 +1,6 @@
 import type { Mosaic, Tile, View } from './layout.ts';
 import { noise } from './noise.ts';
+import { groutColor, type Design } from './design.ts';
 
 function hex(...rgb: number[]) {
     return (
@@ -16,7 +17,7 @@ function hex(...rgb: number[]) {
 
 // Sample the patina at each tile's center. A solid fill stays individually
 // editable even in vector editors that don't implement SVG filters.
-function enamel(tile: Tile, wear: number) {
+function enamel(tile: Tile, { wear, gloss = 0.5, light = 0.5 }: Design) {
     const {
         x,
         y,
@@ -25,8 +26,8 @@ function enamel(tile: Tile, wear: number) {
     } = tile;
     const patina = Math.min(1, Math.max(0, (noise(x * 0.22 - 21, y * 0.21) + 0.03) * 2)) * wear;
     const shade = patina * (material === 'letter' || material === 'wall' ? 34 : 13);
-    const gloss = 0.2 * Math.max(0, (tile.gloss - 0.77) / 0.23) ** 4;
-    const channel = (value: number) => value + (250 - value) * gloss - shade;
+    const glaze = gloss * 0.4 * Math.max(0, (tile.gloss - 0.77) / 0.23) ** 4;
+    const channel = (value: number) => value * (0.6 + light * 0.8) + (250 - value) * glaze - shade;
     return hex(channel(r), channel(g) - patina * 4, channel(b) - patina * 14);
 }
 
@@ -34,14 +35,13 @@ function round(n: number) {
     return Math.round(n * 1000) / 1000;
 }
 
-export function svg(mosaic: Mosaic, view: View): string {
-    const { text, style, wear } = mosaic.design;
+export function svg(mosaic: Mosaic, view: View, wall = view.width > mosaic.bounds.width): string {
+    const { line2, directions } = mosaic.design;
+    const text = [mosaic.design.text, line2, ...(directions ?? []).map(d => d.text)].filter(Boolean).join(' / ');
     const title = text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-    const mortar = (style === 'ind' ? 123 : 149) - 46 * wear;
-    const grout = hex(mortar + 6, mortar + 2, mortar - 8);
+    const grout = groutColor(mosaic.design);
     const box = [view.x, view.y, view.width, view.height].map(round).join(' ');
     const extent = `x="${round(view.x)}" y="${round(view.y)}" width="${round(view.width)}" height="${round(view.height)}"`;
-    const wall = view.width > mosaic.width + 2 * mosaic.inset;
     const parts = [
         `<svg xmlns="http://www.w3.org/2000/svg" width="${round(view.width * 16)}" height="${round(view.height * 16)}" viewBox="${box}">`,
         `<title>${title}</title>`,
@@ -49,14 +49,16 @@ export function svg(mosaic: Mosaic, view: View): string {
             '<stop stop-color="#fffceb" stop-opacity=".07"/>' +
             '<stop offset=".42" stop-opacity="0"/>' +
             '<stop offset="1" stop-opacity=".075"/></linearGradient></defs>',
-        `<rect ${extent} fill="${grout}"/>`,
+        wall ? `<rect ${extent} fill="${grout}"/>` : '',
         `<g stroke="${grout}" stroke-width=".075" stroke-linejoin="round">`,
     ];
     for (const tile of mosaic.tiles) {
         if (!wall && tile.material === 'wall') continue;
         const points = tile.shape.map(([x, y]) => `${round(x)},${round(y)}`).join(' ');
-        parts.push(`<polygon points="${points}" fill="${enamel(tile, wear)}"/>`);
+        parts.push(`<polygon points="${points}" fill="${enamel(tile, mosaic.design)}"/>`);
     }
-    parts.push('</g>', `<rect ${extent} fill="url(#light)" pointer-events="none"/>`, '</svg>');
+    parts.push('</g>');
+    if (wall) parts.push(`<rect ${extent} fill="url(#light)" pointer-events="none"/>`);
+    parts.push('</svg>');
     return parts.join('\n');
 }

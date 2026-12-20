@@ -1,31 +1,33 @@
 import type { Design } from './design.ts';
-import { compose, framing, type Preview } from './layout.ts';
+import { compose, framing, type Preview, type View } from './layout.ts';
 import { render } from './render.ts';
 import { svg } from './svg.ts';
+import { dimensions, validSize } from './size.ts';
 
 export interface PaintRequest {
     design: Design;
     wall: boolean;
     width: number;
     preview?: Preview;
+    wallpaper?: boolean;
     format: 'raster' | 'svg';
 }
 
-export type Painting = ReturnType<typeof render>;
+export type Painting = ReturnType<typeof render> & { view: View };
 export type PaintResult = Painting | string | null;
 
 self.onmessage = ({ data }: MessageEvent<PaintRequest>) => {
     try {
-        const { design, wall, width, format, preview } = data;
-        const mosaic = compose(design);
-        const view = framing(mosaic, wall, preview);
+        const { design, wall, width, format, preview, wallpaper } = data;
+        const mosaic = compose(design, wallpaper);
+        const view = framing(mosaic, wall, preview, wallpaper);
         if (format === 'svg') {
-            self.postMessage(svg(mosaic, view));
+            self.postMessage(svg(mosaic, view, wall));
         } else {
-            // A single narrow initial can produce a portrait crop. Bound
-            // its pixel count just like a landscape export.
-            const image = render(mosaic, view, Math.min(width, Math.round(width * view.width / view.height)));
-            self.postMessage(image, { transfer: [image.pixels.buffer] });
+            if (!validSize(view, width)) throw new Error('Invalid image size');
+            const size = dimensions(view, width);
+            const image = render(mosaic, view, size.width, wall, size.height);
+            self.postMessage({ ...image, view }, { transfer: [image.pixels.buffer] });
         }
     } catch (error) {
         console.error(error);

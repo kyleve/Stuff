@@ -1,18 +1,21 @@
 import { random } from './geometry.ts';
+import { groutColor } from './design.ts';
 import type { Mosaic, View } from './layout.ts';
 import { noise } from './noise.ts';
 
 const { abs, min, max, ceil } = Math;
 const clamp = (value: number) => min(1, max(0, value));
-const grout = 0xffff;
+const grout = 0xffffffff;
 
 // Scan the polygons back to front. Unlike a stroked grid, an ID buffer only
 // leaves a joint where two *visible* pieces meet, including around cut tiles.
-function rasterize(mosaic: Mosaic, view: View, width: number, height: number): Uint16Array {
-    const ids = new Uint16Array(width * height).fill(grout);
+function rasterize(mosaic: Mosaic, view: View, width: number, height: number, wall: boolean): Uint32Array {
+    // Two long lines, a sign strip and wallpaper can exceed 65,535 pieces.
+    const ids = new Uint32Array(width * height).fill(grout);
     const pitch = width / view.width;
     const hits: number[] = [];
-    mosaic.tiles.forEach(({ shape }, id) => {
+    mosaic.tiles.forEach(({ shape, material }, id) => {
+        if (!wall && material === 'wall') return;
         let top = height,
             bottom = 0,
             left = width,
@@ -51,7 +54,7 @@ function rasterize(mosaic: Mosaic, view: View, width: number, height: number): U
 
 // A two-pass chamfer distance transform gives a height field for the grout
 // and beveled edges. Distances beyond the bevel don't affect the shading.
-function distances(ids: Uint16Array, width: number) {
+function distances(ids: Uint32Array, width: number) {
     const d = new Float32Array(ids.length);
     d.fill(64);
     for (const direction of [1, -1]) {
@@ -75,14 +78,17 @@ function distances(ids: Uint16Array, width: number) {
     return d;
 }
 
-export function render(mosaic: Mosaic, view: View, width: number) {
+export function render(mosaic: Mosaic, view: View, width: number, wallVisible = true, height = Math.round(view.height * width / view.width)) {
     const pitch = width / view.width;
-    const height = Math.round(view.height * pitch);
-    const ids = rasterize(mosaic, view, width, height);
+    const ids = rasterize(mosaic, view, width, height, wallVisible);
     const d = distances(ids, width);
     const pixels = new Uint8ClampedArray(width * height * 4);
     const dice = random(104);
     const { wear, style } = mosaic.design;
+    const gloss = (mosaic.design.gloss ?? 0.5) * 2;
+    const exposure = 0.6 + (mosaic.design.light ?? 0.5) * 0.8;
+    const jointColor = parseInt(groutColor(mosaic.design).slice(1), 16);
+    const red = jointColor >> 16, green = (jointColor >> 8) & 255, blue = jointColor & 255;
     const ind = style === 'ind';
     const scale = 1 / pitch;
     for (let row = 0, i = 0; row < height; row++) {
@@ -94,10 +100,10 @@ export function render(mosaic: Mosaic, view: View, width: number) {
             // Uneven cuts can leave a gap between courses. No tile, including
             // the first wall tile, should contribute its glaze to that gap.
             if (ids[i] === grout) {
-                const tone = (ind ? 123 : 149) - 46 * wear + dust * 28;
-                pixels[4*i] = tone + 6;
-                pixels[4*i+1] = tone + 2;
-                pixels[4*i+2] = tone - 8;
+                if (!wallVisible) continue;
+                pixels[4*i] = red + dust * 28;
+                pixels[4*i+1] = green + dust * 28;
+                pixels[4*i+2] = blue + dust * 28;
                 pixels[4*i+3] = 255;
                 continue;
             }
@@ -120,7 +126,7 @@ export function render(mosaic: Mosaic, view: View, width: number) {
                 const reflection =
                     y + mosaic.inset + 1.54 + 0.24 * cloud + 0.07 * rough + tile.tiltY * 0.82 + u * tile.tiltX;
                 face +=
-                    clamp((1.06 - abs(reflection)) / 0.56) * 44 -
+                    clamp((1.06 - abs(reflection)) / 0.56) * 44 * gloss -
                     10 -
                     24 * clamp((mosaic.inset + 0.62 - edgeDistance) * 1.6);
             } else if (large) {
@@ -139,15 +145,16 @@ export function render(mosaic: Mosaic, view: View, width: number) {
                 const normal = (d[i + width] - d[i - width]) * 0.51 + (d[i + 1] - d[i - 1]) * 0.21;
                 bevel = edge * (normal * (normal > 0 ? 67 : 30) - 16);
             }
-            const body = amount * (light * (1 - 0.14 * edge) - glaze);
+            glaze = min(0.92, glaze * gloss);
+            const body = amount * (light * exposure * (1 - 0.14 * edge) - glaze);
             const shine = amount * (face + bevel + glaze * 250);
             const grit = dust * (large ? 6 : 12) + fleck * 7;
-            const mortar = (ind ? 123 : 149) - 46 * wear + cloud * 29 + rough * 44 + fleck * 45 + dust * 28;
+            const mortar = cloud * 29 + rough * 44 + fleck * 45 + dust * 28;
             const ground = light * (1 - amount);
             const common = shine + ground * mortar + grit;
-            pixels[4 * i] = tile.rgb[0] * body + common + ground * 6;
-            pixels[4 * i + 1] = tile.rgb[1] * body + common + ground * 2 - patina * 4;
-            pixels[4 * i + 2] = tile.rgb[2] * body + common - ground * 8 - patina * 14;
+            pixels[4 * i] = tile.rgb[0] * body + common + ground * red;
+            pixels[4 * i + 1] = tile.rgb[1] * body + common + ground * green - patina * 4;
+            pixels[4 * i + 2] = tile.rgb[2] * body + common + ground * blue - patina * 14;
             pixels[4 * i + 3] = 255;
         }
     }

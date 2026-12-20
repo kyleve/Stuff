@@ -1,12 +1,5 @@
 import { initial, lettering, maxLength, styles, type Design, type Style } from './design.ts';
-import type { Preview } from './layout.ts';
-import type { Painting, PaintRequest, PaintResult } from './paint.worker.ts';
-
-function byId<T extends HTMLElement = HTMLElement>(id: string) {
-    const node = document.getElementById(id);
-    if (!node) throw new Error('Missing ' + id);
-    return node as T;
-}
+import { byId, draw, progressIndicator, raster, request } from './painting.ts';
 
 const name = byId<HTMLInputElement>('name');
 const slider = byId<HTMLInputElement>('wear');
@@ -27,54 +20,8 @@ const png = document.querySelector<HTMLInputElement>('input[value="png"]')!;
 const samples = document.querySelectorAll<HTMLCanvasElement>('[data-style]');
 let design = { ...initial };
 
-// Keep one delay across consecutive edits so the indicator stays up until
-// the newest result arrives, even while the user drags the weathering slider.
-function progressIndicator(status: HTMLElement, label: string) {
-    let timer: number | undefined;
-    return (busy: boolean) => {
-        if (!busy) {
-            window.clearTimeout(timer);
-            timer = undefined;
-            status.textContent = '';
-        } else if (timer === undefined && !status.textContent) {
-            timer = window.setTimeout(() => {
-                status.textContent = label;
-            }, 150);
-        }
-    };
-}
 const previewProgress = progressIndicator(byId('progress'), 'Updating mosaic…');
 const proofProgress = progressIndicator(byId('proof-progress'), 'Updating preview…');
-
-// A worker keeps typing and scrolling responsive while shading millions of
-// pixels. It returns exactly one result per request, in posting order.
-const artist = new Worker(new URL('./paint.worker.ts', import.meta.url), { type: 'module' });
-const replies: ((result: PaintResult) => void)[] = [];
-let unavailable = false;
-artist.onmessage = ({ data }: MessageEvent<PaintResult>) => replies.shift()?.(data);
-artist.onerror = () => {
-    unavailable = true;
-    for (const reply of replies.splice(0)) reply(null);
-};
-
-function request(job: PaintRequest) {
-    return new Promise<PaintResult>((resolve) => {
-        if (unavailable) return resolve(null);
-        replies.push(resolve);
-        artist.postMessage(job);
-    });
-}
-
-async function raster(design: Design, width: number, wall: boolean, preview?: Preview) {
-    const image = await request({ design, width, wall, preview, format: 'raster' });
-    return image && typeof image !== 'string' ? image : null;
-}
-
-function draw(canvas: HTMLCanvasElement, image: Painting) {
-    canvas.width = image.width;
-    canvas.height = image.height;
-    canvas.getContext('2d')!.putImageData(new ImageData(image.pixels, image.width, image.height), 0, 0);
-}
 
 function updatePalette() {
     const palettes = styles[design.style].palettes;

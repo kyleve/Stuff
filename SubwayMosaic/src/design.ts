@@ -103,6 +103,12 @@ export function colorsFor(design: Design): Palette {
     return { ...styles[design.style].palettes[design.palette], ...design.colors };
 }
 
+export function groutColor({ style, wear, grout }: Design) {
+    if (grout) return grout;
+    const base = Math.round((style === 'ind' ? 123 : 149) - 46 * wear);
+    return '#' + [base + 6, base + 2, base - 8].map(n => n.toString(16).padStart(2, '0')).join('');
+}
+
 /** Never silently omit characters from someone's sign. */
 export function lettering(input: string): { text: string; error?: string } {
     const text = input.trim().replace(/\s+/g, ' ').replace(/[‘’]/g, "'").replace(/[–—]/g, '-').toUpperCase();
