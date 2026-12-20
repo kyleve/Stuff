@@ -1,7 +1,7 @@
 import { bayExample, bayStyle, bayStyles } from './agencies.ts';
 import type { BaySign } from './bay-art.ts';
 import { fieldsFor } from './bay-links.ts';
-import { byId, draw, raster } from './painting.ts';
+import { byId, drawSample } from './painting.ts';
 
 export function visibleBay(draft: BaySign): BaySign {
     const fields = fieldsFor(bayStyle(draft.style), draft.option);
@@ -59,8 +59,8 @@ export function setupBayControls(edit: (sign: BaySign) => void) {
                 button.setAttribute('aria-pressed', String(sign.style === id));
                 if (!sampled) {
                     const sample = bayExample(bayStyle(id));
-                    void raster({ design: sample, width: 480, wall: true, preview: 'wide' }).then(image => {
-                        if (image) draw(button.querySelector('canvas')!, image);
+                    void drawSample(button.querySelector('canvas')!, {
+                        design: sample, width: 480, wall: true, preview: 'wide',
                     });
                 }
             }

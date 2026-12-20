@@ -112,17 +112,19 @@ test('switching back to 2D skips the superseded WebGL capture', async ({ page })
     await expect(page.locator('#notice')).toBeEmpty();
 });
 
-test('an edit after a worker error renders on a fresh worker', async ({ page }) => {
-    await expect(page.locator('[data-style="ind"]')).toHaveAttribute('width', '390');
-    await page.workers()[0].evaluate(() => {
-        self.onmessage = () => { throw new Error('Simulated paint worker failure'); };
-    });
-    await page.locator('#name').fill('Bowery');
+test('a failed first worker leaves the editor and style samples recoverable on the next edit', async ({ page }) => {
+    const url = page.workers()[0].url();
+    await page.route(url, route => route.fulfill({
+        contentType: 'text/javascript',
+        body: 'self.onmessage = () => { throw new Error("Simulated startup failure"); };',
+    }), { times: 1 });
+    await page.reload();
     await expect(page.locator('#message')).toContainText('Could not render');
     await expect(page.locator('#export-button')).toBeDisabled();
     await page.locator('#name').fill('Grand St');
     await ready(page);
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', 'GRAND ST in the Dual Contracts style');
+    await expect(page.locator('canvas[data-style][width="390"]')).toHaveCount(3);
 });
 
 test('closing Export before the worker responds skips PNG encoding', async ({ page }) => {

@@ -8,7 +8,7 @@ import { setupExport } from './export.ts';
 import { isLighting } from './lighting.ts';
 import { balanceLines } from './lines.ts';
 import { editableLink, readDesign } from './links.ts';
-import { byId, draw, progressIndicator, raster } from './painting.ts';
+import { byId, draw, drawSample, progressIndicator, raster, retrySamples } from './painting.ts';
 import { setupSignControls } from './sign-controls.ts';
 import { readSign, signLink, validateSign } from './sign-links.ts';
 import { families, isFlat, placements, type Artwork, type TransitSign } from './signs.ts';
@@ -241,6 +241,7 @@ async function refresh() {
                 break;
             }
             draw(sign, image);
+            retrySamples();
             wall.classList.toggle('flat', isFlat(current));
             pieces = image.pieces;
             message.textContent = '';
@@ -624,7 +625,5 @@ openLink();
 
 for (const sample of samples) {
     const style = sample.dataset.style as Style;
-    void raster({ design: { ...initial, text: 'NY', style }, width: 390, wall: false }).then((image) => {
-        if (image) draw(sample, image);
-    });
+    void drawSample(sample, { design: { ...initial, text: 'NY', style }, width: 390, wall: false });
 }

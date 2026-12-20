@@ -89,3 +89,20 @@ export function draw(canvas: HTMLCanvasElement, image: Painting) {
     canvas.height = image.height;
     canvas.getContext('2d')!.putImageData(new ImageData(image.pixels, image.width, image.height), 0, 0);
 }
+
+// The style and vehicle buttons normally paint only once. A worker failure
+// can lose the whole batch. Retry just the missing samples after the editor
+// next renders successfully, so persistent failures cannot start a retry loop.
+type Sample = Omit<StudioRequest, 'format'>;
+const missingSamples = new Map<HTMLCanvasElement, Sample>();
+
+export async function drawSample(canvas: HTMLCanvasElement, job: Sample) {
+    const image = await raster(job);
+    if (image) draw(canvas, image);
+    else missingSamples.set(canvas, job);
+}
+
+export function retrySamples() {
+    for (const [canvas, job] of missingSamples) void drawSample(canvas, job);
+    missingSamples.clear();
+}
