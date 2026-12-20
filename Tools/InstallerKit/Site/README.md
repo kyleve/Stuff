@@ -24,7 +24,7 @@ Start the development server:
 mise exec -- npm run dev --prefix Tools/InstallerKit/Site
 ```
 
-Open `http://localhost:4321/Stuff/`. Astro refreshes the page after a template or stylesheet change.
+Open `http://localhost:4321/Stuff/apps/`. Astro refreshes the page after a template or stylesheet change.
 The default catalog contains two apps, main builds, and PR builds.
 Install links refer to synthetic fixture releases.
 
@@ -61,8 +61,10 @@ python3 -m Tools.InstallerKit.installer_update_site \
 
 The output directory must not exist. Its parent directory must exist.
 Input validation and the Astro build complete before the command exposes the output directory.
-The build includes `updates.json`, exact-build manifests, artwork, CSS, and HTML.
+The build includes `updates.json`, exact-build manifests, artwork, CSS, HTML and the [Station Type editor](../../../SubwayMosaic/README.md) under `subway-tile/`.
 The feed URL supplies the deployment base path. Custom domains can use `/`.
+The library lives at `apps/` relative to that base. The build leaves the site root without an index page.
+App, channel, manifest and catalog paths stay the same.
 
 ## Structure and contracts
 
@@ -78,7 +80,7 @@ Inactive channels with no published history or progress show **No build yet**. P
 Pages are static: refresh after deployment to see changed status or a newly published build.
 
 `../installer_site_data.py` validates identities and releases, then prepares assets and manifests.
-`../installer_update_site.py` runs Astro with that input and stages the complete deployment.
+`../installer_update_site.py` builds the installer and Station Type in separate Astro workspaces, then stages their output together. A failed build leaves the previous deployment in place. The Pages workflow adds Flyover before it uploads the site.
 `../installer_site_preview.py` supplies fixture data to the same templates.
 The build uses the Node version in the root `.mise.toml` and dependencies in the root `package-lock.json`.
 Flyover shares this toolchain through `Tools/astro_site.py`. The sites retain separate configurations, data, and outputs.

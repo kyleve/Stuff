@@ -1,0 +1,183 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test, type Page } from '@playwright/test';
+import { AxeBuilder } from '@axe-core/playwright';
+
+async function ready(page: Page) {
+    await expect(page.locator('#preview')).toHaveAttribute('aria-busy', 'false');
+    await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeEnabled();
+}
+
+test.beforeEach(async ({ page }) => {
+    await page.goto('./');
+    await ready(page);
+});
+
+test('the icon and painting worker load under the editor path', async ({ page }) => {
+    const directory = new URL('./', page.url());
+    const icon = new URL('tile.svg', directory);
+    await expect(page.locator('link[rel="icon"]')).toHaveJSProperty('href', icon.href);
+    expect((await page.request.get(icon.href)).ok()).toBe(true);
+    expect(page.workers()[0].url().startsWith(directory.href)).toBe(true);
+});
+
+test('quick edits, style, palette, weathering, zoom and reset', async ({ page }) => {
+    const name = page.getByLabel('Station name');
+    const sign = page.locator('#sign');
+    const bounds = await sign.boundingBox();
+    await name.fill('Astor');
+    await name.fill('X');
+    await name.fill('Washington Heights');
+    await page.getByLabel('Early IRT', { exact: true }).check();
+    await page.getByLabel('Russet').check();
+    await page.getByLabel('Weathering', { exact: true }).fill('98');
+    await ready(page);
+    await expect(sign).toHaveAttribute('aria-label', 'WASHINGTON HEIGHTS in the Early IRT style');
+    expect(await sign.boundingBox()).toEqual(bounds);
+    await expect(page.locator('#palette-name')).toHaveText('Russet');
+    await expect(page.locator('#wear-value')).toHaveText('98%');
+    const zoom = page.locator('#zoom');
+    const icon = await zoom.boundingBox();
+    expect(icon!.y).toBeGreaterThan(bounds!.y + bounds!.height * 0.66);
+    await zoom.click();
+    await expect(zoom).toHaveAttribute('aria-pressed', 'true');
+    const before = await sign.boundingBox();
+    await zoom.press('ArrowRight');
+    expect((await sign.boundingBox())!.x).toBeLessThan(before!.x);
+    await zoom.press('Escape');
+    await page.getByLabel('IND', { exact: true }).check();
+    await ready(page);
+    await expect(sign).toHaveAttribute('aria-label', 'WASHINGTON HEIGHTS in the IND style');
+    await page.getByRole('button', { name: 'Try another station' }).click();
+    await expect(name).not.toHaveValue('Washington Heights');
+    await page.getByText('Reset', { exact: true }).click();
+    await ready(page);
+    await expect(sign).toHaveAttribute('aria-label', 'PRINCE ST in the Dual Contracts style');
+    await expect(page.locator('#palette-name')).toHaveText('Cobalt');
+    await expect(page.locator('#wear-value')).toHaveText('40%');
+});
+
+test('invalid and blank input never exports an older design', async ({ page }) => {
+    const name = page.getByLabel('Station name');
+    for (const text of ['MUSEUM 🗽', ' ']) {
+        await name.fill(text);
+        await expect(page.locator('#sign')).toBeHidden();
+        await expect(page.locator('#export-button')).toBeDisabled();
+    }
+    await name.fill('Grand St');
+    await ready(page);
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', 'GRAND ST in the Dual Contracts style');
+});
+
+test('a pending render preserves the last sign and clears on invalid input or completion', async ({ page }) => {
+    // Pause a real render request so even a fast machine reaches the delayed indicator.
+    await expect(page.locator('[data-style="ind"]')).toHaveAttribute('width', '390');
+    const pending = await page.workers()[0].evaluateHandle(() => {
+        let held: MessageEvent;
+        const paint = self.onmessage;
+        self.onmessage = (event) => {
+            held = event;
+        };
+        return () => {
+            self.onmessage = paint;
+            self.dispatchEvent(held);
+        };
+    });
+    const name = page.getByLabel('Station name');
+    const status = page.locator('#progress');
+    const sign = page.locator('#sign');
+    const bounds = await sign.boundingBox();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await name.fill('Broadway');
+    await expect(status).toHaveText('Updating mosaic…');
+    await expect(status).toBeVisible();
+    await expect(page.locator('#export-button')).toBeDisabled();
+    await expect(sign).toHaveAttribute('aria-label', 'PRINCE ST in the Dual Contracts style');
+    expect(await status.evaluate((node) => getComputedStyle(node, '::before').animationName)).toBe('spin');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    expect(await status.evaluate((node) => getComputedStyle(node, '::before').animationName)).toBe('none');
+    await name.fill('Bowery');
+    await expect(status).toBeVisible();
+    await name.clear();
+    await expect(status).toBeEmpty();
+    await expect(page.locator('#message')).toHaveText('Type a name to begin');
+    await name.fill('Prince');
+    await expect(status).toBeVisible();
+    await pending.evaluate((release) => release());
+    await ready(page);
+    await expect(status).toBeEmpty();
+    await expect(sign).toHaveAttribute('aria-label', 'PRINCE in the Dual Contracts style');
+    expect(await sign.boundingBox()).toEqual(bounds);
+});
+
+test('PNG and SVG downloads reflect the current design and crop', async ({ page }) => {
+    await page.getByLabel('Station name').fill('23rd St.');
+    await page.getByLabel('IND', { exact: true }).check();
+    await page.getByLabel('Marigold').check();
+    await ready(page);
+    for (const type of ['PNG', 'SVG']) {
+        await page.locator('#export-button').click();
+        await page.getByLabel(type, { exact: true }).check();
+        await page.getByLabel('Include surrounding wall').setChecked(type === 'PNG');
+        const pending = page.waitForEvent('download');
+        await page.getByRole('button', { name: 'Download ' + type }).click();
+        const download = await pending;
+        expect(download.suggestedFilename()).toBe('23rd-st-ind.' + type.toLowerCase());
+        const bytes = await readFile(await download.path());
+        if (type === 'PNG') {
+            expect(bytes.toString('ascii', 1, 4)).toBe('PNG');
+            expect(bytes.readUInt32BE(16)).toBe(4096);
+            expect(bytes.readUInt32BE(20)).toBeGreaterThan(1000);
+        } else {
+            const xml = bytes.toString();
+            expect(xml).toContain('<title>23RD ST.</title>');
+            expect(xml).toContain('<polygon');
+            expect(xml).not.toContain('<image');
+        }
+    }
+});
+
+test('a canceled PNG cannot close a reopened export sheet', async ({ page }) => {
+    // Control when encoding completes. A fast encoder could finish before
+    // we reopen the dialog, or a slow one after the assertions have run.
+    const encoder = await page.evaluateHandle(() => {
+        let finish: BlobCallback;
+        const ready = new Promise<void>((resolve) => {
+            HTMLCanvasElement.prototype.toBlob = (callback) => {
+                finish = callback;
+                resolve();
+            };
+        });
+        return { ready, release: () => finish(new Blob(['canceled'], { type: 'image/png' })) };
+    });
+    await page.locator('#export-button').click();
+    await page.getByRole('button', { name: 'Download PNG' }).click();
+    await encoder.evaluate((pending) => pending.ready);
+    await expect(page.getByRole('button', { name: 'Preparing file…' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Close export' }).click();
+    await page.locator('#export-button').click();
+    await page.getByLabel('SVG', { exact: true }).check();
+    await encoder.evaluate((pending) => pending.release());
+    await expect(page.locator('#proof')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Download SVG' })).toBeEnabled();
+});
+
+test('layout and accessible controls at narrow and wide sizes', async ({ page }) => {
+    await page.waitForFunction(
+        () => document.querySelector('canvas[data-style="ind"]')?.getAttribute('width') === '390',
+    );
+    for (const width of [320, 371, 390, 451, 701, 768, 1024, 1280]) {
+        await page.setViewportSize({ width, height: 800 });
+        await ready(page);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        const title = page.getByRole('heading', { name: 'Station Type', exact: true });
+        const discs = title.locator('.routes');
+        expect((await title.boundingBox())!.height).toBeCloseTo((await discs.boundingBox())!.height, 0);
+        if (width !== 390 && width !== 1280) continue;
+        for (const id of ['', 'guide-button', 'export-button']) {
+            if (id) await page.locator('#' + id).click();
+            const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+            expect(result.violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
+            if (id) await page.keyboard.press('Escape');
+        }
+    }
+});

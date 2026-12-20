@@ -20,6 +20,7 @@ from Tools.InstallerKit.installer_update_site import (
     BUILD_ROOT,
     build_astro,
     main,
+    render_mosaic,
     render_site,
     stage_input,
     write_site,
@@ -68,9 +69,22 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                 {"schemaVersion": 3, "apps": []},
             )
             self.assertIn(
-                "No builds are available yet", (output / "index.html").read_text()
+                "No builds are available yet", (output / "apps/index.html").read_text()
             )
             self.assertFalse((output / "manifests").exists())
+            self.assertFalse((output / "index.html").exists())
+            editor = output / "subway-tile"
+            html = (editor / "index.html").read_text()
+            self.assertIn('href="/Stuff/subway-tile/tile.svg"', html)
+            self.assertIn('src="/Stuff/subway-tile/_astro/', html)
+            self.assert_editor_preview(
+                html, "https://fixture.github.io/Stuff/subway-tile/"
+            )
+            self.assertTrue(
+                (editor / "station-type.jpg").read_bytes().startswith(b"\xff\xd8\xff")
+            )
+            self.assertTrue((editor / "tile.svg").is_file())
+            self.assertTrue(list((editor / "_astro").glob("paint.worker-*.js")))
         self.assertTrue(
             all(call.args[0].method == "GET" for call in transport.call_args_list)
         )
@@ -131,6 +145,56 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             ):
                 self.assertTrue((output / path).is_file())
 
+    def test_editor_uses_the_feed_directory_on_a_custom_domain(self):
+        files = render_mosaic("https://installs.example/updates.json")
+        self.assertTrue(all(name.startswith("subway-tile/") for name in files))
+        html = files["subway-tile/index.html"].decode()
+        self.assertIn('href="/subway-tile/tile.svg"', html)
+        self.assertIn('src="/subway-tile/_astro/', html)
+        self.assert_editor_preview(html, "https://installs.example/subway-tile/")
+
+    def assert_editor_preview(self, html, url):
+        # Link unfurlers read the published head before the editor runs.
+        head = html.split("</head>", 1)[0]
+        self.assertIn(f'rel="canonical" href="{url}"', head)
+        self.assertIn(f'property="og:url" content="{url}"', head)
+        self.assertIn('property="og:title" content="Station Type', head)
+        self.assertRegex(head, r'property="og:description" content="[^"]+"')
+        self.assertIn(f'property="og:image" content="{url}station-type.jpg"', head)
+        self.assertIn('name="twitter:card" content="summary_large_image"', head)
+        self.assertIn(f'name="twitter:image" content="{url}station-type.jpg"', head)
+
+    def test_incomplete_editor_stops_publication_before_exposing_the_installer(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "updates.json"
+            source.write_text(json.dumps(catalog()))
+            with (
+                patch(
+                    "Tools.InstallerKit.installer_update_site.render_site",
+                    return_value={"apps/index.html": b"installer"},
+                ),
+                patch("Tools.InstallerKit.installer_update_site.run_build"),
+                redirect_stdout(io.StringIO()) as stdout,
+                redirect_stderr(io.StringIO()) as stderr,
+            ):
+                status = main(
+                    [
+                        "--catalog",
+                        str(source),
+                        "--repository",
+                        REPO,
+                        "--feed-url",
+                        FEED_URL,
+                        "--output",
+                        str(root / "site"),
+                    ]
+                )
+            self.assertEqual(status, 1)
+            self.assertEqual(stdout.getvalue(), "")
+            self.assertIn("Station Type build did not produce", stderr.getvalue())
+            self.assertFalse((root / "site").exists())
+
     def test_published_catalog_read_failure_stops_before_build_or_output(self):
         for failure in (
             ValueError("api.github.com: HTTP 403"),
@@ -177,7 +241,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         value = catalog()
         files = render_site(value, REPO, FEED_URL)
         self.assertEqual(json.loads(files["updates.json"]), value)
-        self.assertIn(b"Install Where Dev", files["index.html"])
+        self.assertIn(b"Install Where Dev", files["apps/index.html"])
         detail = files["apps/where/pr-42/index.html"].decode()
         self.assertNotIn("<script>", detail)
         self.assertIn("&lt;script&gt;", detail)
@@ -337,12 +401,12 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             relative = f"assets/where/{hashlib.sha256(contents).hexdigest()[:16]}.png"
             self.assertEqual(files[relative], contents)
             for page in (
-                "index.html",
+                "apps/index.html",
                 "apps/where/index.html",
                 "apps/where/main/index.html",
             ):
                 self.assertIn(relative.encode(), files[page])
-        self.assertIn(b'media="(prefers-color-scheme: dark)"', files["index.html"])
+        self.assertIn(b'media="(prefers-color-scheme: dark)"', files["apps/index.html"])
 
     def test_missing_artwork_and_older_build_details_have_explicit_fallbacks(self):
         value = catalog("example", 'Example <Dev> & "App"', "com.example.development")
@@ -413,7 +477,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
     def test_homepage_only_installs_main_and_app_pages_keep_prs_separate(self):
         value = multiple_apps()
         files = render_site(value, REPO, FEED_URL)
-        home = files["index.html"].decode()
+        home = files["apps/index.html"].decode()
         self.assertIn("Where Dev", home)
         self.assertIn("Example Dev", home)
         self.assertNotIn("pr-42", home)
@@ -447,9 +511,9 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         value = catalog()
         value["apps"][0]["channels"] = value["apps"][0]["channels"][1:]
         files = render_site(value, REPO, FEED_URL)
-        self.assertIn(b"Where Dev", files["index.html"])
-        self.assertIn(b"No main build", files["index.html"])
-        self.assertNotIn(b"itms-services", files["index.html"])
+        self.assertIn(b"Where Dev", files["apps/index.html"])
+        self.assertIn(b"No main build", files["apps/index.html"])
+        self.assertNotIn(b"itms-services", files["apps/index.html"])
         self.assertIn(b"itms-services", files["apps/where/index.html"])
 
     def test_astro_build_failure_reports_diagnostics_and_exposes_no_partial_output(
@@ -515,7 +579,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             self.assertEqual(json.loads(files["updates.json"]), value)
             app = value["apps"][0]
             self.assertIn(f"apps/{app['id']}/main/index.html", files)
-            self.assertIn(app["name"].encode(), files["index.html"])
+            self.assertIn(app["name"].encode(), files["apps/index.html"])
         self.assertNotIn("apps/second/index.html", results[0])
         self.assertNotIn("apps/first/index.html", results[1])
 
@@ -556,7 +620,11 @@ class InstallerUpdateSiteTests(unittest.TestCase):
 
                 root = urlsplit(base).path
                 files = render_site(value, REPO, feed)
-                home = files["index.html"].decode()
+                self.assertNotIn("index.html", files)
+                home = files["apps/index.html"].decode()
+                self.assertIn(f'href="{root}apps/"', home)
+                detail = files["apps/where/main/index.html"].decode()
+                self.assertIn(f'href="{root}apps/">All apps</a>', detail)
                 self.assertIn(f'href="{root}apps/where/"', home)
                 self.assertIn(f'src="{root}assets/where/', home)
                 self.assertIn("https%3A%2F%2Finstalls.example%2F", home)

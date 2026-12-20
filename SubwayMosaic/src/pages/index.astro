@@ -1,0 +1,162 @@
+---
+import { initial, styles, maxLength } from '../design.ts';
+import '../studio.css';
+
+const entries = Object.entries(styles);
+const title = 'Station Type · NYC Subway Mosaics';
+const description = 'Turn your words into a New York City subway mosaic. Choose from three historic styles and save a PNG or editable SVG.';
+const preview = new URL('station-type.jpg', Astro.site).href;
+const previewAlt = 'STATION TYPE in cream mosaic letters on blue tiles with a gold floral border.';
+---
+<!doctype html>
+<html lang="en" prefix="og: https://ogp.me/ns#">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>{title}</title>
+        <meta name="description" content={description} />
+        <link rel="canonical" href={Astro.site} />
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content="Station Type" />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta property="og:url" content={Astro.site?.href} />
+        <meta property="og:image" content={preview} />
+        <meta property="og:image:type" content="image/jpeg" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:alt" content={previewAlt} />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={title} />
+        <meta name="twitter:description" content={description} />
+        <meta name="twitter:image" content={preview} />
+        <meta name="twitter:image:alt" content={previewAlt} />
+        <link rel="icon" href={import.meta.env.BASE_URL + 'tile.svg'} type="image/svg+xml" />
+    </head>
+    <body>
+        <header>
+            <div class="signboard">
+                <h1>
+                    <span class="routes" aria-hidden="true"><span>N</span><span>Y</span><span>C</span></span>
+                    Station Type
+                </h1>
+                <div class="actions">
+                    <button id="guide-button" aria-label="Style guide" aria-haspopup="dialog">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg>
+                        <span>Style guide</span>
+                    </button>
+                    <button class="primary" id="export-button" aria-label="Export" aria-haspopup="dialog" disabled>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+                        <span>Export</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+        <main>
+            <section aria-label="Mosaic preview" class="stage">
+                <div id="preview" aria-busy="true">
+                    <div id="wall">
+                        <canvas id="sign" role="img" aria-label="Station name mosaic" hidden></canvas>
+                    </div>
+                    <button id="zoom" title="Zoom in" aria-label="Zoom in" disabled>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7.1"/><path d="m15.5 15.5 6 6M7 10h6"/><path id="plus" d="M10 7v6"/></svg>
+                    </button>
+                </div>
+                <p id="progress" class="progress" role="status">Laying tiles…</p>
+                <p id="message" role="status"></p>
+            </section>
+
+            <section class="controls" aria-label="Mosaic design">
+                <div class="text-controls">
+                    <div class="caption">
+                        <label for="name">Station name</label>
+                        <span id="length">{initial.text.length} / {maxLength}</span>
+                    </div>
+                    <div class="input-wrap">
+                        <input id="name" maxlength={maxLength} value={initial.text} autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter a name" aria-describedby="validation" />
+                        <button id="shuffle" title="Try another station" aria-label="Try another station">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2c5 0 8 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-3.5m4-5C16 7 17 6 19 6h2m-3-3 3 3-3 3"/></svg>
+                        </button>
+                    </div>
+                    <p role="alert" id="validation"></p>
+                    <div class="caption">
+                        <label for="wear">Weathering</label><output id="wear-value" for="wear">40%</output>
+                    </div>
+                    <input type="range" id="wear" min="0" max="100" value="40" />
+                </div>
+                <fieldset id="era">
+                    <legend>Station style</legend>
+                    <div class="choices">
+                        {entries.map(([key, style]) => (
+                            <label>
+                                <input type="radio" name="style" value={key} checked={key === initial.style} />
+                                <span class="sample"><canvas aria-hidden="true" data-style={key}></canvas></span>
+                                <span>{style.title}</span>
+                            </label>
+                        ))}
+                    </div>
+                </fieldset>
+                <fieldset id="glazes">
+                    <legend>Tile palette</legend>
+                    <div class="choices">
+                        {styles[initial.style].palettes.map((palette, i) => (
+                            <label title={palette.name}>
+                                <input type="radio" name="palette" value={i} aria-label={palette.name} checked={i === 0} />
+                                <span class="swatch"></span>
+                            </label>
+                        ))}
+                    </div>
+                    <div class="palette-line">
+                        <span id="palette-name">{styles[initial.style].palettes[0].name}</span>
+                        <button id="reset" title="Reset design">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4.3 9.7A8 8 0 1 1 4.5 16"/></svg>
+                            Reset
+                        </button>
+                    </div>
+                </fieldset>
+            </section>
+        </main>
+
+        <dialog id="guide" aria-labelledby="guide-title">
+            <form method="dialog"><button aria-label="Close style guide" class="close">×</button></form>
+            <h2 id="guide-title">A guide to the styles</h2>
+            <p>Three interpretations of New York City’s subway name tablets. Each uses its own lettering, borders and tile patterns.</p>
+            <article>
+                <h3>Early IRT <small>{styles.irt.year}</small></h3>
+                <p>Narrow capitals sit inside a band of vines, flowers and geometric ornaments. Look for the rosettes at the top corners of <a href="https://commons.wikimedia.org/wiki/File:33rd_Street_IRT_003.JPG" target="_blank" rel="noreferrer">33rd Street</a>.</p>
+            </article>
+            <article>
+                <h3>Dual Contracts <small>{styles.dual.year}</small></h3>
+                <p>Flared serifs and tapering strokes recall <a href="https://commons.wikimedia.org/wiki/File:Prince_Street_BMT_002.JPG" target="_blank" rel="noreferrer">Prince Street</a>. A single row of dark tiles traces the curves before the staggered rows resume. A wedge marks each space.</p>
+            </article>
+            <article>
+                <h3>IND <small>{styles.ind.year}</small></h3>
+                <p>Broad sans-serif strokes and a solid border sit on an aligned grid. Type <b>23rd St.</b> to see the small underlined letters found at <a href="https://commons.wikimedia.org/wiki/File:IND_Eighth_23rd_Street_Mosaic_Name_Tablet.jpg" target="_blank" rel="noreferrer">23rd Street</a>.</p>
+            </article>
+            <a class="more" href="https://www.nytransitmuseum.org/wp-content/uploads/2019/12/Miles-of-TilesPreandPost_COMBINED.pdf#page=29" target="_blank" rel="noreferrer">New York Transit Museum · Miles of Tiles ↗</a>
+        </dialog>
+        <dialog id="export" aria-labelledby="export-title">
+            <form method="dialog"><button aria-label="Close export" class="close">×</button></form>
+            <h2 id="export-title">Export mosaic</h2>
+            <div class="proof-wrap">
+                <canvas id="proof" aria-hidden="true"></canvas>
+                <p id="proof-progress" class="progress" role="status"></p>
+            </div>
+            <fieldset id="format">
+                <legend>File format</legend>
+                <div class="formats">
+                    <label><input type="radio" name="format" value="png" checked />PNG</label>
+                    <label><input type="radio" name="format" value="svg" />SVG</label>
+                </div>
+            </fieldset>
+            <p id="file-detail" aria-live="polite"></p>
+            <label class="check"><input id="include-wall" type="checkbox" checked />Include surrounding wall</label>
+            <button id="download" class="primary" aria-live="polite">Download PNG</button>
+            <p id="download-error" role="alert"></p>
+        </dialog>
+        <noscript>Enable JavaScript to create and download a mosaic.</noscript>
+        <script>
+            import '../studio.ts';
+        </script>
+    </body>
+</html>

@@ -78,7 +78,7 @@ sys.exit(17)
             self.assertIn("dev", value["arguments"])
             self.assertIn("--ignore-lock", value["arguments"])
             self.assertIn("4444", value["arguments"])
-            self.assertIn("http://localhost:4444/Stuff/", result.stdout)
+            self.assertIn("http://localhost:4444/Stuff/apps/", result.stdout)
             self.assertFalse(Path(value["workspace"]).exists())
 
     def test_production_preview_builds_before_serving_and_stops_on_build_failure(self):

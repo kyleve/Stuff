@@ -7,8 +7,10 @@ const path = process.env.INSTALLER_SITE_DATA;
 if (!path) throw new Error('Build through installer_update_site.py, or use npm run dev for fixture data.');
 export const site = parseSite(JSON.parse(readFileSync(path, 'utf8')));
 
+export const appsURL = site.basePath + 'apps/';
+
 export function appURL(app: App): string {
-  return site.basePath + 'apps/' + app.id + '/';
+  return appsURL + app.id + '/';
 }
 
 export function channelURL(app: App, channel: Channel): string {

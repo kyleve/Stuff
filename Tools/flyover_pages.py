@@ -61,7 +61,7 @@ def latest_release(releases: list[dict]) -> dict | None:
 
 
 def compose(output: Path, repository: str) -> str | None:
-    if not (output / "index.html").is_file() or (output / "flyover").exists():
+    if not (output / "apps/index.html").is_file() or (output / "flyover").exists():
         raise ValueError("Flyover requires a fresh, complete install-site output")
     pages = json.loads(
         subprocess.check_output(
@@ -134,7 +134,7 @@ def compose(output: Path, repository: str) -> str | None:
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
             "<title>Flyover QA atlases</title><main><h1>Flyover QA atlases</h1>"
             + content
-            + '<p><a href="../">App downloads</a></p></main></html>'
+            + '<p><a href="../apps/">App downloads</a></p></main></html>'
         )
         if (
             sum(path.stat().st_size for path in output.rglob("*") if path.is_file())
