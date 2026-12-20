@@ -1128,6 +1128,24 @@ label[for="plaque"] {
     font-size: 14px;
 }
 
+.wall-search {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: center;
+    color: var(--quiet);
+    font-size: 15px;
+    margin-bottom: 20px;
+}
+
+#wall-search {
+    font: 16px Helvetica, Arial, sans-serif;
+    border: 1px solid var(--quiet);
+    border-radius: 3px;
+    padding: 9px 12px;
+    width: min(300px, 100%);
+}
+
 #walls .choices {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));

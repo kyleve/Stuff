@@ -120,7 +120,7 @@ const tabs = [
     <fieldset>
         <legend>Station wall</legend>
         <div class="wall-note">
-            <p>Library stations use matching walls when available. Switching walls keeps your lettering and artwork.</p>
+            <p>Switching walls keeps your lettering and artwork.</p>
             <a id="wall-photo" target="_blank" rel="noreferrer" hidden></a>
         </div>
         <div id="plaque-tools" hidden>
@@ -128,6 +128,10 @@ const tabs = [
             <input id="plaque" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false"
                 aria-describedby="plaque-help" />
             <span id="plaque-help">Up to four letters or numbers. Clear to restore the station plaque.</span>
+        </div>
+        <div class="wall-search">
+            <input id="wall-search" type="search" aria-label="Find a wall" placeholder="Find a station wall" autocomplete="off" />
+            <span id="wall-count" role="status"></span>
         </div>
         <div class="choices">
             {Object.entries(backgrounds).map(([key, { title }]) => (

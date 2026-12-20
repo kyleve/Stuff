@@ -172,11 +172,21 @@ Choose **Flat** to print the lettering and stripe on white boards. **PNG** and *
 
 ## Choose a station wall
 
-Open **MTA → Mosaic → Wall**. Select a thumbnail to change the setting around your name. Try moving Prince St from its hanging diamonds to the green arch at Old City Hall, then select **Plain tile** to see the tablet on its own. The photo link above the choices opens a view of the selected station.
+Open **MTA → Mosaic → Wall**. Search by station or plaque, then select a thumbnail to change the setting around your name. Try moving Prince St from its hanging diamonds to the green arch at Old City Hall, then select **Plain tile** to see the tablet on its own. The photo link above the choices opens a view of the selected station.
 
-![Prince Street with a hanging diamond frieze and the 18 choices under Wall](docs/screenshots/walls.jpg)
+![Prince Street with a hanging diamond frieze and filtered choices under Wall](docs/screenshots/walls.jpg)
 
-The library starts each example on its matching wall when available. Your words, directions, artwork and painted pieces stay in place when you change walls. Under **Materials**, the **Wall** color overrides the base tile or brick color. **Restore palette and finish** brings back the station colors for the wall. An editable link remembers your choice. Older links keep their original tile or Broadway panel.
+Each photo-based mosaic starts on its station wall. For **South Ferry (loop)** the [ship relief](https://commons.wikimedia.org/wiki/File:South_Ferry_ship_relief_2_vc.jpg) sits above the tablet. Change **Plaque lettering** to put your initials under both boats.
+
+![South Ferry with russet panels, a pair of sailing vessels and editable initials](docs/screenshots/south-ferry.jpg)
+
+In **Collections → Columbus Circle**, compare the green mosaic with the [two-line ceramic tablet](https://forgotten-ny.com/wp-content/gallery/original-28-2-columbus-tablets/columbusterracotta.jpg). The ends follow the historic casting. The green glaze interprets the written description in the [Landmarks report](https://s-media.nyc.gov/agencies/lpc/lp/1096.pdf). The two ships are a suggested setting. **137 St · Broadway** pairs the earlier shield with the later [City College relief](https://commons.wikimedia.org/wiki/File:137th_Street_City_College_Mosaic_Tile.jpg).
+
+![The two Columbus Circle tablets above the entrance and exit signs](docs/screenshots/columbus.jpg)
+
+On Eighth Avenue, 23 St has a conduit in place of a colored stripe. The 50 St scene combines the [tablet](https://commons.wikimedia.org/wiki/File:50th_St_IND_8th_Av_04.jpg) with [details elsewhere on the platform](https://commons.wikimedia.org/wiki/File:50th_St_IND_8th_Av_15.jpg).
+
+Your words, directions, artwork and painted pieces stay in place when you change walls. Under **Materials**, the **Wall** color overrides the base tile or brick color. **Restore palette and finish** brings back the station colors for the wall. An editable link remembers your choice. Older links keep their original tile or Broadway panel.
 
 The [wall catalog](src/mosaic/walls/catalog.ts) links each design to a photograph. The friezes and piers repeat with the crop. The arch and panels expand to accommodate the lettering. Compare the [carved Astor Place beavers](https://commons.wikimedia.org/wiki/File:Astor_Place_IRT_009.JPG), [patterned Prince St border](https://commons.wikimedia.org/wiki/File:NYC_Subway_-_Prince_Street_Station_-_Sign.jpg) and [IND color bands](https://www.nycsubway.org/wiki/IND_Station_Tile_Colors). Steinway St shares the violet band used for 46 St. The trilobite and ammonite are original illustrations inspired by the [fossil reliefs at 81 St](https://commons.wikimedia.org/wiki/File:81_Street_wall_vc.jpg).
 

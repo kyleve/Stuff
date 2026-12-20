@@ -49,9 +49,22 @@ export const stations: Station[] = [
         },
     },
     {
+        name: 'Columbus Circle · Faience',
+        source: 'https://forgotten-ny.com/wp-content/gallery/original-28-2-columbus-tablets/columbusterracotta.jpg',
+        design: {
+            style: 'irt', background: 'caravels', tablet: 'caravel',
+            text: 'COLUMBUS', line2: 'CIRCLE', layout: 'equal', wear: 0.3, gloss: 0.74, palette: 0,
+            colors: {
+                outer: '#203724', field: '#163827', trim: '#455f3b', rim: '#829568',
+                accent: '#5f7a4f', letter: '#f0ebda',
+            },
+        },
+    },
+    {
         name: '23 St',
         source: commons + 'IND_Eighth_23rd_Street_Mosaic_Name_Tablet.jpg',
         design: {
+            background: 'chelsea',
             style: 'ind', palette: 4, wear: 0.2, text: '23RD ST.',
             directions: [{ text: '25', arrow: 'right' }],
         },
@@ -119,6 +132,7 @@ export const stations: Station[] = [
         name: 'Christopher St – Sheridan Sq',
         source: commons + 'Christopher_Street_Sheridan_Square_Mosaic_Tile.jpg',
         design: {
+            background: 'sheridan',
             style: 'dual', palette: 1, wear: 0.55,
             text: 'CHRISTOPHER ST.', line2: 'SHERIDAN SQ.', layout: 'equal',
             colors: { field: '#1c3126', outer: '#223441', rim: '#42504e', trim: '#636f66', accent: '#d0ba79' },
@@ -201,6 +215,7 @@ export const stations: Station[] = [
         name: '181 St – George Washington Bridge',
         source: commons + '181st_Street_Mosaic_Tile.jpg',
         design: {
+            background: 'bridge181', ordinals: true,
             style: 'irt', palette: 1, wear: 0.3,
             text: '181ST STREET.', line2: 'GEORGE WASHINGTON BRIDGE', layout: 'subtitle',
             colors: { field: '#191748', outer: '#d5a19b', rim: '#e3cfb6', trim: '#796759', accent: '#7e8a80' },
@@ -210,6 +225,7 @@ export const stations: Station[] = [
         name: 'South Ferry (loop)',
         source: commons + 'South_Ferry_loop_mosaics.jpg',
         design: {
+            background: 'ferry',
             style: 'irt', palette: 2, wear: 0.5, text: 'SOUTH FERRY',
             colors: { field: '#4c2021', outer: '#bb8652', rim: '#dbb768', trim: '#303c27', accent: '#a17d3b' },
         },
@@ -218,6 +234,7 @@ export const stations: Station[] = [
         name: '68 St – Hunter College',
         source: commons + '68th_Street_Hunter_College_Mosaic_Tile.jpg',
         design: {
+            background: 'hunter',
             style: 'dual', palette: 0, wear: 0.25,
             text: '68TH STREET', line2: 'HUNTER COLLEGE', layout: 'equal',
             colors: { field: '#252d68', outer: '#708044', rim: '#baaf69', trim: '#305650', accent: '#bcab76' },
@@ -227,6 +244,7 @@ export const stations: Station[] = [
         name: '137 St – City College',
         source: commons + '137th_Street_City_College_Mosaic_Tile.jpg',
         design: {
+            background: 'college137',
             style: 'dual', palette: 3, wear: 0.45,
             text: '137TH STREET', line2: 'CITY COLLEGE', layout: 'equal',
             colors: {
@@ -239,6 +257,7 @@ export const stations: Station[] = [
         name: 'Eastern Pkwy – Brooklyn Museum',
         source: commons + 'Eastern_Parkway_Brooklyn_Museum_Mosaic_Tile.jpg',
         design: {
+            background: 'eastern',
             style: 'dual', palette: 0, wear: 0.35,
             text: 'EASTERN PARKWAY', line2: 'BROOKLYN MUSEUM', layout: 'equal',
             colors: { field: '#38456a', outer: '#443831', rim: '#bca668', trim: '#586450', accent: '#c3b980' },
@@ -248,6 +267,7 @@ export const stations: Station[] = [
         name: 'Bushwick Av – Aberdeen St',
         source: commons + 'Bushwick_Avenue_Aberdeen_Street_Station_Mosaic_Tile.jpg',
         design: {
+            background: 'bushwick',
             style: 'dual', palette: 2, wear: 0.5,
             text: 'BUSHWICK AVE.', line2: 'ABERDEEN ST.', layout: 'equal',
             colors: { field: '#4d3733', outer: '#84674c', rim: '#382b24', trim: '#ccad44', accent: '#57432d' },
@@ -257,6 +277,7 @@ export const stations: Station[] = [
         name: 'DeKalb Av',
         source: commons + 'DeKalb_Avenue_Mosaic_Tile.jpg',
         design: {
+            background: 'dekalb',
             style: 'dual', palette: 0, wear: 0.4, text: 'DEKALB AVE.',
             colors: { field: '#2b3262', outer: '#1f2e53', rim: '#d3b770', trim: '#507e71', accent: '#e2d7bc' },
         },
@@ -265,6 +286,7 @@ export const stations: Station[] = [
         name: 'Vernon Blvd – Jackson Av',
         source: commons + 'Vernon_Jackson_Mosaic_Tile.jpg',
         design: {
+            background: 'vernon',
             style: 'dual', palette: 4, wear: 0.4, text: 'VERNON-JACKSON AVE\'S',
             colors: { field: '#3c334a', outer: '#674840', rim: '#997a45', trim: '#baa66f', accent: '#d9cfab' },
         },
@@ -292,6 +314,7 @@ export const stations: Station[] = [
         name: '50 St – Eighth Av',
         source: commons + '50th_Street_Station_Mosaic_Tile.jpg',
         design: {
+            background: 'eighth50',
             style: 'ind', palette: 0, wear: 0.2, text: '50TH ST.',
             directions: [{ text: '49', arrow: 'right' }],
             colors: { field: '#40295c', outer: '#121118' },

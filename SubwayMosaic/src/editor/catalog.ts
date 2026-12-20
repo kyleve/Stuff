@@ -87,8 +87,13 @@ export const collections: Collection[] = [
         includes: item => /^(81 St|Museum of Natural History|Museum transfer)/.test(item.name),
     },
     {
+        name: '137 St · Broadway',
+        note: 'Manhattanville · Compare the early shield and the City College relief.',
+        includes: item => item.name.startsWith('137 St'),
+    },
+    {
         name: 'Columbus Circle',
-        note: 'Manhattan · Look for the change in lettering between the early tiles and the entrance sign.',
+        note: 'Manhattan · Compare the single-line mosaic, two rows of raised ceramic letters and modern entrance sign.',
         includes: item => item.name.includes('Columbus Circle'),
     },
     {
