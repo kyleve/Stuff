@@ -20,7 +20,7 @@ export type SignRequest = Omit<PaintRequest, 'design'> & {
     obsolete?: () => boolean;
 };
 
-function fit(box: View, aspect: number): View {
+export function fit(box: View, aspect: number): View {
     const width = Math.max(box.width * 1.15, box.height * 1.32 * aspect);
     const height = width / aspect;
     return { x: box.x + (box.width - width) / 2, y: box.y + (box.height - height) / 2, width, height };

@@ -1,0 +1,22 @@
+---
+import './street.css';
+---
+<div id="street-controls" hidden>
+    <div class="street-fields">
+        <label>Street name
+            <input id="street-name" maxlength="24" autocomplete="off" spellcheck="false" aria-describedby="validation" />
+        </label>
+        <label>Block number
+            <input id="street-block" maxlength="5" inputmode="numeric" placeholder="None" autocomplete="off" aria-describedby="validation" />
+        </label>
+        <label>Arrow
+            <select id="street-arrow">
+                <option value="right">→ Right</option>
+                <option value="left">← Left</option>
+            </select>
+        </label>
+    </div>
+    <p class="street-note">1946 · Raised enamel. Leave the block number blank to remove the upper plate.
+        <a href="https://opensfhistory.org/Display/wnp28.2826.jpg" target="_blank" rel="noreferrer">Scott at O’Farrell ↗</a>
+    </p>
+</div>

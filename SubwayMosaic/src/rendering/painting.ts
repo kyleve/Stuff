@@ -58,6 +58,11 @@ function submit(job: PaintRequest | FinishRequest) {
 export async function request(job: StudioRequest, obsolete?: () => boolean) {
     if ('kind' in job.design) {
         try {
+            if (job.design.kind === 'street') {
+                const { paintStreet } = await import('../streets/render.ts');
+                if (obsolete?.()) return null;
+                return await paintStreet({ ...job, design: job.design }, obsolete);
+            }
             const result = await paintSign({ ...job, design: job.design, obsolete });
             if (obsolete?.()) return null;
             return result && typeof result !== 'string' && 'image' in result ? submit(result) : result;

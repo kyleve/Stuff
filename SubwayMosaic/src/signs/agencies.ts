@@ -1,3 +1,4 @@
+import { streets } from '../streets/street.ts';
 import { bartStyles } from './bart/bart.ts';
 import { bayFamilies, type BayFamily, type BaySign, type BayStyle } from './bay/bay-art.ts';
 import { lrvStyles } from './muni/muni-lrv.ts';
@@ -8,8 +9,9 @@ import { stations } from '../mosaic/stations.ts';
 
 export const agencies = { mta: 'MTA', muni: 'Muni', bart: 'BART' };
 export type Agency = keyof typeof agencies;
-export const allFamilies = { ...families, ...bayFamilies };
-export type DesignFamily = Family | BayFamily;
+export const systems = { ...agencies, sf: 'San Francisco' };
+export const allFamilies = { ...families, ...bayFamilies, street: 'Street names' };
+export type DesignFamily = Family | BayFamily | 'street';
 export const familyKeys = Object.keys(allFamilies) as DesignFamily[];
 
 const bayAgencies: Record<BayFamily, Agency> = {
@@ -21,7 +23,8 @@ export function isBay(family: DesignFamily): family is BayFamily {
     return Object.hasOwn(bayFamilies, family);
 }
 
-export function agencyFor(family: DesignFamily) {
+export function systemFor(family: DesignFamily): keyof typeof systems {
+    if (family === 'street') return 'sf';
     return isBay(family) ? bayAgencies[family] : 'mta';
 }
 
@@ -47,6 +50,7 @@ export function modelView(style: string): BaySign['view'] {
 export type Rendering = '2d' | '3d' | 'flat';
 
 export function renderExample(design: Artwork, mode: Rendering): Artwork {
+    if ('kind' in design && design.kind === 'street') return design;
     if ('kind' in design && design.kind === 'bay') {
         return { ...design, view: mode === '3d' ? modelView(design.style) : undefined };
     }
@@ -63,6 +67,7 @@ export function bayExample(style: BayStyle, example = style.examples[0]): BaySig
 }
 
 export function examplesFor(family: DesignFamily): { name: string; design: Artwork; source?: string }[] {
+    if (family === 'street') return streets;
     if (family === 'mosaic') return stations;
     if (!isBay(family)) return signExamples[family];
     return bayStyles.filter(style => style.family === family).flatMap(style =>

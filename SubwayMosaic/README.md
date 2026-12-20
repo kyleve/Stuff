@@ -1,5 +1,17 @@
 # Station Type
 
+Choose **Transit** to work with a station mosaic, platform sign or vehicle display. Choose **Streets** to make a street name plate. Switching sections keeps both drafts, including incomplete fields, until you reload the page. Copy an editable link to open the design again.
+
+## San Francisco street signs
+
+Choose **Streets** to start with Scott at O’Farrell. Enter the name as it should appear on the plate. Change the number or arrow, or clear the number to hide the small plate. **Street library** includes both faces of [the corner in 1952](https://opensfhistory.org/Display/wnp28.2826.jpg). From the expanded editor use the menu at the top to switch sections.
+
+![The Scott name and its separate 1400 block plate in the street editor](docs/screenshots/scott-flat.jpg)
+
+The flat SVG uses original outlines for the wide capitals and narrow block numbers. The 33 × 7 inch blank, 4 inch capitals and separate 12 × 4½ inch plate follow [the 1946 design documented by Fog City Type](https://www.fogcitytype.com/stories/sf-street-sign-field-guide). The alphabet interprets the photographed letters. The width adjusts to fit your name.
+
+## Transit
+
 Choose **MTA**, **Muni** or **BART** at the top. The header, controls, library and export sheet follow the agency. For a quick comparison, open Muni and BART before editing either. Both start at Powell, one station with two very different signs.
 
 <img src="docs/screenshots/muni.jpg" width="410" alt="Muni’s red Powell panel and boarding marker"> <img src="docs/screenshots/bart.jpg" width="410" alt="BART’s orange Powell stripe between black conduits">
@@ -150,7 +162,7 @@ Look for the two pairs of marker lights outside the Boeing blind. Both Breda dis
 
 ## Switch between 2D and 3D
 
-Choose **2D** or **3D** below the preview in any editor. Both views edit the same design. Try changing the car number on **Muni → Light rail → Siemens LED** in 3D, then switch to 2D. The number, destination and lighting stay put. Changing vehicles keeps the selected renderer. Switching editors restores each editor’s last view.
+Choose **2D** or **3D** below the preview in any Transit editor. Both views edit the same design. Try changing the car number on **Muni → Light rail → Siemens LED** in 3D, then switch to 2D. The number, destination and lighting stay put. Changing vehicles keeps the selected renderer. Switching editors restores each editor’s last view.
 
 <img src="docs/screenshots/models-train-2d.jpg" width="410" alt="Ocean Beach in 2D with the Siemens car number 2006A"> <img src="docs/screenshots/models-train.jpg" width="410" alt="The same Ocean Beach sign in 3D with the same car number and controls">
 
@@ -274,7 +286,7 @@ While an edit renders, the last finished mosaic stays in place. After 150 ms an 
 
 **Copy link** puts an editable copy of the design in the URL fragment. Anyone with the link can read the text and open their own copy. Zoom and export settings stay local. If the browser blocks clipboard access, copy the selected address manually. Reloading opens the design in the address bar. **Reset** clears the fragment and restores the starting example for the active type. The other drafts stay in memory until you reload. Text from other placements stays in your local draft. For example, switching from Entrance to Column keeps the elevator directions out of the copied link. Flat links retain the lighting and wear settings.
 
-Mosaics use version 1 links and modern New York signs use version 2. Muni and BART use version 3. A link opens the corresponding agency and sign style. An invalid link opens the original Prince St mosaic with a notice.
+Mosaics use version 1 links and modern New York signs use version 2. Muni and BART use version 3. Streets use version 4. A link opens the corresponding section and sign style. An invalid link opens the original Prince St mosaic with a notice.
 
 **Export** previews the entire composition even when the editor is zoomed in. Use **Wall margin** or **Background margin** to adjust the surrounding tile from zero to six rows in half-row steps. The default is one row. A row measures one background tile’s height on all four sides.
 
@@ -293,7 +305,7 @@ For a specific screen, choose **Custom** and **Exact dimensions** in PNG. Pickin
 ### File formats
 
 - **PNG** renders glaze, weathering, grout and light. Choose a long edge of 1,024, 2,048 or 4,096 pixels, enter a custom length or specify both dimensions. **Share PNG** opens the system share sheet on browsers that support file sharing.
-- **SVG** preserves the individual tile polygons in drawing order and simplifies the lighting for editing. Signs use editable text and vector shapes. The Breda segments and emblems are drawn as paths. Other lettering uses local fonts, including Helvetica and Frutiger where available. SVG files omit font data. Save a PNG to preserve the exact lettering you see.
+- **SVG** preserves the individual tile polygons in drawing order and simplifies the lighting for editing. Signs use editable text and vector shapes. The raised enamel street lettering, Breda segments and emblems are drawn as paths. Other lettering uses local fonts, including Helvetica and Frutiger where available. SVG files omit font data. Save a PNG to preserve the exact lettering you see.
 
 ## Run locally
 

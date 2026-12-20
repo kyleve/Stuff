@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { examplesFor, familyFor, familyKeys, isBay, renderExample } from '../src/signs/agencies.ts';
+import { systemFor, examplesFor, familyFor, familyKeys, renderExample } from '../src/signs/agencies.ts';
 import { initial } from '../src/mosaic/design.ts';
 import { rectangle } from '../src/rendering/geometry.ts';
 import { compose, framing } from '../src/mosaic/layout.ts';
@@ -14,7 +14,7 @@ const url = 'https://example.org/Stuff/subway-tile/';
 const measure = (value: string, size: number) => value.length * size * .55;
 
 void test('MTA 3D and Flat links open in the same editor and retain the editable sign artwork', () => {
-    for (const family of familyKeys.filter(key => !isBay(key))) {
+    for (const family of familyKeys.filter(key => systemFor(key) === 'mta')) {
         for (const { design: front } of examplesFor(family)) {
             assert.equal(familyFor(front), family);
             if (!('kind' in front)) {
@@ -27,7 +27,7 @@ void test('MTA 3D and Flat links open in the same editor and retain the editable
                 assert.equal(renderExample(front, 'flat'), front);
                 continue;
             }
-            assert.ok(front.kind !== 'bay');
+            assert.ok(front.kind !== 'bay' && front.kind !== 'street');
             const design = { ...front, view: 'model' as const };
             assert.equal(familyFor(design), family);
             const hash = new URL(signLink(design, url)).hash;

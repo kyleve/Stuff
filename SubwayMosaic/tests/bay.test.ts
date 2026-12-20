@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { agencyFor, bayExample, bayStyle, bayStyles, examplesFor, familyFor, familyKeys, isBay, modelView } from '../src/signs/agencies.ts';
+import { systemFor, bayExample, bayStyle, bayStyles, examplesFor, familyFor, familyKeys, isBay, modelView } from '../src/signs/agencies.ts';
 import type { BaySign } from '../src/signs/bay/bay-art.ts';
 import { bayLink, readBay, validateBay } from '../src/signs/bay/bay-links.ts';
 import { signImage } from '../src/signs/sign-render.ts';
@@ -12,7 +12,7 @@ const job = { wall: false, width: 1024, format: 'svg' as const };
 void test('each Bay Area example belongs to a single selectable style and round trips on a subpath', () => {
     assert.equal(new Set(bayStyles.map(s => s.id)).size, bayStyles.length);
     for (const family of familyKeys.filter(isBay)) {
-        assert.notEqual(agencyFor(family), 'mta');
+        assert.notEqual(systemFor(family), 'mta');
         const choices = examplesFor(family);
         assert.ok(choices.length);
         for (const { design, source } of choices) {
