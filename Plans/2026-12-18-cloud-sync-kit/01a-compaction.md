@@ -1,0 +1,34 @@
+# 01a. Can a device safely retire old sync history?
+
+**Status** `ready` · **Depends on** [01 · Versioned objects](01-replay.md) · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
+
+A phone starts compacting its database after a commit count or age threshold. Either can start an attempt. Neither proves that it is safe to delete anything. A tablet publishes a correction while the phone is still copying. If the phone replaces the history it sees at the end with the copy it made at the start, the correction disappears. A backup made before the tablet wrote would miss it too.
+
+**Question.** Can any compatible device attempt compaction while every required effect of published work stays recoverable and unpublished offline work survives a forced refresh? The owner requested bounded PlusCal reasoning on December 20. The [earlier model](../../Where/Specifications/CloudSyncKitCommitVisibility/README.md) tests one writer and partial receipt. It has no competing checkpoint publishers or deletion.
+
+## Candidate to challenge
+
+A checkpoint is a durable replacement for a specific set of older commits. A small publication record, called the head here, names the current checkpoint and newer commits. Test this proposed ordering in one authorized history.
+
+For example, a traveler chooses [“Keep these dates”](02-local-contexts.md#when-the-traveler-keeps-the-displayed-dates). Saving only the dates loses which competing edits the traveler reviewed. The model represents the required outcome and that evidence separately. It need not reconstruct every superseded value.
+
+1. Keep the published inputs. A candidate captures the head, stages a new checkpoint under a fresh identity and verifies both the data and the evidence required to use it.
+2. Publish only if the head still matches the captured revision **at the write**. Every writer must participate. A competing write changes that revision. A rejected attempt must refresh before trying again.
+3. Keep the inputs until publication is confirmed. Then retire only the exact inputs covered by that publication. If the reply is lost, recover from durable state. A changed head alone cannot show that a staged checkpoint is safe to delete.
+4. A returning client can replace a stale baseline. Keep its pending work until the published history covers each stable edit identity. Recheck and retry a stale write against the refreshed state.
+
+Consider a phone that publishes a checkpoint and crashes before seeing the reply. The tablet adds a new commit to that checkpoint. The phone now sees a different head, but the tablet still needs the checkpoint. A cleanup routine that deletes the phone's apparent failed upload can break a valid history. Check which checkpoint the current head actually references. Leave the upload intact whenever its status is uncertain. A crash before the request reaches the server poses a second risk. The old head may still be current when the device restarts. Deleting the apparently unused checkpoint now would let the delayed request publish a broken reference. Test both orderings separately.
+
+## Verification and limits
+
+- Use the repository [protocol tooling](../../Where/Specifications/README.md) and [verification skill](../../.agents/skills/tla-verify-protocol/SKILL.md). Add a source-only PlusCal concern under `Where/Specifications/CloudSyncKitCompaction` with an opt-in manifest, configurations and mapping. No app, Swift test or live account changes.
+- Start after a retention trigger with one durable published commit. Vary one and two compaction attempts and one and two independently pending uploads. Separate preparation from publication and cleanup. Include interruption or lost replies, delayed writes, retry and competing proposals. Treat a commit's data and necessary decision evidence as separate, finite obligations. Use an independent record of accepted commits to check recoverability.
+- Challenge the same safety properties with premature deletion, partial replacement, stale publication, ambiguous cleanup and a refresh that drops pending work. Require a named violation and inspect each trace. Check each offline ID independently. It must remain in the durable queue or be covered in full by the current head. Use negated assertions to witness competition, successful resubmission after refresh, recovery and actual deletion. Check types and deadlock. Allow indefinite network delay without assuming eventual success.
+- Run `./tla-check --list` and `./tla-check CloudSyncKitCompaction CloudSyncKitCommitVisibility`. Check the translated model and logs, then `git diff --check` and plan references. Retain the source, cases, bounds, tools, results and proposed regression schedules. Keep generated files under ignored build storage.
+- Exhaust the finite candidate or reject it with a trace. Treat a timeout, unreachable premise or unjustified assumption as inconclusive and record the next comparison. Limit this pass to checkpoint handoff. The check cannot establish how to compress semantic evidence, CloudKit feasibility, protection against corruption, storage limits or progress under continuous writes. No permission to purge follows from this experiment.
+
+## Progress and resume point
+
+December 20 · design source `96b6f0652` and the owner's compaction discussion. [Independent review](README.md#plan-review) complete. Read #754 at 22:19 UTC with no comments, reviews or threads. The owner requested this model. Run it under revision `da1ed199-aaef-4a86-9065-d55db10edca3` on [#754](https://github.com/kyleve/Stuff/pull/754). [Q-06](README.md#q-06) owns the design decision. Carry each counterexample into [03](03-transport.md) before any transport adoption. [Q-04](README.md#q-04) still governs fresh baselines and evidence removal.
+
+[US-01–03 · R-02–05, R-08](README.md#requirements) · [X-01–04](README.md#exclusions)

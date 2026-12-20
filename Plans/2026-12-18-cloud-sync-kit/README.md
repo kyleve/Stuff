@@ -49,6 +49,7 @@ This replaces the [original proposal](https://github.com/kyleve/Stuff/blob/2de4d
 
 ## Review focus
 
+- [A lost checkpoint reply](01a-compaction.md#candidate-to-challenge) What keeps a retry from deleting data that a newer publication still needs?
 - [Three actions with identical dates](02-local-contexts.md#when-the-traveler-keeps-the-displayed-dates) Which one should change the tablet's calendar, and whose revisions should survive?
 - [An unanswered conflict](02-local-contexts.md#when-nobody-responds) Can a traveler keep recording visits for months and resolve a linked trip later without losing either change?
 - [Three ways to get March 9–8](02-local-contexts.md#when-to-validate) Why does rejecting a proposed combination during a merge sometimes leave the failure policy unused?
@@ -82,7 +83,9 @@ December 20 · the owner requires an explicit failure policy for every validator
 
 December 20 · the owner chose to derive resolution issues from the underlying changes. Updated [Q-06](#q-06) and outlines 02–04 on #754. This left the meaning of choosing the displayed dates open.
 
-December 20 · the owner confirmed that [keeping the displayed dates](02-local-contexts.md#when-the-traveler-keeps-the-displayed-dates) is a deliberate resolution. Updated [Q-06](#q-06) and outlines 02–04 on #754. Next establish [what evidence must survive delivery](03-transport.md#recover-without-syncing-an-issue) when a decision changes no fields. No further execution requested.
+December 20 · the owner confirmed that [keeping the displayed dates](02-local-contexts.md#when-the-traveler-keeps-the-displayed-dates) is a deliberate resolution. Updated [Q-06](#q-06) and outlines 02–04 on #754. The [delivery checks](03-transport.md#recover-without-syncing-an-issue) remain proposed.
+
+December 20 · the owner requested TLA+ and PlusCal reasoning about who can compact history and how to avoid data loss. Reviewed [01a](01a-compaction.md), a bounded [Q-06](#q-06) follow-up to the completed experiment on #754. The primary agent owns modeling and reporting in this worktree on `plan/mr-sync`. Next run the requested model. No production work, live sync trial or deletion requested.
 
 ## What crosses the boundary?
 
@@ -147,11 +150,12 @@ These examples constrain the design. The first experiment uses stays and synthet
 | Order | Proposed deliverable | When to refine |
 | --- | --- | --- |
 | 01 | [Test versioned objects, grouped saves and revision costs](01-replay.md) | [Measured locally](experiment-results.md). Read the limits before choosing an API. |
+| 01a | [Check checkpoint handoff with PlusCal](01a-compaction.md) | Test concurrent publishers, interrupted cleanup and an offline writer before choosing a transport. |
 | 02 | [Build the local context and observation contract](02-local-contexts.md) | Decide how to roll back [a child with dependent edits](02-local-contexts.md#rolling-back-a-child). Verify inputs for the [Q-02 policies](#q-02). |
 | 03 | [Test SwiftData locally with CKSyncEngine](03-transport.md) | Check delivery of the [four-date case](experiment-results.md#why-a-valid-save-can-get-stuck), identity and recovery. |
 | 04 | [Adopt CloudSyncKit in Where](04-where.md) | After 02 and 03 establish a viable local and remote path. |
 
-02 and 03 remain outlines. They can be refined independently of each other. If a smaller case fails, keep the trace and revisit the design before expanding the API.
+The planning horizon is [01a](01a-compaction.md). 02 and 03 remain outlines. They can be refined independently of each other. If a smaller case fails, keep the trace and revisit the design before expanding the API.
 
 ## User stories
 
@@ -165,13 +169,13 @@ These examples constrain the design. The first experiment uses stays and synthet
 | ID | Behavior | Story | Plans |
 | --- | --- | --- | --- |
 | R-01 | Preserve typed identity, Swift values and declarative model policies behind a context API. Compose standard and custom merge rules for fields and groups. Let them reuse validators declared on the type. Require an explicit failure policy for each validator at compile time. | US-04 | [02](02-local-contexts.md), [04](04-where.md) |
-| R-02 | Save only net field edits and explicit decisions. Combine independent edits. Default to the latest scalar edit and let explicit deletion beat concurrent edits to the same ID. Preserve revisions, authors and times through selection, consolidation and retries. | US-01 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
-| R-03 | Validate authored changes and the complete result at each commit boundary. Preserve nested commit identity and atomic rollback. Publish the surviving outer commit atomically across types, including after partial delivery. Superseded intermediate states may be skipped. | US-02 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
-| R-04 | Preserve unknown compatible data. Prevent incompatible policy execution, unsafe reads, partial reports and destructive older writes, including through delete, reconnect and recovery. | US-03 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
-| R-05 | Keep local edits durable and fast to query. Measure revision cost and recover current values and pending work across restart and index repair. | US-01, US-04 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| R-02 | Save only net field edits and explicit decisions. Combine independent edits. Default to the latest scalar edit and let explicit deletion beat concurrent edits to the same ID. Preserve revisions, authors and times through selection, consolidation and retries. | US-01 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| R-03 | Validate authored changes and the complete result at each commit boundary. Preserve nested commit identity and atomic rollback. Publish the surviving outer commit atomically across types, including after partial delivery. Superseded intermediate states may be skipped. | US-02 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| R-04 | Preserve unknown compatible data. Prevent incompatible policy execution, unsafe reads, partial reports and destructive older writes, including through delete, reconnect and recovery. | US-03 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| R-05 | Keep local edits durable and fast to query. Measure revision cost and recover current values and pending work across restart and index repair. | US-01, US-04 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-06 | Isolate accounts, generations, recording authority, extension grants and pending work through transfer, retirement and restart. | US-03 | [03](03-transport.md), [04](04-where.md) |
 | R-07 | Demonstrate preservation across real devices, upgrades, backups and recovery before changing production behavior. | US-03 | [03](03-transport.md), [04](04-where.md) |
-| R-08 | Derive observable resolution issues from retained evidence. Apply the required fallback immediately. Preserve unresolved work, continue independent commits and recheck corrections against current evidence. Sync an explicit choice even when displayed values stay the same. | US-02, US-04 | [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| R-08 | Derive observable resolution issues from retained evidence. Apply the required fallback immediately. Preserve unresolved work, continue independent commits and recheck corrections against current evidence. Sync an explicit choice even when displayed values stay the same. | US-02, US-04 | [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 
 ## Exclusions
 
@@ -238,6 +242,8 @@ December 20 · the owner confirmed that an [explicit resolution](02-local-contex
 
 The owner deferred automatic read and write tracking between commits. Start by [recomputing pending work](02-local-contexts.md#rolling-back-a-child) and checking the result. Keep explicit evidence for linked edits and the dates required by the [four-date case](experiment-results.md#why-a-valid-save-can-get-stuck). Revisit [automatic tracking](../../Shared/CloudSyncKit/ROADMAP.md#when-does-a-bigger-editing-or-query-api-help) only if a concrete failure or measured cost justifies it.
 
+December 20 · the owner suggested a configurable commit count and about six months of history, accepting a fresh download on long-dormant devices. Count distinct published outer commits across the database. A bundled import counts once. Children, field count and retries add nothing. Treat 50,000 as an illustration. Either threshold can request [compaction](01a-compaction.md). Neither establishes that deletion is safe. A stale installation must preserve unpublished edits through any refresh. Compaction keeps the same account and history. Reset and Replace have different authority.
+
 **Still open.** What should the editor offer when rollback would invalidate a later edit? After [a successful rollback](02-local-contexts.md#rolling-back-a-child), how can we preserve the confirmed dates for a future conflict without reviving the removed edit? How can an importer prove the entire surviving outer commit is present, and what evidence can be compacted without changing future outcomes? The logical tree leaves storage format and retention open. [Q-04](#q-04) also governs evidence needed by returning installations.
 
 ## Plan review
@@ -290,9 +296,14 @@ December 20, 2026 · source `ff6ad2265` on #754. Reviewed explicit resolutions a
 - An independent reader identified an ambiguous restart point. Repeated the starting dates on both devices for the [unchanged choice](03-transport.md#recover-without-syncing-an-issue).
 - Independent technical review found that delivering an unseen extension last could hide a lost candidate. Rechecked the proposed orders with the extension arriving before the competing edit and after the decision. The completed experiment did not test explicit resolutions.
 
+December 20, 2026 · source `96b6f0652` on #754. Reviewed 01a for the bounded experiment only.
+
+- An independent reader asked which data survives and what to do about an uncertain upload. Added the unchanged dates and distinguished a retention trigger from permission to delete.
+- An independent technical reviewer identified a restart before publication reaches the server. Added both that failure and the lost reply after publication. Rechecked the two schedules and the separate obligation for unpublished edits. The current plan permits model checking only. The adoption outlines remain open.
+
 ## Review and delivery
 
-[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. Later revisions apply to outlines 02–04.
+[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions apply to outlines 02–04. The compaction revision also covers 01a.
 
 | Decision | Named revision |
 | --- | --- |
@@ -305,3 +316,4 @@ December 20, 2026 · source `ff6ad2265` on #754. Reviewed explicit resolutions a
 | [Failure policies](https://github.com/kyleve/Stuff/blob/00303cb42b39f5d8c724b6dbae26f2b51aa96aa1/Plans/2026-12-18-cloud-sync-kit/README.md#q-06) | `92c66156-619e-46aa-9b82-ca1186b3c55e` |
 | [Derived resolution issues](https://github.com/kyleve/Stuff/blob/ff6ad2265c492584bef3339d72600d964d7e4328/Plans/2026-12-18-cloud-sync-kit/README.md#q-06) | `8d747bc4-6939-48d4-b3ea-75a17beb3caa` |
 | [Explicit resolutions](#q-06) | `4a1cd5c1-7eb8-442a-8203-fae116787c56` |
+| [Compaction](01a-compaction.md) | `da1ed199-aaef-4a86-9065-d55db10edca3` |
