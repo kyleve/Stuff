@@ -77,6 +77,12 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             html = (editor / "index.html").read_text()
             self.assertIn('href="/Stuff/subway-tile/tile.svg"', html)
             self.assertIn('src="/Stuff/subway-tile/_astro/', html)
+            self.assert_editor_preview(
+                html, "https://fixture.github.io/Stuff/subway-tile/"
+            )
+            self.assertTrue(
+                (editor / "station-type.jpg").read_bytes().startswith(b"\xff\xd8\xff")
+            )
             self.assertTrue((editor / "tile.svg").is_file())
             self.assertTrue(list((editor / "_astro").glob("paint.worker-*.js")))
         self.assertTrue(
@@ -145,6 +151,18 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         html = files["subway-tile/index.html"].decode()
         self.assertIn('href="/subway-tile/tile.svg"', html)
         self.assertIn('src="/subway-tile/_astro/', html)
+        self.assert_editor_preview(html, "https://installs.example/subway-tile/")
+
+    def assert_editor_preview(self, html, url):
+        # Link unfurlers read the published head before the editor runs.
+        head = html.split("</head>", 1)[0]
+        self.assertIn(f'rel="canonical" href="{url}"', head)
+        self.assertIn(f'property="og:url" content="{url}"', head)
+        self.assertIn('property="og:title" content="Station Type', head)
+        self.assertRegex(head, r'property="og:description" content="[^"]+"')
+        self.assertIn(f'property="og:image" content="{url}station-type.jpg"', head)
+        self.assertIn('name="twitter:card" content="summary_large_image"', head)
+        self.assertIn(f'name="twitter:image" content="{url}station-type.jpg"', head)
 
     def test_incomplete_editor_stops_publication_before_exposing_the_installer(self):
         with tempfile.TemporaryDirectory() as temporary:

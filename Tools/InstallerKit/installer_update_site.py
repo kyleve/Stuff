@@ -7,7 +7,6 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
-from urllib.parse import urlsplit
 
 from Tools.InstallerKit.installer_installation import site_url
 from Tools.InstallerKit.installer_site_data import prepare_site
@@ -82,7 +81,7 @@ def render_site(catalog, repository, feed_url, registered_apps=None):
 
 def render_mosaic(feed_url):
     """Build the editor once per publication, independent of installer snapshot renders."""
-    base = urlsplit(site_url(feed_url)).path + "subway-tile/"
+    editor_url = site_url(feed_url) + "subway-tile/"
     build_root = MOSAIC_ROOT / ".build"
     build_root.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="pages-", dir=build_root) as temporary:
@@ -91,7 +90,7 @@ def render_mosaic(feed_url):
         environment = {
             **os.environ,
             "ASTRO_TELEMETRY_DISABLED": "1",
-            "SUBWAY_TILE_BASE": base,
+            "SUBWAY_TILE_URL": editor_url,
             "SUBWAY_TILE_CACHE": str(workspace / "cache"),
         }
         environment.pop("GH_TOKEN", None)

@@ -33,9 +33,11 @@ Browser tests use the running server on port 4397, Chromium and WebKit. If the b
 
 ## GitHub Pages
 
-The [Pages workflow](../.github/workflows/installer-pages.yml) publishes [Station Type](https://kyleve.github.io/Stuff/subway-tile/) alongside the [app library](https://kyleve.github.io/Stuff/apps/) and Flyover. The [site builder](../Tools/InstallerKit/Site/README.md#production-build) sets `SUBWAY_TILE_BASE` from the feed directory so the stylesheet, scripts, painting worker and icon load within the editor’s directory. Local builds default to `/`.
+The [Pages workflow](../.github/workflows/installer-pages.yml) publishes [Station Type](https://kyleve.github.io/Stuff/subway-tile/) alongside the [app library](https://kyleve.github.io/Stuff/apps/) and Flyover. The [site builder](../Tools/InstallerKit/Site/README.md#production-build) sets `SUBWAY_TILE_URL` from the feed directory. Astro uses that URL for the asset path, canonical link and social previews. Local builds default to `/` and use the public Station Type URL for shared links.
 
-To reproduce the Pages build, run `SUBWAY_TILE_BASE=/Stuff/subway-tile/ ./prototype build SubwayMosaic`. Serve the contents of `SubwayMosaic/dist/` at that path over HTTP. Set `MOSAIC_URL` to the full editor URL, including the trailing slash, when running the browser tests against that server.
+To reproduce the Pages build, run `SUBWAY_TILE_URL=https://kyleve.github.io/Stuff/subway-tile/ ./prototype build SubwayMosaic`. Serve the contents of `SubwayMosaic/dist/` at that path over HTTP. Set `MOSAIC_URL` to the full editor URL, including the trailing slash, when running the browser tests against that server.
+
+The static HTML includes Open Graph and large-image card metadata. Every link uses the same [1,200 × 630 preview](public/station-type.jpg), rendered with STATION TYPE in Early IRT, Lapis and 40% weathering. The preview never includes text someone typed in the editor.
 
 ## Design references
 
