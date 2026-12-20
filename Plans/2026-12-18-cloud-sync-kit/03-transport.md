@@ -15,9 +15,24 @@ The visible records alone cannot distinguish these histories. A successful downl
 
 ## What must the receiver know?
 
-A phone moves a shared travel day twice. A tablet wakes up to the latest version of each stay, perhaps in different batches. It needs to know that both endpoints moved together. One missing object might be delayed, deleted or already superseded.
+Start with France and two stays sharing March 10. The tablet shows France and 10 / 10, the departure of the first stay and arrival of the second. Compare two histories with the same final values.
 
-Try one CloudKit record per versioned object for mergeable stays. Include original field authors, revisions, compatibility requirements and the evidence needed to recognize surviving members of a save. Keep immutable observations and single-writer state distinct. The exact encoding depends on [01](01-replay.md#which-states-can-a-reader-see).
+The [outer commit and its children](02-local-contexts.md#what-the-commit-tree-preserves) are part of sync state.
+
+| Phone history | Tablet receives only the complete move | After both changes |
+| --- | --- | --- |
+| One outer commit changes the destination to Spain and encloses the sheet's linked move to March 12 | **France · 10 / 10** while waiting for the parent's change | Spain · 12 / 12 |
+| Two independent outer commits, one for Spain, one for the linked move | **France · 12 / 12** is allowed if the move's dependencies are satisfied | Spain · 12 / 12 |
+
+Reverse delivery and restart between downloads. A single outer save must never expose Spain with 10 / 10. In a separate run, [move the shared day twice](01-replay.md#which-states-can-a-reader-see) and let the tablet receive only the latest records. A missing member may be delayed, deleted or already superseded.
+
+Use a durable import context. Test a repeated child, a missing child and a later revision that supersedes just one field. Retain the original commit identities, membership, edit order, authors, timestamps, dependencies and compatibility requirements. Validate the entire surviving result before one root publication. A complete child alone cannot authorize an acknowledgement for the whole tree.
+
+Checking only what appears on screen could let a flat list of edits pass. Save each of the [two matching drafts](02-local-contexts.md#what-the-commit-tree-preserves) as **one outer commit**. After reopening the sending store and importing on a clean reader, compare the tree with the original in each run. The original sheet ID must still own only the dates in the first case and both dates plus Spain in the second. Check the enclosing ID and parent-child link as well. In both cases a normal read returns Spain and 12 / 12.
+
+Repeat the [reversion and equal-time schedules](02-local-contexts.md#save-current-values-and-pending-work-together) after retry and on a clean installation. Require Italy and 12 / 12 in the first case and the original winning pair in the second. A retained child cannot independently export an edit reverted by the parent.
+
+Try one record per versioned object for mergeable stays. Check whether that representation can preserve the tree and its dependencies or needs separate commit records. A flat snapshot alone cannot express the difference between the two delivery schedules. Keep immutable observations and single-writer state distinct. The [phase 01 replay](01-replay.md#which-states-can-a-reader-see) did not model nested commits.
 
 For a linked move that fits one request, test [atomic writes within a supported zone](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5/recordzonechangebatch/atomicbyzone). [Fetched changes have no guaranteed order](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5/event/fetchedrecordzonechanges). An accepted write says nothing about which pieces a receiving UI has seen. Stage incoming versions until their required effects are present or provably superseded, then publish the validated result together.
 
@@ -53,7 +68,7 @@ Replay the [stay deletion](02-local-contexts.md#what-did-the-traveler-delete) wi
 
 Separately, [#738's local race](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L126-L164) empties a region list while a second writer commits a v7 change to New York. The stale v6 save can erase the row. Require the v7 payload and minimum to survive together. Prevent v6 from overwriting the incompatible record. A missing row after this failure must never become an explicit tombstone during upgrade. Hiding an object gives no permission to purge its evidence. [Q-04](README.md#q-04) still governs retirement.
 
-Compare separate and combined transfers for [01's offline workloads](01-replay.md#what-grows-with-each-save). Record attempts, retries, payload bytes, elapsed time to a complete result and first-sync cost. Report actual network bytes separately when observable.
+Compare separate and combined transfers for [01's offline workloads](01-replay.md#what-grows-with-each-save). Record attempts, retries, payload bytes, elapsed time to a complete result and first-sync cost. Report actual network bytes separately when observable. Include bytes for retained commit structure. Compare uncompacted and compacted inputs on the same conflict and recovery schedules before proposing to discard any structure.
 
 ## What the local experiment cannot settle
 

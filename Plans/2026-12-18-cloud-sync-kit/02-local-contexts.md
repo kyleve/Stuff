@@ -13,35 +13,56 @@ The current [preview](../../Where/WhereCore/Sources/Forecasting/PlannedStayEdit.
 | Open both editors | 10 / 10 | 10 / 10 | 10 / 10 |
 | Move the linked day | **12 / 12** | 10 / 10 | 10 / 10 |
 | Accept sheet | Closed | **12 / 12** | 10 / 10 |
-| Cancel parent | Closed | Closed | 10 / 10 |
-| Alternatively, save parent successfully | Closed | Closed | **12 / 12** |
+| From there, roll back the sheet commit | Closed | **10 / 10** | 10 / 10 |
+| Or cancel the parent | Closed | Closed | 10 / 10 |
+| Or save the parent with the sheet commit | Closed | Closed | **12 / 12** |
 
-A child reads its parent's pending values plus its own edits. Saving it merges only into its parent. Cancel discards its pending changes. The outer save rechecks the affected neighbors against the confirmed preview. A newly linked neighbor needs fresh confirmation. This borrows [Core Data's child save semantics](https://developer.apple.com/documentation/coredata/nsmanagedobjectcontext) while keeping the editing session independent of an open storage transaction.
+The last three rows are alternatives. A sheet reads its parent's draft plus its own edits. Accepting the sheet gives the parent **one identifiable commit** containing both dates. The parent can roll back that commit as a unit while keeping its own edits. Canceling the parent discards the entire pending tree. Only the outer save commits to the root. Recheck the confirmed preview first. A newly linked neighbor needs fresh confirmation.
+
+## What the commit tree preserves
+
+In this illustrative example, both editors show the same stay after the sheet closes. The green box shows which edits belong to the sheet. Both dates must roll back together. Spain survives only if the parent changed the destination.
+
+![Both drafts show Spain and March 12. Rolling back the sheet restores both dates to March 10, leaving Spain when the editor changed the region and France when the sheet changed it.](illustrations/commit-tree.svg)
+
+A `Commit` is a first-class value with a stable identity, author, original edit information and dependencies. Its contents can include direct changes and child commits, recursively. The parent keeps each accepted subtree intact. The outer commit encloses the surviving children and its own changes. Wrapping a child never makes its edits newer.
+
+A read can apply that tree to the editor’s baseline to produce a temporary flat snapshot. The reverse is impossible in the example above. Keep the structure for rollback, conflict resolution and sync. Preserve the order of overlapping changes. For example, if the editor adjusts the same field before and after accepting a sheet, two unordered lists of edits and children cannot tell us which value should appear.
+
+Containment answers **what rolls back together**. Dependencies answer **what else must still be true**. For example, after the sheet moves the first departure to March 12, the parent moves that stay’s arrival to March 11. Rolling back just the sheet would put departure on March 10, before the new arrival. [Q-06](README.md#q-06) still needs a rule for that case. Never silently undo unrelated work or publish a broken result.
 
 ## Proposed context API
 
-The store owns infrastructure and exposes a root context. Keep reading, observation and editing on contexts. Root reads see committed values. Offer short transactions for actions and child contexts for longer work. A child can observe its own drafts. Existing [WhereStore](../../Where/WhereCore/Sources/Persistence/WhereStore.swift) nested `perform` calls share one transaction and cannot provide this independently cancelable sheet.
+The store owns infrastructure and exposes a root context. Keep reading, observation and editing on contexts. Root reads see committed values. Offer short transactions for actions and child contexts for longer work. A child can observe its own drafts. Existing [WhereStore](../../Where/WhereCore/Sources/Persistence/WhereStore.swift#L62-L68) nested `perform` calls share one transaction and cannot provide this independently cancelable sheet.
 
 Illustrative Swift at the WhereCore boundary. Omitted details include error presentation, cancellation and registration. The proposal leaves domain values immutable. An editor can expose ordinary mutable draft fields.
 
 ```swift
 let root = store.context
 let editor = root.edit()
+var trip = try await editor.draft(PlannedStay.self, id: stayID)
+trip.region = spain
+try editor.update(trip)
+
 let sheet = editor.edit()
-var draft = try await sheet.draft(PlannedStay.self, id: stayID)
-draft.region = selectedRegion
-try sheet.update(draft)
-try await sheet.save()     // Merge into the editor
-try await editor.save()    // Commit after Where validates the preview
+try await sheet.apply(confirmedMove)  // Where stages the two dates
+let move = try await sheet.save()     // One commit in the editor
+
+if undoMove {
+    try await editor.rollback(move)
+}
+try await editor.save()               // Publish the remaining tree
 ```
 
-The context remembers the original revision and values. Compare net edits at save time. Changing France to Spain and back before Save produces no revision, notification or upload. Saving Spain first and then saving France expresses a new choice, even if uploads can be combined. A successful save advances the baseline. A lost reply retries the same operation. A failed save keeps the draft available when its authority is still valid.
+This illustrates the left example with a nonempty sheet. Accepting or rolling back the sheet changes the editor’s observable state in one step. Neither operation changes root readers or queues an upload. An editor-wide rollback discards its own work and accepted children together. Rolling back pending work cannot retract a published commit.
+
+The context remembers the original revision and values. Compare net edits at each save boundary. If the only change is France to Spain and back before the outer save, there is no durable revision, root notification or upload. This holds even if the sheet first committed Spain to the parent. If the dates still change, the outer commit must carry their effects without publishing a region edit for either Spain or France. Saving Spain to the root and then saving France expresses a new choice, even if uploads can be combined. A successful save advances the baseline. A lost reply retries the same operation. A failed save keeps the draft available when its authority is still valid.
 
 If another writer extends the stay, refresh untouched fields and their baselines. If the same field changed before Save, preserve the draft and recheck the preview with the traveler. Apply the same check when a child saves after its parent changed. A known account switch, history replacement or retirement invalidates stale work, including callbacks still in flight.
 
 When disconnected writers have already saved, apply the [declared merge policies](#which-dates-should-survive). They cannot waive the preview checks for an open editor.
 
-A short transaction can stage changes to multiple values without saving them separately. In this illustrative sketch the caller has already confirmed a linked move. The transaction must still validate that preview before committing.
+A short transaction uses the same commit boundary without a long-lived editor. In this illustrative sketch the caller has already confirmed a linked move. The transaction must still validate that preview before committing.
 
 ```swift
 try await root.transaction { context in
@@ -95,7 +116,7 @@ extension MergePolicy {
 
 | Standard rule | Selection |
 | --- | --- |
-| `.latestEdit` (default), `.earliestEdit` | Choose the later or earlier original UTC edit among the remaining candidates. For exact ties prefer the greater stable commit ID across all fields. |
+| `.latestEdit` (default), `.earliestEdit` | Choose the later or earlier original UTC edit among the remaining candidates. For an exact tie prefer the greater original commit ID shared by the linked edits. Nesting cannot replace it with the parent's ID. |
 | `.maximum`, `.minimum` | Select an existing extreme of a comparable value. |
 | `.preferNonNil` | Prefer populated optional values among concurrent alternatives. An observed, deliberate clear supersedes the previous value before this comparison. |
 | `.mergeIfValid(validating:otherwise:)` | Use the proposed combination if valid. Otherwise run the supplied fallback on the authored alternatives. |
@@ -161,11 +182,20 @@ Illustrative delivery of the same linked move from another device, assuming both
 | Restart, still missing the second | 10 / 10, update pending | Waiting for history |
 | Both changes, verified dependencies and [complete initial baseline](03-transport.md) | **12 / 12** | **12 / 12** |
 
+An import context stages incoming fragments durably across downloads and restarts. Resolve dependencies, apply the declared policies and validate the complete result before committing it to the root through the same atomic publication path as a local save. Preserve the original identities and external origin. Replaying a download cannot create a fresh local edit or echo an upload. Keep network waits outside the storage transaction.
+
 A later complete [move to the 14th](01-replay.md#which-states-can-a-reader-see) may cover both changes. Otherwise request missing data and surface a recovery path. A timeout cannot justify publishing 12 / 10. Receiving both pieces alone cannot establish a fresh reader's baseline.
 
 ## Save current values and pending work together
 
-Try a single local-only SwiftData store. Make each outer save durable in one transaction across types, including all values, field revisions, tombstones and pending exports. A successful save can then notify readers once even if the network remains unavailable. Failure leaves the prior state intact. Keep incomplete imports staged across restart. Apply verified updates together without echoing them back.
+Try a single local-only SwiftData store. Make each outer save durable in one transaction across types, including the commit tree, values, field revisions, tombstones and pending exports. A successful save can then notify readers once even if the network remains unavailable. Failure leaves the prior state intact. Keep incomplete imports staged across restart. Apply verified updates together without echoing them back.
+
+Replay both [identical drafts](#what-the-commit-tree-preserves) with and without rollback. Check the child's stable ID across a retried sheet save, the parent’s independent edits, both dates at every observation and one atomic root publication for a nonempty save. Retry the original sheet save after rolling it back while the parent is still open. The late retry must not reinsert the child. A canceled parent or a fully reverted draft must leave no export. Verify that a failed outer save preserves the pending tree for a safe retry.
+
+Check two ways that keeping a tree could change the result by accident.
+
+- **Reversion.** Let the sheet choose Spain and move both dates. Change Spain back to France in the parent before saving. The dates survive, but the region is unchanged from the outer baseline. Give a disconnected tablet an earlier edit to Italy. Require Italy and 12 / 12 after merge. Emitting a newer France would lose Italy.
+- **Equal times.** Repeat [the two competing moves](01-replay.md#when-two-moves-tie) as child commits. Give the enclosing commits IDs that sort in the opposite order to the children. The same original move must win both endpoints, regardless of how each editor wrapped it.
 
 Check interruption on either side of saving and combining queued work, including a late acknowledgement for the replaced upload. Reopen the file and verify every accepted edit or its successor. Rebuild indexes from current data. Keep pending work intact. Requiring an entire commit log to recover would defeat [the proposed representation](README.md#what-survives-many-saves).
 

@@ -8,6 +8,8 @@ A traveler who upgrades should still recognize every trip, day entered by hand, 
 
 Propose starting with planned stays in an isolated copy. Keep the existing [WhereStore boundary](../../Where/WhereCore/Sources/Persistence/WhereStore.swift), [forecast rules](../../Where/WhereCore/Sources/Forecasting/AGENTS.md) and preview checks while comparing the existing result and CloudSyncKit's current values. Require unchanged trips to match. In the [independent edit example](README.md#what-should-survive-a-save), the phone changes France to Spain while the offline tablet extends the trip from March 10 to March 12. Where's whole-stay selection can lose Spain. CloudSyncKit must preserve both Spain and March 12. Compare original authors and revision evidence after a [consolidated upload](README.md#what-survives-many-saves) as well as the dates on screen. Keep one authoritative writer. Do not dual-write personal history as an experiment.
 
+Replay [the two matching drafts](02-local-contexts.md#what-the-commit-tree-preserves) in the stay editor. Check that rolling back the sheet restores both dates and preserves only a region change made outside it. On a second installation, verify that a canceled parent publishes nothing and that an accepted move and the parent's destination appear together only after the parent saves.
+
 Check [the scope of removal](02-local-contexts.md#what-did-the-traveler-delete) across upgrades. A new stay ID must survive a repeated delete of the old stay. [Deleting a manual entry](../2026-11-29-region-selection/06-delete-and-restore-gps.md) must preserve GPS corrections. [Removing a primary region](../2026-11-29-region-selection/02-retain-deselected-regions.md) must preserve attribution for past and future visits.
 
 Before making the library a Where dependency, map every [record family](../2026-11-29-region-selection/README.md#which-icloud-records-affect-onboarding), local sidecar and extension consumer to its owner.
@@ -31,4 +33,4 @@ Require an independently verified restore, a trustworthy first read, a way to pr
 
 December 19 · no integration started. After the local and transport evidence, resolve [first-read safety](README.md#q-04) and [commit coverage](README.md#q-06) and review a migration proposal with the owner. Extend existing tests and [architecture enforcement](../../.agents/references/build-system.md#architecture-lint) for the actual dependency. Require `./test --architecture-only`, affected suites and device evidence for the selected paths. Review new dependencies for attribution. This plan does not authorize a release.
 
-[US-01–04 · R-01–02, R-04–07](README.md#requirements) · [X-01–04](README.md#exclusions)
+[US-01–04 · R-01–07](README.md#requirements) · [X-01–04](README.md#exclusions)

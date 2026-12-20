@@ -22,7 +22,7 @@ Keeping both whole revisions preserves evidence, yet neither says which field th
 
 ## What survives many saves?
 
-**Start with versioned objects.** An outer save groups all its edits into one local commit. Last write wins by default for each independently editable value. [Declared merge policies](02-local-contexts.md#one-policy-interface) can refine that choice. A recipient needs the combined result and can skip intermediate saves. A later destination edit cannot override a departure the author left untouched.
+**Start with versioned objects.** An outer save groups its own edits and accepted child commits into a [commit tree](02-local-contexts.md#what-the-commit-tree-preserves). A context can flatten the tree for a read while retaining the structure for rollback and sync. Last write wins by default for each independently editable value. [Declared merge policies](02-local-contexts.md#one-policy-interface) can refine that choice. A recipient needs the combined result and can skip intermediate saves. A later destination edit cannot override a departure the author left untouched.
 
 Illustrative offline edits to the same stay. Both devices start in France through March 10. Times are UTC on the same day.
 
@@ -42,13 +42,14 @@ Try one local store with three kinds of data.
 | Data | How long it matters |
 | --- | --- |
 | Current values and field revisions | Read and update directly. Editing a destination 100,000 times should not require reading 100,000 prior values. |
-| Pending exports, partial imports and commit membership | Keep durably until the effects are accounted for or safely superseded. A late acknowledgement cannot retire newer work. |
+| Published commit trees, pending exports and partial imports | Retain the structure needed for conflict resolution and recovery. Before discarding anything, prove coverage of the original effects and dependencies. A late acknowledgement cannot retire newer work. |
 | Tombstones, ownership and compatibility evidence | Keep as long as an old writer or returning installation could still need them. A drained queue alone proves nothing about that. |
 
 This replaces the [original proposal](https://github.com/kyleve/Stuff/blob/2de4d09d7ada59c5f65f6f866818ac213f4397a4/Plans/2026-12-18-mr-sync/README.md) for an immutable log and a separately rebuilt view. Where needs correct current results. There is no general requirement to browse prior edits or recover losing scalar values. If [01](01-replay.md) or [03](03-transport.md) finds a guarantee we cannot meet, replay the failing case against immutable commits and periodic snapshots before reconsidering that cost.
 
 ## Review focus
 
+- [Same draft, different rollback](02-local-contexts.md#what-the-commit-tree-preserves) Which changes should disappear when the editor rolls back a sheet, and what would a flat result lose?
 - [What did the traveler delete?](02-local-contexts.md#what-did-the-traveler-delete) Can the reader distinguish an explicit deletion from a change to membership, even after a retry?
 - [Two date conflicts](02-local-contexts.md#which-dates-should-survive) Can a clean reader recover the pair that the later author validated while keeping an independent region change?
 - [A valid trip that stalls](experiment-results.md#why-a-valid-save-can-get-stuck) Can each reader discover every date it needs to validate a move after an intermediate date disappears?
@@ -68,7 +69,9 @@ December 19 · the owner requested execution of **01 only**. The primary agent i
 
 December 20 · the owner agreed to first-class merge policies and composition under [Q-02](#q-02). Updated the design, outlines and roadmap for #754. [02](02-local-contexts.md#what-must-hold-across-retries) and [03](03-transport.md#compare-the-same-outcomes) still need to establish that new readers and later edits can recover the intended result. Phase 01 is complete. No further execution requested.
 
-December 20 · integrated the owner's distinction between explicit deletion and conditional removal into [Q-02](#q-02), the outlines and the roadmap on #754. The next design question is [what evidence must survive compaction](#q-06). The completed experiment is unchanged. Further execution awaits a request.
+December 20 · integrated the owner's distinction between explicit deletion and conditional removal into [Q-02](#q-02), the outlines and the roadmap on #754. This left [what evidence must survive compaction](#q-06) for discussion. The completed experiment is unchanged. Further execution awaits a request.
+
+December 20 · the owner chose first-class nested commits under [Q-06](#q-06). Updated outlines 02–04 and the roadmap on #754. Next discuss [rollback when later edits depend on the child](02-local-contexts.md#what-the-commit-tree-preserves). Validation dependencies, physical storage and compaction remain open. No further execution requested.
 
 ## What crosses the boundary?
 
@@ -103,9 +106,9 @@ Preserve Swift value semantics and the ability to create values without a databa
 | Revision | Opaque evidence of the state the editor observed. Two offline writers can both increment the same counter. |
 | Data version | The minimum semantics a reader or writer needs. Separate from the app build, the edit revision and the portable archive format. |
 | Change | One deliberate mutation, including a clear or deletion. Retain its identity, original time, author and enough evidence to distinguish supersession from concurrent edits. |
-| Commit | One atomic outer save across fields, objects and types. A retry keeps its identity. A receiver may skip a superseded save but must publish its surviving effects together. |
+| Commit | An identifiable unit of change applied atomically to one context. It can contain other commits and retains its identity on retry. Remote readers publish all surviving effects of the outer commit together. |
 | Snapshot | One consistent local view across the reads that produce a result. It cannot establish whether all remote history has arrived. |
-| Context | A place to read, observe or stage edits. Only an outer commit makes staged edits durable and visible outside the editing session. |
+| Context | A scope for reading, observing and applying commits. A parent can roll back an accepted child commit. Only the outer save makes editing work durable and visible to root readers. An import context persists pending input separately. |
 
 ## What Where actually needs
 
@@ -126,7 +129,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 | Order | Proposed deliverable | When to refine |
 | --- | --- | --- |
 | 01 | [Test versioned objects, grouped saves and revision costs](01-replay.md) | [Measured locally](experiment-results.md). Read the limits before choosing an API. |
-| 02 | [Build the local context and observation contract](02-local-contexts.md) | Identify the evidence needed for [explicit deletion](02-local-contexts.md#what-did-the-traveler-delete) and the [date fallback](02-local-contexts.md#which-dates-should-survive). |
+| 02 | [Build the local context and observation contract](02-local-contexts.md) | Decide how to roll back [a child with dependent edits](02-local-contexts.md#what-the-commit-tree-preserves). Verify inputs for the [Q-02 policies](#q-02). |
 | 03 | [Test SwiftData locally with CKSyncEngine](03-transport.md) | Check delivery of the [four-date case](experiment-results.md#why-a-valid-save-can-get-stuck), identity and recovery. |
 | 04 | [Adopt CloudSyncKit in Where](04-where.md) | After 02 and 03 establish a viable local and remote path. |
 
@@ -135,7 +138,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 ## User stories
 
 - **US-01** A traveler edits the same trip on two offline devices and keeps both independent changes after reconnecting.
-- **US-02** Someone editing linked stays can cancel a sheet or the whole edit, while another screen always shows coherent saved dates.
+- **US-02** Someone editing linked stays can dismiss a sheet, roll back an accepted sheet without losing unrelated changes, or cancel the whole editor. Other screens see only complete saves.
 - **US-03** A returning traveler can use authorized local history while offline and trust that reconnecting will preserve newer data and respect account changes.
 - **US-04** A Where developer can declare how a model behaves without writing a new sync protocol for each feature.
 
@@ -145,7 +148,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 | --- | --- | --- | --- |
 | R-01 | Preserve typed identity, Swift values and declarative model policies behind a context API. Compose standard and custom merge rules for fields and groups. | US-04 | [02](02-local-contexts.md), [04](04-where.md) |
 | R-02 | Save only net edits per commit. Combine independent edits. Default to the latest scalar edit and let explicit deletion beat concurrent edits to the same ID. Preserve revisions, authors and times through selection, consolidation and retries. | US-01 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
-| R-03 | Make each outer save atomic. Publish consistent snapshots across types, nested edits, rollback and partial delivery. Superseded intermediate states may be skipped. | US-02 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md) |
+| R-03 | Preserve nested commit identities and atomic rollback in the parent. Publish the surviving outer commit atomically across types, including after partial delivery. Superseded intermediate states may be skipped. | US-02 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-04 | Preserve unknown compatible data. Prevent incompatible policy execution, unsafe reads, partial reports and destructive older writes, including through delete, reconnect and recovery. | US-03 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-05 | Keep local edits durable and fast to query. Measure revision cost and recover current values and pending work across restart and index repair. | US-01, US-04 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-06 | Isolate accounts, generations, recording authority, extension grants and pending work through transfer, retirement and restart. | US-03 | [03](03-transport.md), [04](04-where.md) |
@@ -200,9 +203,13 @@ December 20 · the owner confirmed that [explicit deletion](02-local-contexts.md
 
 ### Q-06
 
-**Open · R-02–05, blocks committing to the representation in 02 and 03.** Can each recipient recognize all surviving parts of a save after overlapping writes replace individual records? December 19 · [01](experiment-results.md#why-a-valid-save-can-get-stuck) reached the latest linked pair, but membership alone stalled when dates depended on other fields. Carrying forward the surviving requirements and the opposite endpoints used during validation let all four dates apply together.
+**Open · R-01–05, blocks choosing the storage and transfer representation in 02 and 03.** Can each recipient recognize all surviving parts of a save after overlapping writes replace individual records? December 19 · [01](experiment-results.md#why-a-valid-save-can-get-stuck) reached the latest linked pair, but membership alone stalled when dates depended on other fields. Carrying forward the surviving requirements and the opposite endpoints used during validation let all four dates apply together.
 
 December 20 · a [later edit](02-local-contexts.md#what-must-hold-across-retries) must also distinguish the alternatives already resolved from a genuinely unseen change, even when a selected field keeps an earlier revision. Check the cost of longer chains and [what CloudKit actually delivers](03-transport.md#what-must-the-receiver-know). A server accepting a batch cannot establish the receiving UI's state.
+
+December 20 · the owner chose [first-class nested commits](02-local-contexts.md#what-the-commit-tree-preserves). A sheet save becomes one reversible commit in the parent. The outer save preserves its children in a tree. This replaces treating child edits as an undifferentiated part of the parent's draft. A temporary read view may flatten the tree. Commits themselves belong to [sync state](03-transport.md#what-must-the-receiver-know). The phase 01 measurements and model predate this decision.
+
+**Still open.** How should rollback handle later edits that depend on the child? Which validation reads become dependencies? How can an importer prove the entire surviving outer commit is present, and what evidence can be compacted without changing future outcomes? The logical tree leaves storage format and retention open. [Q-04](#q-04) also governs evidence needed by returning installations.
 
 ## Plan review
 
@@ -229,6 +236,11 @@ December 20, 2026 · source `6aa7a9ebf` on #754. Reviewed the deletion decision 
 - An independent reader flagged ambiguity about membership and replacement identities. Named France and Ontario separately and rechecked the replacement and accommodation examples.
 - Independent technical review distinguished a committed tombstone from the failed storage operation in #738. Checked the revised cases against that test, the phase 01 replay and the manual-entry and region plans. The outcomes describe requirements. No runtime behavior changed or was verified by this revision.
 
+December 20, 2026 · source `b4b00fb98` on #754. Reviewed the nested commit revision across the overview, outlines and roadmap.
+
+- An independent reader identified two ambiguities. Added the March 11 arrival that depends on the sheet's move and compared one composite save with two independent saves on the receiving tablet. Rechecked the examples and the illustration at 904 and 360 pixels.
+- An independent technical reviewer found that matching visible dates alone could let a flat implementation pass. Added and rechecked [reversion, retry and ordering cases](02-local-contexts.md#save-current-values-and-pending-work-together) and [commit identity checks after import](03-transport.md#what-must-the-receiver-know). These are proposed checks. The existing model and measurements cover flat commits only.
+
 ## Review and delivery
 
-[STU-391](https://linear.app/kve/issue/STU-391) · initial proposal `296d6ae5-0ce7-4718-bbfe-19eb8b9a94c3`. [Planning PR #754](https://github.com/kyleve/Stuff/pull/754) also carries the December 19 revision `b2d66a41-a0be-467d-b64a-c32b55220c82` for 01–04. [Phase 01](01-replay.md#progress-and-resume-point) implements that revision as an experiment on the same PR. [December 20 policy revision](https://github.com/kyleve/Stuff/blob/6aa7a9ebf31cc78d3ff5c0250b46db99c67dd7d1/Plans/2026-12-18-cloud-sync-kit/README.md#q-02) `93a999ee-1198-4eb4-a726-facb4a3f05d3` introduced composition. [Deletion revision](#q-02) `c17c10cd-3a8b-461b-8a3d-bd34eda31092` completes the conflict decisions for outlines 02–04 on the same PR. The completed experiment retains its original revision.
+[STU-391](https://linear.app/kve/issue/STU-391) · initial proposal `296d6ae5-0ce7-4718-bbfe-19eb8b9a94c3`. [Planning PR #754](https://github.com/kyleve/Stuff/pull/754) also carries the December 19 revision `b2d66a41-a0be-467d-b64a-c32b55220c82` for 01–04. [Phase 01](01-replay.md#progress-and-resume-point) implements that revision as an experiment on the same PR. [December 20 policy revision](https://github.com/kyleve/Stuff/blob/6aa7a9ebf31cc78d3ff5c0250b46db99c67dd7d1/Plans/2026-12-18-cloud-sync-kit/README.md#q-02) `93a999ee-1198-4eb4-a726-facb4a3f05d3` introduced composition. [Deletion revision](https://github.com/kyleve/Stuff/blob/b4b00fb98e38615ad79317f533d829be82e350c9/Plans/2026-12-18-cloud-sync-kit/README.md#q-02) `c17c10cd-3a8b-461b-8a3d-bd34eda31092` completes the conflict decisions for outlines 02–04 on the same PR. [Nested commit revision](#q-06) `6f8aa01e-740f-4c0c-a91e-15546b4e9238` updates those outlines on the same PR. The completed experiment retains its original revision.
