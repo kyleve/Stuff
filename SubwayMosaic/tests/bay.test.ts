@@ -26,6 +26,17 @@ void test('each Bay Area example belongs to a single selectable style and round 
     }
 });
 
+void test('a 3D view can travel with a lightbox link and still exports an editable front plate', () => {
+    const flat = bayExample(bayStyle('bart-lightbox'));
+    const design = { ...flat, view: '3d' as const, lighting: 'sunset' as const };
+    const hash = new URL(bayLink(design, address)).hash;
+    assert.deepEqual(readBay(hash), design);
+    assert.equal(readBay(hash + '&view=3d'), undefined);
+    assert.equal(readBay(hash.replace('view=3d', 'view=ortho')), undefined);
+    assert.equal(readBay(new URL(bayLink(bayExample(bayStyle('breda')), address)).hash + '&view=3d'), undefined);
+    assert.equal(signImage({ ...job, design }, measure)!.svg, signImage({ ...job, design: flat }, measure)!.svg);
+});
+
 void test('links reject hidden inputs, unsupported styles, duplicate keys and invalid SVG characters', () => {
     const base = bayExample(bayStyle('breda'));
     const hash = new URL(bayLink(base, address)).hash;

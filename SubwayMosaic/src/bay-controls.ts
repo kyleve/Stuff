@@ -10,6 +10,7 @@ export function visibleBay(draft: BaySign): BaySign {
 
 export function setupBayControls(edit: (sign: BaySign) => void) {
     const variant = byId<HTMLSelectElement>('bay-style');
+    const view = byId<HTMLSelectElement>('bay-view');
     const option = byId<HTMLSelectElement>('bay-option');
     const keys = ['name', 'line', 'detail'] as const;
     const inputs = {
@@ -47,6 +48,8 @@ export function setupBayControls(edit: (sign: BaySign) => void) {
         variant.parentElement!.hidden = choices.length < 2 || rail;
         variant.replaceChildren(...choices.map(choice => new Option(choice.title, choice.id)));
         variant.value = sign.style;
+        view.parentElement!.hidden = sign.style !== 'bart-lightbox';
+        view.value = sign.view ?? 'front';
         option.parentElement!.hidden = !style.options;
         option.previousElementSibling!.textContent = style.optionLabel ?? '';
         option.replaceChildren(...(style.options ?? []).map(value => new Option(value)));
@@ -96,6 +99,10 @@ export function setupBayControls(edit: (sign: BaySign) => void) {
     variant.onchange = () => changeStyle(variant.value);
     for (const key of keys) inputs[key].oninput = () => {
         current = { ...current, [key]: inputs[key].value };
+        update();
+    };
+    view.onchange = () => {
+        current = { ...current, view: view.value === '3d' ? '3d' : undefined };
         update();
     };
     option.onchange = () => {

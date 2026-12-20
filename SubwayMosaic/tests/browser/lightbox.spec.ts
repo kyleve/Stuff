@@ -1,0 +1,121 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test, type Page } from '@playwright/test';
+
+const link = './#v=3&style=bart-lightbox&name=Powell&line=&detail=&option=Elevator+left&wear=0.1';
+
+async function ready(page: Page) {
+    await expect(page.locator('#export-button')).toBeEnabled({ timeout: 20000 });
+    await expect(page.locator('#preview')).toHaveAttribute('aria-busy', 'false');
+}
+
+async function download(page: Page) {
+    const pending = page.waitForEvent('download');
+    await page.locator('#download').click();
+    return readFile(await (await pending).path());
+}
+
+test('only the optional 3D view loads the renderer and the same design exports as a flat SVG or transparent scene', async ({ page }) => {
+    test.slow();
+    const files: string[] = [];
+    page.on('request', request => {
+        if (/lightbox-camera|\/three[._/]/.test(request.url())) files.push(request.url());
+    });
+    await page.goto(link);
+    await ready(page);
+    expect(files).toEqual([]);
+    const supported = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
+    const view = page.locator('#bay-view');
+    await view.selectOption('3d');
+    await ready(page);
+    expect(files.length).toBeGreaterThan(0);
+    if (!supported) {
+        await expect(page.locator('#notice')).toContainText('3D is unavailable');
+        return;
+    }
+    await expect(view).toHaveValue('3d');
+    await page.locator('#bay-name').fill('Rockridge');
+    await page.locator('#sign-lighting').selectOption('night');
+    await ready(page);
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /Rockridge/);
+    await expect(view).toHaveValue('3d');
+    await page.locator('#export-button').click();
+    await page.locator('#include-wall').uncheck();
+    await expect(page.locator('#download')).toBeEnabled({ timeout: 15000 });
+    const alpha = await page.locator('#proof').evaluate((c: HTMLCanvasElement) => {
+        const context = c.getContext('2d')!;
+        return [0, c.height / 2, c.height - 1].map(y => context.getImageData(c.width / 2, y, 1, 1).data[3]);
+    });
+    expect(alpha).toEqual([0, 255, 0]);
+    const bytes = await download(page);
+    expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([4096, 1078]);
+    await page.locator('#export-button').click();
+    await page.locator('input[value=svg]').check();
+    await expect(page.locator('#vector-detail')).toContainText('front view');
+    const svg = (await download(page)).toString();
+    expect(svg).toContain('Rockridge');
+    expect(svg).not.toContain('<image');
+    await page.locator('#bay-style').selectOption('bart-classic');
+    await ready(page);
+    await expect(view).toBeHidden();
+});
+
+test('the 3D proof reserves clock space before rounding and fills the widest supported crop', async ({ page }) => {
+    test.slow();
+    await page.goto(link + '&view=3d');
+    await ready(page);
+    if (!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))) {
+        await expect(page.locator('#bay-view')).toHaveValue('front');
+        return;
+    }
+    await expect(page.locator('#bay-view')).toHaveValue('3d');
+    await page.locator('#export-button').click();
+    await page.locator('#wallpaper').check();
+    await page.getByLabel('Custom', { exact: true }).check();
+    await page.getByLabel('Exact dimensions').check();
+    const proof = page.locator('#proof');
+    const setSize = async (width: number, height: number) => {
+        await page.locator('#export-width').fill(String(width));
+        await page.locator('#export-height').fill(String(height));
+        await expect(page.locator('#download')).toBeEnabled({ timeout: 15000 });
+    };
+    await setSize(4095, 4096);
+    // The white diffuser should be centered near 57% even when the proof
+    // rounds to a square. The clock would otherwise push it down on export.
+    const center = await proof.evaluate((c: HTMLCanvasElement) => {
+        const data = c.getContext('2d')!.getImageData(c.width / 2, 0, 1, c.height).data;
+        const lit = Array.from({ length: c.height }, (_, y) => y).filter(y => data[4 * y + 2] > 205);
+        return (lit[0] + lit[lit.length - 1]) / (2 * c.height);
+    });
+    expect(center).toBeGreaterThan(.54);
+    expect(center).toBeLessThan(.60);
+    await page.locator('#wall-margin').fill('6');
+    await setSize(3072, 256);
+    const colors = await proof.evaluate((c: HTMLCanvasElement) => {
+        const data = c.getContext('2d')!.getImageData(c.width - 64, c.height - 10, 64, 10).data;
+        return new Set(new Uint32Array(data.buffer)).size;
+    });
+    expect(colors).toBeGreaterThan(5);
+});
+
+test('a 3D link without WebGL keeps the text and lighting in a working front view', async ({ page }) => {
+    await page.addInitScript(() => {
+        const canvas = HTMLCanvasElement.prototype;
+        const original = Object.getOwnPropertyDescriptor(canvas, 'getContext')!.value as typeof canvas.getContext;
+        canvas.getContext = new Proxy(original, {
+            apply(target, receiver, args: unknown[]) {
+                if (args[0] === 'webgl2') return null;
+                return Reflect.apply(target, receiver, args) as RenderingContext | null;
+            },
+        });
+    });
+    await page.goto(link + '&view=3d&env=sunset');
+    await ready(page);
+    await expect(page.locator('#notice')).toContainText('3D is unavailable');
+    await expect(page.locator('#bay-view')).toHaveValue('front');
+    await expect(page.locator('#sign-lighting')).toHaveValue('sunset');
+    await expect(page.locator('#bay-name')).toHaveValue('Powell');
+    await page.locator('#bay-name').fill('Market');
+    await ready(page);
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /Market/);
+    await expect(page.locator('#notice')).toBeEmpty();
+});

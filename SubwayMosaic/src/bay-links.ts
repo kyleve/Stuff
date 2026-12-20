@@ -17,6 +17,7 @@ export function fieldsFor(style: BayStyle, option: string) {
 export function validateBay(sign: BaySign) {
     const style = bayStyles.find(style => style.id === sign.style);
     if (!style || !(style.options ?? ['']).includes(sign.option)) return 'Choose a sign style.';
+    if (sign.view && style.id !== 'bart-lightbox') return 'Choose a lightbox to use the 3D scene.';
     if (!(sign.wear >= 0 && sign.wear <= 1)) return 'Choose weathering between 0 and 100%.';
     const fields = fieldsFor(style, sign.option);
     if (!sign.name.trim()) return 'Enter the ' + fields.name.title.toLowerCase() + '.';
@@ -30,6 +31,7 @@ function encode(sign: BaySign) {
     const { style, name, line, detail, option, wear } = sign;
     const fields = new URLSearchParams({ v: '3', style, name, line, detail, option, wear: String(wear) });
     if (sign.lighting) fields.set('env', sign.lighting);
+    if (sign.view) fields.set('view', sign.view);
     return fields;
 }
 
@@ -48,6 +50,7 @@ export function readBay(hash: string): BaySign | undefined {
         line: fields.get('line') ?? '', detail: fields.get('detail') ?? '',
         option: fields.get('option') ?? '', wear: Number(fields.get('wear')),
     };
+    if (fields.get('view') === '3d') sign.view = '3d';
     const lighting = readLighting(fields);
     if (lighting === null || validateBay(sign)) return;
     if (lighting) sign.lighting = lighting;

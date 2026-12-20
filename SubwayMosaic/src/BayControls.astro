@@ -13,6 +13,12 @@ import { bayStyle } from './agencies.ts';
     <div class="bay-fields">
         <label>Sign style<select id="bay-style"></select></label>
         <label><span></span><select id="bay-option"></select></label>
+        <label hidden>View
+            <select id="bay-view">
+                <option value="front">Front</option>
+                <option value="3d">3D scene</option>
+            </select>
+        </label>
         {['name', 'line', 'detail'].map(key => (
             <label><span></span>
                 <input id={'bay-' + key} type="text" autocomplete="off" aria-describedby="validation" />

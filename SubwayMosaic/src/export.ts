@@ -282,9 +282,14 @@ export function setupExport(getDesign: () => Artwork) {
         byId('art-frame').textContent = sign ? 'Sign' : 'Mosaic';
         byId('background-label').textContent = sign ? 'Include background and supports' : 'Include surrounding wall';
         byId('margin-label').textContent = sign ? 'Background margin' : 'Wall margin';
-        vectorDetail.textContent = 'kind' in design && design.kind === 'bay'
-            ? 'Editable shapes with local type or drawn segments. Choose PNG for photographic lighting and reflections.'
-            : sign ? 'Editable text and shapes using local fonts. Choose PNG for full lighting and texture.' : tileDetail;
+        if ('kind' in design && design.kind === 'bay') {
+            vectorDetail.textContent = design.view === '3d'
+                ? 'SVG shows the editable front view. Choose PNG to keep the 3D scene.'
+                : 'Editable shapes with local type or drawn segments. Choose PNG for photographic lighting and reflections.';
+        } else {
+            vectorDetail.textContent = sign
+                ? 'Editable text and shapes using local fonts. Choose PNG for full lighting and texture.' : tileDetail;
+        }
         error.textContent = '';
         prepared = undefined;
         proof.hidden = true;
