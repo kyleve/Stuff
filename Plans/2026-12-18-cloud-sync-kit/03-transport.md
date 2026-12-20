@@ -108,11 +108,29 @@ Separately, let two offline devices save different valid corrections before eith
 
 ## Check checkpoint publication
 
-Use the [01a failure traces](../../Where/Specifications/CloudSyncKitCompaction/README.md#failure-traces-to-replay) as deterministic regression cases before adopting a transport. Repeat them with temporary stores and a controllable adapter before any authorized live trial. A second reader must reconstruct the selected values, authors, decision evidence and remaining work after each interruption. In particular, interrupt a download that still needs an old input. Refresh from a verified current checkpoint without mixing versions or losing unpublished edits.
+Use the [01a failure traces](../../Where/Specifications/CloudSyncKitCompaction/README.md#failure-traces-to-replay) as deterministic regression cases before adopting a transport. Repeat them with temporary stores and a controllable adapter before any authorized live trial. A second reader must reconstruct the selected values, authors, decision evidence and remaining work after each interruption. Interrupt a download that still needs an old input. While incremental sync remains supported, refresh from a verified current checkpoint without mixing versions or losing unpublished edits.
 
 Require a way to condition publication on the exact revision across **all** writers, including older versions, or isolate writes that cannot satisfy that condition. Try a racing append between sending a request and its acceptance. If the comparison cannot be enforced, retain the existing history and reject this retirement design. The proposed record for one history has no authority over account access or launch.
 
 Measure contention and unused staged data as well as retained bytes. Establish how to prove an uncertain upload cannot be referenced by a late request before collecting it. A record count or elapsed time alone cannot establish that. Test an independent restore from before compaction plus newer accepted edits before any destructive trial. A backup by itself cannot restore edits that came later.
+
+## Test a forced resync
+
+A tablet that can no longer merge from its last synced state can discard its unpublished edits and start from a verified current copy. The service must establish that this starting state has expired for the same account and history. A failed fetch, missing receipt, account switch or newer checkpoint alone cannot establish that. If expiry is uncertain, keep the queue. Never treat an incomplete download as a replacement.
+
+The tablet [extends a trip from March 10 to March 12](README.md#when-a-device-must-start-fresh). It receives no reply. Replay these orders against a controllable transport. Check the tablet after [restart](02-local-contexts.md#replace-an-expired-copy) and compare a clean reader.
+
+| Order | Required outcome |
+| --- | --- |
+| A checkpoint wins a race while the tablet can still merge. | Retry as needed. Apply March 12 once. Clearing the queue on checkpoint change still fails. |
+| The tablet's starting state expires first. Deliver its delayed upload during the download and again after replacement. | Reject both attempts. The tablet can return to March 10. Its next save must work and survive a late callback. |
+| The service accepted March 12 first. Drop the receipt, then expire the starting state. | The new copy includes March 12 exactly once. Discarding the local queue cannot undo the accepted edit. |
+
+In the last case, start downloading March 10 **before** the service accepts March 12. Finish after expiry. Even if the service still has March 12, installing the old download would lose it on the tablet. Require the replacement to cover all changes accepted through expiry. Fetch missing changes or restart the download before installing it.
+
+The [01a model](../../Where/Specifications/CloudSyncKitCompaction/README.md#proposed-correspondence) treats every refresh as recoverable. Its verification is stale for this new path. Extend the PlusCal model before relying on expiry. Separate evidence of expiry, an upload already in flight, downloaded data and local replacement. Test a restart during replacement. Keep `PublishedSurvives` unconditional and check installed coverage separately. Require each pending edit to remain queued or covered unless the device installed a verified replacement for that edit's expired copy. A discarded edit cannot subsequently publish.
+
+Run `./tla-check CloudSyncKitCompaction CloudSyncKitCommitVisibility`. Require witnesses for all three orders. Keep `ForgetQueue` as a failing ordinary refresh. Require failures for accepting an expired upload and installing an outdated download. Carry the traces into adapter tests. If the transport cannot reject stale uploads, leave [Q-04](README.md#q-04) open and keep the old recovery path.
 
 ## What the local experiment cannot settle
 

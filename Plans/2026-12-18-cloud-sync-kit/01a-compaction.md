@@ -2,6 +2,8 @@
 
 **Status** `complete` · **Depends on** [01 · Versioned objects](01-replay.md) · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
 
+**Scope of this result.** This experiment required every pending edit to survive a refresh. The owner later allowed a device to [discard unpublished edits](README.md#when-a-device-must-start-fresh) if it must start fresh because the service can no longer merge from its last synced state. Even recent edits can be lost. This model has no such expiry decision. [03](03-transport.md#test-a-forced-resync) owns the new check.
+
 A phone starts compacting its database after a commit count or age threshold. Either can start an attempt. Neither proves that it is safe to delete anything.
 
 A tablet publishes a correction while the phone is still copying. If the phone replaces the history it sees at the end with the copy it made at the start, the correction disappears. A backup made before the tablet wrote would miss it too.

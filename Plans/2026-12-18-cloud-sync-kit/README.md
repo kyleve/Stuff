@@ -6,7 +6,7 @@ WhereCore would declare what each change means. **CloudSyncKit** would handle ho
 
 **[Phase 01 results](experiment-results.md)** · Independent field edits survived. Keeping just the winning revision gave the wrong answer in four of six clock orders. A linked move also needed the dates used to validate it. The [conflict policies](#q-02) and [nested commit rules](#q-06) came later. Their implementation and real delivery remain unverified.
 
-**[Compaction check](01a-compaction.md#what-the-race-showed)** · Checking just before sending a replacement can lose a later save. The bounded candidate kept every required fact reachable by checking the revision at publication and keeping uncertain uploads. No production compaction or data removal is authorized.
+**[Compaction check](01a-compaction.md#what-the-race-showed)** · Checking just before sending a replacement can lose a later save. The bounded candidate kept every required fact reachable by checking the revision at publication and keeping uncertain uploads. It predates [forced resync after expiry](#when-a-device-must-start-fresh). No production compaction or data removal is authorized.
 
 ## What should survive a save?
 
@@ -44,12 +44,28 @@ Try one local store with three kinds of data.
 | Data | How long it matters |
 | --- | --- |
 | Current values and field revisions | Read and update directly. Editing a destination 100,000 times should not require reading 100,000 prior values. |
-| Published commit trees, pending exports and partial imports | Retain the structure needed for conflict resolution and recovery. Before discarding anything, prove coverage of the original effects and dependencies. A late acknowledgement cannot retire newer work. |
+| Published commit trees, pending exports and partial imports | Preserve published effects and their dependencies. Retain pending work through ordinary refreshes and retries. A late acknowledgement cannot retire newer work. |
 | Tombstones, ownership and compatibility evidence | Keep as long as an old writer or returning installation could still need them. A drained queue alone proves nothing about that. |
 
 This replaces the [original proposal](https://github.com/kyleve/Stuff/blob/2de4d09d7ada59c5f65f6f866818ac213f4397a4/Plans/2026-12-18-mr-sync/README.md) for an immutable log and a separately rebuilt view. Where needs correct current results. There is no general requirement to browse prior edits or recover losing scalar values. If [01](01-replay.md) or [03](03-transport.md) finds a guarantee we cannot meet, replay the failing case against immutable commits and periodic snapshots before reconsidering that cost.
 
+## When a device must start fresh
+
+When the service can no longer merge from a device's last synced state, that device must start fresh. CloudSyncKit can discard its unpublished edits when installing a verified current copy for the same account and history. The traveler can still use Where offline, so even a change made this morning on a long-disconnected device can be lost.
+
+Take the [same trip](#what-should-survive-a-save). The phone has published Spain. The tablet has saved March 12 locally and has no receipt.
+
+| What happened to the tablet's edit? | Result after reconnecting |
+| --- | --- |
+| Its starting state is still supported. Another writer got there first. | Retry the edit. Both devices show **Spain through March 12**. |
+| Its starting state expired before the edit was published. The tablet must start fresh. | The tablet can discard its edit and show **Spain through March 10**. |
+| The edit was published before expiry but the reply was lost. | The replacement includes that edit. Both devices show **Spain through March 12**. |
+
+A newer checkpoint, a timeout or the device's clock cannot establish expiry. [Q-04](#q-04) still needs a trustworthy way to tell which starting states the service supports. [Q-06](#q-06) records the retention decision.
+
 ## Review focus
+
+- [Three returns from offline use](#when-a-device-must-start-fresh) When may March 12 disappear, and why can't the tablet decide from its missing receipt?
 
 - [A lost checkpoint reply](01a-compaction.md#candidate-to-challenge) What keeps a retry from deleting data that a newer publication still needs?
 - [Three actions with identical dates](02-local-contexts.md#when-the-traveler-keeps-the-displayed-dates) Which one should change the tablet's calendar, and whose revisions should survive?
@@ -88,6 +104,8 @@ December 20 · the owner chose to derive resolution issues from the underlying c
 December 20 · the owner confirmed that [keeping the displayed dates](02-local-contexts.md#when-the-traveler-keeps-the-displayed-dates) is a deliberate resolution. Updated [Q-06](#q-06) and outlines 02–04 on #754. The [delivery checks](03-transport.md#recover-without-syncing-an-issue) remain proposed.
 
 December 20 · the owner requested TLA+ and PlusCal reasoning about who can compact history and how to avoid data loss. Reviewed [01a](01a-compaction.md), a bounded [Q-06](#q-06) follow-up to the completed experiment on #754. The primary agent owns modeling and reporting in this worktree on `plan/mr-sync`. Checked the [bounded candidate and controls](01a-compaction.md#progress-and-resume-point). Reviewed the traces and added transport checks. Published the model on #754. Next establish whether the proposed publication and recovery boundaries can be implemented in [03](03-transport.md#check-checkpoint-publication). No production work, live sync trial or deletion requested.
+
+December 20 · the owner permits discarding unpublished edits on [forced resync after expiry](#when-a-device-must-start-fresh). Revised and reviewed [Q-06](#q-06), the adoption outlines and roadmap on #754. [03](03-transport.md#test-a-forced-resync) owns the next model check. Further execution awaits a request. No production change or deletion requested.
 
 ## What crosses the boundary?
 
@@ -161,9 +179,9 @@ These examples constrain the design. The first experiment uses stays and synthet
 
 ## User stories
 
-- **US-01** A traveler edits the same trip on two offline devices and keeps both independent changes after reconnecting.
+- **US-01** A traveler edits the same trip on two offline devices and keeps both independent changes when both can still sync incrementally.
 - **US-02** Someone editing linked stays can dismiss a sheet, roll back an accepted sheet without losing unrelated changes, or cancel the whole editor. Other screens see only complete saves. An unresolved trip cannot stop independent work.
-- **US-03** A returning traveler can use authorized local history while offline and trust that reconnecting will preserve newer data and respect account changes.
+- **US-03** A returning traveler can use authorized history offline. A [forced resync](#when-a-device-must-start-fresh) may discard unpublished edits. Published changes survive and accounts stay isolated.
 - **US-04** A Where developer can declare a rule once for saves, rollback and imports without writing a new sync protocol for each feature.
 
 ## Requirements
@@ -174,7 +192,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 | R-02 | Save only net field edits and explicit decisions. Combine independent edits. Default to the latest scalar edit and let explicit deletion beat concurrent edits to the same ID. Preserve revisions, authors and times through selection, consolidation and retries. | US-01 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-03 | Validate authored changes and the complete result at each commit boundary. Preserve nested commit identity and atomic rollback. Publish the surviving outer commit atomically across types, including after partial delivery. Superseded intermediate states may be skipped. | US-02 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-04 | Preserve unknown compatible data. Prevent incompatible policy execution, unsafe reads, partial reports and destructive older writes, including through delete, reconnect and recovery. | US-03 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
-| R-05 | Keep local edits durable and fast to query. Measure revision cost and recover current values and pending work across restart and index repair. | US-01, US-04 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| R-05 | Keep local edits durable and fast to query. Measure revision cost. Recover current values and pending work across restart, index repair and ordinary retries. Only a [forced resync after expiry](#when-a-device-must-start-fresh) may drop unpublished edits from the expired copy during reconnect. | US-01, US-03, US-04 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-06 | Isolate accounts, generations, recording authority, extension grants and pending work through transfer, retirement and restart. | US-03 | [03](03-transport.md), [04](04-where.md) |
 | R-07 | Demonstrate preservation across real devices, upgrades, backups and recovery before changing production behavior. | US-03 | [03](03-transport.md), [04](04-where.md) |
 | R-08 | Derive observable resolution issues from retained evidence. Apply the required fallback immediately. Preserve unresolved work, continue independent commits and recheck corrections against current evidence. Sync an explicit choice even when displayed values stay the same. | US-02, US-04 | [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
@@ -222,6 +240,8 @@ December 20 · the owner confirmed that [explicit deletion](02-local-contexts.md
 
 **Open · R-04–07, blocks production and evidence removal.** What proves a fresh reader has a complete baseline? When can an old installation safely return after evidence has been retired? Review [#738's outstanding questions](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/README.md#q-04) in [03](03-transport.md) and [04](04-where.md). Account isolation and recovery must survive a switch without reinstating the legacy control zone as a launch dependency.
 
+December 20 · [forced resync](#when-a-device-must-start-fresh) now permits a narrower recovery guarantee for unpublished edits. In [03](03-transport.md#test-a-forced-resync), establish how to verify expiry and the replacement for the same history and reject late uploads from the expired copy. Until then, ordinary refresh rules apply.
+
 ### Q-05
 
 **Closed · R-01–05, all phases.** On December 19 the owner agreed to [versioned objects and temporary pending commits](#what-survives-many-saves). Remote readers may skip intermediate saves. Each published state must include a complete, validated result. Test the representation and its cost before building the public API. The immutable log remains a fallback. [Review](#plan-review) confirmed the change across all phases.
@@ -244,9 +264,11 @@ December 20 · the owner confirmed that an [explicit resolution](02-local-contex
 
 The owner deferred automatic read and write tracking between commits. Start by [recomputing pending work](02-local-contexts.md#rolling-back-a-child) and checking the result. Keep explicit evidence for linked edits and the dates required by the [four-date case](experiment-results.md#why-a-valid-save-can-get-stuck). Revisit [automatic tracking](../../Shared/CloudSyncKit/ROADMAP.md#when-does-a-bigger-editing-or-query-api-help) only if a concrete failure or measured cost justifies it.
 
-December 20 · the owner suggested a configurable commit count and about six months of history, accepting a fresh download on long-dormant devices. Count distinct published outer commits across the database. A bundled import counts once. Children, field count and retries add nothing. Treat 50,000 as an illustration. Either threshold can request [compaction](01a-compaction.md). Neither establishes that deletion is safe. A stale installation must preserve unpublished edits through any refresh. Compaction keeps the same account and history. Reset and Replace have different authority.
+December 20 · the owner suggested a configurable commit count and about six months of history, accepting a fresh download on long-dormant devices. Count distinct published outer commits across the database. A bundled import counts once. Children, field count and retries add nothing. Treat 50,000 as an illustration. Either threshold can request [compaction](01a-compaction.md). Neither establishes that deletion is safe. Compaction keeps the same account and history. Reset and Replace have different authority.
 
 December 20 · [01a](01a-compaction.md#what-the-race-showed) supports allowing any eligible device to prepare a checkpoint in one compatible history. The simulated authority accepted only a complete conditional replacement. A manifest independent of a device's current download was essential. This is a requirement to test in [03](03-transport.md#check-checkpoint-publication). It does not settle the physical record design or prove that every existing client participates.
+
+December 20 · the owner accepts losing unpublished edits from an expired installation to avoid carrying recovery support indefinitely. [Forced resync](#when-a-device-must-start-fresh) replaces 01a's assumption that every pending edit must survive every refresh. [02](02-local-contexts.md#replace-an-expired-copy) and [03](03-transport.md#test-a-forced-resync) must distinguish expiry from ordinary retries. Already published effects remain protected even if the sender never received confirmation.
 
 **Still open.** What should the editor offer when rollback would invalidate a later edit? After [a successful rollback](02-local-contexts.md#rolling-back-a-child), how can we preserve the confirmed dates for a future conflict without reviving the removed edit? How can an importer prove the entire surviving outer commit is present, and what evidence can be compacted without changing future outcomes? The logical tree leaves storage format and retention open. [Q-04](#q-04) also governs evidence needed by returning installations.
 
@@ -310,9 +332,14 @@ December 20, 2026 · experiment design `7bd5e04b7` on #754. Reviewed the compact
 - An independent reader asked what a checkpoint should be checked against. Clarified why the captured head must describe the required data independently of a local download. Reviewed the race illustration at 904 and 360 pixels.
 - Independent technical review added a check at submission alone, an incomplete local source and a witness that refresh occurs after actual retirement. Checked the generated actions and traces again. A separate results review confirmed the counts and clarified that competing devices still require an atomic publication authority. The bounded result establishes no CloudKit or backup guarantee.
 
+December 20, 2026 · source `13fc3c74f` on #754. Reviewed the forced resync decision across 01a, 02–04 and the roadmap.
+
+- An independent reader wondered whether the edit's age determines expiry. Clarified that the device's starting state expires and introduced the March 10–12 example before the transport checks.
+- Independent technical review caught a download that could miss an accepted edit even when the server retained it. Added a separate local coverage check and restored explicit recovery of current values in R-05. Rechecked the three orders against the decision and inspected the earlier traces. Expiry remains unmodeled.
+
 ## Review and delivery
 
-[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03.
+[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. The later forced resync revision applies to outlines 02–04 and records the limit of 01a's evidence.
 
 | Decision | Named revision |
 | --- | --- |
@@ -326,3 +353,4 @@ December 20, 2026 · experiment design `7bd5e04b7` on #754. Reviewed the compact
 | [Derived resolution issues](https://github.com/kyleve/Stuff/blob/ff6ad2265c492584bef3339d72600d964d7e4328/Plans/2026-12-18-cloud-sync-kit/README.md#q-06) | `8d747bc4-6939-48d4-b3ea-75a17beb3caa` |
 | [Explicit resolutions](#q-06) | `4a1cd5c1-7eb8-442a-8203-fae116787c56` |
 | [Compaction](01a-compaction.md) | `da1ed199-aaef-4a86-9065-d55db10edca3` |
+| [Forced resync](#when-a-device-must-start-fresh) | `c4189c75-0254-4d8f-87f3-8cd63417d5b3` |

@@ -292,9 +292,15 @@ Check interruption on either side of saving and combining queued work, including
 
 Repeat [01's measurements](01-replay.md#what-grows-with-each-save) using disposable files with explicit URLs and sync disabled, following [TemporaryHistoryStore](../../Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L150-L179). Measure the database and sidecars at the same lifecycle point. Report cold open, linked reads, durable save latency, observation delay, memory and disk growth. Include five years of synthetic hourly GPS samples and repeated corrections. Store immutable samples and attachment bytes once where possible.
 
-## Refinement and resume point
+## Replace an expired copy
 
-After a [checkpoint replaces old history](01a-compaction.md), reopen a disposable local copy on a stale baseline. Test an interrupted refresh with an unacknowledged edit, its original observed values and an unresolved import. Verify all three survive until current coverage or safe reconciliation is established. A forced refresh must preserve local-only state. It must never replay pending work into another account or a reset history.
+An ordinary refresh can fetch a new checkpoint while the tablet still has a queued edit. Interrupt that refresh, reopen the file and verify the edit, its original observed values and any unresolved import survive until reconciliation. A newer checkpoint alone gives no permission to clear the queue.
+
+Now suppose the service [confirms it can no longer merge from the tablet's last synced state](03-transport.md#test-a-forced-resync). The tablet can abandon that copy's unpublished edits when installing a verified replacement for the same account and history. Preserve device-only state such as recording consent. Discarding a local edit creates no deletion to send to other devices.
+
+Interrupt the replacement on either side of the local transaction. After restart, require either the intact old copy with expired uploads blocked or the complete replacement. A stale editor, upload or callback must neither restore abandoned edits nor clear a new save. Never replay work into a different account or reset history.
+
+## Refinement and resume point
 
 Test [an unanswered issue](#when-nobody-responds) without a UI or an active observer. Omit the fallback in a declaration and require a compiler diagnostic. Restore it and check that reobserving after a restart produces one issue for the same unresolved inputs.
 
