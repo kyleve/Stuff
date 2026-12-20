@@ -62,7 +62,10 @@ export function arrivalLamps(scene: THREE.Scene, sign: BaySign) {
     for (let i = 0; i < vertices.count; i++) colors.setXYZ(i, 1, i ? .024 : 1, i ? .018 : .82);
     lens.setAttribute('color', colors);
     const diodes = new THREE.InstancedMesh(lens, new THREE.MeshBasicMaterial({ vertexColors: true }), mask.length);
-    const halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(pitch * 12, pitch * 12), bloom(), mask.length);
+    // Neighboring halos add together. Limit their reach to three LED spacings
+    // so the gaps in small letters stay dark even at night.
+    const haloDiameter = pitch * 6;
+    const halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(haloDiameter, haloDiameter), bloom(), mask.length);
     const brightness = sign.lighting === 'night' ? 1.25 : sign.lighting === 'daylight' ? .65 : 1;
     const color = new THREE.Color();
     const roll = random(832);
