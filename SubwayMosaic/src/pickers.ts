@@ -86,12 +86,15 @@ export function setupPickers(
             while (dialog.open && pending.length) {
                 const { canvas, design } = pending.shift()!;
                 if (canvas.hasAttribute('data-loaded')) continue;
-                const scene = design.view;
-                let image = await raster(design, scene ? 400 : 620, true, 'wide');
-                if (!image && scene) {
-                    image = await raster({ ...design, view: undefined }, 620, true, 'wide');
+                const obsolete = () => !dialog.open || !canvas.isConnected;
+                const preview = (sample: Artwork) => raster({
+                    design: sample, width: sample.view ? 400 : 620, wall: true, preview: 'wide',
+                }, obsolete);
+                let image = await preview(design);
+                if (!image && design.view && !obsolete()) {
+                    image = await preview({ ...design, view: undefined });
                 }
-                if (image) {
+                if (image && !obsolete()) {
                     draw(canvas, image);
                     canvas.dataset.loaded = '';
                 }

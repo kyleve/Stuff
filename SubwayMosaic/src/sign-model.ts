@@ -56,6 +56,7 @@ export async function renderModel(job: SignRequest, measure: Measure) {
     const reserveClock = !!frame.wallpaper && aspect.width < aspect.height;
     const camera = panelCamera({ width: span, height: rise }, ratio, wall, frame.margin ?? 1, reserveClock);
     try {
+        if (job.obsolete?.()) return null;
         const rendered = capture(target, camera, reserveClock, scene => {
             if (design.kind !== 'bay') return buildMta(scene, design, plates, wall, thumbnail);
             const family = bayStyle(design.style).family;

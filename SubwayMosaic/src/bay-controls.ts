@@ -59,7 +59,7 @@ export function setupBayControls(edit: (sign: BaySign) => void) {
                 button.setAttribute('aria-pressed', String(sign.style === id));
                 if (!sampled) {
                     const sample = bayExample(bayStyle(id));
-                    void raster(sample, 480, true, 'wide').then(image => {
+                    void raster({ design: sample, width: 480, wall: true, preview: 'wide' }).then(image => {
                         if (image) draw(button.querySelector('canvas')!, image);
                     });
                 }
