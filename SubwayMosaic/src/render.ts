@@ -9,7 +9,7 @@ const grout = 0xffffffff;
 
 // Scan the polygons back to front. Unlike a stroked grid, an ID buffer only
 // leaves a joint where two *visible* pieces meet, including around cut tiles.
-function rasterize(mosaic: Mosaic, view: View, width: number, height: number, wall: boolean): Uint32Array {
+function rasterize(mosaic: Mosaic, view: View, width: number, height: number, wall: boolean) {
     // Two long lines, a sign strip and wallpaper can exceed 65,535 pieces.
     const ids = new Uint32Array(width * height).fill(grout);
     const pitch = width / view.width;
@@ -164,5 +164,5 @@ export function render(mosaic: Mosaic, view: View, width: number, wallVisible = 
             pixels[4 * i + 3] = 255;
         }
     }
-    return { pixels, width, height };
+    return { pixels, width, height, ids };
 }

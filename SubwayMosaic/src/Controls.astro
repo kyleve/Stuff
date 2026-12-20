@@ -140,6 +140,13 @@ const tabs = [
         ))}
         <button id="restore">Restore palette and finish</button>
     </div>
+    <div class="paint-tools">
+        <label><input type="checkbox" id="paint" />Paint single tiles</label>
+        <label><input type="color" id="brush" value="#fccc0a" />Brush color</label>
+        <button id="undo" disabled>Undo</button>
+        <button id="clear-paint" disabled>Clear paint</button>
+        <p id="paint-tip" role="status"></p>
+    </div>
 </section>
 <dialog id="link-dialog" aria-labelledby="link-title">
     <form method="dialog"><button aria-label="Close link" class="close">×</button></form>

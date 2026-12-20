@@ -162,3 +162,46 @@ test('history navigation dismisses an export for the previous wall', async ({ pa
     await ready(page);
     await expect(page.locator('#name')).toHaveValue('UNION SQ');
 });
+
+test('a tap while zoomed paints the actual foreground tile, with undo and a shareable color', async ({ page }) => {
+    await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', {
+            value: { writeText: (s: string) => { document.body.dataset.copy = s; } },
+        });
+    });
+    await page.goto('./');
+    await ready(page);
+    await panel(page, 'Materials');
+    await page.locator('#paint').check();
+    await page.locator('#brush').fill('#ff0077');
+    await page.locator('#zoom').click();
+    const sign = page.locator('#sign');
+    const sample = () => sign.evaluate((canvas: HTMLCanvasElement) => {
+        // A pointer lands on a CSS pixel. Inspect the pieces near it in the
+        // higher-resolution painting, including either side of a grout joint.
+        const region = canvas.getContext('2d')!.getImageData(canvas.width / 2 - 24, canvas.height / 2 - 24, 48, 48);
+        let pink = 0;
+        for (let i = 0; i < region.data.length; i += 4) {
+            if (region.data[i] > 170 && region.data[i + 1] < 75 && region.data[i + 2] > 50) pink++;
+        }
+        return pink;
+    });
+    const original = await sample();
+    const box = (await page.locator('#wall').boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await ready(page);
+    await expect(page.locator('#undo')).toBeEnabled();
+    expect(await sample()).toBeGreaterThan(original);
+    await page.locator('#copy-link').click();
+    const link = await page.locator('body').getAttribute('data-copy');
+    expect(readDesign(new URL(link!).hash)?.paint?.[0].color).toBe('#ff0077');
+    await page.locator('#undo').click();
+    await ready(page);
+    expect(await sample()).toEqual(original);
+    await page.goto(link!);
+    await ready(page);
+    expect(await sample()).toBeGreaterThan(original);
+    await page.locator('#name').fill('New cuts');
+    await panel(page, 'Materials');
+    await expect(page.locator('#clear-paint')).toBeDisabled();
+});

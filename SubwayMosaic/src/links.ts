@@ -1,4 +1,4 @@
-import { arrows, lettering, maxLength, motifs, styles, tileColors, type Design, type Direction, type TileColor } from './design.ts';
+import { arrows, lettering, maxLength, maxPaint, motifs, styles, tileColors, type Design, type Direction, type TileColor } from './design.ts';
 
 export function editableLink(design: Design, address: string) {
     const url = new URL(address);
@@ -18,6 +18,9 @@ export function editableLink(design: Design, address: string) {
     if (design.grout) fields.set('grout', design.grout);
     if (design.light !== undefined) fields.set('light', String(design.light));
     if (design.gloss !== undefined) fields.set('gloss', String(design.gloss));
+    if (design.paint?.length) {
+        fields.set('paint', design.paint.map(p => p.tile.toString(36) + p.color.slice(1)).join('.'));
+    }
     // A fragment keeps names out of requests to the static site.
     url.hash = fields.toString();
     return url.href;
@@ -76,6 +79,15 @@ export function readDesign(hash: string): Design | undefined {
         const amount = Number(fields.get(key));
         if (!(amount >= 0 && amount <= 1)) return;
         design[key] = amount;
+    }
+    if (fields.has('paint')) {
+        const strokes = fields.get('paint')!.split('.');
+        if (strokes.length > maxPaint) return;
+        design.paint = [];
+        for (const stroke of strokes) {
+            if (!/^[0-9a-z]{1,4}[0-9a-fA-F]{6}$/.test(stroke)) return;
+            design.paint.push({ tile: parseInt(stroke.slice(0, -6), 36), color: '#' + stroke.slice(-6) });
+        }
     }
     return design;
 }

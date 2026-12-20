@@ -227,6 +227,14 @@ export function compose(design: Design, wallpaper = false, exact?: Size): Mosaic
         placeLine(second, center(second.width * scale), cy, scale, place);
     }
     const strip = placeExtras(design, width / 2, height + inset, width + 2 * inset, place);
+    // Indices count only the foreground. Wider wallpaper crops prepend
+    // more wall tiles, but the same stroke must still land on the same cut.
+    for (const { tile, color } of design.paint ?? []) {
+        const piece = tiles[tile];
+        if (!piece) continue;
+        const hex = parseInt(color.slice(1), 16);
+        piece.rgb = [hex >> 16, (hex >> 8) & 255, hex & 255];
+    }
     const backing = [groutBed({ x: -inset, y: -inset, width: width + 2 * inset, height: height + 2 * inset })];
     if (strip) backing.push(groutBed(strip));
     const mosaic = { design, tiles, width, height, inset, bounds: bounds(tiles), backing };

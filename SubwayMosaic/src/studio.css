@@ -1165,3 +1165,45 @@ select {
         font-size: 13px;
     }
 }
+
+.paint-tools {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--line);
+    display: flex;
+    gap: 8px 16px;
+    flex-wrap: wrap;
+    align-items: center;
+    padding-top: 14px;
+}
+
+.paint-tools label {
+    display: flex;
+    gap: 8px;
+    font-size: 15px;
+    align-items: center;
+    font-weight: 500;
+}
+
+#paint {
+    width: 19px;
+    height: 19px;
+    margin: 0;
+}
+
+#brush {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    width: 40px;
+    height: 40px;
+}
+
+#paint-tip {
+    flex: 0 0 100%;
+    font-size: 14px;
+    color: var(--quiet);
+}
+
+main:has(#materials:not([hidden]) #paint:checked) #sign {
+    cursor: crosshair;
+}

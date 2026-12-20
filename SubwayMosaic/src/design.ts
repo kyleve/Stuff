@@ -21,6 +21,9 @@ export interface Direction {
     arrow: keyof typeof arrows;
 }
 
+// Leave space in the shared URL for both station lines and directions.
+export const maxPaint = 96;
+
 export interface Design {
     text: string;
     style: Style;
@@ -34,6 +37,7 @@ export interface Design {
     grout?: string;
     gloss?: number;
     light?: number;
+    paint?: { tile: number; color: string }[];
 }
 
 const enamel = {

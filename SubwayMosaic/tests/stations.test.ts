@@ -62,3 +62,17 @@ void test('custom export sizes preserve the requested long edge in both orientat
     for (const value of [127, NaN, 129.9, 8193]) assert.ok(!validSize(view, value));
     assert.ok(!validSize(wallpaper, 8192));
 });
+
+void test('the same painted piece survives wallpaper framing and transparent SVG export', () => {
+    const design: Design = { ...initial, paint: [{ tile: 0, color: '#ee2309' }] };
+    for (const wallpaper of [false, true]) {
+        const mosaic = compose(design, wallpaper);
+        assert.deepEqual(mosaic.tiles.find(t => t.material !== 'wall')!.rgb, [238, 35, 9]);
+        const vector = svg(mosaic, framing(mosaic, false));
+        expectRedPiece(vector);
+    }
+
+    function expectRedPiece(vector: string) {
+        assert.match(vector, /<polygon [^>]+fill="#[de][0-9a-f][12][0-9a-f]0[0-9a-f]"/);
+    }
+});

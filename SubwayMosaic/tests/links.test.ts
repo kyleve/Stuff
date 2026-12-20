@@ -8,6 +8,7 @@ const full: Design = {
     ...initial, text: "A & B'S · MUSEUM", layout: 'equal', line2: 'NATURAL HISTORY.', motif: 'monarch',
     directions: [{ text: '1/2', arrow: 'both' }, { text: '81ST ST', arrow: 'right' }],
     light: 0, gloss: 1, grout: '#000000', colors: { outer: '#FFFFFF', letter: '#aabbcc' },
+    paint: [{ tile: 0, color: '#002211' }, { tile: 50245, color: '#ee9922' }],
 };
 
 void test('editable links restore the whole wall without putting the name in the page request', () => {
@@ -24,7 +25,7 @@ void test('reject unknown, oversized and invalid settings before rendering', () 
     for (const [key, value] of Object.entries({
         v: '3', name: 'x'.repeat(60), line: '<script>', style: '__proto__', palette: '5', wear: 'NaN',
         layout: 'unknown', art: 'constructor', sign: '12345678901234567', arrow: 'up',
-        outer: 'url(test)', grout: 'red', light: '2', gloss: '-1',
+        outer: 'url(test)', grout: 'red', light: '2', gloss: '-1', paint: '00XYZ!',
     })) {
         const params = new URLSearchParams(hash.slice(1));
         params.set(key, value);

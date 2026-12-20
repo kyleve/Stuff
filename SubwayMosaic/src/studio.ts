@@ -1,4 +1,5 @@
-import { colorsFor, groutColor, initial, lettering, maxLength, styles, type Design, type Direction, type Motif, type Style, type TileColor } from './design.ts';
+import { colorsFor, groutColor, initial, lettering, maxLength, maxPaint, styles, type Design, type Direction, type Motif, type Style, type TileColor } from './design.ts';
+import type { Painting } from './paint.worker.ts';
 import { setupExport } from './export.ts';
 import { balanceLines } from './lines.ts';
 import { editableLink, readDesign } from './links.ts';
@@ -13,6 +14,11 @@ const labels = [0, 1].map(i => ({
 }));
 const copy = byId<HTMLButtonElement>('copy-link');
 const notice = byId('notice');
+const paint = byId<HTMLInputElement>('paint');
+const tip = byId('paint-tip');
+const undo = byId<HTMLButtonElement>('undo');
+const clear = byId<HTMLButtonElement>('clear-paint');
+let pieces: Painting['pieces'];
 const colors = document.querySelectorAll<HTMLInputElement>('[data-color]');
 const artwork = document.querySelectorAll<HTMLInputElement>('[name="motif"]');
 const finish = ['gloss', 'light'] as const;
@@ -92,6 +98,33 @@ zoom.onkeydown = (event) => {
     );
 };
 let drag: { id: number; x: number; y: number; originX: number; originY: number } | undefined;
+
+function paintTip() {
+    const count = design.paint?.length ?? 0;
+    undo.disabled = clear.disabled = !count;
+    tip.textContent = !paint.checked && !count ? '' :
+        count === maxPaint ? 'All ' + maxPaint + ' strokes used. Undo a stroke to paint again.' :
+        (paint.checked ? 'Tap a tile on the sign or artwork. Use the magnifier for detail. ' : '') +
+        'Changing the text, layout, style or artwork clears painted tiles. ' + count + ' / ' + maxPaint;
+}
+
+function paintTile(x: number, y: number) {
+    if (!pieces || (design.paint?.length ?? 0) >= maxPaint) return;
+    const rect = sign.getBoundingClientRect();
+    const column = Math.floor((x - rect.left) * sign.width / rect.width);
+    const row = Math.floor((y - rect.top) * sign.height / rect.height);
+    const id = pieces.ids[row * sign.width + column];
+    if (id === undefined || id === 0xffffffff || id < pieces.first) {
+        tip.textContent = 'Choose a tile on the sign or artwork. Use Wall to change the surrounding tiles.';
+        return;
+    }
+    const stroke = { tile: id - pieces.first, color: byId<HTMLInputElement>('brush').value };
+    edit({ paint: [...(design.paint ?? []), stroke] });
+}
+
+paint.onchange = paintTip;
+undo.onclick = () => edit({ paint: design.paint?.slice(0, -1) });
+clear.onclick = () => edit({ paint: undefined });
 sign.onpointerdown = (event) => {
     if (!event.isPrimary || event.button !== 0) return;
     sign.setPointerCapture(event.pointerId);
@@ -107,6 +140,11 @@ sign.onpointermove = (event) => {
 sign.onpointerup = (event) => {
     if (!drag || drag.id !== event.pointerId) return;
     if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5) {
+        if (paint.checked && !byId('materials').hidden) {
+            drag = undefined;
+            paintTile(event.clientX, event.clientY);
+            return;
+        }
         const rect = wall.getBoundingClientRect();
         setZoom(!enlarged, (event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height);
     }
@@ -139,6 +177,7 @@ async function refresh() {
                 break;
             }
             draw(sign, image);
+            pieces = image.pieces;
             message.textContent = '';
             sign.hidden = false;
             const name = [current.text, current.line2].filter(Boolean).join(' / ');
@@ -192,7 +231,8 @@ function edit(changes: Partial<Design> = {}) {
     byId<HTMLButtonElement>('add-line').disabled = !!error && name.value.length > maxLength;
     byId('directions-tab').classList.toggle('used', !!directions.length);
     byId('art-tab').classList.toggle('used', !!design.motif);
-    byId('materials-tab').classList.toggle('used', !!design.colors || !!design.grout || design.light !== undefined || design.gloss !== undefined);
+    byId('materials-tab').classList.toggle('used', !!design.colors || !!design.grout || design.light !== undefined || design.gloss !== undefined || !!design.paint?.length);
+    paintTip();
     notice.textContent = '';
     updatePalette();
     if (changes.style || document.activeElement === name || !design.text) setZoom(false);
@@ -209,6 +249,8 @@ function edit(changes: Partial<Design> = {}) {
 }
 
 function load(next: Design) {
+    pieces = undefined;
+    paint.checked = false;
     design = { ...next };
     lines(!!next.line2);
     name.value = next.text;
@@ -227,13 +269,20 @@ function load(next: Design) {
     edit();
 }
 
-for (const field of [name, second, slider, layout, ...labels.flatMap(d => [d.field, d.arrow])]) {
-    field.oninput = () => edit();
+// Changing the geometry can give a tile's index to an entirely different
+// piece. Finish-only edits leave both the cut map and the paint intact.
+function recut(changes: Partial<Design> = {}) {
+    pieces = undefined;
+    edit({ ...changes, paint: undefined });
 }
-compact.onchange = () => edit();
-for (const input of eras) input.onchange = () => edit({ style: input.value as Style, palette: 0, colors: undefined });
+for (const field of [name, second, layout, ...labels.flatMap(d => [d.field, d.arrow])]) {
+    field.oninput = () => recut();
+}
+slider.oninput = () => edit();
+compact.onchange = () => { pieces = undefined; edit(); };
+for (const input of eras) input.onchange = () => recut({ style: input.value as Style, palette: 0, colors: undefined });
 for (const input of swatches) input.onchange = () => edit({ palette: Number(input.value), colors: undefined });
-for (const input of artwork) input.onchange = () => edit({ motif: input.value ? input.value as Motif : undefined });
+for (const input of artwork) input.onchange = () => recut({ motif: input.value ? input.value as Motif : undefined });
 for (const input of colors) {
     input.oninput = () => {
         const key = input.dataset.color!;
@@ -248,7 +297,7 @@ byId('restore').onclick = () => edit({ colors: undefined, grout: undefined, glos
 byId('remove-line').onclick = () => {
     lines(false);
     name.focus();
-    edit();
+    recut();
 };
 function balance() {
     const parts = balanceLines([name.value, second.value].join(' '), design.style);
@@ -256,7 +305,7 @@ function balance() {
     [name.value, second.value] = parts;
     layout.value = 'equal';
     setZoom(false);
-    edit();
+    recut();
 }
 byId('balance').onclick = balance;
 byId('add-line').onclick = () => {
@@ -273,7 +322,7 @@ byId('shuffle').onclick = () => {
     const options = examples.filter(s => s !== design.text);
     name.value = options[Math.floor(Math.random() * options.length)];
     setZoom(false);
-    edit();
+    recut();
 };
 byId('reset').onclick = () => {
     history.replaceState(null, '', location.pathname + location.search);

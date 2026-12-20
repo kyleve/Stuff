@@ -14,7 +14,10 @@ export interface PaintRequest {
     format: 'raster' | 'svg';
 }
 
-export type Painting = ReturnType<typeof render> & { view: View };
+export type Painting = Omit<ReturnType<typeof render>, 'ids'> & {
+    view: View;
+    pieces?: { ids: Uint32Array; first: number };
+};
 export type PaintResult = Painting | string | null;
 
 self.onmessage = ({ data }: MessageEvent<PaintRequest>) => {
@@ -28,8 +31,13 @@ self.onmessage = ({ data }: MessageEvent<PaintRequest>) => {
         } else {
             if (!validSize(view, width)) throw new Error('Invalid image size');
             const size = dimensions(view, width);
-            const image = render(mosaic, view, size.width, wall, size.height);
-            self.postMessage({ ...image, view }, { transfer: [image.pixels.buffer] });
+            const { ids, ...image } = render(mosaic, view, size.width, wall, size.height);
+            // Reuse the rasterizer's topmost tile IDs for accurate picking,
+            // including zoomed views and the cuts inside letter shapes.
+            const pieces = preview ? { ids, first: mosaic.tiles.findIndex(t => t.material !== 'wall') } : undefined;
+            const transfer = [image.pixels.buffer];
+            if (pieces) transfer.push(ids.buffer);
+            self.postMessage({ ...image, view, pieces }, { transfer });
         }
     } catch (error) {
         console.error(error);
