@@ -1,5 +1,6 @@
 """Match a landed main tree to the two providers' completed PR validations."""
 
+from datetime import datetime, timedelta
 import json
 import re
 import subprocess
@@ -53,6 +54,21 @@ def validated_merge(root, repository, revision, token, *, before, classify_push)
     return validated_pr(root, repository, revision, tree, get, before, classify_push)
 
 
+def matches_merge_time(timestamp, merged_at):
+    for value in (timestamp, merged_at):
+        if not isinstance(value, str) or not re.fullmatch(
+            r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", value, re.ASCII
+        ):
+            return False
+    try:
+        update = datetime.fromisoformat(timestamp[:-1])
+        merge = datetime.fromisoformat(merged_at[:-1])
+    except ValueError:
+        return False
+    # GitHub can record the main ref update one second before the PR merge.
+    return timedelta(0) <= merge - update <= timedelta(seconds=1)
+
+
 def previous_main_tip(get, revision, merged_at):
     # CircleCI's GitHub App push payload omits the previous revision. Use
     # GitHub's actual main ref update so a multi-commit push includes every commit.
@@ -64,7 +80,7 @@ def previous_main_tip(get, revision, merged_at):
         update["activity_type"] == "pr_merge"
         and update["ref"] == "refs/heads/main"
         and update["after"] == revision
-        and update["timestamp"] == merged_at
+        and matches_merge_time(update["timestamp"], merged_at)
         and re.fullmatch(r"[0-9a-f]{40}", update["before"])
     ):
         return update["before"]
