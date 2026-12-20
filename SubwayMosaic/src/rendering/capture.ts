@@ -12,18 +12,28 @@ function setup() {
     const environment = generator.fromScene(room, .04);
     room.dispose();
     generator.dispose();
+    const materials = new Set<THREE.Material>();
     canvas.addEventListener('webglcontextlost', () => {
+        disposeMaterials(materials);
         environment.dispose();
         renderer.dispose();
         studio = undefined;
     }, { once: true });
-    return { renderer, context, environment };
+    return { renderer, context, environment, materials };
 }
 
 let studio: ReturnType<typeof setup>;
 
-function release(scene: THREE.Scene) {
-    const materials = new Set<THREE.Material>();
+function disposeMaterials(materials: Set<THREE.Material>) {
+    for (const material of materials) material.dispose();
+    materials.clear();
+}
+
+function release(scene: THREE.Scene, materials: Set<THREE.Material>) {
+    // Three.js deletes a compiled program with its last material. Wait until
+    // the next capture has acquired matching programs before dropping the
+    // previous materials. Only the latest capture keeps programs alive.
+    disposeMaterials(materials);
     scene.traverse(object => {
         if (object instanceof THREE.InstancedMesh) object.dispose();
         if (!(object instanceof THREE.Mesh)) return;
@@ -36,12 +46,18 @@ function release(scene: THREE.Scene) {
     // The room environment belongs to the renderer.
     const textures = new Set<THREE.Texture>();
     for (const material of materials) {
+        // The mosaic compile callback closes over its full relief buffer.
+        Reflect.deleteProperty(material, 'onBeforeCompile');
         for (const value of Object.values(material)) {
             if (value instanceof THREE.Texture && !value.isRenderTargetTexture) textures.add(value as THREE.Texture);
         }
-        material.dispose();
     }
-    for (const texture of textures) texture.dispose();
+    for (const texture of textures) {
+        texture.dispose();
+        // dispose() drops the GPU allocation. Also release the underlying
+        // canvas or typed array while its material holds the program.
+        texture.image = null;
+    }
 }
 
 export function capture(
@@ -51,7 +67,7 @@ export function capture(
 ) {
     studio ??= setup();
     if (!studio) return false;
-    const { renderer, context, environment } = studio;
+    const { renderer, context, environment, materials } = studio;
     const { width, height } = target.canvas;
     const scene = new THREE.Scene();
     scene.environment = environment.texture;
@@ -74,7 +90,7 @@ export function capture(
         return true;
     } finally {
         renderer.setRenderTarget(null);
-        release(scene);
+        release(scene, materials);
         renderer.setSize(1, 1, false);
     }
 }

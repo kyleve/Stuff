@@ -56,7 +56,6 @@ const ordinals = byId<HTMLInputElement>('ordinals');
 const tablet = byId<HTMLSelectElement>('tablet');
 const swatches = document.querySelectorAll<HTMLInputElement>('input[name="palette"]');
 const eras = document.querySelectorAll<HTMLInputElement>('input[name="style"]');
-const samples = document.querySelectorAll<HTMLCanvasElement>('[data-style]');
 let design = { ...princeStreet };
 
 let active: Artwork = design;
@@ -231,6 +230,19 @@ sign.onlostpointercapture = () => {
     drag = undefined;
 };
 
+let samplesStarted = false;
+// Leave the shared worker free for direct sign links. Submit the style
+// samples just behind the first mosaic, even if a sign is still finishing
+// when the user switches tabs.
+function startSamples() {
+    if (samplesStarted) return;
+    samplesStarted = true;
+    for (const sample of document.querySelectorAll<HTMLCanvasElement>('[data-style]')) {
+        const style = sample.dataset.style as Style;
+        void drawSample(sample, { design: { ...initial, text: 'NY', style }, width: 390, wall: false });
+    }
+}
+
 // Keep only the latest edit while a render is in flight. A slow first frame
 // must never replace the new name or re-enable exporting invalid input.
 const compact = matchMedia('(max-width: 700px)');
@@ -246,11 +258,13 @@ async function refresh() {
             pending = undefined;
             const obsolete = () => current !== active || !!pending;
             const width = Math.min(2880, Math.max(1600, Math.ceil(wall.clientWidth * 2.3)));
-            const image = await raster({
+            const frame = raster({
                 design: current, width, frame: fullscreenFrame(width),
                 wall: true,
                 preview: compact.matches ? 'compact' : 'wide',
             }, obsolete);
+            if (!('kind' in current)) startSamples();
+            const image = await frame;
             if (obsolete()) continue;
             if (!image && current.view) {
                 frontMode.checked = true;
@@ -766,8 +780,3 @@ setupLibrary(example => {
 }, currentFamily, rendering, () => changed.has(currentFamily()) ? customName() : '');
 setupExport(() => active);
 openLink();
-
-for (const sample of samples) {
-    const style = sample.dataset.style as Style;
-    void drawSample(sample, { design: { ...initial, text: 'NY', style }, width: 390, wall: false });
-}
