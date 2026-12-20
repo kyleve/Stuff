@@ -13,7 +13,6 @@ export const rowTypes = { trains: 'Trains', exit: 'Exit', transfer: 'Transfer', 
 
 export interface StationSign {
     kind: 'station';
-    flat?: true;
     placement: keyof typeof placements;
     name: string;
     detail: string;
@@ -33,7 +32,6 @@ export interface WayRow {
 }
 export interface Wayfinding {
     kind: 'wayfinding';
-    flat?: true;
     rows: WayRow[];
     wear: number;
     lighting?: Lighting;
@@ -49,7 +47,7 @@ export interface RailSign {
     lighting?: Lighting;
 }
 
-export type TransitSign = (StationSign | Wayfinding | RailSign) & { view?: 'model' };
+export type TransitSign = (StationSign | Wayfinding | RailSign) & { view?: 'model'; flat?: true };
 export type Artwork = Design | TransitSign | BaySign;
 
 export function isFlat(design: Artwork) {

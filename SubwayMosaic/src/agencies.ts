@@ -51,9 +51,7 @@ export function renderExample(design: Artwork, mode: Rendering): Artwork {
         return { ...design, view: mode === '3d' ? modelView(design.style) : undefined };
     }
     if (mode === '3d') return { ...design, view: 'model' };
-    if (mode === 'flat' && 'kind' in design && (design.kind === 'station' || design.kind === 'wayfinding')) {
-        return { ...design, flat: true };
-    }
+    if (mode === 'flat' && 'kind' in design) return { ...design, flat: true };
     return design;
 }
 

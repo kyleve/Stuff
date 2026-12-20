@@ -113,7 +113,7 @@ export function readSign(hash: string): TransitSign | undefined {
         };
     } else return;
     if (fields.get('view') === 'model') sign.view = 'model';
-    else if ((sign.kind === 'station' || sign.kind === 'wayfinding') && fields.get('view') === 'flat') sign.flat = true;
+    else if (fields.get('view') === 'flat') sign.flat = true;
     const lighting = readLighting(fields);
     if (lighting === null || validateSign(sign)) return;
     if (lighting) sign.lighting = lighting;

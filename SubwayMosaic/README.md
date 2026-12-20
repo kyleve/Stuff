@@ -64,7 +64,7 @@ Choose **2D** or **3D** below the preview in any editor. Both views edit the sam
 
 <img src="models-train-2d.jpg" width="410" alt="Ocean Beach in 2D with the Siemens car number 2006A"> <img src="models-train.jpg" width="410" alt="The same Ocean Beach sign in 3D with the same car number and controls">
 
-**Station library** previews examples in the selected mode when available. The MTA **Station** and **Wayfinding** editors also offer **Flat** for print. A **Copy link** URL opens the same editor and view. Older 3D links still work. Choose **PNG** for the rendered image or **SVG** for the editable front artwork. If WebGL 2 is unavailable, the editor keeps the design and switches to 2D.
+**Station library** previews examples in the selected mode when available. The MTA **Station**, **Wayfinding**, **LIRR** and **Metro-North** editors also offer **Flat** for print. A **Copy link** URL opens the same editor and view. Older 3D links still work. Choose **PNG** for the rendered image or **SVG** for the editable front artwork. If WebGL 2 is unavailable, the editor keeps the design and switches to 2D.
 
 <details>
 <summary>See the mosaic and wayfinding controls, the Muni library and phone previews</summary>
@@ -132,7 +132,11 @@ Open **Export** and choose **PNG** to keep the lettering exactly as shown. Pick 
 
 **LIRR** starts with upright lettering under a narrow blue stripe. **Metro-North** starts with slanted lettering and a deeper stripe. Edit the name, pick a stripe color or choose your own, and toggle the slant. Fill in one or both directions to add a smaller board. Clear both to remove it.
 
-<img src="lirr.jpg" width="290" alt="Mastic – Shirley and the two directions to New York and Points East in the LIRR editor"> <img src="north.jpg" width="290" alt="New Rochelle under a red stripe in the Metro-North editor">
+Choose **Flat** to print the lettering and stripe on white boards. **PNG** and **SVG** crop to the outer edges and leave the gap between boards transparent. Clear both directions to export just the name. Switch back to **2D** or **3D** to restore the station, lighting and wear.
+
+| LIRR · 2D | LIRR · Flat | Metro-North · 2D | Metro-North · Flat |
+| --- | --- | --- | --- |
+| <img src="lirr.jpg" width="200" alt="Mastic – Shirley and directions to New York and Points East on platform supports"> | <img src="lirr-flat.jpg" width="200" alt="The same two blue-striped boards in Flat"> | <img src="north.jpg" width="200" alt="New Rochelle on the platform with slanted lettering and a red stripe"> | <img src="north-flat.jpg" width="200" alt="The same New Rochelle name board in Flat"> |
 
 ## Customize a mosaic
 

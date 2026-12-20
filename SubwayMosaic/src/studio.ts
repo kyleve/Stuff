@@ -334,8 +334,10 @@ function visibleSign(draft: TransitSign): TransitSign {
 }
 
 function editSign(sign: TransitSign) {
-    const draft: TransitSign = { ...sign, lighting: environment(signLight), view: modelMode.checked ? 'model' : undefined };
-    if (draft.kind === 'station' || draft.kind === 'wayfinding') draft.flat = flatMode.checked ? true : undefined;
+    const draft: TransitSign = {
+        ...sign, lighting: environment(signLight),
+        view: modelMode.checked ? 'model' : undefined, flat: flatMode.checked ? true : undefined,
+    };
     byId('sign-environment').hidden = byId('sign-weathering').hidden = isFlat(draft);
     drafts.set(draft.kind, draft);
     const next = visibleSign(draft);
@@ -381,8 +383,8 @@ const headings = {
 
 function show(next: Artwork) {
     const family = familyFor(next);
-    const flat = family === 'station' || family === 'wayfinding';
-    flatMode.parentElement!.hidden = flatMode.disabled = !flat;
+    const mtaSign = family !== 'mosaic' && !isBay(family);
+    flatMode.parentElement!.hidden = flatMode.disabled = !mtaSign;
     if (next.view) modelMode.checked = true;
     else if (isFlat(next)) flatMode.checked = true;
     else frontMode.checked = true;
@@ -396,7 +398,7 @@ function show(next: Artwork) {
     }
     byId('mosaic-tabs').hidden = byId('mosaic-controls').hidden = family !== 'mosaic';
     byId('sign-environment').hidden = byId('sign-heading').hidden = family === 'mosaic';
-    byId('sign-controls').hidden = family === 'mosaic' || isBay(family);
+    byId('sign-controls').hidden = !mtaSign;
     byId('bay-controls').hidden = !isBay(family);
     if (family !== 'mosaic') byId('sign-heading').textContent = isBay(family)
         ? agencies[agency] + ' · ' + allFamilies[family] : headings[family];

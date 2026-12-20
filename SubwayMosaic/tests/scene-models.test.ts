@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { examplesFor, familyFor, familyKeys, isBay } from '../src/agencies.ts';
+import { examplesFor, familyFor, familyKeys, isBay, renderExample } from '../src/agencies.ts';
 import { compose, framing } from '../src/layout.ts';
 import { editableLink, readDesign } from '../src/links.ts';
 import { panelCamera } from '../src/scene-camera.ts';
@@ -11,7 +11,7 @@ import { signImage } from '../src/sign-render.ts';
 const url = 'https://example.org/Stuff/subway-tile/';
 const measure = (value: string, size: number) => value.length * size * .55;
 
-void test('MTA 3D links open in the same editor and retain the editable sign artwork', () => {
+void test('MTA 3D and Flat links open in the same editor and retain the editable sign artwork', () => {
     for (const family of familyKeys.filter(key => !isBay(key))) {
         for (const { design: front } of examplesFor(family)) {
             assert.equal(familyFor(front), family);
@@ -22,6 +22,7 @@ void test('MTA 3D links open in the same editor and retain the editable sign art
                 assert.deepEqual(readDesign(hash), design);
                 assert.equal(readDesign(hash + '&view=model'), undefined);
                 assert.equal(readDesign(hash.replace('view=model', 'view=led')), undefined);
+                assert.equal(renderExample(front, 'flat'), front);
                 continue;
             }
             assert.ok(front.kind !== 'bay');
@@ -31,9 +32,8 @@ void test('MTA 3D links open in the same editor and retain the editable sign art
             assert.deepEqual(readSign(hash), design);
             assert.equal(readSign(hash + '&view=flat'), undefined);
             const flat = readSign(hash.replace('view=model', 'view=flat'));
-            if (design.kind === 'station' || design.kind === 'wayfinding') {
-                assert.deepEqual(flat, { ...front, flat: true });
-            } else assert.equal(flat, undefined);
+            assert.deepEqual(flat, { ...front, flat: true });
+            assert.deepEqual(renderExample(front, 'flat'), flat);
             const frame = { width: 1024, format: 'svg' as const, wall: false };
             const svg = signImage({ ...frame, design }, measure)!.svg;
             assert.equal(svg, signImage({ ...frame, design: front }, measure)!.svg);
