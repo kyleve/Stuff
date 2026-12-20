@@ -178,7 +178,7 @@
 
 #bay-controls.led .bay-fields {
     display: grid;
-    grid-template-columns: 100px repeat(3, minmax(0, 1fr));
+    grid-template-columns: minmax(192px, 1fr) 100px repeat(3, minmax(0, 1fr));
 }
 
 #bay-controls :is(select, input[type='text']) {
@@ -193,7 +193,8 @@
 }
 
 @media (500px < width <= 1000px) {
-    #bay-controls.led .bay-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #bay-controls.led .bay-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #bay-controls.led label:has(#bay-style) { grid-column: span 2; }
 }
 
 @media (701px <= width <= 1050px) {
@@ -234,7 +235,8 @@
 }
 
 @media (width <= 500px) {
-    #bay-controls.led .bay-fields { grid-template-columns: 1fr; }
+    #bay-controls.led .bay-fields { grid-template-columns: 1fr 86px; }
+    #bay-controls.led label:has(input) { grid-column: span 2; }
 
     #vehicles {
         grid-template-columns: repeat(2, minmax(0, 1fr));

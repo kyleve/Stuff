@@ -7,7 +7,7 @@ export type { View } from './layout.ts';
 
 export const bayFamilies = {
     metro: 'Metro wall', column: 'Column', lrv: 'Light rail', streetcar: 'Streetcar', stop: 'Cable car',
-    stripe: 'Platform', lightbox: 'Lightbox', bartWay: 'Wayfinding', bartTrain: 'Train', scenes: 'Scenes',
+    stripe: 'Platform', lightbox: 'Lightbox', bartWay: 'Wayfinding', bartTrain: 'Train',
 };
 
 export type BayFamily = keyof typeof bayFamilies;

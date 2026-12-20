@@ -10,12 +10,6 @@ const tabs = [
 ---
 <div class="toolbar">
     <h2 id="sign-heading" hidden></h2>
-    <fieldset id="sign-mode" aria-label="Sign rendering" hidden>
-        <div class="sign-placements">
-            <label><input id="scene-mode" type="radio" name="sign-mode" value="scene" checked />Scene</label>
-            <label><input id="flat-mode" type="radio" name="sign-mode" value="flat" />Flat</label>
-        </div>
-    </fieldset>
     <div id="mosaic-tabs" role="tablist" aria-label="Edit mosaic">
         {tabs.map(([id, label, path]) => (
             <button role="tab" id={id + '-tab'} aria-controls={id} aria-selected={id === 'design' ? 'true' : 'false'} tabindex={id === 'design' ? 0 : -1}>
@@ -24,6 +18,13 @@ const tabs = [
             </button>
         ))}
     </div>
+    <fieldset id="sign-mode" aria-label="Sign rendering" hidden>
+        <div class="sign-placements">
+            <label><input id="mode-2d" type="radio" name="sign-mode" value="2d" checked />2D</label>
+            <label><input id="mode-3d" type="radio" name="sign-mode" value="3d" />3D</label>
+            <label><input id="flat-mode" type="radio" name="sign-mode" value="flat" />Flat</label>
+        </div>
+    </fieldset>
     <div class="tools">
         <label class="environment" id="sign-environment" hidden>
             <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.6"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>

@@ -24,20 +24,20 @@ test('only the optional 3D view loads the renderer and the same design exports a
     await ready(page);
     expect(files).toEqual([]);
     const supported = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
-    const view = page.locator('#bay-view');
-    await view.selectOption('3d');
+    const model = page.locator('#mode-3d');
+    await model.click();
     await ready(page);
     expect(files.length).toBeGreaterThan(0);
     if (!supported) {
         await expect(page.locator('#notice')).toContainText('3D is unavailable');
         return;
     }
-    await expect(view).toHaveValue('3d');
+    await expect(model).toBeChecked();
     await page.locator('#bay-name').fill('Rockridge');
     await page.locator('#sign-lighting').selectOption('night');
     await ready(page);
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', /Rockridge/);
-    await expect(view).toHaveValue('3d');
+    await expect(model).toBeChecked();
     await page.locator('#export-button').click();
     await page.locator('#include-wall').uncheck();
     await expect(page.locator('#download')).toBeEnabled({ timeout: 15000 });
@@ -56,7 +56,7 @@ test('only the optional 3D view loads the renderer and the same design exports a
     expect(svg).not.toContain('<image');
     await page.locator('#bay-style').selectOption('bart-classic');
     await ready(page);
-    await expect(view).toBeHidden();
+    await expect(model).toBeHidden();
 });
 
 test('the 3D proof reserves clock space before rounding and fills the widest supported crop', async ({ page }) => {
@@ -64,10 +64,10 @@ test('the 3D proof reserves clock space before rounding and fills the widest sup
     await page.goto(link + '&view=3d');
     await ready(page);
     if (!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))) {
-        await expect(page.locator('#bay-view')).toHaveValue('front');
+        await expect(page.locator('#mode-2d')).toBeChecked();
         return;
     }
-    await expect(page.locator('#bay-view')).toHaveValue('3d');
+    await expect(page.locator('#mode-3d')).toBeChecked();
     await page.locator('#export-button').click();
     await page.locator('#wallpaper').check();
     await page.getByLabel('Custom', { exact: true }).check();
@@ -111,7 +111,7 @@ test('a 3D link without WebGL keeps the text and lighting in a working front vie
     await page.goto(link + '&view=3d&env=sunset');
     await ready(page);
     await expect(page.locator('#notice')).toContainText('3D is unavailable');
-    await expect(page.locator('#bay-view')).toHaveValue('front');
+    await expect(page.locator('#mode-2d')).toBeChecked();
     await expect(page.locator('#sign-lighting')).toHaveValue('sunset');
     await expect(page.locator('#bay-name')).toHaveValue('Powell');
     await page.locator('#bay-name').fill('Market');
@@ -120,55 +120,65 @@ test('a 3D link without WebGL keeps the text and lighting in a working front vie
     await expect(page.locator('#notice')).toBeEmpty();
 
     await page.locator('[data-family=bartTrain]').click();
+    await page.locator('#bay-style').selectOption('bart-arrival');
     await page.locator('#bay-name').fill('Fruitvale');
+    await page.locator('#bay-option').selectOption('3');
+    await page.locator('#mode-3d').click();
     await ready(page);
-    await page.locator('#library-button').click();
-    await page.locator('#library-family').selectOption('scenes');
-    await page.getByRole('button', { name: 'Use Millbrae · Caltrain' }).click();
-    await ready(page);
-    await expect(page.locator('#notice')).toContainText('Restored your Train draft');
+    await expect(page.locator('#notice')).toContainText('3D is unavailable');
+    await expect(page.locator('#mode-2d')).toBeChecked();
     await expect(page.locator('#bay-name')).toHaveValue('Fruitvale');
-    await expect(page.locator('#bay-style')).toHaveValue('bart-vehicle');
+    await expect(page.locator('#bay-option')).toHaveValue('3');
+    await expect(page.locator('#bay-style')).toHaveValue('bart-arrival');
 });
 
 const arrival = './#v=3&style=bart-arrival&name=Millbrae&line=%2F+Caltrain&detail=8-car%2C+YL+line&option=2&wear=0.1';
 
-test('a retired station link opens the close-up and Scenes keeps its own arrival board', async ({ page }) => {
+test('Lightbox and Train remember their renderers and share edits between 2D and 3D', async ({ page }) => {
     test.slow();
     await page.goto(link + '&view=platform&env=night');
     await ready(page);
     if (!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))) return;
     const name = page.locator('#bay-name');
-    const scenes = page.locator('[data-family=scenes]');
-    await expect(page.locator('#bay-view')).toHaveValue('3d');
+    const model = page.locator('#mode-3d');
+    await expect(page.locator('[data-family=lightbox]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(model).toBeChecked();
     await expect(page.locator('#sign-lighting')).toHaveValue('night');
     await name.fill('Glen Park');
     await page.locator('[data-family=bartTrain]').click();
     await page.locator('#bay-style').selectOption('bart-arrival');
     await name.fill('Richmond');
     await page.locator('#sign-lighting').selectOption('daylight');
-    await page.locator('[data-family=lightbox]').click();
-    await scenes.click();
+    await model.check();
     await ready(page);
-    await expect(page.locator('#bay-style')).toHaveValue('bart-arrival');
-    await expect(page.locator('#bay-style option[value=bart-lightbox]')).toHaveCount(0);
     await expect(name).toHaveValue('Richmond');
     await expect(page.locator('#sign-lighting')).toHaveValue('daylight');
-    await expect(page.locator('#bay-view')).toBeHidden();
     await name.fill('East Bay');
+    await page.locator('#mode-2d').check();
     await ready(page);
+    await expect(name).toHaveValue('East Bay');
     await page.locator('[data-family=lightbox]').click();
     await ready(page);
     await expect(name).toHaveValue('Glen Park');
-    await expect(page.locator('#bay-view')).toHaveValue('3d');
-    await scenes.click();
+    await expect(model).toBeChecked();
+    await page.locator('[data-family=bartTrain]').click();
     await ready(page);
+    await expect(page.locator('#mode-2d')).toBeChecked();
     await expect(name).toHaveValue('East Bay');
+    await model.check();
+    await ready(page);
     await page.locator('#export-button').click();
     await page.locator('input[value=svg]').check();
     const svg = (await download(page)).toString();
     expect(svg).toContain('EAST BAY');
     expect(svg).not.toContain('<image');
+
+    await page.locator('#library-button').click();
+    await page.getByRole('button', { name: 'Use Millbrae · Caltrain' }).click();
+    await ready(page);
+    await expect(name).toHaveValue('Millbrae');
+    await expect(model).toBeChecked();
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /LED display/);
 });
 
 test('changing lit LEDs alters the red light on the canopy above the board', async ({ page }) => {
@@ -180,7 +190,8 @@ test('changing lit LEDs alters the red light on the canopy above the board', asy
         await expect(page.locator('#notice')).toContainText('3D is unavailable');
         return;
     }
-    await expect(page.locator('[data-family=scenes]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-family=bartTrain]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#mode-3d')).toBeChecked();
     async function reflectedRed() {
         await page.locator('#export-button').click();
         await expect(page.locator('#download')).toBeEnabled({ timeout: 15000 });

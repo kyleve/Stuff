@@ -1,4 +1,4 @@
-import { bayExample, bayFamily, bayStyle, bayStyles, scenes } from './agencies.ts';
+import { bayExample, bayStyle, bayStyles } from './agencies.ts';
 import type { BaySign } from './bay-art.ts';
 import { fieldsFor } from './bay-links.ts';
 import { byId, draw, raster } from './painting.ts';
@@ -8,9 +8,8 @@ export function visibleBay(draft: BaySign): BaySign {
     return { ...draft, line: fields.line.title ? draft.line : '', detail: fields.detail.title ? draft.detail : '' };
 }
 
-export function setupBayControls(edit: (sign: BaySign) => void, openScene: (id: string) => void) {
+export function setupBayControls(edit: (sign: BaySign) => void) {
     const variant = byId<HTMLSelectElement>('bay-style');
-    const view = byId<HTMLSelectElement>('bay-view');
     const option = byId<HTMLSelectElement>('bay-option');
     const keys = ['name', 'line', 'detail'] as const;
     const inputs = {
@@ -44,15 +43,11 @@ export function setupBayControls(edit: (sign: BaySign) => void, openScene: (id: 
         current = sign;
         const style = bayStyle(sign.style);
         const rail = style.family === 'lrv';
-        const scene = bayFamily(sign) === 'scenes';
-        byId('bay-controls').classList.toggle('led', sign.view === 'led');
-        const choices = scene ? scenes : bayStyles.filter(candidate => candidate.family === style.family);
-        variant.previousElementSibling!.textContent = scene ? 'Scene' : 'Sign style';
+        byId('bay-controls').classList.toggle('led', style.id === 'bart-arrival');
+        const choices = bayStyles.filter(candidate => candidate.family === style.family);
         variant.parentElement!.hidden = choices.length < 2 || rail;
         variant.replaceChildren(...choices.map(choice => new Option(choice.title, choice.id)));
         variant.value = sign.style;
-        view.parentElement!.hidden = sign.style !== 'bart-lightbox';
-        view.value = sign.view ?? 'front';
         option.parentElement!.hidden = !style.options;
         option.previousElementSibling!.textContent = style.optionLabel ?? '';
         option.replaceChildren(...(style.options ?? []).map(value => new Option(value)));
@@ -78,10 +73,6 @@ export function setupBayControls(edit: (sign: BaySign) => void, openScene: (id: 
 
     function changeStyle(id: string) {
         if (id === current.style) return;
-        if (bayFamily(current) === 'scenes') {
-            openScene(id);
-            return;
-        }
         const style = bayStyle(id);
         const next = bayExample(style);
         next.wear = current.wear;
@@ -106,10 +97,6 @@ export function setupBayControls(edit: (sign: BaySign) => void, openScene: (id: 
     variant.onchange = () => changeStyle(variant.value);
     for (const key of keys) inputs[key].oninput = () => {
         current = { ...current, [key]: inputs[key].value };
-        update();
-    };
-    view.onchange = () => {
-        current = { ...current, view: view.value === '3d' ? '3d' : undefined };
         update();
     };
     option.onchange = () => {

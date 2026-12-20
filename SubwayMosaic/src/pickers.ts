@@ -1,7 +1,7 @@
 import { colorsFor, type Design, type Motif } from './design.ts';
 import { placeMotif } from './motifs.ts';
 import { byId, draw, raster } from './painting.ts';
-import { agencyFor, allFamilies, examplesFor, familyKeys, type DesignFamily } from './agencies.ts';
+import { agencyFor, allFamilies, examplesFor, familyKeys, renderExample, type DesignFamily, type Rendering } from './agencies.ts';
 import type { Artwork } from './signs.ts';
 
 function paintArtwork(design: Design) {
@@ -32,7 +32,10 @@ export function selectPanel(id: string, design: Design) {
     if (id === 'art') paintArtwork(design);
 }
 
-export function setupPickers(getDesign: () => Design, load: (design: Artwork) => void, currentFamily: () => DesignFamily) {
+export function setupPickers(
+    getDesign: () => Design, load: (design: Artwork) => void,
+    currentFamily: () => DesignFamily, rendering: () => Rendering,
+) {
     const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
     tabs.forEach((tab, i) => {
         tab.onclick = () => selectPanel(tab.getAttribute('aria-controls')!, getDesign());
@@ -51,18 +54,26 @@ export function setupPickers(getDesign: () => Design, load: (design: Artwork) =>
     const filter = byId<HTMLSelectElement>('library-family');
     const grid = byId('library-grid');
     type Card = { element: Element; canvas: HTMLCanvasElement; design: Artwork };
-    const groups = new Map<DesignFamily, Card[]>();
-    for (const family of familyKeys) {
+    const groups = new Map<DesignFamily, { mode: Rendering; cards: Card[] }>();
+    function cardsFor(family: DesignFamily) {
+        const mode = rendering();
+        const previous = groups.get(family);
+        if (previous?.mode === mode) return previous.cards;
         const examples = examplesFor(family);
         const template = byId<HTMLTemplateElement>('library-' + family);
-        groups.set(family, Array.from(template.content.children, (element, index) => {
-            const { design } = examples[index];
+        // A thumbnail can still finish after switching modes. Give the new
+        // cards their own canvases so a slow 3D render cannot replace a 2D one.
+        const content = template.content.cloneNode(true) as DocumentFragment;
+        const cards = Array.from(content.children, (element, index) => {
+            const design = renderExample(examples[index].design, mode);
             element.querySelector('button')!.onclick = () => {
                 dialog.close();
                 load(design);
             };
             return { element, canvas: element.querySelector('canvas')!, design };
-        }));
+        });
+        groups.set(family, { mode, cards });
+        return cards;
     }
     // Switching families replaces the queue. Only the thumbnail already in
     // the worker can delay the new set, and it paints into its original card.
@@ -91,7 +102,7 @@ export function setupPickers(getDesign: () => Design, load: (design: Artwork) =>
     }
     function browse(family: DesignFamily) {
         filter.value = family;
-        pending = groups.get(family)!.slice();
+        pending = cardsFor(family).slice();
         grid.replaceChildren(...pending.map(card => card.element));
         dialog.scrollTop = 0;
         void thumbnails();

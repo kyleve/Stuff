@@ -193,7 +193,7 @@ test('the agency library opens a bilingual sign and its editable link restores t
 test('BART platform variants keep Montgomery and can export a portrait train wallpaper', async ({ page }) => {
     await choose(page, 'bart');
     await page.locator('#library-button').click();
-    await expect(page.locator('#library-family option')).toHaveText(['Platform', 'Lightbox', 'Wayfinding', 'Train', 'Scenes']);
+    await expect(page.locator('#library-family option')).toHaveText(['Platform', 'Lightbox', 'Wayfinding', 'Train']);
     await page.getByRole('button', { name: 'Use Montgomery', exact: true }).click();
     await page.locator('#bay-style').selectOption('bart-eye');
     await expect(page.locator('#bay-name')).toHaveValue('Montgomery');

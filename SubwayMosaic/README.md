@@ -58,18 +58,18 @@ Open **Light rail**, then **Station library** and choose **N Judah**. Try the fo
 
 <img src="mobile.jpg" width="285" alt="Muni’s destination editor on a phone"> <img src="direction.jpg" width="285" alt="BART’s Daly City and Millbrae sign with the SFO airplane and platform one on a phone">
 
-### Explore BART Scenes
+### Compare the arrival board in 2D and 3D
 
-Open **BART → Scenes**. The board faces you straight on. Try **Night**, then clear the second and third lines. The illuminated dots change the red glow on the hardware and ceiling above the display.
+Open **BART → Train → Platform arrival board**. Choose **3D** below the preview. The board faces you straight on. Try **Night**, then clear the second and third lines. The illuminated dots change the red glow on the hardware and ceiling above the display.
 
 <img src="scene-arrival.jpg" width="570" alt="A straight-on 3D arrival board with three editable lines for Millbrae and the platform number"> <img src="scene-phone.jpg" width="220" alt="The same LED scene on a phone at night">
 
-Open **Train → Platform arrival board** and edit the message before your first visit to **Scenes** to start with your wording. The 2D design and its 3D scene then keep separate drafts. Use **Copy link** to keep the message and lighting together.
+Edit a line in **3D** and switch to **2D**. Both renderers use the same text, platform number, wear and lighting. Each editor remembers its selection while the page stays open. **Copy link** includes the renderer so the sign opens in the same view.
 
 <details>
 <summary>See the BART library and phone wallpaper</summary>
 
-![Three editable arrival board examples](scene-library.jpg)
+![The Train library with two destination displays and three editable arrival boards](scene-library.jpg)
 
 <img src="scene-phone-export.jpg" width="230" alt="The arrival board exported as a portrait phone wallpaper">
 
@@ -77,11 +77,11 @@ Open **Train → Platform arrival board** and edit the message before your first
 
 ### Try the original lightbox close-up
 
-Links to the former station cameras now open the original **3D close-up** with the same lettering, lighting and exit symbols. To start a new design, open **BART → Lightbox → Backlit station name**. Change **View** from **Front** to **3D close-up**. Type another station name or move the elevator to the right. Both views use the same lettering, wear and exit symbols. Try **Night** to see the platform dim around the lit sign.
+Links to the former station cameras now open the original **3D close-up** with the same lettering, lighting and exit symbols. To start a new design, open **BART → Lightbox → Backlit station name**. Select **3D** below the preview. Type another station name or move the elevator to the right. Both views use the same lettering, wear and exit symbols. Try **Night** to see the platform dim around the lit sign.
 
 ![Powell station in the 3D editor with exit symbols, suspended lightbox and the station lighting menu](powell-scene.jpg)
 
-**Copy link** remembers the view. The app loads [Three.js](public/three-LICENSE.txt) only when a scene is requested. If the browser cannot draw it, the editor returns to **Front** and keeps your wording and lighting.
+**Copy link** remembers the view. The app loads [Three.js](public/three-LICENSE.txt) only when a scene is requested. If the browser cannot draw it, the editor returns to **2D** and keeps your wording and lighting.
 
 **PNG** saves the perspective view. Uncheck **Include background and supports** to isolate the casing, or choose **Wallpaper** to show more of the platform. **SVG** opens the flat front view for editing.
 
@@ -105,7 +105,7 @@ The two-row museum transfer is an imagined design. Try the 42 St downtown exampl
 
 ### Print a sign
 
-In **Station** or **Wayfinding**, switch **Scene** to **Flat**. The sign keeps its layout, route colors, arrows, exit blocks and accessibility symbols. The background becomes solid black and the lettering white. Switch back to **Scene** to restore the surroundings, lighting and wear.
+In **Station** or **Wayfinding**, choose **Flat** below the preview. The sign keeps its layout, route colors, arrows, exit blocks and accessibility symbols. The background becomes solid black and the lettering white. Switch back to **2D** to restore the surroundings, lighting and wear.
 
 <img src="flat.jpg" width="410" alt="Museum wayfinding artwork in Flat with the two rows still editable"> <img src="flat-export.jpg" width="410" alt="Flat export showing the artwork cropped to the sign edges at 4,096 pixels">
 
@@ -138,7 +138,7 @@ While an edit renders, the last finished mosaic stays in place. After 150 ms an 
 
 ## Share or export
 
-**Copy link** puts an editable copy of the design in the URL fragment. Anyone with the link can read the text and open their own copy. Zoom and export settings stay local. If the browser blocks clipboard access, copy the selected address manually. Reloading opens the design in the address bar. **Reset** clears the fragment and restores the starting example for the active type. The other drafts stay in memory until you reload. Text from other placements stays in your local draft. For example, switching from Entrance to Column keeps the elevator directions out of the copied link. Flat links retain the Scene lighting and wear settings.
+**Copy link** puts an editable copy of the design in the URL fragment. Anyone with the link can read the text and open their own copy. Zoom and export settings stay local. If the browser blocks clipboard access, copy the selected address manually. Reloading opens the design in the address bar. **Reset** clears the fragment and restores the starting example for the active type. The other drafts stay in memory until you reload. Text from other placements stays in your local draft. For example, switching from Entrance to Column keeps the elevator directions out of the copied link. Flat links retain the lighting and wear settings.
 
 Mosaics use version 1 links and modern New York signs use version 2. Muni and BART use version 3. A link opens the corresponding agency and sign style. An invalid link opens the original Prince St mosaic with a notice.
 

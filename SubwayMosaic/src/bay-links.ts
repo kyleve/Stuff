@@ -1,4 +1,4 @@
-import { bayStyles } from './agencies.ts';
+import { bayStyles, modelView } from './agencies.ts';
 import type { BaySign, BayStyle } from './bay-art.ts';
 import { readLighting } from './lighting.ts';
 import { label } from './sign-links.ts';
@@ -17,7 +17,7 @@ export function fieldsFor(style: BayStyle, option: string) {
 export function validateBay(sign: BaySign) {
     const style = bayStyles.find(style => style.id === sign.style);
     if (!style || !(style.options ?? ['']).includes(sign.option)) return 'Choose a sign style.';
-    if (sign.view && style.id !== (sign.view === 'led' ? 'bart-arrival' : 'bart-lightbox')) {
+    if (sign.view && sign.view !== modelView(style.id)) {
         return 'Choose a camera available for this sign.';
     }
     if (!(sign.wear >= 0 && sign.wear <= 1)) return 'Choose weathering between 0 and 100%.';
