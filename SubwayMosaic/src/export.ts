@@ -3,7 +3,15 @@ import type { ExportFrame } from './layout.ts';
 import { byId, draw, progressIndicator, raster, request, type StudioRequest } from './painting.ts';
 import { devices, dimensions, validDimensions, validSize, type Size } from './size.ts';
 
-async function createFile(job: StudioRequest, obsolete: () => boolean) {
+const proofEdge = 1024;
+
+async function encodePng(canvas: HTMLCanvasElement, name: string) {
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('PNG encoding failed');
+    return new File([blob], name + '.png', { type: blob.type });
+}
+
+async function createFile(job: StudioRequest, proof: HTMLCanvasElement, obsolete: () => boolean) {
     const { design } = job;
     const title = 'kind' in design ? design.kind === 'wayfinding' ? design.rows[0].text : design.name
         : [design.text, design.line2].join(' ');
@@ -11,6 +19,9 @@ async function createFile(job: StudioRequest, obsolete: () => boolean) {
         .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'station';
     const style = 'kind' in design && design.kind !== 'bay' ? design.kind : design.style;
     const name = slug + '-' + style + (isFlat(design) ? '-flat' : '');
+    // Saving is enabled only after the proof matches the current format and
+    // crop. At its native size the PNG already has the final rendered pixels.
+    if (job.format === 'raster' && job.width === proofEdge) return encodePng(proof, name);
     const image = await request(job, obsolete);
     if (obsolete()) return;
     if (typeof image === 'string') {
@@ -20,9 +31,7 @@ async function createFile(job: StudioRequest, obsolete: () => boolean) {
     const canvas = document.createElement('canvas');
     try {
         draw(canvas, image);
-        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-        if (!blob) throw new Error('PNG encoding failed');
-        return new File([blob], name + '.png', { type: blob.type });
+        return await encodePng(canvas, name);
     } finally {
         canvas.width = 0;
     }
@@ -172,7 +181,7 @@ export function setupExport(getDesign: () => Artwork) {
         rendering = true;
         try {
             const image = await raster({
-                design, width: 1024, wall: surround.checked, frame: crop, vectorProof: !png.checked,
+                design, width: proofEdge, wall: surround.checked, frame: crop, vectorProof: !png.checked,
             }, obsolete);
             if (obsolete()) return;
             if (!image) throw new Error('Preview unavailable');
@@ -252,9 +261,9 @@ export function setupExport(getDesign: () => Artwork) {
             const size = exactSize();
             const edge = size ? Math.max(size.width, size.height) : longEdge();
             const file = prepared ?? await createFile({
-                design, frame: frame(), width: png.checked ? edge : 1024,
+                design, frame: frame(), width: png.checked ? edge : proofEdge,
                 wall: surround.checked, format: png.checked ? 'raster' : 'svg',
-            }, obsolete);
+            }, proof, obsolete);
             if (!file || obsolete()) return;
             if (button === share) {
                 if (!navigator.canShare({ files: [file] })) {
