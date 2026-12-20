@@ -6,9 +6,17 @@ Choose **Transit** to work with a station mosaic, platform sign or vehicle displ
 
 Choose **Streets** to start with Scott at O’Farrell. Enter the name as it should appear on the plate. Change the number or arrow, or clear the number to hide the small plate. **Street library** includes both faces of [the corner in 1952](https://opensfhistory.org/Display/wnp28.2826.jpg). From the expanded editor use the menu at the top to switch sections.
 
-![The Scott name and its separate 1400 block plate in the street editor](docs/screenshots/scott-flat.jpg)
+![Scott in fog with a separate 1400 block plate in the street editor](docs/screenshots/scott-enamel.jpg)
 
-The flat SVG uses original outlines for the wide capitals and narrow block numbers. The 33 × 7 inch blank, 4 inch capitals and separate 12 × 4½ inch plate follow [the 1946 design documented by Fog City Type](https://www.fogcitytype.com/stories/sf-street-sign-field-guide). The alphabet interprets the photographed letters. The width adjusts to fit your name.
+Change **Era** to compare the same name on five designs. The 1921 blue enamel plates include the street type, as in [Coso Ave](https://opensfhistory.org/Display/wnp27.1201.jpg). They omit the block number. Switching back restores it. The later choices show the 1946 raised design, 1950s Highway Gothic lettering, larger flat aluminum blanks from the 1970s and mixed-case signs from about 2012. You can enter a different name or choose a photographed example in **Street library**.
+
+![Eight street designs from Coso Avenue to Hickory, with links to their references](docs/screenshots/street-library.jpg)
+
+The raised design follows [Fog City Type’s field guide](https://www.fogcitytype.com/stories/sf-street-sign-field-guide) and the engineering sample of Parker and Euclid pictured there. It uses a 33 × 7 inch steel blank with 4 inch capitals and a separate 12 × 4½ inch block plate. Original vector outlines fit Scott’s wide capitals and O’Farrell’s narrower ones to the same blank. Later designs approximate Highway Gothic with local type. Octavia uses the photographed wording to illustrate the lettering change. An era identifies the design family. Individual installations can be much later.
+
+**2D** shades the raised letters and border from the same outlines that displace the steel face in **3D**. Try **Golden hour** to light the lettering from the right. The stamp depth, wear, hardware and surrounding street are visual estimates. **Flat** removes these effects. SVG keeps the vector faces on transparent space. Choose PNG to save the street scene, or turn off **Include background and supports** for isolated plates.
+
+<img src="docs/screenshots/scott-golden.jpg" width="410" alt="Scott in 3D with warm light on the raised letters"> <img src="docs/screenshots/scott-flat.jpg" width="410" alt="The same sign in Flat mode with no hardware or lighting">
 
 ## Transit
 
@@ -162,7 +170,7 @@ Look for the two pairs of marker lights outside the Boeing blind. Both Breda dis
 
 ## Switch between 2D and 3D
 
-Choose **2D** or **3D** below the preview in any Transit editor. Both views edit the same design. Try changing the car number on **Muni → Light rail → Siemens LED** in 3D, then switch to 2D. The number, destination and lighting stay put. Changing vehicles keeps the selected renderer. Switching editors restores each editor’s last view.
+Choose **2D** or **3D** below the preview in any editor. Both views edit the same design. Try changing the car number on **Muni → Light rail → Siemens LED** in 3D, then switch to 2D. The number, destination and lighting stay put. Changing vehicles keeps the selected renderer. Switching editors restores each editor’s last view.
 
 <img src="docs/screenshots/models-train-2d.jpg" width="410" alt="Ocean Beach in 2D with the Siemens car number 2006A"> <img src="docs/screenshots/models-train.jpg" width="410" alt="The same Ocean Beach sign in 3D with the same car number and controls">
 
@@ -305,7 +313,7 @@ For a specific screen, choose **Custom** and **Exact dimensions** in PNG. Pickin
 ### File formats
 
 - **PNG** renders glaze, weathering, grout and light. Choose a long edge of 1,024, 2,048 or 4,096 pixels, enter a custom length or specify both dimensions. **Share PNG** opens the system share sheet on browsers that support file sharing.
-- **SVG** preserves the individual tile polygons in drawing order and simplifies the lighting for editing. Signs use editable text and vector shapes. The raised enamel street lettering, Breda segments and emblems are drawn as paths. Other lettering uses local fonts, including Helvetica and Frutiger where available. SVG files omit font data. Save a PNG to preserve the exact lettering you see.
+- **SVG** preserves the individual tile polygons in drawing order and simplifies the lighting for editing. Signs use editable text and vector shapes. The blue and raised enamel street lettering, Breda segments and emblems are drawn as paths. Other lettering uses local fonts, including Helvetica and Frutiger where available. SVG files omit font data. Save a PNG to preserve the exact lettering you see.
 
 ## Run locally
 

@@ -51,7 +51,7 @@
 
 .street-fields {
     display: grid;
-    grid-template-columns: 2fr 1fr 1fr;
+    grid-template-columns: minmax(230px, 1.6fr) 2fr 1fr 1fr;
     gap: 18px;
     padding-top: 16px;
 }
@@ -85,6 +85,13 @@
     margin-left: .3em;
     color: #20577d;
     font-weight: 700;
+}
+
+.street-fields:has(#street-block:disabled) { grid-template-columns: 1fr 2fr; }
+
+@media (width <= 850px) {
+    .street-fields, .street-fields:has(#street-block:disabled) { grid-template-columns: 1fr 1fr; }
+    .street-fields label:nth-child(-n+2) { grid-column: 1/-1; }
 }
 
 @media (width <= 1150px) {
@@ -139,9 +146,5 @@
         font-size: 14px;
     }
 
-    .street-fields {
-        grid-template-columns: 1fr 1fr;
-        gap: 12px;
-    }
-    .street-fields label:first-child { grid-column: 1/-1; }
+    .street-fields { gap: 12px; }
 }

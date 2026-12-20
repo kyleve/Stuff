@@ -189,6 +189,7 @@
 }
 
 #sign-wear,
+#street-wear,
 #bay-wear { flex: 0 1 240px; }
 
 .sign-wear label { flex-shrink: 0; }

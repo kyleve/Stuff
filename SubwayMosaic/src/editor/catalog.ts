@@ -23,7 +23,7 @@ function description(design: Artwork) {
         if (design.tablet === 'inlaidArrow' || design.tablet === 'inlaidSerif') return 'Inlaid arrow';
         return styles[design.style].title;
     }
-    if (design.kind === 'street') return streetEras[design.era] + ' · Flat';
+    if (design.kind === 'street') return streetEras[design.era];
     if (design.kind === 'bay') return bayStyle(design.style).title;
     if (design.kind === 'station') return placements[design.placement];
     if (design.kind === 'wayfinding') return [...new Set(design.rows.map(row => rowTypes[row.type]))].join(' · ');

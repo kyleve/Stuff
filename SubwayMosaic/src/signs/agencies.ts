@@ -50,7 +50,6 @@ export function modelView(style: string): BaySign['view'] {
 export type Rendering = '2d' | '3d' | 'flat';
 
 export function renderExample(design: Artwork, mode: Rendering): Artwork {
-    if ('kind' in design && design.kind === 'street') return design;
     if ('kind' in design && design.kind === 'bay') {
         return { ...design, view: mode === '3d' ? modelView(design.style) : undefined };
     }
