@@ -1,16 +1,38 @@
 # Station Type
 
-Type a name or open **Station library** to start from an existing wall. Try **81 St – Museum of Natural History** and replace both lines with your own words. The IND lettering, museum arrow and monarch stay in place.
-
-![Two lines of cream IND lettering above a left-pointing Museum sign, with a monarch mosaic and the Artwork controls](editor.jpg)
+Choose **Mosaic**, **Station**, **Wayfinding**, **LIRR** or **Metro-North** in the header. Try 81 St – Museum of Natural History in the mosaic library, then switch to Station to see the entrance sign for the same stop. Each type keeps its own draft while the page stays open.
 
 ## Choose a starting point
 
-The library includes four stations from each of three periods. Follow **Photo** to compare a design with the platform that inspired it. The Coney Island concept imagines an Early IRT wall with directions to the beach and trains. Choosing a wall replaces your current design. Use **Copy link** first if you want to keep it.
+**Station library** opens on the current type. Change **Browse** to see other types. Follow **Photo** to compare a design with its reference. Selecting an example replaces that type’s draft. Use **Copy link** first to keep it.
 
-![Station library with editable examples including Columbia University, Canal St and Grand Av – Newtown](library.jpg)
+![Nine station designs in the library, with green entrance railings, overhead name boards, blue columns and links to the photos](library.jpg)
 
-## Customize the wall
+## Make a subway sign
+
+**Station** offers three placements. Choose **Entrance** for a name, optional subheading and up to eight route circles. Check **Accessible** to add a wheelchair symbol and elevator directions. **Platform** hangs the name from brackets. **Column** mounts a near-square plate on a steel beam. Press Return to break the name across up to three lines.
+
+<img src="station.jpg" width="280" alt="81 Street entrance on a phone, with the name on three lines and the B and C circles below">
+
+**Wayfinding** holds up to three rows. Choose one of eight arrow directions or no arrow. **Trains** puts the circles after the destination. **Transfer** puts them first. **Exit** adds a red block. **Text** omits the circles. Each destination can span two lines.
+
+Enter route letters and digits in order, with or without spaces. Unassigned characters use gray. **Surface wear** adds scratches and chips to the enamel.
+
+![Two editable wayfinding rows directing riders to the B and C and a museum exit](wayfinding.jpg)
+
+The two-row museum transfer is an imagined design. Try the 42 St downtown example to see how the A, C and E circles sit beside a two-line destination.
+
+## Make a commuter rail sign
+
+**LIRR** starts with upright lettering under a narrow blue stripe. **Metro-North** starts with slanted lettering and a deeper stripe. Edit the name, pick a stripe color or choose your own, and toggle the slant. Fill in one or both directions to add a smaller board. Clear both to remove it.
+
+<img src="lirr.jpg" width="290" alt="Mastic – Shirley and the two directions to New York and Points East in the LIRR editor"> <img src="north.jpg" width="290" alt="New Rochelle under a red stripe in the Metro-North editor">
+
+## Customize a mosaic
+
+The library includes four stations from each of three periods and an imagined Coney Island wall. In the 81 St example, replace both lines with your own words. The IND lettering, museum arrow and monarch stay in place.
+
+![Two lines of cream IND lettering above a left-pointing Museum sign, with a monarch mosaic and the Artwork controls](editor.jpg)
 
 - **Design** changes the lettering, border, palette and weathering. Longer names wrap automatically. **Balance lines** measures the letters to choose a break. Use **Add a line** to place the break yourself, then choose **Equal lines** or **Subtitle**.
 - **Directions** adds a separate sign for up to two destinations, each with its own arrows. Clear both names to remove the sign.
@@ -25,14 +47,17 @@ While an edit renders, the last finished mosaic stays in place. After 150 ms an 
 
 ## Share or export
 
-**Copy link** puts an editable copy of the design in the URL fragment. Anyone with the link can read the text and open their own copy. Zoom and export settings stay local. If the browser blocks clipboard access, copy the selected address manually. Reloading opens the design in the address bar. **Reset** clears the fragment and restores Prince St.
+**Copy link** puts an editable copy of the design in the URL fragment. Anyone with the link can read the text and open their own copy. Zoom and export settings stay local. If the browser blocks clipboard access, copy the selected address manually. Reloading opens the design in the address bar. **Reset** clears the fragment and restores the starting example for the active type. The other drafts stay in memory until you reload. Hidden fields stay in your local draft. For example, switching from Entrance to Column keeps the elevator directions out of the copied link.
 
-**Export** previews the entire composition even when the editor is zoomed in. Use **Wall margin** to adjust the surrounding tile from zero to six rows in half-row steps. The default is one row. A row measures one background tile’s height on all four sides. The margin starts at the outermost edge of the name, arrows and artwork.
+Mosaic links still use version 1. The four new types use version 2. An invalid link opens the original Prince St mosaic with a notice.
+
+**Export** previews the entire composition even when the editor is zoomed in. Use **Wall margin** or **Background margin** to adjust the surrounding tile from zero to six rows in half-row steps. The default is one row. A row measures one background tile’s height on all four sides. The margin starts at the outermost edge of the name, arrows and artwork.
 
 - **Mosaic** fits the frame to the composition and margin. Uncheck **Include surrounding wall** for a transparent background with grout between the tiles.
+- **Sign** fits the boards. Use **Background margin** to adjust the tile surround. Uncheck **Include background and supports** to isolate the boards on transparency.
 - **Wallpaper** fills a fixed frame with wall tiles. Choose Phone (9:19.5), iPad (3:4), Laptop (16:10), Desktop (16:9) or Ultrawide (21:9). **Rotate** swaps the width and height. Portrait wallpapers leave the upper third clear for a clock. Landscape wallpapers center the design.
 
-![A landscape iPad wallpaper in the export sheet with three rows of wall margin and the Museum sign centered in a 4:3 frame](export.jpg)
+![A landscape iPad wallpaper in the export sheet with two rows of background margin and Mastic – Shirley centered in a 4:3 frame](export.jpg)
 
 For a specific screen, choose **Custom** and **Exact dimensions** in PNG. Picking a screen preset again returns to long-edge sizing. With a fixed frame, the margin is a minimum. The wall extends along the other axis to fill the screen without stretching the sign. Tap the preview to enlarge it and tap again to return to the controls.
 
@@ -41,7 +66,7 @@ For a specific screen, choose **Custom** and **Exact dimensions** in PNG. Pickin
 ### File formats
 
 - **PNG** renders glaze, weathering, grout and light. Choose a long edge of 1,024, 2,048 or 4,096 pixels, enter a custom length or specify both dimensions. **Share PNG** opens the system share sheet on browsers that support file sharing.
-- **SVG** preserves the individual tile polygons in drawing order and simplifies the lighting for editing.
+- **SVG** preserves the individual tile polygons in drawing order and simplifies the lighting for editing. Modern signs keep editable text and vector shapes. The editor measures Helvetica Neue, Helvetica, Arial or the local sans-serif fallback. The font is not embedded. Save a PNG to preserve the exact lettering you see.
 
 ## Run locally
 
@@ -77,6 +102,16 @@ The static HTML includes Open Graph and large-image card metadata. Every link us
 ## Design references
 
 The editor’s black header, white rule, Helvetica and colored circles draw on the subway signs described in [Christopher Bonanos’s essay for Standards Manual](https://standardsmanual.com/products/nyctacompactedition). The circles spell NYC as a wordmark. The header stays outside the exported design.
+
+### Modern signs
+
+The [sign library](src/sign-library.ts) links to the reference photographs. The editor draws the signs and hardware locally. The tiled backdrop is an illustration. The proportions are estimates from photographs and can vary between platforms and eras.
+
+- At [Columbus Circle](https://commons.wikimedia.org/wiki/File:59th_Street_Columbus_Circle_Station_Sign.jpg), the wheelchair symbol leads the elevator directions below the routes. At [62 Street](https://commons.wikimedia.org/wiki/File:62nd_Street_Station_Sign.jpg) it follows the name. The [42 St column](https://commons.wikimedia.org/wiki/File:42_Street_Eighth_column_and_ramp_vc.jpg) leaves space below the smaller two-line destination.
+- Compare the [downtown A C E](https://commons.wikimedia.org/wiki/File:Stairs_to_downtown_A_C_E_platform_at_42nd_Street_Port_Authority_Bus_Terminal.jpg) with the [Jay St elevator](https://commons.wikimedia.org/wiki/File:Jay_Street_MetroTech_td_22_-_IND.jpg). Route colors, the accessibility blue and Metro-North line colors come from [MTA Colors](https://data.ny.gov/Transportation/MTA-Colors/3uhz-sej2).
+- The [Mastic – Shirley](https://commons.wikimedia.org/wiki/File:Mastic-Shirley_LIRR_Station%3B_Station_sign.JPG) stripe takes about 11% of the name board’s height. The [New Rochelle](https://commons.wikimedia.org/wiki/File:New_Rochelle_Metro-North_Station_Sign.jpg) stripe takes about 17%. The [Katonah](https://commons.wikimedia.org/wiki/File:Katonah_Metro-North%3B_Station_signs_and_Platform_Staircase.jpg) example brings the separately mounted track directions below the station name.
+
+### Mosaics
 
 These are original interpretations. Individual stations varied even within the same era. The [Transit Museum’s history of station tilework](https://www.nytransitmuseum.org/wp-content/uploads/2019/12/Miles-of-TilesPreandPost_COMBINED.pdf#page=29) and its [history of the IND](https://www.nytransitmuseum.org/wp-content/uploads/2026/03/DEEP-DIVE-REVISED-IND-100-years-3-22-26.pdf#page=2) give context for the three periods.
 

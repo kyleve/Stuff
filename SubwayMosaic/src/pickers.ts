@@ -1,6 +1,8 @@
 import { colorsFor, type Design, type Motif } from './design.ts';
 import { placeMotif } from './motifs.ts';
 import { byId, draw, raster } from './painting.ts';
+import { signExamples } from './sign-library.ts';
+import { families, type Artwork, type Family } from './signs.ts';
 import { stations } from './stations.ts';
 
 function paintArtwork(design: Design) {
@@ -31,7 +33,7 @@ export function selectPanel(id: string, design: Design) {
     if (id === 'art') paintArtwork(design);
 }
 
-export function setupPickers(getDesign: () => Design, load: (design: Design) => void) {
+export function setupPickers(getDesign: () => Design, load: (design: Artwork) => void, currentFamily: () => Family) {
     const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
     tabs.forEach((tab, i) => {
         tab.onclick = () => selectPanel(tab.getAttribute('aria-controls')!, getDesign());
@@ -47,26 +49,33 @@ export function setupPickers(getDesign: () => Design, load: (design: Design) => 
         };
     });
     const dialog = byId<HTMLDialogElement>('library');
-    const cards = dialog.querySelectorAll<HTMLButtonElement>('button[data-station]');
-    for (const card of cards) {
-        card.onclick = () => {
-            const selected = stations[Number(card.dataset.station)].design;
-            dialog.close();
-            load(selected);
-        };
+    const filter = byId<HTMLSelectElement>('library-family');
+    const grid = byId('library-grid');
+    type Card = { element: Element; canvas: HTMLCanvasElement; design: Artwork };
+    const groups = new Map<Family, Card[]>();
+    for (const family of Object.keys(families) as Family[]) {
+        const examples = family === 'mosaic' ? stations : signExamples[family];
+        const template = byId<HTMLTemplateElement>('library-' + family);
+        groups.set(family, Array.from(template.content.children, (element, index) => {
+            const { design } = examples[index];
+            element.querySelector('button')!.onclick = () => {
+                dialog.close();
+                load(design);
+            };
+            return { element, canvas: element.querySelector('canvas')!, design };
+        }));
     }
-    // Submit thumbnails one at a time so closing the picker never puts a
-    // whole library's worth of work in front of the chosen design.
+    // Switching families replaces the queue. Only the thumbnail already in
+    // the worker can delay the new set, and it paints into its original card.
+    let pending: Card[] = [];
     let loading = false;
     async function thumbnails() {
         if (loading) return;
         loading = true;
         try {
-            for (const card of cards) {
-                if (!dialog.open) break;
-                const canvas = card.querySelector('canvas')!;
+            while (dialog.open && pending.length) {
+                const { canvas, design } = pending.shift()!;
                 if (canvas.hasAttribute('data-loaded')) continue;
-                const { design } = stations[Number(card.dataset.station)];
                 const image = await raster(design, 620, true, 'wide');
                 if (image) {
                     draw(canvas, image);
@@ -77,8 +86,16 @@ export function setupPickers(getDesign: () => Design, load: (design: Design) => 
             loading = false;
         }
     }
+    function browse(family: Family) {
+        filter.value = family;
+        pending = groups.get(family)!.slice();
+        grid.replaceChildren(...pending.map(card => card.element));
+        dialog.scrollTop = 0;
+        void thumbnails();
+    }
+    filter.onchange = () => browse(filter.value as Family);
     byId('library-button').onclick = () => {
         dialog.showModal();
-        void thumbnails();
+        browse(currentFamily());
     };
 }

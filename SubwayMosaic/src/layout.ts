@@ -62,8 +62,14 @@ export function framing(mosaic: Mosaic, wall: boolean, preview?: Preview): View 
         const height = width / aspect;
         return { x: cx - width / 2, y: cy - height / 2, width, height };
     }
-    const { margin = 1, exact, wallpaper } = mosaic.frame;
-    const padding = wall ? margin * wallPitch(mosaic) : 0;
+    return exportFrame(box, wall, mosaic.frame, wallPitch(mosaic));
+}
+
+export function exportFrame(box: View, wall: boolean, frame: ExportFrame, pitch: number): View {
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+    const { margin = 1, exact, wallpaper } = frame;
+    const padding = wall ? margin * pitch : 0;
     const screen = exact ?? (wall ? wallpaper : undefined);
     if (!screen) {
         if (!wall) return box;

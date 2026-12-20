@@ -1,12 +1,14 @@
 ---
 import { styles } from '../design.ts';
+import { families } from '../signs.ts';
+import SignControls from '../SignControls.astro';
 import Controls from '../Controls.astro';
 import Library from '../Library.astro';
 import Export from '../Export.astro';
 import '../studio.css';
 
-const title = 'Station Type · NYC Subway Mosaics';
-const description = 'Turn your words into a New York City subway mosaic. Choose from three historic styles and save a PNG or editable SVG.';
+const title = 'Station Type · NYC Subway Mosaics & Transit Signs';
+const description = 'Make a New York City subway mosaic, station sign or wayfinding board. Try Long Island Rail Road and Metro-North lettering. Save a PNG or editable SVG.';
 const preview = new URL('station-type.jpg', Astro.site).href;
 const previewAlt = 'STATION TYPE in cream mosaic letters on blue tiles with a gold floral border.';
 ---
@@ -53,9 +55,14 @@ const previewAlt = 'STATION TYPE in cream mosaic letters on blue tiles with a go
                     </button>
                 </div>
             </div>
+            <nav aria-label="Design type">
+                {Object.entries(families).map(([key, title]) => (
+                    <button data-family={key} aria-pressed={key === 'mosaic' ? 'true' : 'false'}>{title}</button>
+                ))}
+            </nav>
         </header>
         <main>
-            <section aria-label="Mosaic preview" class="stage">
+            <section aria-label="Design preview" class="stage">
                 <div id="preview" aria-busy="true">
                     <div id="wall">
                         <canvas id="sign" role="img" aria-label="Station name mosaic" hidden></canvas>
@@ -69,6 +76,7 @@ const previewAlt = 'STATION TYPE in cream mosaic letters on blue tiles with a go
             </section>
 
             <Controls />
+            <SignControls />
         </main>
         <Library />
         <Export />
@@ -90,7 +98,7 @@ const previewAlt = 'STATION TYPE in cream mosaic letters on blue tiles with a go
             </article>
             <a class="more" href="https://www.nytransitmuseum.org/wp-content/uploads/2019/12/Miles-of-TilesPreandPost_COMBINED.pdf#page=29" target="_blank" rel="noreferrer">New York Transit Museum · Miles of Tiles ↗</a>
         </dialog>
-        <noscript>Enable JavaScript to create and download a mosaic.</noscript>
+        <noscript>Enable JavaScript to create and download a sign.</noscript>
         <script>
             import '../studio.ts';
         </script>

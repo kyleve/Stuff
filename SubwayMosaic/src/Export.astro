@@ -35,7 +35,7 @@ const icons = {
                     <fieldset>
                         <legend>Frame</legend>
                         <div class="export-choices">
-                            <label><input type="radio" name="frame" value="mosaic" checked />Mosaic</label>
+                            <label><input type="radio" name="frame" value="mosaic" checked /><span id="art-frame">Mosaic</span></label>
                             <label>
                                 <input id="wallpaper" type="radio" name="frame" value="wallpaper" />
                                 Wallpaper
@@ -62,13 +62,13 @@ const icons = {
                 <div id="wall-option">
                     <label class="export-check">
                         <input id="include-wall" type="checkbox" checked aria-describedby="wall-detail" />
-                        Include surrounding wall
+                        <span id="background-label">Include surrounding wall</span>
                     </label>
                     <p id="wall-detail">Uncheck for a transparent background.</p>
                 </div>
                 <div id="margin-option">
                     <div class="caption">
-                        <label for="wall-margin">Wall margin</label>
+                        <label id="margin-label" for="wall-margin">Wall margin</label>
                         <output id="margin-value" for="wall-margin">1 row</output>
                     </div>
                     <input id="wall-margin" type="range" min="0" max="6" value="1" step="0.5"/>
