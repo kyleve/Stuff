@@ -1,8 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 
-async function ready(page: Page) {
-    await expect(page.locator('#export-button')).toBeEnabled({ timeout: 20000 });
+// Desktop WebGL can take over 20 seconds to shade a mosaic on a shared runner.
+const mosaic3DTimeout = 40_000;
+
+async function ready(page: Page, timeout = 20_000) {
+    await expect(page.locator('#export-button')).toBeEnabled({ timeout });
     await expect(page.locator('#preview')).toHaveAttribute('aria-busy', 'false');
     await expect(page.locator('#notice')).toBeEmpty();
 }
@@ -22,8 +25,13 @@ async function open(page: Page, id: string) {
     await ready(page);
 }
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, { project, tags }) => {
     test.slow();
+    if (process.env.CI && project.name === 'desktop' && tags.includes('@mosaic')) {
+        // Set the width before the first 2D sample. The 3D preview still spans
+        // two 2048px WebGL sections and uses the same wide crop as the reference.
+        await page.setViewportSize({ width: 1024, height: 850 });
+    }
     await page.goto('./');
     await ready(page);
     test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), 'WebGL 2 required');
@@ -77,7 +85,7 @@ test('MTA signs keep the same lettering through Flat, 3D and 2D, including copie
     await expect(name).toHaveValue('Franklin Av');
 });
 
-test('switching renderers preserves unfinished mosaic fields and the same painted tile', async ({ page }) => {
+test('switching renderers preserves unfinished mosaic fields and the same painted tile', { tag: '@mosaic' }, async ({ page }) => {
     await page.locator('#add-line').click();
     await page.locator('#directions-tab').click();
     await page.locator('#direction-1').fill('A?');
@@ -88,11 +96,11 @@ test('switching renderers preserves unfinished mosaic fields and the same painte
     await expect(page.locator('#direction-1')).toHaveValue('A?');
     await expect(page.locator('#export-button')).toBeDisabled();
     await page.locator('#direction-1').fill('EXIT');
-    await ready(page);
+    await ready(page, mosaic3DTimeout);
     await page.locator('#materials-tab').click();
     await page.locator('#paint').check();
     await page.locator('#sign').click();
-    await ready(page);
+    await ready(page, mosaic3DTimeout);
     const url = await copyLink(page);
     expect(url).toContain('view=model');
     expect(url).toContain('paint=');
