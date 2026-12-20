@@ -104,7 +104,9 @@ export function render(mosaic: Mosaic, view: View, width: number, wallVisible = 
             // Uneven cuts can leave a gap between courses. No tile, including
             // the first wall tile, should contribute its glaze to that gap.
             if (ids[i] === grout) {
-                if (!wallVisible) continue;
+                if (!wallVisible && !mosaic.backing.some(bed =>
+                    x >= bed.x && x <= bed.x + bed.width && y >= bed.y && y <= bed.y + bed.height
+                )) continue;
                 pixels[4*i] = red + dust * 28;
                 pixels[4*i+1] = green + dust * 28;
                 pixels[4*i+2] = blue + dust * 28;
@@ -119,7 +121,7 @@ export function render(mosaic: Mosaic, view: View, width: number, wallVisible = 
             const cloud = noise(x * 0.83, y * 0.83);
             const rough = noise(x * 6.74, y * 6.74);
             const fleck = noise(x * 17 + 19, y * 17 + 73);
-            const offCenter = (x - lightCenter) * falloff;
+            const offCenter = min(1.8, abs((x - lightCenter) * falloff));
             const light = overhead - 0.066 * offCenter ** 2 + 0.1 * noise(x * 0.078, y * 0.089);
             const edgeDistance = max(-x, x - mosaic.width, -y, y - mosaic.height);
             const patina = clamp((noise(x * 0.22 - 21, y * 0.21) + 0.03) * 2) * wear;

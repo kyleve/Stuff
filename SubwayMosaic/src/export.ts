@@ -1,7 +1,7 @@
 import type { Design } from './design.ts';
 import type { View } from './layout.ts';
 import { byId, draw, progressIndicator, raster, request } from './painting.ts';
-import { dimensions, validSize } from './size.ts';
+import { dimensions, validDimensions, validSize, type Size } from './size.ts';
 import type { PaintRequest } from './paint.worker.ts';
 
 async function createFile(job: PaintRequest) {
@@ -38,6 +38,9 @@ export function setupExport(getDesign: () => Design) {
     const wallpaper = byId<HTMLInputElement>('wallpaper');
     const surround = byId<HTMLInputElement>('include-wall');
     const custom = byId<HTMLInputElement>('long-edge');
+    const exact = byId<HTMLInputElement>('exact-size');
+    const width = byId<HTMLInputElement>('export-width');
+    const height = byId<HTMLInputElement>('export-height');
     const resolution = byId<HTMLFieldSetElement>('resolution');
     const download = byId<HTMLButtonElement>('download');
     const share = byId<HTMLButtonElement>('share-image');
@@ -58,21 +61,42 @@ export function setupExport(getDesign: () => Design) {
         return sizeChoice() === 'custom' ? custom.valueAsNumber : Number(sizeChoice());
     }
 
+    function exactSize(): Size | undefined {
+        if (png.checked && sizeChoice() === 'custom' && exact.checked) {
+            return { width: width.valueAsNumber, height: height.valueAsNumber };
+        }
+    }
+
+    function sizeError(size?: Size) {
+        if (!png.checked) return '';
+        if (size && validDimensions(size)) return '';
+        if (!size && (!view || validSize(view, longEdge()))) return '';
+        const fields = size ? [width, height] : [custom];
+        if (fields.some(input => !input.value || !input.validity.valid)) {
+            return 'Enter whole numbers from 128 to 8,192.';
+        }
+        if (size && (size.width > size.height * 12 || size.height > size.width * 4)) {
+            return 'Choose an aspect ratio from 1:4 to 12:1.';
+        }
+        return 'Choose a smaller size to stay within 16,777,216 pixels.';
+    }
+
     function updateControls() {
-        const edge = longEdge();
-        const invalid = png.checked && !!view && !validSize(view, edge);
+        const requested = exactSize();
+        const issue = sizeError(requested);
         resolution.hidden = !png.checked;
         byId('vector-detail').hidden = png.checked;
         byId('custom-size').hidden = sizeChoice() !== 'custom';
-        byId('size-error').textContent = !invalid ? ''
-            : !Number.isInteger(edge) || edge < Number(custom.min) || edge > Number(custom.max)
-                ? 'Enter a whole number from 128 to 8,192.'
-                : 'Choose a smaller size for this frame. The image would exceed 16.8 megapixels.';
-        custom.setAttribute('aria-invalid', String(invalid));
-        const size = png.checked && view && !invalid ? dimensions(view, edge) : null;
+        byId('size-title').textContent = requested ? 'PNG size' : 'Long edge';
+        byId('edge-row').hidden = !!requested;
+        byId('dimension-row').hidden = !requested;
+        byId('size-error').textContent = issue;
+        custom.setAttribute('aria-invalid', String(!!issue && !requested));
+        for (const input of [width, height]) input.setAttribute('aria-invalid', String(!!issue && !!requested));
+        const size = png.checked && view && !issue ? requested ?? dimensions(view, longEdge()) : null;
         byId('file-detail').textContent = size
             ? size.width.toLocaleString('en-US') + ' × ' + size.height.toLocaleString('en-US') + ' px' : '';
-        download.disabled = share.disabled = !view || invalid;
+        download.disabled = share.disabled = !view || !!issue;
         download.textContent = png.checked ? 'Download PNG' : 'Download SVG';
         share.hidden = !png.checked || !supportsFiles;
         share.textContent = prepared ? 'Share now' : 'Share PNG';
@@ -81,15 +105,22 @@ export function setupExport(getDesign: () => Design) {
 
     async function updateProof() {
         const current = ++version;
+        const requested = exactSize();
         view = undefined;
         surround.checked = wallpaper.checked || includeWall;
         surround.disabled = wallpaper.checked;
-        byId('wall-detail').textContent = wallpaper.checked ? '9:19.5 portrait with room for the clock.'
+        byId('wall-detail').textContent = wallpaper.checked
+            ? requested ? 'The wall extends to fit your screen size.' : '9:19.5 portrait with room for the clock.'
             : surround.checked ? 'Uncheck for a transparent background.' : 'The background will be transparent.';
         updateControls();
+        if (requested && !validDimensions(requested)) {
+            progress(false);
+            proof.hidden = true;
+            return;
+        }
         progress(true);
         try {
-            const image = await raster(design, 1024, surround.checked, undefined, wallpaper.checked);
+            const image = await raster(design, 1024, surround.checked, undefined, wallpaper.checked, requested);
             if (current !== version || !sheet.open) return;
             if (!image) throw new Error('Preview unavailable');
             draw(proof, image);
@@ -110,10 +141,20 @@ export function setupExport(getDesign: () => Design) {
     options.oninput = (event) => {
         prepared = undefined;
         error.textContent = '';
-        if (event.target === surround) includeWall = surround.checked;
-        if (event.target === surround || (event.target instanceof HTMLInputElement && event.target.name === 'frame')) {
-            void updateProof();
-        } else updateControls();
+        const target = event.target;
+        if (target === surround) includeWall = surround.checked;
+        if (target === exact && exact.checked && !width.value && !height.value) {
+            const suggestion = view && dimensions(view, longEdge());
+            const size = suggestion && validDimensions(suggestion) ? suggestion
+                : wallpaper.checked ? { width: 1170, height: 2532 } : { width: 1920, height: 1080 };
+            width.value = String(size.width);
+            height.value = String(size.height);
+        }
+        // Switching formats or presets can leave an exact crop. Redraw the
+        // original framing before enabling download, even for a vector file.
+        const frameChanged = target === surround || (target instanceof HTMLInputElement && target.name === 'frame');
+        if (frameChanged || target === exact || exact.checked) void updateProof();
+        else updateControls();
     };
 
     async function save(button: HTMLButtonElement) {
@@ -123,9 +164,11 @@ export function setupExport(getDesign: () => Design) {
         button.setAttribute('aria-busy', 'true');
         button.textContent = prepared && button === share ? 'Sharing…' : 'Preparing file…';
         try {
+            const size = exactSize();
+            const edge = size ? Math.max(size.width, size.height) : longEdge();
             const file = prepared ?? await createFile({
-                design, width: png.checked ? longEdge() : 1024, wall: surround.checked,
-                wallpaper: wallpaper.checked, format: png.checked ? 'raster' : 'svg',
+                design, exact: size, width: png.checked ? edge : 1024,
+                wall: surround.checked, wallpaper: wallpaper.checked, format: png.checked ? 'raster' : 'svg',
             });
             if (current !== version || !sheet.open) return;
             if (button === share) {

@@ -34,12 +34,17 @@ void test('glass, lighting and custom colors change the painted and vector finis
     }
 });
 
-void test('transparent exports retain raised signs and ornaments without a rectangular background', () => {
+void test('transparent exports retain separate sign backing and leave the wall around ornaments clear', () => {
     const design: Design = { ...initial, directions: [{ text: 'EXIT', arrow: 'both' }], motif: 'bridge' };
     const mosaic = compose(design);
     const view = framing(mosaic, false);
     const xml = svg(mosaic, view);
-    assert.doesNotMatch(xml, /<rect/);
+    const beds = Array.from(xml.matchAll(/<rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/g),
+        ([, x, y, width, height]) => ({ x: Number(x), y: Number(y), width: Number(width), height: Number(height) }));
+    assert.equal(beds.length, 2);
+    const [tablet, strip] = beds;
+    assert.ok(tablet.y + tablet.height < strip.y);
+    assert.ok(strip.x + strip.width < view.x + view.width - 20);
     assert.match(xml, /PRINCE ST \/ EXIT/);
     const { pixels } = render(mosaic, view, 640, false);
     const alpha = pixels.filter((_, i) => i % 4 === 3);

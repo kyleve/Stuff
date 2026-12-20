@@ -5,6 +5,7 @@ import { indPitch } from './ind.ts';
 import { irtFrame, irtInset } from './irt-frame.ts';
 import { placeLine, typeset } from './lines.ts';
 import { diamond, placeExtras } from './directions.ts';
+import type { Size } from './size.ts';
 
 export { balanceLines } from './lines.ts';
 
@@ -25,6 +26,7 @@ export interface Mosaic {
     height: number;
     inset: number;
     bounds: View;
+    backing: View[];
 }
 
 export type View = { x: number; y: number; width: number; height: number };
@@ -32,10 +34,20 @@ export type View = { x: number; y: number; width: number; height: number };
 // All measurements are relative to the upper-left corner of the colored field.
 export type Preview = 'compact' | 'wide';
 
-export function framing(mosaic: Mosaic, wall: boolean, preview?: Preview, wallpaper = false): View {
+export function framing(mosaic: Mosaic, wall: boolean, preview?: Preview, wallpaper = false, exact?: Size): View {
     const box = mosaic.bounds;
     const cx = box.x + box.width / 2;
     const cy = box.y + box.height / 2;
+    if (exact) {
+        // Extend the shorter axis around the entire wall. A phone frame
+        // leaves extra room for the clock without cutting off the artwork.
+        const ratio = exact.width / exact.height;
+        const minimum = box.height + (wall ? 10 : 0);
+        const width = Math.max(box.width + (wall ? 12 : 0), minimum * ratio);
+        const height = width / ratio;
+        const offset = wallpaper ? Math.min(height * 0.07, Math.max(0, height - minimum) / 2) : 0;
+        return { x: cx - width / 2, y: cy - height / 2 - offset, width, height };
+    }
     if (wallpaper) {
         // Keep the top third free for the clock, even for a tall monogram.
         const width = Math.max(72, box.width + 18, box.height);
@@ -95,10 +107,10 @@ function dualFrame(width: number, height: number, tile: PlaceTile) {
     surround(width, height, 4, 4, 8, 'outer', tile);
 }
 
-function wallTiles(mosaic: Mosaic, wallpaper: boolean, tile: PlaceTile) {
+function wallTiles(mosaic: Mosaic, wallpaper: boolean, tile: PlaceTile, exact?: Size) {
     const { inset, width, height } = mosaic;
     const frames = [framing(mosaic, true), framing(mosaic, true, 'wide'), framing(mosaic, true, 'compact')];
-    if (wallpaper) frames.push(framing(mosaic, true, undefined, true));
+    if (wallpaper || exact) frames.push(framing(mosaic, true, undefined, wallpaper, exact));
     const top = Math.min(...frames.map(view => view.y)) - 1;
     const bottom = Math.max(...frames.map(view => view.y + view.height)) + 1;
     const left = Math.min(...frames.map(view => view.x)) - 1;
@@ -132,6 +144,13 @@ function bounds(tiles: Tile[]): View {
     return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
+// Grout fills the joints inside each sign. Keep its outer edge under the
+// perimeter tiles so their irregular cuts still define the silhouette.
+function groutBed({ x, y, width, height }: View): View {
+    const inset = 0.15;
+    return { x: x + inset, y: y + inset, width: width - 2 * inset, height: height - 2 * inset };
+}
+
 function placer(tiles: Tile[], colors: Palette, ind: boolean): PlaceTile {
     const finish = random(156);
     const irregularity = ind ? 0.42 : 1;
@@ -157,7 +176,7 @@ function placer(tiles: Tile[], colors: Palette, ind: boolean): PlaceTile {
 
 // One unit is one ordinary Prince Street tessera. The IND grid is 15 rows
 // per capital, so a common 16-unit cap height takes slightly larger pieces.
-export function compose(design: Design, wallpaper = false): Mosaic {
+export function compose(design: Design, wallpaper = false, exact?: Size): Mosaic {
     const { style } = design;
     const ind = style === 'ind';
     const early = style === 'irt';
@@ -210,10 +229,12 @@ export function compose(design: Design, wallpaper = false): Mosaic {
         }
         placeLine(second, center(second.width * scale), cy, scale, place);
     }
-    placeExtras(design, width / 2, height + inset, width + 2 * inset, place);
-    const mosaic = { design, tiles, width, height, inset, bounds: bounds(tiles) };
+    const strip = placeExtras(design, width / 2, height + inset, width + 2 * inset, place);
+    const backing = [groutBed({ x: -inset, y: -inset, width: width + 2 * inset, height: height + 2 * inset })];
+    if (strip) backing.push(groutBed(strip));
+    const mosaic = { design, tiles, width, height, inset, bounds: bounds(tiles), backing };
     const wall: Tile[] = [];
-    wallTiles(mosaic, wallpaper, placer(wall, colors, ind));
+    wallTiles(mosaic, wallpaper, placer(wall, colors, ind), exact);
     mosaic.tiles = wall.concat(tiles);
     return mosaic;
 }

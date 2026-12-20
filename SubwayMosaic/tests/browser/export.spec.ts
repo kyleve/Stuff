@@ -50,6 +50,35 @@ test('wallpaper enforces a wall, validates the pixel budget and exports the disp
     await expect(wall).toBeEnabled();
 });
 
+test('exact PNG dimensions reframe the proof and survive a switch back from SVG', async ({ page }) => {
+    const sheet = await openExport(page);
+    const proof = sheet.locator('#proof');
+    const download = sheet.getByRole('button', { name: 'Download PNG' });
+    await sheet.getByLabel('Custom', { exact: true }).check();
+    await sheet.getByLabel('Exact dimensions').check();
+    await expect(sheet.getByLabel('Long edge in pixels')).toBeHidden();
+    const width = sheet.getByLabel('Width (px)');
+    const height = sheet.getByLabel('Height (px)');
+    for (const [w, h] of [['127', '128'], ['500', ''], ['8000', '4000'], ['128', '513'], ['1537', '128']]) {
+        await width.fill(w);
+        await height.fill(h);
+        await expect(download).toBeDisabled();
+        await expect(sheet.locator('#size-error')).not.toBeEmpty();
+    }
+    await width.fill('1170');
+    await height.fill('2532');
+    await expect(proof).toHaveAttribute('height', '1024');
+    await sheet.getByLabel('SVG', { exact: true }).check();
+    await expect(proof).toHaveAttribute('width', '1024');
+    await sheet.getByLabel('PNG', { exact: true }).check();
+    await sheet.getByLabel('Phone wallpaper').check();
+    await expect(sheet.locator('#file-detail')).toHaveText('1,170 × 2,532 px');
+    await expect(proof).toHaveAttribute('width', '473');
+    await expect(proof).toHaveAttribute('height', '1024');
+    const bytes = await downloadPng(page);
+    expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([1170, 2532]);
+});
+
 test('an exported sign retains transparent space beside a separate arrow', async ({ page }) => {
     const design = { ...initial, directions: [{ text: 'EXIT', arrow: 'left' as const }] };
     const hash = new URL(editableLink(design, 'https://example.org/')).hash;

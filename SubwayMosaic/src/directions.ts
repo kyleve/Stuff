@@ -92,6 +92,7 @@ function strip(design: Design, tabletWidth: number) {
             placeLine(line, center, cy, scale, ind ? (shape) => tile(shape, 'ivory') : tile);
             start += length + space;
         }
+        return { x, y, width, height };
     }
     return { width, height, draw };
 }
@@ -104,9 +105,10 @@ export function placeExtras(design: Design, cx: number, top: number, tabletWidth
     // interfere, center both pieces together and leave a gap between them.
     const offset = band && design.motif ? Math.max(0, (band.width + 2 * size + 16 - tabletWidth) / 2) : 0;
     const shift = Math.min(offset, (size + 8) / 2);
-    band?.draw(cx - shift, cy, tile);
+    const stripBounds = band?.draw(cx - shift, cy, tile);
     if (design.motif) {
         const right = band ? Math.max(tabletWidth / 2 - size, band.width / 2 - shift + 8 + size / 2) : 0;
         placeMotif(design.motif, cx + right, cy, size, tile, [design.text, design.line2].join(' '));
     }
+    return stripBounds;
 }

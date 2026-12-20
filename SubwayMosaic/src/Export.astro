@@ -30,13 +30,13 @@ import './export.css';
                 </div>
             </fieldset>
         </div>
-        <label class="wall-check">
+        <label class="export-check">
             <input id="include-wall" type="checkbox" checked aria-describedby="wall-detail" />
             Include surrounding wall
         </label>
         <p id="wall-detail">Uncheck for a transparent background.</p>
         <fieldset id="resolution">
-            <legend>Long edge</legend>
+            <legend id="size-title">Long edge</legend>
             <output id="file-detail" aria-live="polite"></output>
             <div class="export-choices">
                 <label><input type="radio" name="size" value="1024" />1,024</label>
@@ -45,9 +45,23 @@ import './export.css';
                 <label><input type="radio" name="size" value="custom" />Custom</label>
             </div>
             <div id="custom-size" hidden>
-                <label for="long-edge">Long edge in pixels</label>
-                <input id="long-edge" type="number" inputmode="numeric" min="128" max="8192" step="1"
-                    value="4096" aria-describedby="size-error" />
+                <label class="export-check"><input id="exact-size" type="checkbox" />Exact dimensions</label>
+                <div id="edge-row">
+                    <label for="long-edge">Long edge in pixels</label>
+                    <input id="long-edge" type="number" inputmode="numeric" min="128" max="8192" step="1"
+                        value="4096" aria-describedby="size-error" />
+                </div>
+                <div id="dimension-row" hidden>
+                    <label>Width (px)
+                        <input id="export-width" type="number" inputmode="numeric" min="128" max="8192"
+                            step="1" aria-describedby="size-error" />
+                    </label>
+                    <span aria-hidden="true">×</span>
+                    <label>Height (px)
+                        <input id="export-height" type="number" inputmode="numeric" min="128" max="8192"
+                            step="1" aria-describedby="size-error" />
+                    </label>
+                </div>
             </div>
             <p id="size-error" role="alert"></p>
         </fieldset>

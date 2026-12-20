@@ -71,6 +71,32 @@ void test('both arrows stay lit when a long strip extends far past a single init
     assert.ok(left > 100 && right > 100, `Bright pixels per arrow: ${left}, ${right}`);
 });
 
+void test('a transparent export keeps the joints inside the tablet opaque', () => {
+    const sign = compose(initial);
+    const view = framing(sign, false);
+    const { width, height, pixels } = render(sign, view, 2048, false);
+    const margin = Math.ceil(width / view.width);
+    let holes = 0;
+    for (let y = margin; y < height - margin; y++) {
+        for (let x = margin; x < width - margin; x++) {
+            if (pixels[4 * (y * width + x) + 3] !== 255) holes++;
+        }
+    }
+    assert.equal(holes, 0);
+});
+
+void test('the two signs have separate grout beds with transparent space between them', () => {
+    const sign = compose({ ...initial, directions: [{ text: 'EXIT', arrow: 'left' }] });
+    const view = framing(sign, false);
+    // Lift the tiles to inspect the grout, including spots normally covered by a tile.
+    const { width, pixels } = render({ ...sign, tiles: [] }, view, 640, false);
+    const column = Math.floor(width / 2);
+    const alpha = (y: number) => pixels[4 * (column + width * Math.floor((y - view.y) * width / view.width)) + 3];
+    assert.equal(alpha(sign.height / 2), 255);
+    assert.equal(alpha(sign.height + sign.inset + 6), 0);
+    assert.equal(alpha(view.y + view.height - 3), 255);
+});
+
 function fits(mosaic: Mosaic, view: View) {
     for (const tile of mosaic.tiles) {
         if (tile.material === 'wall') continue;

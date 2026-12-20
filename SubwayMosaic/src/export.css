@@ -78,7 +78,7 @@
     height: 100%;
 }
 
-.wall-check {
+.export-check {
     display: flex;
     align-items: center;
     gap: 9px;
@@ -87,7 +87,7 @@
     padding: 16px 0 2px;
 }
 
-.wall-check input {
+.export-check input {
     margin: 0;
     width: 18px;
     height: 18px;
@@ -118,7 +118,8 @@
     margin-bottom: 8px;
 }
 
-#custom-size:not([hidden]) {
+#edge-row:not([hidden]),
+#dimension-row:not([hidden]) {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -126,12 +127,32 @@
     gap: 8px;
 }
 
-#long-edge {
-    width: 105px;
+#dimension-row label {
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
+}
+
+#dimension-row span {
+    align-self: end;
+    line-height: 40px;
+}
+
+#custom-size input[type='number'] {
     padding: 8px;
     border-radius: 4px;
     border: 1px solid #92928d;
     text-align: right;
+}
+
+#long-edge {
+    width: 105px;
+}
+
+#dimension-row input {
+    width: 100%;
+    margin-top: 4px;
+    font-size: 16px;
 }
 
 .export-actions {

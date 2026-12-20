@@ -35,13 +35,17 @@ function round(n: number) {
     return Math.round(n * 1000) / 1000;
 }
 
+function extent({ x, y, width, height }: View) {
+    return `x="${round(x)}" y="${round(y)}" width="${round(width)}" height="${round(height)}"`;
+}
+
 export function svg(mosaic: Mosaic, view: View, wall = view.width > mosaic.bounds.width): string {
     const { line2, directions } = mosaic.design;
     const text = [mosaic.design.text, line2, ...(directions ?? []).map(d => d.text)].filter(Boolean).join(' / ');
     const title = text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
     const grout = groutColor(mosaic.design);
     const box = [view.x, view.y, view.width, view.height].map(round).join(' ');
-    const extent = `x="${round(view.x)}" y="${round(view.y)}" width="${round(view.width)}" height="${round(view.height)}"`;
+    const backing = wall ? [view] : mosaic.backing;
     const parts = [
         `<svg xmlns="http://www.w3.org/2000/svg" width="${round(view.width * 16)}" height="${round(view.height * 16)}" viewBox="${box}">`,
         `<title>${title}</title>`,
@@ -49,7 +53,7 @@ export function svg(mosaic: Mosaic, view: View, wall = view.width > mosaic.bound
             '<stop stop-color="#fffceb" stop-opacity=".07"/>' +
             '<stop offset=".42" stop-opacity="0"/>' +
             '<stop offset="1" stop-opacity=".075"/></linearGradient></defs>',
-        wall ? `<rect ${extent} fill="${grout}"/>` : '',
+        ...backing.map(bed => `<rect ${extent(bed)} fill="${grout}"/>`),
         `<g stroke="${grout}" stroke-width=".075" stroke-linejoin="round">`,
     ];
     for (const tile of mosaic.tiles) {
@@ -58,7 +62,7 @@ export function svg(mosaic: Mosaic, view: View, wall = view.width > mosaic.bound
         parts.push(`<polygon points="${points}" fill="${enamel(tile, mosaic.design)}"/>`);
     }
     parts.push('</g>');
-    if (wall) parts.push(`<rect ${extent} fill="url(#light)" pointer-events="none"/>`);
+    if (wall) parts.push(`<rect ${extent(view)} fill="url(#light)" pointer-events="none"/>`);
     parts.push('</svg>');
     return parts.join('\n');
 }

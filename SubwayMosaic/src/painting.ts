@@ -1,5 +1,6 @@
 import type { Design } from './design.ts';
 import type { Preview } from './layout.ts';
+import type { Size } from './size.ts';
 import type { Painting, PaintRequest, PaintResult } from './paint.worker.ts';
 
 export function byId<T extends HTMLElement = HTMLElement>(id: string) {
@@ -24,6 +25,7 @@ export function progressIndicator(status: HTMLElement, label: string) {
         }
     };
 }
+
 // A worker keeps typing and scrolling responsive while shading millions of
 // pixels. It returns exactly one result per request, in posting order.
 const artist = new Worker(new URL('./paint.worker.ts', import.meta.url), { type: 'module' });
@@ -43,8 +45,8 @@ export function request(job: PaintRequest) {
     });
 }
 
-export async function raster(design: Design, width: number, wall: boolean, preview?: Preview, wallpaper?: boolean) {
-    const image = await request({ design, width, wall, preview, wallpaper, format: 'raster' });
+export async function raster(design: Design, width: number, wall: boolean, preview?: Preview, wallpaper?: boolean, exact?: Size) {
+    const image = await request({ design, width, wall, preview, wallpaper, exact, format: 'raster' });
     return image && typeof image !== 'string' ? image : null;
 }
 
