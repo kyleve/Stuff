@@ -121,6 +121,24 @@ If neither pair is exact, both remain eligible. If only one is exact, a later ap
 - Start with March 1–10 and 10–20. The phone moves the shared day to 12. The offline tablet later changes the second departure to 11. Falling back to 10–11 for that stay alone would leave 12 / 10. Both stays would be individually valid, yet the phone's confirmed move would be split. Require a coherent result for the whole move or keep it staged. Repeat with the neighbor explicitly excluded in the phone's preview. Then the phone changes only the first stay's departure, so 12 / 10 is intentional.
 - Replay both rows in either order, with separate and combined uploads, after restart and on an empty reader. Require identical dates and provenance. Repeat with a later region edit and a custom preference with and without ties. Verify that a policy cannot bypass validation or create a value. [03](03-transport.md#compare-the-same-outcomes) checks mixed app versions and whether the inputs survive transmission.
 
+## What did the traveler delete?
+
+A traveler explicitly deletes a planned stay on the phone at 09:00. At 10:00 the offline tablet extends that same stay without seeing the deletion. The actions are concurrent because neither device had seen the other's action. **The stay remains deleted**, even though the tablet recorded a later time.
+
+The proposed `.deleteWins` default applies to a deliberate deletion of that object ID committed by an authorized writer. WhereCore identifies what the traveler removed. CloudSyncKit records a tombstone for that identity and resolves the conflict before selecting live fields. Choosing a field from the tablet cannot recreate the stay. If a deletion arrives while the editor is open, a stale Save cannot restore the deleted ID. Recreating the same trip uses a fresh ID.
+
+These are requirements for CloudSyncKit. Today's [manual-day swipe](../2026-11-29-region-selection/06-delete-and-restore-gps.md) can also reset GPS corrections, and [untracking](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L2273-L2285) can affect past reports.
+
+| Action | Required result after sync |
+| --- | --- |
+| [Delete the stay](../../Where/WhereCore/Sources/Forecasting/PlannedStayCoordinator.swift#L86-L92) | The tombstone for the old ID. A replacement with identical dates and a new ID remains visible. |
+| [Delete a manual entry](../2026-11-29-region-selection/06-delete-and-restore-gps.md) | Keep the underlying GPS observations and corrections. Restore to GPS is a separate command. |
+| [Remove a primary region](../2026-11-29-region-selection/02-retain-deselected-regions.md) | The phone removes France while the tablet adds Ontario. France leaves the primary list. Past and future visits to France still count, and Ontario stays on the list even after a retry. |
+
+A missing row or a storage cleanup supplies no evidence that the traveler requested a deletion. A [conditional removal](../../Shared/CloudSyncKit/ROADMAP.md#when-the-last-accommodation-disappears) depends on whether its condition still holds after merging.
+
+Test both delivery orders, duplicate attempts, restart, and a new reader with only the current records and a verified baseline. Require the same visible result and original deletion identity. Replay both the old delete and edit after recreation. Check that a linked save cannot expose a partial change to a neighbor. Run the [compatibility checks](03-transport.md#compare-the-same-outcomes) before resolving the conflict. The [phase 01 replica](experiment-results.md#two-unresolved-outcomes) held the competing inputs and left the outcome undecided.
+
 ## Observe a result across types
 
 ```swift
@@ -155,7 +173,7 @@ Repeat [01's measurements](01-replay.md#what-grows-with-each-save) using disposa
 
 ## Refinement and resume point
 
-December 20 · outline only. [Q-02](README.md#q-02) records the policy decision and the remaining edit versus delete question. Establish how to recover both validated date pairs from compacted records and measure the extra cost. Repeat [the four-date recovery](experiment-results.md#why-a-valid-save-can-get-stuck) on disk. Verify that a snapshot preserves concurrent candidates and the revisions of fields used for validation. Compare with the [in-memory baseline](experiment-results.md#revision-cost) and measure how requirements grow as neighbors change.
+December 20 · outline only. Verify the [Q-02](README.md#q-02) date and deletion decisions on disk. Establish how to recover both validated date pairs from compacted records and measure the extra cost. Repeat [the four-date recovery](experiment-results.md#why-a-valid-save-can-get-stuck) on disk. Verify that a snapshot preserves concurrent candidates and the revisions of fields used for validation. Compare with the [in-memory baseline](experiment-results.md#revision-cost) and measure how requirements grow as neighbors change.
 
 Identify the smallest Where editor and query that exercise the contract. Verify sibling writes through commit, a delayed child, the canceled parent, subscription races, retries and reopening a temporary file. Repeat [#738's competing save](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L126-L164) on disk. A v6 writer prepares to delete a row. A second writer saves a v7 change to it after the v6 writer's final check but before its delete commits. Reopen the file. Verify the raw v7 payload and requirement survive together, a v6 reader cannot use incompatible data, and retrying cannot reapply the delete. A pre-save check alone failed this test in #738.
 

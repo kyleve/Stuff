@@ -4,7 +4,7 @@ A traveler changes the destination of a stay on their iPhone. Their offline iPad
 
 WhereCore would declare what each change means. **CloudSyncKit** would handle how devices save, exchange and combine those changes. A screen should read an ordinary, consistent local result even after months offline.
 
-**[Phase 01 results](experiment-results.md)** · Independent field edits survived. Keeping just the winning revision gave the wrong answer in four of six clock orders. A linked move also needed the dates used to validate it. The [date fallback](02-local-contexts.md#which-dates-should-survive) is a subsequent design decision. Concurrent deletion and real delivery remain open.
+**[Phase 01 results](experiment-results.md)** · Independent field edits survived. Keeping just the winning revision gave the wrong answer in four of six clock orders. A linked move also needed the dates used to validate it. The [date and deletion policies](#q-02) were decided afterwards. Their implementation and real delivery remain unverified.
 
 ## What should survive a save?
 
@@ -49,6 +49,7 @@ This replaces the [original proposal](https://github.com/kyleve/Stuff/blob/2de4d
 
 ## Review focus
 
+- [What did the traveler delete?](02-local-contexts.md#what-did-the-traveler-delete) Can the reader distinguish an explicit deletion from a change to membership, even after a retry?
 - [Two date conflicts](02-local-contexts.md#which-dates-should-survive) Can a clean reader recover the pair that the later author validated while keeping an independent region change?
 - [A valid trip that stalls](experiment-results.md#why-a-valid-save-can-get-stuck) Can each reader discover every date it needs to validate a move after an intermediate date disappears?
 - [Clock rollback](experiment-results.md#when-a-lost-edit-matters) Which competing values can be discarded safely before the next writer reconnects?
@@ -65,7 +66,9 @@ December 19 · revised [#754](https://github.com/kyleve/Stuff/pull/754) at the o
 
 December 19 · the owner requested execution of **01 only**. The primary agent integrated the [local experiment](01-replay.md#progress-and-resume-point), the reviewers' model and cost fixtures, and the [results](experiment-results.md) on `plan/mr-sync` in the current Stuff worktree. [#754](https://github.com/kyleve/Stuff/pull/754) carries the plan and experiment. The experiment left [two unresolved conflicts](experiment-results.md#two-unresolved-outcomes) and [delivery evidence](#q-06) for discussion. No later phase, production change or live trial was requested.
 
-December 20 · the owner agreed to first-class merge policies and composition under [Q-02](#q-02). Updated the design, outlines and roadmap for #754. Next discuss concurrent deletion with the owner. [02](02-local-contexts.md#what-must-hold-across-retries) and [03](03-transport.md#compare-the-same-outcomes) still need to establish that new readers and later edits can recover the intended result. Phase 01 is complete. No further execution requested.
+December 20 · the owner agreed to first-class merge policies and composition under [Q-02](#q-02). Updated the design, outlines and roadmap for #754. [02](02-local-contexts.md#what-must-hold-across-retries) and [03](03-transport.md#compare-the-same-outcomes) still need to establish that new readers and later edits can recover the intended result. Phase 01 is complete. No further execution requested.
+
+December 20 · integrated the owner's distinction between explicit deletion and conditional removal into [Q-02](#q-02), the outlines and the roadmap on #754. The next design question is [what evidence must survive compaction](#q-06). The completed experiment is unchanged. Further execution awaits a request.
 
 ## What crosses the boundary?
 
@@ -74,7 +77,7 @@ WhereCore owns the meaning of a trip, the rules for valid dates and what someone
 Illustrative Swift only. The existing [PlannedStay](../../Where/WhereCore/Sources/Forecasting/PlannedStay.swift) has validated, immutable values. The sketch omits the initializer, nested types, full-model validation and stable field identifiers. Whether macros, property wrappers or a combination generate the declarations is open.
 
 ```swift
-@SyncedModel(.mergeable)
+@SyncedModel(.mergeable, deletion: .deleteWins)
 struct PlannedStay: Identifiable, Hashable, Codable, Sendable {
     @Identity let id: ID
     @Synced(.latestEdit) let region: Region
@@ -123,7 +126,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 | Order | Proposed deliverable | When to refine |
 | --- | --- | --- |
 | 01 | [Test versioned objects, grouped saves and revision costs](01-replay.md) | [Measured locally](experiment-results.md). Read the limits before choosing an API. |
-| 02 | [Build the local context and observation contract](02-local-contexts.md) | Decide [edit versus deletion](#q-02) and verify that the [date fallback](02-local-contexts.md#which-dates-should-survive) has enough evidence. |
+| 02 | [Build the local context and observation contract](02-local-contexts.md) | Identify the evidence needed for [explicit deletion](02-local-contexts.md#what-did-the-traveler-delete) and the [date fallback](02-local-contexts.md#which-dates-should-survive). |
 | 03 | [Test SwiftData locally with CKSyncEngine](03-transport.md) | Check delivery of the [four-date case](experiment-results.md#why-a-valid-save-can-get-stuck), identity and recovery. |
 | 04 | [Adopt CloudSyncKit in Where](04-where.md) | After 02 and 03 establish a viable local and remote path. |
 
@@ -141,7 +144,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 | ID | Behavior | Story | Plans |
 | --- | --- | --- | --- |
 | R-01 | Preserve typed identity, Swift values and declarative model policies behind a context API. Compose standard and custom merge rules for fields and groups. | US-04 | [02](02-local-contexts.md), [04](04-where.md) |
-| R-02 | Save only net edits per commit. Combine independent edits and default to last write for scalar conflicts. Preserve original revisions, authors and times through selection, consolidation and retries. | US-01 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md) |
+| R-02 | Save only net edits per commit. Combine independent edits. Default to the latest scalar edit and let explicit deletion beat concurrent edits to the same ID. Preserve revisions, authors and times through selection, consolidation and retries. | US-01 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-03 | Make each outer save atomic. Publish consistent snapshots across types, nested edits, rollback and partial delivery. Superseded intermediate states may be skipped. | US-02 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md) |
 | R-04 | Preserve unknown compatible data. Prevent incompatible policy execution, unsafe reads, partial reports and destructive older writes, including through delete, reconnect and recovery. | US-03 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-05 | Keep local edits durable and fast to query. Measure revision cost and recover current values and pending work across restart and index repair. | US-01, US-04 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
@@ -152,7 +155,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 
 - **X-01** Limit the first release to demonstrated Where cases. Policies may select or combine existing values. Synthesis of new values is out of scope. No general relationship engine, counter library, universal schema migration or second consumer required.
 - **X-02** Keep production launch, the separate control record, backups and automatic mirroring unchanged during experiments. No personal data, deployment, zone cleanup or retirement of existing protections.
-- **X-03** No implicit deletion from absence, silent exclusion of unsupported data, or expiry of deletion evidence based solely on elapsed time.
+- **X-03** No implicit deletion from absence or cleanup, silent exclusion of unsupported data, or expiry of deletion evidence based solely on elapsed time.
 - **X-04** No final backend, wire format or Swift API commitment. No permanent event log, second database or general conflict recovery UI required.
 
 ## Research and evidence
@@ -171,7 +174,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 
 ### Q-02
 
-**Open · R-01–04, concurrent deletion blocks final policies in 02 and adoption in 04.** December 19 owner discussion settled ordinary conflicts. Use last write wins by default per field or indivisible value. For disconnected edits use the later original UTC edit, its author and a stable tie-break, as in the [shared-edit decisions](../2026-11-29-region-selection/README.md#decisions-and-review). Use a [shared tie-break](01-replay.md#when-two-moves-tie) so equal-time moves cannot split a pair. There is no general conflict picker. Preserve Where's existing preview checks when another edit is already visible before Save. Backup Merge has its own rules.
+**Closed · R-01–04, design decisions for 02–04.** December 19 owner discussion settled ordinary conflicts. Use last write wins by default per field or indivisible value. For disconnected edits use the later original UTC edit, its author and a stable tie-break, as in the [shared-edit decisions](../2026-11-29-region-selection/README.md#decisions-and-review). Use a [shared tie-break](01-replay.md#when-two-moves-tie) so equal-time moves cannot split a pair. There is no general conflict picker. Preserve Where's existing preview checks when another edit is already visible before Save. Backup Merge has its own rules.
 
 December 19 · [01](experiment-results.md#when-a-lost-edit-matters) reproduced the clock-order failure and verified the shared tie-break in the replay. Keep concurrent candidates until superseded for the next experiment. For [reversed dates and deletion versus editing](experiment-results.md#two-unresolved-outcomes), holding the second input preserved evidence but left different valid snapshots on different readers.
 
@@ -179,7 +182,9 @@ December 20 · the owner approved [first-class merge policies](02-local-contexts
 
 For [reversed dates](02-local-contexts.md#which-dates-should-survive), use the independent choices when valid and otherwise select the most recent valid authored date pair. This replaces the experiment's temporary hold for that case when the evidence is available. [01](experiment-results.md#two-unresolved-outcomes) did not test this rule. [02](02-local-contexts.md#what-must-hold-across-retries) must verify convergence and [03](03-transport.md#compare-the-same-outcomes) must verify preservation and mixed-version behavior.
 
-**Remaining decision.** When an edit and a deliberate deletion of the same ID are concurrent, which result should both devices present? Retain both inputs pending that decision. An incompatible client stays blocked regardless of the eventual choice. Settle whole-day overrides under [the manual-day plan](../2026-11-29-region-selection/03-manual-day-edits.md) before adopting that model.
+December 20 · the owner confirmed that [explicit deletion](02-local-contexts.md#what-did-the-traveler-delete) wins by default against concurrent edits to the same identity. This settles the other outcome left open in 01. A side effect has only the scope of the action that caused it. For example, removing the last accommodation can leave the trip empty, but a concurrent addition means the trip survives. The [conditional rule](../../Shared/CloudSyncKit/ROADMAP.md#when-the-last-accommodation-disappears) stays on the roadmap.
+
+[Review](#plan-review) confirmed the design scope. The [compatibility gate](03-transport.md#compare-the-same-outcomes) still applies before resolving a delete. [Q-04](#q-04) covers retention and [Q-06](#q-06) covers complete delivery. Settle whole-day overrides under [the manual-day plan](../2026-11-29-region-selection/03-manual-day-edits.md) before adopting that model.
 
 ### Q-03
 
@@ -219,6 +224,11 @@ December 20, 2026 · source `6074199b5` on #754. Reviewed the policy revision ac
 - An independent technical reviewer found two cases the original comparison missed. Added a [later extension and linked move](02-local-contexts.md#what-must-hold-across-retries), including an explicitly excluded neighbor. Rechecked both schedules and the clean-reader requirement. The phase 01 model covers one writer and fixed outer endpoints. It supplies no verification for these new cases.
 - Documentation only. Checked references, tables and phase dependencies. The Swift sketches illustrate the design. No library implementation, simulation, model run or live trial for this revision.
 
+December 20, 2026 · source `6aa7a9ebf` on #754. Reviewed the deletion decision across the same five pages.
+
+- An independent reader flagged ambiguity about membership and replacement identities. Named France and Ontario separately and rechecked the replacement and accommodation examples.
+- Independent technical review distinguished a committed tombstone from the failed storage operation in #738. Checked the revised cases against that test, the phase 01 replay and the manual-entry and region plans. The outcomes describe requirements. No runtime behavior changed or was verified by this revision.
+
 ## Review and delivery
 
-[STU-391](https://linear.app/kve/issue/STU-391) · initial proposal `296d6ae5-0ce7-4718-bbfe-19eb8b9a94c3`. [Planning PR #754](https://github.com/kyleve/Stuff/pull/754) also carries the December 19 revision `b2d66a41-a0be-467d-b64a-c32b55220c82` for 01–04. [Phase 01](01-replay.md#progress-and-resume-point) implements that revision as an experiment on the same PR. [December 20 policy revision](#q-02) `93a999ee-1198-4eb4-a726-facb4a3f05d3` applies to outlines 02–04 on the same PR. It leaves the completed experiment and its named revision intact.
+[STU-391](https://linear.app/kve/issue/STU-391) · initial proposal `296d6ae5-0ce7-4718-bbfe-19eb8b9a94c3`. [Planning PR #754](https://github.com/kyleve/Stuff/pull/754) also carries the December 19 revision `b2d66a41-a0be-467d-b64a-c32b55220c82` for 01–04. [Phase 01](01-replay.md#progress-and-resume-point) implements that revision as an experiment on the same PR. [December 20 policy revision](https://github.com/kyleve/Stuff/blob/6aa7a9ebf31cc78d3ff5c0250b46db99c67dd7d1/Plans/2026-12-18-cloud-sync-kit/README.md#q-02) `93a999ee-1198-4eb4-a726-facb4a3f05d3` introduced composition. [Deletion revision](#q-02) `c17c10cd-3a8b-461b-8a3d-bd34eda31092` completes the conflict decisions for outlines 02–04 on the same PR. The completed experiment retains its original revision.

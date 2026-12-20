@@ -49,6 +49,10 @@ Use the [two date conflicts](02-local-contexts.md#which-dates-should-survive) to
 
 Repeat with two app versions that would select different pairs from identical inputs. Treat a change in merge semantics as a compatibility change. Establish the required policy version before executing a rule or writing back. Verify that unsupported clients preserve the evidence and cannot publish a conflicting result. Include this evidence in the [first-read and reconnect checks](#what-the-local-experiment-cannot-settle).
 
+Replay the [stay deletion](02-local-contexts.md#what-did-the-traveler-delete) with separate and combined uploads. Delete a stay while the tablet edits it offline. Recreate the stay under a new ID. After a delayed edit or delete, a compatible reader must recover the original tombstone and keep the replacement visible. Repeat with a previously committed v6 tombstone and a concurrent [incompatible v7 edit](../../Where/WhereCore/Tests/CloudSyncKitReplayTests.swift#L597-L631). Preserve both inputs and block v6. Require a capable reader to hide the original ID without losing the v7 bytes or minimum.
+
+Separately, [#738's local race](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L126-L164) empties a region list while a second writer commits a v7 change to New York. The stale v6 save can erase the row. Require the v7 payload and minimum to survive together. Prevent v6 from overwriting the incompatible record. A missing row after this failure must never become an explicit tombstone during upgrade. Hiding an object gives no permission to purge its evidence. [Q-04](README.md#q-04) still governs retirement.
+
 Compare separate and combined transfers for [01's offline workloads](01-replay.md#what-grows-with-each-save). Record attempts, retries, payload bytes, elapsed time to a complete result and first-sync cost. Report actual network bytes separately when observable.
 
 ## What the local experiment cannot settle

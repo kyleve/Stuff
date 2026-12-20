@@ -39,7 +39,18 @@ var booking: Reference<Booking>?
 
 In this hypothetical accommodation model, deleting the trip deletes the accommodation. Deleting a booking clears its reference. Compare typed IDs with direct value navigation, especially for cycles and loading costs. Derive an inverse collection from one authoritative edge where possible.
 
-Before adding general cascade, nullify, deny, historical retention or delete-when-empty policies, replay a difficult case. A phone removes the last accommodation while a tablet adds one offline. Does the trip still exist? Distinguish a missing dependency, a deliberately empty collection and a deleted target. An incomplete import cannot authorize a cascade.
+### When the last accommodation disappears
+
+Suppose a trip is automatically hidden when it has no accommodations. The phone sees one accommodation. The tablet adds another while offline. These two actions on the phone can leave an identical empty screen but require different results when the tablet reconnects.
+
+| Phone action | Result after the tablet's addition arrives |
+| --- | --- |
+| The traveler chooses Delete Trip. | The trip remains deleted under [the explicit deletion rule](../../Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#what-did-the-traveler-delete). |
+| The traveler removes the last visible accommodation. | The trip survives with the tablet's new accommodation. The condition for automatic removal no longer holds. |
+
+Preserve the change to membership. Reevaluate emptiness over the merged relationships whenever new evidence arrives. If a later addition invalidates the condition, keep the original trip identity. An unconditional trip tombstone would lose this distinction. A partial download cannot establish emptiness.
+
+The owner confirmed this distinction on December 20. General relationship policies remain future work. When a real model needs this behavior, replay both orders with a restart and delayed addition. Check that a genuinely empty trip can disappear without making a concurrent addition unrecoverable. Decide how to handle surviving children of an explicitly deleted parent before introducing cascades.
 
 ## When does a bigger editing or query API help?
 
