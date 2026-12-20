@@ -77,6 +77,37 @@ test('MTA signs keep the same lettering through Flat, 3D and 2D, including copie
     await expect(name).toHaveValue('Franklin Av');
 });
 
+test('Prince St keeps its deep blue field in 3D and responds to station lighting', async ({ page }) => {
+    const sample = () => page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => {
+        const { width, height } = canvas;
+        // The middle of the tablet contains cobalt and cream in both crops.
+        // Glare lifts red toward blue and washes out the cobalt.
+        const { data } = canvas.getContext('2d')!.getImageData(width * .2, height * .4, width * .6, height * .2);
+        let cobalt = 0, brightness = 0;
+        for (let i = 0; i < data.length; i += 4) {
+            cobalt += Math.max(0, data[i + 2] - data[i]);
+            brightness += data[i] + data[i + 1] + data[i + 2];
+        }
+        const pixels = data.length / 4;
+        return { cobalt: cobalt / pixels, brightness: brightness / (3 * pixels) };
+    });
+    const reference = await sample();
+    await page.locator('#mode-3d').check();
+    await ready(page);
+    await expect(page.locator('#mode-3d')).toBeChecked();
+    const station = await sample();
+    expect(station.cobalt).toBeGreaterThan(reference.cobalt * .8);
+    expect(station.brightness).toBeGreaterThan(reference.brightness * .8);
+    expect(station).not.toEqual(reference);
+
+    await page.locator('#materials-tab').click();
+    await page.locator('#tile-lighting').selectOption('night');
+    await ready(page);
+    const night = await sample();
+    expect(night.brightness).toBeGreaterThan(station.brightness * .1);
+    expect(night.brightness).toBeLessThan(station.brightness * .95);
+});
+
 test('switching renderers preserves unfinished mosaic fields and the same painted tile', async ({ page }) => {
     await page.locator('#add-line').click();
     await page.locator('#directions-tab').click();

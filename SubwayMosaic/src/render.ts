@@ -154,15 +154,11 @@ export function render(
                 const normal = (d[i + width] - d[i - width]) * 0.51 + (d[i + 1] - d[i - 1]) * 0.21;
                 bevel = edge * (normal * (normal > 0 ? 67 : 30) - 16);
             }
+            // Keep the painted bevels, patina and frame shadow in the
+            // color map. Many of these details are smaller than a mesh cell.
             if (relief) {
-                // The same visible cuts drive the mesh, the glaze and hit
-                // testing. A concealed field tile must not emboss a letter.
                 const slope = (u * tile.tiltX + v * tile.tiltY) * (large ? 48 : 26);
                 relief[i] = amount * ((1 - edge * edge) * 166 + 49 + slope + tile.gloss * 19 + cloud * 7 + rough * 3);
-                // Leave specular reflection and bevel lighting to the 3D lights.
-                glaze = 0;
-                bevel = 0;
-                face = cloud * 9 + rough * 5;
             }
             glaze = min(0.92, glaze * gloss);
             const body = amount * (light * exposure * (1 - 0.14 * edge) - glaze);

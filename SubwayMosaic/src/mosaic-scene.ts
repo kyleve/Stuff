@@ -31,6 +31,23 @@ export function photographTiles(image: Painting, heights: Uint8ClampedArray<Arra
             map: face, alphaTest: .5, displacementMap: relief, displacementScale: .008,
             bumpMap: relief, bumpScale: Math.min(2.5, .00155 * height), roughness: .5 - (design.gloss ?? .5) * .32,
         });
+        // Station light is already painted into the tile colors. Balance
+        // the warm fill against that reference in linear space, and let
+        // other environments illuminate the surface at their own exposure.
+        finish.onBeforeCompile = shader => {
+            shader.uniforms.station = { value: (design.lighting ?? 'station') === 'station' };
+            shader.fragmentShader = 'uniform bool station;\n' + shader.fragmentShader.replace(
+                '#include <opaque_fragment>',
+                `
+                vec3 enamel = station
+                    ? mix(diffuseColor.rgb, totalDiffuse * vec3(.915, .94, .98), .55)
+                    : totalDiffuse;
+                // Reject the broad room reflection that turns cobalt gray.
+                outgoingLight = enamel + max(vec3(0.), totalSpecular - vec3(.045)) * .85;
+                #include <opaque_fragment>
+                `,
+            );
+        };
         scene.add(new THREE.Mesh(shape, finish));
         const night = design.lighting === 'night';
         const day = design.lighting === 'daylight';

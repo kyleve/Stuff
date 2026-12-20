@@ -50,6 +50,7 @@ void test('tile relief uses the original paint indices and leaves open grout at 
     const model = render(mosaic, view, 1160, false, 400, relief);
     const original = render(mosaic, view, 1160, false, 400);
     assert.deepEqual(model.ids, original.ids);
+    assert.deepEqual(model.pixels, original.pixels);
     assert.ok(relief.some(value => value > 200));
     assert.equal(relief[0], 0);
     assert.equal(model.pixels[3], 0);
