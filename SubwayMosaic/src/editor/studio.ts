@@ -2,7 +2,7 @@ import { agencies, agencyFor, allFamilies, bayExample, bayStyle, examplesFor, fa
 import type { BaySign } from '../signs/bay/bay-art.ts';
 import { setupBayControls, visibleBay } from './bay-controls.ts';
 import { bayLink, readBay, validateBay } from '../signs/bay/bay-links.ts';
-import { colorsFor, groutColor, initial, princeStreet, lettering, maxLength, maxPaint, panelName, styles, type Design, type Direction, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
+import { colorsFor, groutColor, initial, princeStreet, lettering, maxLength, maxPaint, panelName, styles, tablets, type Design, type Direction, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
 import type { Painting } from '../rendering/paint.worker.ts';
 import { setupExport } from './export.ts';
 import { isLighting } from '../rendering/lighting.ts';
@@ -74,7 +74,11 @@ function describe(current: Artwork) {
         const name = current.tablet === 'panel' ? '72 St on Broadway, blue and buff decorative mosaic panel'
             : [current.text, current.line2].filter(Boolean).join(' / ');
         const signs = current.directions?.map(d => d.text + ' (' + d.arrow + ')') ?? [];
-        return [name + ' in the ' + styles[current.style].title + ' style', ...signs, current.motif].filter(Boolean).join(', ');
+        const frame = current.tablet;
+        const description = frame && frame !== 'panel' ? name + ', ' + tablets[frame]
+            : name + ' in the ' + styles[current.style].title + ' style';
+        const arrow = frame === 'inlaidArrow' || frame === 'inlaidSerif' ? 'arrow pointing left' : '';
+        return [description, arrow, ...signs, current.motif].filter(Boolean).join(', ');
     }
     if (current.kind === 'bay') {
         const style = bayStyle(current.style);

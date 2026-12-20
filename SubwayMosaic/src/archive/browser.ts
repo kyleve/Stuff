@@ -1,8 +1,9 @@
+import { histories } from '../mosaic/history.ts';
 import { previews } from '../editor/previews.ts';
 import { byId } from '../rendering/painting.ts';
 import { renderExample, type Rendering } from '../signs/agencies.ts';
 import { routeColor, type Artwork } from '../signs/signs.ts';
-import { atStop, coverage, covered, findStops, stops, works, type Filters, type Stop, type Work } from './index.ts';
+import { atStop, coverage, covered, featured, findStops, stops, works, type Filters, type Stop, type Work } from './index.ts';
 import { stationMap } from './map.ts';
 import { photos } from './photos.ts';
 
@@ -87,6 +88,9 @@ export function openArchive(load: (design: Artwork) => void, mode: Rendering) {
         images.watch(canvas, design);
         button.append(canvas, element('span', entry.name), element('strong', 'Edit ↗'));
         article.append(button, element('p', era + ' · ' + designer));
+        if (entry.family === 'mosaic' && histories[entry.name]) {
+            article.append(element('p', histories[entry.name], 'station-history'));
+        }
         if (entry.source) article.append(reference(entry.source, entry.name));
         else article.append(element('p', 'Illustrative design'));
         return article;
@@ -192,7 +196,7 @@ export function openArchive(load: (design: Artwork) => void, mode: Rendering) {
 
     function options(key: keyof Filters, values: string[]) {
         const field = byId<HTMLSelectElement>('archive-' + key);
-        field.options.length = 1;
+        field.replaceChildren(field.options[0]);
         for (const value of new Set(values)) field.add(new Option(value, value));
         field.onchange = () => {
             filters[key] = field.value;
@@ -200,6 +204,10 @@ export function openArchive(load: (design: Artwork) => void, mode: Rendering) {
         };
     }
     options('status', ['With designs', 'Still to model', 'Closed']);
+    const collections = element('optgroup');
+    collections.label = 'Collections';
+    for (const name of featured) collections.append(new Option(name, name));
+    byId('archive-status').append(collections);
     options('borough', stops.map(stop => stop.borough).sort());
     options('route', stops.flatMap(stop => stop.routes).sort());
     options('line', stops.map(stop => stop.line).sort());

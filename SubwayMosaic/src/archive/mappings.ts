@@ -2,6 +2,21 @@
 // Entrances and transfers often serve more than one platform.
 export const exampleStops: Record<string, Record<string, string>> = {
     mosaic: {
+        'Mott Avenue': '222',
+        'N.Y. Central Line': '222',
+        'Pacific Street': 'R31',
+        'To Hudson Tubes': 'R25',
+        'To Vernon Avenue': '721',
+        '65 St · Rowan Street': 'G15',
+        '23 St · Ely Avenue': 'F09',
+        'Van Wyck Boulevard': 'F05',
+        '50 St · West End': 'B14',
+        'Bergen St · BERG’N': 'F20',
+        '23 St · Painted pier': '634',
+        'West 4 St · Track column': 'D20',
+        'Continental Av · Forest Hills': 'G08',
+        '59 St · Lexington Av': 'R11',
+        '61 St · Woodside': '712',
         '81 St – Museum of Natural History': 'A21',
         'Prince St': 'R22',
         '72 St · Historic panel': '123',

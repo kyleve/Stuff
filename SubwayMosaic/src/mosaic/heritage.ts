@@ -1,6 +1,8 @@
 import type { PlaceTile } from '../rendering/geometry.ts';
 import type { Design, Tablet } from './design.ts';
 import { placeLine, typeset } from './lines.ts';
+import { archiveTablet } from './archive-tablet.ts';
+import { pillarPlate, stencilLine, vintageBoard } from './walls/vintage.ts';
 import { caravel } from './caravel.ts';
 import { bleecker } from './bleecker.ts';
 import { broadway } from './broadway.ts';
@@ -9,9 +11,12 @@ import { stepped, tabletFrame } from './tablets.ts';
 
 // Measurements are relative to the same 16-unit capitals as the cut-tile
 // alphabet. Keep the ends intact when the name gets longer than the original.
-function size(tablet: Tablet, run: number, extra: number) {
+function size(tablet: Exclude<Tablet, 'pillar' | 'mott' | 'inlaidSerif' | 'inlaidArrow'>, run: number, extra: number) {
     switch (tablet) {
         case 'stepped': return { width: run + 36, height: 40 + extra };
+        case 'serifEnamel': case 'enamel': return { width: run + 12, height: 24 + extra };
+        case 'stencil': return { width: Math.max(34, run + 10), height: 21 + extra };
+        case 'painted': return { width: run + 6, height: 21 + extra };
         case 'caravel': return { width: run + 66, height: 50 + extra };
         case 'viaduct': return { width: run + 26, height: 32 + extra };
         case 'panel': return { width: 204, height: 116 };
@@ -27,15 +32,29 @@ function size(tablet: Tablet, run: number, extra: number) {
 }
 
 export function historicTablet(tablet: Tablet, design: Design, tile: PlaceTile) {
+    if (tablet === 'pillar') return pillarPlate(design, tile);
+    if (tablet === 'mott' || tablet === 'inlaidArrow' || tablet === 'inlaidSerif') {
+        return archiveTablet(tablet, design, tile);
+    }
+    const board = tablet === 'serifEnamel' || tablet === 'enamel' || tablet === 'painted';
+    // West End used serif ordinals. Most other plates squeezed sans
+    // capitals onto a narrow pier. Keep the width independent of suffixes.
+    const narrow = tablet === 'enamel';
+    const stretch = narrow ? 0.7 : 1;
     const ceramic = tablet !== 'panel' && tablet !== 'broadway';
-    const line = (text: string) => typeset(text, ceramic && tablet !== 'viaduct' && tablet !== 'stepped' ? 'dual' : 'irt', ceramic, design.ordinals);
+    const serif = ceramic && !narrow && !['viaduct', 'stepped', 'painted', 'stencil'].includes(tablet);
+    const ordinals = tablet === 'serifEnamel' && design.ordinals ? 'enamel' : design.ordinals;
+    const line = (text: string) => tablet === 'stencil' && /^\d+$/.test(text)
+        ? stencilLine(text) : typeset(text, serif ? 'dual' : 'irt', ceramic, ordinals);
     const first = line(design.text);
     const second = design.line2 ? line(design.line2) : undefined;
     const scale = design.layout === 'subtitle' ? 0.625 : 1;
     const extra = second ? 4 + 16 * scale : 0;
     const run = Math.max(first.width, (second?.width ?? 0) * scale);
-    const { width, height } = size(tablet, run, extra);
-    if (tablet === 'bleecker') bleecker(width, height, tile);
+    const { width, height } = size(tablet, run * stretch, extra);
+    if (tablet === 'stencil') tile([[0, 0], [width, 0], [width, height], [0, height]], 'field', 1);
+    else if (board) vintageBoard(tablet, width, height, tile);
+    else if (tablet === 'bleecker') bleecker(width, height, tile);
     else if (tablet === 'panel' || tablet === 'broadway') broadway(width, height, tablet === 'panel', tile);
     else if (tablet === 'caravel') caravel(width, height, tile);
     else if (tablet === 'viaduct') enamelBoard(width, height, tile);
@@ -44,7 +63,9 @@ export function historicTablet(tablet: Tablet, design: Design, tile: PlaceTile) 
 
     if (tablet !== 'panel') {
         const letter: PlaceTile = ceramic ? (polygon, material) => {
-            if (material === 'letter') tile(polygon, material, 2);
+            if (material !== 'letter') return;
+            if (narrow) tile(polygon.map(([x, y]) => [width / 2 + (x - width / 2) * stretch, y]), material, 2);
+            else tile(polygon, material, 2);
         } : tile;
         const center = (height - extra) / 2;
         placeLine(first, width / 2, center, 1, letter);

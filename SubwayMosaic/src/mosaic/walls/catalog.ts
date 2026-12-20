@@ -1,3 +1,5 @@
+import { vintageWalls } from './vintage-catalog.ts';
+import { lostWalls } from './lost-catalog.ts';
 import { platformWalls } from './platform-catalog.ts';
 import { originalWalls } from './original-catalog.ts';
 import type { Design } from '../design.ts';
@@ -27,6 +29,8 @@ export const backgrounds = {
     ...originalWalls,
     caravels: { title: 'Columbus · Ships', photo: 'https://forgotten-ny.com/wp-content/gallery/original-28-2-columbus-tablets/columbusterracotta.jpg' },
     ...platformWalls,
+    ...lostWalls,
+    ...vintageWalls,
     viaduct: {
         title: '125 St · Viaduct',
         photo: commons + '125TH_STREET_ELEVATED_TRAIN_PLATFORM_-_NARA_-_548254.jpg',

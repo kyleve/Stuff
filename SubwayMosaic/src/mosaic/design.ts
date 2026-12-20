@@ -13,6 +13,14 @@ export const tablets = {
     union: 'Union Square',
     city: 'Old City Hall',
     stepped: '28 St · Stepped faience',
+    mott: 'Mott Avenue · Mosaic',
+    inlaidArrow: 'Inlaid arrow · Sans serif',
+    inlaidSerif: 'Inlaid arrow · Serif',
+    serifEnamel: 'Platform · Serif enamel',
+    enamel: 'Platform · Narrow enamel',
+    pillar: 'Pillar · Stacked enamel',
+    stencil: 'Pier · Stenciled number',
+    painted: 'Pier · Painted number',
     caravel: 'Columbus Circle · Faience',
     viaduct: '125 St · Enamel board',
 };
@@ -139,6 +147,9 @@ export const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,'-&!/·";
 // Station glazes belong to the selected wall. Only a custom material
 // should follow the user from cream museum tile to City Hall brick.
 const wallGlazes: Partial<Record<Background, string>> = {
+    lostMott: '#dccdb2',
+    westEnd: '#394034', woodside: '#82b1d7', bergen: '#5c5361', continental: '#39322d',
+    lexington59: '#2c3232', westFourth: '#393933',
     city: '#b47b56', viaduct: '#d4d9d5', museum: '#efe9d9', bleecker: '#ece9dd',
 };
 

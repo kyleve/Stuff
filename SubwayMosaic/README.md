@@ -38,6 +38,26 @@ The [inventory](src/archive/inventory.ts) captures the [MTA station list](https:
 
 The [Transit Museum](https://www.nytransitmuseum.org/old-city-hall/) documents the first terminal. The former platform locations and years follow the station histories for [City Hall](https://en.wikipedia.org/wiki/City_Hall_station_(IRT_Lexington_Avenue_Line)), [Worth St](https://en.wikipedia.org/wiki/Worth_Street_station), [18 St](https://en.wikipedia.org/wiki/18th_Street_station_(IRT_Lexington_Avenue_Line)), [91 St](https://en.wikipedia.org/wiki/91st_Street_station_(IRT_Broadway–Seventh_Avenue_Line)) and [South Ferry](https://en.wikipedia.org/wiki/South_Ferry_loops). The outer loop reopened after Sandy. Its closing year is the end of that second period of passenger service.
 
+## Explore Lost New York
+
+In **Station library → Collections**, choose **Lost New York**. The gallery pairs each illustration with its history and photo link. **Try my text** keeps the setting and changes the inscription. The twenty designs include surviving signs that point to places under their earlier names.
+
+![The Lost New York collection with former station names, inlaid arrows and historic captions](docs/screenshots/lost.jpg)
+
+Choose the same collection in the archive’s **All stations** menu to see where the signs belong. For a smaller set, try one of the three groups below.
+
+- **Vanished names** includes eight designs. In the archive, choose **Vanished names** and search for **Mott Avenue** to compare the [old Bronx tablet](https://www.nycsubway.org/perl/show?7911) and the [New York Central arrow](https://forgotten-ny.com/2020/04/new-york-central-mott-haven/). Both belong to today’s 149 St–Hostos station. Without a collection filter, the search also finds Far Rockaway–Mott Av in Queens.
+- **Before Helvetica** includes seven period signs. Look for the raised TH and period in the [1949 view at 50 St](https://forgotten-ny.com/2016/06/50th-street-el-platform-1949/), the apostrophe on the [Bergen pillar](https://forgotten-ny.com/2014/07/bergen-street-cobble-hill-prospect-heights/) and the twin lamps at [61 St](https://forgotten-ny.com/2001/05/reliquaries-of-the-rails-more-subway-odds-and-ends-featuring-ancient-platform-lighting/).
+- **Closed platforms** brings together the four abandoned stops from the first line and the old South Ferry loop.
+
+![A search for the old name Mott Avenue paired with today’s 149 St–Hostos station](docs/screenshots/lost-archive.jpg)
+
+The [1949 enamel plate](https://forgotten-ny.com/wp-content/uploads/2016/06/50st.jpg) has broad serif letters. Select **Frame → Platform · Narrow enamel** for the condensed lettering on later pillar signs. The **Raise street suffixes** checkbox changes the ordinal independently.
+
+![The 50th Street enamel plate set into the wooden windscreen above a bench](docs/screenshots/period.jpg)
+
+These are editable interpretations of photographs. The three inlaid arrows point left as photographed, including [To Hudson Tubes](https://tribecacitizen.com/2018/01/10/nosy-neighbor-what-are-the-hudson-tubes/). The **Directions** tab adds separate strips. [Continental Avenue](https://forgotten-ny.com/2024/07/continental-avenue/) wraps two editable fields into five rows on the center pillar. On the [Lexington Avenue pier](https://www.nytransitmuseum.org/vignelli/), a stencil cuts the digits. Change **Wall → Plaque lettering** to replace LEX. on the small avenue plate. That plate stays with the wall when you export. Platform scenery draws on the photographs, with repeated details to fill wider frames.
+
 ## Follow the original 28 stops
 
 In **Station library → Collections → Original 28**, follow the [1904 IRT](https://www.nytransitmuseum.org/subway-day/) from City Hall up the East Side, across 42nd Street and up Broadway to 145th Street. Each card keeps its stop number even when you filter the list. **Try my text** also works on this route.

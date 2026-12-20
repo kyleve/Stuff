@@ -1,3 +1,4 @@
+import { histories } from '../mosaic/history.ts';
 import { previews } from './previews.ts';
 import { byId } from '../rendering/painting.ts';
 import { agencies, renderExample, type DesignFamily, type Rendering } from '../signs/agencies.ts';
@@ -114,7 +115,12 @@ export function setupLibrary(
             const design = tryText(entry.design, lettering);
             if (design) {
                 const node = card(entry, renderExample(design, mode.value as Rendering));
-                if (sequence) {
+                if (group?.history) {
+                    const caption = document.createElement('p');
+                    caption.className = 'station-history';
+                    caption.textContent = histories[entry.name];
+                    node.append(caption);
+                } else if (sequence) {
                     const stop = sequence.indexOf(entry.name) + 1;
                     node.querySelector('.station-meta span')!.textContent = 'Stop ' + stop + ' of ' + sequence.length;
                 }
