@@ -183,3 +183,28 @@ test('hidden entrance instructions stay in the local draft without blocking anot
     await elevator.fill('Elevator on the corner');
     await ready(page);
 });
+
+test('rounding the PNG short edge still fills the outermost background pixels', async ({ page }) => {
+    await choose(page, 'lirr');
+    await page.locator('#rail-name').fill('A');
+    await page.locator('#rail-left').clear();
+    await page.locator('#rail-right').clear();
+    await ready(page);
+    await page.locator('#export-button').click();
+    await page.locator('#wall-margin').fill('0');
+    await page.locator('input[name=size][value=custom]').check();
+    // A 5:1 plate at this long edge is 205.4 pixels tall. Fitting it into
+    // the rounded 205px without extending the wall leaves a pixel per side.
+    await page.locator('#long-edge').fill('1027');
+    const png = await download(page);
+    const edges = await page.evaluate(async data => {
+        const image = new Image();
+        image.src = 'data:image/png;base64,' + data;
+        await image.decode();
+        const context = document.createElement('canvas').getContext('2d')!;
+        context.canvas.width = image.width;
+        context.drawImage(image, 0, 0);
+        return [0, 1026].map(x => context.getImageData(x, 100, 1, 1).data[3]);
+    }, png.toString('base64'));
+    expect(edges).toEqual([255, 255]);
+});

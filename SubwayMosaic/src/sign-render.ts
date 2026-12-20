@@ -25,10 +25,18 @@ export function signImage(job: SignRequest, measure: Measure) {
         x: (boards[0].width - width) / 2, y: 0, width,
         height: Math.max(...boards.map(board => board.y + board.height)),
     };
-    const view = preview ? fit(box, preview === 'compact') : exportFrame(box, wall, frame, 40);
-    const aspect = frame.exact ?? frame.wallpaper ?? view;
+    const crop = preview ? fit(box, preview === 'compact') : exportFrame(box, wall, frame, 40);
+    const aspect = frame.exact ?? frame.wallpaper ?? crop;
     if (!validSize(aspect, job.width)) return;
     const size = dimensions(aspect, job.width);
+    // Rounding the short edge can leave a sliver beyond the SVG viewBox.
+    // Extend the background to those pixels without stretching the sign.
+    const unit = Math.max(crop.width / size.width, crop.height / size.height);
+    const view = {
+        x: crop.x + (crop.width - size.width * unit) / 2,
+        y: crop.y + (crop.height - size.height * unit) / 2,
+        width: size.width * unit, height: size.height * unit,
+    };
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${size.height}" viewBox="${view.x} ${view.y} ${view.width} ${view.height}" font-family="${fontFamily}" xml:space="preserve">
         <defs>
             <linearGradient id="sheen" x2=".12" y2="1">
