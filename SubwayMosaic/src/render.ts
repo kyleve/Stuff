@@ -110,6 +110,10 @@ export function render(
     const falloff = 2 / max(132, mosaic.bounds.width);
     const ind = style === 'ind';
     const scale = 1 / pitch;
+    // Highlight strength and base height are constant across each piece.
+    // Sample height by position so a change in wall margin cannot shift it.
+    const glints = mosaic.tiles.map(tile => clamp((tile.gloss - 0.77) / 0.23) ** 4);
+    const bedHeights = relief ? mosaic.tiles.map(tile => noise(tile.x * 3.1, tile.y * 3.1)) : [];
     for (let row = 0, i = 0; row < height; row++) {
         const y = view.y + (row + 0.5) * scale;
         const overhead = 1.01 - 0.0033 * min(25, max(-25, y - mosaic.height / 2));
@@ -142,7 +146,7 @@ export function render(
             const edgeDistance = max(-x, x - mosaic.width, -y, y - mosaic.height);
             const patina = clamp((noise(x * 0.22 - 21, y * 0.21) + 0.03) * 2) * wear;
             let face = (u * tile.tiltX + v * tile.tiltY) * 15 + cloud * 10 + rough * 6;
-            let glaze = (1 - 0.65 * v + 0.2 * u) * (ind ? 0.31 : 0.2) * clamp((tile.gloss - 0.77) / 0.23) ** 4;
+            let glaze = (1 - 0.65 * v + 0.2 * u) * (ind ? 0.31 : 0.2) * glints[ids[i]];
             if (wall) {
                 // In 3D the reflected strip follows the actual surface normal.
                 const reflection =
@@ -170,9 +174,7 @@ export function render(
             // Keep the painted bevels, patina and frame shadow in the
             // color map. Many of these details are smaller than a mesh cell.
             if (relief) {
-                // Anchor each piece to its position, independent of how many
-                // wall tiles were added when framing the wallpaper.
-                const bed = noise(tile.x * 3.1, tile.y * 3.1);
+                const bed = bedHeights[ids[i]];
                 const slope = (u * tile.tiltX + v * tile.tiltY) * (large ? 76 : 42);
                 const lip = 1 - clamp(rim / ((large ? .16 : .095) * (1 + .65 * bed)));
                 const crown = 8 * (1 - min(1, u * u + v * v));
