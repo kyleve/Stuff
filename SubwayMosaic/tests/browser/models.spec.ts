@@ -1,8 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-
-// Desktop WebGL can take over 20 seconds to shade a mosaic on a shared runner.
-const mosaic3DTimeout = 40_000;
+import { mosaic3DTimeout, prepareMosaic3D } from './mosaic-3d.ts';
 
 async function ready(page: Page, timeout = 20_000) {
     await expect(page.locator('#export-button')).toBeEnabled({ timeout });
@@ -27,11 +25,7 @@ async function open(page: Page, id: string) {
 
 test.beforeEach(async ({ page }, { project, tags }) => {
     test.slow();
-    if (process.env.CI && project.name === 'desktop' && tags.includes('@mosaic')) {
-        // Set the width before the first 2D sample. The 3D preview still spans
-        // two 2048px WebGL sections and uses the same wide crop as the reference.
-        await page.setViewportSize({ width: 1024, height: 850 });
-    }
+    if (tags.includes('@mosaic')) await prepareMosaic3D(page, project.name);
     await page.goto('./');
     await ready(page);
     test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), 'WebGL 2 required');
