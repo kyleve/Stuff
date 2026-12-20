@@ -141,98 +141,181 @@ function woodside({ sign, crop, tile, white }: WallContext) {
 // The trackside columns stand in front of very different rolling stock.
 // A low view across the platform catches the steel car behind the pillar,
 // its roof lighting and part of the overhead route board.
-function forestHillsCar(tile: WallTile, x: number, roof: number, base: number, top: number, bottom: number) {
-    const box = panel(tile);
-    const h = base - roof;
-    const label = (word: string, cx: number, y: number, size: number, color: string) =>
-        placeLine(typeset(word, 'irt', true), cx, y, size, (shape, material) => {
-            if (material === 'letter') tile(shape, color, .8);
-        });
-    for (let y = roof; y > top; y -= 56) {
-        box(x, y - 56, 340, 56, '#696358');
-        box(x, y - 22, 340, 18, '#38342e');
-        box(x, y - 12, 340, 4, '#e9ebda');
-    }
-    for (let y = base; y < bottom; y += 64) box(x, y, 340, 64, '#2d2b28');
-    box(x, roof, 340, h, '#938d80');
-    box(x, roof + 5, 340, 5, '#dad8c6');
-    box(x, roof + 11, 340, 2, '#534e48');
-    const canopy = roof + Math.min(36, h * .4);
-    box(x, roof + 16, 340, canopy - roof - 16, '#3c3936');
-    box(x, canopy, 340, 1.8, '#f3eed2');
-    const doorTop = canopy + 5, windows = Math.min(64, base - doorTop - 9);
-    for (let d = 0; d < 5; d++) {
-        const u = x + 68 * d;
-        box(u, doorTop, 68, base - doorTop, '#6d685f');
-        box(u + 1, doorTop, 65, base - doorTop, '#b5ad9d');
-        box(u + 3, doorTop, 2, base - doorTop, '#cdc9bb');
-        if (d === 1 || d === 3) {
-            const cx = u + 34;
-            if (d === 1) {
-                box(cx - 21, doorTop + 4, 42, 14, '#222424');
-                label('8994', cx, doorTop + 11, .56, '#efebd6');
-            }
-            if (windows > 45) {
-                tile(disc(cx, doorTop + 40, 15), '#eeecde', .75);
-                label('MTA', cx, doorTop + 40, .34, '#282827');
-            }
-        } else {
-            box(u + 6, doorTop + 3, 56, windows, '#48443b');
-            box(u + 9, doorTop + 6, 50, windows - 6, '#282c2b');
-            box(u + 11, doorTop + 9, 45, 2, '#e6e1ba');
-        }
+function platformLabel(tile: WallTile, word: string, x: number, y: number, height: number, color: string, elevation = .75) {
+    placeLine(typeset(word, 'irt', true), x, y, height / 16, (shape, material) => {
+        if (material === 'letter') tile(shape, color, elevation);
+    });
+}
+
+// Rubber seals have a much tighter radius on the inside of the glass.
+function glazing(tile: WallTile, x: number, y: number, w: number, h: number, rim: number, glass: string) {
+    for (const inset of [0, rim * .32, rim]) {
+        const left = x + inset, top = y + inset, right = x + w - inset, bottom = y + h - inset;
+        const r = 2 * rim - inset;
+        tile([
+            [left, top + r], [left + .28 * r, top + .28 * r], [left + r, top],
+            [right - r, top], [right - .28 * r, top + .28 * r], [right, top + r],
+            [right, bottom - r], [right - .28 * r, bottom - .28 * r], [right - r, bottom],
+            [left + r, bottom], [left + .28 * r, bottom - .28 * r], [left, bottom - r],
+        ], inset === 0 ? '#c7bcab' : inset === rim ? glass : '#272729', .5);
     }
 }
 
-// Use paired door windows on the pale stainless car and small divided
-// windows on the dark prewar car visible behind the BERG’N sign.
-function platform({ sign, tile, crop, white }: WallContext, stainless: boolean) {
+function forestHillsCar({ tile, crop, sign }: WallContext, x: number, numbered: boolean) {
     const box = panel(tile);
-    const body = '#362d26';
-    const shadow = '#191d1d';
-    const edge = '#584337';
-    const { x, y, width: w, height: h } = sign;
-    const roof = y - 8, bottom = y + h + 16;
-    const center = x + w / 2;
-    const step = stainless ? 340 : 80;
-    for (let u = start(center - step / 2, step, crop.x); u < crop.x + crop.width; u += step) {
-        if (stainless) {
-            forestHillsCar(tile, u, roof, bottom, crop.y, crop.y + crop.height);
+    const roof = sign.y - 8, base = sign.y + Math.max(126, sign.height) + 16;
+    for (let y = roof; y > crop.y; y -= 56) {
+        box(x, y - 56, 340, 56, '#b0a996');
+        box(x, y - 22, 340, 18, '#38342e');
+        box(x, y - 12, 340, 4, '#e9ebda');
+    }
+    for (let y = base; y < crop.y + crop.height; y += 64) box(x, y, 340, 64, '#2d2b28');
+    box(x, roof, 340, base - roof, '#8d8b81', .2);
+    box(x, roof + 12, 340, 4, '#fefdf1');
+    box(x, roof + 16, 340, 9, '#343338');
+    // The overhead route board crosses the gap between cars 8994 and 8995.
+    const fascia = roof + 33, door = fascia + 31;
+    box(x, fascia - 4, 340, 2, '#faf6ef');
+    box(x, fascia, 340, door - fascia, '#323237');
+    box(x, fascia, 340, 1.4, '#b9babe');
+    box(x, door - 1.5, 340, 2.5, '#211f20');
+    if (numbered) {
+        tile(disc(x + 69, fascia + 10, 6.3), '#f8a638', .72);
+        platformLabel(tile, 'M', x + 69, fascia + 10, 6.5, '#ffffeb');
+        platformLabel(tile, '6 AV LOCAL', x + 102, fascia + 9, 5.8, '#fffcef');
+        platformLabel(tile, 'VIA 53 STREET', x + 106, fascia + 18, 5, '#fffcef');
+    }
+    box(x, door, 340, base - door, '#54514b', .25);
+    for (let i = 0; i < 5; i++) {
+        const u = x + 68 * i, center = u + 34;
+        if (numbered && (i === 1 || i === 3)) {
+            box(u + 1, door, 66, base - door, '#c9c7b9', .3);
+            box(u + 1, door, 66, 4, '#8a8679');
+            box(u + 5, door + 4, 3, base - door - 4, '#e0dfd4');
+            box(u + 62, door, 5, base - door, '#858277');
+            box(center - 21, door + 15, 42, 17, '#8a877d');
+            box(center - 20, door + 15, 40, 15, '#232326');
+            platformLabel(tile, i === 1 ? '8994' : '8995', center, door + 22.5, 12.5, '#fffeea');
+            tile(disc(center, door + 54, 18), '#eeeede', .65);
+            tile(disc(center - 5, door + 49, 6.5), '#253857', .7);
+            platformLabel(tile, 'MTA', center - 5, door + 49, 3.6, '#eeeede');
+            platformLabel(tile, 'NEW YORK CITY', center, door + 59, 2.4, '#353849');
+            platformLabel(tile, 'SUBWAY', center - 5, door + 63, 2.4, '#353849');
             continue;
         }
-        for (let v = roof; v > crop.y; v -= 32) {
-            box(u, v - 32, 80, 32, '#352d26');
-            box(u, v - 18, 80, 12, '#8e6748');
-            box(u + 1, v - 13, 78, 2, '#ffe9ac', .4);
-            box(u, v - 5, 80, 2, '#282827', .7);
+        box(u + 1, door + 1, 65, base - door - 1, '#bcbcb2', .3);
+        box(u + 2, door + 1, 2, base - door - 1, '#e5e1cd');
+        box(u + 64, door + 1, 2, base - door - 1, '#686763');
+        glazing(tile, u + 7, door + 4, 53, 69, 3, '#303538');
+        const v = door + 69;
+        const shine = i % 2 ? 28 : 40;
+        tile([[u + 12, door + 9], [u + shine, door + 9], [u + 18, v], [u + 12, v]], '#656967');
+        box(u + 12, door + 10, 42, 2.3, '#fff9d0');
+        box(u + 39, door + 13, 2, 55, '#827d6b');
+        box(u + 11, v - 10, 45, 3.5, '#484b4d');
+        box(u + 5, v + 6, 57, 1.5, '#e1e0d6');
+    }
+}
+
+// The Bergen photograph catches the curved end of a 5 train. Let the side
+// of the car recede behind the post instead of repeating the cab on both sides.
+function bergenCar({ tile, sign, crop }: WallContext) {
+    const box = panel(tile);
+    const { x, y, width: w } = sign;
+    const cx = x + w + 33, roof = y - 11, base = roof + 49;
+    const end = crop.x + crop.width, floor = crop.y + crop.height;
+    for (let u = start(cx - 35, 94, crop.x); u < end; u += 94) {
+        for (let v = roof; v > crop.y; v -= 40) {
+            box(u, v - 40, 94, 40, '#886049', .15);
+            box(u, v - 15, 94, 13, '#b69174', .2);
+            box(u, v - 5, 94, 2, '#513829', .3);
+            box(u + 6, v - 10, 2, 9, '#795947', .3);
+            tile(disc(u + 7, v - 6, 1.5), '#fff1c8', .4);
         }
-        for (let v = bottom; v < crop.y + crop.height; v += 36) {
-            box(u, v, 80, 36, '#212a2b');
-            box(u, v + 3, 80, 2, '#706457');
-        }
-        box(u, roof, 80, bottom - roof, body, .3);
-        for (let i = 0; i < 3; i++) box(u, roof + 1.5 * i, 80, 1, edge, .35);
-        for (const d of [0, 1, 2, 3]) {
-            const a = u + d * 20;
-            const door = d === 1 || d === 2;
-            if (door) box(a + .5, roof + 5, 19, bottom - roof - 6, shadow, .4);
-            box(a + 1, roof + 6, 18, bottom - roof - 8, body, .5);
-            box(a + 2, y, 16, h + 2, edge, .65);
-            box(a + 3, y + 1, 14, h, '#252828', .7);
-            box(a + 4, y + 2, 12, h - 2, '#454138', .5);
-            box(a + 4.5, y + 3, 11, 1.5, '#9b6f48', .55);
-            tile([[a + 16, y + 5], [a + 16, y + h - 1], [a + 4, y + h - 1]], '#303536', .55);
-            box(a + 3, y + h / 2, 14, 1.4, shadow, .65);
-            if (door) box(a + 7, y + h + 6, 6, 1.5, edge, .8);
+        box(u, roof, 94, 49, '#332327', .1);
+        box(u, roof + 11, 94, 24, '#654331', .2);
+        box(u, roof + 15, 94, 3, '#412d2b', .2);
+        for (let v = base; v < floor; v += 64) box(u, v, 94, 64, '#302024', .1);
+        for (const a of [u, u + 48]) {
+            box(a, roof, 6, 60, '#bf987a', .3);
+            box(a, roof, 1, 60, '#e1c7ac', .35);
+            box(a, base - 8, 6, 19, '#473431', .4);
         }
     }
-    // The short pillar plates scarcely project past the edges of the steel.
-    const color = white;
+    const left = cx - 26, right = cx + 26;
+    // Compress the side panels toward the far end. Anchor the vanishing
+    // point to the cab, so a wider frame doesn't change the perspective.
+    const sideWall: WallTile = (shape, color, elevation) => tile(shape.map(([a, b]) => {
+        const distance = Math.min(1, (left - a) / 175);
+        return [a, b + distance * .52 * (roof + 21 - b)];
+    }), color, elevation);
+    const sidePanel = panel(sideWall);
+    for (let u = start(left, 42, crop.x); u < left - .01; u += 42) {
+        sidePanel(u, roof + 6, 42, 43, '#473334', .35);
+        sidePanel(u, base, 42, 8, '#2d2121', .35);
+        sidePanel(u, base + 3, 42, 6, '#956f52', .4);
+        sidePanel(u, roof + 6, 42, 2, '#8c705d');
+        for (let i = 0; i < 5; i++) sidePanel(u, base - 15 + 2 * i, 42, .55, '#785546', .4);
+        for (const v of [u + 1, u + 10, u + 24]) {
+            const door = v < u + 24;
+            if (door) sidePanel(v, roof + 9, 8.5, 37, '#694d40', .4);
+            const width = door ? 7 : 16;
+            glazing(sideWall, v + .7, roof + 11, width, 14, .8, '#342b2d');
+            sidePanel(v + 2, roof + 13, width - 3, .8, '#be8c60');
+            sidePanel(v + 2, roof + 19, width - 3, 1, '#86614d');
+        }
+    }
+    tile([[left, base], [left, roof + 10], [left + 3, roof + 6], [cx - 11, roof + 1], [cx, roof],
+        [cx + 11, roof + 1], [right - 3, roof + 6], [right, roof + 10], [right, base]], '#ac8066', .5);
+    box(cx - 8, roof + 2, 18, 45, '#37292d');
+    box(cx - 8, roof + 2, 18, 9, '#221e20');
+    platformLabel(tile, '5', cx - 4, roof + 6, 6, '#f6cb86');
+    platformLabel(tile, 'JAMAICA', cx + 4, roof + 5, 2, '#e9c59c');
+    platformLabel(tile, '169 ST', cx + 4, roof + 8, 2, '#e9c59c');
+    tile(disc(cx, roof + 20, 5), '#a37e64', .65);
+    tile(disc(cx, roof + 20, 4.4), '#372f30', .7);
+    box(cx - 4.5, roof + 19.5, 9, .85, '#c09c79', .75);
+    for (const side of [-1, 1]) {
+        const a = side < 0 ? left + 1 : cx + 10;
+        box(a, roof + 10, 15, 36, side < 0 ? '#dab69f' : '#835947');
+        box(a + 1, roof + 11, 1, 35, '#efcead');
+        glazing(tile, a + 1, roof + 11, 13, 14, 1, '#402e2e');
+        box(a + 3, roof + 12.5, 5, 11, '#694e43');
+        box(a + 2, roof + 27, 11, .7, '#f1ccb0');
+        box(a + 12, roof + 27, .7, 15, '#523735');
+        for (const v of [roof + 8, roof + 42]) {
+            tile(disc(cx + 11 * side, v, 2), '#492f2d', .65);
+            tile(disc(cx + 11 * side, v, 1.15), v < base - 10 ? '#fff2d7' : '#f58058', .7);
+        }
+    }
+    box(left, base - 3, 52, 3, '#765541', .65);
+    box(left, base - 3, 52, .7, '#d4af8d', .7);
+    box(left + 4, base, 44, 8, '#322525');
+    for (const a of [left + 5, right - 12]) {
+        box(a, base + 1, 7, 9, '#4d3830');
+        box(a, base + 1, 7, 1.2, '#8d6953');
+    }
+    box(cx - 5, base, 10, 5, '#7c6653');
+    box(cx - 2, base + 1, 5, 3, '#392924');
+}
+
+function platform(context: WallContext, stainless: boolean) {
+    const { sign, tile, crop, white } = context;
+    const box = panel(tile);
+    const { x, y, width: w, height: h } = sign;
+    if (stainless) {
+        const origin = x + w / 2 - 170;
+        for (let i = Math.floor((crop.x - origin) / 340); origin + 340 * i < crop.x + crop.width; i++) {
+            forestHillsCar(context, origin + 340 * i, i === 0);
+        }
+    } else {
+        bergenCar(context);
+    }
     for (let v = start(y - 60, 120, crop.y); v < crop.y + crop.height; v += 120) {
-        box(x - 5, v, w + 10, 120, '#211e1d');
-        box(x - 4, v, w + 7, 120, color, .9);
-        box(x - 4, v, 1, 120, stainless ? '#615348' : '#96818a', 1.05);
-        box(x + w + 2, v, 1, 120, '#332d2a', .95);
+        box(x - 5, v, w + 10, 120, '#211e1d', 1);
+        box(x - 4, v, w + 7, 120, white, 1.1);
+        box(x - 4, v, 1, 120, stainless ? '#615348' : '#dbbfab', 1.25);
+        box(x + w + 2, v, 1, 120, '#332d2a', 1.15);
     }
     box(x - .5, y, w + 1, h + 1.5, '#14191a', 1.2);
 }
@@ -275,69 +358,154 @@ function pier({ crop, sign, tile, white }: WallContext) {
     box(x - .25, y - .25, w + .5, h + .5, '#736853', 1.1);
 }
 
-// Two trackside views of riveted steel, one with a handrail climbing
-// diagonally past the plate, one with the Lexington stairs seen head-on.
+// The bright opening behind the railing is a train doorway. Draw the
+// far side of the car first so the grab poles cross the seat and window.
+function fourthStreet({ crop, sign, tile }: WallContext) {
+    const { x, y, width: w } = sign;
+    const box = panel(tile);
+    const end = crop.x + crop.width, floor = crop.y + crop.height;
+    const top = y - 13, sill = y + 38;
+    for (let u = start(x + w + 1, 86, crop.x); u < end; u += 86) {
+        for (let v = top; v > crop.y; v -= 46) {
+            box(u, v - 46, 86, 46, '#484338', .15);
+            box(u, v - 13, 86, 13, '#f3dabe', .3);
+            for (let j = 1; j < 9; j += 1.6) box(u, v - j, 86, .65, '#b18b62', .35);
+        }
+        for (let v = sill; v < floor; v += 64) box(u, v, 86, 64, '#b3a492', .2);
+        box(u, top, 86, sill - top, '#cbb598', .25);
+        box(u, top, 86, 8, '#fff9e5', .3);
+        box(u, top, 86, 1, '#d3cec1');
+        box(u, top + 7, 32, 41, '#dddcd6', .3);
+        glazing(tile, u + 1, top + 9, 29, 23, 1.4, '#697074');
+        box(u + 4, top + 11, 23, 4, '#bac2c2');
+        box(u + 3, top + 32, 27, 4, '#c68c64');
+        box(u + 3, top + 36, 27, 2, '#8b5a41');
+        box(u + 4, top + 38, 25, 6, '#504a47');
+        for (const a of [u + 5, u + 23]) {
+            box(a, top + 5, 1.7, 40, '#76726a');
+            box(a, top + 5, .75, 40, '#fffdea');
+            for (const v of [top + 20, top + 26, top + 32]) {
+                tile([[a - 5, v + 3], [a + 1, v], [a + 1, v + 1], [a - 5, v + 4]], '#fffbde', .6);
+            }
+        }
+        box(u + 32, top + 4, 1.5, 44, '#76675a');
+        box(u + 34, top + 3, 50, 44, '#e6caa2', .4);
+        box(u + 35, top + 3, 1.5, 44, '#fff9df');
+        box(u + 82, top + 3, 1, 44, '#988168');
+        glazing(tile, u + 41, top + 5, 35, 26, 1.6, '#797870');
+        box(u + 44, top + 8, 29, 4, '#f8f6dc');
+        box(u + 43, top + 14, 31, 1.5, '#e1ccb0');
+        box(u + 60, top + 16, 2, 13, '#cfc9b9');
+        box(u, sill - 4, 86, 3, '#5a534e');
+        box(u, sill - 1, 86, 1.7, '#f3bf5a');
+    }
+    // A second green column stands behind the track beam at the left.
+    for (let v = start(y - 50, 100, crop.y); v < floor; v += 100) {
+        box(x - 49, v, 40, 100, '#242526', .75);
+        box(x - 48, v, 22, 100, '#436158', .8);
+        box(x - 45, v, 1, 100, '#879181', .88);
+        box(x - 41, v, 3, 100, '#27473e', .88);
+        box(x - 26, v, 1, 100, '#656860', .88);
+        for (let j = 4; j < 100; j += 10) {
+            tile(disc(x - 31, v + j, 1), '#253c34', .9);
+            tile(disc(x - 31, v + j - .45, .7), '#738878', .95);
+            tile(disc(x - 20, v + j, .8), '#464741', .9);
+        }
+    }
+    const base = x + w + 21, foot = sill + 5;
+    tile([[base, foot], [base + 96, foot - 96], [base + 96, foot - 73], [base, foot + 23]], '#403d3b', .8);
+    for (let i = 0; i < 16; i++) {
+        const a = base + i * 6, v = foot - 6 * i;
+        box(a, v - 1, 6, 8, '#514e48', .82);
+        box(a - .4, v - 1, 6.4, 1, '#aa9372', .85);
+        for (const j of [0, 3]) {
+            box(a + j, v - 25 - j, i % 5 === 0 && !j ? 2 : .9, 29, '#231f1c', .9);
+        }
+    }
+    for (const v of [foot - 26, foot + 3]) {
+        tile([[base, v], [base + 96, v - 96], [base + 96, v - 93], [base, v + 3]], '#2e2924', .94);
+        tile([[base, v], [base + 96, v - 96], [base + 96, v - 95.3], [base, v + .7]], '#907e69', .98);
+    }
+}
+
+function lexingtonStairs({ crop, sign, tile }: WallContext) {
+    const { x, y, width: w } = sign;
+    const box = panel(tile);
+    const end = crop.x + crop.width, floor = crop.y + crop.height;
+    for (let u = start(x + w + 23, 77, crop.x); u < end; u += 77) {
+        for (let v = start(y - 19, 112, crop.y); v < floor; v += 112) {
+            box(u, v, 77, 112, '#1c2020', .15);
+            box(u, v, 77, 18, '#454642', .25);
+            box(u, v + 4, 77, 2, '#8e8d7e', .35);
+            box(u + 12, v + 17, 9, 95, '#343835', .35);
+            box(u + 13, v + 18, 1, 94, '#61625a', .4);
+            box(u + 38, v + 23, 29, 21, '#444441', .35);
+            box(u + 40, v + 25, 25, 17, '#282a2a', .4);
+            box(u + 42, v + 27, 21, 2, '#8c8b7d', .45);
+        }
+    }
+    // Each step fills more of the picture as it approaches the platform.
+    const landing = y - 9;
+    let v = landing;
+    for (let i = 0; v < floor; i++) {
+        const rise = Math.min(10, 3 + i * .34);
+        box(x - 99, v, 99, rise, '#4a4946', .8);
+        box(x - 99, v, 99, rise * .18, '#827f74', .84);
+        box(x - 99, v + rise * .18, 99, rise * .21, '#292826', .82);
+        v += rise;
+    }
+    tile([[x - 99, landing], [x - 52, landing], [x - 99, landing + 75]], '#202322', .84);
+    for (let i = 0; i < 8; i++) {
+        const a = x - 57 - 5 * i;
+        box(a, landing + 8 * i, 1.35, 12, '#77776c', .86);
+    }
+    tile([[x - 57, landing], [x - 54, landing], [x - 98, landing + 70],
+        [x - 101, landing + 70]], '#353633', .87);
+    for (const a of [x - 22, x - 5]) {
+        for (const offset of [16, 43, 70]) {
+            box(a - .56 * offset, landing + offset, 1.9, 20, '#222421', .88);
+            box(a - .56 * offset, landing + offset, .5, 20, '#b09977', .89);
+        }
+        tile([[a, landing], [a + 3, landing], [a - 53, landing + 100], [a - 56, landing + 100]], '#1b1d1c', .92);
+        tile([[a, landing], [a + .7, landing], [a - 55.3, landing + 100], [a - 56, landing + 100]], '#78766d', .93);
+    }
+    for (let v = start(y - 60, 120, crop.y); v < floor; v += 120) {
+        box(x - 110, v, 13, 120, '#222923', .86);
+        box(x - 100, v, 1, 120, '#737561', .88);
+    }
+    box(x - 115, y - 25, 230, 18, '#54544d');
+    box(x - 115, y - 20, 230, 9, '#bcb9ab');
+    for (let a = x - 110; a < x + 115; a += 7) tile(disc(a, y - 13, .8), '#55544f', .65);
+}
+
+function lexingtonBoards({ tile, sign }: WallContext) {
+    const box = panel(tile);
+    const { x, y, width: w } = sign;
+    for (const a of [x - Math.max(81, 100 - w / 2), x + w / 2]) {
+        box(a - 48, y - 19, 96, 18, '#151816', 1);
+        box(a - 47, y - 19, 94, 16, '#dbd9ce', 1.1);
+        platformLabel(tile, a < x ? 'STREET & UPTOWN' : 'ESCALATOR - STREET', a, y - 15, 5.6, '#222420', 1.2);
+        platformLabel(tile, a < x ? 'LEXINGTON AVE LINE' : 'IRT DOWNTOWN', a, y - 8, 5.6, '#222420', 1.2);
+        if (a >= x) {
+            tile([[a - 39, y - 8], [a - 36, y - 11], [a - 33, y - 8],
+                [a - 35, y - 8], [a - 35, y - 5], [a - 37, y - 5], [a - 37, y - 8]], '#858578', 1.2);
+        }
+    }
+}
+
 function stairs(context: WallContext, lexington: boolean) {
     const { crop, sign, tile } = context;
     const box = panel(tile);
-    const { x, y, width: w, height: h } = sign;
-    const end = crop.x + crop.width, floor = crop.y + crop.height;
-    for (let u = start(x + w + 20, 56, crop.x); u < end; u += 56) {
-        for (let v = start(y - 21, 76, crop.y); v < floor; v += 76) {
-            box(u, v, 56, 76, '#1c2424', .2);
-            box(u, v + 10, 40, 60, lexington ? '#433f36' : '#9c8c72', .3);
-            box(u, v + 10, 40, 4, lexington ? '#715e48' : '#eddbba', .4);
-            for (const a of [u + 2, u + 21]) {
-                box(a, v + 16, 17, 39, '#726756', .4);
-                box(a + 1, v + 17, 15, 37, '#252a29', .45);
-                box(a + 2, v + 18, 13, 35, '#38423f', .5);
-                box(a + 2, v + 20, 13, 2, lexington ? '#947f56' : '#d3c5a1', .5);
-                box(a + 2, v + 32, 13, 1.4, '#171b1a', .55);
-            }
-            box(u + 42, v, 13, 76, '#345047', .5);
-            box(u + 43, v, 1, 76, '#708776', .65);
-            for (let j = 14; j < 76; j += 11) {
-                tile(disc(u + 52, v + j, 1.1), '#152520', .8);
-                tile(disc(u + 52, v + j - .4, .84), '#4c655b', .9);
-            }
-            box(u, v, 56, 8, '#514d40', .6);
-            box(u, v + 5, 56, 1.5, '#908169', .7);
-        }
-    }
-    if (lexington) {
-        for (let v = y - 9; v < floor; v += 6) {
-            box(x - 86, v, 85, 6, '#3c3830', .35);
-            box(x - 86, v, 85, 1.5, '#807768', .5);
-            box(x - 86, v + 1.5, 85, 1, '#211f1e', .4);
-        }
-        for (const a of [x - 69, x - 24]) {
-            tile([[a, y - 9], [a + 2, y - 9], [a - 20, y + 84], [a - 22, y + 84]], '#141613', .8);
-        }
-        box(x - 86, y - 16, 95, 6, '#b7ae97');
-        box(x - 86, y - 16, 95, 1, '#514438');
-        for (let v = start(y - 60, 120, crop.y); v < floor; v += 120) {
-            box(x - 97, v, 13, 120, '#222923', .8);
-            box(x - 94, v, 2, 120, '#737561', .95);
-        }
-    } else {
-        const base = x + w + 6, foot = y + h + 30;
-        for (let i = 0; i < 16; i++) {
-            const a = base + i * 6, v = foot - 6 * i;
-            box(a, v, 6, 12, '#524738', .5);
-            box(a, v, 6, 1.6, '#c4ad80', .65);
-            box(a + 1, v - 25, 1.75, 25, '#17191b', .8);
-        }
-        for (const v of [foot - 25, foot + 5]) {
-            tile([[base, v], [base + 96, v - 96], [base + 96, v - 92], [base, v + 4]], '#29251f', .9);
-            tile([[base, v], [base + 96, v - 96], [base + 96, v - 95], [base, v + 1]], '#7b6b52', 1);
-        }
-    }
+    const { x, y, width: w } = sign;
+    const floor = crop.y + crop.height;
+    if (lexington) lexingtonStairs(context);
+    else fourthStreet(context);
     const side = lexington ? Math.max(4, (38 - w) / 2) : 10;
     for (let v = start(y - 60, 120, crop.y); v < floor; v += 120) {
-        box(x - side - 3, v, w + 2 * side + 6, 120, '#151919', .7);
-        box(x - side, v, w + 2 * side, 120, context.white, .9);
-        box(x - side - 1.5, v, 1.5, 120, '#626865', 1);
-        box(x + w + side, v, 1.5, 120, '#4c4a42', 1);
+        box(x - side - 3, v, w + 2 * side + 6, 120, '#151919', 1);
+        box(x - side, v, w + 2 * side, 120, context.white, 1.1);
+        box(x - side - 1.5, v, 1.5, 120, '#626865', 1.2);
+        box(x + w + side, v, 1.5, 120, '#4c4a42', 1.2);
         for (const a of [x - side / 2, x + w + side / 2]) {
             for (let r = v + 6; r < v + 120; r += 12) {
                 tile(disc(a, r, 1.5), '#171819', 1.3);
@@ -346,6 +514,7 @@ function stairs(context: WallContext, lexington: boolean) {
         }
     }
     if (!lexington) return;
+    lexingtonBoards(context);
     // The 1968 photograph shows a separate plate below the painted number.
     // A direction or motif extends below the main sign. Start this
     // plaque after the last foreground piece so both lines stay visible.
