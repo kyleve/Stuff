@@ -132,7 +132,7 @@ export function bleecker(width: number, height: number, place: PlaceTile) {
     }
 }
 
-function rosette(tile: PlaceTile, x: number, y: number, radius: number, petals: number) {
+export function rosette(tile: PlaceTile, x: number, y: number, radius: number, petals: number) {
     const point = (angle: number, r: number): Point => [x + radius * r * cos(angle), y + radius * r * sin(angle)];
     for (let i = 0; i < petals; i++) {
         const theta = (i * 2 + 1) * PI / petals;
@@ -145,7 +145,7 @@ function rosette(tile: PlaceTile, x: number, y: number, radius: number, petals: 
 
 // A tapered ribbon, cast in one piece. Keeping the two contours together
 // avoids a grout joint at every turn of the spiral.
-function scroll(tile: PlaceTile, x: number, y: number, radius: number, angle: number, turn = 1) {
+export function scroll(tile: PlaceTile, x: number, y: number, radius: number, angle: number, turn = 1) {
     const edge = (side: number): Polygon => Array.from({ length: 37 }, (_, i) => {
         const theta = angle + turn * (i - 36) * PI / 12;
         const r = radius * (0.15 + 0.79 * i / 36 + side * (0.06 + 0.04 * sin(i * PI / 36)));

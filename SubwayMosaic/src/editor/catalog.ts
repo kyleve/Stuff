@@ -98,7 +98,7 @@ export const series: Collection[] = [
     {
         name: 'Historic tilework',
         note: 'New York · Explore the original 72 St panel, an editable adaptation and the raised ceramics of the early IRT.',
-        includes: ({ design }) => !('kind' in design) && (!!design.tablet || design.motif === 'stockade'),
+        includes: ({ design }) => !('kind' in design) && (!!design.tablet || design.background === 'stockade'),
     },
     {
         name: 'Early IRT',

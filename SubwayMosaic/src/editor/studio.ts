@@ -2,7 +2,7 @@ import { agencies, agencyFor, allFamilies, bayExample, bayStyle, examplesFor, fa
 import type { BaySign } from '../signs/bay/bay-art.ts';
 import { setupBayControls, visibleBay } from './bay-controls.ts';
 import { bayLink, readBay, validateBay } from '../signs/bay/bay-links.ts';
-import { colorsFor, groutColor, initial, lettering, maxLength, maxPaint, panelName, styles, type Design, type Direction, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
+import { colorsFor, groutColor, initial, princeStreet, lettering, maxLength, maxPaint, panelName, styles, type Design, type Direction, type Motif, type Style, type Tablet, type TileColor } from '../mosaic/design.ts';
 import type { Painting } from '../rendering/paint.worker.ts';
 import { setupExport } from './export.ts';
 import { isLighting } from '../rendering/lighting.ts';
@@ -13,7 +13,9 @@ import { setupSignControls } from './sign-controls.ts';
 import { readSign, signLink, validateSign } from '../signs/sign-links.ts';
 import { families, isFlat, placements, type Artwork, type TransitSign } from '../signs/signs.ts';
 import { setupLibrary } from './library.ts';
-import { selectPanel, setupPickers } from './pickers.ts';
+import { stations } from '../mosaic/stations.ts';
+import { backgroundFor, backgrounds, type Background } from '../mosaic/walls/catalog.ts';
+import { selectPanel, setupPickers, updateWall } from './pickers.ts';
 
 const second = byId<HTMLInputElement>('second');
 const layout = byId<HTMLSelectElement>('layout');
@@ -50,7 +52,7 @@ const tablet = byId<HTMLSelectElement>('tablet');
 const swatches = document.querySelectorAll<HTMLInputElement>('input[name="palette"]');
 const eras = document.querySelectorAll<HTMLInputElement>('input[name="style"]');
 const samples = document.querySelectorAll<HTMLCanvasElement>('[data-style]');
-let design = { ...initial };
+let design = { ...princeStreet };
 
 let active: Artwork = design;
 const previewProgress = progressIndicator(byId('progress'), () => 'kind' in active ? 'Updating sign…' : 'Updating mosaic…');
@@ -98,6 +100,7 @@ function describe(current: Artwork) {
 
 
 function updatePalette() {
+    updateWall(design);
     byId('tablet-picker').hidden = design.style !== 'irt';
     tablet.value = design.tablet ?? '';
     byId('lettering').hidden = design.tablet === 'panel';
@@ -253,6 +256,8 @@ async function refresh() {
             pieces = image.pieces;
             message.textContent = '';
             sign.hidden = false;
+            if ('kind' in current) sign.removeAttribute('aria-description');
+            else sign.setAttribute('aria-description', 'Station wall, ' + backgrounds[backgroundFor(current)].title);
             sign.setAttribute('aria-label', (current.view === 'model' ? '3D scene, ' : '') + describe(current));
             exportButton.disabled = zoom.disabled = copy.disabled = false;
             break;
@@ -306,7 +311,7 @@ function edit(changes: Partial<Design> = {}) {
     byId('materials-tab').classList.toggle('used', !!design.lighting || !!design.colors || !!design.grout || design.light !== undefined || design.gloss !== undefined || !!design.paint?.length);
     paintTip();
     updatePalette();
-    if (changes.style || document.activeElement === name || !design.text) setZoom(false);
+    if (changes.background || changes.style || document.activeElement === name || !design.text) setZoom(false);
     queue(design, design.text ? undefined : problem || '');
 }
 
@@ -507,6 +512,8 @@ function load(next: Artwork) {
     }
     paint.checked = false;
     design = { ...next };
+    // Keep a legacy panel’s implicit Broadway courses when adding lettering.
+    if (next.tablet === 'panel') design.background = backgroundFor(next);
     tileLight.value = next.lighting ?? 'station';
     lines(next.line2 !== undefined);
     name.value = next.text;
@@ -542,7 +549,17 @@ compact.onchange = () => {
 for (const input of eras) input.onchange = () => recut({
     style: input.value as Style, palette: 0, colors: undefined, tablet: undefined,
 });
-tablet.onchange = () => recut({ tablet: tablet.value ? tablet.value as Tablet : undefined });
+for (const input of document.querySelectorAll<HTMLInputElement>('[name="background"]')) {
+    input.onchange = () => {
+        pieces = undefined;
+        edit({ background: input.value as Background });
+    };
+}
+tablet.onchange = () => {
+    const frame = tablet.value as Tablet | '';
+    const match = stations.find(s => s.design.tablet === frame);
+    recut({ tablet: frame || undefined, background: match?.design.background ?? design.background });
+};
 byId('add-name').onclick = () => {
     recut({ tablet: 'broadway' });
     name.focus();
@@ -597,7 +614,7 @@ byId('shuffle').onclick = () => {
 byId('reset').onclick = () => {
     history.replaceState(null, '', location.pathname + location.search);
     changed.delete(currentFamily());
-    const example = !('kind' in active) ? initial : active.kind === 'bay'
+    const example = !('kind' in active) ? princeStreet : active.kind === 'bay'
         ? bayExample(bayStyle(active.style)) : examplesFor(active.kind)[0].design;
     load(renderExample(example, rendering()));
 };
@@ -632,7 +649,7 @@ function openLink() {
     // the old file, preview and manual-copy link before switching walls.
     for (const dialog of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) dialog.close();
     const shared = readBay(location.hash) ?? readSign(location.hash) ?? readDesign(location.hash);
-    load(shared ?? initial);
+    load(shared ?? princeStreet);
     if (shared) changed.add(currentFamily());
     if (location.hash && !shared) notice.textContent = 'This link could not be read. Showing the original design.';
 }

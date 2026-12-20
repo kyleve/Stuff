@@ -1,0 +1,90 @@
+import { rectangle, type PlaceTile } from '../../rendering/geometry.ts';
+import { broadway, courses } from '../broadway.ts';
+import { broadway as broadwayDesign, colorsFor, type Design } from '../design.ts';
+import type { View } from '../layout.ts';
+import { backgroundFor } from './catalog.ts';
+import { dualArea, dualWall } from './dual.ts';
+import type { WallContext, WallSubject } from './geometry.ts';
+import { indArea, indWall } from './ind.ts';
+import { irtArea, irtWall } from './irt.ts';
+
+interface Wall {
+    area: View;
+    pitch: number;
+    square: boolean;
+    draw?: (context: WallContext) => void;
+}
+
+export function stationWall(design: Design, subject: WallSubject): Wall {
+    const id = backgroundFor(design);
+    const { bounds } = subject;
+    switch (id) {
+        case 'plain':
+            return { area: bounds, square: design.style === 'ind', pitch: design.style === 'ind' ? 5.8 : 4.5 };
+        case 'broadway': {
+            if (design.tablet === 'panel') return { area: bounds, square: false, pitch: 4.5 };
+            // Fit both ornaments and the original 14- and 9-course bands.
+            const height = Math.max(116, bounds.height + 40);
+            const scale = height / 116;
+            const area = {
+                x: bounds.x - 80 * scale, y: bounds.y + (bounds.height - height) / 2 - 2.5 * scale,
+                width: bounds.width + 160 * scale, height,
+            };
+            return { area, square: false, pitch: 4.5, draw: broadwayWall };
+        }
+        case 'astor': case 'bleecker': case 'stockade': case 'city':
+            return { area: irtArea(id, subject), square: false, pitch: 4.5, draw: context => irtWall(id, context) };
+        case 'prince': case 'canal': case 'montrose': case 'cypress':
+            return {
+                area: dualArea(id, subject), square: id !== 'prince',
+                pitch: id === 'prince' ? 4.5 : id === 'montrose' ? 7.2 : 9,
+                draw: context => dualWall(id, context),
+            };
+        default:
+            return { area: indArea(id, subject), square: true, pitch: 5.8, draw: context => indWall(id, context) };
+    }
+}
+
+function broadwayWall({ area, crop, tile, white }: WallContext) {
+    const colors = colorsFor(broadwayDesign);
+    const scale = area.height / 116;
+    const offset = (left: number): PlaceTile => (points, material, elevation) => {
+        tile(points.map(([x, y]) => [left + x * scale, area.y + y * scale]),
+            material === 'porcelain' ? white : colors[material], elevation);
+    };
+    const left = 4 * Math.floor(crop.x / (4 * scale));
+    const right = 4 * Math.ceil((crop.x + crop.width) / (4 * scale));
+    courses(left, right, 116, offset(0));
+    for (const x of [area.x, area.x + area.width - 80 * scale]) {
+        broadway(80, 116, 'ornament', offset(x));
+    }
+}
+
+export function layWall(wall: Wall, design: Design, context: WallContext, place: PlaceTile) {
+    const { sign, crop, tile, white } = context;
+    const { pitch: h, square } = wall;
+    const w = square ? h : 2 * h;
+    const bottom = crop.y + crop.height;
+    const right = crop.x + crop.width;
+    const id = backgroundFor(design);
+    const extend = id === 'broadway' && design.tablet === 'panel';
+    // City Hall lays its own Roman brick all the way to the edge.
+    if (id !== 'city') {
+        for (let row = Math.floor((crop.y - sign.y) / h); row * h + sign.y < bottom; row++) {
+            const start = sign.x - (square ? 0 : ((row & 1) * w) / 2);
+            const y = row * h + sign.y;
+            const behind = y >= sign.y && y + h <= sign.y + sign.height;
+            if (extend && behind) continue;
+            for (let col = Math.floor((crop.x - start) / w); col * w + start < right; col++) {
+                const x = col * w + start;
+                if (behind && x >= sign.x && x + w <= sign.x + sign.width) continue;
+                tile(rectangle(x, y, w, h), white);
+            }
+        }
+    }
+    if (extend) {
+        courses(4 * Math.floor(crop.x / 4), 0, sign.height, place);
+        courses(sign.width, 4 * Math.ceil(right / 4), sign.height, place);
+    }
+    wall.draw?.(context);
+}

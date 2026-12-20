@@ -1,3 +1,4 @@
+import { backgrounds } from './walls/catalog.ts';
 import { readLighting } from '../rendering/lighting.ts';
 import { arrows, lettering, maxLength, maxPaint, motifs, panelName, styles, tablets, tileColors, type Design, type Direction, type TileColor } from './design.ts';
 
@@ -6,6 +7,7 @@ export function editableLink(design: Design, address: string) {
     const fields = new URLSearchParams({
         v: '1', name: design.text, style: design.style, palette: String(design.palette), wear: String(design.wear),
     });
+    if (design.background) fields.set('background', design.background);
     if (design.tablet) fields.set('tablet', design.tablet);
     if (design.view) fields.set('view', design.view);
     if (design.lighting) fields.set('env', design.lighting);
@@ -51,6 +53,11 @@ export function readDesign(hash: string): Design | undefined {
     const lighting = readLighting(fields);
     if (lighting === null) return;
     const design: Design = { text, style, palette, wear };
+    if (fields.has('background')) {
+        const background = fields.get('background');
+        if (fields.getAll('background').length !== 1 || !member(backgrounds, background)) return;
+        design.background = background;
+    }
     if (fields.has('tablet')) {
         const tablet = fields.get('tablet');
         if (style !== 'irt' || fields.getAll('tablet').length !== 1 || !member(tablets, tablet)) return;

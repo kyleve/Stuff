@@ -205,7 +205,11 @@ test('Prince St keeps its deep blue field in 3D and responds to station lighting
 });
 
 test('the strip reflected in the white wall tiles fades when gloss is turned down', { tag: '@mosaic' }, async ({ page }) => {
-    // The top of both Prince St crops includes the white wall above the frame.
+    // Use the original white tile field. The Prince St frieze now
+    // occupies the top of the decorated crop in place of these tiles.
+    await page.click('#walls-tab');
+    await page.getByRole('radio', { name: 'Plain tile' }).check();
+    await ready(page);
     // Count bright reflections without depending on their exact position.
     const highlights = () => page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => {
         const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height * .28);

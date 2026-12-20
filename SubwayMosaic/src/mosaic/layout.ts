@@ -1,4 +1,4 @@
-import { courses } from './broadway.ts';
+import { layWall, stationWall } from './walls/wall.ts';
 import { historicTablet } from './heritage.ts';
 import { random, rectangle, type Material, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
 import { colorsFor, type Design, type Palette } from './design.ts';
@@ -29,6 +29,8 @@ export interface Mosaic {
     height: number;
     inset: number;
     bounds: View;
+    wallArea: View;
+    wallPitch: number;
     backing: View[];
     frame: ExportFrame;
 }
@@ -44,12 +46,8 @@ export interface ExportFrame {
     exact?: Size;
 }
 
-function wallPitch(mosaic: Mosaic) {
-    return mosaic.design.style === 'ind' ? 5.8 : 4.5;
-}
-
 export function framing(mosaic: Mosaic, wall: boolean, preview?: Preview): View {
-    const box = mosaic.bounds;
+    const box = wall ? mosaic.wallArea : mosaic.bounds;
     const cx = box.x + box.width / 2;
     const cy = box.y + box.height / 2;
     if (preview) {
@@ -65,7 +63,7 @@ export function framing(mosaic: Mosaic, wall: boolean, preview?: Preview): View 
         const height = width / aspect;
         return { x: cx - width / 2, y: cy - height / 2, width, height };
     }
-    return exportFrame(box, wall, mosaic.frame, wallPitch(mosaic));
+    return exportFrame(box, wall, mosaic.frame, mosaic.wallPitch);
 }
 
 export function exportFrame(box: View, wall: boolean, frame: ExportFrame, pitch: number): View {
@@ -129,30 +127,13 @@ function dualFrame(width: number, height: number, tile: PlaceTile) {
     surround(width, height, 4, 4, 8, 'outer', tile);
 }
 
-function wallTiles(mosaic: Mosaic, tile: PlaceTile) {
-    const { inset, width, height } = mosaic;
+function wallCrop(mosaic: Mosaic): View {
     const frames = [framing(mosaic, true), framing(mosaic, true, 'wide'), framing(mosaic, true, 'compact')];
     const top = Math.min(...frames.map(view => view.y)) - 1;
     const bottom = Math.max(...frames.map(view => view.y + view.height)) + 1;
     const left = Math.min(...frames.map(view => view.x)) - 1;
     const right = Math.max(...frames.map(view => view.x + view.width)) + 1;
-    const square = mosaic.design.style === 'ind';
-    const h = wallPitch(mosaic);
-    const w = square ? h : 2 * h;
-    for (let row = Math.floor((top + inset) / h); row * h - inset < bottom; row++) {
-        const start = -inset - (square ? 0 : ((row & 1) * w) / 2);
-        const y = row * h - inset;
-        for (let col = Math.floor((left - start) / w); col * w + start < right; col++) {
-            const x = col * w + start;
-            if (mosaic.design.tablet === 'panel' && y >= 0 && y + h <= height) continue;
-            if (x >= -inset && x + w <= width + inset && y >= -inset && y + h <= height + inset) continue;
-            tile(rectangle(x, y, w, h), 'wall');
-        }
-    }
-    if (mosaic.design.tablet === 'panel') {
-        courses(4 * Math.floor(left / 4), 0, height, tile);
-        courses(width, 4 * Math.ceil(right / 4), height, tile);
-    }
+    return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
 // Measure the cut pieces rather than assuming the main tablet is widest.
@@ -177,10 +158,10 @@ function groutBed({ x, y, width, height }: View): View {
     return { x: x + inset, y: y + inset, width: width - 2 * inset, height: height - 2 * inset };
 }
 
-function placer(tiles: Tile[], colors: Palette, ind: boolean, backdrop = false): PlaceTile {
+function placer(tiles: Tile[], colors: Palette, ind: boolean, backdrop = false) {
     const finish = random(156);
     const irregularity = ind ? 0.42 : 1;
-    return (points, material, elevation = 0) => {
+    return (points: Polygon, material: Material, elevation = 0, color = colors[material]) => {
         // Distorting shared corners in world space keeps adjacent pieces together.
         const shape = points.map(([x, y]): Point => [
             x + irregularity * (0.16 * noise(0.36 * x, 0.27 * y) + 0.078 * noise(2 * x, 1.4 * y)),
@@ -194,7 +175,7 @@ function placer(tiles: Tile[], colors: Palette, ind: boolean, backdrop = false):
         const tint = material === 'letter' || material === 'wall' || material === 'porcelain' ? 0.52 : 1;
         const shade = (dice() + dice() - 1) * 19 * tint;
         const hue = (dice() - 0.5) * 13 * tint;
-        const hex = parseInt(colors[material].slice(1), 16);
+        const hex = parseInt(color.slice(1), 16);
         const rgb: Tile['rgb'] = [(hex >> 16) + shade + hue, ((hex >> 8) & 255) + shade, (hex & 255) + shade - hue];
         tiles.push({ shape, material: backdrop ? 'wall' : material, x, y, rgb, elevation, tiltX: dice() - 0.5, tiltY: dice() - 0.5, gloss: dice() });
     };
@@ -271,11 +252,21 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
         const hex = parseInt(color.slice(1), 16);
         piece.rgb = [hex >> 16, (hex >> 8) & 255, hex & 255];
     }
-    const backing = [groutBed({ x: -inset, y: -inset, width: width + 2 * inset, height: height + 2 * inset })];
+    const sign = { x: -inset, y: -inset, width: width + 2 * inset, height: height + 2 * inset };
+    const backing = [groutBed(sign)];
     if (strip) backing.push(groutBed(strip));
-    const mosaic = { design, tiles, width, height, inset, bounds: bounds(tiles), backing, frame };
+    const subject = { sign, bounds: bounds(tiles), text: design.text };
+    const pattern = stationWall(design, subject);
+    const mosaic = {
+        design, tiles, width, height, inset, bounds: subject.bounds, backing, frame,
+        wallArea: pattern.area, wallPitch: pattern.pitch,
+    };
     const wall: Tile[] = [];
-    wallTiles(mosaic, placer(wall, colors, ind, true));
+    const backdrop = placer(wall, colors, ind, true);
+    layWall(pattern, design, {
+        ...subject, area: pattern.area, crop: wallCrop(mosaic), white: colors.wall,
+        tile: (shape, color, elevation) => backdrop(shape, 'wall', elevation, color),
+    }, backdrop);
     mosaic.tiles = wall.concat(tiles);
     return mosaic;
 }

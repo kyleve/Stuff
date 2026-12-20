@@ -26,6 +26,11 @@ test('customize a station and restore the artwork, signs and finish on a second 
     await library.getByRole('button', { name: /Use 81 St/ }).click();
     await ready(page);
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', /NATURAL HISTORY.*MUSEUM \(left\).*monarch/);
+    await panel(page, 'Wall');
+    await expect(page.getByRole('radio', { name: '81 St · Museum' })).toBeChecked();
+    await expect(page.locator('#wall-photo')).toHaveAttribute('href', /81_Street_wall/);
+    await page.getByRole('radio', { name: 'Canal St' }).check();
+    await panel(page, 'Design');
     await page.locator('#name').fill('Sea & Sky');
     await page.locator('#second').fill("Children's Museum");
     await page.locator('#layout').selectOption('subtitle');
@@ -44,7 +49,7 @@ test('customize a station and restore the artwork, signs and finish on a second 
     const url = new URL(await page.locator('#manual-link').inputValue());
     expect(url.pathname).toBe(new URL(page.url()).pathname);
     expect(readDesign(url.hash)).toMatchObject({
-        text: 'SEA & SKY', line2: "CHILDREN'S MUSEUM", layout: 'subtitle', style: 'ind', motif: 'whale',
+        text: 'SEA & SKY', line2: "CHILDREN'S MUSEUM", layout: 'subtitle', style: 'ind', motif: 'whale', background: 'canal',
         directions: [{ text: 'MUSEUM', arrow: 'both' }, { text: 'PLANETARIUM', arrow: 'right' }],
         colors: { letter: '#edcba9', field: '#221f4b' }, grout: '#234567', light: 0.33, gloss: 0.77,
     });
@@ -54,6 +59,8 @@ test('customize a station and restore the artwork, signs and finish on a second 
     await ready(other);
     await expect(other.locator('#name')).toHaveValue('SEA & SKY');
     await expect(other.locator('#sign')).toHaveAttribute('aria-label', /SEA & SKY.*PLANETARIUM.*whale/);
+    await panel(other, 'Wall');
+    await expect(other.getByRole('radio', { name: 'Canal St' })).toBeChecked();
     await panel(other, 'Materials');
     await expect(other.locator('#light')).toHaveValue('33');
     await expect(other.locator('input[data-color="grout"]')).toHaveValue('#234567');
@@ -143,7 +150,7 @@ test('library and keyboard-operated design panels fit and expose accessible cont
     await page.locator('.station-choice').first().click();
     await ready(page);
     await page.locator('#design-tab').focus();
-    for (const tab of ['design', 'directions', 'art', 'materials']) {
+    for (const tab of ['design', 'walls', 'directions', 'art', 'materials']) {
         await expect(page.locator('#' + tab)).toBeVisible();
         await check();
         await page.keyboard.press('ArrowRight');
@@ -224,6 +231,9 @@ test('the 72 St panel can become a named tablet and keep its frame in an editabl
     await ready(page);
     await expect(page.locator('#name')).toBeHidden();
     await expect(page.locator('#tablet')).toHaveValue('panel');
+    await panel(page, 'Wall');
+    await expect(page.getByRole('radio', { name: '72 St · Broadway' })).toBeChecked();
+    await panel(page, 'Design');
     await page.locator('#add-name').click();
     await expect(page.locator('#tablet')).toHaveValue('broadway');
     await page.fill('#name', 'West Side');
@@ -245,8 +255,33 @@ test('the 72 St panel can become a named tablet and keep its frame in an editabl
     await expect(page.locator('#tablet')).toHaveValue('broadway');
     await expect(page.locator('#name')).toHaveValue('WEST SIDE');
     await expect(page.locator('#mode-3d')).toBeChecked();
+    await panel(page, 'Wall');
+    await expect(page.getByRole('radio', { name: '72 St · Broadway' })).toBeChecked();
+    await page.getByRole('radio', { name: 'Plain tile' }).check();
+    await ready(page, mosaic3DTimeout);
+    await expect(page.locator('#wall-photo')).toBeHidden();
+    await expect(page.locator('#sign')).toHaveAttribute('aria-description', 'Station wall, Plain tile');
+    await expect(page.locator('#mode-3d')).toBeChecked();
+    await panel(page, 'Design');
     await page.selectOption('#tablet', 'bleecker');
     await page.getByLabel('Dual Contracts', { exact: true }).check();
     await expect(page.locator('#tablet')).toBeHidden();
     await expect(page.locator('#tablet')).toHaveValue('');
+});
+
+test('legacy 72 St links keep their wall through lettering and a named frame selects its matching wall', async ({ page }) => {
+    await page.goto('./#v=1&name=72+ST&style=irt&palette=1&wear=0.4&tablet=panel');
+    await ready(page);
+    await page.locator('#add-name').click();
+    await ready(page);
+    await expect(page.locator('#sign')).toHaveAttribute('aria-description', 'Station wall, 72 St · Broadway');
+    await page.selectOption('#tablet', 'bleecker');
+    await ready(page);
+    await panel(page, 'Wall');
+    await expect(page.getByRole('radio', { name: 'Bleecker St' })).toBeChecked();
+    await page.getByRole('radio', { name: 'Old City Hall' }).check();
+    await ready(page);
+    await expect(page.locator('#sign')).toHaveAttribute('aria-description', 'Station wall, Old City Hall');
+    await panel(page, 'Design');
+    await expect(page.locator('#tablet')).toHaveValue('bleecker');
 });

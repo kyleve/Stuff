@@ -106,12 +106,13 @@ export function render(
     const red = jointColor >> 16, green = (jointColor >> 8) & 255, blue = jointColor & 255;
     // Measure light falloff across all the artwork. With only the main
     // tablet's width, a long direction under a short name fades to black.
-    const lightCenter = mosaic.bounds.x + mosaic.bounds.width * 0.42;
-    const falloff = 2 / max(132, mosaic.bounds.width);
+    const box = wallVisible ? mosaic.wallArea : mosaic.bounds;
+    const lightCenter = box.x + box.width * 0.42;
+    const falloff = 2 / max(132, box.width);
     const ind = style === 'ind';
     const scale = 1 / pitch;
     const plaque = mosaic.design.motif === 'beaver' || mosaic.design.motif === 'stockade';
-    const raised = !!mosaic.design.tablet || plaque;
+    const raised = !!mosaic.design.tablet || plaque || (wallVisible && !!mosaic.design.background);
     const ceramic = !!mosaic.design.tablet && mosaic.design.tablet !== 'broadway' && mosaic.design.tablet !== 'panel';
     const shadow = Math.max(1, Math.round(pitch * 0.48));
     for (let row = 0, i = 0; row < height; row++) {
