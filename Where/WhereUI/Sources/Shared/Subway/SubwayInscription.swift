@@ -13,6 +13,11 @@ nonisolated struct SubwayInscription {
         width + 12
     }
 
+    /// Reserve five courses above and below the name at the nominal tile size.
+    func titleHeight(at pitch: CGFloat) -> CGFloat {
+        (height + 10) * pitch
+    }
+
     struct Letter {
         let origin: CGPoint
         let glyph: INDGlyph

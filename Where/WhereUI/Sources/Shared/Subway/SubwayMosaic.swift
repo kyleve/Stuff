@@ -6,18 +6,22 @@ import CoreGraphics
 nonisolated struct SubwayMosaic {
     let context: CGContext
 
-    /// All the pieces in a run use one transform. Snap the inscription to a
-    /// whole course so a letter's straight stems share joints with the field.
+    /// Fit the entire field to the lettering. Center the first rows on the
+    /// title so a taller estimate cannot move the letters or their joints.
     func tablet(
         size: CGSize,
-        pitch: CGFloat,
+        letterPitch: CGFloat,
         field: CGColor,
         letters: CGColor,
         inscription: SubwayInscription?,
     ) {
-        guard size.width > 0, size.height > 0, pitch > 0 else { return }
+        guard size.width > 0, size.height > 0, letterPitch > 0 else { return }
+        let pitch = inscription.map { min(letterPitch, size.width / $0.tabletWidth) } ?? letterPitch
+        let titleHeight = inscription?.titleHeight(at: letterPitch) ?? size.height
+        let titleRows = ceil(titleHeight / pitch)
+        let originY = (titleHeight / pitch - titleRows) / 2
         let columns = Int(ceil(size.width / pitch))
-        let rows = Int(ceil(size.height / pitch))
+        let rows = Int(ceil(size.height / pitch - originY))
         context.saveGState()
         defer { context.restoreGState() }
         let bounds = CGRect(origin: .zero, size: size)
@@ -25,10 +29,7 @@ nonisolated struct SubwayMosaic {
         context.setFillColor(field)
         context.fill(bounds)
         context.scaleBy(x: pitch, y: pitch)
-        context.translateBy(
-            x: (size.width / pitch - CGFloat(columns)) / 2,
-            y: (size.height / pitch - CGFloat(rows)) / 2,
-        )
+        context.translateBy(x: (size.width / pitch - CGFloat(columns)) / 2, y: originY)
         context.setLineJoin(.round)
         context.setLineWidth(0.085)
         context.setStrokeColor(gray: 0.06, alpha: 0.68)
@@ -50,11 +51,13 @@ nonisolated struct SubwayMosaic {
 
         guard let inscription else { return }
         let left = ((CGFloat(columns) - inscription.width) / 2).rounded()
-        let top = ((CGFloat(rows) - inscription.height) / 2).rounded()
+        let top = ((titleRows - inscription.height) / 2).rounded()
         // The diagonal in N overlaps the verticals. Paint each cut in
         // order so opposing windings cannot punch holes in a shared path.
         context.setStrokeColor(gray: 0.12, alpha: 0.52)
         context.setFillColor(letters)
+        // Adding rows below the title must not change the glaze on the letters.
+        var letterGlaze = Glaze(seed: 7319)
         for letter in inscription.letters {
             for piece in letter.glyph.pieces {
                 for (index, point) in piece.enumerated() {
@@ -69,7 +72,7 @@ nonisolated struct SubwayMosaic {
                     }
                 }
                 context.closePath()
-                context.setAlpha(0.9 + 0.1 * glaze.roll())
+                context.setAlpha(0.9 + 0.1 * letterGlaze.roll())
                 context.drawPath(using: .fillStroke)
             }
         }

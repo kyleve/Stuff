@@ -14,9 +14,8 @@ struct SubwayRegionCard: View {
     @Environment(\.stylesheet.spacing) private var spacing
 
     var body: some View {
-        let field = style.field.color(tint: tint)
         VStack(spacing: 0) {
-            SubwayName(name: header.name, style: style, field: field, ink: figures.contentTint)
+            SubwayName(name: header.name, style: style, ink: figures.contentTint)
             VStack(spacing: spacing.small) {
                 if let caption = header.caption {
                     Text(caption).font(.caption.bold())
@@ -35,7 +34,14 @@ struct SubwayRegionCard: View {
             .foregroundStyle(figures.contentTint)
             .padding(.horizontal, spacing.large)
             .padding(.vertical, spacing.medium)
-            .background(SubwayField(style: style, field: field, ink: figures.contentTint))
+        }
+        .backgroundPreferenceValue(SubwayName.Selection.self) { line in
+            SubwayField(
+                style: style,
+                field: style.field.color(tint: tint),
+                ink: figures.contentTint,
+                line: line,
+            )
         }
         .padding(style.borderWidth)
         .background {

@@ -5,7 +5,6 @@ import SwiftUI
 struct SubwayName: View {
     let name: String
     let style: WhereStylesheet.Mosaic
-    let field: Color
     let ink: Color
 
     var body: some View {
@@ -23,15 +22,27 @@ struct SubwayName: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding()
                 .frame(maxWidth: .infinity)
-                .background(SubwayField(style: style, field: field, ink: ink))
         }
         .accessibilityHidden(true)
     }
 
     private func inscription(_ line: SubwayInscription) -> some View {
-        SubwayField(style: style, field: field, ink: ink, line: line)
+        Color.clear
             .frame(minWidth: line.tabletWidth * style.minimumPitch)
-            .frame(height: (line.height + 10) * style.letterPitch)
+            .frame(height: line.titleHeight(at: style.letterPitch))
+            .preference(key: Selection.self, value: line)
+    }
+
+    /// Only the name chooses how to wrap. The card paints the selected cuts and
+    /// the tiles behind the totals in a single pass. Native text needs no cuts.
+    struct Selection: PreferenceKey {
+        static var defaultValue: SubwayInscription? {
+            nil
+        }
+
+        static func reduce(value: inout SubwayInscription?, nextValue: () -> SubwayInscription?) {
+            value = value ?? nextValue()
+        }
     }
 }
 
@@ -39,18 +50,16 @@ struct SubwayField: View {
     let style: WhereStylesheet.Mosaic
     let field: Color
     let ink: Color
-    var line: SubwayInscription?
+    let line: SubwayInscription?
 
     var body: some View {
         Canvas(opaque: true) { context, size in
             let base = field.resolve(in: context.environment).cgColor
             let ivory = ink.resolve(in: context.environment).cgColor
-            let pitch = line.map { min(style.letterPitch, size.width / $0.tabletWidth) }
-                ?? style.letterPitch * 2
             context.withCGContext { graphics in
                 SubwayMosaic(context: graphics).tablet(
                     size: size,
-                    pitch: pitch,
+                    letterPitch: style.letterPitch,
                     field: base,
                     letters: ivory,
                     inscription: line,

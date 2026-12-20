@@ -741,8 +741,9 @@ The count, estimate and progress use the same live values as Standard and Flat.
 
 The [Swift renderer](Sources/Shared/Subway) ports the
 [Station Type IND lettering](../../SubwayMosaic/src/ind.ts). Each capital is
-15 tiles high. Letters and field share one grid, including the wedge cuts on
-bends. Core Graphics paints the joints and seeded glaze directly at card size.
+15 tiles high, with wedge cuts on bends. The tile size that fits the name
+continues behind the count and map so the grout lines run across the whole card.
+Core Graphics paints the joints and seeded glaze directly at card size.
 Long names can break across two lines at the space closest to the visual midpoint.
 The app uses native text for names outside the alphabet, names that would
 need unreadably small tiles, and accessibility text sizes. VoiceOver always
