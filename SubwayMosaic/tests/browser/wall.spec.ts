@@ -215,9 +215,9 @@ test('a tap while zoomed paints the actual foreground tile, with undo and a shar
     await expect(page.locator('#clear-paint')).toBeDisabled();
 });
 
-test('the 72 St panel can become a named tablet and keep its frame in an editable link', { tag: '@mosaic' }, async ({ page }, { project }) => {
+test('the 72 St panel can become a named tablet and keep its frame in an editable link', { tag: '@mosaic' }, async ({ page }) => {
     test.slow();
-    await prepareMosaic3D(page, project.name);
+    await prepareMosaic3D(page, 3);
     await page.addInitScript(() => {
         Object.defineProperty(navigator, 'clipboard', {
             value: { writeText: (url: string) => { document.body.dataset.copy = url; } },
@@ -246,19 +246,19 @@ test('the 72 St panel can become a named tablet and keep its frame in an editabl
     await page.locator('#add-name').click();
     await expect(page.locator('#name')).toHaveValue('West Side');
     await page.check('#mode-3d');
-    await ready(page, mosaic3DTimeout);
+    await ready(page, mosaic3DTimeout());
     await page.locator('#copy-link').click();
     await expect(page.locator('#notice')).toContainText('copied');
     const url = await page.locator('body').getAttribute('data-copy');
     await page.goto(url!);
-    await ready(page, mosaic3DTimeout);
+    await ready(page, mosaic3DTimeout());
     await expect(page.locator('#tablet')).toHaveValue('broadway');
     await expect(page.locator('#name')).toHaveValue('WEST SIDE');
     await expect(page.locator('#mode-3d')).toBeChecked();
     await panel(page, 'Wall');
     await expect(page.getByRole('radio', { name: '72 St · Broadway' })).toBeChecked();
     await page.getByRole('radio', { name: 'Plain tile' }).check();
-    await ready(page, mosaic3DTimeout);
+    await ready(page, mosaic3DTimeout());
     await expect(page.locator('#wall-photo')).toBeHidden();
     await expect(page.locator('#sign')).toHaveAttribute('aria-description', 'Station wall, Plain tile');
     await expect(page.locator('#mode-3d')).toBeChecked();
