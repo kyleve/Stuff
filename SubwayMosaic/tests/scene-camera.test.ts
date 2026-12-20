@@ -4,7 +4,7 @@ import { Vector3 } from 'three';
 import { sceneCamera } from '../src/scene-camera.ts';
 
 void test('each background margin reframes the whole cabinet, even for a phone or panoramic export', () => {
-    for (const view of ['led', 'platform', 'passenger', 'across', 'close'] as const) {
+    for (const view of ['led', '3d'] as const) {
         const [w, h, front, back] = view === 'led' ? [2.5, .91, .155, -.45] : [3.3, .56, .03, -.38];
         for (const aspect of [.25, 9 / 19.5, .9997, 1, 16 / 9, 2.9, 12]) {
             let previous = 0;

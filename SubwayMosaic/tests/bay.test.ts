@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { agencyFor, bayExample, bayFamily, bayStyle, bayStyles, examplesFor, familyKeys, isBay } from '../src/agencies.ts';
-import { isWideScene } from '../src/bay-art.ts';
 import { bayLink, readBay, validateBay } from '../src/bay-links.ts';
 import { signImage } from '../src/sign-render.ts';
 
@@ -39,24 +38,25 @@ void test('a 3D view can travel with a lightbox link and still exports an editab
     assert.equal(signImage({ ...job, design }, measure)!.svg, signImage({ ...job, design: flat }, measure)!.svg);
 });
 
-void test('Scenes use their original artwork and only accept cameras for the selected model', () => {
-    const lightbox = bayExample(bayStyle('bart-lightbox'));
+void test('retired station camera links preserve the lightbox artwork in the original close-up', () => {
+    const sign = { ...bayExample(bayStyle('bart-lightbox')), name: 'Glen Park', lighting: 'night' as const };
+    const hash = new URL(bayLink(sign, address)).hash;
     const arrival = bayExample(bayStyle('bart-arrival'));
-    for (const view of ['platform', 'across', 'passenger', 'close', 'led'] as const) {
-        const front = view === 'led' ? arrival : lightbox;
-        const design = { ...front, view, name: 'Custom station' };
-        assert.equal(bayFamily(design), 'scenes');
-        assert.equal(isWideScene(design), ['platform', 'across', 'passenger'].includes(view));
-        assert.deepEqual(readBay(new URL(bayLink(design, address)).hash), design);
-        assert.equal(signImage({ ...job, design }, measure)!.svg,
-            signImage({ ...job, design: { ...design, view: undefined } }, measure)!.svg);
-        const mismatch = { ...(view === 'led' ? lightbox : arrival), view };
-        assert.equal(readBay(new URL(bayLink(mismatch, address)).hash), undefined);
+    const other = new URL(bayLink(arrival, address)).hash;
+    for (const view of ['platform', 'across', 'passenger', 'close']) {
+        const migrated = readBay(hash + '&view=' + view)!;
+        assert.deepEqual(migrated, { ...sign, view: '3d' });
+        assert.equal(bayFamily(migrated), 'lightbox');
+        assert.match(bayLink(migrated, address), /&view=3d$/);
+        assert.equal(readBay(hash + '&view=' + view + '&view=3d'), undefined);
+        assert.equal(readBay(other + '&view=' + view), undefined);
     }
-    const hash = new URL(bayLink(arrival, address)).hash;
+    assert.equal(readBay(hash + '&view=led'), undefined);
     for (const view of ['3d', 'front', 'constructor', 'led&view=led', '__proto__']) {
-        assert.equal(readBay(hash + '&view=' + view), undefined);
+        assert.equal(readBay(other + '&view=' + view), undefined);
     }
+    assert.ok(examplesFor('scenes').every(({ design }) =>
+        'kind' in design && design.kind === 'bay' && design.style !== 'bart-lightbox'));
 });
 
 void test('links reject hidden inputs, unsupported styles, duplicate keys and invalid SVG characters', () => {

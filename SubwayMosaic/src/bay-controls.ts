@@ -1,5 +1,5 @@
 import { bayExample, bayFamily, bayStyle, bayStyles, scenes } from './agencies.ts';
-import { isLightboxCamera, lightboxCameras, type BaySign } from './bay-art.ts';
+import type { BaySign } from './bay-art.ts';
 import { fieldsFor } from './bay-links.ts';
 import { byId, draw, raster } from './painting.ts';
 
@@ -52,9 +52,6 @@ export function setupBayControls(edit: (sign: BaySign) => void, openScene: (id: 
         variant.replaceChildren(...choices.map(choice => new Option(choice.title, choice.id)));
         variant.value = sign.style;
         view.parentElement!.hidden = sign.style !== 'bart-lightbox';
-        view.previousElementSibling!.textContent = scene ? 'Camera' : 'View';
-        const cameras = scene ? lightboxCameras : { front: 'Front', '3d': '3D close-up' };
-        view.replaceChildren(...Object.entries(cameras).map(([value, title]) => new Option(title, value)));
         view.value = sign.view ?? 'front';
         option.parentElement!.hidden = !style.options;
         option.previousElementSibling!.textContent = style.optionLabel ?? '';
@@ -112,8 +109,7 @@ export function setupBayControls(edit: (sign: BaySign) => void, openScene: (id: 
         update();
     };
     view.onchange = () => {
-        const camera = view.value;
-        current = { ...current, view: camera === '3d' || isLightboxCamera(camera) ? camera : undefined };
+        current = { ...current, view: view.value === '3d' ? '3d' : undefined };
         update();
     };
     option.onchange = () => {

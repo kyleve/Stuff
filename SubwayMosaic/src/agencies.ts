@@ -1,5 +1,5 @@
 import { bartStyles } from './bart.ts';
-import { bayFamilies, lightboxCameras, type BayFamily, type BaySign, type BayStyle } from './bay-art.ts';
+import { bayFamilies, type BayFamily, type BaySign, type BayStyle } from './bay-art.ts';
 import { lrvStyles } from './muni-lrv.ts';
 import { metroStyles } from './muni-metro.ts';
 import { signExamples } from './sign-library.ts';
@@ -32,14 +32,12 @@ export function bayStyle(id: string) {
     return style;
 }
 
-// Scene cameras reuse the original sign's artwork, fields and SVG. Existing
-// view=3d links still open the close-up in the Lightbox editor.
+// The original lightbox close-up lives in its own editor.
 export function bayFamily(sign: BaySign): BayFamily {
     return sign.view && sign.view !== '3d' ? 'scenes' : bayStyle(sign.style).family;
 }
 
 export const scenes = [
-    { id: 'bart-lightbox', title: 'Station lightbox', view: 'platform' },
     { id: 'bart-arrival', title: 'LED arrival board', view: 'led' },
 ] as const;
 
@@ -54,18 +52,10 @@ export function examplesFor(family: DesignFamily): { name: string; design: Artwo
     if (family === 'mosaic') return stations;
     if (!isBay(family)) return signExamples[family];
     if (family === 'scenes') {
-        const lightbox = bayStyle('bart-lightbox');
         const arrival = bayStyle('bart-arrival');
-        const cameras = Object.keys(lightboxCameras) as (keyof typeof lightboxCameras)[];
-        return [
-            ...cameras.map(view => ({
-                name: lightbox.examples[0].name + ' · ' + lightboxCameras[view],
-                design: { ...bayExample(lightbox), view }, source: lightbox.examples[0].source,
-            })),
-            ...arrival.examples.map(example => ({
-                name: example.title, design: { ...bayExample(arrival, example), view: 'led' as const }, source: example.source,
-            })),
-        ];
+        return arrival.examples.map(example => ({
+            name: example.title, design: { ...bayExample(arrival, example), view: 'led' as const }, source: example.source,
+        }));
     }
     return bayStyles.filter(style => style.family === family).flatMap(style =>
         style.examples.map(example => ({

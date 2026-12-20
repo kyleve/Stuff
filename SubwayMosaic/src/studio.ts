@@ -1,5 +1,5 @@
 import { agencies, agencyFor, allFamilies, bayExample, bayFamily, bayStyle, examplesFor, isBay, scenes, type Agency, type DesignFamily } from './agencies.ts';
-import { isWideScene, lightboxCameras, type BaySign } from './bay-art.ts';
+import type { BaySign } from './bay-art.ts';
 import { setupBayControls, visibleBay } from './bay-controls.ts';
 import { bayLink, readBay, validateBay } from './bay-links.ts';
 import { colorsFor, groutColor, initial, lettering, maxLength, maxPaint, styles, type Design, type Direction, type Motif, type Style, type TileColor } from './design.ts';
@@ -69,7 +69,7 @@ function describe(current: Artwork) {
     if (current.kind === 'bay') {
         const style = bayStyle(current.style);
         const camera = !current.view ? '' : current.view === 'led' ? 'LED display, straight on'
-            : current.view === '3d' ? '3D close-up' : lightboxCameras[current.view];
+            : '3D close-up';
         return [agencies[agencyFor(style.family)], style.title, camera, current.line, current.name, current.detail, current.option]
             .filter(Boolean).join(', ');
     }
@@ -249,7 +249,6 @@ async function refresh() {
             }
             draw(sign, image);
             wall.classList.toggle('flat', isFlat(current));
-            wall.classList.toggle('platform', 'kind' in current && current.kind === 'bay' && isWideScene(current));
             pieces = image.pieces;
             message.textContent = '';
             sign.hidden = false;

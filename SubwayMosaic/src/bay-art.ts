@@ -12,14 +12,6 @@ export const bayFamilies = {
 
 export type BayFamily = keyof typeof bayFamilies;
 
-export const lightboxCameras = {
-    platform: 'Platform', across: 'Across the tracks', passenger: 'Passenger', close: 'Close-up',
-};
-
-export function isLightboxCamera(view: string): view is keyof typeof lightboxCameras {
-    return Object.hasOwn(lightboxCameras, view);
-}
-
 export interface BaySign {
     kind: 'bay';
     style: string;
@@ -29,11 +21,7 @@ export interface BaySign {
     option: string;
     wear: number;
     lighting?: Lighting;
-    view?: '3d' | keyof typeof lightboxCameras | 'led';
-}
-
-export function isWideScene(sign: BaySign) {
-    return sign.view === 'platform' || sign.view === 'across' || sign.view === 'passenger';
+    view?: '3d' | 'led';
 }
 
 // Each drawing owns the fittings immediately around its sign. Export can

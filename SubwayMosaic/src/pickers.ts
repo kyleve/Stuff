@@ -2,7 +2,6 @@ import { colorsFor, type Design, type Motif } from './design.ts';
 import { placeMotif } from './motifs.ts';
 import { byId, draw, raster } from './painting.ts';
 import { agencyFor, allFamilies, examplesFor, familyKeys, type DesignFamily } from './agencies.ts';
-import { isWideScene } from './bay-art.ts';
 import type { Artwork } from './signs.ts';
 
 function paintArtwork(design: Design) {
@@ -62,9 +61,7 @@ export function setupPickers(getDesign: () => Design, load: (design: Artwork) =>
                 dialog.close();
                 load(design);
             };
-            const canvas = element.querySelector('canvas')!;
-            if ('kind' in design && design.kind === 'bay' && isWideScene(design)) canvas.classList.add('platform');
-            return { element, canvas, design };
+            return { element, canvas: element.querySelector('canvas')!, design };
         }));
     }
     // Switching families replaces the queue. Only the thumbnail already in

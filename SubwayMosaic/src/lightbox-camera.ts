@@ -4,10 +4,8 @@ import { buildLightbox } from './lightbox-scene.ts';
 import { buildArrival } from './arrival-scene.ts';
 import type { BaySign } from './bay-art.ts';
 import { sceneCamera } from './scene-camera.ts';
-import { platformLight, reflections } from './platform-light.ts';
 
-// Load textures before taking the single offscreen context. Drawing stays
-// synchronous so the editor and its export dialog cannot interleave tiles.
+// Share one offscreen context. A capture renders all export tiles synchronously.
 function setup() {
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('webgl2', { alpha: true, antialias: true });
@@ -46,12 +44,10 @@ function release(scene: THREE.Scene) {
     }
 }
 
-export async function photograph(
+export function photograph(
     target: CanvasRenderingContext2D, artwork: HTMLCanvasElement | undefined, sign: BaySign,
-    wall: boolean, margin: number, reserveClock: boolean, thumbnail: boolean,
+    wall: boolean, margin: number, reserveClock: boolean,
 ) {
-    const station = wall && sign.view !== 'led' && sign.view !== '3d';
-    const bake = station ? await platformLight() : undefined;
     studio ??= setup();
     if (!studio) return false;
     const { renderer, context, environment } = studio;
@@ -60,7 +56,6 @@ export async function photograph(
     const scene = new THREE.Scene();
     scene.environment = environment.texture;
     const camera = sceneCamera(sign.view, aspect, wall, margin);
-    const buffers: THREE.WebGLRenderTarget[] = [];
     const clock = reserveClock ? .07 * height : 0;
     try {
         if (sign.view === 'led') {
@@ -69,10 +64,7 @@ export async function photograph(
             const face = new THREE.CanvasTexture(artwork);
             face.colorSpace = THREE.SRGBColorSpace;
             face.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-            const floor = buildLightbox(scene, face, sign, wall, bake);
-            // Small library cards keep the baked lighting without rendering
-            // seven extra views of the station for reflections.
-            if (station && floor && !thumbnail) reflections(renderer, scene, camera, floor, buffers);
+            buildLightbox(scene, face, sign.lighting ?? 'station', wall);
         } else return false;
         // Keep the multisampled GPU buffer bounded even for 8192 px files.
         // Camera offsets select adjacent parts of one projection at full scale.
@@ -90,7 +82,6 @@ export async function photograph(
         return true;
     } finally {
         renderer.setRenderTarget(null);
-        for (const target of buffers) target.dispose();
         release(scene);
         renderer.setSize(1, 1, false);
     }

@@ -133,32 +133,28 @@ test('a 3D link without WebGL keeps the text and lighting in a working front vie
 
 const arrival = './#v=3&style=bart-arrival&name=Millbrae&line=%2F+Caltrain&detail=8-car%2C+YL+line&option=2&wear=0.1';
 
-test('scenes remember the edited camera and LED message independently from their 2D designs', async ({ page }) => {
+test('a retired station link opens the close-up and Scenes keeps its own arrival board', async ({ page }) => {
     test.slow();
-    await page.goto(link);
+    await page.goto(link + '&view=platform&env=night');
     await ready(page);
     if (!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))) return;
     const name = page.locator('#bay-name');
     const scenes = page.locator('[data-family=scenes]');
+    await expect(page.locator('#bay-view')).toHaveValue('3d');
+    await expect(page.locator('#sign-lighting')).toHaveValue('night');
     await name.fill('Glen Park');
     await scenes.click();
     await ready(page);
-    await expect(page.locator('#bay-view')).toHaveValue('platform');
-    await expect(name).toHaveValue('Glen Park');
-    await name.fill('Balboa Park');
-    await page.locator('#bay-view').selectOption('across');
-    await ready(page);
-    await page.locator('#bay-style').selectOption('bart-arrival');
+    await expect(page.locator('#bay-style')).toHaveValue('bart-arrival');
+    await expect(page.locator('#bay-style option[value=bart-lightbox]')).toHaveCount(0);
+    await expect(page.locator('#bay-view')).toBeHidden();
     await name.fill('East Bay');
     await ready(page);
     await page.locator('[data-family=lightbox]').click();
     await ready(page);
     await expect(name).toHaveValue('Glen Park');
+    await expect(page.locator('#bay-view')).toHaveValue('3d');
     await scenes.click();
-    await ready(page);
-    await expect(name).toHaveValue('Balboa Park');
-    await expect(page.locator('#bay-view')).toHaveValue('across');
-    await page.locator('#bay-style').selectOption('bart-arrival');
     await ready(page);
     await expect(name).toHaveValue('East Bay');
     await page.locator('#export-button').click();

@@ -1,5 +1,5 @@
 import { bayStyle } from './agencies.ts';
-import { isWideScene, rect, type BaySign } from './bay-art.ts';
+import { rect, type BaySign } from './bay-art.ts';
 import { validateBay } from './bay-links.ts';
 import { paintBartDisplay } from './bart-display-surface.ts';
 import { paintBreda } from './breda-surface.ts';
@@ -105,9 +105,8 @@ async function photographSign(job: SignRequest, measure: Measure) {
     const { design, frame = {}, preview, wall } = job;
     if (frame.exact && !validDimensions(frame.exact)) return null;
     if (design.kind !== 'bay' || validateBay(design)) return null;
-    const wide = isWideScene(design);
     const isolated = design.view === 'led' ? 2.65 : 3.8;
-    const ratio = wide && wall ? 16 / 9 : preview === 'compact' ? 1.8 : wall ? 2.9 : isolated;
+    const ratio = preview === 'compact' ? 1.8 : wall ? 2.9 : isolated;
     const aspect = frame.exact ?? frame.wallpaper ?? { width: ratio, height: 1 };
     if (!validSize(aspect, job.width)) return null;
     // The lightbox uses the editable plate. The arrival board builds its
@@ -129,8 +128,7 @@ async function photographSign(job: SignRequest, measure: Measure) {
     const target = canvas.getContext('2d')!;
     // A nearly square portrait can round to a square at proof resolution.
     const reserveClock = !!frame.wallpaper && aspect.width < aspect.height;
-    const thumbnail = !!preview && width <= 480;
-    const rendered = await photograph(target, face, design, wall, frame.margin ?? 1, reserveClock, thumbnail);
+    const rendered = photograph(target, face, design, wall, frame.margin ?? 1, reserveClock);
     if (face) face.width = 0;
     if (!rendered) return null;
     const pixels = target.getImageData(0, 0, width, height).data;

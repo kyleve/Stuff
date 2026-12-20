@@ -60,28 +60,24 @@ Open **Light rail**, then **Station library** and choose **N Judah**. Try the fo
 
 ### Explore BART Scenes
 
-Open **BART → Scenes**. The station lightbox opens on the Powell platform. Use **Camera** to look down the platform, face the sign from across the tracks, look up from a passenger’s viewpoint or move in for a close-up. Edit the name to change the hanging sign and the lettering across the tracks together.
-
-![Powell platform with a hanging lightbox, steel columns and reflections in the tile](scene-platform.jpg)
-
-Choose **LED arrival board** in **Scene** to see a three-dimensional board straight on. Try **Night**, then clear the second and third lines. The illuminated dots change the red glow on the hardware and ceiling above the display.
+Open **BART → Scenes**. The board faces you straight on. Try **Night**, then clear the second and third lines. The illuminated dots change the red glow on the hardware and ceiling above the display.
 
 <img src="scene-arrival.jpg" width="570" alt="A straight-on 3D arrival board with three editable lines for Millbrae and the platform number"> <img src="scene-phone.jpg" width="220" alt="The same LED scene on a phone at night">
 
-The first time you open a scene from **Lightbox → Backlit station name** or **Train → Platform arrival board**, it starts with your wording. Scenes keeps a separate draft for each model. Choose an example from the library to start again, or use **Copy link** to keep a particular camera, message and lighting combination. If the browser cannot display the scene, Station Type returns to a 2D editor.
+Open **Train → Platform arrival board** and edit the message before your first visit to **Scenes** to start with your wording. The 2D design and its 3D scene then keep separate drafts. Use **Copy link** to keep the message and lighting together.
 
 <details>
-<summary>See the camera presets and exports</summary>
+<summary>See the BART library and phone wallpaper</summary>
 
-![The Scenes library with four lightbox views and three arrival messages](scene-library.jpg)
+![Three editable arrival board examples](scene-library.jpg)
 
-<img src="scene-export.jpg" width="550" alt="Wide Powell platform preview at the default margin"> <img src="scene-phone-export.jpg" width="180" alt="The arrival board exported as a portrait phone wallpaper">
+<img src="scene-phone-export.jpg" width="230" alt="The arrival board exported as a portrait phone wallpaper">
 
 </details>
 
 ### Try the original lightbox close-up
 
-Open **BART → Lightbox → Backlit station name**. Change **View** from **Front** to **3D close-up**. Type another station name or move the elevator to the right. Both views use the same lettering, wear and exit symbols. Try **Night** to see the platform dim around the lit sign.
+Links to the former station cameras now open the original **3D close-up** with the same lettering, lighting and exit symbols. To start a new design, open **BART → Lightbox → Backlit station name**. Change **View** from **Front** to **3D close-up**. Type another station name or move the elevator to the right. Both views use the same lettering, wear and exit symbols. Try **Night** to see the platform dim around the lit sign.
 
 ![Powell station in the 3D editor with exit symbols, suspended lightbox and the station lighting menu](powell-scene.jpg)
 
@@ -233,7 +229,7 @@ The [station library](src/stations.ts) pairs each example with its reference. Co
 
 Signs start with measured lettering and local vector shapes. The Breda front uses those same segment paths to draw the LCD cells, illuminated strokes and their reflection under glass. A browser worker shades the sign or mosaic and keeps surface detail anchored to the artwork as you change the frame. Emissive panels keep their highlights when the ambient light falls.
 
-The 3D view maps the backlit name plate onto a diffuser in a WebGL 2 scene. The renderer updates on edits. Scenes lights the track wall with a [Blender Cycles bake](artwork/bake_powell.py) of the fixtures and their shadows. It adds reflections of the platform in the floor and, on supported devices, in the steel. The library skips these extra passes for small thumbnails. To regenerate the wall texture, run the optional script in an empty directory using Blender 4.5.3 in background mode or the matching Python module. Compare the resulting `powell-light.webp` with the one in `src`. The app and build use the checked-in WebP directly.
+The original lightbox close-up maps the backlit name plate onto a diffuser in a WebGL 2 scene. The renderer updates on edits.
 
 The arrival board shares its 180 × 50 lamp mask with the 2D design. Three.js draws each lens and approximates the reflected red light with six point lights. Each follows the brightness and position of the lit cells in its part of the display. SVG downloads keep the editable front artwork.
 
