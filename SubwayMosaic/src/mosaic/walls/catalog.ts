@@ -1,3 +1,4 @@
+import { originalWalls } from './original-catalog.ts';
 import type { Design } from '../design.ts';
 
 const commons = 'https://commons.wikimedia.org/wiki/File:';
@@ -22,9 +23,19 @@ export const backgrounds = {
     woodhaven: { title: 'Woodhaven Blvd', photo: commons + 'Wood_haven_Blvd_Station_Mosaic_Tile.jpg' },
     claret: { title: '182–183 Sts', photo: commons + 'IND_Concourse_182nd-183rd_Streets_Mosaic_Name_Tablet.jpg' },
     maize: { title: 'Nostrand Av', photo: commons + 'IND_Fulton_Nostrand_Avenue_Mosaic_Name_Tablet.jpg' },
+    ...originalWalls,
+    viaduct: {
+        title: '125 St · Viaduct',
+        photo: commons + '125TH_STREET_ELEVATED_TRAIN_PLATFORM_-_NARA_-_548254.jpg',
+    },
 };
 
 export type Background = keyof typeof backgrounds;
+
+export function plaqueText(id: Background) {
+    const wall = backgrounds[id];
+    return 'badge' in wall ? wall.badge : undefined;
+}
 
 // Early shared links predate the picker. Only the unlettered panel
 // originally extended its courses into the surrounding wall.

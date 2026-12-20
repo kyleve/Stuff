@@ -94,6 +94,9 @@ const tabs = [
                 {Object.entries(tablets).map(([key, label]) => <option value={key}>{label}</option>)}
             </select>
         </label>
+        <label id="ordinal-picker" hidden>
+            <input id="ordinals" type="checkbox" /> Raise street suffixes
+        </label>
     </fieldset>
     <fieldset id="glazes">
         <legend>Tile palette</legend>
@@ -119,6 +122,12 @@ const tabs = [
         <div class="wall-note">
             <p>Library stations use matching walls when available. Switching walls keeps your lettering and artwork.</p>
             <a id="wall-photo" target="_blank" rel="noreferrer" hidden></a>
+        </div>
+        <div id="plaque-tools" hidden>
+            <label for="plaque">Plaque lettering</label>
+            <input id="plaque" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false"
+                aria-describedby="plaque-help" />
+            <span id="plaque-help">Up to four letters or numbers. Clear to restore the station plaque.</span>
         </div>
         <div class="choices">
             {Object.entries(backgrounds).map(([key, { title }]) => (

@@ -138,3 +138,28 @@ function city(width: number, height: number, place: PlaceTile) {
         }
     }
 }
+
+export const stepInset = 7;
+
+// The 28 and 50 Street castings step in at each corner. Divide each
+// straight run into separate blocks while keeping the miters intact.
+// https://www.nycsubway.org/perl/show?7864 and ?7865
+export function stepped(width: number, height: number, tile: PlaceTile) {
+    const corner = stepInset;
+    course(width - 2 * corner, 17, (x, w) => tile(rectangle(corner + x, 0, w, height), 'field', 1));
+    for (const right of [false, true]) {
+        const side = mirror(tile, width, height, right, false);
+        side(rectangle(0, corner, corner, height - 2 * corner), 'field', 1);
+        for (const bottom of [false, true]) {
+            const quadrant = mirror(tile, width, height, right, bottom);
+            const outline = (d: number): Polygon => [
+                [width / 2, d], [corner + d, d], [corner + d, corner + d], [d, corner + d], [d, height / 2],
+            ];
+            for (const [a, b, material, z] of [
+                [0, 1.3, 'trim', 1.4], [1.3, 3.6, 'outer', 2], [3.6, 4.8, 'rim', 2.2], [4.8, 6, 'trim', 1.6],
+            ] as const) {
+                quadrant([...outline(a), ...outline(b).reverse()], material, z);
+            }
+        }
+    }
+}

@@ -14,7 +14,7 @@ import { readSign, signLink, validateSign } from '../signs/sign-links.ts';
 import { families, isFlat, placements, type Artwork, type TransitSign } from '../signs/signs.ts';
 import { setupLibrary } from './library.ts';
 import { stations } from '../mosaic/stations.ts';
-import { backgroundFor, backgrounds, type Background } from '../mosaic/walls/catalog.ts';
+import { backgroundFor, backgrounds, plaqueText, type Background } from '../mosaic/walls/catalog.ts';
 import { selectPanel, setupPickers, updateWall } from './pickers.ts';
 
 const second = byId<HTMLInputElement>('second');
@@ -48,6 +48,7 @@ const message = byId('message');
 const zoom = byId<HTMLButtonElement>('zoom');
 const exportButton = byId<HTMLButtonElement>('export-button');
 const guide = byId<HTMLDialogElement>('guide');
+const ordinals = byId<HTMLInputElement>('ordinals');
 const tablet = byId<HTMLSelectElement>('tablet');
 const swatches = document.querySelectorAll<HTMLInputElement>('input[name="palette"]');
 const eras = document.querySelectorAll<HTMLInputElement>('input[name="style"]');
@@ -103,6 +104,8 @@ function updatePalette() {
     updateWall(design);
     byId('tablet-picker').hidden = design.style !== 'irt';
     tablet.value = design.tablet ?? '';
+    ordinals.checked = !!design.ordinals;
+    byId('ordinal-picker').hidden = design.style !== 'irt' || design.tablet === 'panel';
     byId('lettering').hidden = design.tablet === 'panel';
     byId('panel-note').hidden = design.tablet !== 'panel';
     const palettes = styles[design.style].palettes;
@@ -257,7 +260,12 @@ async function refresh() {
             message.textContent = '';
             sign.hidden = false;
             if ('kind' in current) sign.removeAttribute('aria-description');
-            else sign.setAttribute('aria-description', 'Station wall, ' + backgrounds[backgroundFor(current)].title);
+            else {
+                const id = backgroundFor(current);
+                const badge = current.badge ?? plaqueText(id);
+                const detail = badge ? ', plaque ' + badge : '';
+                sign.setAttribute('aria-description', 'Station wall, ' + backgrounds[id].title + detail);
+            }
             sign.setAttribute('aria-label', (current.view === 'model' ? '3D scene, ' : '') + describe(current));
             exportButton.disabled = zoom.disabled = copy.disabled = false;
             break;
@@ -278,12 +286,13 @@ function lines(enabled: boolean) {
 
 function edit(changes: Partial<Design> = {}) {
     const next = { ...design, ...changes };
+    if (backgroundFor(next) !== backgroundFor(design)) next.badge = undefined;
     // Keep unpublished lettering in the controls so Add lettering can restore
     // it. The plain panel's links, initials and exports only use its own name.
     const panel = next.tablet === 'panel';
     const input = lettering(panel ? panelName : name.value, name.maxLength);
     const auto = layout.hidden && input.text.length > maxLength;
-    const [text, last] = auto ? balanceLines(input.text, next.style) : [input.text, panel ? '' : second.value];
+    const [text, last] = auto ? balanceLines(input.text, next.style, next.ordinals) : [input.text, panel ? '' : second.value];
     const { error } = input;
     const extra = last.trim() ? lettering(last) : undefined;
     let problem = name.value.trim() ? error : '';
@@ -547,7 +556,7 @@ compact.onchange = () => {
     else edit();
 };
 for (const input of eras) input.onchange = () => recut({
-    style: input.value as Style, palette: 0, colors: undefined, tablet: undefined,
+    style: input.value as Style, palette: 0, colors: undefined, tablet: undefined, ordinals: undefined,
 });
 for (const input of document.querySelectorAll<HTMLInputElement>('[name="background"]')) {
     input.onchange = () => {
@@ -555,6 +564,13 @@ for (const input of document.querySelectorAll<HTMLInputElement>('[name="backgrou
         edit({ background: input.value as Background });
     };
 }
+ordinals.onchange = () => recut({ ordinals: ordinals.checked || undefined });
+const plaque = byId<HTMLInputElement>('plaque');
+plaque.oninput = () => {
+    const text = plaque.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+    if (text !== plaque.value) plaque.value = text;
+    edit({ badge: text || undefined });
+};
 tablet.onchange = () => {
     const frame = tablet.value as Tablet | '';
     const match = stations.find(s => s.design.tablet === frame);
@@ -587,7 +603,7 @@ byId('remove-line').onclick = () => {
     recut();
 };
 function balance() {
-    const parts = balanceLines([name.value, second.value].join(' '), design.style);
+    const parts = balanceLines([name.value, second.value].join(' '), design.style, design.ordinals);
     lines(true);
     [name.value, second.value] = parts;
     layout.value = 'equal';

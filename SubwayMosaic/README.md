@@ -22,6 +22,18 @@ Turn on **Try my text** and type a name to see it across the collection. The pre
 
 ![Powell Street collection with a Muni boarding wall and BART platform, lightbox and suspended signs](docs/screenshots/library.jpg)
 
+## Follow the original 28 stops
+
+In **Station library → Collections → Original 28**, follow the [1904 IRT](https://www.nytransitmuseum.org/subway-day/) from City Hall up the East Side, across 42nd Street and up Broadway to 145th Street. Each card keeps its stop number even when you filter the list. **Try my text** also works on this route.
+
+![Opening route in the library with the first nine stops from Old City Hall through 18 St](docs/screenshots/original-28.jpg)
+
+Choose **33 St**. In **Wall**, put up to four letters or numbers on the eagle’s shield. Clear **Plaque lettering** to get the station number back. In **Design**, **Raise street suffixes** puts the RD above the baseline with an underline. Changing the plaque keeps your brush strokes. Changing the lettering cuts new pieces.
+
+![Eagles flanking 33rd Street with the plaque lettering control below the wall](docs/screenshots/eagle.jpg)
+
+The route is from opening day. The editable illustrations use photographs from several decades. The [station survey](https://www.nycsubway.org/wiki/Architectural_Designs_for_New_York%27s_First_Subway_%28Framberger%29) helps identify colors in monochrome views. The [landmarks report](https://s-media.nyc.gov/agencies/lpc/lp/1096.pdf) describes the eagles, ships and seals. Some layouts adapt these details to fit a name. Columbus Circle pairs its ship with an editable shield. The [Grand Central shuttle](https://www.nycsubway.org/perl/show?88712) has an interpreted GC marker. At [125 St](https://commons.wikimedia.org/wiki/File:125TH_STREET_ELEVATED_TRAIN_PLATFORM_-_NARA_-_548254.jpg) the line goes outdoors, where the illustrated sign follows a later enamel board and railing.
+
 ## Explore early New York tilework
 
 Choose **Collections** → **72 St · Broadway** for the 1, 2 and 3. Look for the decorative wall, an editable name, the column lettering and the stairs to the local and express tracks.

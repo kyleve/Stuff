@@ -1009,6 +1009,14 @@ select {
     font-size: 14px;
 }
 
+#ordinal-picker {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 15px;
+    margin-top: 10px;
+}
+
 #tablet-picker:not([hidden]) {
     display: flex;
     align-items: center;
@@ -1088,6 +1096,36 @@ select {
     color: var(--quiet);
     font-size: 15px;
     max-width: 38ch;
+}
+
+#plaque-tools {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 15px;
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+    margin-bottom: 22px;
+}
+
+label[for="plaque"] {
+    font-weight: 600;
+}
+
+#plaque {
+    width: 92px;
+    background: white;
+    color: var(--ink);
+    border: 1px solid var(--quiet);
+    border-radius: 3px;
+    font: 700 18px Helvetica, Arial, sans-serif;
+    text-transform: uppercase;
+    padding: 8px;
+}
+
+#plaque-help {
+    color: var(--quiet);
+    font-size: 14px;
 }
 
 #walls .choices {

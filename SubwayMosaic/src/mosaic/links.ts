@@ -1,4 +1,4 @@
-import { backgrounds } from './walls/catalog.ts';
+import { backgrounds, plaqueText } from './walls/catalog.ts';
 import { readLighting } from '../rendering/lighting.ts';
 import { arrows, lettering, maxLength, maxPaint, motifs, panelName, styles, tablets, tileColors, type Design, type Direction, type TileColor } from './design.ts';
 
@@ -8,6 +8,8 @@ export function editableLink(design: Design, address: string) {
         v: '1', name: design.text, style: design.style, palette: String(design.palette), wear: String(design.wear),
     });
     if (design.background) fields.set('background', design.background);
+    if (design.ordinals) fields.set('ordinals', '1');
+    if (design.badge) fields.set('badge', design.badge);
     if (design.tablet) fields.set('tablet', design.tablet);
     if (design.view) fields.set('view', design.view);
     if (design.lighting) fields.set('env', design.lighting);
@@ -57,6 +59,16 @@ export function readDesign(hash: string): Design | undefined {
         const background = fields.get('background');
         if (fields.getAll('background').length !== 1 || !member(backgrounds, background)) return;
         design.background = background;
+    }
+    if (fields.has('ordinals')) {
+        if (style !== 'irt' || fields.get('ordinals') !== '1' || fields.getAll('ordinals').length !== 1) return;
+        design.ordinals = true;
+    }
+    if (fields.has('badge')) {
+        const badge = fields.get('badge');
+        if (!design.background || !plaqueText(design.background) || fields.getAll('badge').length !== 1 ||
+            !badge || !/^[A-Z0-9]{1,4}$/.test(badge)) return;
+        design.badge = badge;
     }
     if (fields.has('tablet')) {
         const tablet = fields.get('tablet');

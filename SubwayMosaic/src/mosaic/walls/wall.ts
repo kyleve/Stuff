@@ -6,6 +6,9 @@ import { backgroundFor } from './catalog.ts';
 import { dualArea, dualWall } from './dual.ts';
 import type { WallContext, WallSubject } from './geometry.ts';
 import { indArea, indWall } from './ind.ts';
+import { originalArea, originalWall } from './original.ts';
+import { originalWalls, type OriginalWall } from './original-catalog.ts';
+import { viaductArea, viaductWall } from './viaduct.ts';
 import { irtArea, irtWall } from './irt.ts';
 
 interface Wall {
@@ -15,10 +18,19 @@ interface Wall {
     draw?: (context: WallContext) => void;
 }
 
+function isOriginal(id: string): id is OriginalWall {
+    return Object.hasOwn(originalWalls, id);
+}
+
 export function stationWall(design: Design, subject: WallSubject): Wall {
     const id = backgroundFor(design);
     const { bounds } = subject;
+    if (isOriginal(id)) {
+        return { area: originalArea(id, subject), square: false, pitch: 4.5, draw: context => originalWall(id, context) };
+    }
     switch (id) {
+        case 'viaduct':
+            return { area: viaductArea(subject), square: false, pitch: 4.5, draw: viaductWall };
         case 'plain':
             return { area: bounds, square: design.style === 'ind', pitch: design.style === 'ind' ? 5.8 : 4.5 };
         case 'broadway': {
@@ -69,7 +81,7 @@ export function layWall(wall: Wall, design: Design, context: WallContext, place:
     const id = backgroundFor(design);
     const extend = id === 'broadway' && design.tablet === 'panel';
     // City Hall lays its own Roman brick all the way to the edge.
-    if (id !== 'city') {
+    if (id !== 'city' && id !== 'viaduct') {
         for (let row = Math.floor((crop.y - sign.y) / h); row * h + sign.y < bottom; row++) {
             const start = sign.x - (square ? 0 : ((row & 1) * w) / 2);
             const y = row * h + sign.y;
@@ -77,7 +89,7 @@ export function layWall(wall: Wall, design: Design, context: WallContext, place:
             if (extend && behind) continue;
             for (let col = Math.floor((crop.x - start) / w); col * w + start < right; col++) {
                 const x = col * w + start;
-                if (behind && x >= sign.x && x + w <= sign.x + sign.width) continue;
+                if (design.tablet !== 'stepped' && behind && x >= sign.x && x + w <= sign.x + sign.width) continue;
                 tile(rectangle(x, y, w, h), white);
             }
         }
