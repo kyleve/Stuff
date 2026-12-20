@@ -8,8 +8,16 @@ async function ready(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
-    await page.goto('/');
+    await page.goto('./');
     await ready(page);
+});
+
+test('the icon and painting worker load under the editor path', async ({ page }) => {
+    const directory = new URL('./', page.url());
+    const icon = new URL('tile.svg', directory);
+    await expect(page.locator('link[rel="icon"]')).toHaveJSProperty('href', icon.href);
+    expect((await page.request.get(icon.href)).ok()).toBe(true);
+    expect(page.workers()[0].url().startsWith(directory.href)).toBe(true);
 });
 
 test('quick edits, style, palette, weathering, zoom and reset', async ({ page }) => {

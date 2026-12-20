@@ -20,6 +20,7 @@ from Tools.InstallerKit.installer_update_site import (
     BUILD_ROOT,
     build_astro,
     main,
+    render_mosaic,
     render_site,
     stage_input,
     write_site,
@@ -71,6 +72,13 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                 "No builds are available yet", (output / "apps/index.html").read_text()
             )
             self.assertFalse((output / "manifests").exists())
+            self.assertFalse((output / "index.html").exists())
+            editor = output / "subway-tile"
+            html = (editor / "index.html").read_text()
+            self.assertIn('href="/Stuff/subway-tile/tile.svg"', html)
+            self.assertIn('src="/Stuff/subway-tile/_astro/', html)
+            self.assertTrue((editor / "tile.svg").is_file())
+            self.assertTrue(list((editor / "_astro").glob("paint.worker-*.js")))
         self.assertTrue(
             all(call.args[0].method == "GET" for call in transport.call_args_list)
         )
@@ -130,6 +138,44 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                 "manifests/example/pr-42/2-1.plist",
             ):
                 self.assertTrue((output / path).is_file())
+
+    def test_editor_uses_the_feed_directory_on_a_custom_domain(self):
+        files = render_mosaic("https://installs.example/updates.json")
+        self.assertTrue(all(name.startswith("subway-tile/") for name in files))
+        html = files["subway-tile/index.html"].decode()
+        self.assertIn('href="/subway-tile/tile.svg"', html)
+        self.assertIn('src="/subway-tile/_astro/', html)
+
+    def test_incomplete_editor_stops_publication_before_exposing_the_installer(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "updates.json"
+            source.write_text(json.dumps(catalog()))
+            with (
+                patch(
+                    "Tools.InstallerKit.installer_update_site.render_site",
+                    return_value={"apps/index.html": b"installer"},
+                ),
+                patch("Tools.InstallerKit.installer_update_site.run_build"),
+                redirect_stdout(io.StringIO()) as stdout,
+                redirect_stderr(io.StringIO()) as stderr,
+            ):
+                status = main(
+                    [
+                        "--catalog",
+                        str(source),
+                        "--repository",
+                        REPO,
+                        "--feed-url",
+                        FEED_URL,
+                        "--output",
+                        str(root / "site"),
+                    ]
+                )
+            self.assertEqual(status, 1)
+            self.assertEqual(stdout.getvalue(), "")
+            self.assertIn("Station Type build did not produce", stderr.getvalue())
+            self.assertFalse((root / "site").exists())
 
     def test_published_catalog_read_failure_stops_before_build_or_output(self):
         for failure in (

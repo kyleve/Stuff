@@ -23,7 +23,8 @@ Apps appear after their first publication or retirement receipt.
 App cards show their icon, version, download size, and publication date.
 Build pages add the minimum iOS version, source commit, workflow run, bundle ID, and release notes.
 
-The same Pages deployment includes [Flyover atlases](../../Shared/Flyover/README.md#daily-web-publication) under `/flyover/`.
+The same Pages deployment includes [Station Type](../../SubwayMosaic/README.md) under `/subway-tile/` and [Flyover atlases](../../Shared/Flyover/README.md#daily-web-publication) under `/flyover/`.
+All paths are relative to the feed's directory. The update catalog and manifests stay at `updates.json` and `manifests/` so installed builds keep their existing update URLs.
 The publishers share `Tools/circleci_pipeline.py` for pipeline polling and artifact selection.
 InstallerKit retains its signed-IPA validation and publication policy. Flyover uses a separate unsigned capture workflow.
 

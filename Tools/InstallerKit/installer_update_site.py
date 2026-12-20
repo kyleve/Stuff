@@ -1,4 +1,4 @@
-"""Build the Astro install site, OTA manifests, and catalog as one Pages deployment."""
+"""Stage the app library, OTA manifests, catalog and Station Type for GitHub Pages."""
 
 import argparse
 import json
@@ -7,7 +7,9 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from urllib.parse import urlsplit
 
+from Tools.InstallerKit.installer_installation import site_url
 from Tools.InstallerKit.installer_site_data import prepare_site
 from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
 from Tools.repository import repository_root
@@ -16,6 +18,7 @@ from Tools.astro_site import astro_command as site_command, stage_workspace
 
 SOURCE_ROOT = repository_root(__file__)
 ASTRO_ROOT = SOURCE_ROOT / "Tools/InstallerKit/Site"
+MOSAIC_ROOT = SOURCE_ROOT / "SubwayMosaic"
 BUILD_ROOT = ASTRO_ROOT / ".build"
 
 
@@ -43,15 +46,13 @@ def stage_input(prepared, workspace):
 
 
 def build_astro(environment, output):
+    run_build(ASTRO_ROOT, environment["INSTALLER_SITE_WORKSPACE"], environment, output)
+
+
+def run_build(project, workspace, environment, output):
     result = subprocess.run(
-        site_command(
-            ASTRO_ROOT,
-            environment["INSTALLER_SITE_WORKSPACE"],
-            "build",
-            "--outDir",
-            str(output),
-        ),
-        cwd=ASTRO_ROOT,
+        site_command(project, workspace, "build", "--outDir", str(output)),
+        cwd=project,
         env=environment,
         capture_output=True,
         text=True,
@@ -74,6 +75,32 @@ def render_site(catalog, repository, feed_url, registered_apps=None):
         build_astro(environment, output)
         return {
             str(path.relative_to(output)): path.read_bytes()
+            for path in output.rglob("*")
+            if path.is_file()
+        }
+
+
+def render_mosaic(feed_url):
+    """Build the editor once per publication, independent of installer snapshot renders."""
+    base = urlsplit(site_url(feed_url)).path + "subway-tile/"
+    build_root = MOSAIC_ROOT / ".build"
+    build_root.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="pages-", dir=build_root) as temporary:
+        workspace = Path(temporary)
+        stage_workspace(MOSAIC_ROOT, workspace)
+        environment = {
+            **os.environ,
+            "ASTRO_TELEMETRY_DISABLED": "1",
+            "SUBWAY_TILE_BASE": base,
+            "SUBWAY_TILE_CACHE": str(workspace / "cache"),
+        }
+        environment.pop("GH_TOKEN", None)
+        output = workspace / "subway-tile"
+        run_build(MOSAIC_ROOT, workspace, environment, output)
+        if not (output / "index.html").is_file():
+            raise ValueError("Station Type build did not produce an index page")
+        return {
+            str(path.relative_to(workspace)): path.read_bytes()
             for path in output.rglob("*")
             if path.is_file()
         }
@@ -117,6 +144,7 @@ def main(argv=None):
         else:
             catalog = json.loads(args.catalog.read_text())
         files = render_site(catalog, args.repository, args.feed_url)
+        files.update(render_mosaic(args.feed_url))
         write_site(files, args.output)
         print(f"Prepared {len(files)} Pages files in {args.output}")
     except (OSError, ValueError, KeyError, TypeError) as error:

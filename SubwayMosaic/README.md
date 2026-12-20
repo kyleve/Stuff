@@ -29,7 +29,13 @@ mise exec -- npm run test:browser --workspace stuff-subway-mosaic
 ./prototype stop SubwayMosaic
 ```
 
-Browser tests use the running server on port 4397, Chromium and WebKit. Override the URL with `MOSAIC_URL`. If the browsers are missing, run `mise exec -- npx playwright install --only-shell chromium webkit`. The static build in `SubwayMosaic/dist/` can be served at a site's root. Use HTTP so the browser can load the module worker.
+Browser tests use the running server on port 4397, Chromium and WebKit. If the browsers are missing, run `mise exec -- npx playwright install --only-shell chromium webkit`.
+
+## GitHub Pages
+
+The [Pages workflow](../.github/workflows/installer-pages.yml) publishes [Station Type](https://kyleve.github.io/Stuff/subway-tile/) alongside the [app library](https://kyleve.github.io/Stuff/apps/) and Flyover. The [site builder](../Tools/InstallerKit/Site/README.md#production-build) sets `SUBWAY_TILE_BASE` from the feed directory so the stylesheet, scripts, painting worker and icon load within the editor’s directory. Local builds default to `/`.
+
+To reproduce the Pages build, run `SUBWAY_TILE_BASE=/Stuff/subway-tile/ ./prototype build SubwayMosaic`. Serve the contents of `SubwayMosaic/dist/` at that path over HTTP. Set `MOSAIC_URL` to the full editor URL, including the trailing slash, when running the browser tests against that server.
 
 ## Design references
 
