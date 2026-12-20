@@ -1,5 +1,5 @@
-import { bayExample, bayStyle, bayStyles } from './agencies.ts';
-import type { BaySign } from './bay-art.ts';
+import { bayExample, bayFamily, bayStyle, bayStyles, scenes } from './agencies.ts';
+import { isLightboxCamera, lightboxCameras, type BaySign } from './bay-art.ts';
 import { fieldsFor } from './bay-links.ts';
 import { byId, draw, raster } from './painting.ts';
 
@@ -8,7 +8,7 @@ export function visibleBay(draft: BaySign): BaySign {
     return { ...draft, line: fields.line.title ? draft.line : '', detail: fields.detail.title ? draft.detail : '' };
 }
 
-export function setupBayControls(edit: (sign: BaySign) => void) {
+export function setupBayControls(edit: (sign: BaySign) => void, openScene: (id: string) => void) {
     const variant = byId<HTMLSelectElement>('bay-style');
     const view = byId<HTMLSelectElement>('bay-view');
     const option = byId<HTMLSelectElement>('bay-option');
@@ -44,11 +44,17 @@ export function setupBayControls(edit: (sign: BaySign) => void) {
         current = sign;
         const style = bayStyle(sign.style);
         const rail = style.family === 'lrv';
-        const choices = bayStyles.filter(candidate => candidate.family === style.family);
+        const scene = bayFamily(sign) === 'scenes';
+        byId('bay-controls').classList.toggle('led', sign.view === 'led');
+        const choices = scene ? scenes : bayStyles.filter(candidate => candidate.family === style.family);
+        variant.previousElementSibling!.textContent = scene ? 'Scene' : 'Sign style';
         variant.parentElement!.hidden = choices.length < 2 || rail;
         variant.replaceChildren(...choices.map(choice => new Option(choice.title, choice.id)));
         variant.value = sign.style;
         view.parentElement!.hidden = sign.style !== 'bart-lightbox';
+        view.previousElementSibling!.textContent = scene ? 'Camera' : 'View';
+        const cameras = scene ? lightboxCameras : { front: 'Front', '3d': '3D close-up' };
+        view.replaceChildren(...Object.entries(cameras).map(([value, title]) => new Option(title, value)));
         view.value = sign.view ?? 'front';
         option.parentElement!.hidden = !style.options;
         option.previousElementSibling!.textContent = style.optionLabel ?? '';
@@ -75,6 +81,10 @@ export function setupBayControls(edit: (sign: BaySign) => void) {
 
     function changeStyle(id: string) {
         if (id === current.style) return;
+        if (bayFamily(current) === 'scenes') {
+            openScene(id);
+            return;
+        }
         const style = bayStyle(id);
         const next = bayExample(style);
         next.wear = current.wear;
@@ -102,7 +112,8 @@ export function setupBayControls(edit: (sign: BaySign) => void) {
         update();
     };
     view.onchange = () => {
-        current = { ...current, view: view.value === '3d' ? '3d' : undefined };
+        const camera = view.value;
+        current = { ...current, view: camera === '3d' || isLightboxCamera(camera) ? camera : undefined };
         update();
     };
     option.onchange = () => {

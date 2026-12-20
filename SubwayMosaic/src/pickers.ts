@@ -2,6 +2,7 @@ import { colorsFor, type Design, type Motif } from './design.ts';
 import { placeMotif } from './motifs.ts';
 import { byId, draw, raster } from './painting.ts';
 import { agencyFor, allFamilies, examplesFor, familyKeys, type DesignFamily } from './agencies.ts';
+import { isWideScene } from './bay-art.ts';
 import type { Artwork } from './signs.ts';
 
 function paintArtwork(design: Design) {
@@ -61,7 +62,9 @@ export function setupPickers(getDesign: () => Design, load: (design: Artwork) =>
                 dialog.close();
                 load(design);
             };
-            return { element, canvas: element.querySelector('canvas')!, design };
+            const canvas = element.querySelector('canvas')!;
+            if ('kind' in design && design.kind === 'bay' && isWideScene(design)) canvas.classList.add('platform');
+            return { element, canvas, design };
         }));
     }
     // Switching families replaces the queue. Only the thumbnail already in
@@ -75,7 +78,11 @@ export function setupPickers(getDesign: () => Design, load: (design: Artwork) =>
             while (dialog.open && pending.length) {
                 const { canvas, design } = pending.shift()!;
                 if (canvas.hasAttribute('data-loaded')) continue;
-                const image = await raster(design, 620, true, 'wide');
+                const scene = 'kind' in design && design.kind === 'bay' && design.view;
+                let image = await raster(design, scene ? 400 : 620, true, 'wide');
+                if (!image && scene) {
+                    image = await raster({ ...design, view: undefined }, 620, true, 'wide');
+                }
                 if (image) {
                     draw(canvas, image);
                     canvas.dataset.loaded = '';

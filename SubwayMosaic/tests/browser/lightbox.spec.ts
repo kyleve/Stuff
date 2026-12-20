@@ -118,4 +118,88 @@ test('a 3D link without WebGL keeps the text and lighting in a working front vie
     await ready(page);
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', /Market/);
     await expect(page.locator('#notice')).toBeEmpty();
+
+    await page.locator('[data-family=bartTrain]').click();
+    await page.locator('#bay-name').fill('Fruitvale');
+    await ready(page);
+    await page.locator('#library-button').click();
+    await page.locator('#library-family').selectOption('scenes');
+    await page.getByRole('button', { name: 'Use Millbrae · Caltrain' }).click();
+    await ready(page);
+    await expect(page.locator('#notice')).toContainText('Restored your Train draft');
+    await expect(page.locator('#bay-name')).toHaveValue('Fruitvale');
+    await expect(page.locator('#bay-style')).toHaveValue('bart-vehicle');
+});
+
+const arrival = './#v=3&style=bart-arrival&name=Millbrae&line=%2F+Caltrain&detail=8-car%2C+YL+line&option=2&wear=0.1';
+
+test('scenes remember the edited camera and LED message independently from their 2D designs', async ({ page }) => {
+    test.slow();
+    await page.goto(link);
+    await ready(page);
+    if (!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))) return;
+    const name = page.locator('#bay-name');
+    const scenes = page.locator('[data-family=scenes]');
+    await name.fill('Glen Park');
+    await scenes.click();
+    await ready(page);
+    await expect(page.locator('#bay-view')).toHaveValue('platform');
+    await expect(name).toHaveValue('Glen Park');
+    await name.fill('Balboa Park');
+    await page.locator('#bay-view').selectOption('across');
+    await ready(page);
+    await page.locator('#bay-style').selectOption('bart-arrival');
+    await name.fill('East Bay');
+    await ready(page);
+    await page.locator('[data-family=lightbox]').click();
+    await ready(page);
+    await expect(name).toHaveValue('Glen Park');
+    await scenes.click();
+    await ready(page);
+    await expect(name).toHaveValue('Balboa Park');
+    await expect(page.locator('#bay-view')).toHaveValue('across');
+    await page.locator('#bay-style').selectOption('bart-arrival');
+    await ready(page);
+    await expect(name).toHaveValue('East Bay');
+    await page.locator('#export-button').click();
+    await page.locator('input[value=svg]').check();
+    const svg = (await download(page)).toString();
+    expect(svg).toContain('EAST BAY');
+    expect(svg).not.toContain('<image');
+});
+
+test('changing lit LEDs alters the red light on the canopy above the board', async ({ page }) => {
+    test.slow();
+    await page.goto(arrival + '&view=led&env=night');
+    await ready(page);
+    if (!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))) {
+        await expect(page.locator('#bay-name')).toHaveValue('Millbrae');
+        await expect(page.locator('#notice')).toContainText('3D is unavailable');
+        return;
+    }
+    await expect(page.locator('[data-family=scenes]')).toHaveAttribute('aria-pressed', 'true');
+    async function reflectedRed() {
+        await page.locator('#export-button').click();
+        await expect(page.locator('#download')).toBeEnabled({ timeout: 15000 });
+        const red = await page.locator('#proof').evaluate((canvas: HTMLCanvasElement) => {
+            const { width, height } = canvas;
+            const pixels = canvas.getContext('2d')!.getImageData(width * .35, 0, width * .3, height * .05).data;
+            let sum = 0;
+            for (let i = 0; i < pixels.length; i += 4) sum += pixels[i] - pixels[i + 1];
+            return sum / (pixels.length / 4);
+        });
+        await page.keyboard.press('Escape');
+        return red;
+    }
+    const full = await reflectedRed();
+    await page.locator('#bay-name').fill('I');
+    await page.locator('#bay-line').clear();
+    await page.locator('#bay-detail').clear();
+    await ready(page);
+    expect(full - await reflectedRed()).toBeGreaterThan(20);
+    await page.locator('#export-button').click();
+    await page.locator('#include-wall').uncheck();
+    await page.locator('input[name=size][value="1024"]').check();
+    const png = await download(page);
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1024, 386]);
 });

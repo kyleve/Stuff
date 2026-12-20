@@ -7,10 +7,18 @@ export type { View } from './layout.ts';
 
 export const bayFamilies = {
     metro: 'Metro wall', column: 'Column', lrv: 'Light rail', streetcar: 'Streetcar', stop: 'Cable car',
-    stripe: 'Platform', lightbox: 'Lightbox', bartWay: 'Wayfinding', bartTrain: 'Train',
+    stripe: 'Platform', lightbox: 'Lightbox', bartWay: 'Wayfinding', bartTrain: 'Train', scenes: 'Scenes',
 };
 
 export type BayFamily = keyof typeof bayFamilies;
+
+export const lightboxCameras = {
+    platform: 'Platform', across: 'Across the tracks', passenger: 'Passenger', close: 'Close-up',
+};
+
+export function isLightboxCamera(view: string): view is keyof typeof lightboxCameras {
+    return Object.hasOwn(lightboxCameras, view);
+}
 
 export interface BaySign {
     kind: 'bay';
@@ -21,7 +29,11 @@ export interface BaySign {
     option: string;
     wear: number;
     lighting?: Lighting;
-    view?: '3d';
+    view?: '3d' | keyof typeof lightboxCameras | 'led';
+}
+
+export function isWideScene(sign: BaySign) {
+    return sign.view === 'platform' || sign.view === 'across' || sign.view === 'passenger';
 }
 
 // Each drawing owns the fittings immediately around its sign. Export can

@@ -275,6 +275,14 @@ h1 {
     box-shadow: 0 2px 4px #34250817;
 }
 
+#preview:has(#wall.platform) {
+    position: relative;
+    max-width: max(620px, 92svh);
+    margin-inline: auto;
+}
+
+#wall.platform { aspect-ratio: 16 / 9; }
+
 #wall::after {
     content: '';
     position: absolute;

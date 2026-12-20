@@ -1,5 +1,5 @@
-import { agencies, agencyFor, allFamilies, bayExample, bayStyle, examplesFor, isBay, type Agency, type DesignFamily } from './agencies.ts';
-import type { BaySign } from './bay-art.ts';
+import { agencies, agencyFor, allFamilies, bayExample, bayFamily, bayStyle, examplesFor, isBay, scenes, type Agency, type DesignFamily } from './agencies.ts';
+import { isWideScene, lightboxCameras, type BaySign } from './bay-art.ts';
 import { setupBayControls, visibleBay } from './bay-controls.ts';
 import { bayLink, readBay, validateBay } from './bay-links.ts';
 import { colorsFor, groutColor, initial, lettering, maxLength, maxPaint, styles, type Design, type Direction, type Motif, type Style, type TileColor } from './design.ts';
@@ -51,12 +51,13 @@ let design = { ...initial };
 let active: Artwork = design;
 const previewProgress = progressIndicator(byId('progress'), () => 'kind' in active ? 'Updating sign…' : 'Updating mosaic…');
 const drafts = new Map<DesignFamily, TransitSign | BaySign>();
+const sceneDrafts = new Map<string, BaySign>();
 const lastFamily: Record<Agency, DesignFamily> = { mta: 'mosaic', muni: 'metro', bart: 'stripe' };
 const changed = new Set<DesignFamily>();
 
 function currentFamily(): DesignFamily {
     if (!('kind' in active)) return 'mosaic';
-    return active.kind === 'bay' ? bayStyle(active.style).family : active.kind;
+    return active.kind === 'bay' ? bayFamily(active) : active.kind;
 }
 
 function describe(current: Artwork) {
@@ -67,7 +68,9 @@ function describe(current: Artwork) {
     }
     if (current.kind === 'bay') {
         const style = bayStyle(current.style);
-        return [agencies[agencyFor(style.family)], style.title, current.line, current.name, current.detail, current.option]
+        const camera = !current.view ? '' : current.view === 'led' ? 'LED display, straight on'
+            : current.view === '3d' ? '3D close-up' : lightboxCameras[current.view];
+        return [agencies[agencyFor(style.family)], style.title, camera, current.line, current.name, current.detail, current.option]
             .filter(Boolean).join(', ');
     }
     if (current.kind === 'wayfinding') {
@@ -221,11 +224,22 @@ async function refresh() {
                 compact.matches ? 'compact' : 'wide',
             );
             if (current !== active || pending) continue;
-            if (!image && 'kind' in current && current.kind === 'bay' && current.view === '3d') {
-                // A shared link can open on a device without WebGL. Restore
-                // the actual control so edits and exports match the fallback.
-                populateBay.restore({ ...current, view: undefined });
-                notice.textContent = '3D is unavailable here. Showing the front view instead.';
+            if (!image && 'kind' in current && current.kind === 'bay' && current.view) {
+                // An unavailable library scene must not overwrite an edited
+                // Train or Lightbox draft. Fresh links keep their own text.
+                const family = bayStyle(current.style).family;
+                const draft = drafts.get(family);
+                const scene = bayFamily(current) === 'scenes';
+                const restore = scene && draft?.kind === 'bay' && changed.has(family);
+                // Context loss can interrupt a session with two independent
+                // edits. Preserve the scene if we restore a different draft.
+                if (scene && !(restore && changed.has('scenes'))) {
+                    sceneDrafts.delete(current.style);
+                    drafts.delete('scenes');
+                }
+                load({ ...(restore ? draft : current), view: undefined });
+                notice.textContent = restore ? '3D is unavailable here. Restored your ' + allFamilies[family] + ' draft.'
+                    : '3D is unavailable here. Showing the front view instead.';
                 continue;
             }
             if (!image) {
@@ -235,6 +249,7 @@ async function refresh() {
             }
             draw(sign, image);
             wall.classList.toggle('flat', isFlat(current));
+            wall.classList.toggle('platform', 'kind' in current && current.kind === 'bay' && isWideScene(current));
             pieces = image.pieces;
             message.textContent = '';
             sign.hidden = false;
@@ -343,11 +358,24 @@ function environment(control: HTMLSelectElement) {
 
 function editBay(sign: BaySign) {
     const draft = { ...sign, lighting: environment(signLight) };
-    drafts.set(bayStyle(draft.style).family, draft);
+    const family = bayFamily(draft);
+    drafts.set(family, draft);
+    if (family === 'scenes') sceneDrafts.set(draft.style, draft);
     const next = visibleBay(draft);
     queue(next, validateBay(next));
 }
-const populateBay = setupBayControls(editBay);
+
+// Seed a scene from the corresponding sign once. Editing either version
+// afterwards must leave the other draft intact, including incomplete text.
+function openScene(id: string) {
+    const scene = scenes.find(item => item.id === id)!;
+    const style = bayStyle(id);
+    const draft = drafts.get(style.family);
+    const source = draft?.kind === 'bay' && draft.style === id ? draft : bayExample(style);
+    load(sceneDrafts.get(id) ?? { ...source, view: scene.view });
+}
+
+const populateBay = setupBayControls(editBay, openScene);
 mode.onchange = signLight.onchange = () => {
     const family = currentFamily();
     const draft = drafts.get(family)!;
@@ -384,6 +412,13 @@ function show(family: DesignFamily) {
 
 function selectFamily(family: DesignFamily) {
     if (family === currentFamily()) return;
+    if (family === 'scenes' && 'kind' in active && active.kind === 'bay') {
+        const id = active.style;
+        if (scenes.some(scene => scene.id === id)) {
+            openScene(id);
+            return;
+        }
+    }
     if (family === 'mosaic') {
         // Keep the original fields, including incomplete or invalid input.
         show(family);
@@ -419,7 +454,7 @@ function switchAgency(agency: Agency) {
     const target = lastFamily[agency];
     // Seed a fresh agency with the user's wording. Never replace a draft,
     // even if its name is temporarily blank while the user is typing.
-    if (changed.has(from) && !changed.has(target)) {
+    if (target !== 'scenes' && changed.has(from) && !changed.has(target)) {
         const title = customName();
         if (title && isBay(target)) {
             const next = examplesFor(target)[0].design;
@@ -453,7 +488,7 @@ function load(next: Artwork) {
     if ('kind' in next) {
         signLight.value = next.lighting ?? 'station';
         if (next.kind === 'bay') {
-            show(bayStyle(next.style).family);
+            show(bayFamily(next));
             populateBay.start(next);
             return;
         }
@@ -549,8 +584,12 @@ byId('shuffle').onclick = () => {
 byId('reset').onclick = () => {
     history.replaceState(null, '', location.pathname + location.search);
     changed.delete(currentFamily());
-    load(!('kind' in active) ? initial : active.kind === 'bay'
-        ? bayExample(bayStyle(active.style)) : examplesFor(active.kind)[0].design);
+    if (!('kind' in active)) load(initial);
+    else if (active.kind === 'bay') {
+        const next = bayExample(bayStyle(active.style));
+        if (bayFamily(active) === 'scenes') next.view = scenes.find(s => s.id === next.style)!.view;
+        load(next);
+    } else load(examplesFor(active.kind)[0].design);
 };
 
 async function shareLink() {

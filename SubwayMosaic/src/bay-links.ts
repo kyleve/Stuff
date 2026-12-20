@@ -1,5 +1,5 @@
 import { bayStyles } from './agencies.ts';
-import type { BaySign, BayStyle } from './bay-art.ts';
+import { isLightboxCamera, type BaySign, type BayStyle } from './bay-art.ts';
 import { readLighting } from './lighting.ts';
 import { label } from './sign-links.ts';
 
@@ -17,7 +17,9 @@ export function fieldsFor(style: BayStyle, option: string) {
 export function validateBay(sign: BaySign) {
     const style = bayStyles.find(style => style.id === sign.style);
     if (!style || !(style.options ?? ['']).includes(sign.option)) return 'Choose a sign style.';
-    if (sign.view && style.id !== 'bart-lightbox') return 'Choose a lightbox to use the 3D scene.';
+    if (sign.view && style.id !== (sign.view === 'led' ? 'bart-arrival' : 'bart-lightbox')) {
+        return 'Choose a camera available for this sign.';
+    }
     if (!(sign.wear >= 0 && sign.wear <= 1)) return 'Choose weathering between 0 and 100%.';
     const fields = fieldsFor(style, sign.option);
     if (!sign.name.trim()) return 'Enter the ' + fields.name.title.toLowerCase() + '.';
@@ -50,7 +52,8 @@ export function readBay(hash: string): BaySign | undefined {
         line: fields.get('line') ?? '', detail: fields.get('detail') ?? '',
         option: fields.get('option') ?? '', wear: Number(fields.get('wear')),
     };
-    if (fields.get('view') === '3d') sign.view = '3d';
+    const view = fields.get('view');
+    if (view && (view === '3d' || view === 'led' || isLightboxCamera(view))) sign.view = view;
     const lighting = readLighting(fields);
     if (lighting === null || validateBay(sign)) return;
     if (lighting) sign.lighting = lighting;
