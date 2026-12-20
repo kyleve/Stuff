@@ -5,6 +5,7 @@ import { bayLink, readBay, validateBay } from './bay-links.ts';
 import { colorsFor, groutColor, initial, lettering, maxLength, maxPaint, styles, type Design, type Direction, type Motif, type Style, type TileColor } from './design.ts';
 import type { Painting } from './paint.worker.ts';
 import { setupExport } from './export.ts';
+import { isLighting } from './lighting.ts';
 import { balanceLines } from './lines.ts';
 import { editableLink, readDesign } from './links.ts';
 import { byId, draw, progressIndicator, raster } from './painting.ts';
@@ -30,6 +31,8 @@ const colors = document.querySelectorAll<HTMLInputElement>('[data-color]');
 const artwork = document.querySelectorAll<HTMLInputElement>('[name="motif"]');
 const finish = ['gloss', 'light'] as const;
 const name = byId<HTMLInputElement>('name');
+const signLight = byId<HTMLSelectElement>('sign-lighting');
+const tileLight = byId<HTMLSelectElement>('tile-lighting');
 const slider = byId<HTMLInputElement>('wear');
 const sign = byId<HTMLCanvasElement>('sign');
 const wall = byId('wall');
@@ -272,7 +275,7 @@ function edit(changes: Partial<Design> = {}) {
     byId<HTMLButtonElement>('add-line').disabled = !!error && name.value.length > maxLength;
     byId('directions-tab').classList.toggle('used', !!directions.length);
     byId('art-tab').classList.toggle('used', !!design.motif);
-    byId('materials-tab').classList.toggle('used', !!design.colors || !!design.grout || design.light !== undefined || design.gloss !== undefined || !!design.paint?.length);
+    byId('materials-tab').classList.toggle('used', !!design.lighting || !!design.colors || !!design.grout || design.light !== undefined || design.gloss !== undefined || !!design.paint?.length);
     paintTip();
     updatePalette();
     if (changes.style || document.activeElement === name || !design.text) setZoom(false);
@@ -314,18 +317,33 @@ function visibleSign(draft: TransitSign): TransitSign {
     return draft;
 }
 
-function editSign(draft: TransitSign) {
+function editSign(sign: TransitSign) {
+    const draft = { ...sign, lighting: environment(signLight) };
     drafts.set(draft.kind, draft);
     const next = visibleSign(draft);
     queue(next, validateSign(next));
 }
 
 const populateSign = setupSignControls(editSign);
-const populateBay = setupBayControls(draft => {
+function environment(control: HTMLSelectElement) {
+    return isLighting(control.value) && control.value !== 'station' ? control.value : undefined;
+}
+
+function editBay(sign: BaySign) {
+    const draft = { ...sign, lighting: environment(signLight) };
     drafts.set(bayStyle(draft.style).family, draft);
     const next = visibleBay(draft);
     queue(next, validateBay(next));
-});
+}
+const populateBay = setupBayControls(editBay);
+signLight.onchange = () => {
+    const family = currentFamily();
+    const draft = drafts.get(family)!;
+    changed.add(family);
+    if (draft.kind === 'bay') editBay(draft);
+    else editSign(draft);
+};
+tileLight.onchange = () => edit({ lighting: environment(tileLight) });
 const agencyButtons = document.querySelectorAll<HTMLButtonElement>('[data-agency]');
 const familyButtons = document.querySelectorAll<HTMLButtonElement>('[data-family]');
 const headings = {
@@ -342,7 +360,7 @@ function show(family: DesignFamily) {
         button.setAttribute('aria-pressed', String(button.dataset.family === family));
     }
     byId('mosaic-tabs').hidden = byId('mosaic-controls').hidden = family !== 'mosaic';
-    byId('sign-heading').hidden = family === 'mosaic';
+    byId('sign-environment').hidden = byId('sign-heading').hidden = family === 'mosaic';
     byId('sign-controls').hidden = family === 'mosaic' || isBay(family);
     byId('bay-controls').hidden = !isBay(family);
     if (family !== 'mosaic') byId('sign-heading').textContent = isBay(family)
@@ -361,6 +379,7 @@ function selectFamily(family: DesignFamily) {
         const draft = drafts.get(family);
         if (draft?.kind === 'bay') {
             show(family);
+            signLight.value = draft.lighting ?? 'station';
             populateBay.restore(draft);
         } else load(draft ?? examplesFor(family)[0].design);
     }
@@ -419,6 +438,7 @@ for (const button of agencyButtons) button.onclick = () => switchAgency(button.d
 
 function load(next: Artwork) {
     if ('kind' in next) {
+        signLight.value = next.lighting ?? 'station';
         if (next.kind === 'bay') {
             show(bayStyle(next.style).family);
             populateBay.start(next);
@@ -432,6 +452,7 @@ function load(next: Artwork) {
     show('mosaic');
     paint.checked = false;
     design = { ...next };
+    tileLight.value = next.lighting ?? 'station';
     lines(!!next.line2);
     name.value = next.text;
     second.value = next.line2 ?? '';
@@ -476,7 +497,10 @@ for (const key of finish) {
     const range = byId<HTMLInputElement>(key);
     range.oninput = () => edit({ [key]: range.valueAsNumber / 100 });
 }
-byId('restore').onclick = () => edit({ colors: undefined, grout: undefined, gloss: undefined, light: undefined });
+byId('restore').onclick = () => {
+    tileLight.value = 'station';
+    edit({ colors: undefined, grout: undefined, gloss: undefined, light: undefined, lighting: undefined });
+};
 byId('remove-line').onclick = () => {
     lines(false);
     name.focus();

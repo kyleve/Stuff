@@ -157,7 +157,7 @@ export function setupExport(getDesign: () => Artwork) {
         if (rendering) return;
         rendering = true;
         try {
-            const image = await raster(design, 1024, surround.checked, undefined, crop);
+            const image = await raster(design, 1024, surround.checked, undefined, crop, !png.checked);
             if (current !== version || !sheet.open) return;
             if (!image) throw new Error('Preview unavailable');
             draw(proof, image);
@@ -221,7 +221,7 @@ export function setupExport(getDesign: () => Artwork) {
         // Switching formats or presets can leave an exact crop. Redraw the
         // original framing before enabling download, even for a vector file.
         const frameChanged = target === surround || target === margin || target.name === 'frame' || target.name === 'device';
-        if (frameChanged || target === exact || exact.checked) void updateProof();
+        if (frameChanged || target.name === 'format' || target === exact || exact.checked) void updateProof();
         else updateControls();
     };
 
@@ -283,8 +283,8 @@ export function setupExport(getDesign: () => Artwork) {
         byId('background-label').textContent = sign ? 'Include background and supports' : 'Include surrounding wall';
         byId('margin-label').textContent = sign ? 'Background margin' : 'Wall margin';
         vectorDetail.textContent = 'kind' in design && design.kind === 'bay'
-            ? 'Vector artwork. Lettering uses local fonts or individual segments and dots.'
-            : sign ? 'Editable text and shapes. Lettering uses Helvetica Neue or the nearest available font.' : tileDetail;
+            ? 'Editable shapes with local type or drawn segments. Choose PNG for photographic lighting and reflections.'
+            : sign ? 'Editable text and shapes using local fonts. Choose PNG for full lighting and texture.' : tileDetail;
         error.textContent = '';
         prepared = undefined;
         proof.hidden = true;

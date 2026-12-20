@@ -1,13 +1,10 @@
+import { enamel, foldedEdge, gradient, screw } from './board-material.ts';
 import { random } from './geometry.ts';
 import type { View } from './layout.ts';
 import { rect, type Panel } from './sign-layout.ts';
 import type { TransitSign } from './signs.ts';
 
-export function gradient(id: string, stops: string[], vertical = false) {
-    const direction = vertical ? 'x2="0" y2="1"' : '';
-    return `<linearGradient id="${id}" ${direction}>` +
-        stops.map((color, i) => `<stop offset="${i / (stops.length - 1)}" stop-color="${color}"/>`).join('') + '</linearGradient>';
-}
+export { gradient };
 
 function tiles() {
     const die = random(88);
@@ -16,16 +13,80 @@ function tiles() {
         for (let col = -1; col < 4; col++) {
             const x = col * 80 + (row % 2) * 40;
             const y = row * 40;
+            const glint = 4 + Math.floor(die() * 14);
             pattern += `<g transform="translate(${x} ${y})">
                 <rect x="0.4" y="0.4" width="79.2" height="39.2" rx="1" fill="url(#glaze)"/>
                 <path d="M1 38V1H79" fill="none" stroke="#fff" stroke-width="0.7"/>
                 <path d="M1 39H79V1" fill="none" stroke="#aca99f" stroke-width="0.8"/>
-                <rect width="80" height="40" opacity="${die() * 0.055}"/>
+                <path d="M2 ${glint}l76 -2v2l-76 2Z" fill="#fff" opacity="${(die() * .6).toFixed(2)}"/>
+                <rect width="80" height="40" opacity="${(die() * .09).toFixed(2)}"/>
             </g>`;
         }
     }
     return `<pattern id="wall" width="320" height="160" patternUnits="userSpaceOnUse">
         <rect width="320" height="160" fill="#928f88"/>${pattern}</pattern>`;
+}
+
+// Repeat the distant block only along the horizon. Blurring a neighboring
+// copy at either edge keeps the join invisible in wider wallpaper crops.
+function exterior(sign: TransitSign, view: View) {
+    const night = sign.lighting === 'night';
+    const urban = sign.kind === 'station';
+    const sky = night ? '#182234' : sign.lighting === 'sunset' ? '#f5cc98' : '#d4e0e7';
+    const pavement = night ? '#20212a' : '#615e57';
+    const die = random(164);
+    const windowLight = random(622);
+    const blocks = ['#867f71', '#6a6353', '#b39e86', '#a68d78', '#8e867a'];
+    let background = '';
+    if (urban) for (const [i, color] of blocks.entries()) {
+        const x = 120 * i;
+        const y = -90 + Math.floor(die() * 120);
+        background += rect(x, y, 120, 320, night ? '#282528' : color);
+        for (let row = 0; row < 6; row++) {
+            background += rect(x, y + row * 49, 120, 4, '#261d1b75');
+            for (let col = 0; col < 4; col++) {
+                const windowFill = night && windowLight() > .6 ? '#ffdaa2' : '#22282a';
+                background += rect(x + 9 + 28 * col, y + row * 49 + 10, 17, 33, windowFill);
+            }
+        }
+    }
+    if (!urban) {
+        background += rect(0, 60, 600, 154, '#635842') + rect(0, 78, 600, 119, '#45432f');
+        for (let i = 0; i < 6; i++) {
+            background += rect(i * 100, die() * 64 + 16, 100, 52, '#a19377');
+        }
+    }
+    const foliage = ['#30422c', '#2f3a2d', '#4b4e24', '#705735', '#2b3319'];
+    for (const x of [102, 274, 472]) {
+        const top = (urban ? 22 : -68) + Math.floor(die() * 116);
+        background += `<path d="M${x} 204V${top + 47}l-48 -25m48 56 39 -32" fill="none" stroke="#302b22" stroke-width="13"/>`;
+        for (let i = 0; i < 64; i++) {
+            const cx = x + Math.floor((die() - .5) * 158);
+            const cy = top + Math.floor((die() - .5) * 88);
+            background += `<circle cx="${cx}" cy="${cy}" r="${5 + Math.floor(die() * 18)}" fill="${foliage[i % foliage.length]}"/>`;
+        }
+    }
+    if (!urban) {
+        background += rect(0, 116, 600, 9, '#393127') + rect(0, 115, 600, 2, '#e0dcc3')
+            + rect(0, 142, 600, 48, '#786957') + rect(0, 157, 600, 8, '#3b352e')
+            + rect(386, -120, 8, 245, '#514531') + rect(0, -58, 600, 5, '#23211e');
+    }
+    const { x, y, width, height } = view;
+    return `<defs>
+        <filter id="distance" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" x="-24" y="-162" width="648" height="448">
+            <feGaussianBlur stdDeviation="5"/>
+        </filter>
+        <g id="block">${background}</g>
+        <pattern id="wall" width="600" height="480" y="-180" patternUnits="userSpaceOnUse">
+            <g transform="translate(0 180)">
+                <g filter="url(#distance)" opacity="${night ? .7 : .92}">
+                    <use href="#block" x="-600"/><use href="#block"/><use href="#block" x="600"/>
+                    ${rect(-24, 190, 648, 101, pavement)}${rect(-24, 212, 648, 7, '#c4b69e')}
+                </g>
+            </g>
+        </pattern>
+    </defs>` + rect(x, y, width, height, sky) + rect(x, 190, width, Math.max(0, y + height - 190), pavement)
+        + rect(x, -160, width, 440, 'url(#wall)');
 }
 
 function supports(sign: TransitSign, view: View, box: View) {
@@ -34,34 +95,44 @@ function supports(sign: TransitSign, view: View, box: View) {
     const right = box.x + box.width;
     let metal = '';
     if (sign.kind === 'station' && sign.placement === 'entrance') {
-        const railing = gradient('iron', ['#172b29', '#52766c', '#214a44', '#14332d', '#10221f']);
-        metal = `<defs>${railing}<pattern id="bars" width="41" height="${box.height}" patternUnits="userSpaceOnUse">
+        const railing = gradient('iron', ['#0d211c', '#385851', '#618078', '#2f4744', '#123132', '#162b2e', '#121e21']);
+        metal = `<defs>${railing}${gradient('rail', ['#074041', '#426865', '#214544', '#152b2c', '#081c1f'], true)}<pattern id="bars" width="41" height="${box.height}" patternUnits="userSpaceOnUse">
             ${rect(0, 0, 10, box.height, 'url(#iron)')}</pattern></defs>`;
         metal += rect(x, 0, width, box.height, 'url(#bars)');
         for (const top of [-16, box.height]) {
-            metal += rect(x, top, width, 16, '#16362f') + rect(x, top + 1, width, 2, '#587368')
-                + rect(x, top + 12, width, 4, '#0b221e');
+            metal += rect(x, top, width, 16, 'url(#rail)') + rect(x, top + 1, width, .9, '#b5bfb88c')
+                + rect(x, top + 14, width, 2, '#091316') + rect(x, top + 16, width, 5, '#0808084a');
         }
         for (const edge of [-10, right - 1]) metal += rect(edge, -1, 11, box.height + 2, 'url(#iron)');
     } else if (sign.kind === 'station' && sign.placement === 'column') {
-        metal = rect(-17, y, right + 34, height, '#1e3c54');
+        metal = rect(-17, y, right + 34, height, '#253f52')
+            + rect(right / 2 - 2, y, 2, height, '#101722') + rect(right / 2, y, 2, height, '#4b6375');
         for (const edge of [-20, right + 5]) {
             metal += rect(edge, y, 15, height, 'url(#steel)');
-            for (let top = -35; top < y + height; top += 35) {
-                metal += `<circle cx="${edge + 7}" cy="${top}" r="3.6" fill="url(#bolt)"/>`;
+            for (let top = Math.floor(y / 35) * 35; top < y + height; top += 35) {
+                metal += `<circle cx="${edge + 8}" cy="${top + 1.5}" r="4" fill="#02040ac2"/>
+                        <circle cx="${edge + 7}" cy="${top}" r="3.6" fill="url(#bolt)"/>`;
             }
         }
     } else if (sign.kind === 'north' || sign.kind === 'lirr') {
         for (const top of [10, 75, 182, 247]) {
             if (top >= box.height) break;
-            metal += rect(left - 24, top, box.width + 48, 16, 'url(#glaze)');
+            metal += rect(left - 24, top, box.width + 48, 16, 'url(#brace)')
+                + rect(left - 24, top + 15, box.width + 48, 2, '#272722');
         }
-        for (const side of [left - 41, right + 20]) metal += rect(side, -4, 21, height - y + 4, 'url(#post)');
+        for (const side of [left - 41, right + 20]) {
+            metal += rect(side, -4, 21, y + height + 4, 'url(#post)') + rect(side - 1, -5, 23, 5, 'url(#brace)')
+                + rect(side + 1, 1, 19, 1.5, '#13191f89');
+            for (const top of [18, 83, 190, 255]) {
+                if (top <= box.height) metal += screw(side + 10.5, top, 2.9);
+            }
+        }
     } else {
         for (const offset of [0.19, 0.81]) {
             const center = box.width * offset;
-            metal += rect(center - 5, y, 10, -y, 'url(#bracket)') + rect(center - 19, -13, 38, 10, '#1d2021');
-            for (const side of [-13, 13]) metal += `<circle cx="${center + side}" cy="-8" r="2.6" fill="url(#bolt)"/>`;
+            metal += rect(center - 4, y, 10, -y, '#211f1c5e') + rect(center - 5, y, 10, -y, 'url(#bracket)')
+                + rect(center - 19, -13, 38, 13, 'url(#mount)') + rect(center - 21, -4, 42, 4, '#14161a');
+            for (const side of [-13, 13]) metal += screw(center + side, -8, 2.5);
         }
     }
     return metal;
@@ -69,15 +140,18 @@ function supports(sign: TransitSign, view: View, box: View) {
 
 export function setting(sign: TransitSign, view: View, box: View) {
     const { x, y, width, height } = view;
+    const outside = sign.kind === 'lirr' || sign.kind === 'north' || (sign.kind === 'station' && sign.placement === 'entrance');
     return `<defs>
-        ${gradient('glaze', ['#dddcd5', '#f4f4ef', '#e7e6df', '#d7d6cd'], true)}
-        ${gradient('post', ['#9e9d93', '#fffff8', '#e7e6df', '#b0b0ab'])}
+        ${gradient('glaze', ['#bebbb5', '#f3f2ee', '#e7e5de', '#dbd7d0', '#c9c8bd'], true)}
+        ${gradient('post', ['#6b695d', '#ceccc1', '#fffdf4', '#e7e6df', '#939488', '#504d43'])}
+        ${gradient('brace', ['#585753', '#f8f7f0', '#cccac7', '#c3bfae', '#858379'], true)}
+        ${gradient('mount', ['#707172', '#282828', '#1c1c1e', '#131416'], true)}
         ${gradient('steel', ['#152936', '#597a90', '#2b516d', '#2c536a', '#132332'])}
         ${gradient('bracket', ['#101112', '#424140', '#141516'])}
         <radialGradient id="bolt" cx=".32" cy=".24" r=".8"><stop stop-color="#7e9099"/><stop offset=".5" stop-color="#354a58"/><stop offset="1" stop-color="#10171d"/></radialGradient>
         <radialGradient id="light" cx=".42" cy=".2" r=".85"><stop stop-color="#fffff8" stop-opacity=".24"/><stop offset="1" stop-color="#201b13" stop-opacity=".26"/></radialGradient>
-        ${tiles()}
-    </defs>` + rect(x, y, width, height, 'url(#wall)') + supports(sign, view, box)
+        ${outside ? '' : tiles()}
+    </defs>` + (outside ? exterior(sign, view) : rect(x, y, width, height, 'url(#wall)')) + supports(sign, view, box)
         + rect(x, y, width, height, 'url(#light)');
 }
 
@@ -100,14 +174,13 @@ export function scuffs(panel: Pick<Panel, 'width' | 'height'>, wear: number, pal
 export function plate(panel: Panel, sign: TransitSign, wall: boolean) {
     const { x, y, width, height, face } = panel;
     const pale = sign.kind === 'north' || sign.kind === 'lirr';
-    const shadow = wall ? `<g opacity=".26">${rect(1, 5, width, height, '#171610')}${rect(-1, 1, width + 3, height + 2, '#171610')}</g>` : '';
-    const pins = sign.kind === 'station' && sign.placement !== 'platform'
-        ? [4, width - 4].flatMap(cx => [5, height - 5].map(cy =>
-            `<circle cx="${cx}" cy="${cy}" r="1.35" fill="#64666a" stroke="#252628"/>`)).join('') : '';
+    const shadow = wall ? [8, 5, 2].map(depth => rect(1 - depth / 2, 1 + depth / 2, width + depth,
+        height + depth / 2, depth === 2 ? '#0e0e0d6e' : '#1c191626')).join('') : '';
+    const pins = pale || (sign.kind === 'station' && sign.placement !== 'platform')
+        ? [4, width - 4].flatMap(cx => [5, height - 5].map(cy => screw(cx, cy, 1.55))).join('') : '';
     return `<g transform="translate(${x} ${y})">${shadow}
         ${rect(0, 0, width, height, pale ? '#f8f8f5' : '#0b0c0e')}${face}
-        ${rect(0, 0, width, height, 'url(#sheen)')}${scuffs(panel, sign.wear, pale)}${pins}
-        ${rect(0, 0, width, 0.85, pale ? '#bab9b4' : '#44454a')}
-        ${rect(0, height - 1, width, 1, pale ? '#999a9a' : '#060608')}
+        ${rect(0, 0, width, height, 'url(#sheen)')}${enamel(width, height, sign.lighting, 'lacquer-' + y)}
+        ${scuffs(panel, sign.wear, pale)}${foldedEdge(width, height)}${pins}
     </g>`;
 }

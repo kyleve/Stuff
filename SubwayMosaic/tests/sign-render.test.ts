@@ -31,7 +31,19 @@ void test('custom messages remain text and the widest direction sets the rail fr
     assert.doesNotMatch(image.svg, /<script>/);
     assert.equal(image.aspect.width, measure(design.left, 37) + 90);
     assert.equal(image.aspect.height, 270);
+    assert.deepEqual(image.boards.map(({ y, height }) => [y, height]), [[0, 100], [170, 100]]);
     assert.equal(signImage({ ...job, design: { ...design, band: 'url(evil)' } }, measure), undefined);
+});
+
+void test('night lights windows without moving the buildings or trees', () => {
+    const skyline = (lighting: 'night' | 'daylight') => {
+        const design = { ...signExamples.station[0].design, lighting };
+        const image = signImage({ ...job, design, wall: true }, measure)!;
+        const block = image.svg.match(/<g id="block">(.*?)<\/g>/s)?.[1];
+        assert.ok(block);
+        return block.replaceAll(/fill="[^"]+"/g, '');
+    };
+    assert.equal(skyline('night'), skyline('daylight'));
 });
 
 void test('column plates omit entrance-only information, including hidden elevator directions', () => {

@@ -1,5 +1,6 @@
 ---
 import { initial, styles, maxLength, motifs, tileColors, arrows } from './design.ts';
+import { environments } from './lighting.ts';
 const tabs = [
     ['design', 'Design', 'M4 6V4h16v2M12 4v16M8 20h8'],
     ['directions', 'Directions', 'M12 2v3M12 19v3M4 5h13l4 3-4 3H4zM20 13H7l-4 3 4 3h13z'],
@@ -18,6 +19,12 @@ const tabs = [
         ))}
     </div>
     <div class="tools">
+        <label class="environment" id="sign-environment" hidden>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.6"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>
+            <select id="sign-lighting" aria-label="Sign lighting">
+                {Object.entries(environments).map(([key, title]) => <option value={key}>{title}</option>)}
+            </select>
+        </label>
         <button id="copy-link" aria-label="Copy editable link" title="Copy editable link" disabled>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 14 4-4m-5-1 4-4a4.25 4.25 0 0 1 6 6l-4 4m0 0-1 1M9 9l-4 4a4.25 4.25 0 0 0 6 6l4-4"/></svg>
             <span>Copy link</span>
@@ -134,6 +141,11 @@ const tabs = [
         </div>
     </fieldset>
     <div class="finish">
+        <label class="caption">Environment
+            <select id="tile-lighting" aria-label="Mosaic environment">
+                {Object.entries(environments).map(([key, title]) => <option value={key}>{title}</option>)}
+            </select>
+        </label>
         {['Gloss', 'Lighting'].map((label,i) => (
             <div>
                 <div class="caption"><label for={i ? 'light':'gloss'}>{label}</label><output for={i ? 'light':'gloss'}>50%</output></div>

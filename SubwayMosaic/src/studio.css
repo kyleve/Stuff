@@ -862,6 +862,57 @@ a {
     box-shadow: inset 0 -3px var(--ink);
 }
 
+select {
+    background-color: var(--soft);
+    border: none;
+    border-radius: 3px;
+    padding: 7px 6px;
+    min-height: 36px;
+    font: inherit;
+    color: var(--ink);
+    font-size: 15px;
+}
+
+.environment {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-right: 14px;
+}
+
+.environment select,
+#tile-lighting {
+    font-weight: 600;
+    color: var(--ink);
+    background-color: var(--paper);
+    padding: 6px 10px;
+    min-height: 38px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+}
+
+@media (width <= 700px) {
+    .environment {
+        margin-right: 4px;
+        gap: 3px;
+    }
+
+    .environment select {
+        font-size: 14px;
+        padding-inline: 4px;
+        max-width: 115px;
+    }
+
+    .toolbar:has(.environment:not([hidden])) {
+        flex-wrap: nowrap;
+        gap: 3px;
+    }
+
+    #sign-heading { font-size: clamp(14px, 4vw, 17px); }
+
+    .environment svg { display: none; }
+}
+
 .used::after {
     content: '';
     position: absolute;
@@ -892,17 +943,6 @@ a {
     gap: 12px;
     margin-top: 8px;
     flex-wrap: wrap;
-}
-
-select {
-    background-color: var(--soft);
-    border: none;
-    border-radius: 3px;
-    padding: 7px 6px;
-    min-height: 36px;
-    font: inherit;
-    color: var(--ink);
-    font-size: 15px;
 }
 
 #second-wrap {

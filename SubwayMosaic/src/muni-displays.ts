@@ -1,4 +1,4 @@
-import { rect, text, type Measure } from './bay-art.ts';
+import { rect, text, type BaySign, type Measure } from './bay-art.ts';
 
 // Trans-Lite's drawing shows three by five modules, including diagonal
 // segments and quarter circles at the corners. These are silhouettes of
@@ -50,14 +50,36 @@ export const lcdGlass = `<defs>
     </pattern>
 </defs>`;
 
-export function lcdRow(measure: Measure, value: string, x: number, y: number, pitch: number, cells: number, interior = false) {
+export function lcdRow(value: string, x: number, y: number, pitch: number, cells: number) {
     const letters = Array.from(value.toUpperCase());
     const offset = Math.floor((cells - letters.length) / 2);
-    let row = '';
-    for (let i = 0; i < cells; i++) {
+    return Array.from({ length: cells }, (_, i) => {
         const glyph = letters[i - offset] ?? ' ';
         const path = segments[glyph === '0' ? 'O' : glyph];
-        row += `<g transform="translate(${4 * i + 0.5} 0)">${rect(0, 0, 3, 5, interior ? '#633633' : '#372e29')}`;
+        return { glyph, path, x: x + (i + 0.125) * pitch, y, unit: pitch / 4 };
+    });
+}
+
+export type Cell = ReturnType<typeof lcdRow>[number];
+
+// Count after uppercasing so both the SVG and the backlit display reserve
+// space for letters that expand to more than one cell.
+export function bredaFront(sign: BaySign) {
+    const columns = Math.max(12, ...[sign.detail, sign.name].map(label => Array.from(label.toUpperCase()).length));
+    const letters = Array.from(sign.line.toUpperCase()).length;
+    const start = 50 + letters * 68;
+    const cells = [
+        ...lcdRow(sign.line, 50, 32.5, 68, letters),
+        ...lcdRow(sign.detail, start, 16, 40, columns),
+        ...lcdRow(sign.name, start, 84, 40, columns),
+    ];
+    return { width: start + columns * 40 + 50, cells };
+}
+
+export function lcdFace(measure: Measure, cells: Cell[], interior = false) {
+    let row = '';
+    for (const { glyph, path, x, y, unit } of cells) {
+        row += `<g transform="translate(${x} ${y}) scale(${unit})">${rect(0, 0, 3, 5, interior ? '#633633' : '#372e29')}`;
         if (path) {
             row += `<path d="${path}" fill="url(#lcd)" stroke="#ffbd3a" stroke-opacity=".25" stroke-width=".1" fill-rule="evenodd"/>`;
         } else if (glyph !== ' ') {
@@ -66,5 +88,5 @@ export function lcdRow(measure: Measure, value: string, x: number, y: number, pi
         }
         row += '</g>';
     }
-    return `<g transform="translate(${x} ${y}) scale(${pitch / 4})">${row}</g>`;
+    return row;
 }

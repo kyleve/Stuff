@@ -10,7 +10,7 @@ function market(sign: BaySign, measure: Measure): BayPanel {
     const blue = sign.option === 'Montgomery blue';
     const colors = blue ? ['#2159ae', '#1a54bb', '#154090'] : ['#cd2934', '#c71d2a', '#ac1622'];
     const width = Math.min(1150, Math.max(780, 242 + measure(name, 86, 300)));
-    const height = sign.detail ? 218 : 154;
+    const height = sign.detail ? 314 : 154;
     const center = width / 2;
     const label = sign.detail.toUpperCase();
     const length = Math.min(width - 185, measure(label, 39, 800) + label.length * 13);
@@ -18,21 +18,29 @@ function market(sign: BaySign, measure: Measure): BayPanel {
         <path transform="translate(${center - length / 2 - 12} 168)" fill="white" d="M-14 0 -2 -12 2 -8 -3 -3H13V3H-3L2 8 -2 12Z"/>` : '';
     // The name strip and boarding marker share one wall panel. Keep both
     // inside the exported bounds even with the surrounding wall removed.
-    const boarding = label ? `<rect x="${center - length / 2 - 55}" y="140" width="${length + 110}" height="56" rx="28"
+    const boarding = label ? `<g transform="translate(0 80)"><rect x="${center - length / 2 - 55}" y="140" width="${length + 110}" height="56" rx="28"
         fill="${blue ? '#bf2331' : 'none'}" stroke="#36191d" stroke-width="3"/>${arrow}
         <text x="${center + (blue ? 19 : 0)}" y="182" text-anchor="middle" font-size="39" font-weight="800"
         stroke="#f8dfcb" stroke-width="2.2" paint-order="stroke" fill="#231c1d" textLength="${length}"
-        lengthAdjust="spacingAndGlyphs" letter-spacing="13">${escapeText(label)}</text>` : '';
+        lengthAdjust="spacingAndGlyphs" letter-spacing="13">${escapeText(label)}</text></g>` : '';
     const face = `<defs>${gradient('band', colors, true)}${gradient('strip', ['#21191e', '#0e0f11', '#22191b'])}</defs>`
         + rect(0, 0, width, height, 'url(#band)') + rect(1, 0, 1.3, height, '#301a274d')
-        + rect(width - 2, 0, 2, height, '#201e2766') + rect(38, 27, width - 76, 100, 'url(#strip)')
+        + rect(width - 2, 0, 2, height, '#201e2766') + rect(37, 26, width - 74, 103, '#70201a55')
+        + rect(38, 27, width - 76, 100, 'url(#strip)') + rect(39, 28, width - 78, 1.1, '#fff4de33')
         + worm(68, 52, 103) + text(measure, name, 187, 98, 86, width - 242, '#fffaf3', 300) + boarding;
     function background(view: View) {
         const { x, y, width: span, height: rise } = view;
-        return `<defs>${gradient('porcelain', ['#c9c6c0', '#fffdf6', '#e1dfd8'])}</defs>`
+        return `<defs>${gradient('porcelain', ['#a9a49b', '#fffcf6', '#d2c9bd'], true)}
+            ${gradient('rail', ['#736e66', '#262222', '#433c3a', '#110e0e'], true)}
+            <pattern id="clamps" width="268" height="16" patternUnits="userSpaceOnUse">
+                ${rect(44, 0, 15, 15, '#231d1a')}${rect(45, 1, 3, 14, '#65534c')}
+                <circle cx="54" cy="5" r="2.5" fill="#6a6053"/>
+            </pattern></defs>`
             + rect(x, y, span, rise, 'url(#porcelain)') + rect(-1, y, 2, rise, '#60585745')
             + rect(width - 1, y, 2, rise, '#60585745') + rect(x, 0, span, height, 'url(#band)')
-            + rect(x, -8, span, 9, '#302a27') + rect(x, -7, span, 2, '#897a76')
+            + rect(x, -85, span, 4, '#553d3830') + rect(x, -75, span, 2, '#43383526')
+            + rect(x, -16, span, 17, '#45322a29') + rect(x, -10, span, 11, 'url(#rail)')
+            + rect(x, -16, span, 16, 'url(#clamps)')
             + rect(x, -1, span, 2, '#ffe3cd') + rect(x, height, span, 2, '#6d6462');
     }
     return { width, height, face, background };
@@ -41,14 +49,16 @@ function market(sign: BaySign, measure: Measure): BayPanel {
 function central(sign: BaySign, measure: Measure): BayPanel {
     const name = [sign.name, sign.detail].filter(Boolean).join(' ');
     const width = Math.min(1480, Math.max(880, measure(name, 55, 500) + 218));
-    const face = rect(0, 0, width, 100, '#100f11') + rect(7, 7, width - 14, 86, '#fffefa')
+    const face = `<defs>${gradient('acrylic', ['#dfded9', '#fffefa', '#f4f5f1', '#d5d4ce'], true)}</defs>`
+        + rect(0, 0, width, 100, '#100f11') + rect(2, 1, width - 4, 1, '#726d68')
+        + rect(7, 7, width - 14, 86, 'url(#acrylic)')
         + worm(28, 25, 104) + text(measure, name, 171, 69, 55, width - 210, '#18191c', 500);
     function background(view: View) {
         const { x, y, width: span, height } = view;
         // One open section of the perforated wall exposes the utility
         // conduits. Offset the pattern by the recess so the joints line up.
         return `<defs>
-            ${gradient('pipe', ['#100e0c', '#56534b', '#161511', '#050505'], true)}
+            ${gradient('pipe', ['#100e0c', '#453e36', '#68635a', '#4f483e', '#26231e', '#141311', '#060605'], true)}
             <pattern id="holes" width="32" height="32" patternUnits="userSpaceOnUse">
                 <circle cx="8" cy="8" r="5" fill="#282726"/><circle cx="24" cy="24" r="5" fill="#282726"/>
             </pattern>
@@ -59,7 +69,8 @@ function central(sign: BaySign, measure: Measure): BayPanel {
             + rect(-40, -104, width + 80, 324, '#171614')
             + [-81, -48, 117, 153].map(top => rect(-30, top, width + 60, 33, 'url(#pipe)')).join('')
             + rect(width * 0.76, -81, 12, 267, '#76756b') + rect(width * 0.76 + 2, -81, 3, 267, '#bdbdb5')
-            + rect(width * 0.66, 122, 27, 8, '#cca442') + rect(width * 0.69, 122, 17, 8, '#cbc6b2');
+            + rect(width * 0.66, 122, 27, 8, '#cca442') + rect(width * 0.69, 122, 17, 8, '#cbc6b2')
+            + [6, 13, 22].map(offset => rect(-3, offset, width + 7, 100, '#0000003d')).join('');
     }
     return { width, height: 100, face, background };
 }
