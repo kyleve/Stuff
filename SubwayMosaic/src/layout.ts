@@ -38,21 +38,18 @@ export function framing(mosaic: Mosaic, wall: boolean, preview?: Preview, wallpa
     const box = mosaic.bounds;
     const cx = box.x + box.width / 2;
     const cy = box.y + box.height / 2;
-    if (exact) {
-        // Extend the shorter axis around the entire wall. A phone frame
-        // leaves extra room for the clock without cutting off the artwork.
-        const ratio = exact.width / exact.height;
-        const minimum = box.height + (wall ? 10 : 0);
-        const width = Math.max(box.width + (wall ? 12 : 0), minimum * ratio);
-        const height = width / ratio;
-        const offset = wallpaper ? Math.min(height * 0.07, Math.max(0, height - minimum) / 2) : 0;
-        return { x: cx - width / 2, y: cy - height / 2 - offset, width, height };
-    }
     if (wallpaper) {
         // Keep the top third free for the clock, even for a tall monogram.
-        const width = Math.max(72, box.width + 18, box.height);
-        const height = width * 19.5 / 9;
+        const ratio = exact ? exact.width / exact.height : 9 / 19.5;
+        const width = Math.max(72, box.width + 18, box.height * 19.5 / 9 * ratio);
+        const height = width / ratio;
         return { x: cx - width / 2, y: cy - height * 0.57, width, height };
+    }
+    if (exact) {
+        const ratio = exact.width / exact.height;
+        const width = Math.max(box.width + (wall ? 12 : 0), (box.height + (wall ? 10 : 0)) * ratio);
+        const height = width / ratio;
+        return { x: cx - width / 2, y: cy - height / 2, width, height };
     }
     if (preview) {
         const compact = preview === 'compact';

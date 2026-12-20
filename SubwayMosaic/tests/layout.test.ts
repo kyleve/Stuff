@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { initial, maxLength, type Design } from '../src/design.ts';
 import { balanceLines, compose, framing, type Mosaic, type View } from '../src/layout.ts';
 import { render } from '../src/render.ts';
+import { dimensions } from '../src/size.ts';
 
 const coney: Design = {
     ...initial, style: 'irt', text: 'CONEY ISLAND', line2: 'STILLWELL AV', layout: 'subtitle',
@@ -106,6 +107,15 @@ function fits(mosaic: Mosaic, view: View) {
         }
     }
 }
+
+void test('exact phone dimensions keep tall designs below the clock', () => {
+    const screen = { width: 1170, height: 2532 };
+    const phone = compose({ ...initial, text: 'I', line2: 'I', motif: 'monogram' }, true, screen);
+    const view = framing(phone, true, undefined, true, screen);
+    fits(phone, view);
+    assert.ok(phone.bounds.y > view.y + view.height / 3);
+    assert.deepEqual(dimensions(view, 2532), screen);
+});
 
 void test('all crops include the sign, arrows and artwork even when directions overhang a short name', () => {
     for (const design of [museum, coney, { ...coney, text: 'I', line2: 'I', motif: 'bridge' as const }]) {
