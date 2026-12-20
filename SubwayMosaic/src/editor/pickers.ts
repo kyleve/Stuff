@@ -1,37 +1,23 @@
 import { colorsFor, initial, type Design, type Motif } from '../mosaic/design.ts';
 import { placeMotif } from '../mosaic/motifs.ts';
 import { stations } from '../mosaic/stations.ts';
-import { backgroundFor, backgrounds } from '../mosaic/walls/catalog.ts';
-import { byId, drawSample } from '../rendering/painting.ts';
+import { backgroundFor, backgrounds, plaqueText } from '../mosaic/walls/catalog.ts';
+import { previews } from './previews.ts';
+import { byId } from '../rendering/painting.ts';
 
 export function updateWall(design: Design) {
     const key = backgroundFor(design);
     const { title, photo } = backgrounds[key];
+    const badge = plaqueText(key);
+    byId('plaque-tools').hidden = !badge;
+    const field = byId<HTMLInputElement>('plaque');
+    field.placeholder = badge ?? '';
+    if (field.value !== (design.badge ?? '')) field.value = design.badge ?? '';
     document.querySelector<HTMLInputElement>('[name="background"][value="' + key + '"]')!.checked = true;
     const link = byId<HTMLAnchorElement>('wall-photo');
     link.hidden = !photo;
     link.href = photo;
     link.textContent = title + ' photo ↗';
-}
-
-// Render a single thumbnail at a time so a new edit never has to wait
-// for an entire gallery of station walls on the paint worker.
-let paintingWalls = false;
-async function paintWalls() {
-    if (paintingWalls) return;
-    paintingWalls = true;
-    try {
-        for (const canvas of document.querySelectorAll<HTMLCanvasElement>('[data-wall]')) {
-            if (byId('walls').hidden) break;
-            if (canvas.dataset.loaded) continue;
-            const design = stations.find(s => s.design.background === canvas.dataset.wall && s.design.tablet !== 'panel')?.design ?? initial;
-            const { width, height } = canvas;
-            await drawSample(canvas, { design, width, wall: true, frame: { exact: { width, height } } });
-            canvas.dataset.loaded = 'true';
-        }
-    } finally {
-        paintingWalls = false;
-    }
 }
 
 function paintArtwork(design: Design) {
@@ -59,11 +45,15 @@ export function selectPanel(id: string, design: Design) {
         tab.tabIndex = selected ? 0 : -1;
         panel.hidden = !selected;
     }
-    if (id === 'walls') void paintWalls();
     if (id === 'art') paintArtwork(design);
 }
 
 export function setupPickers(getDesign: () => Design) {
+    const thumbs = previews(null);
+    for (const canvas of document.querySelectorAll<HTMLCanvasElement>('[data-wall]')) {
+        const example = stations.find(s => s.design.background === canvas.dataset.wall && s.design.tablet !== 'panel');
+        thumbs.watch(canvas, example?.design ?? initial);
+    }
     const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
     tabs.forEach((tab, i) => {
         tab.onclick = () => selectPanel(tab.getAttribute('aria-controls')!, getDesign());

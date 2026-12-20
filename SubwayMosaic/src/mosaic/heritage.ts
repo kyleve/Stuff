@@ -3,12 +3,15 @@ import type { Design, Tablet } from './design.ts';
 import { placeLine, typeset } from './lines.ts';
 import { bleecker } from './bleecker.ts';
 import { broadway } from './broadway.ts';
-import { tabletFrame } from './tablets.ts';
+import { enamelBoard } from './walls/viaduct.ts';
+import { stepped, tabletFrame } from './tablets.ts';
 
 // Measurements are relative to the same 16-unit capitals as the cut-tile
 // alphabet. Keep the ends intact when the name gets longer than the original.
 function size(tablet: Tablet, run: number, extra: number) {
     switch (tablet) {
+        case 'stepped': return { width: run + 36, height: 40 + extra };
+        case 'viaduct': return { width: run + 26, height: 32 + extra };
         case 'panel': return { width: 204, height: 116 };
         case 'broadway': return { width: Math.ceil(run + 54), height: 66 + extra };
         case 'astor': return { width: run + 30, height: 44 + extra };
@@ -23,7 +26,7 @@ function size(tablet: Tablet, run: number, extra: number) {
 
 export function historicTablet(tablet: Tablet, design: Design, tile: PlaceTile) {
     const ceramic = tablet !== 'panel' && tablet !== 'broadway';
-    const line = (text: string) => typeset(text, ceramic ? 'dual' : 'irt', ceramic);
+    const line = (text: string) => typeset(text, ceramic && tablet !== 'viaduct' && tablet !== 'stepped' ? 'dual' : 'irt', ceramic, design.ordinals);
     const first = line(design.text);
     const second = design.line2 ? line(design.line2) : undefined;
     const scale = design.layout === 'subtitle' ? 0.625 : 1;
@@ -32,6 +35,8 @@ export function historicTablet(tablet: Tablet, design: Design, tile: PlaceTile) 
     const { width, height } = size(tablet, run, extra);
     if (tablet === 'bleecker') bleecker(width, height, tile);
     else if (tablet === 'panel' || tablet === 'broadway') broadway(width, height, tablet === 'panel', tile);
+    else if (tablet === 'viaduct') enamelBoard(width, height, tile);
+    else if (tablet === 'stepped') stepped(width, height, tile);
     else tabletFrame(tablet, width, height, tile);
 
     if (tablet !== 'panel') {

@@ -9,6 +9,7 @@ export interface WallSubject {
     sign: View;
     bounds: View;
     text: string;
+    badge?: string;
 }
 
 export interface WallContext extends WallSubject {

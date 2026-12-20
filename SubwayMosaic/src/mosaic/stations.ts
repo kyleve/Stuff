@@ -1,3 +1,4 @@
+import { openingExamples } from './opening.ts';
 import { broadway, princeStreet, type Design } from './design.ts';
 
 export interface Station {
@@ -42,6 +43,7 @@ export const stations: Station[] = [
         name: 'Columbus Circle',
         source: commons + 'Columbus_Circle_Mosaic_Tile.jpg',
         design: {
+            background: 'columbus',
             style: 'irt', palette: 0, wear: 0.3, text: 'COLUMBUS CIRCLE',
             colors: { field: '#163621', outer: '#767766', rim: '#ebdbc1', trim: '#4c5d4c', accent: '#bd9067' },
         },
@@ -58,6 +60,7 @@ export const stations: Station[] = [
         name: 'Columbia University',
         source: commons + '116th_Street_Columbia_University_Mosaic_Tile.jpg',
         design: {
+            background: 'columbia',
             style: 'irt', palette: 1, wear: 0.45,
             text: 'COLUMBIA', line2: 'UNIVERSITY', layout: 'equal',
             directions: [{ text: '116TH ST', arrow: 'left' }],
@@ -125,6 +128,7 @@ export const stations: Station[] = [
         name: 'Spring St',
         source: commons + 'Spring_Street_Station_Mosaic_Tile_007.jpg',
         design: {
+            background: 'spring1904',
             style: 'irt', palette: 1, wear: 0.5, text: 'SPRING ST',
             colors: { field: '#181829', outer: '#90999c', rim: '#738985', trim: '#455d6c', accent: '#c58a4e' },
         },
@@ -158,6 +162,7 @@ export const stations: Station[] = [
         name: '14 St – Union Square',
         source: commons + 'NYC_subway_Union_Square_49.JPG',
         design: {
+            background: 'union1904',
             style: 'irt', palette: 0, wear: 0.2, text: 'UNION SQUARE', tablet: 'union',
             colors: { field: '#30472f', letter: '#fcf3df', outer: '#ede8da', trim: '#bbb2a3', rim: '#dcd7c9', accent: '#f4f0e5' },
         },
@@ -178,6 +183,7 @@ export const stations: Station[] = [
         name: 'Times Sq – 42 St',
         source: commons + 'Times_Square_Mosaic_Tile.jpg',
         design: {
+            background: 'times1904',
             style: 'irt', palette: 1, wear: 0.4, text: 'TIMES SQUARE',
             colors: { field: '#21223c', outer: '#90785a', rim: '#63584b', trim: '#53625d', accent: '#ad976a' },
         },
@@ -186,6 +192,7 @@ export const stations: Station[] = [
         name: '96 St – Broadway',
         source: commons + 'IRT_Broadway-Seventh_96th_Street_Mosaic_Name_Tablet.jpg',
         design: {
+            background: 'irt96', ordinals: true,
             style: 'irt', palette: 2, wear: 0.3, text: '96TH ST',
             colors: { field: '#531c19', outer: '#e2cdb6', rim: '#caa383', trim: '#9e513d', accent: '#657349' },
         },
@@ -339,6 +346,7 @@ export const stations: Station[] = [
             colors: { outer: '#822533' },
         },
     },
+    ...openingExamples,
     {
         name: 'Coney Island (concept)',
         design: {

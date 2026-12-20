@@ -12,6 +12,8 @@ export const tablets = {
     bleecker: 'Bleecker Street',
     union: 'Union Square',
     city: 'Old City Hall',
+    stepped: '28 St · Stepped faience',
+    viaduct: '125 St · Enamel board',
 };
 export type Tablet = keyof typeof tablets;
 export const motifs = {
@@ -44,6 +46,8 @@ export interface Design {
     style: Style;
     tablet?: Tablet;
     background?: Background;
+    badge?: string;
+    ordinals?: true;
     palette: number;
     wear: number;
     lighting?: Lighting;
@@ -134,7 +138,7 @@ export const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,'-&!/·";
 // Station glazes belong to the selected wall. Only a custom material
 // should follow the user from cream museum tile to City Hall brick.
 const wallGlazes: Partial<Record<Background, string>> = {
-    city: '#b47b56', museum: '#efe9d9', bleecker: '#ece9dd',
+    city: '#b47b56', viaduct: '#d4d9d5', museum: '#efe9d9', bleecker: '#ece9dd',
 };
 
 export function colorsFor(design: Design): Palette {

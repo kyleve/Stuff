@@ -1,4 +1,5 @@
 import { layWall, stationWall } from './walls/wall.ts';
+import { stepInset } from './tablets.ts';
 import { historicTablet } from './heritage.ts';
 import { random, rectangle, type Material, type PlaceTile, type Point, type Polygon } from '../rendering/geometry.ts';
 import { colorsFor, type Design, type Palette } from './design.ts';
@@ -189,8 +190,8 @@ function nameTablet(design: Design, place: PlaceTile) {
     const early = style === 'irt';
     const pitch = ind ? indPitch : 1;
     const inset = ind ? 4 * pitch : early ? irtInset : 8;
-    const first = typeset(design.text, style);
-    const second = design.line2 ? typeset(design.line2, style) : undefined;
+    const first = typeset(design.text, style, false, design.ordinals);
+    const second = design.line2 ? typeset(design.line2, style, false, design.ordinals) : undefined;
     const subtitle = second && design.layout === 'subtitle';
     const scale = subtitle ? 10 * pitch / 16 : 1;
     const run = Math.max(first.width, (second?.width ?? 0) * scale);
@@ -253,9 +254,13 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
         piece.rgb = [hex >> 16, (hex >> 8) & 255, hex & 255];
     }
     const sign = { x: -inset, y: -inset, width: width + 2 * inset, height: height + 2 * inset };
-    const backing = [groutBed(sign)];
+    // Leave the four corner notches open to the wall or transparency.
+    const backing = design.tablet === 'stepped' ? [
+        groutBed({ ...sign, x: stepInset, width: width - 2 * stepInset }),
+        groutBed({ ...sign, y: stepInset, height: height - 2 * stepInset }),
+    ] : [groutBed(sign)];
     if (strip) backing.push(groutBed(strip));
-    const subject = { sign, bounds: bounds(tiles), text: design.text };
+    const subject = { sign, bounds: bounds(tiles), text: design.text, badge: design.badge };
     const pattern = stationWall(design, subject);
     const mosaic = {
         design, tiles, width, height, inset, bounds: subject.bounds, backing, frame,

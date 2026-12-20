@@ -55,3 +55,24 @@ test('search, preview and cancel leave the original name untouched', async ({ pa
     await page.getByRole('button', { name: 'Close station library' }).click();
     await expect(name).toHaveValue('Park');
 });
+
+test('Original 28 follows the route and supports a separate editable shield', async ({ page }) => {
+    await page.goto('./');
+    await page.click('#library-button');
+    await page.selectOption('#library-collection', { label: 'Original 28' });
+    const cards = page.locator('.station-choice');
+    await expect(cards).toHaveCount(28);
+    await expect(cards.first()).toHaveText('Old City Hall');
+    await expect(cards.last()).toHaveText('145 St · Broadway');
+    await cards.nth(11).click();
+    await expect(page.locator('#ordinals')).toBeChecked();
+    await page.click('#walls-tab');
+    const badge = page.locator('#plaque');
+    await expect(badge).toHaveAttribute('placeholder', '33');
+    await badge.fill('ny17');
+    await expect(page.locator('#sign')).toHaveAttribute('aria-description', /plaque NY17/);
+    await page.check('[name=background][value=plain]');
+    await expect(badge).toBeHidden();
+    await page.click('#design-tab');
+    await expect(page.locator('#name')).toHaveValue('33RD ST');
+});

@@ -29,7 +29,7 @@ test('customize a station and restore the artwork, signs and finish on a second 
     await panel(page, 'Wall');
     await expect(page.getByRole('radio', { name: '81 St · Museum' })).toBeChecked();
     await expect(page.locator('#wall-photo')).toHaveAttribute('href', /81_Street_wall/);
-    await page.getByRole('radio', { name: 'Canal St' }).check();
+    await page.getByRole('radio', { name: 'Canal St', exact: true }).check();
     await panel(page, 'Design');
     await page.locator('#name').fill('Sea & Sky');
     await page.locator('#second').fill("Children's Museum");
@@ -60,7 +60,7 @@ test('customize a station and restore the artwork, signs and finish on a second 
     await expect(other.locator('#name')).toHaveValue('SEA & SKY');
     await expect(other.locator('#sign')).toHaveAttribute('aria-label', /SEA & SKY.*PLANETARIUM.*whale/);
     await panel(other, 'Wall');
-    await expect(other.getByRole('radio', { name: 'Canal St' })).toBeChecked();
+    await expect(other.getByRole('radio', { name: 'Canal St', exact: true })).toBeChecked();
     await panel(other, 'Materials');
     await expect(other.locator('#light')).toHaveValue('33');
     await expect(other.locator('input[data-color="grout"]')).toHaveValue('#234567');

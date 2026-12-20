@@ -1,3 +1,5 @@
+import { backgroundFor, plaqueText } from '../mosaic/walls/catalog.ts';
+import { openingStops } from '../mosaic/opening.ts';
 import { lettering, maxLength, styles } from '../mosaic/design.ts';
 import { balanceLines } from '../mosaic/lines.ts';
 import { agencies, agencyFor, allFamilies, bayStyle, examplesFor, familyKeys } from '../signs/agencies.ts';
@@ -14,7 +16,7 @@ function description(design: Artwork) {
 }
 
 function wording(design: Artwork) {
-    if (!('kind' in design)) return [design.text, design.line2, ...(design.directions?.map(item => item.text) ?? [])];
+    if (!('kind' in design)) return [design.text, design.line2, plaqueText(backgroundFor(design)), ...(design.directions?.map(item => item.text) ?? [])];
     switch (design.kind) {
         case 'bay': return [design.name, design.line, design.detail, design.option];
         case 'wayfinding': return design.rows.flatMap(row => [row.text, row.routes, ...row.routes]);
@@ -38,12 +40,14 @@ const entries = familyKeys.flatMap(family => examplesFor(family).map(example => 
     return { ...example, family, agency, detail, terms, id: family + '/' + name };
 }));
 
-export type Entry = (typeof entries)[number];
+type Example = (typeof entries)[number];
+export type Entry = Example & { topics: string[] };
 
 export type Collection = {
     name: string;
     note: string;
-    includes: (entry: Entry) => boolean;
+    includes: (entry: Example) => boolean;
+    sequence?: string[];
 };
 
 export const collections: Collection[] = [
@@ -96,6 +100,12 @@ export const collections: Collection[] = [
 
 export const series: Collection[] = [
     {
+        name: 'Original 28',
+        note: '1904 IRT · City Hall to 145 St in route order. The designs interpret photos from different decades.',
+        sequence: openingStops,
+        includes: item => item.family === 'mosaic' && openingStops.includes(item.name),
+    },
+    {
         name: 'Historic tilework',
         note: 'New York · Explore the original 72 St panel, an editable adaptation and the raised ceramics of the early IRT.',
         includes: ({ design }) => !('kind' in design) && (!!design.tablet || design.background === 'stockade'),
@@ -133,14 +143,19 @@ export const series: Collection[] = [
 ];
 
 export const catalog = entries.map(entry => {
-    const names = [...collections, ...series].filter(group => group.includes(entry)).map(group => group.name);
+    const names = collections.filter(group => group.includes(entry)).map(group => group.name);
+    const topics = series.filter(group => group.includes(entry)).map(group => searchTerms(group.name));
     const terms = entry.terms + ' ' + searchTerms(names.join(' '));
-    return { ...entry, terms };
+    return { ...entry, terms, topics };
 });
 
 export function matches(entry: Entry, terms: string[]) {
+    // A theme can contain a number without naming that street. Allow
+    // "Original 28" to find the route and "28" to find the single stop.
+    const query = terms.join(' ');
+    const text = [entry.terms, ...entry.topics.filter(topic => query.includes(topic))].join(' ');
     return terms.every(term => /^\d+$/.test(term)
-        ? entry.terms.split(' ').includes(term) : entry.terms.includes(term));
+        ? text.split(' ').includes(term) : text.includes(term) || entry.topics.some(topic => topic.includes(term)));
 }
 
 // Only the primary label changes. Keep station-specific hardware, arrows,
@@ -152,7 +167,7 @@ export function tryText(design: Artwork, text: string): Artwork | undefined {
         const input = lettering(name, maxLength * 2);
         if (input.error) return;
         const wrap = input.text.length > maxLength || (design.line2 && input.text.includes(' '));
-        const [first, second] = wrap ? balanceLines(input.text, design.style) : [input.text, ''];
+        const [first, second] = wrap ? balanceLines(input.text, design.style, design.ordinals) : [input.text, ''];
         return {
             ...design, tablet: design.tablet === 'panel' ? 'broadway' : design.tablet,
             text: first, line2: second || undefined, layout: second ? design.layout ?? 'equal' : undefined,

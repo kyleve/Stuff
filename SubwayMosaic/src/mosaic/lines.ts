@@ -1,17 +1,32 @@
 import { classicGlyph } from './classic.ts';
 import { lettering, maxLength, type Style } from './design.ts';
-import type { PlaceTile } from '../rendering/geometry.ts';
+import { rectangle, type Glyph, type PlaceTile, type Polygon } from '../rendering/geometry.ts';
 import { indGlyph, indPitch } from './ind.ts';
 
-export function typeset(text: string, style: Style, cast = false) {
+// Several early IRT tablets raise and underline the suffix. Treat it
+// as one glyph so measuring the line includes the shorter letter spacing.
+function suffix(key: string, seed: number, cast: boolean): Glyph {
+    const a = classicGlyph(key[0], true, seed, cast);
+    const b = classicGlyph(key[1], true, seed + 1, cast);
+    const width = (a.width + b.width) / 2 + 1;
+    const half = (pieces: Polygon[], offset: number): Polygon[] => pieces.map(shape =>
+        shape.map(([x, y]) => [offset + x / 2, y / 2]));
+    const face = [...half(a.face, 0), ...half(b.face, a.width / 2 + 1)];
+    const count = cast ? 1 : Math.round(width);
+    for (let i = 0; i < count; i++) face.push(rectangle(i * width / count, 9.5, width / count, 1.25));
+    return { width, face, outline: [...half(a.outline, 0), ...half(b.outline, a.width / 2 + 1)] };
+}
+
+export function typeset(text: string, style: Style, cast = false, ordinals = false) {
     const ind = style === 'ind';
     const early = style === 'irt';
     const gap = ind ? 2 * indPitch : early ? 2.15 : 2.86;
-    const keys = ind ? (text.match(/(?<=\d)(?:ST|ND|RD|TH)\b|./g) ?? []) : Array.from(text);
+    const keys = ind || ordinals ? (text.match(/(?<=\d)(?:ST|ND|RD|TH)\b|./g) ?? []) : Array.from(text);
     let width = 0;
     const letters = keys.map((key, i) => {
         const seed = 7319 + 1337 * i + key.charCodeAt(0);
-        const glyph = ind ? indGlyph(key, seed) : classicGlyph(key, early, seed, cast);
+        const glyph = ind ? indGlyph(key, seed) : key.length === 2 ? suffix(key, seed, cast)
+            : classicGlyph(key, early, seed, cast);
         if (i > 0) width += !ind && '.,'.includes(key) ? 0.85 : gap;
         const x = width;
         width += glyph.width;
@@ -22,14 +37,14 @@ export function typeset(text: string, style: Style, cast = false) {
 
 // A name with many narrow letters can look unbalanced even when each line
 // has the same character count. Find the space nearest the visual midpoint.
-export function balanceLines(input: string, style: Style): [string, string] {
+export function balanceLines(input: string, style: Style, ordinals = false): [string, string] {
     const original = input.trim().replace(/\s+/g, ' ');
     // An extra space can join two full lines. Measure only supported glyphs,
     // including normalized curly quotes and long dashes from pasted names.
     const normalized = lettering(original, maxLength * 2 + 1).text;
     if (!normalized) return [original, ''];
     const text = original.length === normalized.length ? original : normalized;
-    const { letters, width } = typeset(normalized, style);
+    const { letters, width } = typeset(normalized, style, false, ordinals);
     let split = Math.ceil(text.length / 2);
     let best = Infinity;
     let index = 0;

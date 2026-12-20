@@ -1,4 +1,5 @@
-import { byId, draw, raster } from '../rendering/painting.ts';
+import { previews } from './previews.ts';
+import { byId } from '../rendering/painting.ts';
 import { agencies, renderExample, type DesignFamily, type Rendering } from '../signs/agencies.ts';
 import type { Artwork } from '../signs/signs.ts';
 import { catalog, collections, matches, searchTerms, series, tryText, type Entry } from './catalog.ts';
@@ -13,59 +14,6 @@ function favorites() {
         // Private browsing can disable storage. Keep stars for this page.
     }
     return new Set<string>();
-}
-
-function previews(root: HTMLElement) {
-    const jobs = new WeakMap<Element, Artwork>();
-    const queue = new Set<HTMLCanvasElement>();
-    let loading = false;
-    const observer = new IntersectionObserver(entries => {
-        for (const entry of entries) {
-            const canvas = entry.target as HTMLCanvasElement;
-            if (entry.isIntersecting && canvas.isConnected) queue.add(canvas);
-            else queue.delete(canvas);
-        }
-        void thumbnails();
-    }, { root, rootMargin: '160px 0px' });
-
-    async function thumbnails() {
-        if (loading) return;
-        loading = true;
-        try {
-            // A scroll or a search can replace the queue while a card is in
-            // flight. Only that one job can hold up the next visible card.
-            for (const canvas of queue) {
-                queue.delete(canvas);
-                observer.unobserve(canvas);
-                const design = jobs.get(canvas)!;
-                const obsolete = () => !canvas.isConnected;
-                const preview = (sample: Artwork) => raster({
-                    design: sample, width: sample.view ? 400 : 620, wall: true, preview: 'wide',
-                }, obsolete);
-                let image = await preview(design);
-                if (!image && design.view && !obsolete()) {
-                    image = await preview({ ...design, view: undefined });
-                }
-                if (image && !obsolete()) {
-                    draw(canvas, image);
-                    canvas.dataset.loaded = '';
-                }
-            }
-        } finally {
-            loading = false;
-        }
-    }
-
-    return {
-        watch(canvas: HTMLCanvasElement, design: Artwork) {
-            jobs.set(canvas, design);
-            observer.observe(canvas);
-        },
-        clear() {
-            queue.clear();
-            observer.disconnect();
-        },
-    };
 }
 
 export function setupLibrary(
@@ -148,6 +96,8 @@ export function setupLibrary(
             (family.value === 'all' || family.value === entry.agency || family.value === entry.family)
             && (!onlySaved() || stars.has(entry.id))
             && (!group || group.includes(entry)) && matches(entry, terms));
+        const sequence = group?.sequence;
+        if (sequence) filtered.sort((a, b) => sequence.indexOf(a.name) - sequence.indexOf(b.name));
         const lettering = custom.checked ? text.value.trim() : '';
         const hasAdaptation = lettering && filtered.some(({ design }) =>
             !('kind' in design) && design.tablet === 'broadway');
@@ -160,8 +110,14 @@ export function setupLibrary(
                 continue;
             }
             const design = tryText(entry.design, lettering);
-            if (design) cards.push(card(entry, renderExample(design, mode.value as Rendering)));
-            else skipped++;
+            if (design) {
+                const node = card(entry, renderExample(design, mode.value as Rendering));
+                if (sequence) {
+                    const stop = sequence.indexOf(entry.name) + 1;
+                    node.querySelector('.station-meta span')!.textContent = 'Stop ' + stop + ' of ' + sequence.length;
+                }
+                cards.push(node);
+            } else skipped++;
         }
         grid.replaceChildren(...cards);
         grid.classList.toggle('collection', Boolean(group && collections.includes(group)));
