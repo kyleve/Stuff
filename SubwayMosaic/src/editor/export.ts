@@ -161,10 +161,14 @@ export function setupExport(getDesign: () => Artwork) {
         printDetail.textContent = requested
             ? 'The sign keeps its proportions. Extra space is transparent.'
             : 'Cropped to the sign edges, with solid colors and no surface effects.';
+        const vectorStreet = 'kind' in design && design.kind === 'street' && !png.checked;
+        byId('background-label').textContent = vectorStreet ? 'Leave space around the plates'
+            : 'kind' in design ? 'Include background and supports' : 'Include surrounding wall';
         surround.checked = !flat && (!!crop.wallpaper || includeWall);
         surround.disabled = !!crop.wallpaper;
         byId('wall-option').hidden = flat || !!crop.wallpaper;
-        byId('wall-detail').textContent = surround.checked ? 'Uncheck for a transparent background.' : 'The background will be transparent.';
+        byId('wall-detail').textContent = vectorStreet ? 'SVG backgrounds are transparent.'
+            : surround.checked ? 'Uncheck for a transparent background.' : 'The background will be transparent.';
         byId('margin-option').hidden = !surround.checked;
         const rows = margin.value + (margin.valueAsNumber === 1 ? ' row' : ' rows');
         byId('margin-value').textContent = rows;
@@ -308,10 +312,10 @@ export function setupExport(getDesign: () => Artwork) {
         byId('frame-options').hidden = isFlat(design);
         byId('export-title').textContent = isFlat(design) ? 'Export flat sign' : sign ? 'Export sign' : 'Export mosaic';
         byId('art-frame').textContent = sign ? 'Sign' : 'Mosaic';
-        byId('background-label').textContent = sign ? 'Include background and supports' : 'Include surrounding wall';
         byId('margin-label').textContent = sign ? 'Background margin' : 'Wall margin';
         if ('kind' in design && design.kind === 'street') {
-            vectorDetail.textContent = 'Scalable street plates with outlined lettering. The space around the plates is transparent.';
+            vectorDetail.textContent = design.flat ? 'Vector plates on a transparent background.'
+                : 'Vector plates on a transparent background. Choose PNG to keep lighting, wear and the street scene.';
         } else if (isFlat(design)) {
             vectorDetail.textContent = 'Scalable artwork cropped to the sign edges. Text uses local fonts. Choose PNG to preserve the exact lettering.';
         } else if (design.view) {

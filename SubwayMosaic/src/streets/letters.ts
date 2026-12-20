@@ -54,12 +54,12 @@ const glyphs: Record<string, Glyph> = {
 const closePairs = new Set(['AT', 'AV', 'AW', 'AY', 'FA', 'LT', 'LV', 'LW', 'LY', 'PA', 'TA', 'VA', 'WA', 'YA']);
 
 export function enamelLetters(
-    value: string, cx: number, cy: number, height: number, maxWidth: number, fill: string, condensed = false,
+    value: string, cx: number, cy: number, height: number, maxWidth: number, fill: string, condensed = false, angular = false,
 ): string {
     const line = value.trim().toUpperCase().replace(/[‘’]/g, "'").replace(/[–—]/g, '-').replace(/\s+/g, ' ');
     if (!line || height <= 0 || maxWidth <= 0) return '';
 
-    const spacing = condensed ? 26 : 39;
+    const spacing = angular ? 16 : condensed ? 26 : 39;
     let width = 0;
     let paths = '';
     let previous = '';
@@ -70,7 +70,9 @@ export function enamelLetters(
             else if (letter === "'" || previous === "'" || letter === '.') width += 22;
             else width += spacing;
         }
-        if (path) paths += `<path transform="translate(${width} 0)" d="${path}"/>`;
+        // Earlier porcelain blanks used straight chamfers at the bowl corners.
+        const outline = angular ? path.replaceAll(/Q[0-9]+ [0-9]+ /g, 'L') : path;
+        if (path) paths += `<path transform="translate(${width} 0)" d="${outline}"/>`;
         width += advance;
         previous = letter;
     }

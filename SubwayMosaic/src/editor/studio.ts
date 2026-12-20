@@ -1,5 +1,5 @@
 import { setupStreetControls } from '../streets/controls.ts';
-import { readStreet, streetEras, streetLink, validateStreet, type StreetSign } from '../streets/street.ts';
+import { readStreet, streetEras, streetLink, validateStreet, visibleStreet, type StreetSign } from '../streets/street.ts';
 import { systems, systemFor, allFamilies, bayExample, bayStyle, examplesFor, familyFor, isBay, modelView, renderExample, type Agency, type DesignFamily, type Rendering } from '../signs/agencies.ts';
 import type { BaySign } from '../signs/bay/bay-art.ts';
 import { setupBayControls, visibleBay } from './bay-controls.ts';
@@ -423,9 +423,13 @@ function editBay(sign: BaySign) {
 const populateBay = setupBayControls(editBay);
 
 function editStreet(sign: StreetSign) {
-    drafts.set('street', sign);
-    byId('sign-environment').hidden = true;
-    queue(sign, validateStreet(sign));
+    const draft: StreetSign = {
+        ...sign, lighting: environment(signLight),
+        view: modelMode.checked ? 'model' : undefined, flat: flatMode.checked ? true : undefined,
+    };
+    byId('sign-environment').hidden = byId('street-weathering').hidden = isFlat(draft);
+    drafts.set('street', draft);
+    queue(visibleStreet(draft), validateStreet(draft));
 }
 
 const populateStreet = setupStreetControls(editStreet);
@@ -470,8 +474,8 @@ function show(next: Artwork) {
     byId('fields').scrollTop = 0;
     const street = family === 'street';
     const mtaSign = !street && family !== 'mosaic' && !isBay(family);
-    mode.hidden = street;
-    flatMode.parentElement!.hidden = flatMode.disabled = !mtaSign;
+    signLight.querySelector('option[value="station"]')!.textContent = street ? 'Fog' : 'Station';
+    flatMode.parentElement!.hidden = flatMode.disabled = !mtaSign && !street;
     if (next.view) modelMode.checked = true;
     else if (isFlat(next)) flatMode.checked = true;
     else frontMode.checked = true;
@@ -591,11 +595,11 @@ for (const button of agencyButtons) button.onclick = () => switchAgency(button.d
 function load(next: Artwork) {
     show(next);
     if ('kind' in next) {
+        signLight.value = next.lighting ?? 'station';
         if (next.kind === 'street') {
             populateStreet(next);
             return;
         }
-        signLight.value = next.lighting ?? 'station';
         if (next.kind === 'bay') {
             populateBay.start(next);
             return;
