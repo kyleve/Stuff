@@ -99,7 +99,7 @@ function strip(design: Design, tabletWidth: number) {
 
 export function placeExtras(design: Design, cx: number, top: number, tabletWidth: number, tile: PlaceTile) {
     const band = strip(design, tabletWidth);
-    const size = 32;
+    const size = design.motif === 'beaver' || design.motif === 'stockade' ? 48 : 32;
     const cy = top + Math.max(design.motif ? size / 2 + 4 : 0, 12 + (band?.height ?? 0) / 2);
     // Keep the wayfinding centered on long signs. If the artwork would
     // interfere, center both pieces together and leave a gap between them.

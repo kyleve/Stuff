@@ -110,6 +110,10 @@ export function render(
     const falloff = 2 / max(132, mosaic.bounds.width);
     const ind = style === 'ind';
     const scale = 1 / pitch;
+    const plaque = mosaic.design.motif === 'beaver' || mosaic.design.motif === 'stockade';
+    const raised = !!mosaic.design.tablet || plaque;
+    const ceramic = !!mosaic.design.tablet && mosaic.design.tablet !== 'broadway' && mosaic.design.tablet !== 'panel';
+    const shadow = Math.max(1, Math.round(pitch * 0.48));
     for (let row = 0, i = 0; row < height; row++) {
         const y = view.y + (row + 0.5) * scale;
         const overhead = 1.01 - 0.0033 * min(25, max(-25, y - mosaic.height / 2));
@@ -130,10 +134,13 @@ export function render(
                 continue;
             }
             const tile = mosaic.tiles[ids[i]];
-            const wall = tile.material === 'wall';
+            const wall = tile.material === 'wall' || tile.material === 'porcelain';
             const large = wall || (tile.material === 'outer' && style !== 'irt');
-            const u = (x - tile.x) / (large ? 6 : 1);
-            const v = (y - tile.y) / (large ? 4 : 1);
+            // A whole plaque can span dozens of ordinary tiles. Limit the
+            // glaze gradient across a casting to keep both ends illuminated.
+            const cast = tile.elevation > 0 || (!wall && (ceramic || (plaque && y > mosaic.height + mosaic.inset)));
+            const u = cast ? clamp((x - tile.x) / 24 + .5) - .5 : (x - tile.x) / (large ? 6 : 1);
+            const v = cast ? clamp((y - tile.y) / 16 + .5) - .5 : (y - tile.y) / (large ? 4 : 1);
             const cloud = noise(x * 0.83, y * 0.83);
             const rough = noise(x * 6.74, y * 6.74);
             const fleck = noise(x * 17 + 19, y * 17 + 73);
@@ -150,18 +157,24 @@ export function render(
                 face +=
                     (relief ? 0 : clamp((1.06 - abs(reflection)) / 0.56) * 44 * gloss) -
                     10 -
-                    24 * clamp((mosaic.inset + 0.62 - edgeDistance) * 1.6);
+                    (tile.material === 'porcelain' ? 0 : 24 * clamp((mosaic.inset + 0.62 - edgeDistance) * 1.6));
             } else if (large) {
                 face -= 12 * clamp(1 - min(edgeDistance - mosaic.inset + 4, mosaic.inset - edgeDistance) * 1.7);
             } else {
                 glaze += (ind ? 0.18 : 0.038) * clamp(1 - abs(y - 0.6 * rough - 2 * tile.tiltY - 1.8) * 0.35);
+            }
+            if (raised && row >= shadow && col >= shadow / 3) {
+                // The same relief drives the 3D height map and casts a short
+                // shadow away from the overhead light in the color pass.
+                const above = ids[i - width * shadow - Math.floor(shadow / 3)];
+                if (above !== grout) face -= 19 * max(0, mosaic.tiles[above].elevation - tile.elevation);
             }
             face -= patina * (tile.material === 'letter' || wall ? 34 : 13);
             const chip = wear * max(0, rough + fleck - 0.39) * 0.29;
             const joint = (large ? 0.06 : 0.03) + rough * 0.028 + fleck * 0.016 + cloud * 0.012 + chip;
             const rim = d[i] * scale - joint;
             const amount = clamp(0.5 + rim * min(49, pitch * 1.03));
-            const edge = 1 - clamp(rim / (large ? 0.125 : 0.076));
+            const edge = 1 - clamp(rim / (cast ? 0.25 : large ? 0.125 : 0.076));
             let bevel = 0;
             if (edge > 0 && col > 0 && col + 1 < width && row > 0 && row + 1 < height) {
                 const normal = (d[i + width] - d[i - width]) * 0.51 + (d[i + 1] - d[i - 1]) * 0.21;
@@ -176,12 +189,13 @@ export function render(
                 const slope = (u * tile.tiltX + v * tile.tiltY) * (large ? 76 : 42);
                 const lip = 1 - clamp(rim / ((large ? .16 : .095) * (1 + .65 * bed)));
                 const crown = 8 * (1 - min(1, u * u + v * v));
-                const surface = (wall ? 159 : 206) + 44 * bed + slope + crown - 147 * lip * lip + cloud * 5 + rough;
+                const level = cast ? 158 + 44 * tile.elevation : wall ? 159 : 206;
+                const surface = level + (cast ? 12 : 44) * bed + slope + crown - 147 * lip * lip + cloud * 5 + rough;
                 const pore = max(0, rough + fleck - .28);
                 const mortar = 16 + 8 * cloud - 20 * pore;
-                const ceramic = .57 - .15 * gloss - .17 * tile.gloss + .09 * patina + .04 * rough;
+                const roughness = .57 - .15 * gloss - .17 * tile.gloss + .09 * patina + .04 * rough;
                 relief.data[2*i] = mortar + amount * max(0, surface - mortar);
-                relief.data[2*i+1] = 255 * ((.95 + .1 * fleck) * (1 - amount) + ceramic * amount);
+                relief.data[2*i+1] = 255 * ((.95 + .1 * fleck) * (1 - amount) + roughness * amount);
             }
             glaze = min(0.92, glaze * gloss);
             const body = amount * (light * exposure * (1 - 0.14 * edge) - glaze);

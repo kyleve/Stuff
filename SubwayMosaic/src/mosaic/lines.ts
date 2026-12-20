@@ -3,7 +3,7 @@ import { lettering, maxLength, type Style } from './design.ts';
 import type { PlaceTile } from '../rendering/geometry.ts';
 import { indGlyph, indPitch } from './ind.ts';
 
-export function typeset(text: string, style: Style) {
+export function typeset(text: string, style: Style, cast = false) {
     const ind = style === 'ind';
     const early = style === 'irt';
     const gap = ind ? 2 * indPitch : early ? 2.15 : 2.86;
@@ -11,7 +11,7 @@ export function typeset(text: string, style: Style) {
     let width = 0;
     const letters = keys.map((key, i) => {
         const seed = 7319 + 1337 * i + key.charCodeAt(0);
-        const glyph = ind ? indGlyph(key, seed) : classicGlyph(key, early, seed);
+        const glyph = ind ? indGlyph(key, seed) : classicGlyph(key, early, seed, cast);
         if (i > 0) width += !ind && '.,'.includes(key) ? 0.85 : gap;
         const x = width;
         width += glyph.width;

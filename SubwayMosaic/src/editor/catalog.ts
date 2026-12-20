@@ -9,7 +9,7 @@ function description(design: Artwork) {
     if (!('kind' in design)) return styles[design.style].title;
     if (design.kind === 'bay') return bayStyle(design.style).title;
     if (design.kind === 'station') return placements[design.placement];
-    if (design.kind === 'wayfinding') return design.rows.map(row => rowTypes[row.type]).join(' · ');
+    if (design.kind === 'wayfinding') return [...new Set(design.rows.map(row => rowTypes[row.type]))].join(' · ');
     return families[design.kind];
 }
 
@@ -59,7 +59,7 @@ export const collections: Collection[] = [
     },
     {
         name: '72 St · Broadway',
-        note: 'Upper West Side · 1 2 3 · Follow the stairs to the local and express tracks on Broadway.',
+        note: 'Upper West Side · 1 2 3 · The historic wall had no name tablet. The lettering is an adaptation.',
         includes: item => /^72\b/.test(searchTerms(item.name)),
     },
     {
@@ -95,6 +95,11 @@ export const collections: Collection[] = [
 ];
 
 export const series: Collection[] = [
+    {
+        name: 'Historic tilework',
+        note: 'New York · Explore the original 72 St panel, an editable adaptation and the raised ceramics of the early IRT.',
+        includes: ({ design }) => !('kind' in design) && (!!design.tablet || design.motif === 'stockade'),
+    },
     {
         name: 'Early IRT',
         note: 'New York · Look closely at the borders framing the letters on these early subway tablets.',
@@ -148,7 +153,10 @@ export function tryText(design: Artwork, text: string): Artwork | undefined {
         if (input.error) return;
         const wrap = input.text.length > maxLength || (design.line2 && input.text.includes(' '));
         const [first, second] = wrap ? balanceLines(input.text, design.style) : [input.text, ''];
-        return { ...design, text: first, line2: second || undefined, layout: second ? design.layout ?? 'equal' : undefined };
+        return {
+            ...design, tablet: design.tablet === 'panel' ? 'broadway' : design.tablet,
+            text: first, line2: second || undefined, layout: second ? design.layout ?? 'equal' : undefined,
+        };
     }
     if (design.kind === 'bay') {
         const sample = { ...design, name };

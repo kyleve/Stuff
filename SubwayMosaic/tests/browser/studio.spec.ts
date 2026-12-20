@@ -32,6 +32,9 @@ test('quick edits, style, palette, weathering, zoom and reset', async ({ page })
     await page.getByLabel('Weathering', { exact: true }).fill('98');
     await ready(page);
     await expect(sign).toHaveAttribute('aria-label', 'WASHINGTON HEIGHTS in the Early IRT style');
+    // WebKit scrolls to reach Weathering below the IRT frame menu.
+    // Compare the preview at the same scroll position as the initial view.
+    await page.evaluate(() => window.scrollTo(0, 0));
     expect(await sign.boundingBox()).toEqual(bounds);
     await expect(page.locator('#palette-name')).toHaveText('Russet');
     await expect(page.locator('#wear-value')).toHaveText('98%');

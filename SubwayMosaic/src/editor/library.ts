@@ -144,16 +144,22 @@ export function setupLibrary(
         const cards = [];
         let skipped = 0;
         let flatUnavailable = false;
-        for (const entry of catalog) {
-            if (family.value !== 'all' && family.value !== entry.agency && family.value !== entry.family) continue;
-            if (onlySaved() && !stars.has(entry.id)) continue;
-            if (group && !group.includes(entry)) continue;
-            if (!matches(entry, terms)) continue;
+        const filtered = catalog.filter(entry =>
+            (family.value === 'all' || family.value === entry.agency || family.value === entry.family)
+            && (!onlySaved() || stars.has(entry.id))
+            && (!group || group.includes(entry)) && matches(entry, terms));
+        const lettering = custom.checked ? text.value.trim() : '';
+        const hasAdaptation = lettering && filtered.some(({ design }) =>
+            !('kind' in design) && design.tablet === 'broadway');
+        for (const entry of filtered) {
+            // A favorite or search can return just the original panel. Let it
+            // take lettering too, but avoid two identical previews together.
+            if (hasAdaptation && !('kind' in entry.design) && entry.design.tablet === 'panel') continue;
             if (mode.value === 'flat' && (entry.agency !== 'mta' || entry.family === 'mosaic')) {
                 flatUnavailable = true;
                 continue;
             }
-            const design = custom.checked ? tryText(entry.design, text.value) : entry.design;
+            const design = tryText(entry.design, lettering);
             if (design) cards.push(card(entry, renderExample(design, mode.value as Rendering)));
             else skipped++;
         }

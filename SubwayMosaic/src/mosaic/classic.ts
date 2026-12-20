@@ -68,7 +68,7 @@ function tessellate(output: Polygon[], strip: Section[], pitch: number, rand: ()
 
 // These early capitals take their proportions from the Columbia University
 // and Columbus Circle tablets. The later flared serifs follow Prince Street.
-export function classicGlyph(ch: string, early: boolean, seed: number): Glyph {
+export function classicGlyph(ch: string, early: boolean, seed: number, cast = false): Glyph {
     const face: Polygon[] = [];
     const outline: Polygon[] = [];
     const rand = random(seed);
@@ -77,6 +77,14 @@ export function classicGlyph(ch: string, early: boolean, seed: number): Glyph {
     const thin = early ? 2.5 : 1;
 
     function course(sections: Section[], double = false) {
+        // A stroke on the moulded plaques is a continuous raised surface.
+        // Follow the same curves without cutting them into small tesserae.
+        if (cast) {
+            const left = sections.map(([x, y]): Point => [x, y]);
+            const right = sections.map(([, , x, y]): Point => [x, y]);
+            face.push([...left, ...right.reverse()]);
+            return;
+        }
         tessellate(face, sections, pitch, rand, double);
         // One background-colored course follows each side of the lettering.
         for (const side of [0, 1]) {
@@ -92,7 +100,13 @@ export function classicGlyph(ch: string, early: boolean, seed: number): Glyph {
 
     function curve(start: Section, ...segments: [Section, Section, Section][]) {
         const strip = [start];
-        for (const [a, b, end] of segments) {
+        for (const [i, [a, b, end]] of segments.entries()) {
+            // Split the cast ampersand at the top loop. A single polygon
+            // crosses itself, so the raster fill punches out the intersection.
+            if (cast && ch === '&' && i === 2) {
+                course(strip);
+                strip.splice(0, strip.length - 1);
+            }
             for (let j = 1; j <= 32; j++) strip.push(cubic(start, a, b, end, j / 32));
             start = end;
         }
@@ -367,7 +381,7 @@ export function classicGlyph(ch: string, early: boolean, seed: number): Glyph {
             }
             break;
         case ' ':
-            if (!early) course([[0, 9.1, 0, 9.1], [3.67, 5.45, 5.92, 7.73]], true);
+            if (!early && !cast) course([[0, 9.1, 0, 9.1], [3.67, 5.45, 5.92, 7.73]], true);
             return { width: 6.5, face, outline };
         case '-':
             bar(0, 7.8, 5, early ? thick : 1.46);

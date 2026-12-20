@@ -1,3 +1,4 @@
+import { beaver, stockade } from './plaques.ts';
 import type { Motif } from './design.ts';
 import { rectangle, type Material, type PlaceTile, type Point } from '../rendering/geometry.ts';
 import { placeLine, typeset } from './lines.ts';
@@ -183,9 +184,11 @@ function monogram(place: PlaceTile, text: string) {
 
 export function placeMotif(motif: Motif, cx: number, cy: number, size: number, place: PlaceTile, text = '') {
     const scale = size / 32;
-    const local: PlaceTile = (points, material) =>
-        place(points.map(([x, y]) => [cx + x * scale, cy + y * scale]), material);
+    const local: PlaceTile = (points, material, elevation) =>
+        place(points.map(([x, y]) => [cx + x * scale, cy + y * scale]), material, elevation);
     switch (motif) {
+        case 'beaver': return beaver(local);
+        case 'stockade': return stockade(local);
         case 'monarch': return monarch(local);
         case 'whale': return whale(local);
         case 'flower': return flower(local);

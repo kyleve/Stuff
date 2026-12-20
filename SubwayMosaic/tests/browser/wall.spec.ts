@@ -206,3 +206,44 @@ test('a tap while zoomed paints the actual foreground tile, with undo and a shar
     await panel(page, 'Materials');
     await expect(page.locator('#clear-paint')).toBeDisabled();
 });
+
+test('the 72 St panel can become a named tablet and keep its frame in an editable link', async ({ page }) => {
+    await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', {
+            value: { writeText: (url: string) => { document.body.dataset.copy = url; } },
+        });
+    });
+    await page.goto('./');
+    await page.locator('#library-button').click();
+    await page.selectOption('#library-collection', { label: '72 St · Broadway' });
+    await expect(page.locator('.station-choice')).toHaveCount(4);
+    await page.getByRole('button', { name: /Use 72 St · Historic panel/ }).click();
+    await ready(page);
+    await expect(page.locator('#name')).toBeHidden();
+    await expect(page.locator('#tablet')).toHaveValue('panel');
+    await page.locator('#add-name').click();
+    await expect(page.locator('#tablet')).toHaveValue('broadway');
+    await page.fill('#name', 'West Side');
+    await page.selectOption('#tablet', 'panel');
+    await ready(page);
+    await page.locator('#copy-link').click();
+    await expect(page.locator('#notice')).toContainText('copied');
+    const panelUrl = await page.locator('body').getAttribute('data-copy');
+    expect(readDesign(new URL(panelUrl!).hash)?.text).toBe('72 ST');
+    await page.locator('#add-name').click();
+    await expect(page.locator('#name')).toHaveValue('West Side');
+    await page.check('#mode-3d');
+    await ready(page);
+    await page.locator('#copy-link').click();
+    await expect(page.locator('#notice')).toContainText('copied');
+    const url = await page.locator('body').getAttribute('data-copy');
+    await page.goto(url!);
+    await ready(page);
+    await expect(page.locator('#tablet')).toHaveValue('broadway');
+    await expect(page.locator('#name')).toHaveValue('WEST SIDE');
+    await expect(page.locator('#mode-3d')).toBeChecked();
+    await page.selectOption('#tablet', 'bleecker');
+    await page.getByLabel('Dual Contracts', { exact: true }).check();
+    await expect(page.locator('#tablet')).toBeHidden();
+    await expect(page.locator('#tablet')).toHaveValue('');
+});

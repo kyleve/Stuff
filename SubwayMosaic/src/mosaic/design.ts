@@ -3,7 +3,19 @@ import type { Material } from '../rendering/geometry.ts';
 
 export type Style = 'irt' | 'dual' | 'ind';
 export type Palette = Record<Material, string> & { name: string };
+export const panelName = '72 ST';
+export const tablets = {
+    panel: '72 St · Historic panel',
+    broadway: '72 St · Lettering adaptation',
+    astor: 'Astor Place',
+    bleecker: 'Bleecker Street',
+    union: 'Union Square',
+    city: 'Old City Hall',
+};
+export type Tablet = keyof typeof tablets;
 export const motifs = {
+    beaver: 'Beaver',
+    stockade: 'Stockade',
     monarch: 'Monarch',
     whale: 'Whale',
     flower: 'Flower',
@@ -29,6 +41,7 @@ export interface Design {
     view?: 'model';
     text: string;
     style: Style;
+    tablet?: Tablet;
     palette: number;
     wear: number;
     lighting?: Lighting;
@@ -44,6 +57,7 @@ export interface Design {
 }
 
 const enamel = {
+    umber: '#865331', ochre: '#c09257', porcelain: '#edeae2',
     ink: '#191713', ivory: '#fff1cd', orange: '#ee8321', gold: '#edb33d',
     ocean: '#2c5982', sky: '#83bbca', leaf: '#42744c', coral: '#cc513c',
 };
@@ -107,7 +121,8 @@ export const maxLength = 24;
 export const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,'-&!/·";
 
 export function colorsFor(design: Design): Palette {
-    return { ...styles[design.style].palettes[design.palette], ...design.colors };
+    const base = styles[design.style].palettes[design.palette];
+    return { ...base, ...design.colors, porcelain: design.colors?.wall ?? base.wall };
 }
 
 export function groutColor({ style, wear, grout }: Design) {
