@@ -2,7 +2,7 @@
 
 Choose **MTA**, **Muni** or **BART** at the top. The header, controls, library and export sheet follow the agency. For a quick comparison, open Muni and BART before editing either. Both start at Powell, one station with two very different signs.
 
-<img src="muni.jpg" width="410" alt="Muni’s red Powell panel and boarding marker"> <img src="bart.jpg" width="410" alt="BART’s orange Powell stripe between black conduits">
+<img src="docs/screenshots/muni.jpg" width="410" alt="Muni’s red Powell panel and boarding marker"> <img src="docs/screenshots/bart.jpg" width="410" alt="BART’s orange Powell stripe between black conduits">
 
 Each type keeps a draft while the page stays open. When you switch agencies, a valid name can carry over to an untouched template if it fits. Try typing a name on Muni’s Metro wall and opening BART. Edit the name again and switch back to see your original wording. The editor uses a platform board to bring a name into an untouched MTA station editor.
 
@@ -10,7 +10,7 @@ Each type keeps a draft while the page stays open. When you switch agencies, a v
 
 On a sign, use the menu next to **Copy link**. For a mosaic, open **Materials** and choose **Environment**. Try **Station**, **Daylight**, **Golden hour**, **Night** or the neutral **Studio** light. Each draft keeps its own choice. Links made before this control was added open in Station light.
 
-![The same K Ingleside destination and crop in Station light, Daylight, Golden hour and Night. Daylight reflects the platform across the glass and Night leaves the illuminated letters bright.](lighting.jpg)
+![The same K Ingleside destination and crop in Station light, Daylight, Golden hour and Night. Daylight reflects the platform across the glass and Night leaves the illuminated letters bright.](docs/screenshots/lighting.jpg)
 
 Choose PNG to keep the lighting, reflections and glow. The SVG preview on signs shows the editable vector artwork. Both formats use the same letter positions, including the segmented Breda display.
 
@@ -18,7 +18,7 @@ Choose PNG to keep the lighting, reflections and glow. The SVG preview on signs 
 
 **Station library** opens on the current type. Change **Browse** to see the other types for this agency. Follow **Photo** to compare a design with its reference. Selecting an example replaces that type’s draft. Use **Copy link** first to keep it.
 
-![Nine station designs in the library, with green entrance railings, overhead name boards, blue columns and links to the photos](library.jpg)
+![Nine station designs in the library, with green entrance railings, overhead name boards, blue columns and links to the photos](docs/screenshots/library.jpg)
 
 ## Make a Muni sign
 
@@ -26,13 +26,13 @@ Choose PNG to keep the lighting, reflections and glow. The SVG preview on signs 
 
 Zoom in on **Streetcar** to see the weave of the two blinds. The number 1051 is part of the illustrative car body and disappears when you export without a background. On **Cable car**, switch the board color to see the painted panel between its two brackets.
 
-<img src="pcc.jpg" width="410" alt="F Market and Castro on separate cloth rolls behind rounded glass"> <img src="cable.jpg" width="410" alt="Maroon Powell and Hyde roof board above wooden window frames">
+<img src="docs/screenshots/pcc.jpg" width="410" alt="F Market and Castro on separate cloth rolls behind rounded glass"> <img src="docs/screenshots/cable.jpg" width="410" alt="Maroon Powell and Hyde roof board above wooden window frames">
 
 ### Compare four light rail displays
 
 Open **Light rail**, then **Station library** and choose **N Judah**. Try the four previews below the sign. They keep the same destination and line. The line name and Siemens car number are separate, so you can switch back and keep both.
 
-![The four 2D front previews with the same illustrative N Judah to Ocean Beach trip](generations.jpg)
+![The four 2D front previews with the same illustrative N Judah to Ocean Beach trip](docs/screenshots/generations.jpg)
 
 Look for the two pairs of marker lights outside the Boeing blind. Both Breda displays sit just below the metal strip at the top of the windshield. On the Siemens, the red surround wraps around the car number and the LEDs together. To export just the display, clear **Include background and supports**.
 
@@ -46,9 +46,9 @@ Look for the two pairs of marker lights outside the Boeing blind. Both Breda dis
 <details>
 <summary>Compare the controls and all eleven light rail examples</summary>
 
-![Muni light rail editor with the four vehicle buttons and separate destination, route and line name fields](cars.jpg)
+![Muni light rail editor with the four vehicle buttons and separate destination, route and line name fields](docs/screenshots/cars.jpg)
 
-![Light rail library showing the front, interior, side and test car options](examples.jpg)
+![Light rail library showing the front, interior, side and test car options](docs/screenshots/examples.jpg)
 
 </details>
 
@@ -56,24 +56,24 @@ Look for the two pairs of marker lights outside the Boeing blind. Both Breda dis
 
 **Platform** offers a stripe above the tracks or a stacked station name at eye level. Try Montgomery in both. **Lightbox** switches between a backlit name with exit symbols and the suspended signs of the 1970s. In **Wayfinding**, set a platform number and airport symbol or pair two directions. Under **Train**, edit the destination and line color on the train. Open **Arrivals** to set the platform number and three lines of red LED text. The two tabs keep separate drafts.
 
-<img src="fleet.jpg" width="410" alt="Amber Daly City display with a blue route square behind the windshield"> <img src="arrivals.jpg" width="410" alt="Red three-line Millbrae display suspended under the platform lights">
+<img src="docs/screenshots/fleet.jpg" width="410" alt="Amber Daly City display with a blue route square behind the windshield"> <img src="docs/screenshots/arrivals.jpg" width="410" alt="Red three-line Millbrae display suspended under the platform lights">
 
-<img src="mobile.jpg" width="285" alt="Muni’s destination editor on a phone"> <img src="direction.jpg" width="285" alt="BART’s Daly City and Millbrae sign with the SFO airplane and platform one on a phone">
+<img src="docs/screenshots/mobile.jpg" width="285" alt="Muni’s destination editor on a phone"> <img src="docs/screenshots/direction.jpg" width="285" alt="BART’s Daly City and Millbrae sign with the SFO airplane and platform one on a phone">
 
 ## Switch between 2D and 3D
 
 Choose **2D** or **3D** below the preview in any editor. Both views edit the same design. Try changing the car number on **Muni → Light rail → Siemens LED** in 3D, then switch to 2D. The number, destination and lighting stay put. Changing vehicles keeps the selected renderer. Switching editors restores each editor’s last view.
 
-<img src="models-train-2d.jpg" width="410" alt="Ocean Beach in 2D with the Siemens car number 2006A"> <img src="models-train.jpg" width="410" alt="The same Ocean Beach sign in 3D with the same car number and controls">
+<img src="docs/screenshots/models-train-2d.jpg" width="410" alt="Ocean Beach in 2D with the Siemens car number 2006A"> <img src="docs/screenshots/models-train.jpg" width="410" alt="The same Ocean Beach sign in 3D with the same car number and controls">
 
 **Station library** previews examples in the selected mode when available. The MTA **Station**, **Wayfinding**, **LIRR** and **Metro-North** editors also offer **Flat** for print. A **Copy link** URL opens the same editor and view. Older 3D links still work. Choose **PNG** for the rendered image or **SVG** for the editable front artwork. If WebGL 2 is unavailable, the editor keeps the design and switches to 2D.
 
 <details>
 <summary>See the mosaic and wayfinding controls, the Muni library and phone previews</summary>
 
-<img src="models-mosaic.jpg" width="410" alt="Raised tiles with a monarch and direction strip on the 81 St mosaic"> <img src="models-subway.jpg" width="410" alt="A transfer and museum exit on one suspended MTA board with 2D, 3D and Flat controls">
+<img src="docs/screenshots/models-mosaic.jpg" width="410" alt="Raised tiles with a monarch and direction strip on the 81 St mosaic"> <img src="docs/screenshots/models-subway.jpg" width="410" alt="A transfer and museum exit on one suspended MTA board with 2D, 3D and Flat controls">
 
-<img src="models-library.jpg" width="410" alt="Eleven Muni light rail examples using the 3D renderer"> <img src="models-phone.jpg" width="205" alt="Daly City in a BART train cab at night"> <img src="models-wallpaper.jpg" width="205" alt="LIRR name and direction boards framed for a phone wallpaper">
+<img src="docs/screenshots/models-library.jpg" width="410" alt="Eleven Muni light rail examples using the 3D renderer"> <img src="docs/screenshots/models-phone.jpg" width="205" alt="Daly City in a BART train cab at night"> <img src="docs/screenshots/models-wallpaper.jpg" width="205" alt="LIRR name and direction boards framed for a phone wallpaper">
 
 </details>
 
@@ -81,16 +81,16 @@ Choose **2D** or **3D** below the preview in any editor. Both views edit the sam
 
 Open **BART → Arrivals**. Choose **3D** below the preview. The board faces you straight on. Try **Night**, then clear the second and third lines. The illuminated dots change the red glow on the hardware and ceiling above the display.
 
-<img src="scene-arrival.jpg" width="570" alt="A straight-on 3D arrival board with three editable lines for Millbrae and the platform number"> <img src="scene-phone.jpg" width="220" alt="The same LED scene on a phone at night">
+<img src="docs/screenshots/scene-arrival.jpg" width="570" alt="A straight-on 3D arrival board with three editable lines for Millbrae and the platform number"> <img src="docs/screenshots/scene-phone.jpg" width="220" alt="The same LED scene on a phone at night">
 
 Edit a line in **3D** and switch to **2D**. Both renderers use the same text, platform number, wear and lighting. Each editor remembers its selection while the page stays open. **Copy link** includes the renderer so the sign opens in the same view.
 
 <details>
 <summary>See the BART library and phone wallpaper</summary>
 
-![Three editable platform displays in the Arrivals library](scene-library.jpg)
+![Three editable platform displays in the Arrivals library](docs/screenshots/scene-library.jpg)
 
-<img src="scene-phone-export.jpg" width="230" alt="The arrival board exported as a portrait phone wallpaper">
+<img src="docs/screenshots/scene-phone-export.jpg" width="230" alt="The arrival board exported as a portrait phone wallpaper">
 
 </details>
 
@@ -98,13 +98,13 @@ Edit a line in **3D** and switch to **2D**. Both renderers use the same text, pl
 
 Open **BART → Lightbox → Backlit station name** and choose **3D** below the preview. The camera faces the sign straight on. Type another station name or move the elevator to the right, then try **Night** to see the platform dim around the lit sign. Older 3D links open in this view with the same lettering, lighting, wear and exit symbols.
 
-![Powell station in the 3D editor with exit symbols, suspended lightbox and the station lighting menu](powell-scene.jpg)
+![Powell station in the 3D editor with exit symbols, suspended lightbox and the station lighting menu](docs/screenshots/powell-scene.jpg)
 
 The editor loads [Three.js](public/three-LICENSE.txt) on demand when you choose **3D** or follow a 3D link.
 
 **PNG** saves the rendered view. Uncheck **Include background and supports** to isolate the casing, or choose **Wallpaper** to show more of the platform. **SVG** opens the flat front view for editing.
 
-<img src="powell-export.jpg" width="555" alt="Powell in a landscape iPad wallpaper proof with one row of background margin"> <img src="powell-phone-preview.jpg" width="180" alt="Portrait phone proof with ceiling space for a clock above the suspended sign">
+<img src="docs/screenshots/powell-export.jpg" width="555" alt="Powell in a landscape iPad wallpaper proof with one row of background margin"> <img src="docs/screenshots/powell-phone-preview.jpg" width="180" alt="Portrait phone proof with ceiling space for a clock above the suspended sign">
 
 ## Make a New York subway sign
 
@@ -112,13 +112,13 @@ Under **MTA**, try 81 St – Museum of Natural History in the mosaic library, th
 
 **Station** offers three placements. Choose **Entrance** for a name, optional subheading and up to eight route circles. Check **Accessible** to add a wheelchair symbol and elevator directions. **Platform** hangs the name from brackets. **Column** mounts a near-square plate on a steel beam. Press Return to break the name across up to three lines.
 
-<img src="station.jpg" width="280" alt="Columbus Circle entrance on a phone with route circles and elevator directions"> <img src="station-flat.jpg" width="280" alt="The same entrance in Flat with the railing and glass removed">
+<img src="docs/screenshots/station.jpg" width="280" alt="Columbus Circle entrance on a phone with route circles and elevator directions"> <img src="docs/screenshots/station-flat.jpg" width="280" alt="The same entrance in Flat with the railing and glass removed">
 
 **Wayfinding** holds up to three rows. Choose one of eight arrow directions or no arrow. **Trains** puts the circles after the destination. **Transfer** puts them first. **Exit** adds a red block. **Text** omits the circles. Each destination can span two lines.
 
 Enter route letters and digits in order, with or without spaces. Unassigned characters use gray. **Surface wear** adds scratches and chips to the enamel.
 
-![Two editable wayfinding rows directing riders to the B and C and a museum exit](wayfinding.jpg)
+![Two editable wayfinding rows directing riders to the B and C and a museum exit](docs/screenshots/wayfinding.jpg)
 
 The two-row museum transfer is an imagined design. Try the 42 St downtown example to see how the A, C and E circles sit beside a two-line destination.
 
@@ -126,7 +126,7 @@ The two-row museum transfer is an imagined design. Try the 42 St downtown exampl
 
 In **Station** or **Wayfinding**, choose **Flat** below the preview. The sign keeps its layout, route colors, arrows, exit blocks and accessibility symbols. The background becomes solid black and the lettering white. Choose **2D** or **3D** to restore the surroundings, lighting and wear.
 
-<img src="flat.jpg" width="410" alt="Museum wayfinding artwork in Flat with the two rows still editable"> <img src="flat-export.jpg" width="410" alt="Flat export showing the artwork cropped to the sign edges at 4,096 pixels">
+<img src="docs/screenshots/flat.jpg" width="410" alt="Museum wayfinding artwork in Flat with the two rows still editable"> <img src="docs/screenshots/flat-export.jpg" width="410" alt="Flat export showing the artwork cropped to the sign edges at 4,096 pixels">
 
 Open **Export** and choose **PNG** to keep the lettering exactly as shown. Pick a long edge for a tight crop. If **Exact dimensions** specifies a different shape, the sign stays centered and the extra space is transparent. Choose **SVG** to edit the text and symbols in a drawing app. The SVG uses fonts installed on the computer that opens it.
 
@@ -138,7 +138,7 @@ Choose **Flat** to print the lettering and stripe on white boards. **PNG** and *
 
 | LIRR · 2D | LIRR · Flat | Metro-North · 2D | Metro-North · Flat |
 | --- | --- | --- | --- |
-| <img src="lirr.jpg" width="200" alt="Mastic – Shirley and directions to New York and Points East on platform supports"> | <img src="lirr-flat.jpg" width="200" alt="The same two blue-striped boards in Flat"> | <img src="north.jpg" width="200" alt="New Rochelle on the platform with slanted lettering and a red stripe"> | <img src="north-flat.jpg" width="200" alt="The same New Rochelle name board in Flat"> |
+| <img src="docs/screenshots/lirr.jpg" width="200" alt="Mastic – Shirley and directions to New York and Points East on platform supports"> | <img src="docs/screenshots/lirr-flat.jpg" width="200" alt="The same two blue-striped boards in Flat"> | <img src="docs/screenshots/north.jpg" width="200" alt="New Rochelle on the platform with slanted lettering and a red stripe"> | <img src="docs/screenshots/north-flat.jpg" width="200" alt="The same New Rochelle name board in Flat"> |
 
 ## Customize a mosaic
 
@@ -146,9 +146,9 @@ The library includes four stations from each of three periods and an imagined Co
 
 Choose **3D** and zoom in on the white tiles above the name. Under **Materials**, try **Station** light and move **Gloss** from zero to full. The fluorescent reflection bends across the glazed faces and breaks at the matte grout. Switch to **Studio** to see the raised edges in softer light. Both views keep your colors and individually painted pieces.
 
-![The 81 St mosaic in 3D with Station lighting and the Gloss control in Materials](materials.jpg)
+![The 81 St mosaic in 3D with Station lighting and the Gloss control in Materials](docs/screenshots/materials.jpg)
 
-![Two lines of cream IND lettering above a left-pointing Museum sign, with a monarch mosaic and the Artwork controls](editor.jpg)
+![Two lines of cream IND lettering above a left-pointing Museum sign, with a monarch mosaic and the Artwork controls](docs/screenshots/editor.jpg)
 
 - **Design** changes the lettering, border, palette and weathering. Longer names wrap automatically. **Balance lines** measures the letters to choose a break. Use **Add a line** to place the break yourself, then choose **Equal lines** or **Subtitle**.
 - **Directions** adds a separate sign for up to two destinations, each with its own arrows. Clear both names to remove the sign.
@@ -173,13 +173,13 @@ Mosaics use version 1 links and modern New York signs use version 2. Muni and BA
 - **Sign** fits the boards. Use **Background margin** to show more or less of the station or vehicle. Uncheck **Include background and supports** to isolate the sign on transparency.
 - **Wallpaper** extends the setting to fill a fixed frame. Choose Phone (9:19.5), iPad (3:4), Laptop (16:10), Desktop (16:9) or Ultrawide (21:9). **Rotate** swaps the width and height. Portrait wallpapers leave the upper third clear for a clock. Landscape wallpapers center the design.
 
-![BART’s Powell lightbox and ceiling beams extended to fill an iPad wallpaper](wallpaper.jpg)
+![BART’s Powell lightbox and ceiling beams extended to fill an iPad wallpaper](docs/screenshots/wallpaper.jpg)
 
-![A landscape iPad wallpaper in the export sheet with two rows of background margin and Mastic – Shirley centered in a 4:3 frame](export.jpg)
+![A landscape iPad wallpaper in the export sheet with two rows of background margin and Mastic – Shirley centered in a 4:3 frame](docs/screenshots/export.jpg)
 
 For a specific screen, choose **Custom** and **Exact dimensions** in PNG. Picking a screen preset again returns to long-edge sizing. With a fixed frame, the margin is a minimum. The wall extends along the other axis to fill the screen without stretching the sign. Tap the preview to enlarge it and tap again to return to the controls.
 
-<img src="preview.jpg" width="240" alt="Enlarged phone preview of the Museum wall, with tile above the sign for the clock">
+<img src="docs/screenshots/preview.jpg" width="240" alt="Enlarged phone preview of the Museum wall, with tile above the sign for the clock">
 
 ### File formats
 
