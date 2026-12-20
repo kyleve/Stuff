@@ -35,7 +35,7 @@ main {
 }
 
 main {
-    padding-block: clamp(22px, 3.5vh, 36px) 24px;
+    padding-block: clamp(14px, 2.2vh, 26px) 18px;
 }
 
 h1,
@@ -157,7 +157,7 @@ header {
 }
 
 .signboard {
-    padding-block: 17px 8px;
+    padding-block: 14px 4px;
 }
 
 header nav {
@@ -261,6 +261,8 @@ h1 {
     background: var(--yellow);
 }
 
+#preview { position: relative; }
+
 .stage {
     position: relative;
     isolation: isolate;
@@ -269,7 +271,7 @@ h1 {
 #wall {
     position: relative;
     overflow: hidden;
-    border-radius: 3px;
+    border-radius: 5px 5px 0 0;
     aspect-ratio: 2.9;
     background: #e8e6de;
     box-shadow: 0 2px 4px #34250817;
@@ -309,25 +311,6 @@ h1 {
 
 .zoomed #sign:active {
     cursor: grabbing;
-}
-
-.zoomed #plus {
-    display: none;
-}
-
-#zoom {
-    position: absolute;
-    right: 12px;
-    bottom: 12px;
-    min-height: 38px;
-    width: 38px;
-    background: #fffef9ee;
-    box-shadow: 0 1px 5px #12160e30;
-    padding: 0;
-}
-
-#zoom:hover {
-    background: white;
 }
 
 #export-button:disabled,
@@ -399,7 +382,7 @@ h1 {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(330px, 1.35fr) minmax(240px, 0.87fr);
     gap: clamp(24px, 3.6vw, 56px);
-    padding-block: clamp(28px, 4vh, 44px);
+    padding-block: 22px 16px;
 }
 
 legend,
@@ -475,7 +458,7 @@ small {
 
 .caption:has(#wear-value) {
     flex-wrap: wrap;
-    margin: 18px 0 0;
+    margin: 10px 0 0;
     font-size: 16px;
     font-weight: 700;
 }
@@ -532,8 +515,9 @@ input[type='range'] {
 }
 
 .sample {
-    aspect-ratio: 1.38;
+    aspect-ratio: 1.6;
     display: grid;
+    grid-template-rows: minmax(0, 1fr);
     align-items: center;
     overflow: hidden;
     background: #e5e4de;
@@ -583,6 +567,7 @@ input[type='range'] {
     color: var(--quiet);
     gap: 5px;
     font-size: 14px;
+    min-height: 44px;
     margin-right: -8px;
     padding-inline: 8px;
 }
@@ -663,18 +648,13 @@ a {
 
 @media (width <= 980px) {
     .controls {
-        grid-template-columns: 1fr 1.2fr;
-        gap: 28px 36px;
+        grid-template-columns: minmax(0, 1fr) minmax(220px, 1.2fr) minmax(0, 1fr);
+        gap: 22px;
     }
 
-    #glazes {
-        grid-column: span 2;
-    }
+    #era .choices, #glazes .choices { gap: 9px; }
 
-    #glazes .choices,
-    .palette-line {
-        max-width: 320px;
-    }
+    .controls legend, .controls .caption { font-size: 16px; }
 }
 
 @media (width <= 700px) {
@@ -721,25 +701,11 @@ a {
         padding: 0;
     }
 
-
-
     #export-button {
         padding-inline: 13px;
         font-size: 15px;
         gap: 6px;
         min-height: 40px;
-    }
-
-    #zoom {
-        bottom: 5px;
-        right: 5px;
-        min-height: 33px;
-        width: 33px;
-    }
-
-    #zoom svg {
-        width: 17px;
-        height: 17px;
     }
 
     .progress {
@@ -752,13 +718,20 @@ a {
         font-size: 13px;
     }
 
+    #reset {
+        min-width: 44px;
+        padding: 0;
+        margin-right: -6px;
+    }
+
+    #reset span { display: none; }
+
     .controls {
         display: flex;
         flex-direction: column;
-        gap: 10px;
-        padding-top: 11px;
+        gap: 14px;
+        padding-top: 14px;
     }
-
 
     .caption,
     legend {
@@ -770,13 +743,8 @@ a {
     }
 
     .sample {
-        aspect-ratio: 1.9;
+        aspect-ratio: 1.65;
         max-height: 106px;
-    }
-
-    #glazes .choices,
-    .palette-line {
-        max-width: none;
     }
 
     .swatch {
@@ -858,7 +826,6 @@ a {
 
 .toolbar,
 [role='tablist'],
-.tools,
 .line-options {
     display: flex;
     align-items: center;
@@ -867,7 +834,7 @@ a {
 .toolbar {
     justify-content: space-between;
     border-bottom: 1px solid var(--line);
-    margin-top: 10px;
+    margin-top: 2px;
 }
 
 [role='tablist'] {
@@ -898,99 +865,6 @@ select {
     font: inherit;
     color: var(--ink);
     font-size: 15px;
-}
-
-.environment {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-right: 14px;
-}
-
-.environment select,
-#tile-lighting {
-    font-weight: 600;
-    color: var(--ink);
-    background-color: var(--paper);
-    padding: 6px 10px;
-    min-height: 38px;
-    border: 1px solid var(--line);
-    border-radius: 4px;
-}
-
-@media (width <= 700px) {
-    .environment {
-        margin-right: 4px;
-        gap: 3px;
-    }
-
-    .environment select {
-        font-size: 14px;
-        padding-inline: 4px;
-        max-width: 115px;
-    }
-
-    .toolbar:has(.environment:not([hidden])) {
-        flex-wrap: nowrap;
-        gap: 3px;
-    }
-
-    #sign-heading { font-size: clamp(14px, 4vw, 17px); }
-
-    .environment svg { display: none; }
-}
-
-.toolbar :where(#sign-mode) label {
-    min-width: 44px;
-    text-align: center;
-}
-
-#sign-mode {
-    font-size: 15px;
-    font-weight: 600;
-    margin: 5px auto 5px 20px;
-}
-
-@media (width <= 820px) {
-    #sign-heading {
-        position: absolute;
-        clip-path: inset(50%);
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-    }
-
-    #sign-mode {
-        font-size: 14px;
-        margin-left: 0;
-    }
-
-    #sign-mode label { padding-inline: 10px; }
-
-    .toolbar:has(#mosaic-tabs:not([hidden])) {
-        flex-wrap: wrap;
-        gap: 0;
-    }
-
-    #mosaic-tabs:not([hidden]) + #sign-mode { margin-block: 0; }
-
-    #mosaic-tabs {
-        order: 1;
-        flex-basis: 100%;
-        justify-content: space-between;
-    }
-}
-
-@media (width <= 389px) {
-    #sign-mode label {
-        min-width: 36px;
-        padding-inline: 6px;
-    }
-
-    #sign-lighting {
-        max-width: min(112px, 31vw);
-        font-size: 13px;
-    }
 }
 
 .used::after {
@@ -1273,58 +1147,27 @@ label[for="plaque"] {
     }
 
     :root {
-        scroll-padding-top: 55vw;
+        scroll-padding-top: calc(52vw + 56px);
     }
 }
 
 @media (width <= 700px) {
     .toolbar {
-        flex-wrap: wrap;
-        gap: 4px;
-        margin-top: 6px;
+        gap: 5px;
+        margin-top: 0;
     }
 
     [role='tablist'] {
-        gap: 14px;
+        gap: 6px;
         flex-grow: 1;
         justify-content: space-between;
     }
 
     [role='tab'] {
-        min-height: 42px;
+        min-height: 44px;
         padding: 0;
         font-size: 14px;
         letter-spacing: -0.02em;
-    }
-
-    .tools {
-        gap: 0;
-    }
-
-    .tools span {
-        position: absolute;
-        clip-path: inset(50%);
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-    }
-
-    #copy-link,
-    #reset {
-        margin: 0;
-        min-width: 34px;
-        padding: 0;
-    }
-
-    .tools svg,
-    #reset svg {
-        width: 18px;
-        height: 18px;
-    }
-
-    #copy-link svg {
-        width: 22px;
-        height: 22px;
     }
 
     #directions,
@@ -1363,11 +1206,11 @@ label[for="plaque"] {
 
 @media (width <= 420px) {
     [role='tablist'] {
-        gap: 4px;
+        gap: 2px;
     }
 
     [role='tab'] {
-        font-size: 13px;
+        font-size: clamp(12px, 3.45vw, 14px);
     }
 }
 

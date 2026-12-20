@@ -21,9 +21,16 @@ export function previews(root: HTMLElement | null) {
             // A scroll or a search can replace the queue while a card is in
             // flight. Only that one job can hold up the next visible card.
             for (const canvas of queue) {
+                const design = jobs.get(canvas)!;
+                if (root && design.view) {
+                    // A warm WebGL capture can complete entirely in microtasks.
+                    // Give clicks and scrolling a turn before starting the next
+                    // card, including when they remove it from the queue.
+                    await new Promise(resolve => requestAnimationFrame(resolve));
+                    if (!queue.has(canvas)) continue;
+                }
                 queue.delete(canvas);
                 observer.unobserve(canvas);
-                const design = jobs.get(canvas)!;
                 if (!root) {
                     // Unlike the library cards, picker canvases persist across
                     // visits. Register them for retry if the worker restarts.

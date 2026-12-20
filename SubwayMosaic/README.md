@@ -6,9 +6,15 @@ Choose **MTA**, **Muni** or **BART** at the top. The header, controls, library a
 
 Each type keeps a draft while the page stays open. When you switch agencies, a valid name can carry over to an untouched template if it fits. Try typing a name on Muni’s Metro wall and opening BART. Edit the name again and switch back to see your original wording. The editor uses a platform board to bring a name into an untouched MTA station editor.
 
+## Edit a sign
+
+Use the strip below the preview to change the rendering, adjust the light, copy an editable link or zoom in. The controls stay with the preview as you scroll down on a phone. Choose **Reset** beside the editing tabs to start over. **Undo reset** brings back the draft until you edit the design or open another one.
+
+<img src="docs/screenshots/editor-wide.jpg" width="614" alt="The preview strip below the Prince Street mosaic and the design controls"> <img src="docs/screenshots/editor-phone.jpg" width="178" alt="The same controls below the artwork on a narrow phone">
+
 ## Change the lighting
 
-On a sign, use the menu next to **Copy link**. For a mosaic, open **Materials** and choose **Environment**. Try **Station**, **Daylight**, **Golden hour**, **Night** or the neutral **Studio** light. Each draft keeps its own choice. Links made before this control was added open in Station light.
+Use the sun menu beside **2D** and **3D**. In **Flat** mode the artwork has no lighting effects and this menu disappears. Try **Station**, **Daylight**, **Golden hour**, **Night** or the neutral **Studio** light. Each draft keeps its own choice. Links made before this control was added open in Station light.
 
 ![The same K Ingleside destination and crop in Station light, Daylight, Golden hour and Night. Daylight reflects the platform across the glass and Night leaves the illuminated letters bright.](docs/screenshots/lighting.jpg)
 

@@ -23,9 +23,9 @@ async function open(page: Page, id: string) {
     await ready(page);
 }
 
-test.beforeEach(async ({ page }, { project, tags }) => {
+test.beforeEach(async ({ page }, { tags }) => {
     test.slow();
-    if (tags.includes('@mosaic')) await prepareMosaic3D(page, project.name);
+    if (tags.includes('@mosaic')) await prepareMosaic3D(page, 2);
     await page.goto('./');
     await ready(page);
     test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), 'WebGL 2 required');
@@ -79,7 +79,7 @@ test('MTA signs keep the same lettering through Flat, 3D and 2D, including copie
     await expect(name).toHaveValue('Franklin Av');
 });
 
-test('switching renderers preserves unfinished mosaic fields and the same painted tile', { tag: '@mosaic' }, async ({ page }) => {
+test('switching renderers preserves unfinished mosaic fields and the same painted tile', { tag: ['@mosaic', '@tiled'] }, async ({ page }, { project }) => {
     await page.locator('#add-line').click();
     await page.locator('#directions-tab').click();
     await page.locator('#direction-1').fill('A?');
@@ -90,11 +90,19 @@ test('switching renderers preserves unfinished mosaic fields and the same painte
     await expect(page.locator('#direction-1')).toHaveValue('A?');
     await expect(page.locator('#export-button')).toBeDisabled();
     await page.locator('#direction-1').fill('EXIT');
-    await ready(page, mosaic3DTimeout);
+    await ready(page, mosaic3DTimeout());
+    if (project.name === 'desktop') {
+        // The wall must be opaque on both sides of the WebGL capture boundary.
+        const seam = await page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => {
+            const { data } = canvas.getContext('2d')!.getImageData(2047, canvas.height / 2, 2, 1);
+            return [data[3], data[7]];
+        });
+        expect(seam).toEqual([255, 255]);
+    }
     await page.locator('#materials-tab').click();
     await page.locator('#paint').check();
     await page.locator('#sign').click();
-    await ready(page, mosaic3DTimeout);
+    await ready(page, mosaic3DTimeout());
     const url = await copyLink(page);
     expect(url).toContain('view=model');
     expect(url).toContain('paint=');
@@ -189,7 +197,7 @@ test('Prince St keeps its deep blue field in 3D and responds to station lighting
     });
     const reference = await sample();
     await page.locator('#mode-3d').check();
-    await ready(page, mosaic3DTimeout);
+    await ready(page, mosaic3DTimeout());
     await expect(page.locator('#mode-3d')).toBeChecked();
     const station = await sample();
     expect(station.cobalt).toBeGreaterThan(reference.cobalt * .8);
@@ -198,7 +206,7 @@ test('Prince St keeps its deep blue field in 3D and responds to station lighting
 
     await page.locator('#materials-tab').click();
     await page.locator('#tile-lighting').selectOption('night');
-    await ready(page, mosaic3DTimeout);
+    await ready(page, mosaic3DTimeout());
     const night = await sample();
     expect(night.brightness).toBeGreaterThan(station.brightness * .1);
     expect(night.brightness).toBeLessThan(station.brightness * .95);
@@ -220,10 +228,10 @@ test('the strip reflected in the white wall tiles fades when gloss is turned dow
         return bright / (data.length / 4);
     });
     await page.locator('#mode-3d').check();
-    await ready(page, mosaic3DTimeout);
+    await ready(page, mosaic3DTimeout());
     const glazed = await highlights();
     await page.locator('#materials-tab').click();
     await page.locator('#gloss').fill('0');
-    await ready(page, mosaic3DTimeout);
+    await ready(page, mosaic3DTimeout());
     expect(glazed).toBeGreaterThan(await highlights() + .005);
 });

@@ -52,11 +52,68 @@ test('quick edits, style, palette, weathering, zoom and reset', async ({ page })
     await expect(sign).toHaveAttribute('aria-label', 'WASHINGTON HEIGHTS in the IND style');
     await page.getByRole('button', { name: 'Try another station' }).click();
     await expect(name).not.toHaveValue('Washington Heights');
-    await page.getByText('Reset', { exact: true }).click();
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
     await ready(page);
     await expect(sign).toHaveAttribute('aria-label', 'PRINCE ST in the Dual Contracts style');
     await expect(page.locator('#palette-name')).toHaveText('Cobalt');
     await expect(page.locator('#wear-value')).toHaveText('40%');
+});
+
+test('reset restores an unfinished mosaic, its panel and lighting until the next edit', async ({ page }) => {
+    const reset = page.locator('#reset');
+    const name = page.locator('#name');
+    await page.locator('#tile-lighting').selectOption('night');
+    await name.fill('MUSEUM 🗽');
+    await page.locator('#materials-tab').click();
+    await reset.click();
+    await ready(page);
+    await expect(reset).toHaveAccessibleName('Undo reset');
+    await expect(page.locator('#tile-lighting')).toHaveValue('station');
+    await reset.click();
+    await expect(page.locator('#materials')).toBeVisible();
+    await expect(page.locator('#tile-lighting')).toHaveValue('night');
+    await expect(name).toHaveValue('MUSEUM 🗽');
+    await expect(page.locator('#sign')).toBeHidden();
+    await reset.click();
+    await name.fill('Spring St');
+    await expect(reset).toHaveAccessibleName('Reset');
+    await ready(page);
+});
+
+test('resizing during the first render after blank input updates the crop', async ({ page }) => {
+    await page.setViewportSize({ width: 1152, height: 750 });
+    await page.locator('#name').fill('');
+    await page.locator('#name').fill('TESTING');
+    await page.setViewportSize({ width: 320, height: 640 });
+    await expect.poll(() => page.locator('#sign').evaluate((canvas: HTMLCanvasElement) =>
+        canvas.width / canvas.height)).toBeCloseTo(1.8, 2);
+    await ready(page);
+});
+
+test('preview tools leave the artwork clear and follow the current draft', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await ready(page);
+    const light = page.locator('#sign-lighting');
+    await page.locator('[data-family=station]').click();
+    await light.selectOption('sunset');
+    await ready(page);
+    const sign = await page.locator('#sign').boundingBox();
+    const zoom = await page.locator('#zoom').boundingBox();
+    expect(zoom!.y).toBeGreaterThanOrEqual(sign!.y + sign!.height - 1);
+    expect(zoom!.x + zoom!.width).toBeLessThanOrEqual(320);
+    await expect(page.locator('#tile-lighting')).toBeHidden();
+    await page.locator('#flat-mode').check();
+    await expect(light).toBeHidden();
+    await page.locator('#reset').click();
+    await page.getByRole('button', { name: 'Undo reset' }).click();
+    await expect(page.locator('#flat-mode')).toBeChecked();
+    await page.locator('#mode-2d').check();
+    await expect(light).toHaveValue('sunset');
+    await page.locator('#reset').click();
+    await page.locator('[data-agency=bart]').click();
+    await expect(page.locator('#reset')).toHaveAccessibleName('Reset');
+    await expect(light).toBeVisible();
+    await ready(page);
 });
 
 test('invalid and blank input never exports an older design', async ({ page }) => {

@@ -174,8 +174,19 @@ test('Lightbox and Arrivals remember their renderers and share edits between 2D 
     await ready(page);
     await expect(page.locator('#mode-2d')).toBeChecked();
     await expect(name).toHaveValue('East Bay');
+});
+
+test('a 3D arrival exports the edited wording and stays in 3D when a library example replaces it', async ({ page }) => {
+    test.slow();
+    await page.goto(arrival + '&env=daylight');
+    await ready(page);
+    test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), 'WebGL 2 required');
+    const name = page.locator('#bay-name');
+    const model = page.locator('#mode-3d');
+    await name.fill('East Bay');
     await model.check();
     await ready(page);
+    await expect(model).toBeChecked();
     await page.locator('#export-button').click();
     await page.locator('input[value=svg]').check();
     const svg = (await download(page)).toString();
