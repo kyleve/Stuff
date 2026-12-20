@@ -1,8 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 
-async function ready(page: Page) {
-    await expect(page.locator('#export-button')).toBeEnabled({ timeout: 20000 });
+// Desktop WebGL can take over 20 seconds to shade a mosaic on a shared runner.
+const mosaic3DTimeout = 40_000;
+
+async function ready(page: Page, timeout = 20_000) {
+    await expect(page.locator('#export-button')).toBeEnabled({ timeout });
     await expect(page.locator('#preview')).toHaveAttribute('aria-busy', 'false');
     await expect(page.locator('#notice')).toBeEmpty();
 }
@@ -22,8 +25,13 @@ async function open(page: Page, id: string) {
     await ready(page);
 }
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, { project, tags }) => {
     test.slow();
+    if (process.env.CI && project.name === 'desktop' && tags.includes('@mosaic')) {
+        // Set the width before the first 2D sample. The 3D preview still spans
+        // two 2048px WebGL sections and uses the same wide crop as the reference.
+        await page.setViewportSize({ width: 1024, height: 850 });
+    }
     await page.goto('./');
     await ready(page);
     test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), 'WebGL 2 required');
@@ -77,7 +85,7 @@ test('MTA signs keep the same lettering through Flat, 3D and 2D, including copie
     await expect(name).toHaveValue('Franklin Av');
 });
 
-test('switching renderers preserves unfinished mosaic fields and the same painted tile', async ({ page }) => {
+test('switching renderers preserves unfinished mosaic fields and the same painted tile', { tag: '@mosaic' }, async ({ page }) => {
     await page.locator('#add-line').click();
     await page.locator('#directions-tab').click();
     await page.locator('#direction-1').fill('A?');
@@ -88,11 +96,11 @@ test('switching renderers preserves unfinished mosaic fields and the same painte
     await expect(page.locator('#direction-1')).toHaveValue('A?');
     await expect(page.locator('#export-button')).toBeDisabled();
     await page.locator('#direction-1').fill('EXIT');
-    await ready(page);
+    await ready(page, mosaic3DTimeout);
     await page.locator('#materials-tab').click();
     await page.locator('#paint').check();
     await page.locator('#sign').click();
-    await ready(page);
+    await ready(page, mosaic3DTimeout);
     const url = await copyLink(page);
     expect(url).toContain('view=model');
     expect(url).toContain('paint=');
@@ -147,4 +155,55 @@ test('vehicle styles keep the selected renderer and their line or car number', a
     await expect(page.locator('[data-family=lrv]')).toHaveAttribute('aria-pressed', 'true');
     await expect(model).toBeChecked();
     await expect(detail).toHaveValue('2010A');
+});
+
+test('Prince St keeps its deep blue field in 3D and responds to station lighting', { tag: '@mosaic' }, async ({ page }) => {
+    const sample = () => page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => {
+        const { width, height } = canvas;
+        // The middle of the tablet contains cobalt and cream in both crops.
+        // Glare lifts red toward blue and washes out the cobalt.
+        const { data } = canvas.getContext('2d')!.getImageData(width * .2, height * .4, width * .6, height * .2);
+        let cobalt = 0, brightness = 0;
+        for (let i = 0; i < data.length; i += 4) {
+            cobalt += Math.max(0, data[i + 2] - data[i]);
+            brightness += data[i] + data[i + 1] + data[i + 2];
+        }
+        const pixels = data.length / 4;
+        return { cobalt: cobalt / pixels, brightness: brightness / (3 * pixels) };
+    });
+    const reference = await sample();
+    await page.locator('#mode-3d').check();
+    await ready(page, mosaic3DTimeout);
+    await expect(page.locator('#mode-3d')).toBeChecked();
+    const station = await sample();
+    expect(station.cobalt).toBeGreaterThan(reference.cobalt * .8);
+    expect(station.brightness).toBeGreaterThan(reference.brightness * .8);
+    expect(station).not.toEqual(reference);
+
+    await page.locator('#materials-tab').click();
+    await page.locator('#tile-lighting').selectOption('night');
+    await ready(page, mosaic3DTimeout);
+    const night = await sample();
+    expect(night.brightness).toBeGreaterThan(station.brightness * .1);
+    expect(night.brightness).toBeLessThan(station.brightness * .95);
+});
+
+test('the strip reflected in the white wall tiles fades when gloss is turned down', { tag: '@mosaic' }, async ({ page }) => {
+    // The top of both Prince St crops includes the white wall above the frame.
+    // Count bright reflections without depending on their exact position.
+    const highlights = () => page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => {
+        const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height * .28);
+        let bright = 0;
+        for (let i = 0; i < data.length; i += 4) {
+            if (Math.min(data[i], data[i + 1], data[i + 2]) > 246) bright++;
+        }
+        return bright / (data.length / 4);
+    });
+    await page.locator('#mode-3d').check();
+    await ready(page, mosaic3DTimeout);
+    const glazed = await highlights();
+    await page.locator('#materials-tab').click();
+    await page.locator('#gloss').fill('0');
+    await ready(page, mosaic3DTimeout);
+    expect(glazed).toBeGreaterThan(await highlights() + .005);
 });

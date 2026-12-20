@@ -2,8 +2,47 @@ import * as THREE from 'three';
 import { capture } from './capture.ts';
 import type { Design } from './design.ts';
 import type { Painting } from './paint.worker.ts';
+import type { TileRelief } from './render.ts';
 
-export function photographTiles(image: Painting, heights: Uint8ClampedArray<ArrayBuffer>, design: Design) {
+// Work in the full relief texture, including when capture renders a large
+// export in sections. The wall coordinates stay fixed across crop changes.
+const ceramic = `
+    vec2 size = vec2(textureSize(bumpMap, 0));
+    vec2 uv = vBumpMapUv;
+    float row = wallTop + (1. - uv.y) * size.y / pitch;
+    vec2 reach = max(1., (row < 0. ? .4 : .18) * pitch) / size;
+    float level = texture2D(bumpMap, uv).r;
+    // Raised neighbors block ambient light in a joint or beside the frame.
+    vec4 neighbors = vec4(
+        texture2D(bumpMap, uv + vec2(reach.x, 0.)).r,
+        texture2D(bumpMap, uv - vec2(reach.x, 0.)).r,
+        texture2D(bumpMap, uv + vec2(0., reach.y)).r,
+        texture2D(bumpMap, uv - vec2(0., reach.y)).r
+    );
+    float shadow = dot(max(neighbors - level, vec4(0.)), vec4(.14));
+    vec3 enamel = station
+        ? mix(diffuseColor.rgb, totalDiffuse * vec3(.915, .94, .98), .55)
+        : totalDiffuse;
+
+    // Keep directional glints but reject the room's broad gray reflection.
+    float glaze = 1. - smoothstep(.36, .78, roughnessFactor);
+    vec3 shine = max(vec3(0.), totalSpecular - vec3(.045)) * .85;
+    // Reflect the strip across the slope of the tile face. Sample across
+    // the same span as the joint shadows so a tiny pore cannot bend a tube.
+    if (row < 0. && row > -3.6 && stripPower > 0.) {
+        float slope = (neighbors.z - neighbors.w) * bumpScale / (2. * reach.y * size.y);
+        vec2 ray = reflect(vec2(0., -1.), normalize(vec2(-slope, 1.)));
+        // In mosaic tile widths the tube is 1.8 above the frame and 96 out from the wall.
+        float distanceToTube = abs(row + 1.8 - 96. * ray.x / max(ray.y, .5));
+        float blur = roughnessFactor * .95;
+        float band = 1. - smoothstep(.58 - blur, .58 + blur, distanceToTube);
+        shine += vec3(.96, 1., 1.) * stripPower * band * (1. - smoothstep(.27, .51, roughnessFactor));
+    }
+    outgoingLight = enamel * (1. - shadow) + shine * glaze;
+    #include <opaque_fragment>
+`;
+
+export function photographTiles(image: Painting, surface: TileRelief, design: Design) {
     const { width, height, aspect, pieces } = image;
     const canvas = document.createElement('canvas');
     canvas.width = width;
@@ -17,7 +56,7 @@ export function photographTiles(image: Painting, heights: Uint8ClampedArray<Arra
     const rendered = capture(target, camera, false, scene => {
         const face = new THREE.DataTexture(new Uint8Array(image.pixels.buffer), width, height);
         face.colorSpace = THREE.SRGBColorSpace;
-        const relief = new THREE.DataTexture(new Uint8Array(heights.buffer), width, height, THREE.RedFormat);
+        const relief = new THREE.DataTexture(new Uint8Array(surface.data.buffer), width, height, THREE.RGFormat);
         for (const map of [face, relief]) {
             map.flipY = true;
             map.magFilter = map.minFilter = THREE.LinearFilter;
@@ -27,12 +66,27 @@ export function photographTiles(image: Painting, heights: Uint8ClampedArray<Arra
         // full-resolution relief for bevels narrower than the mesh spacing.
         const step = Math.max(2, Math.max(width, height) / 768);
         const shape = new THREE.PlaneGeometry(2 * ratio, 2, Math.ceil(width / step), Math.ceil(height / step));
+        const depth = surface.pitch * .08;
         const finish = new THREE.MeshStandardMaterial({
-            map: face, alphaTest: .5, displacementMap: relief, displacementScale: .008,
-            bumpMap: relief, bumpScale: Math.min(2.5, .00155 * height), roughness: .5 - (design.gloss ?? .5) * .32,
+            map: face, alphaTest: .5, displacementMap: relief, displacementScale: 2 * depth / height,
+            bumpMap: relief, bumpScale: depth, roughnessMap: relief,
         });
-        scene.add(new THREE.Mesh(shape, finish));
+        const station = (design.lighting ?? 'station') === 'station';
         const night = design.lighting === 'night';
+        // Station light is already painted into the tile colors. Balance
+        // the warm fill against that reference in linear space, and let
+        // other environments illuminate the surface at their own exposure.
+        finish.onBeforeCompile = shader => {
+            shader.uniforms.station = { value: station };
+            shader.uniforms.pitch = { value: surface.pitch };
+            shader.uniforms.wallTop = { value: surface.top };
+            shader.uniforms.stripPower = { value: (design.gloss ?? .5) * (station ? .9 : night ? .28 : 0) };
+            shader.fragmentShader = `
+                uniform bool station;
+                uniform float pitch, wallTop, stripPower;
+            ` + shader.fragmentShader.replace('#include <opaque_fragment>', ceramic);
+        };
+        scene.add(new THREE.Mesh(shape, finish));
         const day = design.lighting === 'daylight';
         const sunset = design.lighting === 'sunset';
         const studio = design.lighting === 'studio';

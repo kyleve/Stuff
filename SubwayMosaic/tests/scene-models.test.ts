@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { examplesFor, familyFor, familyKeys, isBay, renderExample } from '../src/agencies.ts';
+import { initial } from '../src/design.ts';
+import { rectangle } from '../src/geometry.ts';
 import { compose, framing } from '../src/layout.ts';
 import { editableLink, readDesign } from '../src/links.ts';
 import { panelCamera } from '../src/scene-camera.ts';
-import { render } from '../src/render.ts';
+import { render, tileRelief } from '../src/render.ts';
 import { readSign, signLink } from '../src/sign-links.ts';
 import { signImage } from '../src/sign-render.ts';
 
@@ -46,13 +48,41 @@ void test('tile relief uses the original paint indices and leaves open grout at 
     assert.ok(!('kind' in design));
     const mosaic = compose({ ...design, view: 'model' });
     const view = framing(mosaic, false, 'wide');
-    const relief = new Uint8ClampedArray(1160 * 400);
+    const relief = tileRelief(mosaic, view, 1160, 400);
     const model = render(mosaic, view, 1160, false, 400, relief);
     const original = render(mosaic, view, 1160, false, 400);
     assert.deepEqual(model.ids, original.ids);
-    assert.ok(relief.some(value => value > 200));
-    assert.equal(relief[0], 0);
+    assert.deepEqual(model.pixels, original.pixels);
+    assert.ok(relief.data.some((value, i) => i % 2 === 0 && value > 200));
+    assert.equal(relief.data[0], 0);
     assert.equal(model.pixels[3], 0);
+});
+
+void test('raised ceramic has individual glaze and a recessed, rough joint that ignores the gloss slider', () => {
+    const mosaic = compose(initial);
+    mosaic.tiles = [0, 1].map(x => ({
+        material: 'field', shape: rectangle(x, 0, 1, 1), x: x + .5, y: .5,
+        tiltX: .3, tiltY: 0, gloss: x, rgb: [20, 40, 90],
+    }));
+    const scan = (gloss: number) => {
+        const surface = { ...mosaic, design: { ...initial, gloss } };
+        const view = { x: 0, y: 0, width: 2, height: 1 };
+        const relief = tileRelief(surface, view, 128, 64);
+        render(surface, view, 128, false, 64, relief);
+        return (x: number) => {
+            const offset = (32 * 128 + x) * 2;
+            return { height: relief.data[offset], roughness: relief.data[offset + 1] };
+        };
+    };
+    const glazed = scan(.8);
+    const matte = scan(0);
+    assert.ok(glazed(96).roughness < glazed(32).roughness);
+    assert.ok(glazed(32).roughness < matte(32).roughness);
+    assert.equal(glazed(32).height, matte(32).height);
+    assert.ok(glazed(63).roughness > matte(32).roughness);
+    assert.deepEqual(glazed(63), matte(63));
+    assert.ok(glazed(63).height < glazed(59).height && glazed(59).height < glazed(52).height);
+    assert.ok(glazed(52).height > glazed(12).height);
 });
 
 void test('portrait scene framing clears the clock even on columns and respects every margin step', () => {
