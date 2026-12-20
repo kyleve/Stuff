@@ -1,3 +1,4 @@
+import type { Lighting } from './lighting.ts';
 import type { BaySign } from './bay-art.ts';
 import type { Design } from './design.ts';
 
@@ -19,6 +20,7 @@ export interface StationSign {
     accessible: boolean;
     elevator: string;
     wear: number;
+    lighting?: Lighting;
 }
 
 export interface WayRow {
@@ -32,6 +34,7 @@ export interface Wayfinding {
     kind: 'wayfinding';
     rows: WayRow[];
     wear: number;
+    lighting?: Lighting;
 }
 export interface RailSign {
     kind: 'lirr' | 'north';
@@ -41,6 +44,7 @@ export interface RailSign {
     left: string;
     right: string;
     wear: number;
+    lighting?: Lighting;
 }
 
 export type TransitSign = StationSign | Wayfinding | RailSign;

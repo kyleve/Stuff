@@ -6,6 +6,14 @@ Choose **MTA**, **Muni** or **BART** at the top. The header, controls, library a
 
 Each type keeps a draft while the page stays open. When you switch agencies, a valid name can carry over to an untouched template if it fits. Try typing a name on Muni’s Metro wall and opening BART. Edit the name again and switch back to see your original wording. The editor uses a platform board to bring a name into an untouched MTA station editor.
 
+## Change the lighting
+
+On a sign, use the menu next to **Copy link**. For a mosaic, open **Materials** and choose **Environment**. Try **Station**, **Daylight**, **Golden hour**, **Night** or the neutral **Studio** light. Each draft keeps its own choice. Links made before this control was added open in Station light.
+
+![The same K Ingleside destination and crop in Station light, Daylight, Golden hour and Night. Daylight reflects the platform across the glass and Night leaves the illuminated letters bright.](lighting.jpg)
+
+Choose PNG to keep the lighting, reflections and glow. The SVG preview on signs shows the editable vector artwork. Both formats use the same letter positions, including the segmented Breda display.
+
 ## Choose a starting point
 
 **Station library** opens on the current type. Change **Browse** to see the other types for this agency. Follow **Photo** to compare a design with its reference. Selecting an example replaces that type’s draft. Use **Copy link** first to keep it.
@@ -70,6 +78,8 @@ The two-row museum transfer is an imagined design. Try the 42 St downtown exampl
 
 The library includes four stations from each of three periods and an imagined Coney Island wall. In the 81 St example, replace both lines with your own words. The IND lettering, museum arrow and monarch stay in place.
 
+![The Environment menu above Gloss and Lighting in the Materials tab](materials.jpg)
+
 ![Two lines of cream IND lettering above a left-pointing Museum sign, with a monarch mosaic and the Artwork controls](editor.jpg)
 
 - **Design** changes the lettering, border, palette and weathering. Longer names wrap automatically. **Balance lines** measures the letters to choose a break. Use **Add a line** to place the break yourself, then choose **Equal lines** or **Subtitle**.
@@ -95,7 +105,7 @@ Mosaics use version 1 links and modern New York signs use version 2. Muni and BA
 - **Sign** fits the boards. Use **Background margin** to show more or less of the station or vehicle. Uncheck **Include background and supports** to isolate the sign on transparency.
 - **Wallpaper** extends the setting to fill a fixed frame. Choose Phone (9:19.5), iPad (3:4), Laptop (16:10), Desktop (16:9) or Ultrawide (21:9). **Rotate** swaps the width and height. Portrait wallpapers leave the upper third clear for a clock. Landscape wallpapers center the design.
 
-![BART’s Powell lightbox and ceiling slats extended to fill an iPad wallpaper](wallpaper.jpg)
+![BART’s Powell lightbox and ceiling beams extended to fill an iPad wallpaper](wallpaper.jpg)
 
 ![A landscape iPad wallpaper in the export sheet with two rows of background margin and Mastic – Shirley centered in a 4:3 frame](export.jpg)
 
@@ -171,6 +181,8 @@ The [station library](src/stations.ts) pairs each example with its reference. Co
 - **IND** uses an aligned grid, broad sans-serif capitals and a single band of larger squares. Compare [23rd Street](https://commons.wikimedia.org/wiki/File:IND_Eighth_23rd_Street_Mosaic_Name_Tablet.jpg) with [46th Street](https://commons.wikimedia.org/wiki/File:IND_Queens_Boulevard_46th_Street_Mosaic.jpg). The [IND color table](https://www.nycsubway.org/wiki/IND_Station_Tile_Colors) informed the palette choices. Try `23rd St.` for the raised, underlined suffix.
 
 ## Rendering and limits
+
+Signs start with measured lettering and local vector shapes. The Breda front uses those same segment paths to draw the LCD cells, illuminated strokes and their reflection under glass. A browser worker shades the sign or mosaic and keeps surface detail anchored to the artwork as you change the frame. Emissive panels keep their highlights when the ambient light falls.
 
 The browser worker lays out tile polygons in world coordinates. Each capital is 16 units tall. IND capitals use 15 courses in that space. The renderer paints visible tile IDs and measures the distance to their boundaries to shade bevels and grout. Seeded color variation and shared corner offsets keep neighboring cuts aligned when the material changes. The SVG uses the same polygons. Some background pieces extend underneath the lettering.
 

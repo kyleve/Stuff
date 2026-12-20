@@ -1,3 +1,4 @@
+import type { Lighting } from './lighting.ts';
 import type { View } from './layout.ts';
 import { fontFamily, type Measure } from './sign-layout.ts';
 
@@ -19,6 +20,7 @@ export interface BaySign {
     detail: string;
     option: string;
     wear: number;
+    lighting?: Lighting;
 }
 
 // Each drawing owns the fittings immediately around its sign. Export can

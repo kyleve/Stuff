@@ -1,5 +1,7 @@
 import { rect, text, type BayPanel, type BaySign, type BayStyle, type Measure, type View } from './bay-art.ts';
 import { bartDisplays } from './bart-displays.ts';
+import { enamel, foldedEdge, gradient, screw } from './board-material.ts';
+import type { Lighting } from './lighting.ts';
 
 const lettering = 'Frutiger, Frutiger Next, Segoe UI, Lucida Grande, Arial, sans-serif';
 const ivory = '#fffef7';
@@ -7,58 +9,96 @@ const black = '#101319';
 const orange = '#d54f22';
 const burgundy = '#803046';
 const stripes = ['Powell orange', 'Montgomery burgundy'];
-const conduit = ['#58443a', '#1b1613', '#090807', '#362822'];
 
-function wash(id: string, colors: string[]) {
-    return `<linearGradient id="${id}" x2="0" y2="1">` +
-        colors.map((fill, i) => `<stop offset="${i / (colors.length - 1)}" stop-color="${fill}"/>`).join('') + '</linearGradient>';
-}
-
-// Each slat recedes to the wall. The fan stays centered over the sign as
-// the wallpaper grows, with the same pitch at the back of the ceiling.
-function ceilingSlats({ x, y, width }: View, bottom: number) {
+// The pitch at the wall stays fixed. Extend each slat toward the viewer
+// from there, keeping its lit edge aligned as a wallpaper gains headroom.
+function ceilingSlats({ x, y, width }: View, bottom: number, hanging: boolean) {
     if (y >= bottom) return '';
     const mid = x + width / 2;
     const depth = 1 + (bottom - y) / 590;
-    let slats = '';
-    for (let at = -Math.ceil(width / 38) * 19; at < width / 2; at += 19) {
-        slats += `M${mid + at} ${bottom}H${mid + at + 15}L${mid + (at + 15) * depth} ${y}H${mid + at * depth}Z`;
+    const pitch = hanging ? 218 : 13;
+    const gap = hanging ? 28 : 2;
+    const top = (at: number) => (mid + at * depth).toFixed(1);
+    let joints = '';
+    let edges = '';
+    for (let at = -Math.ceil(width / 2 / pitch) * pitch; at < width / 2; at += pitch) {
+        const start = `M${(mid + at).toFixed(1)} ${bottom}`;
+        joints += `${start}h${gap}L${top(at + gap)} ${y}H${top(at)}Z`;
+        edges += `${start}L${top(at)} ${y}`;
     }
-    return rect(x, y, width, bottom - y, '#261f1b') + `<path d="${slats}" fill="url(#slat)"/>`;
+    return rect(x, y, width, bottom - y, 'url(#soffit)') +
+        `<path d="${joints}" fill="url(#joints)"/><path d="${edges}" stroke="#ffecbe5c" fill="none"/>` +
+        rect(x, bottom - 5, width, 6, '#2817108a') + rect(x, bottom - 1, width, 1.25, '#180d0c');
 }
 
-function band(x: number, width: number, color: string, pipe: string) {
-    return rect(x, 0, width, 132, color) + [24, 102].map(y =>
-        `<g opacity=".38">${rect(x, y + 6, width, 7, '#431a12')}</g>` + rect(x, y, width, 9, pipe)).join('');
+// A single length of tubing and its two clips repeat along the platform.
+// The face and the wall can be drawn separately but their joints must meet.
+function band(x: number, width: number, color: string, id: string) {
+    const tubes = [24, 102].map(top =>
+        rect(0, top + 5, 588, 10, '#290e0a57') + rect(0, top + 7, 588, 5, '#21100c8a')
+        + rect(0, top, 588, 9, `url(#${id}-tube)`) + rect(0, top + 1.2, 588, .6, '#d1a98b57')
+        + rect(27, top - 2, 12, 16, '#250b0466') + rect(27, top - 1, 9, 11, `url(#${id}-clip)`)
+        + rect(28, top - 1, 1, 11, '#ebae7b40') + screw(32, top + 4, 1.2)).join('');
+    return `<defs>
+        ${gradient(id + '-tube', ['#1e1916', '#5f473b', '#221710', '#0e0b0a', '#090807', '#37251c'], true)}
+        ${gradient(id + '-clip', ['#2e2421', '#806553', '#3c2b22', '#1d1410', '#2f1e18'], true)}
+        ${gradient(id + '-shade', ['#14090280', '#ffdc9c12', '#ffffea18', '#4c1c0c29', '#00000036'], true)}
+        <pattern id="${id}" patternUnits="userSpaceOnUse" width="588" height="132">
+            ${rect(0, 0, 588, 132, color)}${rect(0, 0, 588, 132, `url(#${id}-shade)`)}
+            ${rect(31, 0, 1.5, 132, '#471a1470')}${rect(32.5, 0, .65, 132, '#ffcf8880')}${tubes}
+        </pattern>
+    </defs>` + rect(x, 0, width, 132, `url(#${id})`);
 }
 
-function station(view: View, ceiling: number, bandTop: number, color: string, hanging = 0) {
+function station(
+    view: View, ceiling: number, bandTop: number, color: string, light: Lighting = 'station',
+    hanging?: Pick<BayPanel, 'width' | 'height'>,
+) {
     const { x, y, width, height } = view;
     const bandBottom = bandTop + 132;
+    const lamp = light === 'sunset' ? '#ffc183' : light === 'night' || light === 'daylight' ? '#d7ecff' : '#ffefcb';
     let art = `<defs>
-        ${wash('slat', ['#665544', '#a98e75', '#653525'])}
-        ${wash('rim', conduit)}
-        <pattern id="masonry" patternUnits="userSpaceOnUse" width="236" height="108" y="${bandBottom}">
-            ${rect(0, 0, 236, 108, '#aba293')}${rect(0, 0, 235, 107, '#ded8c9')}
-            <path d="M0 107V0H235" fill="none" stroke="#f6f2e4"/>
+        ${gradient('soffit', ['#746252', '#b8987a', '#734e37'], true)}
+        ${gradient('joints', ['#403630', '#725645', '#301910'], true)}
+        ${gradient('hanger', ['#161312', '#5b5551', '#171413', '#080708'])}
+        ${gradient('cap', ['#65605a', '#282525', '#12110f'], true)}
+        ${gradient('lintel', ['#4a3626', '#9c8166', '#c3af8f', '#ac8b72'], true)}
+        ${gradient('sandstone', ['#beb096', '#dfd5bd', '#c7bca7'], true)}
+        <pattern id="masonry" patternUnits="userSpaceOnUse" width="560" height="256" x="${x + width / 2 - 280}" y="${bandBottom}">
+            ${rect(0, 0, 560, 256, '#9a8d7b')}${rect(0, 0, 558, 254, 'url(#sandstone)')}
+            <path d="M0 254V0H558" fill="none" stroke="#ede1cb"/>
         </pattern>
-        <radialGradient id="ambient" cy=".32" r=".8"><stop stop-color="#fffcdf" stop-opacity=".25"/><stop offset="1" stop-color="#251811" stop-opacity=".31"/></radialGradient>
+        <radialGradient id="lamp"><stop stop-color="${lamp}" stop-opacity=".72"/>
+            <stop offset=".4" stop-color="${lamp}" stop-opacity=".21"/><stop offset="1" stop-color="${lamp}" stop-opacity="0"/>
+        </radialGradient>
     </defs>`;
-    art += rect(x, y, width, height, 'url(#masonry)');
-    art += ceilingSlats(view, ceiling) + rect(x, ceiling, width, bandTop - ceiling, '#bfb6a3');
-    art += rect(x, y, width, height, 'url(#ambient)');
-    art += `<g transform="translate(0 ${bandTop})">${band(x, width, color, 'url(#rim)')}</g>`;
+    art += rect(x, y, width, height, 'url(#masonry)') + ceilingSlats(view, ceiling, !!hanging)
+        + rect(x, ceiling, width, bandTop - ceiling, 'url(#lintel)')
+        + `<g transform="translate(0 ${bandTop})">${band(x, width, color, 'raceway')}</g>`
+        + rect(x, bandBottom, width, 3, '#251a144f');
+    for (const at of [x + width / 2 - 326, x + width / 2 + 350]) {
+        art += `<ellipse cx="${at}" cy="${ceiling - 82}" rx="200" ry="184" fill="url(#lamp)"/>`
+            + rect(at - 61, ceiling - 96, 122, 9, '#584a3b') + rect(at - 56, ceiling - 94, 112, 9, lamp)
+            + rect(at - 54, ceiling - 92, 108, 6, '#fff');
+    }
     if (hanging && y < 0) {
-        for (const at of [hanging * 0.18, hanging * 0.82]) {
-            art += rect(at - 3, y, 6, -y, '#181818') + rect(at - 2, y, 1, -y, '#66635d')
-                + rect(at - 10, -5, 20, 5, '#151412');
+        for (const at of [hanging.width * .18, hanging.width * .82]) {
+            art += rect(at - 3, y, 6, -y, 'url(#hanger)') + rect(at - 5, -13, 10, 8, 'url(#hanger)')
+                + rect(at - 13, -7, 26, 7, 'url(#cap)') + screw(at - 8, -4, 1.6) + screw(at + 8, -4, 1.6);
         }
+        art += rect(2, 4, hanging.width + 3, hanging.height + 4, '#1a120f46')
+            + rect(1, 2, hanging.width + 1, hanging.height + 2, '#110b098c');
     }
     return art;
 }
 
-function suspended(width: number, height: number, face: string, accent = '#514c48'): BayPanel {
-    return { width, height, face, background: view => station(view, 32, height + 14, accent, width) };
+function suspended(sign: BaySign, width: number, height: number, face: string): BayPanel {
+    const lit = sign.style === 'bart-lightbox';
+    const finish = lit ? '' : enamel(width, height, sign.lighting);
+    return {
+        width, height, face: face + finish + foldedEdge(width, height),
+        background: view => station(view, 32, height + 14, lit ? orange : '#514c48', sign.lighting, { width, height }),
+    };
 }
 
 // BART's above-train name is a reflective metal insert between dark
@@ -68,17 +108,13 @@ function stripe(sign: BaySign, measure: Measure): BayPanel {
     const color = sign.option === stripes[1] ? burgundy : orange;
     const span = Math.min(width - 40, Math.max(184, measure(sign.name, 65, 700, lettering) + 65));
     const left = (width - span) / 2;
-    const face = `<defs>${wash('pipe', conduit)}
-        <linearGradient id="reflection">
-            <stop stop-color="#471f15" stop-opacity=".03"/><stop offset=".34" stop-color="#fff" stop-opacity=".16"/>
-            <stop offset=".74" stop-color="#fff" stop-opacity=".02"/><stop offset="1" stop-color="#471f15" stop-opacity=".03"/>
-        </linearGradient></defs>` + band(0, width, color, 'url(#pipe)')
-        + [24, 102].map(y => rect(27, y - 1, 9, 11, '#392622') + rect(width - 36, y - 1, 9, 11, '#392622')).join('')
-        + `<g opacity=".42">${rect(left + 2, 37, span, 68, '#3a140f')}</g>` + rect(left, 34, span, 67, color)
-        + `<g opacity=".09">${rect(left, 34, span, 67, ivory)}</g>`
-        + rect(0, 0, width, 132, 'url(#reflection)')
-        + text(measure, sign.name, width / 2, 90, 65, span - 26, ivory, 700, 'middle', lettering);
-    return { width, height: 132, face, background: view => station(view, 0, 0, color) };
+    const face = band(0, width, color, 'stripe')
+        + rect(left + 2, 37, span, 67, '#3a140f88') + rect(left, 34, span, 67, color)
+        + rect(left, 34, span, 67, '#fffef712') + rect(left, 34, span, 3, '#390a0066')
+        + rect(left, 36, 1.3, 65, '#fff9df73') + rect(left, 100, span, 1, '#3a140f80')
+        + text(measure, sign.name, width / 2, 90, 65, span - 26, ivory, 700, 'middle', lettering)
+        + `<g transform="translate(${left} 34)">${enamel(span, 67, sign.lighting)}</g>`;
+    return { width, height: 132, face, background: view => station(view, 0, 0, color, sign.lighting) };
 }
 
 function eyeLevel(sign: BaySign, measure: Measure): BayPanel {
@@ -88,7 +124,10 @@ function eyeLevel(sign: BaySign, measure: Measure): BayPanel {
     const color = sign.option === stripes[1] ? burgundy : orange;
     const face = rect(0, 0, width, height, '#dcd7cb') + lines.map((line, i) =>
         text(measure, line, width / 2, 47 + 48 * i, 44, width - 20, '#383733', 700, 'middle', lettering)).join('');
-    return { width, height, face, background: view => station(view, -177, -138, color) };
+    return {
+        width, height, face: face + enamel(width, height, sign.lighting) + foldedEdge(width, height),
+        background: view => station(view, -177, -138, color, sign.lighting) + rect(1, 2, width + 2, height + 2, '#2c1e144f'),
+    };
 }
 
 // The 1972–76 name boards have widely spaced capitals, a thick lower lip
@@ -100,8 +139,11 @@ function classic(sign: BaySign, measure: Measure): BayPanel {
     const face = rect(0, 0, width, 100, '#222326') + rect(0, 92, width, 8, '#101010')
         + rect(0, 92, width, 1, '#67635e')
         + `<g letter-spacing="5">${text(tracked, name, width / 2, 66, 54, width - 54, ivory, 400, 'middle')}</g>`;
-    const panel = suspended(width, 100, face);
-    return { ...panel, background: view => `<defs><filter id="archive" color-interpolation-filters="sRGB">
+    const panel = suspended(sign, width, 100, face);
+    // WebKit can antialias the boundary of a filtered group. A solid
+    // backing keeps the outermost wallpaper pixels opaque.
+    return { ...panel, background: view => rect(view.x, view.y, view.width, view.height, '#838383') +
+        `<defs><filter id="archive" color-interpolation-filters="sRGB">
         <feColorMatrix type="saturate" values="0"/>
     </filter></defs><g filter="url(#archive)">${panel.background(view)}</g>` };
 }
@@ -132,8 +174,20 @@ function arrow(x: number, y: number, right: boolean, size: number, color: string
 function lightbox(sign: BaySign, measure: Measure) {
     const width = 656;
     const plain = sign.option === 'Name only';
-    let face = `<defs>${wash('lit', ['#d0d6dc', '#f4f7fa', '#fff', '#f7fbff', '#c4cbd0'])}</defs>` +
-        rect(0, 0, width, 108, '#101012') + rect(8, 9, width - 16, 91, 'url(#lit)') +
+    // The fluorescent tubes are visible as two broad lobes inside the
+    // diffuser. Keep the falloff at the ends inside the aluminum bezel.
+    let face = `<defs>
+        ${gradient('housing', ['#171615', '#4b4643', '#151415', '#090809', '#292929'], true)}
+        ${gradient('lit', ['#b0b8ba', '#ecf2f4', '#fff', '#f6f9ff', '#e3ecf2', '#f2f9ff', '#fff', '#e7eef0', '#a7afb7'], true)}
+        <linearGradient id="diffuser">
+            <stop stop-color="#2b313d" stop-opacity=".45"/><stop offset=".03" stop-color="#404759" stop-opacity=".11"/>
+            <stop offset=".14" stop-color="#fffce6" stop-opacity=".25"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+            <stop offset=".97" stop-color="#404759" stop-opacity=".08"/><stop offset="1" stop-color="#162232" stop-opacity=".48"/>
+        </linearGradient>
+    </defs>` + rect(0, 0, width, 108, 'url(#housing)') + rect(2, 6, width - 4, 96, '#171614')
+        + rect(6, 7, width - 12, 93, '#0a0a0a') + rect(8, 9, width - 16, 91, 'url(#lit)')
+        + rect(8, 9, width - 16, 91, 'url(#diffuser)') + rect(7, 100, width - 14, 1, '#787b7c')
+        + rect(0, 3, width, 1, '#f6e6d24a') +
         text(measure, sign.name, width / 2, 75, 65, width - (plain ? 44 : 252), black, 700, 'middle', lettering);
     if (!plain) for (const right of [false, true]) {
         const lift = right === (sign.option === 'Elevator right');
@@ -142,7 +196,10 @@ function lightbox(sign: BaySign, measure: Measure) {
             + icon(lift ? 'elevator' : 'stairs', x, 60, 36)
             + icon(lift ? 'wheelchair' : 'escalator', x + 40, 60, 36);
     }
-    return suspended(width, 108, face, orange);
+    for (const side of [4, width - 4]) {
+        for (const top of [12, 96]) face += screw(side, top, 1.55);
+    }
+    return suspended(sign, width, 108, face);
 }
 
 function platform(sign: BaySign, measure: Measure) {
@@ -165,7 +222,7 @@ function platform(sign: BaySign, measure: Measure) {
         face += text(measure, line, right ? limit : start, (sign.detail ? 64 : 71) + i * 70,
             sign.detail ? 53 : 58, limit - start, ivory, 700, right ? 'end' : 'start', lettering);
     }
-    return suspended(width, height, face);
+    return suspended(sign, width, height, face);
 }
 
 function transfer(sign: BaySign, measure: Measure) {
@@ -180,7 +237,7 @@ function transfer(sign: BaySign, measure: Measure) {
             + icon('train', right ? width - 138 : 74, 17 + i * 90, 64)
             + text(measure, line, right ? width - 160 : 160, 68 + i * 90, 55, width - 178, ivory, 700, right ? 'end' : 'start', lettering);
     });
-    return suspended(width, height, face);
+    return suspended(sign, width, height, face);
 }
 
 const downtown = 'https://www.bart.gov/news/articles/2010/news20101117';

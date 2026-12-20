@@ -1,3 +1,6 @@
+import { illuminate, type Surface } from './illumination.ts';
+import type { Lighting } from './lighting.ts';
+import type { View } from './layout.ts';
 import type { Design } from './design.ts';
 import { compose, framing, type ExportFrame, type Preview } from './layout.ts';
 import { render } from './render.ts';
@@ -9,6 +12,7 @@ export interface PaintRequest {
     wall: boolean;
     width: number;
     preview?: Preview;
+    vectorProof?: boolean;
     frame?: ExportFrame;
     format: 'raster' | 'svg';
 }
@@ -19,8 +23,23 @@ export type Painting = Omit<ReturnType<typeof render>, 'ids'> & {
 };
 export type PaintResult = Painting | string | null;
 
-self.onmessage = ({ data }: MessageEvent<PaintRequest>) => {
+export interface FinishRequest {
+    image: Painting;
+    view: View;
+    box: View;
+    surface: Surface;
+    lighting: Lighting;
+    wear: number;
+}
+
+self.onmessage = ({ data }: MessageEvent<PaintRequest | FinishRequest>) => {
     try {
+        if ('image' in data) {
+            const { image, view, box, surface, lighting, wear } = data;
+            illuminate(image, view, box, surface, lighting, wear);
+            self.postMessage(image, { transfer: [image.pixels.buffer] });
+            return;
+        }
         const { design, wall, width, format, preview, frame } = data;
         const exact = frame?.exact;
         if (exact && !validDimensions(exact)) throw new Error('Invalid image dimensions');
@@ -35,6 +54,7 @@ self.onmessage = ({ data }: MessageEvent<PaintRequest>) => {
             if (!validSize(aspect, width)) throw new Error('Invalid image size');
             const size = dimensions(aspect, width);
             const { ids, ...image } = render(mosaic, view, size.width, wall, size.height);
+            if (!data.vectorProof) illuminate(image, view, mosaic.bounds, 'mosaic', design.lighting ?? 'station', design.wear);
             // Reuse the rasterizer's topmost tile IDs for accurate picking,
             // including zoomed views and the cuts inside letter shapes.
             const pieces = preview ? { ids, first: mosaic.tiles.findIndex(t => t.material !== 'wall') } : undefined;

@@ -1,5 +1,5 @@
 import { rect, text, wormPath, type BayPanel, type BaySign, type BayStyle, type Measure } from './bay-art.ts';
-import { lcdGlass, lcdRow } from './muni-displays.ts';
+import { bredaFront, lcdFace, lcdGlass, lcdRow } from './muni-displays.ts';
 import { gradient } from './sign-surface.ts';
 
 const ivory = '#fff6dd';
@@ -72,7 +72,7 @@ function breda(sign: BaySign, measure: Measure): BayPanel {
         const width = columns * 56 + 20;
         return {
             width, height: 108,
-            face: lcdGlass + rect(0, 0, width, 108, '#211d1a') + lcdRow(measure, value, 10, 19, 56, columns, true),
+            face: lcdGlass + rect(0, 0, width, 108, '#211d1a') + lcdFace(measure, lcdRow(value, 10, 19, 56, columns), true),
             background: view => rect(view.x, view.y, view.width, view.height, '#b9ab98')
                 + rect(view.x, -36, view.width, view.height + 36, '#1d1a19')
                 + rect(view.x, -32, view.width, 8, '#332f2c')
@@ -80,14 +80,8 @@ function breda(sign: BaySign, measure: Measure): BayPanel {
                 + text(measure, 'PLEASE HOLD ON  SUDDEN STOPS NECESSARY', width / 2, -55, 19, width, '#342e2a', 700, 'middle'),
         };
     }
-    const columns = Math.max(12, ...[sign.detail, sign.name].map(label => Array.from(label.toUpperCase()).length));
-    const letters = Array.from(line).length;
-    const start = 50 + letters * 68;
-    const width = start + columns * 40 + 50;
-    const face = lcdGlass + rect(0, 0, width, 150, '#171414') + indicators(width)
-        + lcdRow(measure, line, 50, 32.5, 68, letters)
-        + lcdRow(measure, sign.detail, start, 16, 40, columns)
-        + lcdRow(measure, sign.name, start, 84, 40, columns);
+    const { width, cells } = bredaFront(sign);
+    const face = lcdGlass + rect(0, 0, width, 150, '#171414') + indicators(width) + lcdFace(measure, cells);
     return { width, height: 150, face, background: cab(width, 150, 'breda') };
 }
 

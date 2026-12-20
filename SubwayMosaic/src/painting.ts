@@ -1,7 +1,7 @@
 import { paintSign } from './sign-render.ts';
 import type { Artwork } from './signs.ts';
 import type { ExportFrame, Preview } from './layout.ts';
-import type { Painting, PaintRequest, PaintResult } from './paint.worker.ts';
+import type { FinishRequest, Painting, PaintRequest, PaintResult } from './paint.worker.ts';
 
 export function byId<T extends HTMLElement = HTMLElement>(id: string) {
     const node = document.getElementById(id);
@@ -39,24 +39,29 @@ artist.onerror = () => {
 
 export type StudioRequest = Omit<PaintRequest, 'design'> & { design: Artwork };
 
+function submit(job: PaintRequest | FinishRequest) {
+    return new Promise<PaintResult>((resolve) => {
+        if (unavailable) return resolve(null);
+        artist.postMessage(job, 'image' in job ? [job.image.pixels.buffer] : []);
+        replies.push(resolve);
+    });
+}
+
 export async function request(job: StudioRequest) {
     if ('kind' in job.design) {
         try {
-            return await paintSign({ ...job, design: job.design });
+            const result = await paintSign({ ...job, design: job.design });
+            return result && typeof result !== 'string' && 'image' in result ? submit(result) : result;
         } catch (error) {
             console.error(error);
             return null;
         }
     }
-    return new Promise<PaintResult>((resolve) => {
-        if (unavailable) return resolve(null);
-        replies.push(resolve);
-        artist.postMessage(job);
-    });
+    return submit({ ...job, design: job.design });
 }
 
-export async function raster(design: Artwork, width: number, wall: boolean, preview?: Preview, frame?: ExportFrame) {
-    const image = await request({ design, width, wall, preview, frame, format: 'raster' });
+export async function raster(design: Artwork, width: number, wall: boolean, preview?: Preview, frame?: ExportFrame, vectorProof = false) {
+    const image = await request({ design, width, wall, preview, frame, format: 'raster', vectorProof });
     return image && typeof image !== 'string' ? image : null;
 }
 

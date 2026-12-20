@@ -1,5 +1,6 @@
 import { bayStyles } from './agencies.ts';
 import type { BaySign, BayStyle } from './bay-art.ts';
+import { readLighting } from './lighting.ts';
 import { label } from './sign-links.ts';
 
 export function fieldsFor(style: BayStyle, option: string) {
@@ -27,7 +28,9 @@ export function validateBay(sign: BaySign) {
 
 function encode(sign: BaySign) {
     const { style, name, line, detail, option, wear } = sign;
-    return new URLSearchParams({ v: '3', style, name, line, detail, option, wear: String(wear) });
+    const fields = new URLSearchParams({ v: '3', style, name, line, detail, option, wear: String(wear) });
+    if (sign.lighting) fields.set('env', sign.lighting);
+    return fields;
 }
 
 export function bayLink(sign: BaySign, address: string) {
@@ -45,7 +48,9 @@ export function readBay(hash: string): BaySign | undefined {
         line: fields.get('line') ?? '', detail: fields.get('detail') ?? '',
         option: fields.get('option') ?? '', wear: Number(fields.get('wear')),
     };
-    if (validateBay(sign)) return;
+    const lighting = readLighting(fields);
+    if (lighting === null || validateBay(sign)) return;
+    if (lighting) sign.lighting = lighting;
     const expected = encode(sign);
     expected.sort();
     fields.sort();

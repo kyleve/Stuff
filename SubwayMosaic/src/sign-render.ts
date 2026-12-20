@@ -1,8 +1,10 @@
 import { bayStyle } from './agencies.ts';
 import { rect, type BaySign } from './bay-art.ts';
 import { validateBay } from './bay-links.ts';
+import { paintBreda } from './breda-surface.ts';
+import { finishPanel, surfaceFor } from './panel-finish.ts';
 import { exportFrame, type View } from './layout.ts';
-import type { PaintRequest, PaintResult } from './paint.worker.ts';
+import type { FinishRequest, PaintRequest, PaintResult } from './paint.worker.ts';
 import { fontFamily, panels, type Measure } from './sign-layout.ts';
 import { validateSign } from './sign-links.ts';
 import { plate, scuffs, setting } from './sign-surface.ts';
@@ -25,7 +27,7 @@ function scene(design: TransitSign | BaySign, measure: Measure, wall: boolean) {
         const { width, height } = panel;
         const finish = rect(0, 0, width, height, 'url(#sheen)') + scuffs(panel, design.wear, false);
         return {
-            box: { x: 0, y: 0, width, height },
+            box: { x: 0, y: 0, width, height }, panel,
             draw: (view: View) => (wall ? panel.background(view) : '') + panel.face + finish,
         };
     }
@@ -38,7 +40,7 @@ function scene(design: TransitSign | BaySign, measure: Measure, wall: boolean) {
         height: Math.max(...boards.map(board => board.y + board.height)),
     };
     return {
-        box,
+        box, boards, panel: undefined,
         draw: (view: View) => (wall ? setting(design, view, box) : '')
             + boards.map(board => plate(board, design, wall)).join(''),
     };
@@ -73,10 +75,22 @@ export function signImage(job: SignRequest, measure: Measure) {
         </defs>
         ${draw(view)}
     </svg>`;
-    return { svg, aspect, ...size };
+    return { svg, aspect, ...size, box, view, boards: image.boards ?? [box], panel: image.panel };
 }
 
-export async function paintSign(job: SignRequest): Promise<PaintResult> {
+async function drawSvg(context: CanvasRenderingContext2D, svg: string) {
+    const image = new Image();
+    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    try {
+        image.src = url;
+        await image.decode();
+        context.drawImage(image, 0, 0);
+    } finally {
+        URL.revokeObjectURL(url);
+    }
+}
+
+export async function paintSign(job: SignRequest): Promise<PaintResult | FinishRequest> {
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d')!;
     const scene = signImage(job, (line, size, weight, family = fontFamily) => {
@@ -84,19 +98,29 @@ export async function paintSign(job: SignRequest): Promise<PaintResult> {
         return context.measureText(line).width;
     });
     if (!scene) return null;
-    const { svg, aspect, width, height } = scene;
+    const { svg, aspect, width, height, box, view, panel } = scene;
     if (job.format === 'svg') return svg;
-    const image = new Image();
-    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
-    try {
-        image.src = url;
-        await image.decode();
-        canvas.width = width;
-        canvas.height = height;
-        context.drawImage(image, 0, 0);
-        const pixels = context.getImageData(0, 0, width, height).data;
-        return { pixels, width, height, aspect };
-    } finally {
-        URL.revokeObjectURL(url);
+    canvas.width = width;
+    canvas.height = height;
+    const { design, vectorProof, wall } = job;
+    const lighting = design.lighting ?? 'station';
+    const surface = surfaceFor(design);
+    const cab = !vectorProof && surface === 'breda';
+    if (!cab) await drawSvg(context, svg);
+    const scale = width / view.width;
+    context.setTransform(scale, 0, 0, scale, -view.x * scale, -view.y * scale);
+    if (cab && panel && design.kind === 'bay') {
+        paintBreda(context, design, panel, view, wall, lighting);
     }
+    if (!vectorProof) {
+        // The rail name board and direction plate have an open gap between them.
+        for (const board of scene.boards) finishPanel(context, design, surface, board, view, wall);
+    }
+    // Transfer the buffer to the same worker as the mosaic. Large wallpaper
+    // textures should not block text entry or dismissing the export sheet.
+    const pixels = context.getImageData(0, 0, width, height).data;
+    canvas.width = 0;
+    const image = { pixels, width, height, aspect };
+    if (vectorProof) return image;
+    return { image, view, box, surface, lighting, wear: design.wear };
 }
