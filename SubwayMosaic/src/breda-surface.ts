@@ -74,7 +74,7 @@ function backlight(ctx: CanvasRenderingContext2D, cells: Cell[], width: number, 
     softLayer(ctx, width, 150, 16, bloom[light] * .37, layer => letters(layer, false), 'lighter');
 }
 
-function indicator(ctx: CanvasRenderingContext2D, x: number, y: number, light: Lighting) {
+export function indicator(ctx: CanvasRenderingContext2D, x: number, y: number, light: Lighting) {
     const { disk, vertical, line, halo } = brushes(ctx);
     const red = y === 36;
     const hot = red && (light === 'station' || light === 'night');

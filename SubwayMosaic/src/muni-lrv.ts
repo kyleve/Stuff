@@ -1,6 +1,6 @@
 import { rect, text, wormPath, type BayPanel, type BaySign, type BayStyle, type Measure } from './bay-art.ts';
+import { gradient, screw } from './board-material.ts';
 import { bredaFront, lcdFace, lcdGlass, lcdRow } from './muni-displays.ts';
-import { gradient } from './sign-surface.ts';
 
 const ivory = '#fff6dd';
 const silver = '#a9b1b5';
@@ -64,6 +64,28 @@ function indicators(width: number) {
         <circle cx="${x - 4}" cy="110" r="4" fill="#ffe36a"/>`).join('');
 }
 
+// The inside display sits between glossy black rails, below a warning
+// decal. Keep the reflected characters in the trim out of sign-only exports.
+function liner(width: number, measure: Measure): BayPanel['background'] {
+    const warning = text(measure, 'PLEASE HOLD ON  SUDDEN STOPS NECESSARY', width / 2, -54, 18, 510, '#211d1a', 800, 'middle');
+    return view => {
+        const { x, y, width: span, height } = view;
+        return `<defs>
+            ${gradient('headliner', ['#8b7565', '#ad9987', '#c7b4a1', '#a79280', '#847161'])}
+            ${gradient('casing', ['#0b0908', '#25221e', '#38332c', '#191714', '#0d0c0b'], true)}
+            ${gradient('rail', ['#171514', '#5c5b54', '#e2d9c2', '#6e685e', '#292824', '#080909'], true)}
+        </defs>` + rect(x, y, span, height, 'url(#headliner)')
+            + glass(width / 2 - 296, -74, 592, 27, 8, '#eee1c054') + warning
+            + `<g transform="translate(0 -163) scale(1 -1)" opacity=".09">${warning}</g>`
+            + rect(x, -42, span, 2, '#fff1cf80') + rect(x, -40, span, 40, 'url(#casing)')
+            + rect(x, -38, span, 7, '#070605be') + rect(x, -33, span, 1, '#fff8ce24')
+            + rect(x, 108, span, Math.max(0, y + height - 108), '#100f0f')
+            + rect(x, 108, span, 44, 'url(#casing)')
+            + rect(x, 149, span, 12, 'url(#rail)')
+            + [32, width - 32].map(at => screw(at, -18, 3) + screw(at, 134, 3)).join('');
+    };
+}
+
 function breda(sign: BaySign, measure: Measure): BayPanel {
     const line = sign.line.toUpperCase();
     if (sign.option === 'Inside') {
@@ -72,12 +94,10 @@ function breda(sign: BaySign, measure: Measure): BayPanel {
         const width = columns * 56 + 20;
         return {
             width, height: 108,
-            face: lcdGlass + rect(0, 0, width, 108, '#211d1a') + lcdFace(measure, lcdRow(value, 10, 19, 56, columns), true),
-            background: view => rect(view.x, view.y, view.width, view.height, '#b9ab98')
-                + rect(view.x, -36, view.width, view.height + 36, '#1d1a19')
-                + rect(view.x, -32, view.width, 8, '#332f2c')
-                + rect(view.x, 134, view.width, 5, '#575450')
-                + text(measure, 'PLEASE HOLD ON  SUDDEN STOPS NECESSARY', width / 2, -55, 19, width, '#342e2a', 700, 'middle'),
+            face: lcdGlass + rect(0, 0, width, 108, '#181411')
+                + rect(6, 14, width - 12, 80, '#382622') + lcdFace(measure, lcdRow(value, 10, 19, 56, columns), true)
+                + rect(6, 14, width - 12, 5, '#0e090689') + rect(6, 94, width - 12, 1, '#c9bda450'),
+            background: liner(width, measure),
         };
     }
     const { width, cells } = bredaFront(sign);
@@ -126,7 +146,7 @@ function blinds(sign: BaySign, measure: Measure): BayPanel {
         const lettering = text(measure, row, center, y, size, measure(row, size, 700) * compression, ink, 700, 'middle');
         face += pcc ? `<g transform="translate(8 0) skewX(-7)">${lettering}</g>` : lettering;
     });
-    return { width, height: 130, face, background: cab(width, 130, pcc ? 'pcc' : 'boeing') };
+    return { width, height: 130, face, blindSplit: left + 21, background: cab(width, 130, pcc ? 'pcc' : 'boeing') };
 }
 
 function colorBreda(sign: BaySign, measure: Measure): BayPanel {
@@ -155,16 +175,24 @@ function colorBreda(sign: BaySign, measure: Measure): BayPanel {
     return { width, height: 150, face, background: cab(width, 150, side ? 'side' : 'breda') };
 }
 
-function siemens(sign: BaySign, measure: Measure): BayPanel {
+// Both the editable SVG and the raster diode grid need the same boundaries.
+// On the test car, the Muni emblem shares the destination's amber field.
+export function siemensLayout(sign: BaySign) {
     const side = sign.option === 'Side';
     const test = sign.option === 'Test car';
-    const name = sign.name.toUpperCase();
     const route = sign.line.toUpperCase();
     const inset = side ? 12 : 72;
-    const start = inset + (route ? 105 : 0) + (test ? 177 : 0);
+    const amber = inset + (route ? 105 : 0);
+    const start = amber + (test ? 177 : 0);
+    const header = side || !sign.detail ? 0 : 71;
+    return { side, test, route, inset, amber, start, header };
+}
+
+function siemens(sign: BaySign, measure: Measure): BayPanel {
+    const { side, test, route, inset, start, header } = siemensLayout(sign);
+    const name = sign.name.toUpperCase();
     const width = start + inset + Math.max(test ? 275 : 452, measure(name, 61, 700) * .78);
     const color = routes[route] ?? '#1750c8';
-    const header = side || !sign.detail ? 0 : 71;
     const height = header + 114;
     const display = `<defs>
         <pattern id="diodes" patternUnits="userSpaceOnUse" width="5" height="5">

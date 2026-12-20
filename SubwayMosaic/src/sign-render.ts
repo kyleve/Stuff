@@ -1,10 +1,13 @@
 import { bayStyle } from './agencies.ts';
 import { rect, type BaySign } from './bay-art.ts';
 import { validateBay } from './bay-links.ts';
+import { paintBartDisplay } from './bart-display-surface.ts';
 import { paintBreda } from './breda-surface.ts';
 import { finishPanel, surfaceFor } from './panel-finish.ts';
 import { exportFrame, type View } from './layout.ts';
+import { paintElectronic } from './muni-electronic.ts';
 import type { FinishRequest, PaintRequest, PaintResult } from './paint.worker.ts';
+import { paintRollsign } from './rollsign-surface.ts';
 import { fontFamily, panels, type Measure } from './sign-layout.ts';
 import { validateSign } from './sign-links.ts';
 import { plate, scuffs, setting } from './sign-surface.ts';
@@ -141,8 +144,24 @@ export async function paintSign(job: SignRequest): Promise<PaintResult | FinishR
     if (!cab) await drawSvg(context, svg);
     const scale = width / view.width;
     context.setTransform(scale, 0, 0, scale, -view.x * scale, -view.y * scale);
-    if (cab && panel && design.kind === 'bay') {
-        paintBreda(context, design, panel, view, wall, lighting);
+    if (!vectorProof && panel && design.kind === 'bay') {
+        switch (design.style) {
+            case 'breda':
+                if (cab) paintBreda(context, design, panel, view, wall, lighting);
+                break;
+            case 'breda-color':
+            case 'siemens':
+                paintElectronic(context, design, box, view, wall);
+                break;
+            case 'pcc':
+            case 'boeing':
+                paintRollsign(context, design, panel, view, wall);
+                break;
+            case 'bart-vehicle':
+            case 'bart-arrival':
+                paintBartDisplay(context, design, box, view, wall);
+                break;
+        }
     }
     if (!vectorProof) {
         // The rail name board and direction plate have an open gap between them.

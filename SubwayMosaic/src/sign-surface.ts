@@ -164,7 +164,8 @@ export function scuffs(panel: Pick<Panel, 'width' | 'height'>, wear: number, pal
     let marks = '';
     for (let i = 0; i < Math.min(950, width * height * wear / 165); i++) {
         const x = Math.floor(dice() * (width - 6)) + 1;
-        const y = Math.floor(i % 3 ? dice() * height : dice() * 2 + (i % 2 ? height - 2 : 0));
+        // Leave room for the angled stroke and its width on transparent exports.
+        const y = 1 + Math.floor(i % 3 ? dice() * (height - 2) : dice() * 2 + (i % 2 ? height - 4 : 0));
         const length = (dice() ** 4 * 4.5 + 0.5).toFixed(1);
         marks += `M${x} ${y}l${length} ${(dice() - 0.5).toFixed(1)}`;
     }
