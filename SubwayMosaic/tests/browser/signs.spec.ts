@@ -152,3 +152,34 @@ test('sign controls fit and remain accessible across families', async ({ page })
         expect(result.violations.map(v => [v.id, v.nodes.map(n => n.target)])).toEqual([]);
     }
 });
+
+test('hidden entrance instructions stay in the local draft without blocking another placement', async ({ page }) => {
+    await choose(page, 'station');
+    const elevator = page.locator('#station-elevator');
+    const accessible = page.locator('#station-accessible');
+    await accessible.check();
+    await elevator.fill('Three\ninvalid\nlines');
+    await expect(page.locator('#export-button')).toBeDisabled();
+    await accessible.uncheck();
+    await ready(page);
+    await accessible.check();
+    await expect(page.locator('#export-button')).toBeDisabled();
+    await page.locator('input[name=placement][value=platform]').check();
+    await ready(page);
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /Accessible/);
+    await page.evaluate(() => {
+        Object.defineProperty(navigator, 'clipboard', {
+            value: { writeText: (s: string) => { document.body.dataset.copy = s; } },
+        });
+    });
+    await page.locator('#copy-link').click();
+    await expect(page.locator('body')).toHaveAttribute('data-copy', /placement=platform/);
+    await expect(page.locator('body')).not.toHaveAttribute('data-copy', /invalid|routes=BC/);
+    await choose(page, 'north');
+    await choose(page, 'station');
+    await page.locator('input[name=placement][value=entrance]').check();
+    await expect(elevator).toHaveValue('Three\ninvalid\nlines');
+    await expect(page.locator('#export-button')).toBeDisabled();
+    await elevator.fill('Elevator on the corner');
+    await ready(page);
+});

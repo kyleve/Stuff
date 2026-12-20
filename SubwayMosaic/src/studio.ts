@@ -286,8 +286,26 @@ function queue(next: Artwork, problem?: string) {
     void refresh();
 }
 
-function editSign(next: TransitSign) {
-    drafts.set(next.kind, next);
+// Keep hidden fields in the local draft so switching back restores them.
+// Only visible fields can block rendering or appear in a copied link.
+function visibleSign(draft: TransitSign): TransitSign {
+    if (draft.kind === 'station') {
+        const entrance = draft.placement === 'entrance';
+        return {
+            ...draft, routes: entrance ? draft.routes : '',
+            accessible: draft.placement !== 'column' && draft.accessible,
+            elevator: entrance && draft.accessible ? draft.elevator : '',
+        };
+    }
+    if (draft.kind === 'wayfinding') {
+        return { ...draft, rows: draft.rows.map(row => row.type === 'text' ? { ...row, routes: '' } : row) };
+    }
+    return draft;
+}
+
+function editSign(draft: TransitSign) {
+    drafts.set(draft.kind, draft);
+    const next = visibleSign(draft);
     queue(next, validateSign(next));
 }
 
@@ -356,7 +374,7 @@ for (const field of [name, second, layout, ...labels.flatMap(d => [d.field, d.ar
 slider.oninput = () => edit();
 compact.onchange = () => {
     pieces = undefined;
-    if ('kind' in active) editSign(active);
+    if ('kind' in active) queue(active, validateSign(active));
     else edit();
 };
 for (const input of eras) input.onchange = () => recut({ style: input.value as Style, palette: 0, colors: undefined });
