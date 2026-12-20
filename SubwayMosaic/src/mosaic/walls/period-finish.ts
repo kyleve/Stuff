@@ -1,6 +1,6 @@
 import { noise } from '../../rendering/noise.ts';
 import type { Mosaic, Tile } from '../layout.ts';
-import { paintFinish } from '../design.ts';
+import { colorsFor, groutColor, paintFinish } from '../design.ts';
 import type { TileRelief } from '../render.ts';
 import { backgroundFor } from './catalog.ts';
 import { westEndGlass, westEndReflection, woodsideBulb, woodsideSky } from './vintage-catalog.ts';
@@ -8,12 +8,25 @@ import { platformDepth } from './platform-depth.ts';
 
 const { abs, exp, max, min, sin } = Math;
 const warm = [1, .89, .7], cool = [.83, .94, 1];
-const zenith = [36, 102, 177], haze = [156, 112, 60];
+const haze = [156, 112, 60];
 const mod = (v: number, period: number) => v - Math.floor(v / period) * period;
 
 function ramp(value: number, width: number) {
     const t = max(0, min(1, value / width + .5));
     return t * t * (3 - 2 * t);
+}
+
+// Measure the actual four edges of each glazed block. The corners move
+// slightly during layout, and a single brush stroke can cross a joint.
+function blockSeam(blocks: Tile[], width: number, x: number, y: number) {
+    const index = max(0, min(blocks.length - 1, Math.floor(x * blocks.length / width)));
+    const [a, b, c, d] = blocks[index].shape;
+    return min(
+        abs(x - a[0] - (d[0] - a[0]) * (y - a[1]) / (d[1] - a[1])),
+        abs(x - b[0] - (c[0] - b[0]) * (y - b[1]) / (c[1] - b[1])),
+        abs(y - a[1] - (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])),
+        abs(y - d[1] - (c[1] - d[1]) * (x - d[0]) / (c[0] - d[0])),
+    );
 }
 
 export function reflectsTube(mosaic: Mosaic) {
@@ -36,10 +49,15 @@ export function periodFinish(mosaic: Mosaic, pixels: Uint8ClampedArray, relief?:
     const gloss = (design.gloss ?? .5) * 2;
     const exposure = .6 + (design.light ?? .5) * .8;
     const sun = lighting === 'night' || lighting === 'studio' ? 0 : lighting === 'daylight' ? .85 : 1;
+    // One sky spans all the backing polygons. Sample the chosen wall
+    // color once so their individual tints cannot introduce seams.
+    const blue = outside ? parseInt(colorsFor(design).wall.slice(1), 16) : 0;
+    const zenith = [(blue >> 16) - 94, (blue >> 8 & 255) - 75, (blue & 255) - 38];
     const slope = lighting === 'sunset' ? -.64 : .82;
     const lip = height + inset;
-    const blocks = painted ? mosaic.tiles.filter(tile => tile.material === 'field' && tile.elevation === 1.5).length : 0;
-    const block = width / max(1, blocks);
+    const blocks = painted ? mosaic.tiles.filter(tile => tile.material === 'field' && tile.elevation === 1.5) : [];
+    const jointColor = painted ? parseInt(groutColor(design).slice(1), 16) : 0;
+    const mortar = [jointColor >> 16, (jointColor >> 8) & 255, jointColor & 255];
     const center = width / 2;
     const bench = lip + 15;
     const left = -inset;
@@ -66,15 +84,15 @@ export function periodFinish(mosaic: Mosaic, pixels: Uint8ClampedArray, relief?:
             const band = .65 + .35 * sin(x * .024 + 1);
             const shine = stencil ? 0 : gloss * ((4 + 16 * band) * exp(-line * line / 13)
                 + 2.5 * exp(-line * line / 1.3) + (7 + 8 * bend) * band);
-            const seam = painted ? min(distance, abs(mod(x + block / 2, block) - block / 2)) : 1;
-            const joint = painted ? 1 - ramp(seam - .125, .15) : 0;
+            const joint = painted ? 1 - ramp(blockSeam(blocks, width, x, y) - .125, .15) : 0;
             const fade = 1 - .24 * wear * wear;
             const rolled = plate ? .65 + .35 * ramp(distance - 1.2, .55) : 1;
             for (let c = 0; c < 3; c++) {
                 const base = face ? (rgb[c] * .96 + shine * cool[c] + 4 * bend) * fade
                     : rgb[c] + bevel * .72;
                 const steel = (65 + grit + .13 * rgb[c]) * warm[c];
-                pixels[4 * i + c] = exposure * ((1 - joint * .58) * rolled * (base * (1 - damage) + damage * steel)
+                const color = rolled * (base * (1 - damage) + damage * steel);
+                pixels[4 * i + c] = exposure * (color * (1 - joint) + joint * (.72 * mortar[c] + grit)
                     + rough * 4 - wear * 9 * cloud + dust * 7);
             }
             level = (face ? 221 : 133 + elevation * 47 - edge * 24) - 31 * damage - 78 * joint + bend * 5;
@@ -115,7 +133,7 @@ export function periodFinish(mosaic: Mosaic, pixels: Uint8ClampedArray, relief?:
             const night = lighting === 'night';
             const skyNoise = sky ? noise(x * .032, y * .09) * 5 : 0;
             for (let c = 0; c < 3; c++) {
-                const air = (zenith[c] + horizon * haze[c]) * (night ? .31 : 1);
+                const air = max(0, zenith[c] + horizon * haze[c]) * (night ? .31 : 1);
                 const steel = rgb[c] * (ambient + .16 * sun * (x < tile.x ? 1 : -.8))
                     + bevel * .52 + spot * 17 * gloss + grit;
                 const color = sky ? air + skyNoise : elevation < .5

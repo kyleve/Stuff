@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { compose, framing } from '../src/mosaic/layout.ts';
 import { render, tileRelief } from '../src/mosaic/render.ts';
+import { svg } from '../src/mosaic/svg.ts';
 import { vintageExamples } from '../src/mosaic/vintage-stations.ts';
 import { softenDistance } from '../src/mosaic/walls/platform-depth.ts';
 import { initial } from '../src/mosaic/design.ts';
@@ -25,6 +26,10 @@ void test('West End casts shadows across the windscreen and keeps the enamel ind
     }
     assert.ok(shadow > 1000 && sunlight > 1000);
     assert.deepEqual(lit.ids, diffuse.ids);
+    const proof = render(scene, view, 435, true, 150, undefined, true);
+    const studio = compose({ ...end, lighting: 'studio' });
+    assert.deepEqual(proof.pixels, render(studio, view, 435, true, 150, undefined, true).pixels);
+    assert.notDeepEqual(proof.pixels, render(scene, view, 435).pixels);
 });
 
 void test('changing the platform leaves the isolated lettering and its transparency intact', () => {
@@ -69,12 +74,15 @@ void test('the outdoor sky has no fluorescent reflection or tile joints in eithe
     const model = render(mosaic, view, 870, true, 300, surface);
     const photo = render(mosaic, view, 870, true, 300);
     assert.deepEqual(model.pixels, photo.pixels);
+    const pink = compose({ ...woodside, colors: { ...woodside.colors, wall: '#ff7799' } });
+    const tinted = render(pink, view, 870, true, 300);
     // Sample the uninterrupted sky to the left of the lamp post.
     const row = Math.round((-1.54 - view.y) * surface.pitch);
     for (let offset = -8; offset <= 8; offset++) {
         const i = (row + offset) * 870 + 65;
         assert.equal(surface.data[i * 2 + 1], 255);
         assert.ok(photo.pixels[i * 4 + 2] > photo.pixels[i * 4] + 20);
+        assert.ok(tinted.pixels[i * 4] > tinted.pixels[i * 4 + 2] + 20);
     }
 });
 
@@ -91,5 +99,40 @@ void test('distant colors soften within each gap between posts, in either direct
         softenDistance(scene, ids, pixels, width, ids.length / width, 6);
         assert.deepEqual(pixels, expected);
         assert.deepEqual(ids, Uint32Array.of(far, far, post, far, far, letter, far));
+    }
+});
+
+void test('the grout color follows the shared cut without tracing each painted stroke', () => {
+    const { design } = vintageExamples.find(s => s.design.background === 'pier23')!;
+    const red = compose({ ...design, grout: '#ff0000' });
+    const blue = compose({ ...design, grout: '#0000ff' });
+    const view = framing(red, false);
+    const a = render(red, view, 1120, false), b = render(blue, view, 1120, false);
+    const [, top, bottom] = red.tiles.find(tile => tile.material === 'field')!.shape;
+    const scale = view.width / a.width;
+    let seam = 0;
+    for (let i = 0; i < a.ids.length; i++) {
+        const y = view.y + (Math.floor(i / a.width) + .5) * scale;
+        const x = view.x + (i % a.width + .5) * scale;
+        if (Math.min(x, y, red.width - x, red.height - y) < .5) continue;
+        const at = top[0] + (bottom[0] - top[0]) * (y - top[1]) / (bottom[1] - top[1]);
+        const delta = a.pixels[4 * i] - b.pixels[4 * i];
+        if (Math.abs(x - at) < .05) {
+            assert.ok(delta > 150);
+            seam++;
+        } else if (Math.abs(x - at) > .25) assert.equal(delta, 0);
+    }
+    assert.ok(seam > 1000);
+});
+
+void test('the accent color reaches all four screw heads on worn plates', () => {
+    for (const background of ['westFourth', 'continental']) {
+        const { design } = vintageExamples.find(s => s.design.background === background)!;
+        const scene = compose(design);
+        const view = framing(scene, false);
+        const color = compose({ ...design, colors: { ...design.colors, accent: '#ff0099' } });
+        assert.equal(color.tiles.filter(t => t.material === 'accent').length, 4);
+        assert.notEqual(svg(scene, view, false), svg(color, view, false));
+        assert.notDeepEqual(render(scene, view, 360, false).pixels, render(color, view, 360, false).pixels);
     }
 });

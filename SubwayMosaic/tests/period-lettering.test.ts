@@ -62,3 +62,14 @@ void test('the split pillar name hangs left then right beneath the two upper bol
     assert.ok(left(6) < 5);
     assert.ok(left(28) > 12 && left(28) < 14);
 });
+
+void test('paired directions keep the original paint positions after the pier blocks change width', () => {
+    const mosaic = compose({
+        ...example('pier23'), text: '4444',
+        directions: [{ text: 'A', arrow: 'none' }, { text: 'B', arrow: 'none' }],
+        paint: [{ tile: 1320, color: '#713831' }],
+    });
+    const strokes = mosaic.tiles.filter(t => t.material !== 'wall');
+    assert.equal(strokes.findIndex(t => t.material === 'letter' && t.y > mosaic.height), 1320);
+    assert.deepEqual(strokes[1320].rgb, [113, 56, 49]);
+});

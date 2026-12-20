@@ -240,9 +240,10 @@ export function compose(design: Design, frame: ExportFrame = {}): Mosaic {
     const tiles: Tile[] = [];
     const place = placer(tiles, colors, ind, paintFinish(design.tablet) ? 'paint' : 'tile');
 
-    const { width, height, inset } = design.tablet
+    const tablet: Pick<Mosaic, 'width' | 'height' | 'inset'> & { directionWidth?: number } = design.tablet
         ? historicTablet(design.tablet, design, place) : nameTablet(design, place);
-    const strip = placeExtras(design, width / 2, height + inset, width + 2 * inset, place);
+    const { width, height, inset, directionWidth = width + 2 * inset } = tablet;
+    const strip = placeExtras(design, width / 2, height + inset, directionWidth, place);
     // Indices count only the foreground. Wider wallpaper crops prepend
     // more wall tiles, but the same stroke must still land on the same cut.
     for (const { tile, color } of design.paint ?? []) {

@@ -78,5 +78,7 @@ export function historicTablet(tablet: Tablet, design: Design, tile: PlaceTile) 
         placeLine(inscription, width / 2, center, 1, letter);
         if (second) placeLine(second, width / 2, center + 12 + 8 * scale, scale, letter);
     }
-    return { width, height, inset: 0 };
+    // A pair of directions can borrow the width of the sign. Resizing
+    // a number plate must not add or drop columns of paintable tiles below.
+    return { width, height, inset: 0, directionWidth: measured.width };
 }

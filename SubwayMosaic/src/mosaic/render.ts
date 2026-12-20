@@ -95,13 +95,15 @@ export type TileRelief = ReturnType<typeof tileRelief>;
 
 export function render(
     mosaic: Mosaic, view: View, width: number, wallVisible = true,
-    height = Math.round(view.height * width / view.width), relief?: TileRelief,
+    height = Math.round(view.height * width / view.width), relief?: TileRelief, vectorProof = false,
 ) {
     const pitch = width / view.width;
     const ids = rasterize(mosaic, view, width, height, wallVisible);
     const d = distances(ids, width);
     const pixels = new Uint8ClampedArray(width * height * 4);
-    const finish = periodFinish(mosaic, pixels, relief);
+    // The vector file contains the colored polygons, without the
+    // sunbeams and depth of field of the photographed platform.
+    const finish = vectorProof ? undefined : periodFinish(mosaic, pixels, relief);
     const dice = random(104);
     const { wear, style } = mosaic.design;
     const gloss = (mosaic.design.gloss ?? 0.5) * 2;
@@ -216,6 +218,6 @@ export function render(
             pixels[4 * i + 3] = 255;
         }
     }
-    if (wallVisible) softenDistance(mosaic, ids, pixels, width, height, pitch);
+    if (finish && wallVisible) softenDistance(mosaic, ids, pixels, width, height, pitch);
     return { pixels, width, height, ids };
 }

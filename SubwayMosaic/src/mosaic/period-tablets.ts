@@ -99,7 +99,7 @@ export function vintageBoard(
             const r = topBolt ? 2.66 : number ? .7 : 1.15;
             const angle = rand() * Math.PI, a = r * .5 * Math.cos(angle), b = r * .5 * Math.sin(angle);
             tile(disc(cx, cy, r), 'trim', 1.4);
-            tile(disc(cx, cy - .1, .74 * r), pillar || number ? 'rim' : 'accent', 1.85);
+            tile(disc(cx, cy - .1, .74 * r), 'accent', 1.85);
             tile([[cx - a, cy - b], [cx + a, cy + b], [cx + a - .38 * b, cy + b + .38 * a],
                 [cx - a - .38 * b, cy - b + .38 * a]], 'outer', 1.8);
         }
