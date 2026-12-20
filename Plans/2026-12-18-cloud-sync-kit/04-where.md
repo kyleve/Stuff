@@ -12,6 +12,8 @@ Replay [the two matching drafts](02-local-contexts.md#what-the-commit-tree-prese
 
 Use [the same proposed dates](02-local-contexts.md#when-to-validate) in the editor and on import. Preserve [PlannedStay’s checks](../../Where/WhereCore/Sources/Forecasting/PlannedStay.swift) for the region, both windows and their order. Declare a [failure policy](02-local-contexts.md#when-a-failure-policy-runs) for each rule. Reject a direct March 9–8 save. If a phone saves March 9–10 and an offline tablet later saves March 1–8, the proposed March 9–8 must never reach the calendar. Show March 1–8 after merging without presenting a validation error. Verify that the editor keeps the failed draft for correction and that a failed rollback cannot split a linked move.
 
+Now test [a linked move that stays unresolved](02-local-contexts.md#when-nobody-responds) without any recovery UI. The phone moves both stays’ shared day from March 10 to 12. The tablet shortens the second stay to end on March 11. Restoring March 10–11 on that stay alone would split the move. Where must keep recording authorized visits and saving independent trips. Reports that need the disputed dates must indicate pending work or unavailability. A later correction should refresh them without requiring anyone to dismiss an issue. Where's use of an interactive resolution API remains optional.
+
 Check [the scope of removal](02-local-contexts.md#what-did-the-traveler-delete) across upgrades. A new stay ID must survive a repeated delete of the old stay. [Deleting a manual entry](../2026-11-29-region-selection/06-delete-and-restore-gps.md) must preserve GPS corrections. [Removing a primary region](../2026-11-29-region-selection/02-retain-deselected-regions.md) must preserve attribution for past and future visits.
 
 Before making the library a Where dependency, map every [record family](../2026-11-29-region-selection/README.md#which-icloud-records-affect-onboarding), local sidecar and extension consumer to its owner.
@@ -35,4 +37,4 @@ Require an independently verified restore, a trustworthy first read, a way to pr
 
 December 19 · no integration started. After the local and transport evidence, resolve [first-read safety](README.md#q-04) and [commit coverage](README.md#q-06) and review a migration proposal with the owner. Extend existing tests and [architecture enforcement](../../.agents/references/build-system.md#architecture-lint) for the actual dependency. Require `./test --architecture-only`, affected suites and device evidence for the selected paths. Review new dependencies for attribution. This plan does not authorize a release.
 
-[US-01–04 · R-01–07](README.md#requirements) · [X-01–04](README.md#exclusions)
+[US-01–04 · R-01–08](README.md#requirements) · [X-01–04](README.md#exclusions)

@@ -101,7 +101,9 @@ Require a failure policy for **every declared validator**. The [model sketch](RE
 
 Use the declared policy only if the operation still fails validation after the applicable merge rules have finished. When there is no eligible merge, as with a directly authored invalid stay, the failure is already final for this attempt. Missing records, unsupported versions and lost authority follow their own paths. None is a failed domain rule.
 
-As a first design, let a policy reject the operation or return a typed issue for Where to resolve. A custom rule can inspect the failed check and the operation, such as save or rollback. Keep it deterministic and free of side effects. It cannot select values, change the draft, start a second merge or bypass validation. CloudSyncKit preserves the prior state. Where decides what to present. A corrected retry must pass validation again.
+A policy can simply reject the operation. A policy that requests intervention must also name an immediate fallback, for example `.requestResolution(fallback: .reject)`. Rejecting the proposal preserves both the receiving state and the unresolved input.
+
+A custom rule can inspect the failed check and the operation, such as save or rollback. Keep it deterministic and free of side effects. It cannot select values, change the draft, start a second merge or bypass validation. Where decides what to present. A corrected retry must pass validation again.
 
 ### Rolling back a child
 
@@ -189,6 +191,36 @@ The independent choices for the second stay give 12–11. The fallback restores 
 - **Confirmed move.** Both stays are individually valid, but this would split the confirmed move. With no further merge rule to reconcile the two stays, only the linked move's failure policy runs. Keep the conflict staged. Neither half of the move can appear on its own.
 - **Neighbor explicitly excluded.** Repeat with the phone changing only the first departure. The tablet's second stay is already valid. Publish 12 / 10 as intended. No failure policy runs.
 
+### When nobody responds
+
+Suppose the linked move above requests resolution with rejection as its fallback. Run that fallback immediately, even on a device that never opens the editor. For an import, retain the conflicting inputs durably and keep the last authorized result marked as pending. If there is no safe result, report unavailability. Prior results can differ while the conflict remains open. A rejected local draft stays in its editing context.
+
+| While the move is unresolved | Expected behavior |
+| --- | --- |
+| The same outer commit also changes the destination | Keep the whole commit together. Never publish the destination alone. |
+| A separate commit records a GPS sample or edits an unrelated trip | Apply it normally when access, compatibility and completeness checks pass. |
+| Another save requires the disputed boundary | Hold that work until it can be validated. Continue accepting evidence that could resolve the conflict. |
+| Months pass without a response | Keep the evidence. The passage of time cannot choose a winner or release a partial result. |
+| A later valid correction covers both edits | Recompute the issue and any waiting work. Publish complete results and retire the issue if the failure is gone. |
+
+Expose a typed `ResolutionIssue` through the proposed context observation API. Include the affected objects, competing revisions, failed rule, fallback and available actions. Derive it from the evidence in that context. For synced changes, compatible readers with the same inputs should derive the same issue even after restart. Dismissing a prompt is a local preference.
+
+An issue can appear or change even when the visible dates stay the same. For an import, notify issue observers once the new evidence is durable. A failed sheet save can report the issue inside the sheet without a durable write. Neither event signals a successful save of those dates. The illustrative Swift below omits the UI that selects an issue and confirms a correction.
+
+```swift
+let issues = root.observe { snapshot in
+    try snapshot.fetch(ResolutionIssue.self)
+}
+
+try await root.resolve(issue) { context in
+    try context.apply(confirmedCorrection)
+}
+```
+
+Recheck authority, the issue's inputs and the preview through commit. If a newer change already resolved or altered the conflict, refresh the proposal and prevent a stale write. Otherwise save the correction as a normal validated commit that identifies the competing edits it addresses. Any incoming change can also remove the failure. [Transport checks](03-transport.md#recover-without-syncing-an-issue) cover both paths.
+
+One case remains open under [Q-06](README.md#q-06). The phone still shows the March 12 move. Should explicitly choosing “Keep these dates” record a decision about the conflicting revisions even though the dates on that phone are unchanged? Merely dismissing the issue or saving an untouched draft must remain a no-op for sync.
+
 ## What did the traveler delete?
 
 A traveler explicitly deletes a planned stay on the phone at 09:00. At 10:00 the offline tablet extends that same stay without seeing the deletion. The actions are concurrent because neither device had seen the other's action. **The stay remains deleted**, even though the tablet recorded a later time.
@@ -250,6 +282,8 @@ Repeat [01's measurements](01-replay.md#what-grows-with-each-save) using disposa
 
 ## Refinement and resume point
 
+Test [an unanswered issue](#when-nobody-responds) without a UI or an active observer. Omit the fallback in a declaration and require a compiler diagnostic. Restore it and check that reobserving after a restart produces one issue for the same unresolved inputs.
+
 December 20 · outline only. Settle the [rollback response](#rolling-back-a-child) with the owner. Exercise [all three March 9–8 cases](#when-to-validate). Try the direct invalid edit in a sheet, a transaction and an outer save. Correct it and retry. Confirm that no failed attempt reaches the next context. Include [an invalid edit masked by a valid later departure](03-transport.md#compare-the-same-outcomes) in the import tests.
 
 Verify the [Q-02](README.md#q-02) date and deletion decisions on disk. Establish how to recover both validated date pairs from compacted records and measure the extra cost. Repeat [the four-date recovery](experiment-results.md#why-a-valid-save-can-get-stuck) on disk. Verify that a snapshot preserves concurrent candidates and the revisions of fields used for validation. Compare with the [in-memory baseline](experiment-results.md#revision-cost) and measure how requirements grow as neighbors change.
@@ -258,4 +292,4 @@ Identify the smallest Where editor and query that exercise the contract. Verify 
 
 When adding the library, follow the [target contract](../../.agents/references/targets.md#targets) and [module documentation rules](../../.agents/references/repository-docs.md). Keep declarations in `Shared/CloudSyncKit`, register the library in `Package.swift` and ordinary tests in `Tests/Project.swift` and `TestSuites.swift`. Decide the macro implementation and physical store after measuring. No app rollout here.
 
-[US-01–04 · R-01–05](README.md#requirements) · [X-01–04](README.md#exclusions)
+[US-01–04 · R-01–05, R-08](README.md#requirements) · [X-01–04](README.md#exclusions)

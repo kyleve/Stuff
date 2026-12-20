@@ -84,6 +84,20 @@ Separately, [#738's local race](https://github.com/kyleve/Stuff/blob/3a34c65259b
 
 Compare separate and combined transfers for [01's offline workloads](01-replay.md#what-grows-with-each-save). Record attempts, retries, payload bytes, elapsed time to a complete result and first-sync cost. Report actual network bytes separately when observable. Include bytes for retained commit structure. Compare uncompacted and compacted inputs on the same conflict and recovery schedules before proposing to discard any structure.
 
+## Recover without syncing an issue
+
+Start with stays on March 1–10 and 10–20. The phone moves the shared day to 12. The offline tablet later shortens the second stay to end on March 11. Falling back to March 10–11 for just that stay would split the move. Configure the [linked rule](02-local-contexts.md#which-rule-still-fails-after-merging) to request resolution and reject the split immediately.
+
+Give both devices and a clean reader with a verified baseline the same evidence in different orders. Rebuild the same issue from that evidence after restart and duplicate deliveries. Inspect the transferred records. Verify that no issue, dismissal or closure record travels between devices. Repeat after combining uploads. A receiver must still be able to recover both competing changes.
+
+Leave the issue unattended for months of simulated time. Send independent GPS samples after the conflicting commits and verify that they arrive and survive restart. A later publication that relies on the disputed dates must wait. Record receipt durably before advancing past the unresolved input. Receiving it cannot count as publishing that move.
+
+Then confirm both stays with the shared day on March 12 and the second departure on March 14. The correction must cover both competing edits. Deliver it twice, replay the older inputs and verify that each reader sees 12 / 12 through March 14 with no outstanding issue. Repeat with an ordinary edit that resolves the same conflict without opening an issue. Neither path requires someone to mark the issue closed.
+
+Test a stale response after the correction arrives. Also test an answer that goes stale **while the issue stays open**. In a separate run, let the tablet shorten its stay again to March 10–10 before seeing the phone's move. Deliver this newer revision to the phone between previewing the original issue and saving a response. The phone still shows 12 / 12, but issue observers must see the changed evidence. In both cases the stale response must produce no write or upload.
+
+Separately, let two offline devices save different valid corrections before either sees the other. Merge those commits under the usual rules. With equivalent evidence, require the same valid outcome or the same remaining issue. Check access again after an account switch so an old response cannot affect another account.
+
 ## What the local experiment cannot settle
 
 - **While offline.** Preserve [the existing product decision](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/README.md#q-01). An established compatible installation with no evidence of a switch should allow ordinary local edits and authorized recording without expiry. An unseen switch can leave local history visible until detected. Local use grants no transfer rights.
@@ -97,4 +111,4 @@ December 19 · outline only. No adapter or trial yet. Try [the clock orders](exp
 
 After 01, bound the comparison and define rejection criteria before implementation. When live work resumes, use Development Simulator trials before arranging signed physical checks. The existing pause on live work stands. If no viable design protects the same history, return the smallest failing sequence and leave [Q-04](README.md#q-04) unresolved.
 
-[US-01–04 · R-02–07](README.md#requirements) · [X-01–04](README.md#exclusions)
+[US-01–04 · R-02–08](README.md#requirements) · [X-01–04](README.md#exclusions)

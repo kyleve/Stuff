@@ -49,6 +49,7 @@ This replaces the [original proposal](https://github.com/kyleve/Stuff/blob/2de4d
 
 ## Review focus
 
+- [An unanswered conflict](02-local-contexts.md#when-nobody-responds) Can a traveler keep recording visits for months and resolve a linked trip later without losing either change?
 - [Three ways to get March 9–8](02-local-contexts.md#when-to-validate) Why does rejecting a proposed combination during a merge sometimes leave the failure policy unused?
 - [Same draft, different rollback](02-local-contexts.md#what-the-commit-tree-preserves) Which changes should disappear when the editor rolls back a sheet, and what would a flat result lose?
 - [What did the traveler delete?](02-local-contexts.md#what-did-the-traveler-delete) Can the reader distinguish an explicit deletion from a change to membership, even after a retry?
@@ -76,7 +77,9 @@ December 20 · the owner chose first-class nested commits under [Q-06](#q-06). U
 
 December 20 · the owner requires validation on every commit and wants to defer automatic dependency tracking. Updated [Q-06](#q-06), outlines 02–04 and the roadmap on #754. This left the response to a failed rollback open.
 
-December 20 · the owner requires an explicit failure policy for every validator. Updated [Q-06](#q-06) and outlines 02–04 on #754. Next decide how Where should respond to [a failed rollback](02-local-contexts.md#rolling-back-a-child). No further execution requested.
+December 20 · the owner requires an explicit failure policy for every validator. Updated [Q-06](#q-06) and outlines 02–04 on #754. The choice of recovery interaction remains open.
+
+December 20 · the owner chose to derive resolution issues from the underlying changes. Updated [Q-06](#q-06) and outlines 02–04 on #754. Next decide how an explicit choice to keep the displayed dates differs from [an unchanged save](02-local-contexts.md#when-nobody-responds). No further execution requested.
 
 ## What crosses the boundary?
 
@@ -114,6 +117,7 @@ Preserve Swift value semantics and the ability to create values without a databa
 | Merge policy | A reusable selection rule for a field or group. Standard and custom rules share one interface. Rules can compose existing choices and chain preferences. |
 | Validator | A deterministic rule that checks proposed values or their relationships. It can reject a proposal. It cannot change it. |
 | Failure policy | Declares how to respond if a rule still fails after any applicable merge policy finishes. It cannot select another winner or allow invalid data through. |
+| Resolution issue | A typed description of an unresolved failure derived in a context. Each device can reconstruct it from the same evidence and rules. A correction travels as an ordinary commit. |
 | Revision | Opaque evidence of the state the editor observed. Two offline writers can both increment the same counter. |
 | Data version | The minimum semantics a reader or writer needs. Separate from the app build, the edit revision and the portable archive format. |
 | Change | One deliberate mutation, including a clear or deletion. Retain its identity, original time, author and enough evidence to distinguish supersession from concurrent edits. |
@@ -149,7 +153,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 ## User stories
 
 - **US-01** A traveler edits the same trip on two offline devices and keeps both independent changes after reconnecting.
-- **US-02** Someone editing linked stays can dismiss a sheet, roll back an accepted sheet without losing unrelated changes, or cancel the whole editor. Other screens see only complete saves.
+- **US-02** Someone editing linked stays can dismiss a sheet, roll back an accepted sheet without losing unrelated changes, or cancel the whole editor. Other screens see only complete saves. An unresolved trip cannot stop independent work.
 - **US-03** A returning traveler can use authorized local history while offline and trust that reconnecting will preserve newer data and respect account changes.
 - **US-04** A Where developer can declare a rule once for saves, rollback and imports without writing a new sync protocol for each feature.
 
@@ -164,13 +168,14 @@ These examples constrain the design. The first experiment uses stays and synthet
 | R-05 | Keep local edits durable and fast to query. Measure revision cost and recover current values and pending work across restart and index repair. | US-01, US-04 | [01](01-replay.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-06 | Isolate accounts, generations, recording authority, extension grants and pending work through transfer, retirement and restart. | US-03 | [03](03-transport.md), [04](04-where.md) |
 | R-07 | Demonstrate preservation across real devices, upgrades, backups and recovery before changing production behavior. | US-03 | [03](03-transport.md), [04](04-where.md) |
+| R-08 | Derive observable resolution issues from retained evidence. Apply the required fallback immediately. Preserve unresolved work, continue independent commits and recheck corrections against current evidence. | US-02, US-04 | [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 
 ## Exclusions
 
 - **X-01** Limit the first release to demonstrated Where cases. Merge policies may select or combine existing values. Defer automatic tracking of reads and writes between commits. Retain the [evidence for complete delivery](#q-06). Synthesis of new values is out of scope. No general relationship engine, counter library, universal schema migration or second consumer required.
 - **X-02** Keep production launch, the separate control record, backups and automatic mirroring unchanged during experiments. No personal data, deployment, zone cleanup or retirement of existing protections.
 - **X-03** No implicit deletion from absence or cleanup, silent exclusion of unsupported data, or expiry of deletion evidence based solely on elapsed time.
-- **X-04** No final backend, wire format or Swift API commitment. No permanent event log, second database or general conflict recovery UI required.
+- **X-04** No final backend, wire format or Swift API commitment. No permanent event log, second database or general conflict recovery UI required. Do not sync a separate issue record or require Where to prompt for a resolution.
 
 ## Research and evidence
 
@@ -214,7 +219,7 @@ December 20 · the owner confirmed that [explicit deletion](02-local-contexts.md
 
 ### Q-06
 
-**Open · R-01–05, blocks choosing the storage and transfer representation in 02 and 03.** Can each recipient recognize all surviving parts of a save after overlapping writes replace individual records? December 19 · [01](experiment-results.md#why-a-valid-save-can-get-stuck) reached the latest linked pair, but membership alone stalled when dates depended on other fields. Carrying forward the surviving requirements and the opposite endpoints used during validation let all four dates apply together.
+**Open · R-01–05, R-08, blocks choosing the storage and transfer representation in 02 and 03.** Can each recipient recognize all surviving parts of a save after overlapping writes replace individual records? December 19 · [01](experiment-results.md#why-a-valid-save-can-get-stuck) reached the latest linked pair, but membership alone stalled when dates depended on other fields. Carrying forward the surviving requirements and the opposite endpoints used during validation let all four dates apply together.
 
 December 20 · a [later edit](02-local-contexts.md#what-must-hold-across-retries) must also distinguish the alternatives already resolved from a genuinely unseen change, even when a selected field keeps an earlier revision. Check the cost of longer chains and [what CloudKit actually delivers](03-transport.md#what-must-the-receiver-know). A server accepting a batch cannot establish the receiving UI's state.
 
@@ -224,9 +229,11 @@ December 20 · the owner requires [validation at every commit](02-local-contexts
 
 December 20 · the owner chose [explicit failure policies](02-local-contexts.md#when-a-failure-policy-runs) so a new invariant cannot silently inherit a recovery decision. Require a policy at compile time, even for rejection. Only an unresolved validation failure reaches it. This rules out using it to choose a second winner after the merge policy has run. The spelling of the registration API remains open.
 
+December 20 · the owner agreed to [derive resolution issues](02-local-contexts.md#when-nobody-responds) and require a fallback that works indefinitely without a person responding. Preserve the underlying evidence. Sync a correction through the ordinary commit path. This avoids a second set of conflicts over whether an issue is open or closed. Design the API now. Where can adopt interactive recovery later.
+
 The owner deferred automatic read and write tracking between commits. Start by [recomputing pending work](02-local-contexts.md#rolling-back-a-child) and checking the result. Keep explicit evidence for linked edits and the dates required by the [four-date case](experiment-results.md#why-a-valid-save-can-get-stuck). Revisit [automatic tracking](../../Shared/CloudSyncKit/ROADMAP.md#when-does-a-bigger-editing-or-query-api-help) only if a concrete failure or measured cost justifies it.
 
-**Still open.** What should the editor offer when rollback would invalidate a later edit? After [a successful rollback](02-local-contexts.md#rolling-back-a-child), how can we preserve the confirmed dates for a future conflict without reviving the removed edit? How can an importer prove the entire surviving outer commit is present, and what evidence can be compacted without changing future outcomes? The logical tree leaves storage format and retention open. [Q-04](#q-04) also governs evidence needed by returning installations.
+**Still open.** What should the editor offer when rollback would invalidate a later edit? If a traveler explicitly chooses the dates already displayed, [what must the correction record](02-local-contexts.md#when-nobody-responds) so the other device can recognize that decision? After [a successful rollback](02-local-contexts.md#rolling-back-a-child), how can we preserve the confirmed dates for a future conflict without reviving the removed edit? How can an importer prove the entire surviving outer commit is present, and what evidence can be compacted without changing future outcomes? The logical tree leaves storage format and retention open. [Q-04](#q-04) also governs evidence needed by returning installations.
 
 ## Plan review
 
@@ -268,6 +275,22 @@ December 20, 2026 · source `5eb7494e3` on #754. Reviewed the failure policy dec
 - An independent reader found that the import example could imply blocking a successful fallback. Separated and rechecked [the three outcomes](03-transport.md#compare-the-same-outcomes).
 - Independent technical review found that a shared handler could mask which validator failed. Added [distinct policies for dates and the linked move](02-local-contexts.md#which-rule-still-fails-after-merging). Rechecked the confirmed and excluded cases. These checks and the proposed compiler diagnostic remain unimplemented.
 
+December 20, 2026 · source `00303cb42` on #754. Reviewed derived resolution issues across the overview and outlines 02–04.
+
+- An independent reader mistook a successful date fallback for an unresolved conflict. Separated the two scenarios in [Where adoption](04-where.md#prove-one-workflow-before-moving-the-rest) and checked each outcome.
+- Independent technical review found that a stale response could pass a check for an open issue. Added and rechecked [changed evidence with unchanged dates](03-transport.md#recover-without-syncing-an-issue). Clarified when observers need durable evidence. These are proposed checks. Phase 01 supplies no verification of this design.
+
 ## Review and delivery
 
-[STU-391](https://linear.app/kve/issue/STU-391) · initial proposal `296d6ae5-0ce7-4718-bbfe-19eb8b9a94c3`. [Planning PR #754](https://github.com/kyleve/Stuff/pull/754) also carries the December 19 revision `b2d66a41-a0be-467d-b64a-c32b55220c82` for 01–04. [Phase 01](01-replay.md#progress-and-resume-point) implements that revision as an experiment on the same PR. [December 20 policy revision](https://github.com/kyleve/Stuff/blob/6aa7a9ebf31cc78d3ff5c0250b46db99c67dd7d1/Plans/2026-12-18-cloud-sync-kit/README.md#q-02) `93a999ee-1198-4eb4-a726-facb4a3f05d3` introduced composition. [Deletion revision](https://github.com/kyleve/Stuff/blob/b4b00fb98e38615ad79317f533d829be82e350c9/Plans/2026-12-18-cloud-sync-kit/README.md#q-02) `c17c10cd-3a8b-461b-8a3d-bd34eda31092` completes the conflict decisions for outlines 02–04 on the same PR. [Nested commit revision](https://github.com/kyleve/Stuff/blob/ce7b7330803fb15c95718ebb964be1a1153df367/Plans/2026-12-18-cloud-sync-kit/README.md#q-06) `6f8aa01e-740f-4c0c-a91e-15546b4e9238` introduced commit trees. [Validation revision](https://github.com/kyleve/Stuff/blob/5eb7494e353a473e31d15362b79ce215cf551daf/Plans/2026-12-18-cloud-sync-kit/README.md#q-06) `8cff4d04-d47c-4731-b722-145f7c8cace5` added validation at commit boundaries. [Failure policy revision](#q-06) `92c66156-619e-46aa-9b82-ca1186b3c55e` updates the same outlines on #754. The completed experiment retains its original revision.
+[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. Later revisions apply to outlines 02–04.
+
+| Decision | Named revision |
+| --- | --- |
+| Initial proposal | `296d6ae5-0ce7-4718-bbfe-19eb8b9a94c3` |
+| December 19 storage design | `b2d66a41-a0be-467d-b64a-c32b55220c82` |
+| [Merge policies](https://github.com/kyleve/Stuff/blob/6aa7a9ebf31cc78d3ff5c0250b46db99c67dd7d1/Plans/2026-12-18-cloud-sync-kit/README.md#q-02) | `93a999ee-1198-4eb4-a726-facb4a3f05d3` |
+| [Explicit deletion](https://github.com/kyleve/Stuff/blob/b4b00fb98e38615ad79317f533d829be82e350c9/Plans/2026-12-18-cloud-sync-kit/README.md#q-02) | `c17c10cd-3a8b-461b-8a3d-bd34eda31092` |
+| [Nested commits](https://github.com/kyleve/Stuff/blob/ce7b7330803fb15c95718ebb964be1a1153df367/Plans/2026-12-18-cloud-sync-kit/README.md#q-06) | `6f8aa01e-740f-4c0c-a91e-15546b4e9238` |
+| [Commit validation](https://github.com/kyleve/Stuff/blob/5eb7494e353a473e31d15362b79ce215cf551daf/Plans/2026-12-18-cloud-sync-kit/README.md#q-06) | `8cff4d04-d47c-4731-b722-145f7c8cace5` |
+| [Failure policies](https://github.com/kyleve/Stuff/blob/00303cb42b39f5d8c724b6dbae26f2b51aa96aa1/Plans/2026-12-18-cloud-sync-kit/README.md#q-06) | `92c66156-619e-46aa-9b82-ca1186b3c55e` |
+| [Derived resolution issues](#q-06) | `8d747bc4-6939-48d4-b3ea-75a17beb3caa` |
