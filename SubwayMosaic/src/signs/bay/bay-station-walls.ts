@@ -27,44 +27,49 @@ export function market(scene: THREE.Scene, sign: BaySign, w: number, h: number) 
 }
 
 export function central(scene: THREE.Scene, w: number) {
-    const span = w + .8;
-    const enamel = cladding(['#b9b5af', '#fffdf5', '#e5ded0'], 1, 1, ctx => {
+    const span = w + 1.28;
+    const enamel = cladding(['#e2dfd6', '#fffdf5', '#ebe6de'], 1, 1, ctx => {
+        ctx.scale(512 / span, 512 / 2.96);
         ctx.fillStyle = '#151311';
-        ctx.fillRect(0, 0, 512, 18);
-        ctx.fillRect(0, 0, 512 * .113 / span, 512);
-        // The staggered perforations remain round when bilingual lettering
-        // increases the panel width without changing its height.
-        ctx.scale(512 / span, 512 / 3.24);
-        for (let row = 0; row < 16; row++) {
-            for (let x = .45 + row % 2 * .16; x < span - .25; x += .32) {
+        ctx.fillRect(0, 0, span, .14);
+        ctx.fillRect(0, 0, .12, 2.96);
+        // Each fiber cement panel has a solid perimeter and twelve
+        // staggered rows. The holes stay round as the board widens.
+        for (let row = 0; row < 12; row++) {
+            for (let x = .37 + row % 2 * .2; x < span - .25; x += .4) {
                 ctx.beginPath();
-                ctx.arc(x, .54 + row * .16, .054, 0, Math.PI * 2);
+                ctx.arc(x, .45 + row * .2, .07, 0, Math.PI * 2);
                 ctx.fill();
             }
         }
     });
-    const conduit = finish(0x191613, .24, .65);
-    const clasp = finish(0xaaa291, .71, .28);
-    const backing = cladding(['#786e61', '#342e29', '#100f0e'], 15, 1, seam);
-    box(scene, backing, [15 * span, 3.31, .2], [0, 0, -1]);
-    for (const y of [-1.26, -.85, .83, 1.18]) {
-        tube(scene, conduit, span, .16, [0, y, -.58]);
-        shadow(scene, span, .19, [0, y - .19, -.83]);
-        tube(scene, clasp, .12, .173, [.26 * w, y, -.58]);
-        if (y < 0) tube(scene, finish(0xe6b846), .22, .165, [.18 * w, y, -.58]);
+    // The sign sits above the middle of an open panel. A narrow line
+    // crosses over it and a separate bundle fills the space underneath.
+    const conduit = finish(0x1c1d20, .41, .39);
+    const clasp = finish(0x9d9686, .66, .32);
+    const backing = cladding(['#473f37', '#615f5c', '#1a1715'], 15, 1, seam);
+    box(scene, backing, [15 * span, 3.1, .2], [0, -.26, -1]);
+    for (const x of [-.34 * w, .29 * w]) box(scene, conduit, [.06, 2.96, .27], [x, -.26, -.74]);
+    for (const [i, y] of [.965, -.71, -1.13, -1.55].entries()) {
+        const radius = i ? .2 : .085;
+        const z = i ? -.47 : -.65;
+        tube(scene, conduit, span + .48, radius, [0, y, z]);
+        if (i) tube(scene, finish(0x464641), span + .48, .009, [0, y - .093, z + .18]);
+        shadow(scene, span, radius, [0, y - radius, -.83]);
+        tube(scene, clasp, .09, radius + .014, [.24 * w + i * .05, y, z]);
     }
-    // Leave one bay open for the recessed name board and its conduits.
+    box(scene, finish(0xd3caa9), [.36, .09, .02], [.13 * w, -.745, -.27]);
+    box(scene, finish(0xd39b26), [.19, .134, .019], [.17 * w + .10, -.765, -.272]).rotation.z = -.08;
     const bays: [number, number, number][] = [];
     for (let col = -6; col <= 6; col++) {
         for (let row = -8; row <= 8; row++) {
-            if (col || row) bays.push([col * span, row * 3.24, -.08]);
+            if (col || row) bays.push([col * span, row * 2.96 - .26, -.08]);
         }
     }
-    repeat(scene, enamel, [span, 3.24, .25], bays);
-    for (const x of [-w / 3, w / 3]) box(scene, clasp, [.09, 2.96, .26], [x, 0, -.45]);
-    shadow(scene, span, .51, [0, 1.35, -.28]);
-    shadow(scene, w, .46, [0, -.71, -.35]);
-    lamp(scene, 0xfff4dd, 1.73, [-3.1, 1.7, 2]);
+    repeat(scene, enamel, [span, 2.96, .25], bays);
+    shadow(scene, span, .39, [0, 1.025, -.28]);
+    shadow(scene, w, .29, [0, -.65, -.24]);
+    lamp(scene, 0xfff4dd, .77, [-3.1, 1.7, 2]);
 }
 
 export function bartWall(scene: THREE.Scene, sign: BaySign, w: number, h: number, wall: boolean) {

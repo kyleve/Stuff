@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { random } from '../../rendering/geometry.ts';
-import { coating, contactShadow } from './mta-surface.ts';
-import { box, place, texture, type ScenePlate } from '../../rendering/scene-parts.ts';
+import { coating } from './mta-surface.ts';
+import { box, contactShadow, place, texture, type ScenePlate } from '../../rendering/scene-parts.ts';
 import type { TransitSign } from '../signs.ts';
 
 // The façades across the street and the tree line beyond the tracks are

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { random } from '../../rendering/geometry.ts';
-import { coating, contactShadow } from './mta-surface.ts';
-import { box, place, texture } from '../../rendering/scene-parts.ts';
+import { coating } from './mta-surface.ts';
+import { box, contactShadow, place, texture } from '../../rendering/scene-parts.ts';
 
 function tilework(floor: boolean) {
     const canvas = document.createElement('canvas');

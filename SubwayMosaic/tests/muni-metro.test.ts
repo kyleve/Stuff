@@ -21,7 +21,12 @@ void test('Market Street puts the boarding marker inside the export and collapse
 });
 
 void test('Central Subway preserves the case of both names and omits an empty second name', () => {
-    assert.match(panel('muni-central').face, />Chinatown - Rose Pak 華埠 - 白蘭站</);
+    const bilingual = panel('muni-central');
+    assert.match(bilingual.face, />Chinatown - Rose Pak 華埠 - 白蘭站</);
+    assert.match(bilingual.face, /font-weight="400"/);
+    const long = panel('muni-central', { name: 'Montgomery Street', detail: 'Downtown & Financial District' });
+    assert.ok(long.width > bilingual.width);
+    assert.match(long.face, />Montgomery Street Downtown &amp; Financial District</);
     const edited = panel('muni-central', { name: 'Union Square', detail: '' });
     assert.match(edited.face, />Union Square</);
     assert.doesNotMatch(edited.face, /白蘭站/);
@@ -32,6 +37,10 @@ void test('the Castro column reads upwards and the small inscription follows the
     assert.match(column.face, /rotate\(-90\)/);
     assert.equal(column.face.match(/>FRESNO</g)?.length, 2);
     assert.doesNotMatch(column.face, /CASTRO/);
+    assert.match(column.face, /<mask [^>]*>[\s\S]*>FRESNO<\/text>/);
+    const brushed = panel('muni-castro', { option: 'Brushed' });
+    assert.doesNotMatch(brushed.face, /url\(#mirror\)/);
+    assert.equal(brushed.face.match(/>CASTRO</g)?.length, 2);
     assert.equal(panel('muni-castro', { name: 'Church' }).face.match(/>CHURCH</g)?.length, 1);
 });
 
