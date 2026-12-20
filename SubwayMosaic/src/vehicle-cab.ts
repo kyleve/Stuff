@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { wormPath, type BaySign } from './bay-art.ts';
 import { random } from './geometry.ts';
 import { box, place, texture } from './scene-parts.ts';
-import { fontFamily } from './sign-layout.ts';
+import { frontProfile } from './lrv-front.ts';
 
 function enamel(color: number, metalness = .28, roughness = .46, map?: THREE.Texture) {
     return new THREE.MeshStandardMaterial({ color, roughness, metalness, map: map ?? null });
@@ -127,13 +127,6 @@ function decal(scene: THREE.Scene, x: number, y: number, z: number, width: numbe
         ctx.fillText(label, 640, 75);
         ctx.fillRect(90, 37, 364, 8);
         ctx.fillRect(826, 37, 364, 8);
-    } else if (label) {
-        ctx.fillStyle = '#f6e7c6';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = '#090d11';
-        ctx.font = '800 49px ' + fontFamily;
-        ctx.textAlign = 'center';
-        ctx.fillText(label, 640, 61, 1160);
     } else {
         ctx.scale(1280 / 445, 624 / 218);
         ctx.fillStyle = '#e52e20';
@@ -143,33 +136,88 @@ function decal(scene: THREE.Scene, x: number, y: number, z: number, width: numbe
     place(scene, new THREE.PlaneGeometry(width, width * canvas.height / canvas.width), film, [x, y, z]);
 }
 
-function saloon(scene: THREE.Scene, sign: BaySign, w: number, h: number, black: THREE.Material, steel: THREE.Material) {
-    const beige = enamel(0xb8a695, .09, .67);
-    const chrome = enamel(0xdeddd4, .85, .15);
-    const width = 12 * w;
-    box(scene, beige, [width, 5 * w, .66], [0, 0, -.69]);
-    for (const side of [-1, 1]) {
-        box(scene, black, [width, .45, .26], [0, side * (h / 2 + .235), -.096], .045);
-        box(scene, steel, [width, .031, .05], [0, side * (h / 2 + .42), .04], .009);
-        for (const end of [-1, 1]) {
-            const bolt = new THREE.CylinderGeometry(.034, .038, .024, 12);
-            place(scene, bolt, steel, [end * (w / 2 - .29), side * (h / 2 + .25), .043]).rotation.x = Math.PI / 2;
-        }
-        const tube = new THREE.CylinderGeometry(.093, .093, 7 * w, 28);
-        place(scene, tube, chrome, [side * (w / 2 + .53), 0, .19]);
+// Map the editable elevation onto the curved shell in sign coordinates.
+// The Breda's corner windows angle away from the front. The Boeing carries
+// its markers in the broad, nearly flat glass below a rolled ivory roof.
+function front(scene: THREE.Scene, sign: BaySign, w: number, h: number, skin: HTMLCanvasElement) {
+    const boeing = sign.style === 'boeing';
+    const { edge, roof, shoulder, bottom, floor } = frontProfile(w * 100, boeing);
+    const span = w + shoulder / 50;
+    const height = (floor - roof) / 100;
+    const surface = new THREE.PlaneGeometry(span, height, 192, 96);
+    const vertices = surface.getAttribute('position');
+    const uv = surface.getAttribute('uv');
+    for (let i = 0; i < vertices.count; i++) {
+        const side = Math.abs(vertices.getX(i)) - w / 2;
+        // Spend more mesh rows on the rolled brow than the flat lower glass.
+        const fromTop = (1 - uv.getY(i)) ** 2;
+        const down = height * fromTop;
+        uv.setY(i, 1 - fromTop);
+        vertices.setY(i, height / 2 - down);
+        const turn = boeing ? Math.max(0, side - 1.1) ** 2 : Math.max(0, side - .7) * .92;
+        const roll = boeing ? -(Math.max(0, .35 - down) ** 2)
+            : side < .21 && down < .48 ? .16 * Math.sin(Math.PI * down / .48) : 0;
+        vertices.setZ(i, -.08 - turn + roll);
     }
-    box(scene, black, [width, 8, .18], [0, -h / 2 - 4.45, -.29]);
-    const rail = new THREE.CylinderGeometry(.058, .058, width, 32);
-    place(scene, rail, chrome, [0, -h / 2 - .72, -.014]).rotation.z = Math.PI / 2;
-    decal(scene, 0, h / 2 + .69, -.35, Math.min(w * .66, 7), 'PLEASE HOLD ON   SUDDEN STOPS NECESSARY');
-    place(scene, new THREE.PlaneGeometry(w, h), pane(sign, true), [0, 0, .09]);
+    surface.computeVertexNormals();
+    const map = texture(skin);
+    const material = new THREE.MeshPhysicalMaterial({
+        map, metalness: .015, specularIntensity: .19, roughness: .54, alphaTest: .5, envMapIntensity: .08,
+        emissiveMap: map, emissive: 0xffffff, emissiveIntensity: sign.lighting === 'night' ? .03 : .24,
+    });
+    place(scene, surface, material, [0, h / 2 - roof / 100 - height / 2, 0]);
+
+    const metal = enamel(0x6b7278, .56, .34);
+    const seal = enamel(0x101216, .18, .69);
+    const face = w + edge / 50;
+    if (boeing) {
+        for (const end of [-1, 1]) {
+            const x = end * (w / 2 + .61);
+            for (const y of [-.3, .3]) {
+                place(scene, new THREE.TorusGeometry(.168, .018, 8, 32), seal, [x, y, -.055]);
+                const lens = new THREE.MeshPhysicalMaterial({
+                    color: y < 0 ? 0x546e63 : 0x6a3434, transparent: true, opacity: .3,
+                    roughness: .18, clearcoat: .85,
+                });
+                place(scene, new THREE.SphereGeometry(.15, 20, 12), lens, [x, y, -.038]).scale.z = .31;
+            }
+        }
+    } else {
+        const top = h / 2;
+        const hood = enamel(0x545960, .24, .74);
+        box(scene, hood, [w + .33, .98, 1.7], [0, top + .91, -1.81], .21);
+        for (const end of [-1, 1]) {
+            for (let i = 0; i < 4; i++) {
+                box(scene, seal, [1.12, .045, .12], [end * (w / 2 - .62), top + .86 + i * .085, -.95], .012);
+            }
+        }
+        for (let i = -2; i <= 2; i++) {
+            const x = face * i / 6;
+            place(scene, new THREE.TorusGeometry(.038, .006, 6, 16), metal, [x, top + .35, .087]);
+            const screw = new THREE.CylinderGeometry(.034, .036, .01, 12);
+            place(scene, screw, seal, [x, top + .35, .087]).rotation.x = Math.PI / 2;
+        }
+        for (const end of [-1, 1]) {
+            box(scene, seal, [.036, bottom / 100, .088], [end * (w / 2 + .076), top - bottom / 200, -.02], .017);
+        }
+    }
+    // A single pane covers the destination and the view into the cab.
+    // Leave the physical lamps visible through the glass.
+    const paneWidth = face - (boeing ? .25 : .31);
+    const paneHeight = bottom / 100;
+    const glass = new THREE.PlaneGeometry(paneWidth, paneHeight, 32, 1);
+    const points = glass.getAttribute('position');
+    for (let i = 0; i < points.count; i++) points.setZ(i, .042 * (1 - (points.getX(i) * 2 / paneWidth) ** 2));
+    glass.computeVertexNormals();
+    const coating = pane(sign, true);
+    coating.opacity *= .49;
+    place(scene, glass, coating, [0, h / 2 + .105 - paneHeight / 2, .07]);
 }
 
 function windscreen(
     scene: THREE.Scene, sign: BaySign, w: number, top: number, black: THREE.Material, steel: THREE.Material,
 ) {
     const pcc = sign.style === 'pcc';
-    const side = sign.option === 'Side';
     const depth = w * (pcc ? .53 : sign.style === 'bart-vehicle' ? 1.43 : .73);
     const y = top - depth / 2;
     box(scene, black, [w, depth + .14, .14], [0, y, -.024], .07);
@@ -185,8 +233,8 @@ function windscreen(
         if (i % 3 === 0) box(scene, black, [.72, depth * .6, .09], [x, y - depth * .2, .13], .045);
     }
     box(scene, black, [w - .08, .19, .075], [0, top - .098, .135], .026);
-    box(scene, black, [w * .6, .48, .09], [side ? 0 : -.10 * w, y - depth / 2 + .25, .15], .035);
-    if (!pcc && !side) {
+    box(scene, black, [w * .6, .48, .09], [-.10 * w, y - depth / 2 + .25, .15], .035);
+    if (!pcc) {
         const visor = box(scene, black, [w * .33, depth * .14, .061], [-.19 * w, top - depth * .093, .19]);
         visor.rotation.z = -.16;
         place(scene, new THREE.CylinderGeometry(.047, .047, depth, 12), steel, [w * .054, y, .14]);
@@ -196,80 +244,51 @@ function windscreen(
     for (let i = 0; i < vertices.count; i++) vertices.setZ(i, .14 * (1 - (vertices.getX(i) * 2 / w) ** 2));
     window.computeVertexNormals();
     place(scene, window, pane(sign, false), [0, y, .24]);
-    if (pcc || side) box(scene, pcc ? enamel(0x185737) : black, [.12, depth + .1, .14], [0, y, .4], .05);
-    if (!side) {
-        const blade = box(scene, black, [.051, depth * .75, .045], [w * .26, y - depth * .06, .426], .014);
-        blade.rotation.z = -.17;
-        const arm = box(scene, steel, [.034, depth * .62, .057], [w * .16, y - depth * .23, .45]);
-        arm.rotation.z = -.33 * w / depth;
-    }
+    if (pcc) box(scene, enamel(0x185737), [.12, depth + .1, .14], [0, y, .4], .05);
+    const blade = box(scene, black, [.051, depth * .75, .045], [w * .26, y - depth * .06, .426], .014);
+    blade.rotation.z = -.17;
+    const arm = box(scene, steel, [.034, depth * .62, .057], [w * .16, y - depth * .23, .45]);
+    arm.rotation.z = -.33 * w / depth;
     return top - depth;
 }
 
-export function cab(scene: THREE.Scene, sign: BaySign, w: number, h: number) {
+export function cab(scene: THREE.Scene, sign: BaySign, w: number, h: number, skin?: HTMLCanvasElement) {
+    if (skin) return front(scene, sign, w, h, skin);
     const brushed = finish();
     const steel = enamel(0x84878a, .72, .41, brushed);
     const black = enamel(0x080c0f, .29, .64, brushed);
-    if (sign.option === 'Inside') return saloon(scene, sign, w, h, black, steel);
 
     const pcc = sign.style === 'pcc';
-    const boeing = sign.style === 'boeing';
     const siemens = sign.style === 'siemens';
-    const breda = sign.style.startsWith('breda');
     const bart = sign.style === 'bart-vehicle';
-    const side = sign.option === 'Side';
-    const paintColor = pcc ? 0x115b37 : breda ? 0xbec2c4 : siemens || bart ? 0xe2e5ea : 0xfff6dc;
-    const paint = enamel(paintColor, breda ? .53 : .31, pcc ? .24 : .41, brushed);
-    const stripe = enamel(bart ? 0x1676ae : pcc ? 0xffedbf : boeing ? 0xd47624 : 0xe52b20);
-    const span = w * (side ? 12 : siemens ? 1.69 : breda ? 1.79 : pcc ? 1.52 : 1.44);
+    const paintColor = pcc ? 0x115b37 : 0xe2e5ea;
+    const paint = enamel(paintColor, .31, pcc ? .24 : .41, brushed);
+    const stripe = enamel(bart ? 0x1676ae : pcc ? 0xffedbf : 0xe52b20);
+    const span = w * (siemens ? 1.69 : pcc ? 1.52 : 1.44);
     const top = h / 2;
-    if (side) {
-        box(scene, paint, [span, w * 1.5, .51], [0, -w * .5, -.41]);
-        for (let i = 0; i < 6; i++) box(scene, steel, [span, .028, .065], [0, top + .35 + i * .065, -.12]);
-        for (const end of [-1, 1]) {
-            box(scene, black, [w, w, .13], [end * (w + 1.16), -w * .5 + top, -.086], .065);
-        }
-    } else {
-        const center = bart ? -1.26 * w : 0;
-        const width = bart ? w * 4.2 : span;
-        const roof = top + (bart ? 1.13 : pcc ? .54 : siemens ? .43 : .31);
-        const shell = new THREE.Group();
-        // The BART destination is over one cab window beside the central
-        // door. Offset the body so the display stays centered in the image.
-        shell.position.x = center;
-        scene.add(shell);
-        crown(shell, paint, width, roof, -w * 1.62, pcc ? .48 : .36, -.47, .27);
-        if (siemens || bart) {
-            crown(scene, stripe, w + (siemens ? 1.54 : 1.27), top + (siemens ? .085 : .525), -w * 1.08, .35, -.19, siemens ? .19 : .078);
-        }
-        if (bart) {
-            box(scene, black, [w * 1.18, w * 2, .12], [-w * 1.15, -w + top + .65, -.14], .035);
-            box(scene, enamel(0x152633), [w * 1.09, w * 2, .06], [-w * 1.15, -w + top + .57, -.042]);
-        }
-        if (breda) {
-            box(scene, steel, [w + .4, .49, .71], [0, top + .14, -.31], .088);
-            for (let i = -5; i <= 5; i++) {
-                place(scene, new THREE.SphereGeometry(.022, 8, 6), black, [w * i / 11, top + .21, .04]);
-            }
-        }
+    const center = bart ? -1.26 * w : 0;
+    const body = bart ? w * 4.2 : span;
+    const roof = top + (bart ? 1.13 : pcc ? .54 : .43);
+    const shell = new THREE.Group();
+    // The BART destination is over one cab window beside the central
+    // door. Offset the body so the display stays centered in the image.
+    shell.position.x = center;
+    scene.add(shell);
+    crown(shell, paint, body, roof, -w * 1.62, pcc ? .48 : .36, -.47, .27);
+    if (siemens || bart) {
+        crown(scene, stripe, w + (siemens ? 1.54 : 1.27), top + (siemens ? .085 : .525), -w * 1.08, .35, -.19, siemens ? .19 : .078);
     }
-    const width = w + (siemens ? .9 : pcc ? 1.62 : bart ? 1.12 : side ? .6 : breda ? .19 : 1.43);
-    if (!pcc) crown(scene, black, width, top + (bart ? .48 : .09), -w * 1.21, siemens || bart ? .27 : side ? .01 : .17, -.078, .063);
-    if (boeing) {
-        for (const end of [-1, 1]) {
-            const x = end * (w / 2 + .265);
-            box(scene, black, [.404, .95, .13], [x, 0, -.022], .063);
-            for (const y of [-.21, .21]) {
-                const glass = enamel(y < 0 ? 0x31544c : 0x603336, .31, .18);
-                place(scene, new THREE.TorusGeometry(.132, .02, 8, 18), steel, [x, y, .054]);
-                place(scene, new THREE.SphereGeometry(.119, 16, 12), glass, [x, y, .067]).scale.z = .48;
-            }
-        }
+    if (bart) {
+        box(scene, black, [w * 1.18, w * 2, .12], [-w * 1.15, -w + top + .65, -.14], .035);
+        box(scene, enamel(0x152633), [w * 1.09, w * 2, .06], [-w * 1.15, -w + top + .57, -.042]);
     }
+    const width = w + (siemens ? .78 : pcc ? 1.62 : 1.12);
+    if (siemens) black.envMapIntensity = .06;
+    if (!pcc) crown(scene, black, width, top + (bart ? .48 : .09), -w * 1.21, .27, -.078, .063);
     if (pcc) decal(scene, 0, top + .29, -.44, 2.72, '1051');
-    const bottom = windscreen(scene, sign, width - .18, -h / 2 - (breda ? .29 : .18), black, steel);
-    if (!side && !bart) {
-        box(scene, pcc || boeing ? stripe : black, [pcc || boeing ? span : width, 2, .3], [0, bottom - 1.05, -.027], .075);
+    const bottom = windscreen(scene, sign, width - .18, -h / 2 - .18, black, steel);
+    if (!bart) {
+        box(scene, pcc ? stripe : black, [pcc ? span : width, 2, .3], [0, bottom - 1.05, -.027], .075);
         box(scene, stripe, [span, .5, .2], [0, bottom - 2.23, -.3], .067);
         if (!pcc) decal(scene, 0, bottom - .96, .135, 1.22);
         const lamp = new THREE.MeshBasicMaterial({ color: 0xfff8d7 });

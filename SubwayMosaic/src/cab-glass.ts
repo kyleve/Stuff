@@ -1,5 +1,3 @@
-import type { View } from './bay-art.ts';
-import { random } from './geometry.ts';
 import type { Lighting } from './lighting.ts';
 
 type Paint = string | CanvasGradient;
@@ -81,61 +79,6 @@ export function softLayer(
     ctx.drawImage(canvas, 0, 0, width, height);
     ctx.restore();
     canvas.width = 0;
-}
-
-const visor: Record<Lighting, string[]> = {
-    station: ['#494649', '#635e5b', '#786f63', '#5a5349', '#373230', '#201f21'],
-    daylight: ['#98abbc', '#a4b8cb', '#9aafc0', '#657584', '#475260', '#222733'],
-    sunset: ['#957769', '#d09568', '#c58360', '#896451', '#553729', '#362827'],
-    night: ['#182732', '#30393d', '#2e353b', '#192423', '#121823', '#100e16'],
-    studio: ['#787878', '#989898', '#a9a9a9', '#606060', '#454545', '#222222'],
-};
-
-export function paintCab(ctx: CanvasRenderingContext2D, width: number, view: View, light: Lighting) {
-    const { box, vertical, horizontal, screw } = brushes(ctx);
-    const metal = visor[light];
-    const bottom = view.y + view.height;
-    const rand = random(175);
-    box(view.x, view.y, view.width, view.height, horizontal(-46, width + 92, metal[2], metal[1], metal[4]));
-    box(-48, view.y, 28, view.height, horizontal(-48, 28, '#0007', '#fffde866', '#fffde977', '#000b'));
-    box(-32, view.y, width + 64, view.height, horizontal(0, width, metal[2], metal[3], metal[4]));
-    box(-26, view.y, width + 52, view.height, '#151717');
-    box(-23, view.y, width + 46, bottom - view.y, vertical(-54, 59, ...metal));
-    box(-23, view.y, width + 46, 5 - view.y, horizontal(0, width, '#fff8cd3a', '#19152227', '#050c1748', '#1a161e18'));
-    for (let i = 0; i < width / 3; i++) {
-        box(rand() * (width + 66) - 47, rand() * 56 - 55, 40 + rand() * 260, .12, rand() < .55 ? '#ffffff12' : '#00000011');
-    }
-    const bolts = Math.round(width / 110);
-    for (let i = 0; i < bolts; i++) screw(22 + i * (width - 44) / (bolts - 1), -35, 2.1);
-    box(-24, -13, width + 48, bottom + 28, '#0000007b', 8);
-    box(-21, -11, width + 42, bottom + 28, vertical(-11, 18, '#141416', '#38363a', '#18181b', '#0a0c10'), 7);
-
-    // The edge of the windshield appears below the display at wider margins.
-    if (bottom <= 162) return;
-    box(-19, 162, width + 38, bottom, '#000', 22);
-    box(-17, 164, width + 34, bottom, '#333537', 21);
-    box(-16, 165, width + 32, bottom, '#0b0c0e', 21);
-    ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(-10, 171, width + 20, bottom, 17);
-    ctx.clip();
-    ctx.translate(-10, 171);
-    ctx.scale((width + 20) / 668, 1);
-    box(0, 0, 668, bottom, horizontal(0, 668, '#403e31', metal[1], metal[2], '#2a271f', metal[3], metal[2], '#332e2c'));
-    softLayer(ctx, 668, 400, 4, light === 'daylight' ? .45 : .85, layer => {
-        const { box } = brushes(layer);
-        for (const x of [0, 35, 90, 176, 194, 315, 405, 512, 588, 612]) {
-            box(x, 3, 14 + rand() * 29, 400, '#24241fec');
-            box(x + 1, 3, 2, 400, '#ada790');
-        }
-        layer.fillStyle = '#fffadc99';
-        layer.fill(new Path2D('M233 0h109l-30 45h-60Z M491 0h109l-30 45h-60Z M555 0h109l-30 45h-60Z'));
-        box(0, 3, 670, 5, '#242428cc');
-    });
-    ctx.fillStyle = '#0a0f11dc';
-    ctx.fill(new Path2D('M110 -4l168 4 -25 65H174Z M274 -3l145 0 -21 46h-84Z'));
-    box(0, 0, 668, bottom, vertical(0, 258, '#0a0f135c', '#1a2833be', '#172430'));
-    ctx.restore();
 }
 
 const glass: Record<Lighting, string[]> = {

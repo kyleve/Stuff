@@ -36,18 +36,22 @@ export function scatter(ctx: CanvasRenderingContext2D, box: View, view: View, st
     }, 'lighter');
 }
 
-function glass(ctx: CanvasRenderingContext2D, sign: BaySign, panel: View, view: View, light: Lighting) {
+function glass(ctx: CanvasRenderingContext2D, sign: BaySign, panel: View, view: View, light: Lighting, wall: boolean) {
     const { width, height } = panel;
     const { box, vertical, horizontal, screw } = brushes(ctx);
     if (sign.style !== 'breda' && sign.style !== 'breda-color' && sign.style !== 'siemens') return;
     const glow = sign.style === 'siemens' ? .54 : .33;
     scatter(ctx, panel, view, glow * (light === 'night' ? 1.4 : light === 'daylight' ? .19 : 1));
     if (sign.style === 'siemens' && sign.option !== 'Side') return;
-    ctx.save();
-    ctx.globalAlpha = .68;
-    ctx.scale(1, height / 150);
-    reflectGlass(ctx, width, light);
-    ctx.restore();
+    // The side window already reflects the scene across the whole pane.
+    // Adding a second skyline here would obscure the route in daylight.
+    if (!wall || sign.option !== 'Side') {
+        ctx.save();
+        ctx.globalAlpha = .68;
+        ctx.scale(1, height / 150);
+        reflectGlass(ctx, width, light);
+        ctx.restore();
+    }
     box(0, 0, width, height, vertical(0, height, '#00000092', '#201c1500', '#0c0e1200', '#18151208', '#00000065'));
     box(0, 0, width, 7, vertical(0, 7, '#111216', '#5b5551', '#131415', '#0000006b'));
     const trim = 6;
@@ -87,7 +91,7 @@ export function finishPanel(
     ctx.beginPath();
     ctx.rect(x, y, width, height);
     ctx.clip();
-    if (surface === 'display' && sign.kind === 'bay') glass(ctx, sign, panel, view, light);
+    if (surface === 'display' && sign.kind === 'bay') glass(ctx, sign, panel, view, light, wall);
     if (surface === 'brushed' && sign.kind === 'bay' && sign.option !== 'Brushed') polishedSteel(ctx, panel, light);
     if (surface === 'paint' && light !== 'studio') {
         const gleam = ctx.createLinearGradient(x, y, x + width, y + .28 * height);

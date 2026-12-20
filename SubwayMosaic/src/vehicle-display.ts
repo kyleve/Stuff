@@ -67,14 +67,17 @@ function diodes(scene: THREE.Scene, sign: BaySign, plate: ScenePlate) {
     }
 }
 
-export function display(scene: THREE.Scene, sign: BaySign, plate: ScenePlate, thumbnail: boolean) {
+export function display(scene: THREE.Scene, sign: BaySign, plate: ScenePlate, thumbnail: boolean, wall: boolean) {
     const w = plate.width / 100;
     const h = plate.height / 100;
     const cloth = sign.style === 'pcc' || sign.style === 'boeing';
     const led = sign.style === 'bart-vehicle' || sign.style === 'siemens';
     const rim = new THREE.MeshStandardMaterial({ color: 0x171a1c, metalness: .39, roughness: .48 });
     const nickel = new THREE.MeshStandardMaterial({ color: 0x817b70, metalness: .87, roughness: .35 });
-    if (sign.style !== 'pcc') {
+    // The front display and its lamps share the cab glass. A second
+    // chrome rim across that pane looks like an external sign box.
+    const behindGlass = wall && (sign.style === 'boeing' || sign.option === 'Front' || sign.option === 'Test car');
+    if (sign.style !== 'pcc' && !behindGlass) {
         box(scene, rim, [w + .064, h + .064, .15], [0, 0, -.08], .031);
         for (const side of [-1, 1]) {
             box(scene, rim, [w + .035, .035, .078], [0, side * (h / 2 + .012), .023], .009);
@@ -84,7 +87,7 @@ export function display(scene: THREE.Scene, sign: BaySign, plate: ScenePlate, th
                 place(scene, pin, nickel, [end * (w / 2 - .08), side * h / 2, .061]).rotation.x = Math.PI / 2;
             }
         }
-    } else {
+    } else if (!behindGlass) {
         const seal = new THREE.Shape();
         const radius = .4;
         const a = w / 2, b = h / 2;

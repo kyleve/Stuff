@@ -10,33 +10,12 @@ function outline(ctx: CanvasRenderingContext2D, shape: Path2D, weight: number, c
     ctx.stroke(shape);
 }
 
-// The Boeing has two recessed marker lenses on either side of the blind.
-function markers(ctx: CanvasRenderingContext2D, x: number) {
-    const { box, disk, halo, vertical, screw, line } = brushes(ctx);
-    box(x - 16, 21, 32, 88, vertical(21, 88, '#080908', '#3a3936', '#131719'), 15);
-    for (const y of [38, 92]) {
-        disk(x, y, 15, vertical(y - 15, 30, '#898478', '#16181b', '#090b0d', '#4f5050'));
-        disk(x, y, 14, '#080a0b');
-        halo(x, y, 12, y === 38 ? '#693434' : '#415654', '#101a20', '#404747');
-        for (let i = -10; i <= 10; i += 2) {
-            const h = Math.sqrt(121 - i * i);
-            line(x + i, y - h, x + i, y + h, '#d6e1f32e', .75);
-        }
-        disk(x - 2, y - 4, 3.5, '#c0c9bc77');
-        disk(x - 3, y - 5, 1.2, '#ffffffd7');
-    }
-    for (const dx of [-11, 11]) screw(x + dx, 65, 1.35);
-}
-
-function windshield(ctx: CanvasRenderingContext2D, width: number, pcc: boolean, light: Lighting, depth: number) {
+function windshield(ctx: CanvasRenderingContext2D, width: number, light: Lighting, depth: number) {
     const { box, horizontal, vertical, line } = brushes(ctx);
-    const frame = pcc ? '#164832' : '#191b1a';
     const glass = new Path2D();
-    if (pcc) {
-        glass.roundRect(-41, 162, width / 2 + 26, depth, 36);
-        glass.roundRect(width / 2 + 15, 162, width / 2 + 26, depth, 36);
-    } else glass.roundRect(-29, 154, width + 58, depth, 18);
-    outline(ctx, glass, 25, frame);
+    glass.roundRect(-41, 162, width / 2 + 26, depth, 36);
+    glass.roundRect(width / 2 + 15, 162, width / 2 + 26, depth, 36);
+    outline(ctx, glass, 25, '#164832');
     outline(ctx, glass, 17, vertical(143, 30, '#0c0c0c', '#454443', '#111314', '#111416'));
     outline(ctx, glass, 8, '#070909');
     ctx.save();
@@ -69,55 +48,43 @@ function windshield(ctx: CanvasRenderingContext2D, width: number, pcc: boolean, 
     ctx.scale(720 / 648, 3.25);
     reflectGlass(ctx, 648, light);
     ctx.restore();
-    if (pcc) box(width / 2 - 3, 164, 6, depth, horizontal(width / 2 - 3, 6, '#072516', '#457952', '#0c2519'));
+    box(width / 2 - 3, 164, 6, depth, horizontal(width / 2 - 3, 6, '#072516', '#457952', '#0c2519'));
 }
 
-function body(ctx: CanvasRenderingContext2D, width: number, view: View, pcc: boolean, light: Lighting) {
+function pccBody(ctx: CanvasRenderingContext2D, width: number, view: View, light: Lighting) {
     const { box, vertical, horizontal, screw } = brushes(ctx);
     const { x, y, width: span, height } = view;
     const bottom = y + height;
-    box(x, y, span, height, pcc
-        ? vertical(-135, 295, '#08271f', '#36705c', '#1b573d', '#10462f', '#06281d')
-        : vertical(-125, 144, '#746e67', '#c9c0a8', '#eee9db', '#c9c5b7'));
+    box(x, y, span, height, vertical(-135, 295, '#08271f', '#36705c', '#1b573d', '#10462f', '#06281d'));
     box(x, y, span, height, horizontal(-85, width + 170,
         '#00040b99', '#a2bace33', '#fff9cb11', '#16151a35', '#00040b95'));
-    if (pcc) {
-        // Enamel follows the curve of car 1051's roof above the plated surround.
-        ctx.save();
-        ctx.translate(width / 2, 0);
-        ctx.scale(width / 674, 1);
-        const seam = new Path2D('M-490 24Q-350 -122 0 -120Q350 -122 490 24');
-        outline(ctx, seam, 4, '#00000070');
-        outline(ctx, seam, 1.5, '#bac2ad90');
-        if (light !== 'studio') {
-            ctx.fillStyle = vertical(-85, 80, '#ecf6ec45', '#e7edd500');
-            ctx.fill(new Path2D('M-379 7Q-291 -78 -118 -83L-160 -37Q-320 -29 -379 7Z'));
-            ctx.fillStyle = '#fffcd847';
-            ctx.fill(new Path2D('M-290 -29Q-226 -45 -81 -45L-91 -41Q-235 -39 -290 -29Z'));
-        }
-        ctx.restore();
-        ctx.save();
-        ctx.textAlign = 'center';
-        ctx.translate(width / 2, -13);
-        ctx.scale(1.42, 1);
-        ctx.font = 'bold 34px "Times New Roman", serif';
-        ctx.fillStyle = '#f6e3b8';
-        ctx.fillText('1051', 0, 0);
-        ctx.restore();
-        box(-8, -6, width + 16, 143, vertical(-6, 143, '#527663', '#0b2418', '#062417', '#01140d'), 44);
-        box(-6, -4, width + 12, 138, '#061711', 42);
-    } else {
-        for (const [inset, paint] of [
-            [0, '#96978e'], [1, '#141513'], [4, '#474741'], [6, '#16161a'], [11, '#08090b'], [13, '#313330'],
-        ] as const) {
-            box(-51 + inset, -27 + inset, width + 102 - 2 * inset, Math.max(400, bottom + 86), paint, 51 - inset);
-        }
-        box(-37, -13, width + 74, 170, vertical(-13, 171, '#101213', '#292b29', '#151616', '#0a0c0d'), 36);
-        for (const x of [-18, width + 18]) markers(ctx, x);
+    // Enamel follows the curve of car 1051's roof above the plated surround.
+    ctx.save();
+    ctx.translate(width / 2, 0);
+    ctx.scale(width / 674, 1);
+    const seam = new Path2D('M-490 24Q-350 -122 0 -120Q350 -122 490 24');
+    outline(ctx, seam, 4, '#00000070');
+    outline(ctx, seam, 1.5, '#bac2ad90');
+    if (light !== 'studio') {
+        ctx.fillStyle = vertical(-85, 80, '#ecf6ec45', '#e7edd500');
+        ctx.fill(new Path2D('M-379 7Q-291 -78 -118 -83L-160 -37Q-320 -29 -379 7Z'));
+        ctx.fillStyle = '#fffcd847';
+        ctx.fill(new Path2D('M-290 -29Q-226 -45 -81 -45L-91 -41Q-235 -39 -290 -29Z'));
     }
-    const gutter = pcc ? 140 : 135;
+    ctx.restore();
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.translate(width / 2, -13);
+    ctx.scale(1.42, 1);
+    ctx.font = 'bold 34px "Times New Roman", serif';
+    ctx.fillStyle = '#f6e3b8';
+    ctx.fillText('1051', 0, 0);
+    ctx.restore();
+    box(-8, -6, width + 16, 143, vertical(-6, 143, '#527663', '#0b2418', '#062417', '#01140d'), 44);
+    box(-6, -4, width + 12, 138, '#061711', 42);
+    const gutter = 140;
     if (bottom > gutter) {
-        windshield(ctx, width, pcc, light, Math.max(450, bottom));
+        windshield(ctx, width, light, Math.max(450, bottom));
         box(-35, gutter, width + 70, 11, vertical(gutter, 11, '#060707', '#a7a699', '#2b2d2d', '#050708', '#0004'), 4);
         const bolts = Math.round(width / 102);
         for (let i = 0; i <= bolts; i++) screw(i * width / bolts, gutter + 5, 1.25);
@@ -188,8 +155,8 @@ export function paintRollsign(ctx: CanvasRenderingContext2D, sign: BaySign, pane
     const outside = new Path2D(shell);
     outside.rect(view.x, view.y, view.width, view.height);
     ctx.clip(outside, 'evenodd');
-    if (wall) body(ctx, width, view, pcc, light);
-    else ctx.clearRect(view.x, view.y, view.width, view.height);
+    if (wall && pcc) pccBody(ctx, width, view, light);
+    if (!wall) ctx.clearRect(view.x, view.y, view.width, view.height);
     ctx.restore();
 
     ctx.save();

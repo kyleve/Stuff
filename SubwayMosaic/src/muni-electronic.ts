@@ -1,55 +1,40 @@
 import type { BaySign, View } from './bay-art.ts';
 import { indicator } from './breda-surface.ts';
-import { brushes, paintCab, reflectGlass, softLayer } from './cab-glass.ts';
+import { brushes, reflectGlass, softLayer } from './cab-glass.ts';
 import type { Lighting } from './lighting.ts';
 import { siemensLayout } from './muni-lrv.ts';
 
-// Seen through the strip of glass below the side sign. Keep the opposite
-// windows, grab rails and ceiling lamps out of focus behind the lettering.
-function sideWindow(ctx: CanvasRenderingContext2D, panel: View, view: View, siemens: boolean) {
-    const { width, height } = panel;
-    const { box, horizontal, vertical, screw } = brushes(ctx);
-    const depth = view.y + view.height + 100;
-    box(view.x, view.y, view.width, view.height, vertical(-130, 100, '#9fa7ad', '#e9eded', '#697578'));
-    if (!siemens) {
-        for (let y = -128; y < -52; y += 10) {
-            box(view.x, y, view.width, 6, vertical(y, 6, '#f7f6ec', '#353c41'));
-        }
-    }
-    box(view.x, -52, view.width, 18, vertical(-52, 18, '#313635', '#151619', '#8b9392', '#121318'));
-    box(view.x, -35, view.width, depth, horizontal(0, width, '#20242a', '#40484c', '#111417'));
-    box(-48, -32, width + 96, depth, '#0e1013', 36);
-    box(-42, -28, width + 84, depth, vertical(-28, 44, '#515453', '#121315', '#363836'), 33);
-    box(-39, -25, width + 78, depth, '#07090c', 31);
+// One reflection crosses the suspended box and the view through the car.
+// Use the same artwork on the pane in front of the 3D display.
+export function sideWindow(ctx: CanvasRenderingContext2D, width: number, light: Lighting) {
+    const { box, vertical, horizontal } = brushes(ctx);
     ctx.save();
+    ctx.translate(-22, -17);
+    ctx.scale((width + 44) / 680, width / 640);
     ctx.beginPath();
-    ctx.roundRect(-29, -17, width + 58, depth, 25);
+    ctx.roundRect(0, 0, 680, 640, 26);
     ctx.clip();
-    ctx.translate(-29, height);
-    ctx.scale((width + 58) / 680, 1);
-    box(0, -height - 20, 680, depth, vertical(0, 340, '#292421', '#656762', '#142632'));
-    softLayer(ctx, 680, 550, 3, siemens ? .58 : .88, layer => {
-        const { box, vertical, horizontal } = brushes(layer);
-        box(0, 0, 680, 110, vertical(0, 110, '#141416', '#97835d', '#332f2a', '#151618'));
-        box(0, 30, 680, 13, vertical(30, 13, '#eac790', '#fffff1', '#dbb383'));
-        for (const x of [-100, 161, 422]) {
-            box(x, 76, 253, 326, '#1b1d20', 34);
-            box(x + 12, 89, 229, 289, vertical(90, 280, '#e4d8b9', '#797b7e', '#43474a'), 26);
-            box(x + 13, 196, 227, 8, '#272928');
-        }
-        for (const x of [64, 382, 607]) {
-            box(x, 0, 14, 550, horizontal(x, 14, '#130d08', '#9e9276', '#fff4d1', '#49423a', '#19191a'));
-            box(x - 6, 30, 26, 6, '#3d3d38');
-        }
-        box(0, 300, 680, 250, vertical(300, 250, '#14263200', '#142632'));
-    });
-    box(0, -height - 20, 680, depth, horizontal(0, 680, '#121821c7', '#68758636', '#131f294d', '#02060bcc'));
-    ctx.restore();
-    box(-6, -6, width + 12, height + 18, vertical(-6, height + 18, '#090b0e', '#323539', '#050507'), 6);
-    for (const x of [12, width - 12]) {
-        box(x - 5, -18, 10, 18, '#161719');
-        screw(x, -10, 2.3);
+    const tint = light === 'sunset' ? '#ffbc85' : light === 'station' ? '#cbd5d8' : '#a9d5ff';
+    const day = light === 'daylight' || light === 'sunset';
+    box(0, 0, 680, 640, vertical(0, 300, '#040b1566', tint + '0b', '#2532442c', '#0b172366'));
+    box(0, 0, 680, 640, horizontal(0, 680, '#00061355', '#53637419', '#1323340b', '#070d1b44'));
+    if (light !== 'studio') {
+        softLayer(ctx, 680, 640, 2, day ? .29 : .15, layer => {
+            layer.transform(1, -.054, -.06, 1, 0, 18);
+            const { box } = brushes(layer);
+            box(0, 42, 730, 41, tint + '96');
+            for (let x = 0; x < 730; x += 185) {
+                box(x, 42, 175, 3, tint);
+                box(x, 213, 175, 7, '#fff7db');
+                box(x, 224, 175, 2, '#fff7db');
+            }
+            for (const x of [87, 314, 562]) {
+                box(x, -30, 26, 712, '#11171d');
+                box(x + 24, -30, 3, 712, tint);
+            }
+        });
     }
+    ctx.restore();
 }
 
 // The scarlet moulding follows the crown of the cab, then turns down both
@@ -223,7 +208,7 @@ export function paintElectronic(
     const side = sign.option === 'Side';
     const light = sign.lighting ?? 'station';
     let crown: Path2D | undefined;
-    if (wall) {
+    if (wall && !side && siemens) {
         // The cab is behind the editable face already decoded on this canvas.
         ctx.save();
         ctx.beginPath();
@@ -232,9 +217,7 @@ export function paintElectronic(
         // cannot show through the new curved seal at fractional scales.
         ctx.rect(1, 1, width - 2, height - 2);
         ctx.clip('evenodd');
-        if (side) sideWindow(ctx, panel, view, siemens);
-        else if (siemens) crown = siemensCab(ctx, panel, view);
-        else paintCab(ctx, width, view, light);
+        crown = siemensCab(ctx, panel, view);
         ctx.restore();
     }
     ctx.save();
@@ -256,6 +239,7 @@ export function paintElectronic(
         for (let y = 8; y < 143; y += 2) box(edge, y, width - edge * 2, .42, '#281c1542');
     }
     ctx.restore();
+    if (wall && side) sideWindow(ctx, width, light);
     if (siemens && !side) {
         // The car number and the LED panel sit behind one curved pane.
         ctx.save();

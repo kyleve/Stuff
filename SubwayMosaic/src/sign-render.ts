@@ -5,6 +5,7 @@ import { paintBartDisplay } from './bart-display-surface.ts';
 import { paintBreda } from './breda-surface.ts';
 import { finishPanel, surfaceFor } from './panel-finish.ts';
 import { exportFrame, type View } from './layout.ts';
+import { framedPanel } from './lrv-front.ts';
 import { paintElectronic } from './muni-electronic.ts';
 import type { FinishRequest, PaintRequest, PaintResult } from './paint.worker.ts';
 import { paintRollsign } from './rollsign-surface.ts';
@@ -20,7 +21,7 @@ function fit(box: View, compact: boolean): View {
     const aspect = compact ? 1.8 : 2.9;
     const width = Math.max(box.width * 1.15, box.height * 1.32 * aspect);
     const height = width / aspect;
-    return { x: box.x + (box.width - width) / 2, y: (box.height - height) / 2, width, height };
+    return { x: box.x + (box.width - width) / 2, y: box.y + (box.height - height) / 2, width, height };
 }
 
 function scene(design: TransitSign | BaySign, measure: Measure, wall: boolean) {
@@ -58,7 +59,8 @@ export function signImage(job: SignRequest, measure: Measure) {
     const image = scene(design, measure, wall);
     if (!image) return;
     const { box, draw } = image;
-    const crop = preview ? fit(box, preview === 'compact') : exportFrame(box, wall, frame, 40);
+    const bounds = wall && design.kind === 'bay' ? framedPanel(design, box) : box;
+    const crop = preview ? fit(bounds, preview === 'compact') : exportFrame(bounds, wall, frame, 40);
     const aspect = frame.exact ?? frame.wallpaper ?? crop;
     if (!validSize(aspect, job.width)) return;
     const size = dimensions(aspect, job.width);
@@ -95,7 +97,7 @@ export function display(
     const box = { x: 0, y: 0, width: panel.width, height: panel.height };
     switch (design.style) {
         case 'breda':
-            if (surfaceFor(design) === 'breda') paintBreda(context, design, panel, view, wall, design.lighting ?? 'station');
+            if (surfaceFor(design) === 'breda') paintBreda(context, design, panel, design.lighting ?? 'station');
             break;
         case 'breda-color':
         case 'siemens':
@@ -181,8 +183,7 @@ export async function paintSign(job: SignRequest): Promise<PaintResult | FinishR
     const vectorProof = job.vectorProof || isFlat(design);
     const lighting = design.lighting ?? 'station';
     const surface = surfaceFor(design);
-    const cab = !vectorProof && surface === 'breda';
-    if (!cab) await drawSvg(context, svg);
+    if (vectorProof || wall || surface !== 'breda') await drawSvg(context, svg);
     const scale = width / view.width;
     context.setTransform(scale, 0, 0, scale, -view.x * scale, -view.y * scale);
     if (!vectorProof && panel && design.kind === 'bay') {

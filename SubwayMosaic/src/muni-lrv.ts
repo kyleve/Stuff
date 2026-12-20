@@ -1,9 +1,10 @@
 import { rect, text, wormPath, type BayPanel, type BaySign, type BayStyle, type Measure } from './bay-art.ts';
 import { gradient, screw } from './board-material.ts';
+import { frontSkin, surroundings } from './lrv-front.ts';
+import type { Lighting } from './lighting.ts';
 import { bredaFront, lcdFace, lcdGlass, lcdRow } from './muni-displays.ts';
 
 const ivory = '#fff6dd';
-const silver = '#a9b1b5';
 const routes: Record<string, string> = {
     J: '#f4811f', K: '#5598b8', L: '#912e90', M: '#008a63', N: '#1750c8', T: '#dc2938', S: '#eda524',
 };
@@ -16,10 +17,13 @@ function glass(x: number, y: number, width: number, height: number, radius: numb
 
 // The window and bodywork extend beyond the crop. Keep them separate from
 // the actual sign so a transparent export includes just the display.
-function cab(width: number, height: number, kind: 'boeing' | 'breda' | 'siemens' | 'side' | 'pcc'): BayPanel['background'] {
+function cab(width: number, height: number, kind: 'boeing' | 'breda' | 'siemens' | 'pcc', light?: Lighting): BayPanel['background'] {
+    if (kind === 'boeing' || kind === 'breda') {
+        return view => surroundings(width, view, kind === 'boeing', light) + frontSkin(width, height, kind === 'boeing');
+    }
     const pcc = kind === 'pcc';
     const siemens = kind === 'siemens';
-    const paint = pcc ? '#155635' : kind === 'boeing' ? '#efe9d7' : siemens ? '#dddfe2' : silver;
+    const paint = pcc ? '#155635' : '#dddfe2';
     const roof = -22;
     const base = height + 18;
     return view => {
@@ -41,7 +45,6 @@ function cab(width: number, height: number, kind: 'boeing' | 'breda' | 'siemens'
             </defs>`
             + rect(view.x, view.y, view.width, view.height, 'url(#bodywork)')
             + (siemens ? glass(-80, roof - 46, width + 160, depth, 100, '#dc2b1a') : '')
-            + (kind === 'side' ? rect(view.x, -55, view.width, 8, '#42474a') : '')
             + (pcc ? '' : glass(-27, roof, width + 54, depth, 52, '#0b0c10'))
             + glass(-20, base, width + 40, depth, 34, '#100e0f')
             + glass(-13, base + 7, width + 26, depth, 28, 'url(#window)')
@@ -64,25 +67,72 @@ function indicators(width: number) {
         <circle cx="${x - 4}" cy="110" r="4" fill="#ffe36a"/>`).join('');
 }
 
-// The inside display sits between glossy black rails, below a warning
-// decal. Keep the reflected characters in the trim out of sign-only exports.
-function liner(width: number, measure: Measure): BayPanel['background'] {
-    const warning = text(measure, 'PLEASE HOLD ON  SUDDEN STOPS NECESSARY', width / 2, -54, 18, 510, '#211d1a', 800, 'middle');
-    return view => {
-        const { x, y, width: span, height } = view;
+export const cabinLight = ['#65583d00', '#9a875b', '#ffeebb', '#8a7856', '#51453400'];
+
+// Both cars carry the sign inside a passenger window. The Breda has a
+// rolled rubber gasket and ribbed metal above it, the Siemens a flush seam.
+function sidePanel(width: number, height: number, siemens: boolean): BayPanel['background'] {
+    return ({ x, y, width: span, height: depth }) => {
+        const radius = siemens ? 9 : 28;
+        const window = glass(-22, -17, width + 44, width, radius, '#152029');
+        const roof = (top: number, h: number, fill: string) => rect(x, top, span, h, fill);
+        const ribs = siemens ? '' : Array.from({ length: 6 }, (_, i) => roof(-60 - i * 13, 10, 'url(#rib)')).join('');
         return `<defs>
-            ${gradient('headliner', ['#8b7565', '#ad9987', '#c7b4a1', '#a79280', '#847161'])}
-            ${gradient('casing', ['#0b0908', '#25221e', '#38332c', '#191714', '#0d0c0b'], true)}
-            ${gradient('rail', ['#171514', '#5c5b54', '#e2d9c2', '#6e685e', '#292824', '#080909'], true)}
+            ${gradient('silver', ['#838b92', '#dce1e4', '#a0a9ae', '#c7cdd2', '#818689'])}
+            ${gradient('rib', ['#2e3336', '#eaeded', '#9ca4ac', '#737e88'], true)}
+            ${gradient('gutter', ['#535a61', '#181a1e', '#d3d2cc', '#676c71', '#16181a'], true)}
+            ${gradient('rubber', ['#13181d', '#2c3239', '#101419', '#20252b', '#0c0e12'])}
+            ${gradient('light', cabinLight, true)}
+            ${gradient('distant', ['#cbc7b8', '#616970', '#243443', '#111a22'], true)}
+            ${gradient('post', ['#181a1b', '#44423e', '#afa488', '#282724', '#514939', '#101214'])}
+            <clipPath id="pane">${window}</clipPath>
+        </defs>` + rect(x, y, span, depth, 'url(#silver)') + ribs
+            + roof(-46, 11, 'url(#gutter)') + roof(-35, width + 37, siemens ? '#101318' : '#3a4048')
+            + roof(width + 108, 74, '#d43225') + '<g id="passenger-window">'
+            + glass(-39, -34, width + 78, width + 34, radius + 17, '#080b10')
+            + glass(-37, -32, width + 74, width + 30, radius + 15, siemens ? '#1c1f24' : '#4b535c')
+            + glass(-30, -25, width + 60, width + 16, radius + 8, 'url(#rubber)')
+            + glass(-25, -20, width + 50, width + 6, radius + 3, '#020408') + window
+            + `<g clip-path="url(#pane)" opacity="${siemens ? .55 : .85}">`
+            + roof(height, 72, '#292828') + roof(height + 3, 40, 'url(#light)')
+            + [-.42, .19, .8].map(at => glass(width * at, height + 70, width * .54, width * .63, 25, 'url(#distant)')).join('')
+            + [.06, .57, .89].map(at => rect(width * at, -17, 12, width, 'url(#post)')
+                + rect(width * at - 3, height + 17, 18, 7, 'url(#post)')).join('') + '</g></g>'
+            + [-1, 1].map(end => `<use href="#passenger-window" x="${end * (width + (siemens ? 89 : 133))}"/>`).join('')
+            + [24, width - 24].map(at => rect(at - 7, -17, 14, 17, 'url(#rubber)') + screw(at, -11, 2.5)).join('')
+            + glass(-6, -6, width + 12, height + 16, 6, '#080a0e') + rect(0, height + 6, width, 1, '#47494b');
+    };
+}
+
+export const holdOn = 'PLEASE HOLD ON   SUDDEN STOPS NECESSARY';
+
+// The gloss above the decal mirrors the warning. The rolled lower lip
+// catches the yellow strokes of the actual destination at a grazing angle.
+function liner(width: number, measure: Measure): BayPanel['background'] {
+    const warning = text(measure, holdOn, width / 2, -74, 19, 536, '#221e1b', 800, 'middle');
+    return ({ x, y, width: span, height }) => {
+        const band = (top: number, h: number, fill: string) => rect(x, top, span, h, fill);
+        return `<defs>
+            ${gradient('headliner', ['#725d50', '#998272', '#ad9480', '#896e5c', '#705b50'])}
+            ${gradient('decoration', ['#59463c', '#ae9885', '#6d584a', '#b39d89'], true)}
+            ${gradient('casing', ['#0b0908', '#211f1c', '#2b2925', '#161413'], true)}
+            ${gradient('rail', ['#111314', '#69665d', '#ffffe4', '#504f49', '#181715', '#080909'], true)}
+            ${gradient('chrome', ['#29251f', '#fffbdf', '#92836d', '#514d47', '#837865', '#e1d8c4', '#fffadf', '#514f46'])}
+            ${gradient('door', ['#171d21', '#728589', '#354449', '#1a252a', '#162023'], true)}
         </defs>` + rect(x, y, span, height, 'url(#headliner)')
-            + glass(width / 2 - 296, -74, 592, 27, 8, '#eee1c054') + warning
-            + `<g transform="translate(0 -163) scale(1 -1)" opacity=".09">${warning}</g>`
-            + rect(x, -42, span, 2, '#fff1cf80') + rect(x, -40, span, 40, 'url(#casing)')
-            + rect(x, -38, span, 7, '#070605be') + rect(x, -33, span, 1, '#fff8ce24')
-            + rect(x, 108, span, Math.max(0, y + height - 108), '#100f0f')
-            + rect(x, 108, span, 44, 'url(#casing)')
-            + rect(x, 149, span, 12, 'url(#rail)')
-            + [32, width - 32].map(at => screw(at, -18, 3) + screw(at, 134, 3)).join('');
+            + band(-183, 87, 'url(#decoration)') + band(-96, 40, '#d9c9ac68')
+            + glass(width / 2 - 305, -93, 610, 27, 7, '#efe1c559') + warning
+            + `<g transform="translate(0 -193) scale(1 -1)" opacity=".09">${warning}</g>`
+            + band(-59, 2, '#fff1cf80') + band(-56, Math.max(0, y + height + 56), '#0e0e10')
+            + band(-53, 57, 'url(#casing)') + band(-51, 7, '#050506')
+            + band(108, 44, 'url(#casing)') + band(126, 25, '#060605')
+            + '<use href="#inside-row" transform="translate(0 147) scale(1 -.18)" opacity=".27"/>'
+            + band(152, 1, '#47413a') + band(186, 16, 'url(#rail)') + band(225, 3, '#323334')
+            + [-.3, .26, .82].map(at => glass(at * width, 240, .52 * width, 430, 28, 'url(#door)')).join('')
+            + [width * .17, width * .72].map(at => rect(at - 6, 194, 12, width, 'url(#chrome)')
+                + glass(at - 20, 183, 40, 22, 6, 'url(#rail)') + glass(at - 9, 193, 18, 19, 4, 'url(#chrome)')
+                + screw(at - 13, 191, 2.5) + screw(at + 13, 191, 2.5) + screw(at, 205, 3)).join('')
+            + [-44, width + 44].map(at => rect(at - 16, y, 32, height, 'url(#chrome)')).join('');
     };
 }
 
@@ -95,14 +145,15 @@ function breda(sign: BaySign, measure: Measure): BayPanel {
         return {
             width, height: 108,
             face: lcdGlass + rect(0, 0, width, 108, '#181411')
-                + rect(6, 14, width - 12, 80, '#382622') + lcdFace(measure, lcdRow(value, 10, 19, 56, columns), true)
+                + rect(6, 14, width - 12, 80, '#382622')
+                + '<g id="inside-row">' + lcdFace(measure, lcdRow(value, 10, 19, 56, columns), true) + '</g>'
                 + rect(6, 14, width - 12, 5, '#0e090689') + rect(6, 94, width - 12, 1, '#c9bda450'),
             background: liner(width, measure),
         };
     }
     const { width, cells } = bredaFront(sign);
     const face = lcdGlass + rect(0, 0, width, 150, '#171414') + indicators(width) + lcdFace(measure, cells);
-    return { width, height: 150, face, background: cab(width, 150, 'breda') };
+    return { width, height: 150, face, background: cab(width, 150, 'breda', sign.lighting) };
 }
 
 // Some blinds put "Station" on a second row. Break a long destination
@@ -146,7 +197,7 @@ function blinds(sign: BaySign, measure: Measure): BayPanel {
         const lettering = text(measure, row, center, y, size, measure(row, size, 700) * compression, ink, 700, 'middle');
         face += pcc ? `<g transform="translate(8 0) skewX(-7)">${lettering}</g>` : lettering;
     });
-    return { width, height: 130, face, blindSplit: left + 21, background: cab(width, 130, pcc ? 'pcc' : 'boeing') };
+    return { width, height: 130, face, blindSplit: left + 21, background: cab(width, 130, pcc ? 'pcc' : 'boeing', sign.lighting) };
 }
 
 function colorBreda(sign: BaySign, measure: Measure): BayPanel {
@@ -172,7 +223,7 @@ function colorBreda(sign: BaySign, measure: Measure): BayPanel {
         face += text(measure, row, inset + left + right / 2, split ? 67 + 56 * i : 104,
             size, measure(row, size, 700) * compression, ivory, 700, 'middle');
     });
-    return { width, height: 150, face, background: cab(width, 150, side ? 'side' : 'breda') };
+    return { width, height: 150, face, background: side ? sidePanel(width, 150, false) : cab(width, 150, 'breda', sign.lighting) };
 }
 
 // Both the editable SVG and the raster diode grid need the same boundaries.
@@ -210,7 +261,7 @@ function siemens(sign: BaySign, measure: Measure): BayPanel {
     const face = !header ? display : rect(0, 0, width, header, '#0b0c10')
         + text(measure, sign.detail.toUpperCase(), width / 2, 57, 58, width * .6, '#eceeed', 700, 'middle')
         + `<g transform="translate(0 ${header})">${display}</g>`;
-    return { width, height, face, background: cab(width, height, side ? 'side' : 'siemens') };
+    return { width, height, face, background: side ? sidePanel(width, height, true) : cab(width, height, 'siemens') };
 }
 
 const history = 'https://www.sfmta.com/blog/muni-light-rail-through-years';

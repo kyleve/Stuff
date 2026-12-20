@@ -115,6 +115,28 @@ test('switching renderers preserves unfinished mosaic fields and the same painte
     await expect(page.locator('#direction-1')).toHaveValue('EXIT');
 });
 
+test('the Boeing preview shows both ivory pillars outside the marker lights in 2D and 3D', async ({ page }) => {
+    await page.goto('./#v=3&style=boeing&name=Ocean+Beach&line=N&detail=Judah&option=&wear=0.1');
+    for (const mode of ['2d', '3d']) {
+        await page.locator('#mode-' + mode).check();
+        await ready(page);
+        const sides = await page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => {
+            const { width, height } = canvas;
+            const row = canvas.getContext('2d')!.getImageData(0, height / 2, width, 1).data;
+            return [false, true].map(right => {
+                let ivory = 0;
+                // The rubber gasket is darker than the painted car body.
+                for (let x = 0; x < width * .1; x++) {
+                    const i = 4 * (right ? width - 1 - x : x);
+                    if (Math.min(row[i], row[i + 1], row[i + 2]) > 110) ivory++;
+                }
+                return ivory / width;
+            });
+        });
+        for (const side of sides) expect(side).toBeGreaterThan(.012);
+    }
+});
+
 test('vehicle styles keep the selected renderer and their line or car number', async ({ page }) => {
     await open(page, 'muni');
     await open(page, 'lrv');
