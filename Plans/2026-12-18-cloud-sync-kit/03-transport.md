@@ -61,7 +61,7 @@ The [outer commit and its children](02-local-contexts.md#what-the-commit-tree-pr
 | One outer commit changes the destination to Spain and encloses the sheet's linked move to March 12 | **France · 10 / 10** while waiting for the parent's change | Spain · 12 / 12 |
 | Two independent outer commits, one for Spain, one for the linked move | **France · 12 / 12** is allowed if the move's dependencies are satisfied | Spain · 12 / 12 |
 
-Reverse delivery and restart between downloads. A single outer save must never expose Spain with 10 / 10. In a separate run, [move the shared day twice](01-replay.md#which-states-can-a-reader-see) and let the tablet receive only the latest records. A missing member may be delayed, deleted or already superseded.
+Reverse delivery and restart between downloads. A single outer save must never expose Spain with 10 / 10. In a separate run, [move the shared day twice](01-replay.md#which-states-can-a-reader-see) and deliver the newer commit first. Verify that the earlier tree is still accounted for even when its dates no longer win.
 
 Use a durable import context. Test a repeated child, a missing child and a later revision that supersedes just one field. Retain the original commit identities, membership, edit order, authors, timestamps, required values and compatibility requirements. Validate the entire surviving result before one root publication. A complete child alone cannot authorize an acknowledgement for the whole tree.
 
@@ -75,11 +75,28 @@ Test [newest-first undo](02-local-contexts.md#rolling-back-a-child) during a con
 
 Deliver the tablet edit and the phone's outer commit to a clean reader in both orders. The independent choices give 9–8. The later valid pair is **1–8**. The reader must neither restore March 5 nor wait for B. Verify the same outcome after combining uploads and restarting.
 
-Try one record per versioned object for mergeable stays. Check whether that representation can preserve the tree and its dependencies or needs separate commit records. A flat snapshot alone cannot express the difference between the two delivery schedules. Keep immutable observations and single-writer state distinct. The [phase 01 replay](01-replay.md#which-states-can-a-reader-see) did not model nested commits.
+### Send one outer commit
 
-For a linked move that fits one request, test [atomic writes within a supported zone](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5/recordzonechangebatch/atomicbyzone). [Fetched changes have no guaranteed order](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5/event/fetchedrecordzonechanges). An accepted write says nothing about which pieces a receiving UI has seen. Stage the fragments of a retained tree until it is complete. A later field can win without supplying a missing child. Recover that child before acknowledging the tree as complete. Publish each validated result together.
+**Each outer save of synced work produces one immutable commit.** If the editor chooses Spain and accepts the sheet’s linked move, the two changes travel as one tree. If the traveler saves them separately, two independent commits can share a request. A sheet never publishes separately. A sender can retry either independent save by its original ID.
 
-Repeat with a save too large for one request, a later unrelated edit to one member, partial delivery across restart and a missed notification. Show whether the latest records carry enough evidence to recover every retained tree without displaying intermediate values. Never split a large save into independently visible updates. If completeness cannot be established, keep the last authorized result or report unavailability. Return the smallest failing schedule to [Q-06](README.md#q-06).
+Carry the commit identity, author and time, ordered direct changes and children, original field revisions, the scope of the alternatives the author saw, evidence needed to recover the validation inputs, decisions and compatibility requirements. A later save cannot rewrite this content. A receiver still applies the declared policies to the fields and validates the complete result.
+
+Try these two encodings for the same linked move. Force a split in the test even if the move fits comfortably in one record.
+
+| Candidate encoding | What proves receipt of this commit |
+| --- | --- |
+| One CloudKit record for an ordinary save | Decode the complete tree for the expected identity. |
+| A manifest and named parts for a large save | The manifest identifies the commit and exactly which parts belong to it. Verify each part against that description, regardless of arrival order. |
+
+On an authorized returning device, receive part 2 twice before the manifest and restart. Withhold part 1, then substitute part 1 from another commit. Neither a count nor a matching position establishes completeness. Keep the old calendar visible. Deliver the correct part and verify that the linked move appears together once the remaining checks pass.
+
+Repeating an identical commit has no effect. Separately, change the contents of a retained commit under its existing ID. Require recovery before applying that input. Never overwrite the accepted commit.
+
+**Receipt and publication are separate.** A staged commit may still lose a [publication race](#check-checkpoint-publication). For ordinary sync, confirm this exact commit belongs to the authorized history before applying it remotely or clearing its export. If a checkpoint has replaced it, verify coverage through the [retirement checks](#retire-a-whole-commit-tree). Check access, compatibility, dependencies and validation before making it visible. Retry a lost reply with the same commit identity. Partial success in a batch says nothing about the other commits.
+
+Test [atomic writes within a supported zone](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5/recordzonechangebatch/atomicbyzone) where possible. [Fetched changes have no guaranteed order](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5/event/fetchedrecordzonechanges). Repeat with a save too large for one request, a later edit to one member and a missed notification. Compare record count, transferred bytes, retries and time to a complete result. Keep the last authorized result or report unavailability if recovery fails.
+
+Extend the [visibility model](../../Where/Specifications/CloudSyncKitCommitVisibility/README.md) before adopting an encoding. Run `./tla-check CloudSyncKitCommitVisibility`. Witness recovery after a partial download and restart. Require failures for counting a duplicate as a missing part or exposing a complete but unpublished tree. Replay both against the adapter. [Q-06](README.md#q-06) remains open until this works alongside [retirement](#retire-a-whole-commit-tree).
 
 ## Which work belongs to the library?
 
@@ -89,7 +106,7 @@ Start with **local-only SwiftData and [CKSyncEngine](https://developer.apple.com
 | --- | --- |
 | SwiftData locally | Persist current rows, revisions, pending work and staged imports together. Confirm recovery on a real file in [02](02-local-contexts.md). |
 | CKSyncEngine | Schedule sends and fetches, manage subscriptions, retry transient failures and report received records, send outcomes and account changes. |
-| CloudSyncKit | Persist engine state, recover pending work independently, decide what can transfer, resolve record conflicts and apply complete results. Acknowledge only the work covered by a successful send. |
+| CloudSyncKit | Persist engine state, recover pending commits independently, verify publication, merge complete inputs and acknowledge only confirmed work. |
 
 [An account change resets the engine's pending operations](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5/event/accountchange). It can also collapse several transitions while the app is closed into one event. Test removal of old access immediately on detection. Reconcile [Apple's guidance on previous-account data](https://developer.apple.com/documentation/cloudkit/cksyncengineaccountchangetype/switchaccounts) with protected recovery for the original account before choosing a retention mechanism. Pending GPS and trip data must remain inaccessible to another account.
 
@@ -97,11 +114,11 @@ Start with **local-only SwiftData and [CKSyncEngine](https://developer.apple.com
 
 - [SQLiteData](https://github.com/pointfreeco/sqlite-data/blob/1.13.0/Sources/SQLiteData/Documentation.docc/Articles/CloudKitSync.md) wraps CKSyncEngine and offers per-column conflict handling. Compare the work saved with adopting a different local database, its [account policy](https://github.com/pointfreeco/sqlite-data/blob/1.13.0/Sources/SQLiteData/CloudKit/SyncEngineDelegate.swift) and the remaining grouped-save requirements.
 - [Automatic SwiftData mirroring](https://developer.apple.com/documentation/swiftdata/syncing-model-data-across-a-persons-devices) reduces integration work. [Apple engineering describes removal of unexported data on sign-out](https://developer.apple.com/forums/thread/811294). A mirror alone cannot be our only durable copy of offline edits. Require independent protection and account isolation before reconsidering.
-- If mutable records lose necessary evidence, try [immutable commits with snapshots](README.md#what-survives-many-saves) against that failure. Changing the representation is separate from choosing a transport. Consider lower-level CloudKit operations only for a demonstrated API gap.
+- A mutable record per stay would need separate evidence linking the two ends of a move. Revisit that alternative if the [commit encoding](#send-one-outer-commit) fails the cost or delivery checks. Consider lower-level CloudKit operations only for a demonstrated API gap.
 
 ## Compare the same outcomes
 
-Use the same linked moves, split deliveries, repeated acknowledgements, incompatible writes and account changes for any candidate. Race two conditional saves to one object. Retry from the latest server record, preserving unfamiliar fields, timestamps and newer edits. Verify per-record outcomes, then read a tagged edit in both directions and on a clean installation. Inspect values and identities independently of [sync activity](../2026-12-02-where-cloudkit-diagnostics/README.md#what-a-timeline-can-tell-us).
+Use the same linked moves, split deliveries, repeated acknowledgements, incompatible writes and account changes for any candidate. Race two independent commits editing the same stay. Retry a rejected publication against the current history with the same authored inputs. Preserve unfamiliar fields, timestamps and newer edits. Verify per-record outcomes, then read a tagged edit in both directions and on a clean installation. Inspect values and identities independently of [sync activity](../2026-12-02-where-cloudkit-diagnostics/README.md#what-a-timeline-can-tell-us).
 
 ### Two deliveries of March 9
 
@@ -281,6 +298,8 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 - **On reconnect.** Show that older edits and deletes cannot destroy unseen incompatible data. Delayed required dependencies need recovery or an explicit unavailable result. Empty history and an incomplete download must remain distinguishable.
 
 ## Refinement and resume point
+
+December 21 · compare [single-record and split commits](#send-one-outer-commit). Neither layout has been verified. Keep the transport choice under [Q-03](README.md#q-03) open.
 
 December 21 · test [whole-tree retirement](#retire-a-whole-commit-tree) separately from combining uploads. Establish how to verify complete membership when a receiver has only part of a save.
 

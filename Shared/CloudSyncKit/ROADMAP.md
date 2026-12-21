@@ -66,6 +66,6 @@ Measure storage growth, including attachments and repeated edits. Before removin
 
 ## When would a permanent history be worth it?
 
-Reconsider immutable commits with periodic snapshots only if current objects cannot preserve complete results at acceptable cost. Use the same [two linked moves](../../Plans/2026-12-18-cloud-sync-kit/01-replay.md#which-states-can-a-reader-see) and revision workloads. Measure download size, replay time, snapshot cost and storage growth. Show how an older offline writer can rejoin after compaction. Preserve the context API so WhereCore never has to replay events itself.
+The [initial design](../../Plans/2026-12-18-cloud-sync-kit/README.md#what-survives-many-saves) already exchanges immutable outer commits. Verified checkpoints let CloudSyncKit retire covered trees while WhereCore reads indexed values through contexts. Consider retaining every commit only if a concrete feature needs historical reconstruction. Measure download size, replay time and storage growth against the same workload with retirement enabled.
 
 A history inspector, replay tools for developers, broader migrations and other clients can follow concrete needs. Keep diagnostics synthetic or appropriately redacted. Revisit automatic upcasting and partial availability with [STU-206](https://linear.app/kve/issue/STU-206) and [STU-210](https://linear.app/kve/issue/STU-210) before changing what a traveler sees in a report.

@@ -403,7 +403,11 @@ A later complete [move to the 14th](01-replay.md#which-states-can-a-reader-see) 
 
 ## Save current values and pending work together
 
-Try a single local-only SwiftData store. Make each outer save durable in one transaction across types, including the commit tree, values, field revisions, tombstones and pending exports. A successful save can then notify readers once even if the network remains unavailable. Failure leaves the prior state intact. Keep incomplete imports staged across restart. Apply verified updates together without echoing them back.
+Try a single local-only SwiftData store. For a nonempty outer save of synced changes, persist the [immutable commit](03-transport.md#send-one-outer-commit), its pending export and the updated indexed values, revisions and tombstones in one transaction. A crash must leave either the previous state or all three together. Notify root readers once after success, even offline. Keep incomplete imports staged across restart. Apply verified updates together without echoing them back.
+
+Save Spain and the linked dates offline, then change Spain to Italy in another save. Restart before sending either. The calendar must read Italy directly from the current values. Inspect the queue and require the two original trees in order. Reconstructing the first payload from today's rows could send Italy under Spain's identity.
+
+Interrupt batching those two commits, restart and retry them separately. Confirm Spain while Italy is still pending. Only Spain leaves the export queue. Both trees remain intact until retirement. Rebuild indexes and reopen the store. Ordinary reads must work without replaying the entire history.
 
 Replay both [identical drafts](#what-the-commit-tree-preserves) with and without rollback. Check the child's stable ID across a retried sheet save, the parent’s independent edits, both dates at every observation and one atomic root publication for a nonempty save. Retry the original sheet save after rolling it back while the parent is still open. The late retry must not reinsert the child. A canceled parent or a fully reverted draft must leave no export. Verify that a failed outer save preserves the pending tree for a safe retry.
 
@@ -411,8 +415,6 @@ Check two ways that keeping a tree could change the result by accident.
 
 - **Reversion.** Let the sheet choose Spain and move both dates. Change Spain back to France in the parent before saving. The dates survive, but the region is unchanged from the outer baseline. Give a disconnected tablet an earlier edit to Italy. Require Italy and 12 / 12 after merge. Emitting a newer France would lose Italy.
 - **Equal times.** Repeat [the two competing moves](01-replay.md#when-two-moves-tie) as child commits. Give the enclosing commits IDs that sort in the opposite order to the children. The same original move must win both endpoints, regardless of how each editor wrapped it.
-
-Check interruption on either side of saving and combining queued work, including a late acknowledgement for the replaced upload. Reopen the file and verify every accepted edit or its successor. Rebuild indexes from current data. Keep pending work intact. Requiring an entire commit log to recover would defeat [the proposed representation](README.md#what-survives-many-saves).
 
 ### One stay still uses the import
 
@@ -435,6 +437,8 @@ An [unsupported experimental development copy](04-where.md#replacing-an-experime
 Keep `.resyncRequired` across restart while a fresh download is needed. Stay locked with Retry while offline or while [an upload is uncertain](03-transport.md#test-a-development-replacement). Preserve device-only consent and account and version checks. Install the replacement and retire the old queue together only after [verifying the download](03-transport.md#verify-the-first-download). This local replacement sends no tombstones and never resets the shared history.
 
 ## Refinement and resume point
+
+December 21 · verify the [durable queue and indexed values](#save-current-values-and-pending-work-together) through two offline saves. The in-memory replay predates immutable commit transfer.
 
 December 21 · check the [large import](#one-stay-still-uses-the-import) across restart and retirement. [01b](01b-equivalence.md#what-the-comparison-showed) did not model trees.
 

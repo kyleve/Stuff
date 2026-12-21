@@ -2,7 +2,7 @@
 
 A traveler changes the destination of a stay on their iPhone. Their offline iPad still shows the old destination when they extend the trip. Both saves succeed. Today, choosing either complete stay can discard a deliberate edit.
 
-WhereCore would declare what each change means. **CloudSyncKit** would handle how devices save, exchange and combine those changes. A consumer checks [access at startup](#before-the-first-edit) before offering a local editor, even when the network is unavailable.
+WhereCore declares what changes mean and reads current values through a context. In the proposed design **CloudSyncKit** queues each [immutable outer commit](03-transport.md#send-one-outer-commit), exchanges it with other devices and merges the edits into indexed local values. [Verified checkpoints](#when-can-a-commit-tree-retire) can replace covered history. The app checks [access at startup](#before-the-first-edit) before offering an editor, even offline.
 
 **[Phase 01 results](experiment-results.md)** · Independent field edits survived. Keeping just the winning revision gave the wrong answer in four of six clock orders. A linked move also needed the dates used to validate it. The [conflict policies](#q-02) and [nested commit rules](#q-06) came later. Their implementation and real delivery remain unverified.
 
@@ -14,7 +14,7 @@ WhereCore would declare what each change means. **CloudSyncKit** would handle ho
 
 | Decision | Evidence still needed |
 | --- | --- |
-| [Q-06 · What a commit must retain](#q-06) | Keep each [commit tree](03-transport.md#retire-a-whole-commit-tree) intact until retirement. How can a receiver tell it has every required part of a save? |
+| [Q-06 · What a commit must retain](#q-06) | Verify [all parts of a retained save](03-transport.md#send-one-outer-commit). After retirement verify the surviving effects and the validation inputs they still need. |
 | [Q-04 · When a device can open history](#q-04) | Verify the [first download](03-transport.md#verify-the-first-download), expiry and account changes across interrupted syncs and mixed app versions. |
 | [Q-03 · Which transport to use](#q-03) | Establish whether the [local store and CloudKit candidate](03-transport.md#which-work-belongs-to-the-library) deliver those guarantees before adoption. |
 
@@ -38,7 +38,9 @@ Keeping both whole revisions preserves evidence, yet neither says which field th
 
 ## What survives many saves?
 
-**Start with versioned objects.** An outer save groups its own edits and accepted child commits into a [commit tree](02-local-contexts.md#what-the-commit-tree-preserves). A context can flatten the tree for a read while retaining the structure for rollback and sync. Last write wins by default for each independently editable value. [Declared merge policies](02-local-contexts.md#one-policy-interface) can refine that choice. A recipient needs the combined result and can skip displaying intermediate states. A later destination edit cannot override a departure the author left untouched.
+**Read current objects locally. Sync each outer commit as a unit.** When a traveler saves a destination change and a linked date move in one editor, CloudSyncKit updates the local values and queues one [immutable commit tree](02-local-contexts.md#what-the-commit-tree-preserves) in the same transaction. The receiving device validates and applies the surviving changes together.
+
+The commit defines which changes belong together. [Field and group policies](02-local-contexts.md#one-policy-interface) still decide which values win. A later destination edit cannot override a departure the author left untouched.
 
 Illustrative offline edits to the same stay. Both devices start in France through March 10. Times are UTC on the same day.
 
@@ -51,7 +53,7 @@ Illustrative offline edits to the same stay. Both devices start in France throug
 | Current values after combining the phone's saves | **Portugal · 11:00** | **March 12 · 10:00** |
 | Required result on both | **Portugal · phone** | **March 14 · tablet** |
 
-Giving the entire upload an 11:00 timestamp would erase the tablet's edit. Keep the original author, time and revision with each surviving value. Support combining pending work when it preserves the result of delivering the separate saves, including after a retry. Combining uploads preserves each retained tree and the boundaries between independent saves. Keep uploads separate when that cannot be established.
+The phone can send its three commits in one batch. Each keeps its identity, tree and original edit times. Giving the entire batch an 11:00 timestamp would erase the tablet’s edit. A receiver may skip displaying intermediate states. Splitting a large commit across records still gives it only one publication boundary.
 
 Try one local store with three kinds of data.
 
@@ -61,7 +63,7 @@ Try one local store with three kinds of data.
 | Published commit trees, pending exports and partial imports | [Retire whole trees](#when-can-a-commit-tree-retire) once their effects are covered. Retain pending work through ordinary refreshes and retries. A late acknowledgement cannot retire newer work. |
 | Tombstones, ownership and compatibility evidence | Keep as long as an old writer or returning installation could still need them. A drained queue alone proves nothing about that. |
 
-This replaces the [original proposal](https://github.com/kyleve/Stuff/blob/2de4d09d7ada59c5f65f6f866818ac213f4397a4/Plans/2026-12-18-mr-sync/README.md) for an immutable log and a separately rebuilt view. Where needs correct current results. There is no general requirement to browse prior edits or recover losing scalar values. If [01](01-replay.md) or [03](03-transport.md) finds a guarantee we cannot meet, replay the failing case against immutable commits and periodic snapshots before reconsidering that cost.
+This revises the December 19 plan to transfer mutable objects. The [original proposal](https://github.com/kyleve/Stuff/blob/2de4d09d7ada59c5f65f6f866818ac213f4397a4/Plans/2026-12-18-mr-sync/README.md) paired immutable commits with a separate rebuilt view. Test keeping indexed objects and commits in one local store in [02](02-local-contexts.md#save-current-values-and-pending-work-together). CloudSyncKit handles replay. Where has no general requirement to browse past edits or retain every commit permanently.
 
 ### When can a commit tree retire?
 
@@ -107,6 +109,7 @@ If the time since that sync exceeds the configured retention interval, [Where sh
 
 ## Review focus
 
+- [One save in several pieces](03-transport.md#send-one-outer-commit) What prevents a duplicated part or an unpublished save from moving the calendar?
 - [One untouched stay](#when-can-a-commit-tree-retire) How can the last stay keep its original author after the entire import tree retires?
 - [The same extension after compaction](01b-equivalence.md#compare-the-same-future) Can both phones show 1–8 now yet disagree about who supplied the arrival after the next save?
 - [Extending a stay](02-local-contexts.md#when-a-hidden-arrival-can-return) Why does saving March 12 on the tablet settle the known conflict while changing the destination leaves it open?
@@ -182,6 +185,8 @@ December 21 · the owner requested [01b](01b-equivalence.md), a bounded PlusCal 
 
 December 21 · the owner chose [whole-tree retention](#when-can-a-commit-tree-retire) after 01b. Revised outlines 02 and 03 and the [roadmap](../../Shared/CloudSyncKit/ROADMAP.md#what-can-we-safely-forget) on [#754](https://github.com/kyleve/Stuff/pull/754). Next discuss how a receiver checks [complete delivery](#q-06). Design only.
 
+December 21 · the owner chose the immutable outer commit as the [unit of synchronization](#q-05). Revised outlines 02–04 and the roadmap on [#754](https://github.com/kyleve/Stuff/pull/754). Continue [Q-06](#q-06) with validation inputs. Design only. No further implementation or live sync requested.
+
 ## What crosses the boundary?
 
 WhereCore owns the meaning of a trip, the rules for valid dates and what someone confirmed in a preview. It declares stable identities, field policies, validators and which relationships matter for a result. CloudSyncKit tracks changes, removes duplicates, checks compatibility and runs the rules at each commit. It also owns storage, transfer and observation. The app still chooses the account, store and recording authority through its existing services. Views continue to use [WhereServices](../../Where/WhereCore/Sources/WhereServices.swift).
@@ -225,7 +230,7 @@ Preserve Swift value semantics and the ability to create values without a databa
 | Schema revision | A frozen description of the [synced model](02-local-contexts.md#describe-the-sync-model) and its declared rules. Compatible additions can change this without raising the minimum data version. |
 | Data version | The minimum semantics a reader or writer needs. Separate from the app build, the edit revision and the portable archive format. |
 | Change | One deliberate mutation, including a clear or deletion. Retain its identity, original time, author and enough evidence to distinguish supersession from concurrent edits. |
-| Commit | An identifiable unit of change applied atomically to one context. It can contain other commits and retains its identity on retry. Remote readers publish all surviving effects of the outer commit together. |
+| Commit | An identifiable unit applied atomically to one context. Only the saved outer tree is transferred. Its identity and authored content stay fixed across batching, retries and delivery in parts. |
 | Snapshot | One consistent local view across the reads that produce a result. It cannot establish whether all remote history has arrived. |
 | Context | A scope for reading, observing and applying commits. An editor can undo its newest pending commit or discard the whole draft. Only the outer save makes editing work durable and visible to root readers. An import context persists pending input separately. |
 
@@ -269,7 +274,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 | --- | --- | --- | --- |
 | R-01 | Preserve typed identity, Swift values and declarative model policies behind a context API. Compose standard and custom merge rules for fields and groups. Let them reuse validators declared on the type. Require an explicit failure policy for each validator at compile time. | US-04 | [02](02-local-contexts.md), [04](04-where.md) |
 | R-02 | Save only net field edits and explicit decisions. Combine independent edits. Default to the latest scalar edit. A [stay date edit](02-local-contexts.md#when-a-hidden-arrival-can-return) accepts the displayed range for known conflicts. Unseen edits still compete. Explicit deletion beats concurrent edits to the same ID. Preserve revisions, authors and times through selection, consolidation and retries. | US-01 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
-| R-03 | Validate authored changes and the complete result at each commit boundary. Keep each saved tree intact until [verified retirement](#when-can-a-commit-tree-retire). Validate and undo the newest pending commit and its subtree atomically. Publish the surviving outer commit atomically across types, including after partial delivery. Readers can skip displaying superseded states. | US-02 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| R-03 | Validate authored changes and the complete result at each commit boundary. Sync each [immutable outer commit](03-transport.md#send-one-outer-commit) as one unit. Keep its tree intact until [verified retirement](#when-can-a-commit-tree-retire). Validate and undo the newest pending commit and its subtree atomically. Publish the surviving outer commit atomically across types, including after partial delivery. Readers can skip displaying superseded states. | US-02 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-04 | Verify and install the full history through the [catch-up check](03-transport.md#when-to-stop-catching-up) before first use, including setup decisions. Bound any extra wait and resume sync without gaps. Preserve unknown compatible data. Prevent incompatible policy execution, unsafe reads, partial reports and destructive older writes, including through delete, reconnect and recovery. | US-03 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-05 | Keep edits durable and queries fast. Measure revision cost. Recover values and pending work across restart, index repair and ordinary retries. Allow unpublished edits to be lost on verified replacement only after [confirmed expiry](#when-a-device-must-start-fresh) or under the [development exception](04-where.md#replacing-an-experimental-development-build). | US-01, US-03, US-04 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-06 | Use time since the last successful sync for the [offline access check](02-local-contexts.md#check-access-before-editing). Report access at startup and when it changes. Enforce permission through commit. Isolate accounts, generations, recording authority, extension grants and pending work through transfer, retirement and restart. | US-03 | [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
@@ -351,11 +356,13 @@ December 20 · the owner chose [one verified export](04-where.md#start-one-histo
 
 ### Q-05
 
-**Closed · R-01–05, all phases.** On December 19 the owner agreed to [versioned objects and temporary pending commits](#what-survives-many-saves). Remote readers may skip displaying intermediate states. Each published state must include a complete, validated result. Test the representation and its cost before building the public API. The immutable log remains a fallback. [Review](#plan-review) confirmed the change across all phases.
+**Closed · R-01–05, all phases.** On December 19 the owner chose versioned objects and temporary pending commits. [01](experiment-results.md) measured an in-memory representation that could combine edits before sending. Its byte counts do not predict the cost of retaining each outer save.
+
+December 21 · the owner chose [immutable outer commits for synchronization](#what-survives-many-saves), replacing the mutable object as the proposed unit of transfer. Keep versioned objects for local reads and field-level merge. CloudSyncKit owns the queue, transfer, replay and checkpoint installation. A single record for an ordinary save and a manifest for a split save are [candidates to test](03-transport.md#send-one-outer-commit). [Q-03](#q-03) still governs the transport and [Q-06](#q-06) the evidence needed to apply a commit. [Review](#plan-review) covers the revised design.
 
 ### Q-06
 
-**Open · R-01–05, R-08, blocks choosing the storage and transfer representation in 02 and 03.** Can each recipient recognize all surviving parts of a save after overlapping writes replace individual records? December 19 · [01](experiment-results.md#why-a-valid-save-can-get-stuck) reached the latest linked pair, but membership alone stalled when dates depended on other fields. Carrying forward the surviving requirements and the opposite endpoints used during validation let all four dates apply together.
+**Open · R-01–05, R-08, blocks adopting a storage format and delivery protocol in 02 and 03.** Can a recipient verify a save and its dependencies when later commits change some of the same fields? December 19 · [01](experiment-results.md#why-a-valid-save-can-get-stuck) reached the latest linked pair, but membership alone stalled when dates depended on other fields. Carrying forward the surviving requirements and the opposite endpoints used during validation let all four dates apply together.
 
 December 20 · a [later edit](02-local-contexts.md#what-must-hold-across-retries) must distinguish a retry from an unseen change, even when a selected field keeps an earlier revision. Check the cost of longer chains and [what CloudKit actually delivers](03-transport.md#what-must-the-receiver-know). A server accepting a batch cannot establish the receiving UI's state.
 
@@ -387,7 +394,9 @@ December 21 · [01b](01b-equivalence.md#what-the-comparison-showed) preserved th
 
 December 21 · the owner chose to [keep each tree intact](#when-can-a-commit-tree-retire) to avoid partial pruning. This settles the unit of retirement. A new device needs the original child membership during [ordinary import](03-transport.md#what-must-the-receiver-know). After verified retirement it needs the surviving effects, including any original identities that can still decide a conflict. [01a](01a-compaction.md) and [01b](01b-equivalence.md) did not check nested trees.
 
-**Still open.** What evidence lets a receiver verify a complete outer save when parts arrive separately or a newer edit replaces one field? Test the same histories [before and after retirement](03-transport.md#retire-a-whole-commit-tree). [Q-04](#q-04) also governs returning installations.
+December 21 · [Q-05](#q-05) fixes the unit of transfer. Batching may share a request. It cannot discard a retained save or give a child a separate publication. A complete payload alone establishes neither its publication nor the completeness of account history.
+
+**Still open.** How will a reader verify [every part of a retained commit](03-transport.md#send-one-outer-commit) and recover the exact inputs used to validate it? Compare including the unchanged endpoint and its revision with referencing a value that may need to be fetched. [After retirement](03-transport.md#retire-a-whole-commit-tree), test whether the checkpoint preserves the surviving effects and any inputs still needed, without fetching discarded parts. [Q-04](#q-04) governs the full history through a revision.
 
 ## Plan review
 
@@ -512,9 +521,11 @@ December 21, 2026 · independent model review against `9a30bc979` identified a s
 
 December 21, 2026 · source `736de1d5c` on #754. Reviewed [whole-tree retention](#when-can-a-commit-tree-retire) in 02, 03 and the roadmap. An independent reader asked how one unchanged stay can survive retirement and which Spain edits to compare. Linked the large import, compared the two single-save histories and rechecked both passages. Independent technical review caught that a newer field could appear to excuse a missing child. Clarified that readers may skip displaying an earlier state while still needing to recover the retained tree. Checked catch-up, retries and acknowledgement. [03](03-transport.md#retire-a-whole-commit-tree) now records why the earlier visibility check is insufficient and which cases to model next. No implementation or new model checks.
 
+December 21, 2026 · source `a0b944852` on #754. Reviewed [commit transfer](03-transport.md#send-one-outer-commit) in 02–04 and the roadmap. An independent reader mistook two queued saves for competing moves. Kept the retry beside Spain and Italy and compared the same calendar under both encodings. Independent technical review caught that requiring every old part after retirement would defeat the large import example. Rechecked [Q-06](#q-06) against retained trees and checkpoint recovery. The earlier models and byte counts do not verify this proposal. No new implementation or trial.
+
 ## Review and delivery
 
-[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Subsequent design decisions in 02–04 postdate 01a's checks. The equivalence revision covers 01b and adds the resulting checks to outlines 02 and 03. The whole-tree decision revises those two outlines.
+[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Subsequent design decisions in 02–04 postdate 01a's checks. The equivalence revision covers 01b and adds the resulting checks to outlines 02 and 03. The whole-tree decision revises those two outlines. The commit transfer decision revises outlines 02–04.
 
 | Decision | Named revision |
 | --- | --- |
@@ -542,3 +553,4 @@ December 21, 2026 · source `736de1d5c` on #754. Reviewed [whole-tree retention]
 | [Accepting displayed stay dates](02-local-contexts.md#when-a-hidden-arrival-can-return) | `24dd0827-64b4-4e47-9a48-2b909cabcfc3` |
 | [Compaction equivalence](01b-equivalence.md) | `c128a8e9-ac8f-4584-814a-5a8ce288d1ff` |
 | [Whole-tree retention](#when-can-a-commit-tree-retire) | `74f40f09-3149-4a6a-989f-e96d439df36a` |
+| [Outer commits as the unit of sync](#q-05) | `d398be69-c21e-4f4d-a724-9a8a4fa00380` |
