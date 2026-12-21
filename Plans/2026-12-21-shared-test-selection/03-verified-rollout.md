@@ -1,6 +1,6 @@
 # 03 — Enable affected tests behind verified coverage
 
-- Status: blocked
+- Status: executing
 - Depends on: [02 · Compare on CI](02-compare-on-ci.md)
 - Shared context: [Overview](README.md) · [R-05 to R-07](README.md#requirements) · [US-03](README.md#user-stories)
 
@@ -84,12 +84,13 @@ Before any build, an unusable candidate chooses explicit full coverage. A broken
 
 ## Decisions and progress
 
-[Q-02 and Q-04](README.md#questions-and-resolutions) set the production and nightly requirements on December 21. The rollout order, time of night and comparison minimum are engineering proposals.
+[Q-02 and Q-04](README.md#questions-and-resolutions) set the production and nightly requirements on December 21. The owner confirmed on December 21 that the test-only switch should stay in draft until the agreed live checks pass.
 
 - [x] Implement and test the independent full nightly safeguard locally.
 - [ ] Deploy and verify the safety net and collect comparisons.
 - [x] Exercise workers and reuse locally with deployment set to comparison.
-- [ ] Verify the four-job workflow and coverage artifact on CircleCI.
+- [x] Verify the four-job workflow and coverage artifact on CircleCI.
+- [ ] Prepare the test-only switch for review in a draft PR. Keep main in comparison until the live checks pass.
 - [ ] Enable eligible classes separately, measure results, review and publish.
 
 ## Execution record
@@ -120,11 +121,17 @@ Independent review reproduced a failed coverage job hidden by an earlier success
 
 The [CI discovery command](../../Tools/README.md#reusing-pr-validation-on-main) passed 186 tests. The related runner, distribution, shard, import and selection checks passed 198 tests. `python3 -m unittest discover -s .circleci/Tests` passed 61 tests. These groups overlap. `./snapshot-shards check`, `./shellcheck`, `mise exec -- npm run lint`, `mise exec -- ./sync-agents --check` and `git diff --check` passed.
 
+### Hosted verifier on December 21
+
+[#799](https://github.com/kyleve/Stuff/pull/799) merged at `7ae4980d3`. On its head `517ef9226`, [GitHub CI](https://github.com/kyleve/Stuff/actions/runs/50907097086/attempts/1) passed all six validation jobs, including 13 model concerns. Both scheduled jobs skipped. The offline diagnostic verified GitHub's exact merge checkout `c173c9f88` and the Mac preview matched the local preview.
+
+[CircleCI](https://app.circleci.com/workflow/6ebed074-35e2-4325-91d5-daaa560dcc1a) ran all four jobs. The [verifier](https://app.circleci.com/workflow/6ebed074-35e2-4325-91d5-daaa560dcc1a/job/8d1d13aa-45ca-486c-8d07-49004d57714e) accepted five reports for 24 unit bundles (3,315 cases) and 85 snapshot suites (93 cases). The native evidence reader accepted the real job IDs and dependencies. Insights attributed 31 seconds and three credits to the verifier including startup and workspace attachment, within 850 seconds and 9,028 credits for iOS CI. Setup added 13 seconds and one credit. The executable change forced the full fallback. This validates the verifier without measuring savings.
+
 ## Resume point
 
-The [first hosted comparison](02-compare-on-ci.md#hosted-comparison-on-december-21) passed before the verifier existed. First inspect the new #799 run for the four successful jobs, five reports, matching dependencies and `comparison/coverage.json`. Check the corresponding GitHub attempt. Include verifier workspace transfer and startup in the timing and cost record.
+On December 21 the owner requested a draft for the test-only switch after merging #799. Prepare it separately from production filtering. Keep the draft on hold until the checks below pass.
 
-**Rollout is blocked on live evidence.** The schedule can run only after deployment to main. Record a successful changed-main night and complete ordinary comparisons on one test-only PR and one production PR. Follow the reviewed rollout order, controls and seven-day measurements before expanding. No merge is authorized.
+**Rollout is blocked on live evidence.** The schedule is now on main. Record a successful changed-main night and complete ordinary comparisons on one test-only PR and one production PR. Follow the reviewed rollout order, controls and seven-day measurements before expanding. No merge is authorized.
 
 ## Outcome
 
