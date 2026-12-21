@@ -126,7 +126,40 @@ In this sketch `Current.json` points to 002. A developer changing the model gene
 
 Include stable model and field IDs, encodings, defaults, relationships, deletion rules, compatibility requirements and the identities and versions of merge policies, validators and failure policies. Retain retired IDs so an old device's field cannot acquire a new meaning. Omit incidental Swift names, declaration order and build metadata when they have no effect on stored data or behavior.
 
-Require an explicit compatibility decision for a changed rule. Compare two models with identical fields but different rules for same-day stays. A descriptor cannot detect every change inside a Swift function. Pair declared rule versions with [historical behavior tests](03-transport.md#replay-past-models). Whether a new field needs an explicit declaration or defaults to requiring an upgrade remains open.
+Require an explicit compatibility decision for a changed rule. Compare two models with identical fields but different rules for same-day stays. A descriptor cannot detect every change inside a Swift function. Pair declared rule versions with [historical behavior tests](03-transport.md#replay-past-models).
+
+### Adding a synced field
+
+Require a compatibility argument for **every new synced field**. Leave it off an optional field and require a build diagnostic naming the declaration, just as for a missing validation policy. There is no implicit upgrade or permission to ignore a field.
+
+Consider the [color and exclusion additions](04-where.md#when-to-freeze-the-model). Here 7 is the minimum **data version** needed to interpret the exclusion. The bundle records that model as schema revision 004. The spellings below are illustrative.
+
+| Choice | Promise made by WhereCore | Check owned by CloudSyncKit |
+| --- | --- | --- |
+| `.preserveUnknown` | An older client can still interpret, validate and edit the stay correctly without the color. | Carry the opaque value and its revision through edits, retries and consolidation. Never reauthor the color. |
+| `.requiresVersion(7)` | Readers must understand the exclusion to count days correctly. | Keep the requirement with the data. Block unsupported access before running domain rules. |
+
+The newer writer must encode enough information for a supported older client to enforce the choice without knowing the field's Swift name. A missing record in a partially received commit still blocks publication. A client that drops unfamiliar data on save cannot qualify for the first row.
+
+**Reading the other direction.** A new reader also needs to interpret a stay created before either addition. First verify the old record is complete and the writer could legitimately omit the field. A partial download, an explicit clear and a field that never existed have different meanings.
+
+| Field absent from the old model | What the new reader does |
+| --- | --- |
+| Optional display color | Read `nil`. An explicit clear still has its own revision. |
+| Required exclusion with an explicit fallback of `false` | Keep counting the stay as before. |
+| Required field without a safe fallback | Require a migration before using the affected data. Never invent a value. |
+
+Illustrative additions from two different schema revisions, shown together for comparison.
+
+```swift
+@Synced(.latestEdit, compatibility: .preserveUnknown)
+let displayColor: String?
+
+@Synced(.latestEdit, compatibility: .requiresVersion(7), missing: .use(false))
+let excludedFromDayCounts: Bool
+```
+
+The fallback supplies a value for reading. It creates no edit, author or timestamp. Saving a different field leaves the original absence intact. A required addition with no fallback needs an explicit migration plan and evidence that the data can be converted before adoption. The initial scope excludes a general migration engine.
 
 ## When to validate
 

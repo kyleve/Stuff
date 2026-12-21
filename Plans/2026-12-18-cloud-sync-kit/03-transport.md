@@ -103,7 +103,22 @@ Start with **local-only SwiftData and [CKSyncEngine](https://developer.apple.com
 
 Use the same linked moves, split deliveries, repeated acknowledgements, incompatible writes and account changes for any candidate. Race two conditional saves to one object. Retry from the latest server record, preserving unfamiliar fields, timestamps and newer edits. Verify per-record outcomes, then read a tagged edit in both directions and on a clean installation. Inspect values and identities independently of [sync activity](../2026-12-02-where-cloudkit-diagnostics/README.md#what-a-timeline-can-tell-us).
 
-Use the [two date conflicts](02-local-contexts.md#which-dates-should-survive) to test the evidence in the latest records. Starting at March 1–10, the phone moves arrival to March 9. The tablet still sees March 1 when it later shortens the stay to March 8. A reference to a discarded March 1 cannot supply the tablet's valid March 1–8 pair. A clean reader must recover the actual values and their original revisions after consolidation. Drop the companion value deliberately and verify that the reader waits or recovers it. After a reader resolves both changes to March 1–8 and makes the [follow-up edit to March 12](02-local-contexts.md#what-must-hold-across-retries), deliver the old March 9 arrival last. Verify that a clean reader also gets March 1–12 and can distinguish that retry from a new edit.
+### Two deliveries of March 9
+
+Start with the [same March 1–10 stay](02-local-contexts.md#which-dates-should-survive), originally saved on the phone. Three devices edit it independently. Another device moves arrival to March 9 at 08:30 UTC (edit B). The phone makes the same change at 09:00 (edit A). A disconnected tablet shortens the stay to March 8 at 10:00.
+
+Give an editor just one of the two arrival edits and the tablet's departure. In both runs, 9–8 is invalid, so the later valid pair is 1–8. The traveler then [extends only the departure to March 12](02-local-contexts.md#what-must-hold-across-retries). Deliver the **identical phone edit A** to a fresh reader after the extension in each run. Only what the editor saw differs.
+
+| Arrival edit seen before the extension | Expected dates after A | Required arrival evidence |
+| --- | --- | --- |
+| A from the phone | **1–12** | Keep the original March 1 revision. The editor saw A resolved already. |
+| B from the other device | **9–12** | Use A's original author, time and revision. A was unseen and outranks March 1. |
+
+Compare three candidates on a fresh reader receiving only consolidated state. Start with references to the companion date. Remove the referenced March 1 and require a wait or recovery. Next retain the actual date and its original revision. That can reconstruct the pair, but the two messages still need separate treatment. Finally carry which competing edits the editor had already seen resolved. Preserve the original author of March 1 throughout. An automatic merge must produce no new authored edit.
+
+Repeat with reversed delivery, duplicate messages and restart. Compare with uncombined delivery. Reject any representation that needs discarded history, creates a new author or conflates the two March 9 edits. Record retained bytes and identities as the same writer edits repeatedly and as new writers appear. This comparison tests one conflict group. Repeat the [linked move](#what-must-the-receiver-know) before making a storage decision under [Q-06](README.md#q-06).
+
+### Validation across versions
 
 Compare three imports using the [same validator and failure policy](02-local-contexts.md#when-a-failure-policy-runs). Assume a compatible reader with a safe baseline. None of these imports should queue a local upload.
 
@@ -128,6 +143,10 @@ Compare separate and combined transfers for [01's offline workloads](01-replay.m
 Test new readers against synthetic records encoded by previous writers. Freeze the inputs and expected outcomes independently of the current encoder. A rewritten old fixture could hide a regression. Start with standalone fixtures so this transport check can run independently of 02. [04](04-where.md#when-to-freeze-the-model) integrates the same cases with the model bundle.
 
 Run a new writer → supported older writer → new reader round trip. Give a stay a color, edit its departure on the older writer, restart and verify both the new date and the exact original color bytes and revision. Exercise an older writer creating a stay without a color too.
+
+Read a pre-existing stay on the newer app, change only its departure and inspect the upload. The app must never write an inferred color or exclusion as a side effect. Delay a real color from a compatible newer writer and check that a value shown while reading old data cannot win against it. Separately retry a stale older writer's date patch after the newer writer changes the color or explicitly clears it. Verify the newer color or clear and its revision survive both consolidation and restart.
+
+Remove the fallback from a required addition and supply no migration. Require adoption to stop. Deliver only part of a commit from a writer that knows the field. Require the reader to wait for the missing input, even if a fallback exists for old records.
 
 For an incompatible change to day counts, check that the old reader blocks before reporting, merging or deleting once it learns the requirement. Include an offline delete racing the newer write. Then revert the exclusion feature after a device saves an excluded stay. Keeping the bytes and version number alone would let the reverted build count that stay again. Require it to honor the exclusion or block before displaying totals or writing.
 
@@ -154,6 +173,16 @@ On a clean reader, deliver the extension before the tablet edit in one run and a
 Test a stale response after the correction arrives. Also test an answer that goes stale **while the issue stays open**. In a separate run, let the tablet shorten its stay again to March 10–10 before seeing the phone's move. Deliver this newer revision to the phone between previewing the original issue and saving a response. The phone still shows 12 / 12, but issue observers must see the changed evidence. In both cases the stale response must produce no write or upload.
 
 Separately, let two offline devices save different valid corrections before either sees the other. Merge those commits under the usual rules. With equivalent evidence, require the same valid outcome or the same remaining issue. Check access again after an account switch so an old response cannot affect another account.
+
+## Publish the initial history once
+
+For [the first transition](04-where.md#start-one-history-from-one-verified-export), test the moment the approved baseline becomes visible. A device joining a planned import must wait while publication is pending, even if its first download finds zero records. Only a verified empty account with no pending import can proceed to new-user setup. An archive alone grants no authority to publish.
+
+Stage the March 10 export. Reconcile the tablet's pending extension and approve a replacement export through March 12. Deliver the March 10 publication request first. Exactly one winner is insufficient if the wrong export can win. At acceptance, require the current approval to match the exact export, intended account and new history. Reject the stale request even when nothing has been published yet.
+
+Stage an incomplete copy, interrupt the importer, retry and race a different proposed baseline for the same account. Drop the successful reply and accept a normal edit after publication. A retry must discover the existing result and preserve the later edit. It must never create a second history, replay the import as edits or overwrite the edit. On account change or uncertain publication, remain closed until authority and outcome can be verified.
+
+Before adoption, extend the [checkpoint publication checks](#check-checkpoint-publication) with an account awaiting its first history, two proposed imports and a joining reader. Run `./tla-check CloudSyncKitCompaction` with the added schedules. Require only the approved export to win and become visible in full. Include failing controls for approving whichever request arrives first, a reader opening staged records and an unconditional retry replacing an accepted edit. The completed [compaction experiment](01a-compaction.md) starts with a published history and cannot establish these claims.
 
 ## Check checkpoint publication
 

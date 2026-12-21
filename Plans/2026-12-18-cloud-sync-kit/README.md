@@ -8,6 +8,18 @@ WhereCore would declare what each change means. **CloudSyncKit** would handle ho
 
 **[Compaction check](01a-compaction.md#what-the-race-showed)** · Checking just before sending a replacement can lose a later save. The bounded candidate kept every required fact reachable by checking the revision at publication and keeping uncertain uploads. It predates [forced resync after expiry](#when-a-device-must-start-fresh). No production compaction or data removal is authorized.
 
+## What remains to settle
+
+| Decision | Evidence still needed |
+| --- | --- |
+| [Q-06 · What a commit must retain](#q-06) | Can a fresh reader distinguish a rejected edit arriving again from a new edit with the same value? Compare [the two March 9 deliveries](03-transport.md#two-deliveries-of-march-9) before choosing storage. |
+| [Q-04 · When a device can open history](#q-04) | Verify the [first download](03-transport.md#verify-the-first-download), expiry and account changes across interrupted syncs and mixed app versions. |
+| [Q-03 · Which transport to use](#q-03) | Establish whether the [local store and CloudKit candidate](03-transport.md#which-work-belongs-to-the-library) deliver those guarantees before adoption. |
+
+Use controlled edits for correctness. A [later Where export](04-where.md#what-a-later-export-can-tell-us) can supply realistic starting data for the same comparison. The design work needs no personal data.
+
+For the [first transition](04-where.md#start-one-history-from-one-verified-export), reconcile the phones and verify one final export. Use it once to start a fresh history. Every other phone downloads that history. An offline edit on a different phone must be accounted for before taking the snapshot.
+
 ## What should survive a save?
 
 Illustrative replay with the same starting stay, exact dates and two independent edits. The region and departure are the only fields shown.
@@ -85,6 +97,8 @@ If the time since that sync exceeds the configured retention interval, [Where sh
 
 ## Review focus
 
+- [One verified export](04-where.md#start-one-history-from-one-verified-export) How do we keep a pending March 12 edit on another phone from being left behind when the export is taken?
+- [Adding a synced field](02-local-contexts.md#adding-a-synced-field) What makes a display color safe for older readers to ignore when a day-count exclusion changes the answer they show?
 - [Three changes to a stay](04-where.md#when-to-freeze-the-model) Why does reverting a color field leave two entries in model history without requiring a data upgrade?
 - [Ontario arrives during setup](03-transport.md#when-to-stop-catching-up) Why must Where wait for the region in 41 when the GPS sample in 42 can arrive after opening?
 - [A replacement phone](04-where.md#use-the-existing-launch-gate) Why wait for old GPS samples even if both stays and the region choices have arrived?
@@ -146,6 +160,8 @@ December 20 · the owner chose [a fresh download for unsupported development cop
 
 December 20 · the owner confirmed [manual cleanup for Development](04-where.md#replacing-an-experimental-development-build). Reviewed Q-04 and outline 04 on #754. No per-PR isolation work remains. No implementation or data removal requested.
 
+December 20 · the owner requested continued design work before any more implementation. The owner chose [explicit field compatibility](02-local-contexts.md#adding-a-synced-field) and [one verified export](04-where.md#start-one-history-from-one-verified-export) to start the first history. Reviewed 02–04 on #754. [Remaining evidence](#what-remains-to-settle) includes mixed-version behavior, commit coverage and transport checks. No export, live trial or implementation is requested now.
+
 ## What crosses the boundary?
 
 WhereCore owns the meaning of a trip, the rules for valid dates and what someone confirmed in a preview. It declares stable identities, field policies, validators and which relationships matter for a result. CloudSyncKit tracks changes, removes duplicates, checks compatibility and runs the rules at each commit. It also owns storage, transfer and observation. The app still chooses the account, store and recording authority through its existing services. Views continue to use [WhereServices](../../Where/WhereCore/Sources/WhereServices.swift).
@@ -156,9 +172,9 @@ Illustrative Swift only. The existing [PlannedStay](../../Where/WhereCore/Source
 @SyncedModel(.mergeable, deletion: .deleteWins)
 struct PlannedStay: Identifiable, Hashable, Codable, Sendable {
     @Identity let id: ID
-    @Synced(.latestEdit) let region: Region
-    @Synced(.latestEdit) let arrival: DateWindow
-    @Synced(.latestEdit) let departure: DateWindow
+    @Synced(.latestEdit, compatibility: .requiresVersion(1)) let region: Region
+    @Synced(.latestEdit, compatibility: .requiresVersion(1)) let arrival: DateWindow
+    @Synced(.latestEdit, compatibility: .requiresVersion(1)) let departure: DateWindow
 
     @Validation(\.arrival, \.departure, onFailure: .reject)
     static func validateDates(_ dates: Dates) throws {
@@ -171,6 +187,8 @@ struct PlannedStay: Identifiable, Hashable, Codable, Sendable {
     static let dates: MergePolicy<Dates> = .mergeIfValid(otherwise: .latestEdit)
 }
 ```
+
+The three fields above form an illustrative first version. Every synced field declares [what an older client can safely do](02-local-contexts.md#adding-a-synced-field). A later change to the meaning of an existing field can still raise the required version.
 
 Here `Dates` holds two complete windows, each of which moves as one value. A static function can check the proposed pair before a `PlannedStay` exists. The proposed macro registers that function for every save. Each validator must name a [failure policy](02-local-contexts.md#when-a-failure-policy-runs). Even simple rejection is explicit. [During a conflict](02-local-contexts.md#which-dates-should-survive), `.mergeIfValid` can ask CloudSyncKit to run the same check on the two field choices. Only a valid [complete result](02-local-contexts.md#when-to-validate) can enter the receiving context.
 
@@ -234,9 +252,9 @@ These examples constrain the design. The first experiment uses stays and synthet
 | R-04 | Verify and install the full history through the [catch-up check](03-transport.md#when-to-stop-catching-up) before first use, including setup decisions. Bound any extra wait and resume sync without gaps. Preserve unknown compatible data. Prevent incompatible policy execution, unsafe reads, partial reports and destructive older writes, including through delete, reconnect and recovery. | US-03 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-05 | Keep edits durable and queries fast. Measure revision cost. Recover values and pending work across restart, index repair and ordinary retries. Allow unpublished edits to be lost on verified replacement only after [confirmed expiry](#when-a-device-must-start-fresh) or under the [development exception](04-where.md#replacing-an-experimental-development-build). | US-01, US-03, US-04 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-06 | Use time since the last successful sync for the [offline access check](02-local-contexts.md#check-access-before-editing). Report access at startup and when it changes. Enforce permission through commit. Isolate accounts, generations, recording authority, extension grants and pending work through transfer, retirement and restart. | US-03 | [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
-| R-07 | Demonstrate preservation across real devices, upgrades, backups and recovery before changing production behavior. | US-03 | [03](03-transport.md), [04](04-where.md) |
+| R-07 | Reconcile pending work before seeding one fresh history from a verified export. Other devices join by downloading. Demonstrate preservation across devices, upgrades, backups and recovery before production adoption. | US-03 | [03](03-transport.md#publish-the-initial-history-once), [04](04-where.md#start-one-history-from-one-verified-export) |
 | R-08 | Derive observable resolution issues from retained evidence. Apply the required fallback immediately. Preserve unresolved work, continue independent commits and recheck corrections against current evidence. Sync an explicit choice even when displayed values stay the same. | US-02, US-04 | [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
-| R-09 | Check each merge against the previous sync model. Freeze changed models and test mixed versions against independent historical fixtures. Keep the minimum data version separate. | US-03, US-04 | [02](02-local-contexts.md#describe-the-sync-model), [03](03-transport.md#replay-past-models), [04](04-where.md#when-to-freeze-the-model) |
+| R-09 | Require an explicit compatibility choice for every new synced field. Check each merge against the previous sync model. Freeze changed models and test mixed versions against independent historical fixtures. Keep the minimum data version separate. | US-03, US-04 | [02](02-local-contexts.md#adding-a-synced-field), [03](03-transport.md#replay-past-models), [04](04-where.md#when-to-freeze-the-model) |
 
 ## Exclusions
 
@@ -292,11 +310,19 @@ December 20 · the owner chose [one complete first download](#when-a-new-device-
 
 December 20 · the owner agreed to [one required catch-up](03-transport.md#when-to-stop-catching-up) after the initially known commits are complete. A long pass may warrant a few more attempts. Compare a bounded extra wait with moving straight to ordinary sync. The limits and how to [resume without gaps](03-transport.md#hand-off-to-ordinary-sync) remain open.
 
-December 20 · the owner proposed [a model bundle](02-local-contexts.md#describe-the-sync-model) and favored [checking every merge](04-where.md#when-to-freeze-the-model). Freeze only changed models. Preserve compatible unknown fields and their revisions. Block older clients when ignoring a field or rule could change results. [03](03-transport.md#replay-past-models) tests both directions. The compatibility default for new fields remains open.
+December 20 · the owner proposed [a model bundle](02-local-contexts.md#describe-the-sync-model) and favored [checking every merge](04-where.md#when-to-freeze-the-model). Freeze only changed models. Preserve compatible unknown fields and their revisions. Block older clients when ignoring a field or rule could change results. [03](03-transport.md#replay-past-models) tests both directions.
 
 December 20 · the owner chose [replacement for unshipped developer models](04-where.md#replacing-an-experimental-development-build) over keeping every PR snapshot to reopen local files. Reuse the [local replacement transaction](02-local-contexts.md#replace-an-expired-copy) without requiring age or expiry. Preserve the published history. [03](03-transport.md#test-a-development-replacement) must verify the handoff while the old starting state is still valid.
 
 December 20 · [Development cleanup](04-where.md#replacing-an-experimental-development-build) is settled. The owner is the only tester and will clear incompatible experimental data personally. This removes the proposed comparison of separate stores and zones for PR builds. Shipped compatibility and recovery requirements still apply.
+
+December 20 · the owner requires [an explicit compatibility choice for each new synced field](02-local-contexts.md#adding-a-synced-field). Omitting the choice must fail even for an optional addition. [CI](04-where.md#when-to-freeze-the-model) must compare the declaration with the prior model and exercise both reader directions.
+
+December 20 · the owner chose `nil` for optional additions absent from an older model. Required additions need a declared fallback or a migration when no value is safe. [03](03-transport.md#replay-past-models) checks that a fallback cannot overwrite a newer value or substitute for missing delivery.
+
+**Proposed activation rule.** The owner allows the current rollout behavior to change. Start with one account-wide activation of incompatible semantics by an [eligible recorder](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift#L250-L280). A new counting rule can change a report before anyone saves a new field. Waiting for the first such save would leave two interpretations in use. A compatible color addition alone never triggers an upgrade. Verify enforcement against an offline writer before adoption.
+
+December 20 · the owner chose [one verified export](04-where.md#start-one-history-from-one-verified-export) over separately upgrading each installation for the first transition. [03](03-transport.md#publish-the-initial-history-once) must demonstrate that retries cannot overwrite a published history or a subsequent save. Using a personal export and switching live stores are future actions.
 
 ### Q-05
 
@@ -434,9 +460,14 @@ December 20, 2026 · source `85b2ccd33` on #754. Reviewed development recovery i
 
 December 20, 2026 · source `bd49be560` on #754. Reviewed manual Development cleanup in 04. An independent reader found a stale question about pre-merge models. Updated Q-04 and the checkpoint. Independent technical review confirmed the scope still agrees with 02–03 and shipped safeguards. No runtime or model checks ran.
 
+December 20, 2026 · source `0a0bd78b9` on #754. Reviewed field compatibility, the March 9 comparison and the first transition across 02–04.
+
+- An independent reader distinguished schema revision 004 from data version 7 after clarification. Added a March 14 save after the March 12 export and compared reports at the same revision.
+- Independent technical review led to holding the incoming March 9 edit constant, retrying a stale date patch after a color clear and rejecting an older export even if it reaches the service first. Rechecked the two histories, backup snapshot boundaries and approval checks. No code, model runs or personal data were involved.
+
 ## Review and delivery
 
-[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Later decisions on forced resync, startup access, sync timing, undo, first sync, catch-up, model history and development recovery revise outlines 02–04 and postdate 01a's checks.
+[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. The later decisions in this table revise the design in 02–04 and postdate 01a's checks.
 
 | Decision | Named revision |
 | --- | --- |
@@ -459,3 +490,4 @@ December 20, 2026 · source `bd49be560` on #754. Reviewed manual Development cle
 | [Model history on main](04-where.md#when-to-freeze-the-model) | `8814e01d-98f7-4071-bf3b-47f5b07f1d41` |
 | [Development copy replacement](04-where.md#replacing-an-experimental-development-build) | `e1e8d994-1f64-4e1e-afe4-7abbedd33666` |
 | [Manual Development cleanup](04-where.md#replacing-an-experimental-development-build) | `e2ba91b4-95bf-4332-be1d-4997f67d9188` |
+| [Field compatibility](02-local-contexts.md#adding-a-synced-field) and [first transition](04-where.md#start-one-history-from-one-verified-export) | `4f8e9b3f-b1ea-420c-ba82-3284f4940da6` |

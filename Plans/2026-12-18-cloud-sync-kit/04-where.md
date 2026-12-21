@@ -61,6 +61,34 @@ Choose the appropriate representation for each family. Distinguish immutable fac
 | [Device attribution](../2026-11-20-where-device-attribution/README.md) | Preserve recorder and correction author independently, global removals and local recording consent. Show late GPS work cannot cross accounts or reset generations. |
 | [Access and launch](../../Where/Guidance/launch.md) | Check foreground and headless operation, stale share writes, widget reads, intent access and late publications after retirement. Reconcile reports and notifications after valid commits. |
 
+## Start one history from one verified export
+
+The owner controls the participating phones. For the first transition, one device supplies the verified Where export and the others join by downloading the resulting history. An export is a snapshot of **one** installation. A phone with Spain through March 10 and a tablet with a pending extension to March 12 would otherwise start the new history without the extension.
+
+Proposed rehearsal using the same trip on disposable devices. The physical storage and publication mechanism remain open.
+
+| Step | What must be true before continuing |
+| --- | --- |
+| Reconcile the old devices | Account for every writer, including offline devices, queued GPS work and extensions. Resolve any unique edits. Confirm Spain through March 12 on the source. Stop if a device has outstanding work that cannot be accounted for. |
+| Take the final snapshot | Pause old writers and drain outstanding work. Verify the export against the source. If a late change reaches the old history, reconcile and take a new snapshot before proceeding. |
+| Restore privately | Use an isolated empty destination. Check original identities, authors, timestamps, removals, corrections, attachment bytes and derived reports against the source. Do not invent a sequence of edits to explain the imported values. |
+| Publish once | Approve one verified export for the intended account and fresh history. Reject superseded exports at publication. Verify one complete publication before admitting any writer. Leave the old history intact and prevent old writers from feeding the new one. |
+| Join the remaining devices | Use [complete first sync and catch-up](03-transport.md#verify-the-first-download) on each device. Compare reports at the same verified revision. Each device keeps its own recording consent. |
+
+Verify Spain through March 12 in the baseline. Now have the first phone extend the trip to March 14 in the new history before the tablet's catch-up check. The tablet must open with **Spain through March 14**. Restoring the archive again would lose that edit.
+
+Never import the same archive on each phone or merge an old queue into the new history. Test [a lost publication reply](03-transport.md#publish-the-initial-history-once) before trusting a retry. A rehearsal export cannot stand in for the final snapshot if the source keeps changing.
+
+Keep this transition distinct from routine backup Merge and Replace. The [existing backup workflow](../../Where/WhereCore/README.md#L372-L395) and the [archive contract](../../Where/WhereCore/Sources/Backup/AGENTS.md) remain in force. The owner has selected a design for rehearsal, with no live transition scheduled.
+
+### What a later export can tell us
+
+Where [exports one snapshot](../../Where/WhereCore/Sources/Backup/BackupCoordinator.swift#L155-L174). A [version 12 backup](../../Where/WhereCore/Sources/Backup/BackupArchive.swift#L5-L62) can tell us how many samples, corrections, stays and attachments a real installation holds. It cannot tell us which field someone meant to change on another device, when a delayed save arrived or which alternatives an editor had seen.
+
+Design the comparison with a synthetic backup first. Load the same starting state into two isolated copies and compare their reports with the original. Then give them known offline edits, exchange the changes in different orders and compare both with a fresh reader. Check values, IDs, authors, tombstones, attachment bytes and report totals. Keep the expected changes separate from the starting snapshot.
+
+A later owner-provided export could replace the synthetic starting state to measure load time, disk use and time to a complete first report. [X-02](README.md#exclusions) excludes personal data until the owner authorizes that separate step. Keep the original read-only, work locally on disposable copies and report aggregate results. No private archive, locations or attachment contents belong in Git or CI.
+
 ## When to freeze the model
 
 Check every proposed merge against the latest `main`. Freeze one revision for the resulting [sync model](02-local-contexts.md#describe-the-sync-model) only when it differs from the previous one. Ordinary app work should leave the bundle untouched. An older installation can still hold data from a change that was reverted the next day.
@@ -77,6 +105,8 @@ Illustrative merges starting at schema revision 001 and minimum data version 6. 
 Compare adjacent revisions. A revert that changes the model gets a new entry even if it restores an earlier layout. Preserve the intervening snapshots and fixtures. Reverting source cannot lower the shared version or discard previously written data. Replay [the reversal of 004](03-transport.md#replay-past-models) against the bundle. A build that cannot honor a saved exclusion must block.
 
 Have CI regenerate the proposed description, reject stale output, edits to frozen history and reuse of retired IDs, and run [compatibility checks](03-transport.md#replay-past-models). Require review of changed rules and a [version reason](../../Where/WhereCore/README.md#data-compatibility) for incompatible changes. Test two PRs proposing 002. After the first lands, recheck the combined model against 002 before merging the second. Never overwrite 002 or add a duplicate for an unchanged result.
+
+Try adding the color field with no [compatibility declaration](02-local-contexts.md#adding-a-synced-field). The build must identify that field. With the declaration present, compare the generated compatibility metadata with the prior frozen model and the historical fixtures. A declaration alone cannot make a reader that drops the color safe. Require the older writer to preserve it through a date edit.
 
 ### Replacing an experimental development build
 
@@ -96,6 +126,6 @@ Require an independently verified restore, a trustworthy first read, a way to pr
 
 ## Refinement and resume point
 
-December 19 · no integration started. After the local and transport evidence, resolve [first-read safety](README.md#q-04) and [commit coverage](README.md#q-06) and review a migration proposal with the owner. Extend existing tests and [architecture enforcement](../../.agents/references/build-system.md#architecture-lint) for the actual dependency. Require `./test --architecture-only`, affected suites and device evidence for the selected paths. Review new dependencies for attribution. This plan does not authorize a release.
+December 20 · the owner chose [one verified export](#start-one-history-from-one-verified-export) for the first transition. No integration started. After local and transport evidence, resolve [first-read safety](README.md#q-04) and [commit coverage](README.md#q-06) and review the rehearsal with the owner. Extend existing tests and [architecture enforcement](../../.agents/references/build-system.md#architecture-lint) for the actual dependency. Require `./test --architecture-only`, affected suites and device evidence for the selected paths. Review new dependencies for attribution. This plan does not authorize a release.
 
 [US-01–04 · R-01–09](README.md#requirements) · [X-01–04](README.md#exclusions)
