@@ -2,6 +2,8 @@
 
 Choose **Transit** to work with a station mosaic, platform sign or vehicle display. Choose **Streets** to make a street name plate. Switching sections keeps both drafts, including incomplete fields, until you reload the page. Copy an editable link to open the design again.
 
+Designs open in **3D**. Some earlier screenshots show a retired 2D selector. See [Preview and export](#preview-and-export-a-design) for **Flat** and the automatic fallback.
+
 ## San Francisco street signs
 
 Choose **Streets** to start with Scott at O’Farrell. Enter the name as it should appear on the plate. Change the number or arrow, or clear the number to hide the small plate. **Street library** includes both faces of [the corner in 1952](https://opensfhistory.org/Display/wnp28.2826.jpg). From the expanded editor use the menu at the top to switch sections.
@@ -14,7 +16,7 @@ Change **Era** to compare the same name on five designs. The 1921 blue enamel pl
 
 The raised design follows [Fog City Type’s field guide](https://www.fogcitytype.com/stories/sf-street-sign-field-guide) and the engineering sample of Parker and Euclid pictured there. It uses a 33 × 7 inch steel blank with 4 inch capitals and a separate 12 × 4½ inch block plate. Original vector outlines fit Scott’s wide capitals and O’Farrell’s narrower ones to the same blank. Later designs approximate Highway Gothic with local type. Octavia uses the photographed wording to illustrate the lettering change. An era identifies the design family. Individual installations can be much later.
 
-**2D** shades the raised letters and border from the same outlines that displace the steel face in **3D**. Try **Golden hour** to light the lettering from the right. The stamp depth, wear, hardware and surrounding street are visual estimates. **Flat** removes these effects. SVG keeps the vector faces on transparent space. Choose PNG to save the street scene, or turn off **Include background and supports** for isolated plates.
+The 3D model uses the letter and border outlines to raise the steel face. Try **Golden hour** to light the lettering from the right. The stamp depth, wear, hardware and surrounding street are visual estimates. **Flat** removes these effects. SVG keeps the vector faces on transparent space. Choose PNG to save the street scene, or turn off **Include background and supports** for isolated plates.
 
 <img src="docs/screenshots/scott-golden.jpg" width="410" alt="Scott in 3D with warm light on the raised letters"> <img src="docs/screenshots/scott-flat.jpg" width="410" alt="The same sign in Flat mode with no hardware or lighting">
 
@@ -28,7 +30,7 @@ Each type keeps a draft while the page stays open. When you switch agencies, a v
 
 ## Edit a sign
 
-Use the strip below the preview to change the rendering, adjust the light, copy an editable link or zoom in. The controls stay with the preview as you scroll down on a phone. Choose **Reset** beside the editing tabs to start over. **Undo reset** brings back the draft until you edit the design or open another one.
+Use the strip below the preview to adjust lighting, copy an editable link or zoom in. The controls stay with the preview as you scroll down on a phone. Choose **Reset** beside the editing tabs to start over. **Undo reset** brings back the draft until you edit the design or open another one.
 
 <img src="docs/screenshots/editor-wide.jpg" width="614" alt="The preview strip below the Prince Street mosaic and the design controls"> <img src="docs/screenshots/editor-phone.jpg" width="178" alt="The same controls below the artwork on a narrow phone">
 
@@ -44,7 +46,7 @@ The top menu switches agencies and sign types. **Station library** and **Export*
 
 ## Change the lighting
 
-Use the sun menu beside **2D** and **3D**. In **Flat** mode the artwork has no lighting effects and this menu disappears. Try **Station**, **Daylight**, **Golden hour**, **Night** or the neutral **Studio** light. Each draft keeps its own choice. Links made before this control was added open in Station light.
+Use the sun menu below the preview. In **Flat** mode the artwork has no lighting effects and this menu disappears. Try **Station**, **Daylight**, **Golden hour**, **Night** or the neutral **Studio** light. Each draft keeps its own choice. Links made before this control was added open in Station light.
 
 ![The same K Ingleside destination and crop in Station light, Daylight, Golden hour and Night. Daylight reflects the platform across the glass and Night leaves the illuminated letters bright.](docs/screenshots/lighting.jpg)
 
@@ -68,7 +70,7 @@ Open **Station library → NYC archive**. Select a point or choose a row with th
 
 Try **Filters → Opened in… → 1904** and choose **Heins & LaFarge**. The year belongs to the platform, even when a photo shows later work. The designers describe [tilework traditions](https://www.nytransitmuseum.org/wp-content/uploads/2019/12/Miles-of-TilesPreandPost_COMBINED.pdf) and the [origins of standardized signage](https://www.nytransitmuseum.org/vignelli/). Individual replacement tablets and modern signs can have different makers.
 
-The station panel groups the designs at that stop. Follow **In this complex** for connecting platforms. **Compare photo** requests the reference from the original host. **Source** opens its page even if the host blocks the embedded image. **Edit** loads the illustrated design with the library’s rendering choice. A mosaic opens in 2D if you had Flat selected. The archive leaves the ordinary library search intact.
+The station panel groups the designs at that stop. Follow **In this complex** for connecting platforms. **Compare photo** requests the reference from the original host. **Source** opens its page even if the host blocks the embedded image. **Edit** loads the illustrated design with the library’s rendering choice. A mosaic opens in 3D even if you had Flat selected. The archive leaves the ordinary library search intact.
 
 The [inventory](src/archive/inventory.ts) captures the [MTA station list](https://data.ny.gov/Transportation/MTA-Subway-Stations/39hk-dx4f) and the opening dates in the four borough lists cited there. The station count uses unique MTA station IDs with at least one design. The 472 active stations comprise 475 platform groups in 424 complexes. West 4 St, 145 St on the IND and Queensboro Plaza each have two stop codes under one station ID. Closed stops are separate. The [Census shoreline](src/archive/shore.ts) and [weekday subway feed](https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip) stay local. The lines connect stops schematically. Route filtering uses weekday daytime stops, so an express passing through a local station does not count.
 
@@ -88,7 +90,7 @@ Choose the same collection in the archive’s **All stations** menu to see where
 
 ![A search for the old name Mott Avenue paired with today’s 149 St–Hostos station](docs/screenshots/lost-archive.jpg)
 
-Open **Before Helvetica → 50 St · West End**. In **Station** light, the steelwork casts shadows across the bench. Choose **Golden hour** to see the light come from the other side or **Studio** to see the wood grain without direct sun. Try **2D** and **3D** with the same light.
+Open **Before Helvetica → 50 St · West End**. In **Station** light, the steelwork casts shadows across the bench. Choose **Golden hour** to see the light come from the other side or **Studio** to see the wood grain without direct sun.
 
 The [1949 enamel plate](https://forgotten-ny.com/wp-content/uploads/2016/06/50st.jpg) has broad serif letters. Select **Frame → Platform · Narrow enamel** for the condensed lettering on later pillar signs. The **Raise street suffixes** checkbox changes the ordinal independently.
 
@@ -140,7 +142,7 @@ Zoom in on **Streetcar** to see the weave of the two blinds. The number 1051 is 
 
 Open **Light rail**, then **Station library** and choose **N Judah**. Try the four previews below the sign. They keep the same destination and line. The line name and Siemens car number are separate, so you can switch back and keep both.
 
-![The four 2D front previews with the same illustrative N Judah to Ocean Beach trip](docs/screenshots/generations.jpg)
+![The four 3D front previews with the same illustrative N Judah to Ocean Beach trip](docs/screenshots/generations.jpg)
 
 Look for the two pairs of marker lights outside the Boeing blind. Both Breda displays sit just below the metal strip at the top of the windshield. On the Siemens, the red surround wraps around the car number and the LEDs together. To export just the display, clear **Include background and supports**.
 
@@ -168,30 +170,30 @@ Look for the two pairs of marker lights outside the Boeing blind. Both Breda dis
 
 <img src="docs/screenshots/mobile.jpg" width="285" alt="Muni’s destination editor on a phone"> <img src="docs/screenshots/direction.jpg" width="285" alt="BART’s Daly City and Millbrae sign with the SFO airplane and platform one on a phone">
 
-## Switch between 2D and 3D
+## Preview and export a design
 
-Choose **2D** or **3D** below the preview in any editor. Both views edit the same design. Try changing the car number on **Muni → Light rail → Siemens LED** in 3D, then switch to 2D. The number, destination and lighting stay put. Changing vehicles keeps the selected renderer. Switching editors restores each editor’s last view.
+The editor and library open in **3D**. Under **MTA → Station**, **Wayfinding**, **LIRR**, **Metro-North** or **Streets**, choose **Flat** for print. Switch back to **3D** to restore lighting, wear and surroundings. Mosaics, Muni and BART have one view, so their toolbar starts with the lighting menu.
 
-<img src="docs/screenshots/models-train-2d.jpg" width="410" alt="Ocean Beach in 2D with the Siemens car number 2006A"> <img src="docs/screenshots/models-train.jpg" width="410" alt="The same Ocean Beach sign in 3D with the same car number and controls">
+![The Siemens car number and destination above the lighting menu and preview tools](docs/screenshots/models-train.jpg)
 
-**Station library** previews examples in the selected mode when available. The MTA **Station**, **Wayfinding**, **LIRR** and **Metro-North** editors also offer **Flat** for print. A **Copy link** URL opens the same editor and view. Older 3D links still work. Choose **PNG** for the rendered image or **SVG** for the editable front artwork. If WebGL 2 is unavailable, the editor keeps the design and switches to 2D.
+**Copy link** keeps the editor, lettering and finish. Earlier 2D links open in 3D. Flat links still open in Flat. Choose **PNG** for the rendered scene or **SVG** for editable front artwork.
+
+If WebGL 2 is unavailable, the editor automatically uses the 2D renderer and labels the option beside **Flat** as **Standard**. Edits, links and downloads still work. If a single scene fails, the preview and PNG use the fallback for that design and the next edit retries 3D.
 
 <details>
 <summary>See the mosaic and wayfinding controls, the Muni library and phone previews</summary>
 
-<img src="docs/screenshots/models-mosaic.jpg" width="410" alt="Raised tiles with a monarch and direction strip on the 81 St mosaic"> <img src="docs/screenshots/models-subway.jpg" width="410" alt="A transfer and museum exit on one suspended MTA board with 2D, 3D and Flat controls">
+<img src="docs/screenshots/models-mosaic.jpg" width="410" alt="Raised tiles with a monarch and direction strip on the 81 St mosaic"> <img src="docs/screenshots/models-subway.jpg" width="410" alt="A transfer and museum exit on one suspended MTA board with 3D and Flat controls">
 
 <img src="docs/screenshots/models-library.jpg" width="410" alt="Muni light rail examples using the 3D renderer"> <img src="docs/screenshots/models-phone.jpg" width="205" alt="Daly City in a BART train cab at night"> <img src="docs/screenshots/models-wallpaper.jpg" width="205" alt="LIRR name and direction boards framed for a phone wallpaper">
 
 </details>
 
-### Compare the arrival board in 2D and 3D
+### Light the arrival board
 
-Open **BART → Arrivals**. Choose **3D** below the preview. The board faces you straight on. Try **Night**, then clear the second and third lines. The illuminated dots change the red glow on the hardware and ceiling above the display.
+Open **BART → Arrivals**. The board faces you straight on. Try **Night**, then clear the second and third lines. The illuminated dots change the red glow on the hardware and ceiling above the display.
 
 <img src="docs/screenshots/scene-arrival.jpg" width="570" alt="A straight-on 3D arrival board with three editable lines for Millbrae and the platform number"> <img src="docs/screenshots/scene-phone.jpg" width="220" alt="The same LED scene on a phone at night">
-
-Edit a line in **3D** and switch to **2D**. Both renderers use the same text, platform number, wear and lighting. Each editor remembers its selection while the page stays open. **Copy link** includes the renderer so the sign opens in the same view.
 
 <details>
 <summary>See the BART library and phone wallpaper</summary>
@@ -204,11 +206,11 @@ Edit a line in **3D** and switch to **2D**. Both renderers use the same text, pl
 
 ### View the lightbox straight on
 
-Open **BART → Lightbox → Backlit station name** and choose **3D** below the preview. The camera faces the sign straight on. Type another station name or move the elevator to the right, then try **Night** to see the platform dim around the lit sign. Older 3D links open in this view with the same lettering, lighting, wear and exit symbols.
+Open **BART → Lightbox → Backlit station name**. The camera faces the sign straight on. Type another station name or move the elevator to the right, then try **Night** to see the platform dim around the lit sign. Older 3D links open in this view with the same lettering, lighting, wear and exit symbols.
 
 ![Powell station in the 3D editor with exit symbols, suspended lightbox and the station lighting menu](docs/screenshots/powell-scene.jpg)
 
-The editor loads [Three.js](public/three-LICENSE.txt) on demand when you choose **3D** or follow a 3D link.
+The editor loads [Three.js](public/three-LICENSE.txt) on demand for the first 3D render.
 
 **PNG** saves the rendered view. Uncheck **Include background and supports** to isolate the casing, or choose **Wallpaper** to show more of the platform. **SVG** opens the flat front view for editing.
 
@@ -232,7 +234,7 @@ The two-row museum transfer is an imagined design. Try the 42 St downtown exampl
 
 ### Print a sign
 
-In **Station** or **Wayfinding**, choose **Flat** below the preview. The sign keeps its layout, route colors, arrows, exit blocks and accessibility symbols. The background becomes solid black and the lettering white. Choose **2D** or **3D** to restore the surroundings, lighting and wear.
+In **Station** or **Wayfinding**, choose **Flat** below the preview. The sign keeps its layout, route colors, arrows, exit blocks and accessibility symbols. The background becomes solid black and the lettering white. Choose **3D** to restore the surroundings, lighting and wear.
 
 <img src="docs/screenshots/flat.jpg" width="410" alt="Museum wayfinding artwork in Flat with the two rows still editable"> <img src="docs/screenshots/flat-export.jpg" width="410" alt="Flat export showing the artwork cropped to the sign edges at 4,096 pixels">
 
@@ -242,9 +244,9 @@ Open **Export** and choose **PNG** to keep the lettering exactly as shown. Pick 
 
 **LIRR** starts with upright lettering under a narrow blue stripe. **Metro-North** starts with slanted lettering and a deeper stripe. Edit the name, pick a stripe color or choose your own, and toggle the slant. Fill in one or both directions to add a smaller board. Clear both to remove it.
 
-Choose **Flat** to print the lettering and stripe on white boards. **PNG** and **SVG** crop to the outer edges and leave the gap between boards transparent. Clear both directions to export just the name. Switch back to **2D** or **3D** to restore the station, lighting and wear.
+Choose **Flat** to print the lettering and stripe on white boards. **PNG** and **SVG** crop to the outer edges and leave the gap between boards transparent. Clear both directions to export just the name. Switch back to **3D** to restore the station, lighting and wear.
 
-| LIRR · 2D | LIRR · Flat | Metro-North · 2D | Metro-North · Flat |
+| LIRR · WebGL unavailable | LIRR · Flat | Metro-North · WebGL unavailable | Metro-North · Flat |
 | --- | --- | --- | --- |
 | <img src="docs/screenshots/lirr.jpg" width="200" alt="Mastic – Shirley and directions to New York and Points East on platform supports"> | <img src="docs/screenshots/lirr-flat.jpg" width="200" alt="The same two blue-striped boards in Flat"> | <img src="docs/screenshots/north.jpg" width="200" alt="New Rochelle on the platform with slanted lettering and a red stripe"> | <img src="docs/screenshots/north-flat.jpg" width="200" alt="The same New Rochelle name board in Flat"> |
 
@@ -272,14 +274,14 @@ The [wall catalog](src/mosaic/walls/catalog.ts) links each design to a photograp
 
 The mosaic library spans the three subway eras and includes an imagined Coney Island wall. Compare the warm lettering on Astor Place, the two lines at Eastern Pkwy and the square IND grid at Steinway St. The frames interpret the period designs, and each photo shows the particular platform that inspired it. In the 81 St example, replace both lines with your own words. The IND lettering, museum arrow and monarch stay in place.
 
-Choose **3D** and zoom in on the white tiles above the name. Under **Materials**, try **Station** light and move **Gloss** from zero to full. The fluorescent reflection bends across the glazed faces and breaks at the matte grout. Switch to **Studio** to see the raised edges in softer light. Both views keep your colors and individually painted pieces.
+Zoom in on the white tiles above the name. Under **Materials**, try **Station** light and move **Gloss** from zero to full. The fluorescent reflection bends across the glazed faces and breaks at the matte grout. Switch to **Studio** to see the raised edges in softer light. Both environments keep your colors and individually painted pieces.
 
 ![The 81 St mosaic in 3D with Station lighting and the Gloss control in Materials](docs/screenshots/materials.jpg)
 
 ![Two lines of cream IND lettering above a left-pointing Museum sign, with a monarch mosaic and the Artwork controls](docs/screenshots/editor.jpg)
 
 - **Design** changes the lettering, border, palette and weathering. Longer names wrap automatically. **Balance lines** measures the letters to choose a break. Use **Add a line** to place the break yourself, then choose **Equal lines** or **Subtitle**.
-- **Wall** changes the background in both 2D and 3D. The station photo link is available for every choice except **Plain tile**.
+- **Wall** changes the background around the mosaic. The station photo link is available for every choice except **Plain tile**.
 - **Directions** adds a separate sign for up to two destinations, each with its own arrows. Clear both names to remove the sign.
 - **Artwork** adds a beaver, stockade, monarch, whale, flower, bridge or initials taken from the station name.
 - **Materials** adjusts tile and grout colors, gloss and lighting. Turn on **Paint single tiles**, choose a brush color and tap a piece on the sign or artwork. **Undo** removes the last stroke. **Clear paint** removes all strokes.

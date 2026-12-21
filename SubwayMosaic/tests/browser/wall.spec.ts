@@ -3,7 +3,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { stations } from '../../src/mosaic/stations.ts';
 import { readDesign } from '../../src/mosaic/links.ts';
 import { mosaic3DTimeout, prepareMosaic3D } from './mosaic-3d.ts';
-import { waitForPreview } from './preview.ts';
+import { disableWebGL, waitForPreview } from './preview.ts';
 
 async function ready(page: Page, timeout?: number) {
     await waitForPreview(page, timeout);
@@ -13,6 +13,10 @@ async function ready(page: Page, timeout?: number) {
 async function panel(page: Page, title: string) {
     await page.getByRole('tab', { name: title }).click();
 }
+
+test.beforeEach(async ({ page }) => {
+    await disableWebGL(page);
+});
 
 test('customize a station and restore the artwork, signs and finish on a second screen', async ({ page }) => {
     await page.addInitScript(() => {
@@ -55,6 +59,7 @@ test('customize a station and restore the artwork, signs and finish on a second 
         colors: { letter: '#edcba9', field: '#221f4b' }, grout: '#234567', light: 0.33, gloss: 0.77,
     });
     const other = await page.context().newPage();
+    await disableWebGL(other);
     await other.setViewportSize({ width: page.viewportSize()!.width > 700 ? 390 : 1280, height: 844 });
     await other.goto(url.href);
     await ready(other);
@@ -218,7 +223,6 @@ test('a tap while zoomed paints the actual foreground tile, with undo and a shar
 
 test('the 72 St panel can become a named tablet and keep its frame in an editable link', { tag: '@mosaic' }, async ({ page }) => {
     test.slow();
-    await prepareMosaic3D(page, 3);
     await page.addInitScript(() => {
         Object.defineProperty(navigator, 'clipboard', {
             value: { writeText: (url: string) => { document.body.dataset.copy = url; } },
@@ -246,28 +250,35 @@ test('the 72 St panel can become a named tablet and keep its frame in an editabl
     expect(readDesign(new URL(panelUrl!).hash)?.text).toBe('72 ST');
     await page.locator('#add-name').click();
     await expect(page.locator('#name')).toHaveValue('West Side');
-    await page.check('#mode-3d');
-    await ready(page, mosaic3DTimeout());
+    await ready(page);
     await page.locator('#copy-link').click();
     await expect(page.locator('#notice')).toContainText('copied');
     const url = await page.locator('body').getAttribute('data-copy');
-    await page.goto(url!);
-    await ready(page, mosaic3DTimeout());
-    await expect(page.locator('#tablet')).toHaveValue('broadway');
-    await expect(page.locator('#name')).toHaveValue('WEST SIDE');
-    await expect(page.locator('#mode-3d')).toBeChecked();
-    await panel(page, 'Wall');
-    await expect(page.getByRole('radio', { name: '72 St · Broadway' })).toBeChecked();
-    await page.getByRole('radio', { name: 'Plain tile' }).check();
-    await ready(page, mosaic3DTimeout());
-    await expect(page.locator('#wall-photo')).toBeHidden();
-    await expect(page.locator('#sign')).toHaveAttribute('aria-description', 'Station wall, Plain tile');
-    await expect(page.locator('#mode-3d')).toBeChecked();
-    await panel(page, 'Design');
     await page.selectOption('#tablet', 'bleecker');
     await page.getByLabel('Dual Contracts', { exact: true }).check();
     await expect(page.locator('#tablet')).toBeHidden();
     await expect(page.locator('#tablet')).toHaveValue('');
+
+    // A link copied without WebGL opens in 3D on a capable browser.
+    const other = await page.context().newPage();
+    await prepareMosaic3D(other, 2);
+    await other.goto(url!);
+    await ready(other, mosaic3DTimeout());
+    await expect(other.locator('#tablet')).toHaveValue('broadway');
+    await expect(other.locator('#name')).toHaveValue('WEST SIDE');
+    await expect(other.locator('#sign-mode')).toBeHidden();
+    const sign = other.locator('#sign');
+    const supported = await other.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
+    if (supported) await expect(sign).toHaveAttribute('aria-label', /3D scene, WEST SIDE/);
+    else await expect(other.locator('#notice')).toContainText('3D is unavailable');
+    await panel(other, 'Wall');
+    await expect(other.getByRole('radio', { name: '72 St · Broadway' })).toBeChecked();
+    await other.getByRole('radio', { name: 'Plain tile' }).check();
+    await ready(other, mosaic3DTimeout());
+    await expect(other.locator('#wall-photo')).toBeHidden();
+    await expect(sign).toHaveAttribute('aria-description', 'Station wall, Plain tile');
+    if (supported) await expect(sign).toHaveAttribute('aria-label', /3D scene, WEST SIDE/);
+    await other.close();
 });
 
 test('legacy 72 St links keep their wall through lettering and a named frame selects its matching wall', async ({ page }) => {

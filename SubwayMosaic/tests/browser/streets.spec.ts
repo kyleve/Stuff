@@ -1,6 +1,10 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test } from '@playwright/test';
-import { waitForPreview } from './preview.ts';
+import { expect, test, type Page } from '@playwright/test';
+import { disableWebGL, waitForPreview } from './preview.ts';
+
+test.beforeEach(async ({ page }, { tags }) => {
+    if (!tags.includes('@model')) await disableWebGL(page);
+});
 
 test('Streets and Transit keep unfinished drafts and share the full-window selector', async ({ page }) => {
     await page.goto('./');
@@ -62,9 +66,7 @@ test('street library examples, editable links and vector exports use the same pl
     expect(svg).not.toMatch(/<image|<text/);
 });
 
-test('a failed street image can be retried with the next edit', async ({ page }) => {
-    await page.goto('./');
-    await waitForPreview(page);
+async function failNextImage(page: Page) {
     await page.evaluate(() => {
         const prototype = HTMLImageElement.prototype;
         const original = Object.getOwnPropertyDescriptor(prototype, 'decode')!;
@@ -73,6 +75,12 @@ test('a failed street image can be retried with the next edit', async ({ page })
             return Promise.reject(new Error('Simulated decode failure'));
         };
     });
+}
+
+test('a failed street image can be retried with the next edit', async ({ page }) => {
+    await page.goto('./');
+    await waitForPreview(page);
+    await failNextImage(page);
     await page.locator('#streets').click();
     await expect(page.getByText('Could not render this design. Edit it to try again.')).toBeVisible();
     await page.locator('#street-name').fill('Pine');
@@ -117,18 +125,26 @@ test('era changes keep the draft, isolate the blue plate, and restore the street
     await page.locator('#flat-mode').check();
     await expect(page.locator('#street-wear')).toBeHidden();
     await expect(light).toBeHidden();
-    await page.locator('#mode-2d').check();
+    await page.getByRole('radio', { name: 'Standard', exact: true }).check();
     await expect(page.locator('#street-wear')).toHaveValue('92');
+    await expect(light).toHaveValue('sunset');
 });
 
-test('3D Scott keeps the block and can return to transparent flat artwork', async ({ page }) => {
+test('Scott keeps the block through a 3D failure, retry and return to Flat', { tag: '@model' }, async ({ page }) => {
     test.slow();
     await page.goto('./#v=4&city=sf&era=embossed&name=Scott&block=1400&arrow=right&view=flat');
     await waitForPreview(page);
     await expect(page.locator('#flat-mode')).toBeChecked();
     test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), 'WebGL 2 required');
-    await page.locator('#mode-3d').check();
+    await failNextImage(page);
+    await page.getByRole('radio', { name: '3D', exact: true }).check();
+    await waitForPreview(page);
+    await expect(page.locator('#notice')).toContainText('3D is unavailable');
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /^San Francisco.*Scott.*1400/);
+    await expect(page.locator('#export-button')).toBeEnabled();
+    await page.locator('#sign-lighting').selectOption('sunset');
     await waitForPreview(page, 40_000);
+    await expect(page.locator('#notice')).toBeEmpty();
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', /3D scene.*Scott.*1400/);
     await page.locator('#flat-mode').check();
     await waitForPreview(page);

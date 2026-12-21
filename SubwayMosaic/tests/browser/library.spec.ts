@@ -1,7 +1,12 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { disableWebGL } from './preview.ts';
 
-test('compare networks using a custom name, open the model and keep the original favorite', async ({ page }) => {
+test.beforeEach(async ({ context }) => {
+    await disableWebGL(context);
+});
+
+test('compare networks using a custom name, open a sign and keep the original favorite', async ({ page }) => {
     await page.goto('./');
     await page.locator('#name').fill('Sunset');
     await page.locator('#library-button').click();
@@ -11,7 +16,7 @@ test('compare networks using a custom name, open the model and keep the original
     await expect(cards).toHaveText(['Powell', 'Powell', 'Powell Street Station', 'Powell · Lightbox', 'Powell · 1973']);
     await page.check('#library-try');
     await expect(page.locator('#library-text')).toHaveValue('Sunset');
-    await page.selectOption('#library-view', '3d');
+    await expect(page.locator('#library-view option')).toHaveText(['Standard', 'Flat']);
     await page.locator('.station-star').nth(1).click();
     await cards.nth(1).click();
     await expect(page.locator('[data-agency="bart"]')).toHaveAttribute('aria-pressed', 'true');

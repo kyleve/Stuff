@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import { disableWebGL } from './preview.ts';
 import { editableLink } from '../../src/mosaic/links.ts';
 import { initial } from '../../src/mosaic/design.ts';
 
@@ -16,6 +17,10 @@ async function downloadFile(page: Page, format: 'PNG' | 'SVG' = 'PNG') {
     await page.getByRole('button', { name: 'Download ' + format }).click();
     return readFile(await (await pending).path());
 }
+
+test.beforeEach(async ({ context }) => {
+    await disableWebGL(context);
+});
 
 test('changing the wall margin reframes the mosaic equally in the proof, PNG and SVG', async ({ page }) => {
     const sheet = await openExport(page);

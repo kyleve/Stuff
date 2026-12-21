@@ -1,3 +1,4 @@
+import { sceneMode } from '../rendering/context.ts';
 import { setupStreetControls } from '../streets/controls.ts';
 import { readStreet, streetEras, streetLink, validateStreet, visibleStreet, type StreetSign } from '../streets/street.ts';
 import { systems, systemFor, allFamilies, bayExample, bayStyle, examplesFor, familyFor, isBay, modelView, renderExample, type Agency, type DesignFamily, type Rendering } from '../signs/agencies.ts';
@@ -28,6 +29,7 @@ const labels = [0, 1].map(i => ({
 }));
 const copy = byId<HTMLButtonElement>('copy-link');
 const notice = byId('notice');
+const simplified = '3D is unavailable here. Showing a simplified preview.';
 const reset = byId<HTMLButtonElement>('reset');
 let recover: (() => void) | undefined;
 
@@ -41,7 +43,6 @@ const artwork = document.querySelectorAll<HTMLInputElement>('[name="motif"]');
 const finish = ['gloss', 'light'] as const;
 const name = byId<HTMLInputElement>('name');
 const mode = byId<HTMLFieldSetElement>('sign-mode');
-const frontMode = byId<HTMLInputElement>('mode-2d');
 const modelMode = byId<HTMLInputElement>('mode-3d');
 const flatMode = byId<HTMLInputElement>('flat-mode');
 const signLight = byId<HTMLSelectElement>('sign-lighting');
@@ -72,7 +73,7 @@ function currentFamily(): DesignFamily {
 }
 
 function rendering(): Rendering {
-    return modelMode.checked ? '3d' : flatMode.checked ? 'flat' : '2d';
+    return flatMode.checked ? 'flat' : sceneMode();
 }
 
 function describe(current: Artwork) {
@@ -274,12 +275,10 @@ async function refresh() {
             const image = await frame;
             if (obsolete()) continue;
             if (!image && current.view) {
-                frontMode.checked = true;
-                // An automatic fallback is still the same user edit.
-                const restore = recover;
-                renderDraft();
-                if (restore) offerUndo(restore);
-                notice.textContent = '3D is unavailable here. Showing the 2D view instead.';
+                // A lost context or a failed scene can recover on the next edit.
+                // Keep the draft intact and export the same fallback we display.
+                active = pending = { ...current, view: undefined };
+                notice.textContent = simplified;
                 continue;
             }
             if (!image) {
@@ -320,7 +319,7 @@ function lines(enabled: boolean) {
 }
 
 function edit(changes: Partial<Design> = {}) {
-    const next = { ...design, ...changes };
+    const next: Design = { ...design, ...changes, view: sceneMode() === '3d' ? 'model' : undefined };
     if (backgroundFor(next) !== backgroundFor(design)) next.badge = undefined;
     // Keep unpublished lettering in the controls so Add lettering can restore
     // it. The plain panel's links, initials and exports only use its own name.
@@ -381,7 +380,7 @@ function queue(next: Artwork, problem?: string) {
 }
 
 // Keep text from other placements in the local draft and out of copied links.
-// Flat links retain lighting and wear so switching to 2D restores the finish.
+// Flat links retain lighting and wear so switching back restores the finish.
 function visibleSign(draft: TransitSign): TransitSign {
     if (draft.kind === 'station') {
         const entrance = draft.placement === 'entrance';
@@ -400,7 +399,7 @@ function visibleSign(draft: TransitSign): TransitSign {
 function editSign(sign: TransitSign) {
     const draft: TransitSign = {
         ...sign, lighting: environment(signLight),
-        view: modelMode.checked ? 'model' : undefined, flat: flatMode.checked ? true : undefined,
+        view: rendering() === '3d' ? 'model' : undefined, flat: flatMode.checked ? true : undefined,
     };
     byId('sign-environment').hidden = byId('sign-weathering').hidden = isFlat(draft);
     drafts.set(draft.kind, draft);
@@ -414,7 +413,7 @@ function environment(control: HTMLSelectElement) {
 }
 
 function editBay(sign: BaySign) {
-    const draft = { ...sign, lighting: environment(signLight), view: modelMode.checked ? modelView(sign.style) : undefined };
+    const draft = { ...sign, lighting: environment(signLight), view: rendering() === '3d' ? modelView(sign.style) : undefined };
     drafts.set(familyFor(draft), draft);
     const next = visibleBay(draft);
     queue(next, validateBay(next));
@@ -425,7 +424,7 @@ const populateBay = setupBayControls(editBay);
 function editStreet(sign: StreetSign) {
     const draft: StreetSign = {
         ...sign, lighting: environment(signLight),
-        view: modelMode.checked ? 'model' : undefined, flat: flatMode.checked ? true : undefined,
+        view: rendering() === '3d' ? 'model' : undefined, flat: flatMode.checked ? true : undefined,
     };
     byId('sign-environment').hidden = byId('street-weathering').hidden = isFlat(draft);
     drafts.set('street', draft);
@@ -437,10 +436,6 @@ const populateStreet = setupStreetControls(editStreet);
 // Rerender the full draft, including fields hidden by the current placement.
 // Reloading the visible artwork here would discard those edits.
 function renderDraft() {
-    if (!('kind' in active)) {
-        edit({ view: modelMode.checked ? 'model' : undefined });
-        return;
-    }
     const draft = drafts.get(currentFamily())!;
     if (draft.kind === 'bay') editBay(draft);
     else if (draft.kind === 'street') editStreet(draft);
@@ -475,10 +470,10 @@ function show(next: Artwork) {
     const street = family === 'street';
     const mtaSign = !street && family !== 'mosaic' && !isBay(family);
     signLight.querySelector('option[value="station"]')!.textContent = street ? 'Fog' : 'Station';
-    flatMode.parentElement!.hidden = flatMode.disabled = !mtaSign && !street;
-    if (next.view) modelMode.checked = true;
-    else if (isFlat(next)) flatMode.checked = true;
-    else frontMode.checked = true;
+    mode.hidden = mode.disabled = !mtaSign && !street;
+    if (isFlat(next)) flatMode.checked = true;
+    else modelMode.checked = true;
+    if (!mode.hidden) byId('scene-label').textContent = sceneMode() === '3d' ? '3D' : 'Standard';
     const agency = systemFor(family);
     if (agency !== 'sf') {
         lastFamily[agency] = family;
@@ -814,6 +809,7 @@ function openLink() {
     load(shared ?? princeStreet);
     if (shared) changed.add(currentFamily());
     if (location.hash && !shared) notice.textContent = 'This link could not be read. Showing the original design.';
+    else if (rendering() === '2d') notice.textContent = simplified;
 }
 window.addEventListener('hashchange', openLink);
 setupPickers(() => design);

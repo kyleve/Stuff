@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import type { Family } from '../../src/signs/signs.ts';
-import { waitForPreview } from './preview.ts';
+import { disableWebGL, waitForPreview } from './preview.ts';
 
 async function ready(page: Page) {
     await waitForPreview(page);
@@ -32,7 +32,8 @@ async function copyLink(page: Page) {
     return (await page.locator('body').getAttribute('data-copy'))!;
 }
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, context }) => {
+    await disableWebGL(context);
     await page.goto('./');
     await ready(page);
 });
@@ -50,7 +51,7 @@ test('flat station artwork survives edits and exports solid color right to the s
     await expect(page.locator('#sign-wear')).toBeHidden();
     await choose(page, 'lirr');
     await expect(page.locator('#flat-mode')).toBeVisible();
-    await expect(page.locator('#mode-2d')).toBeChecked();
+    await expect(page.locator('#mode-3d')).toBeChecked();
     await expect(page.locator('#sign-lighting')).toBeVisible();
     await choose(page, 'station');
     await expect(page.locator('#flat-mode')).toBeChecked();
@@ -78,7 +79,7 @@ test('flat station artwork survives edits and exports solid color right to the s
         };
     }, 'data:image/png;base64,' + png.toString('base64'));
     expect(samples).toEqual({ corners: Array(4).fill([0, 0, 0, 255]), green: true, white: true });
-    await page.locator('#mode-2d').check();
+    await page.locator('#mode-3d').check();
     await ready(page);
     await expect(page.locator('#sign-lighting')).toHaveValue('night');
     await expect(page.locator('#sign-wear')).toHaveValue('77');
@@ -112,7 +113,7 @@ test('flat wayfinding ignores the previous wallpaper and supports editable SVG a
     expect(alpha).toEqual([0, 255, 0]);
     const bytes = await download(page);
     expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([800, 800]);
-    await page.locator('#mode-2d').check();
+    await page.locator('#mode-3d').check();
     await ready(page);
     await page.locator('#export-button').click();
     await expect(page.locator('#wallpaper')).toBeChecked();
@@ -254,7 +255,7 @@ test('commuter rail edits survive a library selection on the other railroad and 
     await expect(page.locator('#rail-name')).not.toHaveValue('River View');
     await expect(page.locator('#flat-mode')).toBeChecked();
     await choose(page, 'lirr');
-    await expect(page.locator('#mode-2d')).toBeChecked();
+    await expect(page.locator('#mode-3d')).toBeChecked();
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', /Ocean Beach/);
     await expect(page.locator('#rail-italic')).toBeChecked();
     await page.locator('#export-button').click();
