@@ -236,28 +236,43 @@ export function siemensLayout(sign: BaySign) {
     const amber = inset + (route ? 105 : 0);
     const start = amber + (test ? 177 : 0);
     const header = side || !sign.detail ? 0 : 71;
-    return { side, test, route, inset, amber, start, header };
+    const name = sign.name.toUpperCase();
+    // Allow a full cell for each letter and a dark margin at both ends.
+    // Longer messages extend the cabinet instead of crowding the lamps.
+    const nameWidth = [...name].length * 33;
+    const rows = 36;
+    const pitch = 96 / rows;
+    const columns = Math.ceil((start - amber + Math.max(test ? 275 : 452, nameWidth + 42)) / pitch);
+    const width = amber + columns * pitch + inset;
+    return {
+        side, test, route, inset, amber, start, header, width, columns, rows, pitch,
+        name, nameWidth, center: (start + width - inset) / 2, size: 78, baseline: 85, spacing: 10,
+    };
 }
 
 function siemens(sign: BaySign, measure: Measure): BayPanel {
-    const { side, test, route, inset, start, header } = siemensLayout(sign);
-    const name = sign.name.toUpperCase();
-    const width = start + inset + Math.max(test ? 275 : 452, measure(name, 61, 700) * .78);
+    const {
+        side, test, route, inset, start, header, width, name, nameWidth, size, center, baseline, spacing, pitch, amber,
+    } = siemensLayout(sign);
+    const routeSize = route.length === 1 ? 53 : route.length <= 3 ? 40 : 29;
     const color = routes[route] ?? '#1750c8';
     const height = header + 114;
     const display = `<defs>
-        <pattern id="diodes" patternUnits="userSpaceOnUse" width="5" height="5">
-            <circle cx="2.5" cy="2.5" r="2.15" fill="#ffbf4d"/>
+        <pattern id="diodes" patternUnits="userSpaceOnUse" x="${amber}" y="9" width="${pitch}" height="${pitch}">
+            <circle cx="${pitch / 2}" cy="${pitch / 2}" r="${pitch * .43}" fill="#ffbf4d"/>
         </pattern>
-    </defs>` + rect(0, 0, width, 114, '#171718')
+    </defs>` + rect(0, 0, width, 114, '#101014')
         + (side ? '' : [22, width - 46].map(x => rect(x - 5, 14, 34, 86, '#5d281c')
             + rect(x, 19, 24, 76, test ? '#ff4a42' : '#ffb12a')).join(''))
-        + (route ? rect(inset - 2, 11, 92, 92, color)
-            + `<circle cx="${inset + 44}" cy="57" r="40" fill="#f5f7f9"/>`
-            + text(measure, route, inset + 44, 81, 65, 60, color, 800, 'middle') : '')
+        + (route ? rect(inset + 8, 21, 72, 72, color)
+            + `<circle cx="${inset + 44}" cy="57" r="32" fill="#f5f7f9"/>`
+            + text(measure, route, inset + 44, 57 + routeSize * .36, routeSize, 50, color, 800, 'middle') : '')
+        // Clip a full-size panel so scaling the test car emblem doesn't
+        // shrink its lamps relative to the destination on the same matrix.
+        + (test ? `<clipPath id="emblem"><path d="${wormPath}" transform="translate(${amber + 9} 18) scale(.36)"/></clipPath>
+            <g clip-path="url(#emblem)">${rect(amber, 9, start - amber, 96, '#a44310')}${rect(amber, 9, start - amber, 96, 'url(#diodes)')}</g>` : '')
         + ['#a44310', 'url(#diodes)'].map(fill =>
-            (test ? `<path d="${wormPath}" transform="translate(${start - 168} 18) scale(.36)" fill="${fill}"/>` : '')
-            + text(measure, name, (start + width - inset) / 2, 90, 93, width - start - inset - 9, fill, 700, 'middle')).join('');
+            `<g letter-spacing="${spacing}">` + text(measure, name, center, baseline, size, nameWidth, fill, 700, 'middle') + '</g>').join('');
     const face = !header ? display : rect(0, 0, width, header, '#0b0c10')
         + text(measure, sign.detail.toUpperCase(), width / 2, 57, 58, width * .6, '#eceeed', 700, 'middle')
         + `<g transform="translate(0 ${header})">${display}</g>`;

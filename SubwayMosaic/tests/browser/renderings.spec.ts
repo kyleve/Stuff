@@ -96,6 +96,7 @@ renderings('Muni light rail displays', {
     siemens: 'lrv/N Ocean Beach',
     interior: 'lrv/Inside the N',
     side: 'lrv/N Caltrain',
+    testCar: 'lrv/Muni test car',
 });
 
 renderings('BART platforms, trains and arrivals', {

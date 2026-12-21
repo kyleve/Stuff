@@ -2,37 +2,19 @@ import * as THREE from 'three';
 import { lampCoverage } from '../bart/bart-display-surface.ts';
 import { bartMatrix } from '../bart/bart-displays.ts';
 import type { BaySign } from './bay-art.ts';
-import { siemensLayout } from '../muni/muni-lrv.ts';
+import { siemensMatrix } from '../muni/siemens-matrix.ts';
 import { box, place, texture, type ScenePlate } from '../../rendering/scene-parts.ts';
 
-function amberGrid(sign: BaySign, plate: ScenePlate) {
+function amberGrid(sign: BaySign) {
     if (sign.style === 'bart-vehicle') {
         const matrix = bartMatrix(sign);
         return { ...matrix, levels: lampCoverage(matrix) };
     }
-    const { amber, header, test, inset } = siemensLayout(sign);
-    const rows = test ? 36 : 24;
-    const pitch = 96 / rows;
-    const width = plate.width - amber - inset;
-    const columns = Math.round(width / pitch);
-    // Siemens fits its destination and emblem to a variable-width matrix.
-    // Reject neutral reflections by measuring amber above the blue channel.
-    const grid = document.createElement('canvas');
-    grid.width = columns;
-    grid.height = rows;
-    const ctx = grid.getContext('2d')!;
-    ctx.imageSmoothingQuality = 'high';
-    const { canvas } = plate;
-    const scale = canvas.width / plate.width;
-    ctx.drawImage(canvas, amber * scale, (header + 9) * scale, width * scale, 96 * scale, 0, 0, columns, rows);
-    const dots = ctx.getImageData(0, 0, columns, rows).data;
-    const levels = new Float32Array(rows * columns);
-    for (let i = 0; i < levels.length; i++) levels[i] = THREE.MathUtils.clamp((dots[i * 4] - dots[i * 4 + 2] - 21) / 67, 0, 1);
-    return { x: amber, y: header + 9, columns, rows, pitch: width / columns, route: '', levels };
+    return siemensMatrix(sign);
 }
 
 function diodes(scene: THREE.Scene, sign: BaySign, plate: ScenePlate) {
-    const { x, y, columns, rows, pitch, route, levels } = amberGrid(sign, plate);
+    const { x, y, columns, rows, pitch, route, levels } = amberGrid(sign);
     const lens = new THREE.CircleGeometry(pitch * .00415, 10);
     const points = lens.getAttribute('position');
     points.setZ(0, pitch * .002);
@@ -48,7 +30,7 @@ function diodes(scene: THREE.Scene, sign: BaySign, plate: ScenePlate) {
     for (let i = 0; i < levels.length; i++) {
         const col = i % columns;
         const px = (x - plate.width / 2 + (col + .5) * pitch) / 100;
-        const py = (plate.height / 2 - y - (Math.floor(i / columns) + .5) * (route ? pitch : 96 / rows)) / 100;
+        const py = (plate.height / 2 - y - (Math.floor(i / columns) + .5) * pitch) / 100;
         lamps.setMatrixAt(i, at.makeTranslation(px, py, .006));
         const level = levels[i];
         power += level;
