@@ -71,17 +71,23 @@ Extend the [initial publication model](#publish-the-initial-history-once) with t
 
 **Decision.** Establish the shared history first. Then create [WhereCore’s Account and required children](02-local-contexts.md#who-owns-a-stay) together before either device can choose regions. A history awaiting that tree and a complete tree with no selected regions are different states. An [import](#publish-the-initial-history-once) supplies the tree inside its approved baseline.
 
-**Candidate to test.** Mark a newly created head at zero as awaiting initialization. Accept one validated initial commit against that exact revision and publish it as entry 1. Check the account, generation, initialization authority and model compatibility at acceptance. Only an eligible initializer can complete this step. Reject ordinary edits while it is pending. Neither a missing child nor a later empty collection permits initialization.
+Any authorized device compatible with this history can start or finish initialization. If a phone goes offline immediately after establishing the history, a tablet [with recording off](04-where.md#can-a-device-initialize-without-recording) can publish the tree without waiting for the phone. The service must accept exactly one complete tree, even when both devices try.
 
-Test these interruptions in one fresh history. [Who can initialize it](04-where.md#can-a-device-initialize-without-recording) remains open.
+For example, a newer phone starts a history and stops. If the history requires v7 rules, a v6 tablet cannot initialize it. If the history permits v6 and the tablet can create the entire required tree under those rules, it can finish. The [initial minimum data version](README.md#q-04) is a separate decision.
 
-| Interruption | Expected under this proposal |
+**Candidate to test.** Mark a newly created head at zero as awaiting initialization. Accept one validated initial commit against that exact revision and publish it as entry 1. Check the account, generation, initialization authority and model compatibility at acceptance. A delayed initializer cannot raise the history’s minimum data version or replace the accepted tree. Reject ordinary edits while it is pending. Neither a missing child nor a later empty collection permits initialization.
+
+Repeat each case in a fresh history.
+
+| Interruption | Required result |
 | --- | --- |
-| The phone establishes the history and stops before publishing the tree. | An eligible tablet can finish initialization in the same history. A delayed phone proposal cannot replace the accepted tree. |
+| The phone establishes the history and stops before publishing the tree. | With the phone still offline, the authorized, compatible tablet finishes in the same history with recording disabled. A delayed phone proposal cannot replace the accepted tree. |
 | Both propose a tree. The winning reply is lost. | Both recover the same accepted commit and child revisions. No second creation reaches the ordinary export queue. |
 | The tablet receives the Account before its Regions child. | Wait for the missing part through restart. Never create a second child to fill the gap. |
 
-Verify the accepted tree and [catch up](#when-to-stop-catching-up) before admitting the copy. Replay the lost reply after Ontario has been published. Retry must retain Ontario. Extend the [initial publication checks](#publish-the-initial-history-once) with these cases and require counterexamples for admitting a partial tree or accepting a second initializer.
+While the tablet’s request is in flight, revoke its authority in one run and raise the required data version beyond its support in another. Reject both requests at acceptance. A device that can initialize a fresh history must still wait for an [approved import](#publish-the-initial-history-once) when the store is reserved.
+
+Verify the accepted tree and [catch up](#when-to-stop-catching-up) before admitting the copy. Replay the lost reply after Ontario has been published. Retry must retain Ontario. In the [initial publication checks](#publish-the-initial-history-once), demonstrate that the tablet can finish alone. Require counterexamples for admitting a partial tree or accepting a second initializer.
 
 ## Verify the first download
 

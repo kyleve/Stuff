@@ -57,7 +57,7 @@ for await access in store.access {
 
 Start in `.checking`. Only `.ready` permits consumers to read, observe or edit history. After loading the initial commits privately, [check again for new saves](03-transport.md#when-to-stop-catching-up). Before the first `.ready`, install a verified copy covering everything published through that second check and require the other access checks to pass. If the initial download or required catch-up is interrupted, report `.needsVerification` and support Retry. An unfinished optional pass can continue in the background without exposing partial results.
 
-Creating a synced history [requires a connection](03-transport.md#establish-an-empty-history). If the first phone starts offline, report `.needsVerification`. On Retry, establish or join the shared history. For a fresh start, [initialize its Account tree](#who-owns-a-stay) before opening a user context. Verify the complete tree and perform the required catch-up before `.ready`. Local-only stores skip the online step.
+Creating a synced history [requires a connection](03-transport.md#establish-an-empty-history). If the first phone starts offline, report `.needsVerification`. On Retry, establish or join the shared history. Any authorized device [able to write this history](03-transport.md#publish-the-first-account-tree) can [initialize its Account tree](#who-owns-a-stay) or finish another device’s interrupted attempt. Keep the user context closed during initialization. Verify the complete tree and perform the required catch-up before `.ready`. Local-only stores skip the online step.
 
 For a returning synced store, use [time since the last successful sync](03-transport.md#when-can-a-device-edit-offline) to decide whether it needs to check in. A local save cannot refresh `lastSuccessfulSyncAt`. A failed background attempt leaves the previous timestamp in force.
 
@@ -89,7 +89,7 @@ Account (.primary)
 
 **Initial contents.** After CloudSyncKit establishes the shared history, WhereCore supplies the `Account` with ID `.primary` and its required children. In the example above those are `PlannedStays`, `SyncedSettings`, `Devices`, `GPSRecording` and `Regions`. Start the collections empty. Trips, device registrations and region selections come later. The [approved import](04-where.md#start-one-history-from-one-verified-export) supplies its own complete tree instead.
 
-Try having CloudSyncKit run that declaration in a private context restricted to initialization. Validate the whole tree as one outer commit and [publish it once](03-transport.md#publish-the-first-account-tree). No ordinary editor opens early. A joining device uses the accepted identities and revisions even if it proposed identical values.
+Try having CloudSyncKit run that declaration in a private context restricted to initialization. Validate the whole tree as one outer commit and [publish it once](03-transport.md#publish-the-first-account-tree). This work needs no [recording consent or location permission](04-where.md#can-a-device-initialize-without-recording). It cannot register a recorder or change the required data version of an established history. A joining device uses the accepted identities and revisions even if it proposed identical values.
 
 Suppose two offline devices each add a stay. Both additions must survive without either device rewriting a shared list. The array below presents independently stored members. Adding a stay leaves both the collection’s revision and the account’s revision unchanged.
 

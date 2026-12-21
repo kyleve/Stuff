@@ -24,11 +24,18 @@ Repeat with two devices. Interrupt the tablet after it requests creation. Have t
 
 ### Can a device initialize without recording?
 
-Today an [older data version](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift#L241-L264) can require a recorder to advance it. For an existing Account tree, verify the full download privately. Delay Ontario and check that the [exception for consent](../../Where/WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift#L97-L106) stays closed until verification finishes. Then allow only the consent needed for admission. Keep discovery, recommendations, history and GPS blocked until admission.
+**Yes.** Let an authorized, compatible tablet create the shared history and [initial Account tree](03-transport.md#publish-the-first-account-tree) with recording off and location access denied. Repeat after a phone creates the history but stops before publishing the tree. In both runs verify the complete tree and catch up before offering region selection. The tablet must reach that point without a permission prompt, enabling GPS or waiting for a recorder.
 
-**Open in [Q-04](README.md#q-04).** A fresh history has no Account yet. Can a compatible device create that tree without changing the required data version or enabling recording? Test a tablet with recording disabled. Keep onboarding closed if no device has authority to initialize.
+Repeat with location access still undetermined and the recording choice unset. Verify that the tablet reaches region selection without requesting authorization or saving a choice. In every run, the [local recording choice](../../Where/WhereUI/Sources/Model/WhereModel.swift#L87-L104) stays unchanged. A later choice to record belongs to this installation alone. Creating the `GPSRecording` container grants no permission to record.
 
-If the first publication must require a recorder, evaluate whether [local consent](../../Where/WhereUI/Sources/Model/WhereModel.swift#L87-L104) can safely precede the tree. This would be an exception to the agreed order. First verify pending initialization and exclude a reserved import through both checks at zero. Recheck authority at publication. Repeat first sync and catch-up against the accepted tree before opening setup. The earlier checks cannot admit the copy.
+**Upgrading an existing history is separate.** Today the [compatibility coordinator](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift#L241-L264) falls back to the baseline version when its record is missing. If the app needs a higher version, that path can block a tablet with recording off. Distinguish verified fresh creation from an existing history that needs a recorder to advance its version.
+
+Repeat with an existing history that needs a recorder to activate an upgrade. Neither installation can rerun initialization to bypass that requirement.
+
+- A new installation that still qualifies for the [recording choice](../../Where/WhereUI/Sources/Model/WhereModel.swift#L87-L93) can use the [consent exception](../../Where/WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift#L97-L106) only when blocked for a required recorder. Delay Ontario. Keep that exception closed until the private download and catch-up are verified. Then allow only the consent needed for admission.
+- An established viewer that already confirmed recording off stays blocked until an eligible recorder advances the version. Never reopen the recording choice through this path.
+
+In both cases keep discovery, recommendations, history and GPS blocked until admission.
 
 ### When two devices choose regions
 
