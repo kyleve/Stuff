@@ -2,7 +2,7 @@ import type { BaySign, View } from '../bay/bay-art.ts';
 import { indicator } from './breda-surface.ts';
 import { brushes, reflectGlass, softLayer } from '../bay/cab-glass.ts';
 import type { Lighting } from '../../rendering/lighting.ts';
-import { siemensMatrix } from './siemens-matrix.ts';
+import { siemensMatrix, siemensSpill } from './siemens-matrix.ts';
 import { siemensLayout } from './muni-lrv.ts';
 
 // One reflection crosses the suspended box and the view through the car.
@@ -138,7 +138,8 @@ function marker(ctx: CanvasRenderingContext2D, x: number, red: boolean, light: L
 
 function matrix(ctx: CanvasRenderingContext2D, sign: BaySign) {
     const { box, disk, vertical } = brushes(ctx);
-    const { x, pitch, columns, rows, levels } = siemensMatrix(sign);
+    const grid = siemensMatrix(sign);
+    const { x, pitch, columns, rows, levels } = grid;
     const width = columns * pitch;
     ctx.save();
     ctx.translate(x, 9);
@@ -155,6 +156,12 @@ function matrix(ctx: CanvasRenderingContext2D, sign: BaySign) {
             disk(cx, cy, pitch * .48, '#ff8d11');
             disk(cx, cy, pitch * .36, '#fff597');
         }
+    }
+    // In the model the same light sits in front of the raised lenses.
+    if (sign.view !== 'model') {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.drawImage(siemensSpill(grid, sign.lighting), 0, 0, width, 96);
+        ctx.globalCompositeOperation = 'source-over';
     }
     box(0, 0, width, 8, vertical(0, 8, '#0304039c', '#0c0f1300'));
     ctx.restore();
