@@ -81,6 +81,8 @@ Deliver the tablet edit and the phone's outer commit to a clean reader in both o
 
 Carry the commit identity, author and time, ordered direct changes and children, original field revisions, the scope of the alternatives the author saw, the unchanged validation values and their original revisions, decisions and compatibility requirements. A later save cannot rewrite this content. A receiver still applies the declared policies to the fields and validates the complete result.
 
+For a [confirmed move](02-local-contexts.md#declaring-a-linked-move), preserve enough information to identify the applicable rules, their versions and which stay plays each role. Check the merged result against those rules without repeating the user action or guessing the participants from today's neighbors. If the receiver cannot establish the required rules or participants, it cannot publish the dates as independent edits.
+
 Try these two encodings for the same linked move. Force a split in the test even if the move fits comfortably in one record.
 
 | Candidate encoding | What proves receipt of this commit |
@@ -199,7 +201,9 @@ Start with stays on March 1–10 and 10–20. The phone moves the shared day to 
 
 Give both devices and a clean reader with a verified baseline the same evidence in different orders. Rebuild the same issue from that evidence after restart and duplicate deliveries. Inspect the transferred records. Verify that no issue, dismissal or closure record travels between devices. Repeat after combining uploads. A receiver must still be able to recover both competing changes.
 
-Leave the issue unattended for months of simulated time. Send independent GPS samples after the conflicting commits and verify that they arrive and survive restart. A later publication that relies on the disputed dates must wait. Record receipt durably before advancing past the unresolved input. Receiving it cannot count as publishing that move.
+As a control, repeat with the [neighbor explicitly excluded](02-local-contexts.md#which-rule-still-fails-after-merging). The phone changes only the first departure. After retry and restart, the reader must accept the first stay ending March 12 and the second starting March 10. No linked move was confirmed, so no issue should appear.
+
+Return to the confirmed move and leave its issue unattended for months of simulated time. Send independent GPS samples after the conflicting commits and verify that they arrive and survive restart. A later publication that relies on the disputed dates must wait. Record receipt durably before advancing past the unresolved input. Receiving it cannot count as publishing that move.
 
 Then confirm both stays with the shared day on March 12 and the second departure on March 14. The correction must cover both competing edits. Deliver it twice, replay the older inputs and verify that each reader sees 12 / 12 through March 14 with no outstanding issue. Repeat with an ordinary edit that resolves the same conflict without opening an issue. Neither path requires someone to mark the issue closed.
 

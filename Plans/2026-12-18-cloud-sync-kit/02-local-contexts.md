@@ -98,18 +98,19 @@ If another writer extends the stay, refresh untouched fields and their baselines
 
 When disconnected writers have already saved, apply the [declared merge policies](#which-dates-should-survive). They cannot waive the preview checks for an open editor.
 
-A short transaction uses the same commit boundary without a long-lived editor. In this illustrative sketch the caller has already confirmed a linked move. The transaction must still validate that preview before committing.
+### Declaring a linked move
+
+The traveler can move a shared day or change just one stay. Matching dates alone cannot tell us which they chose. The caller supplies the confirmed change, including [which stays participate](../../Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift#L72-L81). WhereCore declares what changes together, the inputs and checks required for that change, how to merge competing edits and what to do if validation still fails.
+
+A short transaction should use the same declaration as the sheet. This spelling is illustrative.
 
 ```swift
 try await root.transaction { context in
-    var first = try context.draft(PlannedStay.self, id: firstID)
-    var next = try context.draft(PlannedStay.self, id: nextID)
-    first.departure = newBoundary
-    next.arrival = newBoundary
-    try context.update(first)
-    try context.update(next)
+    try await context.apply(confirmedMove)
 }
 ```
+
+CloudSyncKit must enforce the declared rules in both paths. Neither caller should have to remember a separate call to attach a validator or keep the two changes together. Recheck the preview inside each transaction. If a required rule is missing, the linked move cannot succeed as two independent edits. How WhereCore expresses the declaration remains open.
 
 ## Describe the sync model
 
@@ -324,7 +325,7 @@ If neither pair is exact, both remain eligible. If only one is exact, a later ap
 
 ### Which rule still fails after merging?
 
-Give the date validator and the linked move validator distinguishable failure policies. Start with March 1–10 and 10–20. The phone moves the shared day to 12. The offline tablet later shortens the second stay to 10–11. Supply all required evidence and use the declared date fallback.
+Give the date validator and the linked move validator distinguishable failure policies. Start with March 1–10 and 10–20. The phone moves the shared day to 12. The offline tablet later shortens the second stay to 10–11. Supply all required evidence and use the declared date fallback. Run both cases below through the sheet and the short transaction using [the same declarations](#declaring-a-linked-move). Neither caller registers rules.
 
 The independent choices for the second stay give 12–11. The fallback restores 10–11, which is valid. The first stay still ends on 12. The proposed boundary is now **12 / 10**.
 
