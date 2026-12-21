@@ -14,7 +14,7 @@ WhereCore declares what changes mean and reads current values through a context.
 
 | Decision | Evidence still needed |
 | --- | --- |
-| [Q-06 · What a commit must retain](#q-06) | Decide how to [declare a change across stays](02-local-contexts.md#declaring-a-linked-move). Verify the [unchanged values carried with a save](02-local-contexts.md#what-travels-with-an-edit) across retries, split delivery and retirement. |
+| [Q-06 · What a commit must retain](#q-06) | Distinguish a [concurrent split from a later deliberate edit](02-local-contexts.md#declaring-a-linked-move). Verify the [unchanged values carried with a save](02-local-contexts.md#what-travels-with-an-edit) across retries, split delivery and retirement. |
 | [Q-04 · When a device can open history](#q-04) | Verify the [first download](03-transport.md#verify-the-first-download), expiry and account changes across interrupted syncs and mixed app versions. |
 | [Q-03 · Which transport to use](#q-03) | Establish whether the [local store and CloudKit candidate](03-transport.md#which-work-belongs-to-the-library) deliver those guarantees before adoption. |
 | [Q-07 · Object storage for large files](#q-07) | Deferred until we model attachments. How should a commit identify the exact file version it references? |
@@ -110,6 +110,8 @@ If the time since that sync exceeds the configured retention interval, [Where sh
 
 ## Review focus
 
+- [Who owns a stay?](02-local-contexts.md#who-owns-a-stay) How can two phones add stays without racing to rewrite the same account or collection?
+- [A move inside a sheet](02-local-contexts.md#declaring-a-linked-move) When can a later change to one endpoint leave a gap?
 - [Four dates, two edits](02-local-contexts.md#what-travels-with-an-edit) Why can the reader check a move against March 1 while keeping the tablet’s independent March 5 arrival?
 - [One save in several pieces](03-transport.md#send-one-outer-commit) What prevents a duplicated part or an unpublished save from moving the calendar?
 - [One untouched stay](#when-can-a-commit-tree-retire) How can the last stay keep its original author after the entire import tree retires?
@@ -195,6 +197,8 @@ December 21 · the owner wants the [declaration](02-local-contexts.md#declaring-
 
 December 21 · recorded [Q-07](#q-07) for later at the owner’s request. The [declaration API](#q-06) remains open.
 
+December 21 · the owner chose [ordinary account lookup and persisted ownership](#q-01) and [validated actions](#q-06). Revised outlines 02–04 and the roadmap on [#754](https://github.com/kyleve/Stuff/pull/754). The exact Swift API and how a later choice supersedes a linked action remain open. Design only.
+
 ## What crosses the boundary?
 
 WhereCore owns the meaning of a trip, the rules for valid dates and what someone confirmed in a preview. It declares stable identities, field policies, validators and which relationships matter for a result. CloudSyncKit tracks changes, removes duplicates, checks compatibility and runs the rules at each commit. It also owns storage, transfer and observation. The app still chooses the account, store and recording authority through its existing services. Views continue to use [WhereServices](../../Where/WhereCore/Sources/WhereServices.swift).
@@ -233,6 +237,7 @@ Preserve Swift value semantics and the ability to create values without a databa
 | --- | --- |
 | Identity | Which logical object this is. Recreating a deleted entry on the same date must be distinguishable from editing the original. |
 | Merge policy | A reusable selection rule for a field or group. Standard and custom rules share one interface. Rules can compose existing choices and chain preferences. |
+| Action | A declared mutation with participants and validation. A successful change becomes one [nested commit](02-local-contexts.md#declaring-a-linked-move). |
 | Validator | A deterministic rule that checks proposed values or their relationships. It can reject a proposal. It cannot change it. |
 | Failure policy | Declares how to respond if a rule still fails after any applicable merge policy finishes. It cannot select another winner or allow invalid data through. |
 | Resolution issue | A typed description of an unresolved failure derived in a context. Each device can reconstruct it from the same evidence and rules. A correction travels as an ordinary commit. |
@@ -282,9 +287,9 @@ These examples constrain the design. The first experiment uses stays and synthet
 
 | ID | Behavior | Story | Plans |
 | --- | --- | --- | --- |
-| R-01 | Preserve typed identity, Swift values and declarative model policies behind a context API. Bind each change to its required behavior and validation in the declaration. Compose standard and custom merge rules for fields and groups. Let them reuse validators declared on the type. Require an explicit failure policy for each validator at compile time. | US-04 | [02](02-local-contexts.md), [04](04-where.md) |
+| R-01 | Preserve typed identity, Swift values and declarative model policies behind a context API. Distinguish [ownership from references](02-local-contexts.md#who-owns-a-stay). Bind required behavior and validation to model, owner and action declarations. Compose standard and custom merge rules for fields and groups. Let them reuse validators declared on the type. Require an explicit failure policy for each validator at compile time. | US-04 | [02](02-local-contexts.md), [04](04-where.md) |
 | R-02 | Save only net field edits and explicit decisions. Combine independent edits. Default to the latest scalar edit. A [stay date edit](02-local-contexts.md#when-a-hidden-arrival-can-return) accepts the displayed range for known conflicts. Unseen edits still compete. Explicit deletion beats concurrent edits to the same ID. Preserve revisions, authors and times through selection, consolidation and retries. | US-01 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
-| R-03 | Validate authored changes and the complete result at each commit boundary. Include unchanged [validation inputs](02-local-contexts.md#what-travels-with-an-edit) with their original revisions. Sync each [immutable outer commit](03-transport.md#send-one-outer-commit) as one unit. Keep its tree intact until [verified retirement](#when-can-a-commit-tree-retire). Validate and undo the newest pending commit and its subtree atomically. Publish the surviving outer commit atomically across types, including after partial delivery. Readers can skip displaying superseded states. | US-02 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| R-03 | Run each [action](02-local-contexts.md#declaring-a-linked-move) in a child context. Validate authored changes and the complete result at each commit boundary. Include unchanged [validation inputs](02-local-contexts.md#what-travels-with-an-edit) with their original revisions. Sync each [immutable outer commit](03-transport.md#send-one-outer-commit) as one unit. Keep its tree intact until [verified retirement](#when-can-a-commit-tree-retire). Validate and undo the newest pending commit and its subtree atomically. Publish the surviving outer commit atomically across types, including after partial delivery. Readers can skip displaying superseded states. | US-02 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-04 | Verify and install the full history through the [catch-up check](03-transport.md#when-to-stop-catching-up) before first use, including setup decisions. Bound any extra wait and resume sync without gaps. Preserve unknown compatible data. Prevent incompatible policy execution, unsafe reads, partial reports and destructive older writes, including through delete, reconnect and recovery. | US-03 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-05 | Keep edits durable and queries fast. Measure revision cost. Recover values and pending work across restart, index repair and ordinary retries. Allow unpublished edits to be lost on verified replacement only after [confirmed expiry](#when-a-device-must-start-fresh) or under the [development exception](04-where.md#replacing-an-experimental-development-build). | US-01, US-03, US-04 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-06 | Use time since the last successful sync for the [offline access check](02-local-contexts.md#check-access-before-editing). Report access at startup and when it changes. Enforce permission through commit. Isolate accounts, generations, recording authority, extension grants and pending work through transfer, retirement and restart. | US-03 | [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
@@ -314,6 +319,8 @@ These examples constrain the design. The first experiment uses stays and synthet
 
 **Closed · R-01–03, all phases.** On December 19 the owner renamed the library **CloudSyncKit** to make its iCloud focus clear. The December 18 design decisions still apply. Keep the first version specific to Where's needs, expose a context from the store and declare model and field behavior on ordinary Swift values. The owner raised nested editing and commit-level observation. The examples above and [02](02-local-contexts.md) propose how those could work. Reviewed for consistency on December 18. Exact APIs remain provisional.
 
+December 21 · the owner chose [persisted collection models](02-local-contexts.md#who-owns-a-stay). WhereCore creates an ordinary `Account` at setup and fetches it by a well-known ID. Dropped the proposed `@SyncRoot` because identity, ownership and setup already cover its responsibilities. Keep queries for derived views. The library needs no singleton or virtual collection type for Where.
+
 ### Q-02
 
 **Closed · R-01–04, design decisions for 02–04.** December 19 owner discussion settled ordinary conflicts. Use last write wins by default per field or indivisible value. For disconnected edits use the later original UTC edit, its author and a stable tie-break, as in the [shared-edit decisions](../2026-11-29-region-selection/README.md#decisions-and-review). Use a [shared tie-break](01-replay.md#when-two-moves-tie) so equal-time moves cannot split a pair. There is no general conflict picker. Preserve Where's existing preview checks when another edit is already visible before Save. Backup Merge has its own rules.
@@ -325,6 +332,8 @@ December 20 · the owner approved [first-class merge policies](02-local-contexts
 For [reversed dates](02-local-contexts.md#which-dates-should-survive), use the independent choices when valid and otherwise select the most recent valid authored date pair. This replaces the experiment's temporary hold for that case when the evidence is available. [01](experiment-results.md#two-unresolved-outcomes) did not test this rule. [02](02-local-contexts.md#what-must-hold-across-retries) must verify convergence and [03](03-transport.md#compare-the-same-outcomes) must verify preservation and mixed-version behavior.
 
 December 20 · the owner confirmed that [explicit deletion](02-local-contexts.md#what-did-the-traveler-delete) wins by default against concurrent edits to the same identity. This settles the other outcome left open in 01. A side effect has only the scope of the action that caused it. For example, removing the last accommodation can leave the trip empty, but a concurrent addition means the trip survives. The [conditional rule](../../Shared/CloudSyncKit/ROADMAP.md#when-the-last-accommodation-disappears) stays on the roadmap.
+
+December 21 · the owner agreed that explicit deletion covers [owned descendants](02-local-contexts.md#what-did-the-traveler-delete), including a concurrent addition. Deleting the last member leaves its owner intact. References have their own declared deletion rules. Check the [delayed child after retirement](03-transport.md#validation-across-versions) before relying on this behavior.
 
 December 21 · the owner initially chose [reconsideration when dates become valid](https://github.com/kyleve/Stuff/blob/bbafb6d26df69cfcc04c949d454521fd8178c4df/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#when-a-hidden-arrival-can-return). Extending departure could bring back a hidden arrival years later. The owner reconsidered that surprise and chose to [accept the displayed range](02-local-contexts.md#when-a-hidden-arrival-can-return) when saving a deliberate change to either endpoint. This supersedes the earlier March 9–12 preview for Where. Keep the policy configurable per conflict group and [version its behavior](03-transport.md#validation-across-versions).
 
@@ -410,7 +419,9 @@ December 21 · the owner chose to [include unchanged validation values and their
 
 December 21 · the owner chose to [declare validation and behavior together](02-local-contexts.md#declaring-a-linked-move). The caller supplies the traveler’s intent. A confirmed move must keep its rules through local save and [remote merge](03-transport.md#recover-without-syncing-an-issue) even when the caller registers no checks. An optional call to `transaction.require(...)` cannot provide that guarantee.
 
-**Still open.** Decide how WhereCore expresses this declaration. Verify [all parts of a retained commit](03-transport.md#send-one-outer-commit) and [the original inputs](03-transport.md#verify-the-original-dates) under reordering and retry. After retirement verify the surviving effects and any inputs still needed without fetching discarded parts. [Q-04](#q-04) governs the full history through a revision.
+December 21 · the owner agreed on [model, owner and action validation](02-local-contexts.md#declaring-a-linked-move). Actions can span independent branches. A successful nonempty action contributes one validated child commit. An importer checks the captured change without replaying the mutation. Keep the ownership tree separate from the undo history.
+
+**Still open.** Determine how to recognize a later deliberate change to one endpoint without letting a concurrent edit split a linked move. Verify [all parts of a retained commit](03-transport.md#send-one-outer-commit) and [the original inputs](03-transport.md#verify-the-original-dates) under reordering and retry. After retirement verify the surviving effects and any inputs still needed without fetching discarded parts. [Q-04](#q-04) governs the full history through a revision.
 
 ### Q-07
 
@@ -547,9 +558,11 @@ December 21, 2026 · source `b34caf355` on #754. Reviewed [validation inputs](02
 
 December 21, 2026 · source `997139cd9` on #754. The short transaction wrote two dates without carrying the confirmed choice. Revised it to use the [same declaration](02-local-contexts.md#declaring-a-linked-move) as the sheet. An independent reader also flagged the source link and a confusing switch between test cases. Linked to the confirmed participants and separated the expected outcomes for an excluded neighbor and a linked move. Checked both paths by inspection. The API remains open.
 
+December 21, 2026 · source `7cf4fbdcd` on #754. Reviewed [ownership](02-local-contexts.md#who-owns-a-stay) and [actions](02-local-contexts.md#declaring-a-linked-move) across 02–04 and the roadmap. An independent reader flagged the apparent shared array and ambiguous sheet undo. Clarified independent storage and traced the action inside the sheet. Independent technical review identified the need to create owners in the [initial import](04-where.md#start-one-history-from-one-verified-export) and force the split in both date histories. Rechecked the export fields and specified a later arrival edit for both [checkpoint comparisons](03-transport.md#retire-a-whole-commit-tree). These are proposed checks. No experiment ran for this revision.
+
 ## Review and delivery
 
-[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Subsequent design decisions in 02–04 postdate 01a's checks. The equivalence revision covers 01b and adds the resulting checks to outlines 02 and 03. The whole-tree decision revises those two outlines. The commit transfer and validation input revisions cover outlines 02–04. The declaration revision covers outlines 02 and 03.
+[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Subsequent design decisions in 02–04 postdate 01a's checks. The equivalence revision covers 01b and adds the resulting checks to outlines 02 and 03. The whole-tree decision revises those two outlines. The commit transfer and validation input revisions cover outlines 02–04. The declaration revision covers outlines 02 and 03. The ownership and action revision covers outlines 02–04.
 
 | Decision | Named revision |
 | --- | --- |
@@ -580,3 +593,4 @@ December 21, 2026 · source `997139cd9` on #754. The short transaction wrote two
 | [Outer commits as the unit of sync](#q-05) | `d398be69-c21e-4f4d-a724-9a8a4fa00380` |
 | [Validation inputs in the commit](02-local-contexts.md#what-travels-with-an-edit) | `c51fb207-a089-4854-b30b-f8d9ae67ebc3` |
 | [Declarative validation and behavior](02-local-contexts.md#declaring-a-linked-move) | `e7a33173-399b-4cc0-8938-979a5a851248` |
+| [Ownership and validated actions](02-local-contexts.md#who-owns-a-stay) | `9bfea964-0f34-4513-8aa8-576d5b8ab824` |

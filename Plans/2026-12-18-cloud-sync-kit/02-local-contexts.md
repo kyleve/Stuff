@@ -21,7 +21,7 @@ The last three rows are alternatives. A sheet reads its parent's draft plus its 
 
 ## What the commit tree preserves
 
-In this illustrative example, both editors show the same stay after the sheet closes. The green box shows which edits belong to the sheet. Both dates must roll back together. On the left the parent chose Spain before opening the sheet, so Spain survives. On the right the sheet chose Spain, so undo removes it too.
+In this illustrative example, both editors show the same stay after the sheet closes. The green box groups the edits that roll back with the sheet. It shows the result of the nested [move action](#declaring-a-linked-move) as two dates. Both roll back together. On the left the parent chose Spain before opening the sheet, so Spain survives. On the right the sheet chose Spain, so undo removes it too.
 
 ![Both drafts show Spain and March 12. Rolling back the sheet restores both dates to March 10, leaving Spain when the editor changed the region and France when the sheet changed it.](illustrations/commit-tree.svg)
 
@@ -65,6 +65,53 @@ Another device can cross the commit limit and trigger compaction just after this
 
 Bind root and child contexts to the admitted copy. Recheck on resume and enforce access through the actual save, including for transactions started before withdrawal. Pause a sheet save and a root save, withdraw access, then let both finish. Neither may succeed against the old copy, publish a change or enqueue an upload. After recovery a fresh context can save. The old one stays invalid.
 
+## Who owns a stay?
+
+WhereCore starts with an ordinary `Account` model in the authorized history. Once [first sync and setup](04-where.md#use-the-existing-launch-gate) allow access, it can use `try await context.fetch(Account.self, id: .primary)`. WhereCore defines that well-known ID. A fetch never creates the account. CloudSyncKit needs no `@SyncRoot` or special singleton lookup.
+
+Illustrative ownership tree for Where. Each branch holds persisted objects, even when a collection has no members.
+
+```text
+Account (.primary)
+├── PlannedStays
+│   ├── PlannedStay A
+│   └── PlannedStay B
+├── SyncedSettings
+├── Devices
+│   └── Device
+│       └── Settings
+├── GPSRecording
+└── Regions
+    └── Region
+```
+
+Suppose two offline devices each add a stay. Both additions must survive without either device rewriting a shared list. The array below presents independently stored members. Adding a stay leaves both the collection’s revision and the account’s revision unchanged.
+
+Each owner controls creation of its children. Changes go through a context. WhereCore can expose an account accessor over the ordinary context API. These illustrative declarations omit unrelated branches and field policies.
+
+```swift
+@SyncedModel
+struct Account {
+    @Identity let id: ID
+    @Owned var plannedStays: PlannedStays
+    @Owned var devices: Devices
+}
+
+@SyncedModel
+struct PlannedStays {
+    @Owned var stays: [PlannedStay]
+}
+```
+
+| Declaration | Behavior to check |
+| --- | --- |
+| Required owned child | Create it with its parent. Derive its identity from the parent ID and stable relationship ID. Each device has its own settings. Renaming the Swift property cannot change that identity. |
+| Optional owned child | Create and remove it explicitly. A missing download cannot count as removal. |
+| Owned collection members | Give each stay its own identity and revision. Removing the last stay leaves the persisted `PlannedStays` container intact. |
+| Reference to another owner’s object | Declare what happens if the target is deleted. Deleting a stay cannot delete a region it references. |
+
+Try storing the owner ID on each member. Query membership through the context. Observers must still see the new members. Test [explicit deletion of an owner](#what-did-the-traveler-delete) separately.
+
 ## Proposed context API
 
 The store owns infrastructure and exposes a root context. Keep reading, observation and editing on contexts. Root reads see committed values. Offer short transactions for actions and child contexts for longer work. A child can observe its own drafts. Existing [WhereStore](../../Where/WhereCore/Sources/Persistence/WhereStore.swift#L62-L68) nested `perform` calls share one transaction and cannot provide this independently cancelable sheet.
@@ -79,7 +126,7 @@ trip.region = spain
 try editor.update(trip)
 
 let sheet = editor.edit()
-try await sheet.apply(confirmedMove)  // Where stages the two dates
+try await sheet.apply(confirmedMove)  // One action commit in the sheet
 let move = try await sheet.save()     // One commit in the editor
 
 if undoMove {
@@ -100,7 +147,15 @@ When disconnected writers have already saved, apply the [declared merge policies
 
 ### Declaring a linked move
 
-The traveler can move a shared day or change just one stay. Matching dates alone cannot tell us which they chose. The caller supplies the confirmed change, including [which stays participate](../../Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift#L72-L81). WhereCore declares what changes together, the inputs and checks required for that change, how to merge competing edits and what to do if validation still fails.
+The traveler can move a shared day or change just one stay. Matching dates alone cannot tell us which they chose. The caller supplies the confirmed change, including [which stays participate](../../Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift#L72-L81).
+
+| WhereCore declaration | What it checks |
+| --- | --- |
+| Model | Each `PlannedStay` has valid windows in order. |
+| Owning model | `PlannedStays` can check rules across its members, such as whether both selected stays belong to this plan. Overlapping stays are allowed. |
+| Action | `MoveSharedDay` declares its mutation, participants, required inputs, validation and failure policy. The two selected endpoints must move together. |
+
+An action can also span separate branches. For example, [Reset to GPS](../../Where/WhereCore/Sources/Journal/DayJournal.swift#L271-L287) clears a manual override and resets the relevant sample corrections together. No extra persisted parent is needed to group that work.
 
 A short transaction should use the same declaration as the sheet. This spelling is illustrative.
 
@@ -110,7 +165,18 @@ try await root.transaction { context in
 }
 ```
 
-CloudSyncKit must enforce the declared rules in both paths. Neither caller should have to remember a separate call to attach a validator or keep the two changes together. Recheck the preview inside each transaction. If a required rule is missing, the linked move cannot succeed as two independent edits. How WhereCore expresses the declaration remains open.
+Run the action in a child context. It may set the first departure to March 12 while the second arrival is still March 10. Validate the complete change before accepting one nonempty child commit. A thrown error or failed check leaves the caller’s draft unchanged. Neither caller registers rules. Recheck the preview at save time. A missing rule must never turn a confirmed move into two independent edits.
+
+The [ownership tree](#who-owns-a-stay) says which objects live together. The [commit tree](#what-the-commit-tree-preserves) records what the traveler can undo together. In this example the nesting is `Editor → Sheet → MoveSharedDay → both endpoints`. Applying the action gives the sheet one undo step. Saving that sheet wraps the action in one child of the editor. Undoing the sheet removes its entire subtree. Only the outer save can publish it. Repeat with one action composing two others and fail the second. Neither may reach the caller.
+
+**Check how long the rule applies.** Start with 10 / 10. At 09:00 UTC the phone moves the shared day to 12 / 12. Give the edit to the second arrival a later time of 10:00 UTC in both cases. That forces field selection to propose the split, even though only one author saw the move.
+
+| Who edited the second arrival? | Proposed split | Expected behavior |
+| --- | --- | --- |
+| The offline tablet saw 10 / 10 and changed only the arrival from 10 to 13. | 12 / 13 | Protect the [confirmed move](#which-rule-still-fails-after-merging) from a concurrent split. |
+| The traveler saw 12 / 12 and deliberately moved only the arrival to 13. | 12 / 13 | Allow the gap. Try a second action within the same outer save and a separate save. |
+
+Preserve the first action’s validation evidence without imposing permanent equality. How to identify when a later choice supersedes the rule remains open in [Q-06](README.md#q-06).
 
 ## Describe the sync model
 
@@ -129,7 +195,7 @@ Where.cloudsyncmodel/
 
 In this sketch `Current.json` points to 002. A developer changing the model generates the next snapshot, updates the pointer and adds fixtures. The proposed files can evolve in review. The snapshot and fixtures become immutable on merge to `main`. The pointer can advance. An unrelated change leaves all three untouched.
 
-Include stable model and field IDs, encodings, defaults, relationships, deletion rules, compatibility requirements and the identities and versions of merge policies, validators and failure policies. Include each validator’s [declared inputs](#what-travels-with-an-edit) so a change to the required evidence gets a compatibility review. Record each group's effective [rule for hidden edits](#when-a-hidden-arrival-can-return), even when it uses the default. Retain retired IDs so an old device's field cannot acquire a new meaning. Omit incidental Swift names, declaration order and build metadata when they have no effect on stored data or behavior.
+Include stable model and field IDs, encodings, defaults, stable relationship IDs, ownership, cardinality, deletion rules, compatibility requirements and the identities and versions of actions, merge policies, validators and failure policies. Include each validator’s [declared inputs](#what-travels-with-an-edit) so a change to the required evidence gets a compatibility review. Record each group's effective [rule for hidden edits](#when-a-hidden-arrival-can-return), even when it uses the default. Retain retired IDs so an old device's field cannot acquire a new meaning. Omit incidental Swift names, declaration order and build metadata when they have no effect on stored data or behavior.
 
 Require an explicit compatibility decision for a changed rule. Compare two models with identical fields but different rules for same-day stays. A descriptor cannot detect every change inside a Swift function. Pair declared rule versions with [historical behavior tests](03-transport.md#replay-past-models).
 
@@ -388,6 +454,8 @@ These are requirements for CloudSyncKit. Today's [manual-day swipe](../2026-11-2
 | [Delete a manual entry](../2026-11-29-region-selection/06-delete-and-restore-gps.md) | Keep the underlying GPS observations and corrections. Restore to GPS is a separate command. |
 | [Remove a primary region](../2026-11-29-region-selection/02-retain-deselected-regions.md) | The phone removes France while the tablet adds Ontario. France leaves the primary list. Past and future visits to France still count, and Ontario stays on the list even after a retry. |
 
+Explicitly deleting an owner removes its owned descendants, including a child created offline before the tablet learned of the deletion. A reference into another branch gives no such authority. Use a synthetic trip that owns accommodations and references a region. Delete the trip on the phone and add an accommodation on the offline tablet. Neither the old trip nor the new accommodation may appear after both changes arrive. The region survives. Repeat after deleting just the last accommodation. The trip and the tablet’s addition must survive.
+
 A missing row or a storage cleanup supplies no evidence that the traveler requested a deletion. A [conditional removal](../../Shared/CloudSyncKit/ROADMAP.md#when-the-last-accommodation-disappears) depends on whether its condition still holds after merging.
 
 Test both delivery orders, duplicate attempts, restart, and a new reader with only the current records and a verified baseline. Require the same visible result and original deletion identity. Replay both the old delete and edit after recreation. Check that a linked save cannot expose a partial change to a neighbor. Run the [compatibility checks](03-transport.md#compare-the-same-outcomes) before resolving the conflict. The [phase 01 replica](experiment-results.md#two-unresolved-outcomes) held the competing inputs and left the outcome undecided.
@@ -427,7 +495,7 @@ Save Spain and the linked dates offline, then change Spain to Italy in another s
 
 Interrupt batching those two commits, restart and retry them separately. Confirm Spain while Italy is still pending. Only Spain leaves the export queue. Both trees remain intact until retirement. Rebuild indexes and reopen the store. Ordinary reads must work without replaying the entire history.
 
-Replay both [identical drafts](#what-the-commit-tree-preserves) with and without rollback. Check the child's stable ID across a retried sheet save, the parent’s independent edits, both dates at every observation and one atomic root publication for a nonempty save. Retry the original sheet save after rolling it back while the parent is still open. The late retry must not reinsert the child. A canceled parent or a fully reverted draft must leave no export. Verify that a failed outer save preserves the pending tree for a safe retry.
+Replay both [identical drafts](#what-the-commit-tree-preserves) with and without rollback. Check both the action ID and the sheet ID across a retried sheet save, the parent’s independent edits, both dates at every observation and one atomic root publication for a nonempty save. Retry the original sheet save after rolling it back while the parent is still open. The late retry must not reinsert the child. A canceled parent or a fully reverted draft must leave no export. Verify that a failed outer save preserves the pending tree for a safe retry.
 
 Check two ways that keeping a tree could change the result by accident.
 
@@ -455,6 +523,8 @@ An [unsupported experimental development copy](04-where.md#replacing-an-experime
 Keep `.resyncRequired` across restart while a fresh download is needed. Stay locked with Retry while offline or while [an upload is uncertain](03-transport.md#test-a-development-replacement). Preserve device-only consent and account and version checks. Install the replacement and retire the old queue together only after [verifying the download](03-transport.md#verify-the-first-download). This local replacement sends no tombstones and never resets the shared history.
 
 ## Refinement and resume point
+
+December 21 · check [independent child identities](#who-owns-a-stay) and [one action inside a sheet](#declaring-a-linked-move). Verify the undo boundary and distinguish a concurrent split from a later deliberate edit.
 
 December 21 · inspect [both roles of a date](#what-travels-with-an-edit) in the queued commit. Verify that the declarations capture the required values without tracking arbitrary reads.
 

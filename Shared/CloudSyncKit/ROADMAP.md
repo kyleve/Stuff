@@ -27,12 +27,15 @@ The first design already distinguishes immutable observations, single-writer rec
 
 ## Which relationships need lifecycle rules?
 
-Keep the storage identity typed. A declaration might describe optionality and ownership while a snapshot resolves the target.
+The [Where design](../../Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#who-owns-a-stay) already distinguishes owned children from references. WhereCore fetches an ordinary account by ID and persists collection containers. Use queries for filtered views. Revisit a separate virtual collection type only if a concrete workflow needs one.
+
+For example, a trip could own accommodations that reference independent bookings. These spellings are illustrative.
 
 ```swift
-@Relationship(onTargetDelete: .cascade)
-var trip: Reference<Trip>
+// Trip
+@Owned var accommodations: [Accommodation]
 
+// Accommodation
 @Relationship(onTargetDelete: .nullify)
 var booking: Reference<Booking>?
 ```
@@ -50,7 +53,7 @@ Suppose a trip is automatically hidden when it has no accommodations. The phone 
 
 Preserve the change to membership. Reevaluate emptiness over the merged relationships whenever new evidence arrives. If a later addition invalidates the condition, keep the original trip identity. An unconditional trip tombstone would lose this distinction. A partial download cannot establish emptiness.
 
-The owner confirmed this distinction on December 20. General relationship policies remain future work. When a real model needs this behavior, replay both orders with a restart and delayed addition. Check that a genuinely empty trip can disappear without making a concurrent addition unrecoverable. Decide how to handle surviving children of an explicitly deleted parent before introducing cascades.
+The owner confirmed this distinction on December 20. The [ownership checks](../../Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#what-did-the-traveler-delete) cover explicit parent deletion and a delayed child. Hiding an empty container automatically remains future work. Before adopting it, verify that a genuinely empty trip can disappear without making a concurrent addition unrecoverable.
 
 ## When does a bigger editing or query API help?
 

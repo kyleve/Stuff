@@ -67,7 +67,7 @@ Use a durable import context. Test a repeated child, a missing child and a later
 
 For the [March 12 move](02-local-contexts.md#what-travels-with-an-edit), require the commit to contain the original March 1 arrival and March 20 departure with their revisions. The receiver must be able to check the author's two date pairs without fetching either earlier revision. Still require the whole tree, verified publication and any state needed to merge it.
 
-Checking only what appears on screen could let a flat list of edits pass. Save each of the [two matching drafts](02-local-contexts.md#what-the-commit-tree-preserves) as **one outer commit**. While the tree is retained, reopen the sending store and import on a clean reader. Compare the tree with the original in each run, including after combining uploads. The original sheet ID must still own only the dates in the first case and both dates plus Spain in the second. Check the enclosing ID and parent-child link as well. In both cases a normal read returns Spain and 12 / 12.
+Checking only what appears on screen could let a flat list of edits pass. Save each of the [two matching drafts](02-local-contexts.md#what-the-commit-tree-preserves) as **one outer commit**. While the tree is retained, reopen the sending store and import on a clean reader. Compare the tree with the original in each run, including after combining uploads. In both cases verify the original action ID under the original sheet ID inside the outer save. The action contains the two date edits. Spain belongs directly to the editor in the first case and to the sheet in the second. In both cases a normal read returns Spain and 12 / 12.
 
 Repeat the [reversion and equal-time schedules](02-local-contexts.md#save-current-values-and-pending-work-together) after retry and on a clean installation. When the phone changes Spain back to France before saving, the offline tablet's edit to Italy should survive with 12 / 12. For tied moves, require the original winning pair. A retained child cannot independently export an edit reverted by the parent.
 
@@ -81,7 +81,7 @@ Deliver the tablet edit and the phone's outer commit to a clean reader in both o
 
 Carry the commit identity, author and time, ordered direct changes and children, original field revisions, the scope of the alternatives the author saw, the unchanged validation values and their original revisions, decisions and compatibility requirements. A later save cannot rewrite this content. A receiver still applies the declared policies to the fields and validates the complete result.
 
-For a [confirmed move](02-local-contexts.md#declaring-a-linked-move), preserve enough information to identify the applicable rules, their versions and which stay plays each role. Check the merged result against those rules without repeating the user action or guessing the participants from today's neighbors. If the receiver cannot establish the required rules or participants, it cannot publish the dates as independent edits.
+For a [confirmed move](02-local-contexts.md#declaring-a-linked-move), preserve enough information to identify the applicable rules, their versions and which stay plays each role. After restart, recover the action inside its sheet commit. Neither the action nor the sheet can publish on its own. Check the merged result against those rules without repeating the user action or guessing the participants from today's neighbors. If the receiver cannot establish the required rules or participants, it cannot publish the dates as independent edits. Compare the [concurrent split and later deliberate edit](02-local-contexts.md#declaring-a-linked-move) after retry. Reverse delivery for separate saves. Preserve child order within one save.
 
 Try these two encodings for the same linked move. Force a split in the test even if the move fits comfortably in one record.
 
@@ -177,6 +177,8 @@ Also change only the validator, for example by making a same-day stay invalid on
 
 Replay the [stay deletion](02-local-contexts.md#what-did-the-traveler-delete) with separate and combined uploads. Delete a stay while the tablet edits it offline. Recreate the stay under a new ID. After a delayed edit or delete, a compatible reader must recover the original tombstone and keep the replacement visible. Repeat with a previously committed v6 tombstone and a concurrent [incompatible v7 edit](../../Where/WhereCore/Tests/CloudSyncKitReplayTests.swift#L597-L631). Preserve both inputs and block v6. Require a capable reader to hide the original ID without losing the v7 bytes or minimum.
 
+Repeat the [trip deletion and offline child addition](02-local-contexts.md#what-did-the-traveler-delete) in both orders and after restart. An owner may be delayed, explicitly deleted or outside the current history. Never infer which from absence alone. Extend the [PlusCal comparison](01b-equivalence.md#compare-the-same-future) before retiring this evidence. Compare a full reader and a checkpoint reader when the new child arrives after retirement. Require a failing control that forgets the owner’s deletion. The earlier single-stay check covers no ownership tree.
+
 Separately, [#738's local race](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L126-L164) empties a region list while a second writer commits a v7 change to New York. The stale v6 save can erase the row. Require the v7 payload and minimum to survive together. Prevent v6 from overwriting the incompatible record. A missing row after this failure must never become an explicit tombstone during upgrade. Hiding an object gives no permission to purge its evidence. [Q-04](README.md#q-04) still governs retirement.
 
 Compare separate and combined transfers for [01's offline workloads](01-replay.md#what-grows-with-each-save). Record attempts, retries, payload bytes, elapsed time to a complete result and first-sync cost. Report actual network bytes separately when observable. Include bytes for retained commit structure. Compare uncompacted and compacted inputs on the same conflict and recovery schedules before proposing to discard any structure.
@@ -250,6 +252,8 @@ Never cut the region edit out of the tree. Retire the whole tree only after conf
 
 For each draft, compare the two readers above. Redeliver the old child as a fragment of its outer save. Spain must stay superseded. Then deliver a concurrent move with a tied timestamp. Require the same authors, decisions and linked dates on both readers. A crash during cleanup must never expose a partial tree as a valid commit. A reader partway through downloading the old tree must be able to finish safely or refresh from a verified checkpoint.
 
+Also retire the original move to 12 / 12, then deliver the [10:00 arrival edit](02-local-contexts.md#declaring-a-linked-move) in a separate commit. Compare the reader with full history to one starting from the checkpoint alone. Both must protect the move against a concurrent split and permit a later deliberate gap. If they cannot distinguish those histories, keep the tree.
+
 The earlier [visibility model](../../Where/Specifications/CloudSyncKitCommitVisibility/CloudSyncKitCommitVisibility.tla#L60-L64) can combine two pending moves by dropping the first. Its [acknowledgement](../../Where/Specifications/CloudSyncKitCommitVisibility/CloudSyncKitCommitVisibility.tla#L143-L150) can rely on newer field revisions. Neither check establishes that a reader has an intact tree.
 
 Before relying on retirement, extend that model, [01a](01a-compaction.md#verification-and-limits) and [01b](01b-equivalence.md#what-the-comparison-showed) with a parent and children. Run `./tla-check CloudSyncKitCommitVisibility CloudSyncKitCompaction CloudSyncKitEquivalence`. Witness retirement with a surviving field and a later retry. Require failures for acknowledging a missing child from a newer move alone, removing a child before confirmation and losing the original tie-breaker during replacement. Replay the traces against the adapter.
@@ -310,6 +314,8 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 - **On reconnect.** Show that older edits and deletes cannot destroy unseen incompatible data. Delayed required dependencies need recovery or an explicit unavailable result. Empty history and an incomplete download must remain distinguishable.
 
 ## Refinement and resume point
+
+December 21 · verify [action commits](#send-one-outer-commit) across restart and [owner deletion](#validation-across-versions) against a delayed child. The earlier experiments predate these rules.
 
 December 21 · [check the original dates](#verify-the-original-dates) for both encodings. Phase 01 exercised the four-date case in memory. Its result does not verify the new transfer format.
 
