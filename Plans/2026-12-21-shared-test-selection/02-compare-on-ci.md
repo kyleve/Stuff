@@ -1,6 +1,6 @@
 # 02 — Compare the Mac selection with full CI
 
-- Status: blocked
+- Status: executing
 - Depends on: [01 · Shared decision](01-shared-decision.md)
 - Shared context: [Overview](README.md) · [R-01 and R-03 to R-06](README.md#requirements) · [US-01 to US-03](README.md#user-stories)
 
@@ -120,8 +120,8 @@ The isolated `./test --everything` on `0d62ce1dd` passed. Its strict snapshot ex
 
 ## Resume point
 
-Publish the checked commits over SSH when the login agent can sign. Then inspect the hosted #799 builder and all five worker records with [the comparison procedure](../../Tools/README.md#affected-tests-on-the-mac-builder). Confirm the workflow and independent jobs finished successfully. Record links, identities and failures before accepting 02. Keep native execution full.
+Inspect the hosted #799 builder and all five worker records with [the comparison procedure](../../Tools/README.md#affected-tests-on-the-mac-builder). Confirm the workflow and independent jobs finished successfully. Record links, identities and failures before accepting 02. Keep native execution full.
 
 ## Outcome
 
-Comparison is committed locally. The workflow update is blocked on SSH authentication. The passing [previous iOS run](https://app.circleci.com/workflow/71607bb3-dff6-4f7f-a651-8e530c883f8d) predates comparison and cannot establish acceptance.
+Comparison is implemented on #799. Acceptance requires a full run with the new workflow. The passing [previous iOS run](https://app.circleci.com/workflow/71607bb3-dff6-4f7f-a651-8e530c883f8d) predates comparison and cannot establish acceptance.

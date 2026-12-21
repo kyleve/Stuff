@@ -103,8 +103,8 @@ On `f7fb2956a`, the two-scheme build ran only CreditKitTests and WhereCoreTests 
 
 ## Resume point
 
-Publish the schedule alongside 02 and review its first hosted comparison. After 02 passes, prepare the disabled worker filters and final coverage verifier. Recheck reuse with that evidence. After deployment to main collect a successful changed-main night, an ordinary test-only PR and a production PR. Both stages still require the live controls and seven-day measurements. No merge is authorized.
+Review the first hosted comparison on #799. After 02 passes, prepare the disabled worker filters and final coverage verifier. Recheck reuse with that evidence. After deployment to main collect a successful changed-main night, an ordinary test-only PR and a production PR. Both stages still require the live controls and seven-day measurements. No merge is authorized.
 
 ## Outcome
 
-The nightly safeguard is committed locally. Publication and hosted comparison are blocked as recorded in [02](02-compare-on-ci.md#resume-point). No rollout has occurred.
+The nightly safeguard is implemented on #799. Further work depends on [02’s hosted comparison](02-compare-on-ci.md#resume-point). The schedule can first run after deployment to main. No rollout has occurred.
