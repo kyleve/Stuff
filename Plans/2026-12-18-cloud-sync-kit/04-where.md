@@ -44,19 +44,21 @@ Replay [the two matching drafts](02-local-contexts.md#what-the-commit-tree-prese
 
 Use [the same proposed dates](02-local-contexts.md#when-to-validate) in the editor and on import. Preserve [PlannedStay’s checks](../../Where/WhereCore/Sources/Forecasting/PlannedStay.swift) for the region, both windows and their order. Declare a [failure policy](02-local-contexts.md#when-a-failure-policy-runs) for each rule. Reject a direct March 9–8 save. If a phone saves March 9–10 and an offline tablet later saves March 1–8, the proposed March 9–8 must never reach the calendar. Show March 1–8 after merging without presenting a validation error. Verify that the editor keeps the failed draft for correction and that a failed rollback cannot split a linked move.
 
-With both edits known, reopen the March 1–8 stay. Extending departure to March 12 makes the phone's [hidden March 9 arrival](02-local-contexts.md#when-a-hidden-arrival-can-return) valid again. Show **March 9–12 in the editor before Save**. The usual Save confirms the preview without an extra prompt.
+With both edits known, reopen the March 1–8 stay. The traveler extends departure to March 12. Preview [the range they are editing](02-local-contexts.md#when-a-hidden-arrival-can-return) with March 1 retained. The usual Save confirms the preview without an extra prompt.
 
-| Traveler action | Editor | Committed calendar and forecast | New field revision |
+| Traveler action | Editor | Committed calendar and forecast | Effect on the known March 9 arrival |
 | --- | --- | --- | --- |
-| Change departure to March 12 | **9–12** | 1–8 | None |
-| Cancel from that preview | Closed | **1–8** | None |
-| Or save from that preview | Closed | **9–12** | Departure only |
+| Change departure to March 12 | **1–12** | 1–8 | Pending only |
+| Cancel from that preview | Closed | **1–8** | Still eligible |
+| Or save from that preview | Closed | **1–12** | Settled by the departure edit |
 
-**Check the previous stay too.** Add a single earlier stay ending March 1 after both original edits. Today's [PlannedStayEdit](../../Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift#L36-L53) can infer a linked move from a change in the displayed arrival. Passing it the entire 9–12 preview could extend the previous stay to March 9. Derive proposed moves from the dates the traveler deliberately changed. Here the previous stay must still end on March 1. A confirmed move of a shared departure still updates both stays together.
+Only departure gets a new field revision. Check that the previous stay ending March 1 stays put. A [confirmed move](../../Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift#L36-L69) of a shared departure still updates both stays together. Changing only the destination leaves both dates open to [independent edits](03-transport.md#two-deliveries-of-march-9).
 
-Repeat after the traveler explicitly kept March 1 over the phone edit. Preview and save **March 1–12**. Exercise this decision through the context without requiring a new prompt.
+**A stale preview can still show the same stored dates.** The offline tablet saves departure on March 8 at 10:00 UTC, then receives the phone's 09:00 arrival edit. Starting from 1–8, preview 1–12. Before Save, deliver another device's independent 09:30 edit of 1–10 to 10–10. It still conflicts with departure on the 8th, so the calendar remains at 1–8.
 
-In a separate run, preview March 9–12 after automatic fallback. Before Save, deliver a third device's independent edit of March 1–10 to March 10–10. Its 09:30 UTC edit beats the phone's 09:00 arrival but loses to the tablet's 10:00 departure when the dates conflict. The committed dates still show 1–8. Recompute the [confirmed preview](../../Where/WhereCore/Sources/Forecasting/PlannedStayCoordinator.swift#L66-L84) from the latest evidence inside the transaction. Preserve the draft and show **March 10–12** before accepting the save.
+The preview covered only the March 9 conflict. With departure on the 12th, the unseen March 10 arrival now fits and beats the original March 1. Recheck the [confirmed change](../../Where/WhereCore/Sources/Forecasting/PlannedStayCoordinator.swift#L66-L84) inside the transaction. Keep the draft and show **10–12** for review before accepting a save. Never silently include that new arrival in the set the traveler settled.
+
+Confirm the refreshed preview. Only departure gets a new revision. The March 10 arrival keeps the 09:30 author's revision. Today's [neighbor lookup](../../Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift#L36-L53) can infer a linked move from the difference between 1–8 and 10–12. Derive proposed moves from deliberate edits so that a previous stay ending March 1 still ends on March 1.
 
 Now test [a linked move that stays unresolved](02-local-contexts.md#when-nobody-responds) without any recovery UI. The phone moves both stays’ shared day from March 10 to 12. The tablet shortens the second stay to end on March 11. Restoring March 10–11 on that stay alone would split the move. Where must keep recording authorized visits and saving independent trips. Reports that need the disputed dates must indicate pending work or unavailability. A later correction should refresh them without requiring anyone to dismiss an issue.
 

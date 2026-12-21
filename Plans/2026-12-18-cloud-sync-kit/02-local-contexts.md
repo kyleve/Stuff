@@ -88,7 +88,7 @@ try await editor.save()               // Publish the remaining tree
 
 This illustrates the left example with a nonempty sheet. The proposed `expecting:` argument checks the identity of the latest pending commit. A delayed retry must never undo a different commit. Accepting or undoing the sheet changes the editor’s observable state in one step. Neither operation changes root readers or queues an upload. An editor-wide rollback discards its own work and accepted children together. Rolling back pending work cannot retract a published commit.
 
-The context remembers the original revision and values. Compare the traveler's deliberate edits with that baseline at each save boundary. A [recomputed preview](#when-a-hidden-arrival-can-return) can change both displayed dates when the traveler edited only one. Account separately for [explicit resolutions](#when-the-traveler-keeps-the-displayed-dates).
+The context remembers the original revision and values. Compare the traveler's deliberate edits with that baseline at each save boundary. A [date edit](#when-a-hidden-arrival-can-return) can settle a known conflict without writing the untouched date. Account separately for [explicit resolutions](#when-the-traveler-keeps-the-displayed-dates).
 
 If the only change is France to Spain and back before the outer save, there is no durable revision, root notification or upload. This holds even if the sheet first committed Spain to the parent. If the dates still change, the outer commit must carry their effects without publishing a region edit for either Spain or France. Saving Spain to the root and then saving France expresses a new choice, even if uploads can be combined. A successful save advances the baseline. A lost reply retries the same operation. A failed save keeps the draft available when its authority is still valid.
 
@@ -225,25 +225,26 @@ Always choosing a whole range would lose March 5 in the first row. Keeping which
 
 ### When a hidden arrival can return
 
-The tablet shows **March 1–8**. The phone's March 9 arrival came from a valid stay, but the tablet's March 8 departure prevents using it. A successful automatic fallback leaves that arrival available. It creates neither an authored decision nor a resolution issue.
+The tablet knows about the phone's March 9 arrival and shows **March 1–8** after automatic fallback. A traveler extending that stay expects to keep March 1. Otherwise a departure edit could move arrival by eight days, even years after the conflict.
 
-Now extend only departure to March 12. Compare three runs from that same March 1–8 display. In each run both original edits are already available. No further download occurs.
+**Saving a change to either date accepts the displayed range for the conflicts already reflected in the editor's baseline.** Preview **March 1–12** and let the usual Save confirm it. Record which alternatives that save settled and the exact pair used for validation. Only departure gets a new field revision. March 1 keeps its original identity, author and time.
 
-| Before extending departure | Preview and ordinary Save | Source of arrival |
+Compare these runs starting with the same display. In each run the tablet knows about the March 9 edit. A separate device that saw only the original 1–10 can independently extend departure to March 12 at 11:00 UTC, after the tablet's 10:00 edit.
+
+| Action on the tablet | Who extends departure to March 12? | Final dates after sync |
 | --- | --- | --- |
-| Automatic fallback only | **March 9–12** | The original phone edit now fits. |
-| The traveler explicitly chose March 1 after reviewing both edits | **March 1–12** | The decision excludes the reviewed March 9 edit. March 1 keeps its original revision. |
-| The traveler saved a new March 5 arrival after seeing both edits | **March 5–12** | The new arrival supersedes the earlier alternatives. |
+| Save the extension from the displayed range | Tablet | **1–12**. The save settles the known March 9 edit. |
+| Open and close the editor, or save without changes | Separate device | **9–12**. Neither operation settled arrival. |
+| Save a destination change only | Separate device | **9–12**. The destination survives too. |
+| In a separate test, supply an explicit choice of March 1 through the context | Separate device | **1–12**. The [decision](#when-the-traveler-keeps-the-displayed-dates) covers the phone edit even without a date change. |
 
-**Preview the actual result.** Recompute the group from the editor's baseline and deliberate changes. Show March 9–12 in the first run before the usual Save. Moving departure back to March 8 before saving restores March 1–8 and leaves nothing to write.
+An automatic fallback alone creates no decision or resolution issue. The last row tests the effect of a deliberate decision without adding a prompt to Where. A failed save, cancellation or changing departure back to March 8 before saving has no effect on the conflict.
 
-Saving the March 9–12 preview authors only the departure. Preserve March 9 and its original revision as the arrival used to validate that departure. Recording March 1 from the original display would give a later reader the wrong pair. Showing the phone's arrival again creates no arrival edit or explicit resolution.
+A sheet's acceptance stays in its parent until the outer save. Undoing that child or reverting the only date change before publication removes its acceptance too.
 
-Recheck the preview against current evidence through commit. If a new edit changes the result or the affected neighbors, refresh the preview and preserve the draft for review. Never silently publish a different known result. An edit received after the save merges normally.
+**Keep the scope of the preview.** An edit absent from the baseline still competes, even if its value matches a settled alternative. Recheck that scope, the result and any affected neighbors through commit. If new evidence would change the result, preserve the draft and show the revised preview before saving. A retry must never broaden what the original save accepted.
 
-WhereCore can declare this behavior per [conflict group](README.md#what-crosses-the-boundary). The illustrative default is `.reconsiderWhenValid`. A group could opt to keep a fallback settled instead. A different rule must give the same answer across delivery orders and pass [version checks](03-transport.md#validation-across-versions). Changing the rule cannot restore discarded history.
-
-An [explicit decision](#when-the-traveler-keeps-the-displayed-dates) supersedes only the alternatives reviewed. The second run exercises that operation directly, without requiring Where to prompt after a successful merge. A malformed authored stay, an undone change and a superseded edit are never eligible for reconsideration.
+WhereCore declares the behavior per [conflict group](README.md#what-crosses-the-boundary). For stay dates use `.acceptDisplayedOnEdit`. The alternative `.reconsiderWhenValid` would preview and save **9–12** in the first row. Both names are illustrative. Changing the rule requires [version checks](03-transport.md#validation-across-versions). Neither rule can revive a malformed, undone or superseded edit.
 
 ### One policy interface
 
@@ -295,10 +296,11 @@ If neither pair is exact, both remain eligible. If only one is exact, a later ap
 
 - Give each policy the same ordered set for the same evidence, including the [clock rollback](experiment-results.md#when-a-lost-edit-matters). Folding pairs in delivery order can discard a later winner. Require deterministic, side-effect-free rules independent of local time, device identity and arrival order. Check custom rules with permutations and duplicates.
 - Check that every selection came from the offered inputs. Preserve each field's original identity, author and time. Replaying the phone edit alone leaves March 1–8 unchanged and queues no upload.
-- Reopen the store **before** [extending departure](#when-a-hidden-arrival-can-return). Require the same three results without redelivery. In the third run, roll the clock back before saving March 5. It must supersede the observed March 9 even with an earlier timestamp.
-- Retry the original phone arrival after the extension. It cannot change any result or author. A [different edit with the same value](03-transport.md#two-deliveries-of-march-9) must still compete if the decision did not cover it.
+- Reopen the store before [extending departure](#when-a-hidden-arrival-can-return). Check all four outcomes after restart and a duplicate phone edit. Compare with [an unseen edit of the same value](03-transport.md#two-deliveries-of-march-9). A retry cannot change the result or its author.
+- Reverse the roles. From 1–10, the phone shortens departure to 2 and the offline tablet later moves arrival to 5. The fallback is 5–10. Moving arrival back to 1 after seeing that fallback must keep departure at 10.
+- Separately, roll the clock back before saving a new March 5 arrival from the 1–8 fallback. It must supersede the observed March 9 even with an earlier timestamp. Extending to March 12 then gives **5–12**.
 - Validate the complete result with Where's declared constraints, including linked neighbors. If a required value is unavailable, stage the work and request it. If validation still fails with complete evidence after merging, apply the policies for the remaining failures and preserve the conflict for Where to resolve. Keep the last authorized snapshot or report unavailability. Publish a valid group atomically and notify observers only after durable application.
-- Replay both rows in either order, with separate and combined uploads, after restart and on an empty reader. Require identical dates and provenance. Repeat with a later region edit and a custom preference with and without ties. Verify that a policy cannot bypass validation or create a value. [03](03-transport.md#compare-the-same-outcomes) checks mixed app versions and whether the inputs survive transmission.
+- Replay [both initial date conflicts](#which-dates-should-survive) in either order, with separate and combined uploads, after restart and on an empty reader. Require identical dates and provenance. Repeat with a later region edit and a custom preference with and without ties. Verify that a policy cannot bypass validation or create a value. [03](03-transport.md#compare-the-same-outcomes) checks mixed app versions and whether the inputs survive transmission.
 
 ### Which rule still fails after merging?
 
@@ -425,7 +427,7 @@ Keep `.resyncRequired` across restart while a fresh download is needed. Stay loc
 
 ## Refinement and resume point
 
-December 21 · include the [departure-only preview](#when-a-hidden-arrival-can-return) and explicit choice in the on-disk comparison. Inspect the actual changes queued as well as the visible dates. The earlier replay tested neither behavior.
+December 21 · compare [accepting the displayed dates](#when-a-hidden-arrival-can-return) with explicit resolution and a save outside the date group on disk. Inspect the queued edits and the scope of each decision. The earlier replay did not test these rules.
 
 Test [an unanswered issue](#when-nobody-responds) without a UI or an active observer. Omit the fallback in a declaration and require a compiler diagnostic. Restore it and check that reobserving after a restart produces one issue for the same unresolved inputs.
 

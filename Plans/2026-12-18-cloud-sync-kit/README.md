@@ -12,7 +12,7 @@ WhereCore would declare what each change means. **CloudSyncKit** would handle ho
 
 | Decision | Evidence still needed |
 | --- | --- |
-| [Q-06 · What a commit must retain](#q-06) | Can a fresh reader recover a hidden arrival after compaction and distinguish it from an edit the traveler explicitly rejected? Compare [the two March 9 deliveries](03-transport.md#two-deliveries-of-march-9) before choosing storage. |
+| [Q-06 · What a commit must retain](#q-06) | Can a fresh reader tell which arrival edits a saved extension settled? Compare [the two March 9 deliveries](03-transport.md#two-deliveries-of-march-9) before choosing storage. |
 | [Q-04 · When a device can open history](#q-04) | Verify the [first download](03-transport.md#verify-the-first-download), expiry and account changes across interrupted syncs and mixed app versions. |
 | [Q-03 · Which transport to use](#q-03) | Establish whether the [local store and CloudKit candidate](03-transport.md#which-work-belongs-to-the-library) deliver those guarantees before adoption. |
 
@@ -97,8 +97,8 @@ If the time since that sync exceeds the configured retention interval, [Where sh
 
 ## Review focus
 
-- [Extending a stay](02-local-contexts.md#when-a-hidden-arrival-can-return) Why can changing only departure bring back March 9, and which action prevents that?
-- [Two deliveries of March 9](03-transport.md#two-deliveries-of-march-9) When can the winning author change even though the displayed dates stay the same?
+- [Extending a stay](02-local-contexts.md#when-a-hidden-arrival-can-return) Why does saving March 12 on the tablet settle the known conflict while changing the destination leaves it open?
+- [Two deliveries of March 9](03-transport.md#two-deliveries-of-march-9) Why does the same phone edit change one saved range but leave the other intact?
 - [One verified export](04-where.md#start-one-history-from-one-verified-export) How do we keep a pending March 12 edit on another phone from being left behind when the export is taken?
 - [Adding a synced field](02-local-contexts.md#adding-a-synced-field) What makes a display color safe for older readers to ignore when a day-count exclusion changes the answer they show?
 - [Three changes to a stay](04-where.md#when-to-freeze-the-model) Why does reverting a color field leave two entries in model history without requiring a data upgrade?
@@ -164,7 +164,7 @@ December 20 · the owner confirmed [manual cleanup for Development](04-where.md#
 
 December 20 · the owner requested continued design work before any more implementation. The owner chose [explicit field compatibility](02-local-contexts.md#adding-a-synced-field) and [one verified export](04-where.md#start-one-history-from-one-verified-export) to start the first history. Reviewed 02–04 on #754. [Remaining evidence](#what-remains-to-settle) includes mixed-version behavior, commit coverage and transport checks. No export, live trial or implementation is requested now.
 
-December 21 · the owner chose [reconsideration by default](#q-02) and [previewing the resulting dates before the usual Save](04-where.md#prove-one-workflow-before-moving-the-rest). Reviewed 02–04 on #754. Next compare which evidence survives [checkpoint replacement](03-transport.md#two-deliveries-of-march-9) under [Q-06](#q-06). Design only. Further execution awaits a request.
+December 21 · the earlier [reconsideration proposal](https://github.com/kyleve/Stuff/blob/bbafb6d26df69cfcc04c949d454521fd8178c4df/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#when-a-hidden-arrival-can-return) prompted the owner to revisit the surprise of a departure change moving arrival. The owner chose to [accept the displayed range on a date edit](#q-02). Revised 02–04 on #754. Next compare which evidence survives [checkpoint replacement](03-transport.md#two-deliveries-of-march-9) under [Q-06](#q-06). Design only. Further execution awaits a request.
 
 ## What crosses the boundary?
 
@@ -187,7 +187,7 @@ struct PlannedStay: Identifiable, Hashable, Codable, Sendable {
         }
     }
 
-    @ConflictGroup(\.arrival, \.departure, suppressedEdits: .reconsiderWhenValid)
+    @ConflictGroup(\.arrival, \.departure, suppressedEdits: .acceptDisplayedOnEdit)
     static let dates: MergePolicy<Dates> = .mergeIfValid(otherwise: .latestEdit)
 }
 ```
@@ -251,7 +251,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 | ID | Behavior | Story | Plans |
 | --- | --- | --- | --- |
 | R-01 | Preserve typed identity, Swift values and declarative model policies behind a context API. Compose standard and custom merge rules for fields and groups. Let them reuse validators declared on the type. Require an explicit failure policy for each validator at compile time. | US-04 | [02](02-local-contexts.md), [04](04-where.md) |
-| R-02 | Save only net field edits and explicit decisions. Combine independent edits. Default to the latest scalar edit and [reconsider hidden edits](02-local-contexts.md#when-a-hidden-arrival-can-return) per group when valid. Honor explicit choices and let explicit deletion beat concurrent edits to the same ID. Preserve revisions, authors and times through selection, consolidation and retries. | US-01 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| R-02 | Save only net field edits and explicit decisions. Combine independent edits. Default to the latest scalar edit. A [stay date edit](02-local-contexts.md#when-a-hidden-arrival-can-return) accepts the displayed range for known conflicts. Unseen edits still compete. Explicit deletion beats concurrent edits to the same ID. Preserve revisions, authors and times through selection, consolidation and retries. | US-01 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-03 | Validate authored changes and the complete result at each commit boundary. Preserve nested identity. Validate and undo the newest pending commit and its subtree atomically. Publish the surviving outer commit atomically across types, including after partial delivery. Superseded intermediate states may be skipped. | US-02 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-04 | Verify and install the full history through the [catch-up check](03-transport.md#when-to-stop-catching-up) before first use, including setup decisions. Bound any extra wait and resume sync without gaps. Preserve unknown compatible data. Prevent incompatible policy execution, unsafe reads, partial reports and destructive older writes, including through delete, reconnect and recovery. | US-03 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-05 | Keep edits durable and queries fast. Measure revision cost. Recover values and pending work across restart, index repair and ordinary retries. Allow unpublished edits to be lost on verified replacement only after [confirmed expiry](#when-a-device-must-start-fresh) or under the [development exception](04-where.md#replacing-an-experimental-development-build). | US-01, US-03, US-04 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
@@ -294,9 +294,9 @@ For [reversed dates](02-local-contexts.md#which-dates-should-survive), use the i
 
 December 20 · the owner confirmed that [explicit deletion](02-local-contexts.md#what-did-the-traveler-delete) wins by default against concurrent edits to the same identity. This settles the other outcome left open in 01. A side effect has only the scope of the action that caused it. For example, removing the last accommodation can leave the trip empty, but a concurrent addition means the trip survives. The [conditional rule](../../Shared/CloudSyncKit/ROADMAP.md#when-the-last-accommodation-disappears) stays on the roadmap.
 
-December 21 · the owner chose a [configurable rule per conflict group](02-local-contexts.md#when-a-hidden-arrival-can-return). By default a successful automatic fallback leaves valid edits eligible. This replaces the [December 20 expectation](https://github.com/kyleve/Stuff/blob/6f737a0031bcb4cf8acbecb97ae34739d1461305/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#what-must-hold-across-retries) that extending departure alone settled arrival. A deliberate arrival edit or explicit resolution can supersede the reviewed alternatives. Changing the rule after release requires [compatibility review](03-transport.md#validation-across-versions).
+December 21 · the owner initially chose [reconsideration when dates become valid](https://github.com/kyleve/Stuff/blob/bbafb6d26df69cfcc04c949d454521fd8178c4df/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#when-a-hidden-arrival-can-return). Extending departure could bring back a hidden arrival years later. The owner reconsidered that surprise and chose to [accept the displayed range](02-local-contexts.md#when-a-hidden-arrival-can-return) when saving a deliberate change to either endpoint. This supersedes the earlier March 9–12 preview for Where. Keep the policy configurable per conflict group and [version its behavior](03-transport.md#validation-across-versions).
 
-The owner chose to [preview March 9–12](04-where.md#prove-one-workflow-before-moving-the-rest) before saving the extension when both inputs are known. The usual Save confirms the preview. It authors only the new departure.
+When both edits are known, [preview March 1–12](04-where.md#prove-one-workflow-before-moving-the-rest). The usual Save confirms the range and authors only the new departure. The decision covers only the conflicting revisions in that preview's baseline. An automatic fallback, a no-op or a change outside the group settles nothing.
 
 [Review](#plan-review) confirmed the design scope. The [compatibility gate](03-transport.md#compare-the-same-outcomes) still applies before resolving a delete. [Q-04](#q-04) covers retention and [Q-06](#q-06) covers complete delivery. Settle whole-day overrides under [the manual-day plan](../2026-11-29-region-selection/03-manual-day-edits.md) before adopting that model.
 
@@ -364,7 +364,7 @@ December 20 · the owner accepts that count-triggered compaction can retire a st
 
 December 20 · the owner chose [newest-first undo](02-local-contexts.md#rolling-back-a-child) or canceling the whole context. Separate valid child commits give finer undo steps within one outer save. This replaces the proposal to remove an earlier child while keeping later edits. Even independent later edits must be undone first. Validate the remaining draft before applying an undo atomically. [03](03-transport.md#what-must-the-receiver-know) checks that a later conflict cannot restore an undone edit.
 
-December 21 · [Q-02](#q-02) separates seeing an edit from superseding it. A tablet can know about March 9, display March 1 and still need the original March 9 edit. Compare [causal history and retained values](03-transport.md#two-deliveries-of-march-9) before choosing how to store them.
+December 21 · [Q-02](#q-02) separates seeing an edit from settling it. Keep eligible alternatives until superseded. A later date edit can settle a hidden arrival without changing its displayed counterpart's authorship. Retain enough evidence to reject a retry and admit an unseen edit. A settled edit may still be needed to validate another save. Compare [compacted and uncombined histories](03-transport.md#two-deliveries-of-march-9) before deciding what to retire.
 
 **Still open.** How can an importer prove the entire surviving outer commit is present, and what evidence can be compacted without changing future outcomes? The logical tree leaves storage format and retention open. [Q-04](#q-04) also governs evidence needed by returning installations.
 
@@ -480,6 +480,11 @@ December 21, 2026 · source `6f737a003` on #754. Reviewed hidden edits and the s
 - An independent reader found that comparing the displayed draft could turn the restored arrival into a new edit. Separated deliberate changes from the preview and rechecked [Save and Cancel](04-where.md#prove-one-workflow-before-moving-the-rest).
 - Independent technical review identified a possible move of the previous stay and a wrong companion date that could pass a check of the final dates. Added and rechecked the neighbor, stale preview and [original arrival revision](03-transport.md#two-deliveries-of-march-9) cases against the existing preview and replay. The earlier models do not exercise this policy. No Swift or model checks ran.
 
+December 21, 2026 · source `bbafb6d26` on #754. Reviewed acceptance of displayed stay dates across 02–04.
+
+- An independent reader asked how a successful fallback could prompt for a decision. Clarified the separate context test, labeled the two arrival edits and rechecked the [retry comparison](03-transport.md#two-deliveries-of-march-9).
+- Technical review identified a possible unintended move of the previous stay after a [preview refresh](04-where.md#prove-one-workflow-before-moving-the-rest). Checked the refreshed arrival's author and the neighbor against the existing preview logic. Isolated the losing departure case from explicit resolution so those decisions cannot mask each other. These are proposed checks. No Swift or model tests ran.
+
 ## Review and delivery
 
 [Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. The later decisions in this table revise the design in 02–04 and postdate 01a's checks.
@@ -506,4 +511,5 @@ December 21, 2026 · source `6f737a003` on #754. Reviewed hidden edits and the s
 | [Development copy replacement](04-where.md#replacing-an-experimental-development-build) | `e1e8d994-1f64-4e1e-afe4-7abbedd33666` |
 | [Manual Development cleanup](04-where.md#replacing-an-experimental-development-build) | `e2ba91b4-95bf-4332-be1d-4997f67d9188` |
 | [Field compatibility](02-local-contexts.md#adding-a-synced-field) and [first transition](04-where.md#start-one-history-from-one-verified-export) | `4f8e9b3f-b1ea-420c-ba82-3284f4940da6` |
-| [Reconsidering hidden edits](02-local-contexts.md#when-a-hidden-arrival-can-return) | `7eb7eaab-fd6b-4afa-9062-7bc7df89e67f` |
+| [Reconsidering hidden edits](https://github.com/kyleve/Stuff/blob/bbafb6d26df69cfcc04c949d454521fd8178c4df/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#when-a-hidden-arrival-can-return) | `7eb7eaab-fd6b-4afa-9062-7bc7df89e67f` |
+| [Accepting displayed stay dates](02-local-contexts.md#when-a-hidden-arrival-can-return) | `24dd0827-64b4-4e47-9a48-2b909cabcfc3` |

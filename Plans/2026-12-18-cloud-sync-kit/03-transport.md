@@ -107,20 +107,24 @@ Use the same linked moves, split deliveries, repeated acknowledgements, incompat
 
 Start with the [same March 1–10 stay](02-local-contexts.md#which-dates-should-survive), originally saved on the phone. Three devices edit it independently. A Mac moves arrival to March 9 at 08:30 UTC (edit B). The phone makes the same change at 09:00 (edit A). A disconnected tablet shortens the stay to March 8 at 10:00.
 
-Each run gives the tablet either A or B before the extension. Either arrival would give 9–8, so the later valid pair is **1–8**. In two runs let that automatic fallback stand. In two more, record an explicit choice of March 1 covering the arrival edit reviewed. In all four, [extend only departure to March 12](02-local-contexts.md#when-a-hidden-arrival-can-return). Give a fresh reader the consolidated result, then deliver the **identical phone edit A**.
+Give the tablet A in one run and B in another. Either arrival would give 9–8, so the later valid pair is **1–8**. The traveler [extends only departure to March 12](02-local-contexts.md#when-a-hidden-arrival-can-return) on that tablet. Give a fresh reader the consolidated result, then deliver the **identical phone edit A** in both runs.
 
-| Before extending departure | After extension, before delivery of A to the reader | After delivery of A |
+Edit A is a retry in the first run and a previously unseen arrival in the second.
+
+| Arrival edit known to the tablet | After the extension | After delivering A |
 | --- | --- | --- |
-| Automatic fallback with A | 9–12 · phone A | **9–12 · phone A**. A is a retry. |
-| Automatic fallback with B | 9–12 · Mac B | **9–12 · phone A**. The later arrival wins even though the dates match. |
-| Explicit choice covering A | 1–12 · original arrival | **1–12 · original arrival**. The decision still covers A. |
-| Explicit choice covering B | 1–12 · original arrival | **9–12 · phone A**. The decision never covered A. |
+| A · March 9 from the phone | 1–12 · original arrival | **1–12**. The save already settled A. |
+| B · March 9 from the Mac | 1–12 · original arrival | **9–12**. A wins over the original arrival. |
 
-Check the original revision, time and author at both steps. Recover the exact pair validated when departure was saved. In the second row, **B** supplied the March 9 used for validation even after **A** becomes the visible winner. Comparing dates alone would miss a lost edit. In the last row, treating all edits with the value March 9 as identical would silently extend the decision to an unseen edit.
+Both extensions were validated with the original March 1 revision. Preserve that fact even after A becomes the visible winner in the second run. Giving March 1 the extension's timestamp would cause the second run to lose A. Treating the value March 9 as rejected everywhere would do the same. Repeat with a fourth writer creating the original stay so that a wrong author is visible independently of the time and revision.
 
-**Compact before the extension too.** Restore the tablet's 1–8 state on a clean installation using only the checkpoint. Extend departure there without another download. Require the middle column above. Keeping only March 1 and evidence that A was seen would lose the value needed in the first row. Keeping A without the decision could revive it in the third. Remove a required companion date and require a wait or recovery before selection.
+**Separate receipt from acceptance.** Start again with A and the tablet's departure. Instead of extending on the tablet, save only a destination change there. A separate writer who saw just the original 1–10 extends to 1–12 at 11:00 UTC. Expect **9–12** and the new destination. Repeat with the [explicit decision test](02-local-contexts.md#when-a-hidden-arrival-can-return) choosing March 1 over A through the tablet's context. Require **1–12** with the original arrival and one decision, even after retry.
 
-One candidate for [Q-06](README.md#q-06) pairs each outer save's stable writer ID and sequence number with a version vector summarizing what the group had incorporated. Preserve child and field identities, eligible values and the scope of explicit decisions separately. Compare the incoming edit with the history attached to the save before combining histories.
+In a fresh run, give the tablet A without an explicit decision. At 10:30, save **1–7** from 1–8 on the tablet. Deliver the same independent 11:00 extension. The 12th wins for departure, but the tablet's save still settled A. Require **1–12**. Dropping everything about the losing departure would incorrectly bring back March 9.
+
+**Compact on either side of Save.** Restore 1–8 from a checkpoint before the extension. Repeat the tablet and separate-writer cases without another copy of the hidden arrival. A checkpoint that kept only the displayed dates could lose A in the destination case. Then compact after the tablet's extension and replay both rows on a fresh reader. Retain the scope of acceptance even if an obsolete payload can be retired. Remove a required companion date and require a wait or recovery before selection.
+
+One candidate for [Q-06](README.md#q-06) pairs each outer save's stable writer ID and sequence number with a version vector summarizing what the group had incorporated. Preserve child and field identities, eligible values and the scope of each date edit or explicit decision separately. Compare the incoming edit with the history attached to the save before combining histories.
 
 Deliver a later color edit from the phone ahead of A. Its higher sequence alone cannot establish that the reader has received or superseded A. Track gaps until coverage is verified. A vector alone cannot prove that all parts of a linked commit are present.
 
@@ -138,7 +142,7 @@ Compare three imports using the [same validator and failure policy](02-local-con
 
 Repeat the first row with a concurrent, later departure edit from a tablet that saw March 1–10 and saved 1–12. If the importer checks only the final dates, it might accept 9–12. Reject the malformed 9–8 before selection in either order, even though the tablet's departure would hide the error. The malformed edit's March 9 arrival must never appear or be uploaded.
 
-Change only the group's rule for hidden edits. Two versions can both display March 1–8 yet select **9–12** and **1–12** respectively after the same departure edit. Treat that difference as incompatible. Require a supported transition for existing alternatives and decisions before activating the rule. If earlier versions discarded needed evidence, never reconstruct an arrival from its revision alone.
+Change only the group's rule for hidden edits. Given the same known arrival A and departure extension, accepting the displayed range gives **1–12**. Reconsidering hidden edits gives **9–12**. Both versions initially show 1–8. Treat that difference as incompatible. Require a supported transition for existing alternatives and decisions before activating the rule. If earlier versions discarded needed evidence, never reconstruct an arrival from its revision alone.
 
 Also change only the validator, for example by making a same-day stay invalid on one version. Treat changes to selection or validity as compatibility changes. Include a change to a failure policy if it changes how a reader handles synced data. Establish the required rule version before executing a rule or writing back. Verify that unsupported clients preserve the evidence and cannot publish a conflicting result. Include this evidence in the [first-read and reconnect checks](#what-the-local-experiment-cannot-settle).
 
@@ -259,7 +263,7 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 
 ## Refinement and resume point
 
-December 21 · compare [the four March 9 cases](#two-deliveries-of-march-9) across consolidation and checkpoint replacement. [01a](01a-compaction.md#verification-and-limits) assumes the required evidence is known. It cannot establish which alternatives a group must retain.
+December 21 · compare [the March 9 cases](#two-deliveries-of-march-9) across consolidation and checkpoint replacement. [01a](01a-compaction.md#verification-and-limits) assumes the required evidence is known. It cannot establish which alternatives a group must retain.
 
 December 19 · outline only. No adapter or trial yet. Try [the clock orders](experiment-results.md#when-a-lost-edit-matters) and [the four-date schedule](experiment-results.md#why-a-valid-save-can-get-stuck) using only records that a new installation can actually fetch. Check whether a writer can discard a losing concurrent edit or a required endpoint before another device receives it. A successful local replay presupposes that evidence. Review [#738's automated and live cases](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/02-protocol-evidence.md#automated-findings) before designing new experiments. Recheck the assumptions in [its compatibility models](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/Specifications/README.md#compatibility-verification), especially handoff, checkpoints, publication evidence and local inspection.
 
