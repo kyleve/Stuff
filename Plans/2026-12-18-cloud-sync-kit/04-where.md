@@ -48,6 +48,10 @@ Offer **Upgrade Now** and **Wait for Another Device** on the tablet. These label
 
 Test with every device’s recording choice off. The tablet can confirm the [shared upgrade](03-transport.md#authorize-a-data-version-upgrade) and open the verified history without enabling GPS.
 
+Exercise [validation before publication](03-transport.md#validate-the-history-before-publishing) with a v6 phone still recording. After the traveler confirms, make the tablet fail to convert the [illustrative March 10 stay](#check-migrations-before-merge) before publication. Require the phone to keep recording under v6 and the tablet to stay locked without showing a partial report. Repeat on an eligible recorder attempting an automatic upgrade. A successful retry still needs authorization.
+
+Repeat with successful validation. Let the service accept v7, then run the tablet out of disk space during installation. The tablet stays locked and retries locally. The phone must update when it learns of v7. Recover the tablet without another shared upgrade or a second March 10 visit.
+
 Repeat on an authorized device where recording is on but [Always location permission is missing](../../Where/WhereUI/Sources/Model/WhereModel.swift#L96-L104). It cannot upgrade automatically. Let the traveler confirm with no permission prompt. Leave the recording preference on and GPS stopped.
 
 In a separate run, keep the older recording phone offline while the tablet confirms. It may continue under its existing offline rules until it learns of the higher requirement. Then block incompatible access and recording and show update instructions. Verify the original history and [ordinary recovery of pending work](03-transport.md#test-a-forced-resync) after updating. An upgrade alone cannot expire the queue.
@@ -244,6 +248,20 @@ Fail CI for a missing path, a known valid input that cannot migrate, an undeclar
 
 These checks cover upgrades within CloudSyncKit. The [one-time export](#start-one-history-from-one-verified-export) and the development replacement below keep their separate rules.
 
+### When one record cannot migrate
+
+**Open in [Q-04](README.md#q-04).** A failed conversion does not establish that the traveler wanted to delete anything. Preserve the original input. Until a safe alternative is defined, a migration that cannot produce a complete valid shared result stops before publication.
+
+Consider *quarantine* as a declared recovery option. Keep the original data, identity, revisions and links available for a later repair, even through compaction. No tombstone results from quarantine. Test whether the model can represent the problem explicitly and still validate the complete result.
+
+| Illustrative failure | What makes it safe or unsafe to continue? |
+| --- | --- |
+| An optional device nickname contains a character the new model rejects | Could Where display a generic device label while keeping the original nickname for repair? The device identity and GPS samples must still resolve correctly. |
+| The March 10 stay cannot be converted | Omitting it would undercount planned days. A report that silently drops it cannot pass validation. |
+| A record needed for a linked move has yet to arrive | Recover the missing input. Never classify an incomplete download as a conversion failure. |
+
+Before adopting quarantine, require the same outcome on independent devices and from a checkpoint. A corrected migration must be able to recover the input exactly once, including its relationships. Keep linked changes atomic. A local interruption or lack of disk space is a reason to retry locally and cannot change the shared interpretation of a record.
+
 ### Replacing an experimental development build
 
 Repeat the color example in an [installable PR](../../Where/DISTRIBUTION.md#L154-L157) that closes without merging. Reinstall Where Dev from `main`. If it cannot open the experimental local model, let CloudSyncKit [replace that development copy](02-local-contexts.md#replace-an-expired-copy) and lose its unpublished edits, even if it synced recently. Keep the merge history on `main`. A disposable local model needs no permanent snapshot or migration merely because someone installed the PR.
@@ -262,7 +280,7 @@ Require an independently verified restore, a trustworthy first read, a way to pr
 
 ## Refinement and resume point
 
-December 21 · exercise [migration checks](#check-migrations-before-merge) on independent copies of frozen synthetic inputs after 02 and 03 establish conversion and replay. No change to Where’s actual stay rules is proposed.
+December 21 · exercise [migration checks](#check-migrations-before-merge) on independent copies of frozen synthetic inputs after 02 and 03 establish conversion and replay. Check that failed validation before publication leaves the previous shared version in force. No change to Where’s actual stay rules is proposed.
 
 December 21 · after 02 and 03, verify that the [stay workflow](#prove-one-workflow-before-moving-the-rest) gives the same result when one commit spans several records. Keep transfer and replay inside CloudSyncKit.
 

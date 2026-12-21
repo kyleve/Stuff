@@ -431,11 +431,15 @@ The owner replaces the stay with one visit for the same region and day. Derive t
 
 **A migration is local work.** Once the device verifies the [shared transition](03-transport.md#one-upgrade-independent-local-migrations), it can install the converted values without waiting for another device’s database. Converting an accepted stay preserves the original edit revisions and creates no user commit or upload. A real offline save still needs reconciliation. Keep its authored tree and identity through [recovery](03-transport.md#the-same-edit-on-either-side-of-an-upgrade).
 
-Try installing the validated values and the model revision they now use in one local transaction. Bind both to the verified account, history, generation and covered commits. Crash before and after installation. Retrying from the old state and reopening the installed state must both leave one visit and the same outstanding saves. Never mark a queued v6 commit as converted just because the local database now uses v7.
+**Preparing an upgrade does not install it.** Before requesting [activation](03-transport.md#validate-the-history-before-publishing), the initiating device builds a private candidate from the complete verified shared state. Run the real migration and destination validators, including relationship checks. Keep the current store intact, the candidate invisible and the export queue unchanged. Local drafts and unconfirmed edits cannot fill gaps in shared data or make a failing conversion pass.
+
+After verifying the accepted transition, try installing the validated values and the model revision they now use in one local transaction. Bind both to the verified account, history, generation and covered commits. Recheck the account, session, generation and transition before installation. Preserve pending work separately. Crash before and after installation. Retrying from the old state and reopening the installed state must both leave one visit and the same outstanding saves. Never mark a queued v6 commit as converted just because the local database now uses v7.
 
 As with an [action](#declaring-a-linked-move), intermediate drafts can be invalid. Validate the complete destination change before committing. Interrupt the conversion between removing the old membership and adding the visit. After restart require a complete, validated result or the intact source available for recovery. Keep the user context closed until the required baseline is valid. [Handle pending edits](03-transport.md#the-same-edit-on-either-side-of-an-upgrade) as complete outer commits.
 
-**Unexpected failures.** Expect a path for every supported input. If a complete input still cannot be converted safely, roll back the attempted change, preserve the original evidence and invoke the declared failure policy. Never use this as a substitute for a [missing migration](04-where.md#check-migrations-before-merge). A delayed part of a commit still needs delivery. It has not failed conversion.
+**Unexpected failures.** Expect a path for every supported input. If a complete input still cannot be converted safely, roll back the attempted change, preserve the original evidence and invoke the declared failure policy. If the initiating device cannot convert the shared state, it must withhold the upgrade. If installation fails after acceptance, keep that device locked and retry locally. The accepted version stands.
+
+[Quarantine](04-where.md#when-one-record-cannot-migrate) remains a design question. Never use a failure handler as a substitute for a [missing migration](04-where.md#check-migrations-before-merge). A delayed part of a commit still needs delivery. It has not failed conversion.
 
 ## When to validate
 
@@ -731,7 +735,7 @@ Keep `.resyncRequired` across restart while a fresh download is needed. Stay loc
 
 ## Refinement and resume point
 
-December 21 · exercise a [migration context](#migrate-ordinary-domain-objects) on disk with an exact same-day stay. Interrupt the replacement and verify rollback, stable identity and validation before visibility. Check that conversion alone queues no upload.
+December 21 · exercise a [migration context](#migrate-ordinary-domain-objects) on disk with an exact same-day stay. Interrupt the replacement and verify rollback, stable identity and validation before visibility. Check that conversion alone queues no upload. Verify that an interrupted preparation leaves the prior state and pending work intact.
 
 December 21 · compare [the two list results](#which-changes-compete) locally and after replay. Check [the two 08:30 additions](#does-france-stay-a-favorite) against the same removal. Only one builds on it.
 

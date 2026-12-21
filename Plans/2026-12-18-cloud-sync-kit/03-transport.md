@@ -91,7 +91,7 @@ Extend the [initial publication model](#publish-the-initial-history-once) with b
 
 ## Authorize a data version upgrade
 
-A v7 tablet can verify the shared v6 requirement while its user context stays closed. An automatic app update alone grants the tablet no authority to change the shared version. A new counting rule can change an existing report even when nobody edits a field. Publish the new minimum and [identify the transition](#one-upgrade-independent-local-migrations) for the whole account before relying on that rule. A compatible schema change needs no upgrade.
+A v7 tablet can verify the shared v6 requirement while its user context stays closed. An automatic app update alone grants the tablet no authority to change the shared version. A new counting rule can change an existing report even when nobody edits a field. After [validating the shared history](#validate-the-history-before-publishing), publish the new minimum and [identify the transition](#one-upgrade-independent-local-migrations) for the whole account before relying on that rule. A compatible schema change needs no upgrade.
 
 Before sending, including on retry, recheck account identity, authority over this history, support for the target version and [WhereCore’s upgrade policy](02-local-contexts.md#who-authorizes-an-upgrade). A removed device cannot use either path. Test binding a confirmation to the account, history, generation and exact change from 6 to 7. Delay it across an account switch, replacement or removal. Reject the stale request. A confirmation for 7 cannot authorize 8. Automatic eligibility must never count as the user’s explicit choice.
 
@@ -115,6 +115,28 @@ Repeat with a device removed during publication and a recorder losing permission
 Extend the [publication model](../../Where/Specifications/CompatibilityPublication/README.md#assumptions-properties-and-bounds) for the proposed protocol. It currently assumes fixed eligibility. Vary eligibility across Wait, restart and retry. Run `./tla-check CompatibilityPublication` after extending the model. Witness an eligible recorder upgrading automatically without a Wait choice. Separately, confirm an upgrade after Wait in a history with no recorder.
 
 Require a counterexample when an automatic request relies on an eligibility check that began before the traveler chose Wait and ignores the saved choice at dispatch. Also challenge automatic publication by a viewer, reuse of confirmation across histories and a late downgrade. Replay the schedules against the adapter. This evidence is still needed under [Q-04](README.md#q-04).
+
+### Validate the history before publishing
+
+If a tablet raises the minimum to 7 before discovering a stay it cannot convert, the recording phone must update and could hit the same failure. **Before the shared requirement advances, at least one authorized device must have successfully migrated and validated the exact shared state being upgraded.** Apply this to both automatic and confirmed upgrades.
+
+1. Read the [head](#one-publication-point-per-history) and verify the checkpoint and every required commit through that revision. In this example the latest batch is 40.
+2. [Migrate privately](02-local-contexts.md#migrate-ordinary-domain-objects) and validate the complete result. Bind success to the account, history, generation, exact head revision and declared transition. Missing data requires recovery. Failed validation stops this attempt before publication.
+3. Recheck authorization, including any Wait choice. Publish the minimum, reason and transition together only if the service still has that exact revision at acceptance. A local check before sending cannot close the race.
+4. If another write wins, read the new head. If the upgrade is still needed, catch up and validate the resulting state again before retrying. If another device already upgraded, verify its transition. Never overwrite a higher requirement.
+5. After verifying acceptance, install the matching local result or rebuild it from the verified history. [Recheck access and catch up](#verify-the-upgrade-before-reopening) before opening. Resume ordinary sync. Unpublished edits on any device still need [separate reconciliation](#the-same-edit-on-either-side-of-an-upgrade).
+
+| Interruption | Required outcome |
+| --- | --- |
+| A phone publishes batch 41 while the tablet is validating 40 | Reject the stale proposal. Make 41 fail conversion and verify the tablet cannot activate 7 using its earlier result. |
+| A checkpoint changes the head while the latest batch remains 40 | Refresh and revalidate against the replacement before retrying. |
+| The service accepts 7 and the tablet loses the reply | Withhold readback through restart. Keep the old store and queue intact behind the lock. Verify the accepted transition before installing or rebuilding the local result. |
+
+Also interrupt the tablet after it verifies acceptance but before installation. On restart, recover from verified evidence for this account and history or read back the transition again. A local failure cannot roll back the shared upgrade.
+
+Extend the [publication model](../../Where/Specifications/CompatibilityPublication/README.md#assumptions-properties-and-bounds). Track private preparation, successful validation, conditional acceptance by the service, verification by the device, local installation and user access separately. Run `./tla-check CompatibilityPublication` after extension. Witness a stale attempt followed by a successful retry and recovery after a lost reply.
+
+Require counterexamples for publishing after failed validation, comparing only the batch number, installing without verified acceptance even while locked and opening a private candidate. Replay the races against the transport. Measure retries while a phone records continuously. The existing model does not verify this guarantee.
 
 ### Verify the upgrade before reopening
 
@@ -396,7 +418,7 @@ After the phone updates, reconcile the queued edit against both checkpoints at 4
 
 Keep the transition verifiable through compaction. A device missing a required rule or part of the history stays locked until it can verify a supported path. Check that no device uploads a conversion as an ordinary edit.
 
-**Open in [Q-04](README.md#q-04).** Suppose the tablet activates v7 and then discovers that a stay in batch 40 cannot be converted. The phone running v6 must update, and the new app could encounter the same failure on every device. Decide whether the initiating device must validate the shared history before activation. Also establish how to prove coverage for pending commits. The earlier models do not establish either across upgrades.
+[Q-04](README.md#q-04) still needs evidence for [validation before activation](#validate-the-history-before-publishing), progress under continuous writes and coverage of pending commits. No claim about another device’s unpublished edits follows from a successful upgrade.
 
 Before adoption, extend the [retirement checks](#retire-a-whole-commit-tree) in PlusCal with both delivery orders, the two endpoint edits, the offline extension and two checkpoints at batch 40, one before and one after the upgrade. Run `./tla-check CloudSyncKitCommitVisibility CloudSyncKitCompaction CloudSyncKitEquivalence`. Witness each order and compare a full history with a checkpoint followed by the same edits. Require counterexamples for skipping the transition based on the batch number alone, losing the extension after replacing the stay ID, minting a fresh visit ID on retry, dropping an unconfirmed edit on upgrade, losing a valid endpoint through premature validation and exposing a visit before its references are updated. Replay the traces against the adapter.
 
@@ -531,6 +553,8 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 - **On reconnect.** Show that older edits and deletes cannot destroy unseen incompatible data. Delayed required dependencies need recovery or an explicit unavailable result. Empty history and an incomplete download must remain distinguishable.
 
 ## Refinement and resume point
+
+December 21 · verify [the upgrade race](#validate-the-history-before-publishing) against the shared head, including a checkpoint change at the same batch number and a lost reply.
 
 December 21 · compare [one stay on either side of an upgrade](#the-same-edit-on-either-side-of-an-upgrade), including a lost receipt, a concurrent edit and a retry after retirement. Compare [independent local conversions](#one-upgrade-independent-local-migrations) with a fresh reader using the next checkpoint. Use standalone fixtures until the context API is available.
 
