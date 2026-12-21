@@ -79,7 +79,7 @@ Deliver the tablet edit and the phone's outer commit to a clean reader in both o
 
 **Each outer save of synced work produces one immutable commit.** If the editor chooses Spain and accepts the sheet’s linked move, the two changes travel as one tree. If the traveler saves them separately, two independent commits can share a request. A sheet never publishes separately. A sender can retry either independent save by its original ID.
 
-Carry the commit identity, author and time, ordered direct changes and children, original field revisions, the scope of the alternatives the author saw, the unchanged validation values and their original revisions, decisions and compatibility requirements. A later save cannot rewrite this content. A receiver still applies the declared policies to the fields and validates the complete result.
+Carry the commit identity, author and time, ordered direct changes and children, original field revisions, the scope of the alternatives the author saw, the unchanged validation values and their original revisions, decisions and compatibility requirements. A later save cannot rewrite this content. Recover the authored candidates at the [declared granularity](02-local-contexts.md#which-changes-compete) and the explicit membership edits. Apply the policies and validate the complete result before publication.
 
 Use [one shared version vector](02-local-contexts.md#what-each-revision-tells-us) for the outer commit. Recover the actual starting revision of each edit before comparing it with local changes.
 
@@ -166,6 +166,20 @@ Start with the [March 12 move](02-local-contexts.md#what-travels-with-an-edit). 
 Repeat the [four-date case](experiment-results.md#why-a-valid-save-can-get-stuck). The phone moved the shared day to 22 after extending the second departure to 24. It later changed the outer dates to 21 and 25. Inspect the retained move. It must carry the original **1 and 24**, even when the receiver already has **21 and 25**. Check the authored inputs separately from the final **21–22 and 22–25**. After restart and [retirement](#retire-a-whole-commit-tree), check that the same subsequent edits give identical results without retrieving the retired tree.
 
 For a retained move, withhold the part containing its supporting date. Even a local date with the same value cannot fill that gap. If the complete payload omits an input required by its writer’s model, stop that import for recovery. Never fetch an older commit to supply it or substitute the current row. Measure the added bytes for the linked move and a large import.
+
+### Replay a list on two devices
+
+Start with the illustrative blue [favorites list](02-local-contexts.md#which-changes-compete) named Trips containing France and Italy. At 09:00 UTC the phone renames it Summer and removes France. At 10:00 UTC the offline tablet changes blue to gold and adds Ontario. Deliver the saves in both orders.
+
+Expect gold with **Trips** under the whole-object rule and gold with **Summer** under independent fields. Trips keeps the original title’s revision and author. The tablet authored only the color and the addition. Summer carries the phone’s title revision.
+
+Repeat the phone’s save but drop the tablet’s color edit. Adding Ontario alone leaves **Summer** in blue under both rules. Require exactly Italy and Ontario in every run. Replacing the list would bring France back or lose Ontario. A union would bring France back.
+
+Interrupt delivery between the title edit and the removal. Never expose half the save. Retry the original addition of France after restart. France must stay off the list.
+
+Let the tablet see the phone’s 09:00 removal. Roll the tablet’s clock back to 08:30 UTC and deliberately reselect France. The tablet’s choice builds on the removal even though its clock reads earlier. Retry the removal after restart. A full reader and a reader starting from a checkpoint must both keep France with the tablet’s original revision and author. Extend the [bounded comparison](01b-equivalence.md#compare-the-same-future) before retiring this evidence.
+
+Run the whole-object case with a compatible newer field unknown to the winning writer. Deliver that field both before and after the older edit. Its original bytes and revision must survive. If the field must win or lose with the rest of the value, require a [compatible transition](04-where.md#when-to-freeze-the-model) before allowing older writers.
 
 ### Validation across versions
 

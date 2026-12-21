@@ -112,6 +112,33 @@ struct PlannedStays {
 
 Try storing the owner ID on each member. Query membership through the context. Observers must still see the new members. Test [explicit deletion of an owner](#what-did-the-traveler-delete) separately.
 
+## Which changes compete?
+
+**By default, choose one authored version of the object and merge to-many membership separately.** A plain `@SyncedModel` gives an ordinary mutable object one conflict group. After removing superseded versions, `.latestEdit` selects the remaining version with the latest original edit time and a [stable tie-break](README.md#q-02). This keeps together values the author saw together. Opt into fields and groups with `@SyncedModel(.mergeable)` when a combination would better reflect the edits.
+
+Imagine a favorites list with two fields, title and color, and a to-many relationship that references regions. Both devices open **Trips** in blue with France and Italy. The phone renames it **Summer** and removes France at 09:00 UTC. The offline tablet changes blue to gold and adds Ontario at 10:00 UTC.
+
+| Same two saves | Title | Color | Members |
+| --- | --- | --- | --- |
+| Whole object by default | **Trips** | Gold | Italy, Ontario |
+| Independent title and color by request | **Summer** | Gold | Italy, Ontario |
+
+The tablet wins the whole value in the first row, including the title it saw. Applying just its color change over the phone’s title would silently give the second row. Keep recording only net edits and explicit decisions. Preserve enough of the authored version to recover unchanged values with their original authors and revisions. A no-op, retry or later outer save cannot give those values a new edit time.
+
+**If the tablet only adds Ontario, Summer wins in both rows.** Editing the collection’s membership gives the tablet no new claim on the title. Removing France from favorites leaves the region itself intact. For [planned stays](README.md#what-should-survive-a-save), WhereCore explicitly opts into field merging so Spain survives a concurrent departure change.
+
+For each declared to-many relationship, track additions and removals by owner, relationship and member ID within the same history. Two additions of the same ID produce one membership. Omitting a member from a stale or partial list cannot remove it. [Deleting an owned object](#what-did-the-traveler-delete) follows its own rules.
+
+Start each case below without France. The phone adds France to favorites and saves, then removes it in a separate save.
+
+| What the reader receives | Is France a favorite? |
+| --- | --- |
+| The original addition that the phone saw arrives again. | No. A retry preserves the original intent and time. |
+| The tablet sees the removal, then deliberately adds France again. | Yes. This is a new choice. |
+| The tablet independently added France while offline. The phone never saw that addition. | [Open in Q-02](README.md#q-02). Neither edit builds on the other. |
+
+The member’s model governs edits to its contents. WhereCore still defines the display order. A value such as a [manual day’s set of regions](../../Where/WhereCore/Sources/Days/DayPresence.swift#L12-L19) gets no relationship behavior from its Swift type alone. [Replacing a complete selection](../../Shared/CloudSyncKit/ROADMAP.md#when-should-one-selection-replace-another) remains a possible override.
+
 ## Proposed context API
 
 The store owns infrastructure and exposes a root context. Keep reading, observation and editing on contexts. Root reads see committed values. Offer short transactions for actions and child contexts for longer work. A child can observe its own drafts. Existing [WhereStore](../../Where/WhereCore/Sources/Persistence/WhereStore.swift#L62-L68) nested `perform` calls share one transaction and cannot provide this independently cancelable sheet.
@@ -147,7 +174,7 @@ When disconnected writers have already saved, apply the [declared merge policies
 
 ### What each revision tells us
 
-The phone changes France to Spain. The tablet independently extends the same stay to March 12. Both devices should refresh the stay once the edits meet. Choosing either device’s entire object as the winner would lose one change.
+Consider a stay with [field merging enabled](#which-changes-compete). The phone changes France to Spain. The tablet independently extends the same stay to March 12. Both devices should refresh the stay once the edits meet. Choosing either device’s entire object as the winner would lose one change.
 
 CloudSyncKit tracks three levels of revision. WhereCore can compare an opaque object revision with the one an editor opened. It never has to maintain a clock.
 
@@ -217,9 +244,11 @@ In the second run, the phone still owns the departure revision and the Mac owns 
 
 ### What does the decision apply to?
 
-Consider a manual day. GPS recorded Ontario. The phone says “replace the day with Quebec” and the tablet says “add New York.” Suppose a future merge selects the tablet’s entry alone. Where’s [reporting rules](../../Where/WhereCore/Sources/Days/DayAggregator.swift#L227-L240) would then count **Ontario and New York**. Carrying over the phone’s instruction to replace GPS would count New York alone. Nobody chose that result.
+Consider a manual day. GPS recorded Ontario. The phone says “replace the day with Quebec” and the tablet says “add New York.” Suppose a future merge selects the tablet’s “add New York” instruction for the regions. Where’s [reporting rules](../../Where/WhereCore/Sources/Days/DayAggregator.swift#L227-L240) would then count **Ontario and New York**. Carrying over the phone’s instruction to replace GPS would count New York alone. Nobody chose that result.
 
-**Can the existing action and group declarations express both cases?** One proposal is to keep the [manual entry’s mode](../../Where/WhereCore/Sources/Days/DayPresence.swift#L15-L19) with the regions it qualifies and to record the release against the specific linked move it ends. CloudSyncKit could then select the entry as a group and retain the release independently of the date winner. [Which manual edit should win](../2026-11-29-region-selection/03-manual-day-edits.md) remains open.
+**Can the existing action and group declarations express both cases?** One proposal is to group the [manual entry’s mode](../../Where/WhereCore/Sources/Days/DayPresence.swift#L15-L19) with the regions it qualifies. The note and its author must survive an [independent region edit](../2026-11-29-region-selection/03-manual-day-edits.md#replay-the-offline-cases). Choosing today’s entire manual day as one value could lose that note. Keep compatible additions and leave the choice between competing overrides open.
+
+For the linked stays, record the proposed release against the specific move it ends. It could then survive independently of the winning date.
 
 ## Describe the sync model
 
@@ -239,6 +268,8 @@ Where.cloudsyncmodel/
 In this sketch `Current.json` points to 002. A developer changing the model generates the next snapshot, updates the pointer and adds fixtures. The proposed files can evolve in review. The snapshot and fixtures become immutable on merge to `main`. The pointer can advance. An unrelated change leaves all three untouched.
 
 Include stable model and field IDs, encodings, defaults, stable relationship IDs, ownership, cardinality, deletion rules, compatibility requirements and the identities and versions of actions, merge policies, validators and failure policies. Include each validator’s [declared inputs](#what-travels-with-an-edit) so a change to the required evidence gets a compatibility review. Record each group's effective [rule for hidden edits](#when-a-hidden-arrival-can-return), even when it uses the default. Retain retired IDs so an old device's field cannot acquire a new meaning. Omit incidental Swift names, declaration order and build metadata when they have no effect on stored data or behavior.
+
+Version [which changes compete](#which-changes-compete). Record the effective choice of whole object or independent fields, the fields in each group and how each to-many relationship resolves membership. Resolve inherited defaults in the snapshot. A library upgrade can change the winner without changing a single Swift declaration.
 
 Require an explicit compatibility decision for a changed rule. Compare two models with identical fields but different rules for same-day stays. A descriptor cannot detect every change inside a Swift function. Pair declared rule versions with [historical behavior tests](03-transport.md#replay-past-models).
 
@@ -377,7 +408,7 @@ WhereCore declares the behavior per [conflict group](README.md#what-crosses-the-
 
 ### One policy interface
 
-In the [model declaration](README.md#what-crosses-the-boundary), `Dates` holds an arrival window and a departure window. Each is an exact day or a range whose bounds move together. A conflict group controls which values can be selected together. A commit controls which effects become visible together and can span several such groups and stays.
+Use the same selection interface for a whole object and for the fields and groups a model opts into. In the [stay declaration](README.md#what-crosses-the-boundary), `Dates` holds an arrival window and a departure window. Each is an exact day or a range whose bounds move together. A conflict group controls which values can be selected together. A commit controls which effects become visible together and can span several such groups and stays.
 
 CloudSyncKit checks ownership, compatibility and completeness, then validates the authored inputs before invoking a merge policy. It removes superseded edits from contention, keeps relevant concurrent alternatives and prepares a read-only `MergeContext<Value>`. A policy sees the proposed field choices and eligible authored candidates with original times, authors and revisions. A grouped candidate includes the other window validated for publication. [Undoing the newest child](#rolling-back-a-child) must leave no candidate from that child.
 
@@ -568,6 +599,8 @@ An [unsupported experimental development copy](04-where.md#replacing-an-experime
 Keep `.resyncRequired` across restart while a fresh download is needed. Stay locked with Retry while offline or while [an upload is uncertain](03-transport.md#test-a-development-replacement). Preserve device-only consent and account and version checks. Install the replacement and retire the old queue together only after [verifying the download](03-transport.md#verify-the-first-download). This local replacement sends no tombstones and never resets the shared history.
 
 ## Refinement and resume point
+
+December 21 · compare [the two list results](#which-changes-compete) locally and after replay. Resolve [competing edits to one link](README.md#q-02) before relying on that case.
 
 December 21 · check [commit, object and field revisions](#what-each-revision-tells-us) against the two sheets and the stale preview. Measure the shared vector and any extra evidence before choosing an encoding.
 

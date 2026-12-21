@@ -16,14 +16,20 @@ Explore this if explicit drafts become repetitive. Show how a copied value keeps
 
 ## Which field policies deserve built-in support?
 
-The first design already distinguishes immutable observations, single-writer records, mergeable values, local state and explicit membership changes. It includes [first-class merge policies](../../Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#one-policy-interface) for fields and groups. Standard and custom rules can select existing values, combine fields and chain preferences. A [multi-object commit](../../Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#one-save-two-stays) must guarantee consistent visibility even when independent fields resolve separately. Consider adding these more general declarations when a real model needs them.
+The first design [chooses a whole object by default](../../Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#which-changes-compete) for ordinary editable models. To-many relationships merge membership separately. Immutable observations, single-writer records and local state have their own rules. Models can opt into [first-class merge policies](../../Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#one-policy-interface) for fields and groups. A [multi-object commit](../../Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#one-save-two-stays) must guarantee consistent visibility even when independent fields resolve separately. Consider adding these more general declarations when a real model needs them.
 
 | Idea | Case that would justify it | Question to settle |
 | --- | --- | --- |
 | `@Synced(.counter)` | Two devices independently increment 5 to 6. | Can a retry still yield exactly 7? Distinguish incrementing from setting an absolute total. |
-| `@Synced(.set)` | A new tag and an unrelated removal should both survive. | What wins if devices add and remove the same member concurrently? A union alone cannot remove anything. |
+| `@Synced(.set)` | A field holds plain text tags. A new tag and an unrelated removal should both survive. | What wins if devices add and remove the same tag concurrently? A union alone cannot remove anything. |
 | `@Immutable` and `@Local` | One type mixes creation facts with installation-only state. | Can we reject later writes to creation facts and keep local state out of transfers, backups and rebuilds where required? |
 | Synthesis of new values | A future workflow needs to produce a value that no writer supplied. | Who owns its identity and authorship, and how do retry, supersession and later deletion work across app versions? |
+
+## When should one selection replace another?
+
+Imagine choosing exactly three regions for a comparison. The phone replaces the third region with Spain while the offline tablet replaces it with Italy. Merging those changes leaves four regions.
+
+A possible opt-in on that relationship would choose one complete selection of three references. Require explicit intent and a complete view before accepting a replacement. Dropping a reference would leave the region itself intact. [Version the rule](../../Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#describe-the-sync-model) and compare both behaviors before adopting it. Where has no confirmed need for this override yet.
 
 ## Which relationships need lifecycle rules?
 
