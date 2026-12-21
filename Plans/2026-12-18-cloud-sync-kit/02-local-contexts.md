@@ -169,14 +169,20 @@ Run the action in a child context. It may set the first departure to March 12 wh
 
 The [ownership tree](#who-owns-a-stay) says which objects live together. The [commit tree](#what-the-commit-tree-preserves) records what the traveler can undo together. In this example the nesting is `Editor → Sheet → MoveSharedDay → both endpoints`. Applying the action gives the sheet one undo step. Saving that sheet wraps the action in one child of the editor. Undoing the sheet removes its entire subtree. Only the outer save can publish it. Repeat with one action composing two others and fail the second. Neither may reach the caller.
 
-**Check how long the rule applies.** Start with 10 / 10. At 09:00 UTC the phone moves the shared day to 12 / 12. Give the edit to the second arrival a later time of 10:00 UTC in both cases. That forces field selection to propose the split, even though only one author saw the move.
+### When a later edit can leave a gap
 
-| Who edited the second arrival? | Proposed split | Expected behavior |
+**Use the revision the traveler edited.** If that revision already includes a linked move, a deliberate change to either endpoint automatically releases the requirement to keep the two dates together. Editing just the second stay is enough. The caller need not identify the earlier action or ask the traveler to break the link. Check the original action as authored. Model and owner rules still apply to the result.
+
+Start with the first departure and second arrival both on March 10. At 09:00 UTC the phone moves them together to March 12. At 10:00 UTC the tablet saves March 13 as the second arrival, leaving the first departure untouched. Field selection proposes the same dates in both runs.
+
+| Revision used to edit the second arrival | Proposed departure / arrival | Expected behavior |
 | --- | --- | --- |
-| The offline tablet saw 10 / 10 and changed only the arrival from 10 to 13. | 12 / 13 | Protect the [confirmed move](#which-rule-still-fails-after-merging) from a concurrent split. |
-| The traveler saw 12 / 12 and deliberately moved only the arrival to 13. | 12 / 13 | Allow the gap. Try a second action within the same outer save and a separate save. |
+| March 10, before the move | 12 / 13 | The edits are concurrent. Protect the [confirmed move](#which-rule-still-fails-after-merging) against the split. |
+| March 12, from the linked move | 12 / 13 | Allow the gap on the usual Save. Keep the phone’s departure revision and author. |
 
-Preserve the first action’s validation evidence without imposing permanent equality. How to identify when a later choice supersedes the rule remains open in [Q-06](README.md#q-06).
+If the move arrives while the draft is still open, [recheck the preview](04-where.md#prove-one-workflow-before-moving-the-rest) with the traveler. A background download alone cannot change the basis of the draft. Once saved, the edit retains its original basis on every retry. An unrelated region edit, a no-op or automatic merge selection cannot release the link.
+
+Try the deliberate gap both across saves and as a second child in the same editor. In the latter case, undo the second child before saving. The linked 12 / 12 and its protection must return together. Verify the distinction [after retirement](03-transport.md#retire-a-whole-commit-tree).
 
 ## Describe the sync model
 
@@ -524,7 +530,7 @@ Keep `.resyncRequired` across restart while a fresh download is needed. Stay loc
 
 ## Refinement and resume point
 
-December 21 · check [independent child identities](#who-owns-a-stay) and [one action inside a sheet](#declaring-a-linked-move). Verify the undo boundary and distinguish a concurrent split from a later deliberate edit.
+December 21 · check [independent child identities](#who-owns-a-stay) and [one action inside a sheet](#declaring-a-linked-move). Verify the undo boundary and use the [edited revision](#when-a-later-edit-can-leave-a-gap) to distinguish a concurrent split from a later deliberate edit.
 
 December 21 · inspect [both roles of a date](#what-travels-with-an-edit) in the queued commit. Verify that the declarations capture the required values without tracking arbitrary reads.
 

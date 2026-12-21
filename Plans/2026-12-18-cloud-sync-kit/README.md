@@ -14,7 +14,7 @@ WhereCore declares what changes mean and reads current values through a context.
 
 | Decision | Evidence still needed |
 | --- | --- |
-| [Q-06 · What a commit must retain](#q-06) | Distinguish a [concurrent split from a later deliberate edit](02-local-contexts.md#declaring-a-linked-move). Verify the [unchanged values carried with a save](02-local-contexts.md#what-travels-with-an-edit) across retries, split delivery and retirement. |
+| [Q-06 · What a commit must retain](#q-06) | Preserve [the revision behind an edit](02-local-contexts.md#when-a-later-edit-can-leave-a-gap) and the [unchanged values carried with a save](02-local-contexts.md#what-travels-with-an-edit) across retries, split delivery and retirement. |
 | [Q-04 · When a device can open history](#q-04) | Verify the [first download](03-transport.md#verify-the-first-download), expiry and account changes across interrupted syncs and mixed app versions. |
 | [Q-03 · Which transport to use](#q-03) | Establish whether the [local store and CloudKit candidate](03-transport.md#which-work-belongs-to-the-library) deliver those guarantees before adoption. |
 | [Q-07 · Object storage for large files](#q-07) | Deferred until we model attachments. How should a commit identify the exact file version it references? |
@@ -111,7 +111,7 @@ If the time since that sync exceeds the configured retention interval, [Where sh
 ## Review focus
 
 - [Who owns a stay?](02-local-contexts.md#who-owns-a-stay) How can two phones add stays without racing to rewrite the same account or collection?
-- [A move inside a sheet](02-local-contexts.md#declaring-a-linked-move) When can a later change to one endpoint leave a gap?
+- [The same March 12 / 13 dates](02-local-contexts.md#when-a-later-edit-can-leave-a-gap) Why can the second stay change independently in only one of the two histories?
 - [Four dates, two edits](02-local-contexts.md#what-travels-with-an-edit) Why can the reader check a move against March 1 while keeping the tablet’s independent March 5 arrival?
 - [One save in several pieces](03-transport.md#send-one-outer-commit) What prevents a duplicated part or an unpublished save from moving the calendar?
 - [One untouched stay](#when-can-a-commit-tree-retire) How can the last stay keep its original author after the entire import tree retires?
@@ -197,7 +197,9 @@ December 21 · the owner wants the [declaration](02-local-contexts.md#declaring-
 
 December 21 · recorded [Q-07](#q-07) for later at the owner’s request. The [declaration API](#q-06) remains open.
 
-December 21 · the owner chose [ordinary account lookup and persisted ownership](#q-01) and [validated actions](#q-06). Revised outlines 02–04 and the roadmap on [#754](https://github.com/kyleve/Stuff/pull/754). The exact Swift API and how a later choice supersedes a linked action remain open. Design only.
+December 21 · the owner chose [ordinary account lookup and persisted ownership](#q-01) and [validated actions](#q-06). Revised outlines 02–04 and the roadmap on [#754](https://github.com/kyleve/Stuff/pull/754). The exact Swift API and how a later choice supersedes a linked action remained open at that point. Design only.
+
+December 21 · the owner chose [automatic supersession based on the edited revision](#q-06). Updated outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). The next check is whether retries and compaction preserve that distinction.
 
 ## What crosses the boundary?
 
@@ -289,7 +291,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 | --- | --- | --- | --- |
 | R-01 | Preserve typed identity, Swift values and declarative model policies behind a context API. Distinguish [ownership from references](02-local-contexts.md#who-owns-a-stay). Bind required behavior and validation to model, owner and action declarations. Compose standard and custom merge rules for fields and groups. Let them reuse validators declared on the type. Require an explicit failure policy for each validator at compile time. | US-04 | [02](02-local-contexts.md), [04](04-where.md) |
 | R-02 | Save only net field edits and explicit decisions. Combine independent edits. Default to the latest scalar edit. A [stay date edit](02-local-contexts.md#when-a-hidden-arrival-can-return) accepts the displayed range for known conflicts. Unseen edits still compete. Explicit deletion beats concurrent edits to the same ID. Preserve revisions, authors and times through selection, consolidation and retries. | US-01 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
-| R-03 | Run each [action](02-local-contexts.md#declaring-a-linked-move) in a child context. Validate authored changes and the complete result at each commit boundary. Include unchanged [validation inputs](02-local-contexts.md#what-travels-with-an-edit) with their original revisions. Sync each [immutable outer commit](03-transport.md#send-one-outer-commit) as one unit. Keep its tree intact until [verified retirement](#when-can-a-commit-tree-retire). Validate and undo the newest pending commit and its subtree atomically. Publish the surviving outer commit atomically across types, including after partial delivery. Readers can skip displaying superseded states. | US-02 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| R-03 | Run each [action](02-local-contexts.md#declaring-a-linked-move) in a child context. Validate authored changes and the complete result at each commit boundary. Use the [edited revision](02-local-contexts.md#when-a-later-edit-can-leave-a-gap) to determine which action rules still apply. Include unchanged [validation inputs](02-local-contexts.md#what-travels-with-an-edit) with their original revisions. Sync each [immutable outer commit](03-transport.md#send-one-outer-commit) as one unit. Keep its tree intact until [verified retirement](#when-can-a-commit-tree-retire). Validate and undo the newest pending commit and its subtree atomically. Publish the surviving outer commit atomically across types, including after partial delivery. Readers can skip displaying superseded states. | US-02 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-04 | Verify and install the full history through the [catch-up check](03-transport.md#when-to-stop-catching-up) before first use, including setup decisions. Bound any extra wait and resume sync without gaps. Preserve unknown compatible data. Prevent incompatible policy execution, unsafe reads, partial reports and destructive older writes, including through delete, reconnect and recovery. | US-03 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-05 | Keep edits durable and queries fast. Measure revision cost. Recover values and pending work across restart, index repair and ordinary retries. Allow unpublished edits to be lost on verified replacement only after [confirmed expiry](#when-a-device-must-start-fresh) or under the [development exception](04-where.md#replacing-an-experimental-development-build). | US-01, US-03, US-04 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-06 | Use time since the last successful sync for the [offline access check](02-local-contexts.md#check-access-before-editing). Report access at startup and when it changes. Enforce permission through commit. Isolate accounts, generations, recording authority, extension grants and pending work through transfer, retirement and restart. | US-03 | [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
@@ -421,7 +423,9 @@ December 21 · the owner chose to [declare validation and behavior together](02-
 
 December 21 · the owner agreed on [model, owner and action validation](02-local-contexts.md#declaring-a-linked-move). Actions can span independent branches. A successful nonempty action contributes one validated child commit. An importer checks the captured change without replaying the mutation. Keep the ownership tree separate from the undo history.
 
-**Still open.** Determine how to recognize a later deliberate change to one endpoint without letting a concurrent edit split a linked move. Verify [all parts of a retained commit](03-transport.md#send-one-outer-commit) and [the original inputs](03-transport.md#verify-the-original-dates) under reordering and retry. After retirement verify the surviving effects and any inputs still needed without fetching discarded parts. [Q-04](#q-04) governs the full history through a revision.
+December 21 · the owner chose [the revision the traveler edited](02-local-contexts.md#when-a-later-edit-can-leave-a-gap). A deliberate endpoint edit based on the linked move automatically releases that move’s equality requirement. There is no extra acknowledgment or per-action switch. Background receipt alone cannot turn a concurrent change into a follow-up. Model and owner checks still apply.
+
+**Still open.** Verify [all parts of a retained commit](03-transport.md#send-one-outer-commit) and [the original inputs](03-transport.md#verify-the-original-dates) under reordering and retry. [After compaction](03-transport.md#retire-a-whole-commit-tree), check that a reader can still distinguish the two histories and recover surviving effects without fetching discarded parts. [Q-04](#q-04) governs the full history through a revision.
 
 ### Q-07
 
@@ -560,9 +564,11 @@ December 21, 2026 · source `997139cd9` on #754. The short transaction wrote two
 
 December 21, 2026 · source `7cf4fbdcd` on #754. Reviewed [ownership](02-local-contexts.md#who-owns-a-stay) and [actions](02-local-contexts.md#declaring-a-linked-move) across 02–04 and the roadmap. An independent reader flagged the apparent shared array and ambiguous sheet undo. Clarified independent storage and traced the action inside the sheet. Independent technical review identified the need to create owners in the [initial import](04-where.md#start-one-history-from-one-verified-export) and force the split in both date histories. Rechecked the export fields and specified a later arrival edit for both [checkpoint comparisons](03-transport.md#retire-a-whole-commit-tree). These are proposed checks. No experiment ran for this revision.
 
+December 21, 2026 · source `67fcb30d8` on #754. Reviewed [action validation](02-local-contexts.md#when-a-later-edit-can-leave-a-gap) across 02–04. An independent reader flagged ambiguity between an unsaved draft and a retry. Separated those cases and rechecked them. Independent technical review caught that [Where initially selects both stays](04-where.md#prove-one-workflow-before-moving-the-rest). Checked the editor and clarified which endpoint the traveler leaves unchanged. The proposed checkpoint comparison remains unverified.
+
 ## Review and delivery
 
-[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Subsequent design decisions in 02–04 postdate 01a's checks. The equivalence revision covers 01b and adds the resulting checks to outlines 02 and 03. The whole-tree decision revises those two outlines. The commit transfer and validation input revisions cover outlines 02–04. The declaration revision covers outlines 02 and 03. The ownership and action revision covers outlines 02–04.
+[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Subsequent design decisions in 02–04 postdate 01a's checks. The equivalence revision covers 01b and adds the resulting checks to outlines 02 and 03. The whole-tree decision revises those two outlines. The commit transfer and validation input revisions cover outlines 02–04. The declaration revision covers outlines 02 and 03. The ownership and validation lifetime revisions cover outlines 02–04.
 
 | Decision | Named revision |
 | --- | --- |
@@ -594,3 +600,4 @@ December 21, 2026 · source `7cf4fbdcd` on #754. Reviewed [ownership](02-local-c
 | [Validation inputs in the commit](02-local-contexts.md#what-travels-with-an-edit) | `c51fb207-a089-4854-b30b-f8d9ae67ebc3` |
 | [Declarative validation and behavior](02-local-contexts.md#declaring-a-linked-move) | `e7a33173-399b-4cc0-8938-979a5a851248` |
 | [Ownership and validated actions](02-local-contexts.md#who-owns-a-stay) | `9bfea964-0f34-4513-8aa8-576d5b8ab824` |
+| [When an action’s rule stops applying](02-local-contexts.md#when-a-later-edit-can-leave-a-gap) | `b0ccdb86-c8bb-4512-b4ae-0d1bceaa1798` |
