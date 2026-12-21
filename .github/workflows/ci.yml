@@ -5,12 +5,14 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: '17 7 * * *'
   # Pair with CircleCI manual_full_gate for a stacked branch tip.
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name == 'schedule' && 'nightly' || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 permissions:
   contents: read
@@ -34,6 +36,7 @@ jobs:
       statuses: read
     outputs:
       verified: ${{ steps.verify.outcome }}
+      run_native: ${{ steps.classify.outputs.run_native }}
       run_lint: ${{ steps.classify.outputs.run_lint }}
       run_tools: ${{ steps.classify.outputs.run_tools }}
       run_web: ${{ steps.classify.outputs.run_web }}
@@ -50,6 +53,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
           lfs: false
@@ -57,15 +61,19 @@ jobs:
         id: classify
         env:
           CI_EVENT: ${{ github.event_name }}
+          CI_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           CI_PR_NUMBER: ${{ github.event.pull_request.number }}
           CI_PUSH_FORCED: ${{ toJSON(github.event.forced) }}
           # A synchronize event also has a before SHA, pointing to the previous PR head.
           CI_BASE_SHA: ${{ github.event_name == 'push' && github.event.before || github.event.pull_request.base.sha }}
           CI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          GH_TOKEN: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && github.token || '' }}
+          GH_TOKEN: ${{ (github.event_name == 'schedule' || github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && github.token || '' }}
         run: |
           tree="$(git rev-parse 'HEAD^{tree}')"
           printf 'tree=%s\n' "$tree" >> "$GITHUB_OUTPUT"
+          if [[ "$CI_EVENT" == schedule ]]; then
+            exec python3 -m Tools.ci_nightly >> "$GITHUB_OUTPUT"
+          fi
           python3 -m Tools.ci_changes \
             --event "$CI_EVENT" --base "$CI_BASE_SHA" --head "$CI_HEAD_SHA" \
             --checkout "$GITHUB_SHA" --pr-number "$CI_PR_NUMBER" \
@@ -92,6 +100,7 @@ jobs:
         env:
           CI_DECISION: ${{ toJSON(steps.classify.outputs) }}
           CI_MODEL_RESULT: ${{ steps.tla.outcome }}
+          CI_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: python3 -m Tools.ci_changes --verify
       - name: >-
           ${{ github.event_name == 'pull_request' &&
@@ -375,3 +384,40 @@ jobs:
           path: diagnostics
           if-no-files-found: warn
           retention-days: 7
+
+  nightly-native:
+    name: Nightly iOS validation
+    needs: changes
+    if: >-
+      ${{ !cancelled() && github.event_name == 'schedule' && github.ref == 'refs/heads/main' &&
+      github.event.repository.default_branch == 'main' &&
+      (needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' ||
+      needs.changes.outputs.run_native != 'false') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Run full iOS validation on CircleCI
+        env:
+          CI_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          CIRCLECI_TOKEN: ${{ secrets.INSTALLER_CIRCLECI_TOKEN }}
+          CIRCLECI_PROJECT_SLUG: ${{ vars.INSTALLER_CIRCLECI_PROJECT }}
+          CIRCLECI_PIPELINE_DEFINITION_ID: ${{ vars.INSTALLER_CIRCLECI_PIPELINE }}
+        run: python3 -m Tools.ci_nightly_native
+
+  nightly-complete:
+    name: Nightly coverage
+    needs: [changes, format, test-tools, test-web, architecture, test-macos, nightly-native]
+    if: >-
+      ${{ success() && !contains(needs.*.result, 'skipped') &&
+      github.event_name == 'schedule' && github.ref == 'refs/heads/main' &&
+      github.event.repository.default_branch == 'main' && needs.changes.outputs.verified == 'success' &&
+      needs.changes.outputs.run_native == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Full nightly coverage for ${{ github.sha }}
+        run: printf 'Full GitHub and CircleCI validation passed for %s.\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

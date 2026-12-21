@@ -22,6 +22,7 @@ class GitRepository:
             "ci_circleci",
             "ci_merge_validation",
             "ci_native_evidence",
+            "ci_nightly",
             "circleci_pipeline",
             "repository",
             "tla_check",

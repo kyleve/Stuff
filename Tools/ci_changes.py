@@ -89,14 +89,14 @@ class Decision:
 
     @property
     def run_native(self):
-        return self.selection in {"native", "full", "review"}
+        return self.selection in {"native", "full", "nightly", "review"}
 
     @property
     def can_reuse(self):
         return self.selection in {"native", "mosaic", "review", "independent"}
 
     def outputs(self):
-        ordinary = self.selection in {"native", "full"}
+        ordinary = self.selection in {"native", "full", "nightly"}
         flags = {
             "run_lint": self.run_native,
             "run_tools": ordinary,
@@ -108,7 +108,7 @@ class Decision:
             "run_architecture_rules": ordinary,
             "run_host_tests": ordinary,
             "run_web_checks": ordinary,
-            "run_mosaic_checks": self.selection == "mosaic",
+            "run_mosaic_checks": self.selection in {"mosaic", "nightly"},
             "run_boundary_tests": self.run_boundary_tests,
             "run_installer_preflight": self.run_installer_preflight,
             "run_mosaic_browser": self.run_mosaic_browser,
@@ -120,9 +120,9 @@ class Decision:
         }
 
 
-def full(reason, *, specs=(), all_models=False, model_error=False):
+def full(reason, *, specs=(), all_models=False, model_error=False, nightly=False):
     return Decision(
-        "full",
+        "nightly" if nightly else "full",
         reason,
         specs,
         run_boundary_tests=True,
@@ -142,8 +142,10 @@ def consistent_outputs(outputs):
         TLA_SPEC_NAME.fullmatch(name) for name in names
     ):
         return False
-    if selection == "full":
-        expected = full("", specs=names)
+    if selection in {"full", "nightly"}:
+        if selection == "nightly" and not names:
+            return False
+        expected = full("", specs=names, nightly=selection == "nightly")
     elif selection == "native":
         expected = Decision(
             "native",
@@ -355,6 +357,35 @@ def check_checkout(root, head, checkout, decision):
     return replace(decision, tla_specs=names)
 
 
+def nightly_checkout(root, env):
+    sha = env["GITHUB_SHA"]
+    if (
+        env["GITHUB_EVENT_NAME"] != "schedule"
+        or env["GITHUB_REF"] != "refs/heads/main"
+        or env["CI_DEFAULT_BRANCH"] != "main"
+        or not re.fullmatch("[0-9a-f]{40}", sha)
+    ):
+        raise ValueError("Expected a scheduled main revision")
+    return check_checkout(
+        root,
+        sha,
+        sha,
+        full("Running full nightly validation.", all_models=True, nightly=True),
+    )
+
+
+def matches_schedule(outputs, root, env):
+    if env.get("GITHUB_EVENT_NAME") != "schedule":
+        return outputs["selection"] != "nightly"
+    # A successful check of a strict subset cannot attest to the full catalog.
+    required = nightly_checkout(root, env)
+    if outputs["selection"] == "reused":
+        return env.get("GITHUB_RUN_ATTEMPT") == "1"
+    return outputs["selection"] == "nightly" and outputs["tla_specs"] == " ".join(
+        required.tla_specs
+    )
+
+
 def classify_changes(
     root,
     *,
@@ -435,6 +466,15 @@ def classify_changes(
     return decision
 
 
+def write_decision(decision):
+    print(decision.reason, file=sys.stderr)
+    if decision.model_error:
+        return 1
+    for name, value in decision.outputs().items():
+        print(f"{name}={value}")
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verify", action="store_true")
@@ -450,16 +490,18 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.verify:
         try:
+            root = repository_root(__file__)
             outputs = json.loads(os.environ["CI_DECISION"])
             if (
                 isinstance(outputs, dict)
                 and consistent_outputs(outputs)
                 and os.environ["CI_MODEL_RESULT"]
                 == ("success" if outputs["tla_specs"] else "skipped")
+                and matches_schedule(outputs, root, os.environ)
                 and outputs["tree"]
                 == subprocess.check_output(
                     ["git", "rev-parse", "HEAD^{tree}"],
-                    cwd=repository_root(__file__),
+                    cwd=root,
                     stderr=subprocess.PIPE,
                     text=True,
                     timeout=10,
@@ -495,12 +537,7 @@ def main(argv=None):
         pr_number=args.pr_number,
         token=os.getenv("GH_TOKEN"),
     )
-    print(decision.reason, file=sys.stderr)
-    if decision.model_error:
-        return 1
-    for name, value in decision.outputs().items():
-        print(f"{name}={value}")
-    return 0
+    return write_decision(decision)
 
 
 if __name__ == "__main__":

@@ -44,8 +44,14 @@ class ActionsEvidenceTests(unittest.TestCase):
                 "head_sha": self.head,
                 "steps": [],
             }
-            for name in (self.classifier, *self.config["workers"])
+            for name in (
+                self.classifier,
+                *self.config["workers"],
+                *self.config["nightly_jobs"].values(),
+            )
         }
+        for name in self.config["nightly_jobs"].values():
+            self.jobs[name]["conclusion"] = "skipped"
         self.steps = self.jobs[self.classifier]["steps"]
 
         def step(name, required=True):
@@ -147,6 +153,7 @@ class ActionsEvidenceTests(unittest.TestCase):
     def test_requires_successful_same_repository_ci_pull_request_run(self):
         for overrides in (
             {"event": "push"},
+            {"event": "schedule"},
             {"path": ".github/workflows/custom.yml"},
             {"head_sha": self.tree},
             {"head_repository": {"id": 4}},
@@ -244,6 +251,18 @@ class ActionsEvidenceTests(unittest.TestCase):
             }
         ]
         self.assertIsNone(self.select())
+
+    def test_nightly_jobs_must_be_present_and_skipped_on_pr_attempts(self):
+        for name in self.config["nightly_jobs"].values():
+            with self.subTest(job=name):
+                self.assertIsNone(
+                    self.select(
+                        jobs=[j for j in self.jobs.values() if j["name"] != name]
+                    )
+                )
+                self.jobs[name]["steps"] = [{"conclusion": "success"}]
+                self.assertIsNone(self.select())
+                self.jobs[name]["steps"] = []
 
     def test_a_reused_or_legacy_run_cannot_stand_in_for_the_original_checks(self):
         self.populate(Decision("reused", ""))

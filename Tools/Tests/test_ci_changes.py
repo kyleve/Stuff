@@ -649,7 +649,10 @@ class CIChangesTests(unittest.TestCase):
                     ci_changes, "repository_root", return_value=self.repo.root
                 ),
                 patch.dict(
-                    os.environ, CI_DECISION=json.dumps(outputs), CI_MODEL_RESULT=result
+                    os.environ,
+                    CI_DECISION=json.dumps(outputs),
+                    CI_MODEL_RESULT=result,
+                    GITHUB_EVENT_NAME="pull_request",
                 ),
                 contextlib.redirect_stdout(stdout),
                 contextlib.redirect_stderr(stderr),

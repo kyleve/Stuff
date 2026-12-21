@@ -1,4 +1,4 @@
-"""Identify the successful CI checks on the landed PR's exact source tree."""
+"""Verify a single GitHub Actions attempt and the checks that actually ran."""
 
 
 def succeeded(record):
@@ -39,6 +39,63 @@ def matches_workers(by_name, jobs_config, decision):
     return True
 
 
+def attempt_jobs(get, run, jobs_config):
+    """Do not fill holes in a partial rerun with jobs from an earlier attempt."""
+    run_id = run["id"]
+    attempt = run["run_attempt"]
+    if not all(type(value) is int and value > 0 for value in (run_id, attempt)):
+        return None
+    response = get(f"actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100")
+    jobs = response["jobs"]
+    classifier = jobs_config["classifier"]
+    required = {
+        classifier,
+        *jobs_config["workers"],
+        *jobs_config["nightly_jobs"].values(),
+    }
+    if response["total_count"] != len(jobs) or len(jobs) != len(required):
+        return None
+    by_name = {job["name"]: job for job in jobs}
+    if by_name.keys() != required or not all(
+        job["status"] == "completed"
+        and job["run_id"] == run_id
+        and job["run_attempt"] == attempt
+        and job["head_sha"] == run["head_sha"]
+        for job in jobs
+    ):
+        return None
+
+    return by_name
+
+
+def attempt_url(run):
+    return f"https://github.com/{run['repository']['full_name']}/actions/runs/{run['id']}/attempts/{run['run_attempt']}"
+
+
+def skipped_nightly_jobs(by_name, jobs_config):
+    return all(
+        by_name[name]["conclusion"] == "skipped" and not by_name[name].get("steps")
+        for name in jobs_config["nightly_jobs"].values()
+    )
+
+
+def matches_validation(by_name, jobs_config, decision):
+    classifier = by_name[jobs_config["classifier"]]
+    if not succeeded(classifier) or not matches_workers(by_name, jobs_config, decision):
+        return False
+    steps = classifier["steps"]
+    selection = jobs_config["selection_step"]
+    prefix = jobs_config["tla_check_step"]
+    return completed_step(
+        steps, f"{selection} {decision.selection}", prefix=selection
+    ) and completed_step(
+        steps,
+        f"{prefix} {' '.join(decision.tla_specs)}",
+        required=bool(decision.tla_specs),
+        prefix=prefix,
+    )
+
+
 def validated_actions_run(
     get, pr_number, head_sha, tree_sha, jobs_config, *, base_sha, decision
 ):
@@ -69,45 +126,18 @@ def validated_actions_run(
     ):
         return None
 
-    run_id = run["id"]
-    attempt = run["run_attempt"]
-    response = get(f"actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100")
-    jobs = response["jobs"]
-    classifier = jobs_config["classifier"]
-    required = {classifier, *jobs_config["workers"]}
-    if response["total_count"] != len(jobs) or len(jobs) != len(required):
+    by_name = attempt_jobs(get, run, jobs_config)
+    if not by_name or not skipped_nightly_jobs(by_name, jobs_config):
         return None
-    by_name = {job["name"]: job for job in jobs}
-    if by_name.keys() != required or not all(
-        job["status"] == "completed"
-        and job["run_id"] == run_id
-        and job["run_attempt"] == attempt
-        and job["head_sha"] == head_sha
-        for job in jobs
-    ):
+    if not matches_validation(by_name, jobs_config, decision):
         return None
-
-    if not succeeded(by_name[classifier]) or not matches_workers(
-        by_name, jobs_config, decision
-    ):
-        return None
-    steps = by_name[classifier]["steps"]
-    selection = jobs_config["selection_step"]
+    steps = by_name[jobs_config["classifier"]]["steps"]
     markers = {
         "Check agent guidance for PR ": f"Check agent guidance for PR #{pr_number} on tree {tree_sha}",
         "PR base ": f"PR base {base_sha}",
-        selection: f"{selection} {decision.selection}",
     }
     if not all(
         completed_step(steps, name, prefix=prefix) for prefix, name in markers.items()
     ):
         return None
-    prefix = jobs_config["tla_check_step"]
-    if not completed_step(
-        steps,
-        f"{prefix} {' '.join(decision.tla_specs)}",
-        required=bool(decision.tla_specs),
-        prefix=prefix,
-    ):
-        return None
-    return f"https://github.com/{run['repository']['full_name']}/actions/runs/{run_id}/attempts/{attempt}"
+    return attempt_url(run)

@@ -39,13 +39,28 @@ class CIWorkflowTests(unittest.TestCase):
                 text=True,
             )
         )
+        cls.github_workers = cls.github["jobs"].keys() - {
+            "changes",
+            *cls.validation_jobs["github_actions"]["nightly_jobs"],
+        }
         cls.native_workflow = cls.continued["workflows"][
             cls.validation_jobs["circleci"]["workflow"]
         ]
 
     def test_github_keeps_workflow_triggers(self):
         triggers = self.github.get("on", self.github.get("true"))
-        self.assertEqual(set(triggers), {"push", "pull_request", "workflow_dispatch"})
+        self.assertEqual(
+            set(triggers), {"push", "pull_request", "workflow_dispatch", "schedule"}
+        )
+        self.assertEqual(triggers["schedule"], [{"cron": "17 7 * * *"}])
+        concurrency = self.github["concurrency"]
+        self.assertIn(
+            "github.event_name == 'schedule' && 'nightly' || github.ref",
+            concurrency["group"],
+        )
+        self.assertEqual(
+            concurrency["cancel-in-progress"], "${{ github.event_name != 'schedule' }}"
+        )
         self.assertEqual(triggers["pull_request"], {"branches": ["main"]})
         self.assertEqual(triggers["push"], {"branches": ["main"]})
 
@@ -63,9 +78,11 @@ class CIWorkflowTests(unittest.TestCase):
         self.assertEqual(jobs["changes"]["name"], expected["classifier"])
         self.assertEqual(len({job["name"] for job in jobs.values()}), len(jobs))
         self.assertEqual(
-            sorted(job["name"] for key, job in jobs.items() if key != "changes"),
+            sorted(jobs[key]["name"] for key in self.github_workers),
             sorted(expected["workers"]),
         )
+        for key, name in expected["nightly_jobs"].items():
+            self.assertEqual(jobs[key]["name"], name)
 
     def test_manifest_matches_all_native_validation_jobs(self):
         jobs = [
@@ -110,7 +127,7 @@ class CIWorkflowTests(unittest.TestCase):
     def test_every_github_worker_uses_the_same_fail_safe_selection(self):
         jobs = self.github["jobs"]
         for key, job in jobs.items():
-            if key == "changes":
+            if key not in self.github_workers:
                 continue
             with self.subTest(job=key):
                 self.assertEqual(job["needs"], "changes")
@@ -263,7 +280,9 @@ class CIWorkflowTests(unittest.TestCase):
         for step in (source, controller, generate, verify):
             self.assertEqual(step["if"], "env.RUN_INSTALLER_PREFLIGHT == 'true'")
 
-    def test_github_reads_evidence_only_on_main_pushes_and_same_repo_prs(self):
+    def test_github_reads_evidence_only_on_main_pushes_schedules_and_same_repo_prs(
+        self,
+    ):
         classifier = self.github["jobs"]["changes"]
         command = classifier["steps"][1]
         self.assertEqual(
@@ -280,6 +299,7 @@ class CIWorkflowTests(unittest.TestCase):
         )
         for event, source, expected in (
             ("push", "", "read-token"),
+            ("schedule", "", "read-token"),
             ("pull_request", "owner/Stuff", "read-token"),
             ("pull_request", "fork/Stuff", ""),
             ("workflow_dispatch", "", ""),
@@ -426,7 +446,7 @@ class CIWorkflowTests(unittest.TestCase):
         return {
             key
             for key, job in self.github["jobs"].items()
-            if key != "changes" and self.condition(job["if"], values)
+            if key in self.github_workers and self.condition(job["if"], values)
         }
 
     def assert_worker_steps_match_evidence(self, workers, decision, values):
@@ -459,6 +479,11 @@ class CIWorkflowTests(unittest.TestCase):
                 env={
                     "PATH": os.environ["PATH"],
                     "PYTHONDONTWRITEBYTECODE": "1",
+                    "GITHUB_EVENT_NAME": event,
+                    "GITHUB_REF": "refs/heads/main",
+                    "GITHUB_SHA": head,
+                    "GITHUB_RUN_ATTEMPT": "1",
+                    "CI_DEFAULT_BRANCH": "main",
                     **env,
                 },
                 capture_output=True,
@@ -472,7 +497,6 @@ class CIWorkflowTests(unittest.TestCase):
             CI_EVENT=event,
             CI_BASE_SHA=base,
             CI_HEAD_SHA=head,
-            GITHUB_SHA=head,
             GITHUB_OUTPUT=str(output),
         )
         decision = dict(line.split("=", 1) for line in output.read_text().splitlines())
@@ -492,7 +516,7 @@ class CIWorkflowTests(unittest.TestCase):
         return decision
 
     def test_workflow_selects_workers_and_steps_for_pinned_changes(self):
-        all_workers = self.github["jobs"].keys() - {"changes"}
+        all_workers = self.github_workers
         review = {"format", "architecture", "test-macos"}
         editor = "SubwayMosaic/src/sign.ts"
         model = "Where/Specifications/Lifecycle/Lifecycle.tla"
@@ -511,6 +535,7 @@ class CIWorkflowTests(unittest.TestCase):
             ("pull_request", [".github/workflows/ci.yml"], all_workers, ""),
             ("pull_request", [], all_workers, "Another Lifecycle"),
             ("workflow_dispatch", ["README.md"], all_workers, "Another Lifecycle"),
+            ("schedule", ["README.md"], all_workers, "Another Lifecycle"),
         )
         with tempfile.TemporaryDirectory(prefix="CI workflow ü ") as directory:
             root = Path(directory) / "checkout"
@@ -529,10 +554,87 @@ class CIWorkflowTests(unittest.TestCase):
                     output = Path(directory) / f"output-{index}"
                     decision = self.workflow_decision(repo, base, head, event, output)
                     self.assertEqual(decision["tla_specs"], specs)
+                    if event == "schedule":
+                        self.assertEqual(decision["selection"], "nightly")
+                        self.assertTrue(
+                            all(
+                                value == "true"
+                                for flag, value in decision.items()
+                                if flag.startswith("run_")
+                            )
+                        )
                     values = self.worker_values(decision)
                     values["github.event_name"] = event
                     self.assertEqual(self.selected_workers(values), workers)
                     self.assert_worker_steps_match_evidence(workers, decision, values)
+
+    def test_nightly_credentials_only_reach_the_pinned_native_controller(self):
+        jobs = self.github["jobs"]
+        config = self.validation_jobs["github_actions"]
+        native = jobs["nightly-native"]
+        self.assertEqual(native["needs"], "changes")
+        self.assertEqual(native["runs-on"], "ubuntu-latest")
+        self.assertGreater(native["timeout-minutes"], 120)
+        checkout, controller = native["steps"]
+        self.assertEqual(
+            checkout["with"], {"ref": "${{ github.sha }}", "persist-credentials": False}
+        )
+        self.assertEqual(
+            jobs["changes"]["steps"][0]["with"]["ref"], "${{ github.sha }}"
+        )
+        self.assertEqual(controller["name"], config["nightly_native_step"])
+        self.assertEqual(controller["run"], "python3 -m Tools.ci_nightly_native")
+        self.assertEqual(
+            controller["env"],
+            {
+                "CI_DEFAULT_BRANCH": "${{ github.event.repository.default_branch }}",
+                "CIRCLECI_TOKEN": "${{ secrets.INSTALLER_CIRCLECI_TOKEN }}",
+                "CIRCLECI_PROJECT_SLUG": "${{ vars.INSTALLER_CIRCLECI_PROJECT }}",
+                "CIRCLECI_PIPELINE_DEFINITION_ID": "${{ vars.INSTALLER_CIRCLECI_PIPELINE }}",
+            },
+        )
+        self.assertEqual(
+            json.dumps(self.github).count("secrets.INSTALLER_CIRCLECI_TOKEN"), 1
+        )
+        self.assertNotIn("continue-on-error", controller)
+        self.assertNotIn("continue-on-error", native)
+        marker = jobs["nightly-complete"]
+        self.assertEqual(set(marker["needs"]), jobs.keys() - {"nightly-complete"})
+        self.assertEqual(
+            marker["steps"][0]["name"],
+            config["nightly_complete_step"] + " ${{ github.sha }}",
+        )
+
+    def test_nightly_marker_requires_the_controller_and_every_successful_worker(self):
+        jobs = self.github["jobs"]
+        controller = jobs["nightly-native"]["if"]
+        marker = jobs["nightly-complete"]["if"]
+        values = self.worker_values({"run_native": "true"})
+        values.update(
+            {
+                "github.event_name": "schedule",
+                "github.ref": "refs/heads/main",
+                "github.event.repository.default_branch": "main",
+                "success()": True,
+                "contains(needs.*.result, 'skipped')": False,
+            }
+        )
+        for override, run, complete in (
+            ({}, True, True),
+            ({"github.event_name": "pull_request"}, False, False),
+            ({"github.event_name": "workflow_dispatch"}, False, False),
+            ({"github.event_name": "push"}, False, False),
+            ({"github.ref": "refs/heads/topic"}, False, False),
+            ({"github.event.repository.default_branch": "topic"}, False, False),
+            ({"needs.changes.outputs.run_native": "false"}, False, False),
+            ({"needs.changes.outputs.run_native": ""}, True, False),
+            ({"needs.changes.outputs.verified": ""}, True, False),
+            ({"success()": False}, True, False),
+            ({"contains(needs.*.result, 'skipped')": True}, True, False),
+        ):
+            with self.subTest(override=override):
+                self.assertEqual(self.condition(controller, values | override), run)
+                self.assertEqual(self.condition(marker, values | override), complete)
 
     def test_conditional_checks_only_narrow_after_verified_classification(self):
         jobs = self.github["jobs"]
@@ -589,6 +691,7 @@ class CIWorkflowTests(unittest.TestCase):
             {
                 "CI_DECISION": "${{ toJSON(steps.classify.outputs) }}",
                 "CI_MODEL_RESULT": "${{ steps.tla.outcome }}",
+                "CI_DEFAULT_BRANCH": "${{ github.event.repository.default_branch }}",
             },
         )
         self.assertLess(
@@ -653,9 +756,7 @@ class CIWorkflowTests(unittest.TestCase):
         ):
             with self.subTest(result=result, verified=verified, decision=decision):
                 values = self.worker_values(decision, result=result, verified=verified)
-                self.assertEqual(
-                    self.selected_workers(values), jobs.keys() - {"changes"}
-                )
+                self.assertEqual(self.selected_workers(values), self.github_workers)
                 self.assertEqual(
                     self.condition(gate["if"], values), verified != "success"
                 )

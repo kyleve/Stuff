@@ -3,6 +3,12 @@
     "classifier": "Classify changes",
     "selection_step": "Verify CI selection",
     "tla_check_step": "Check affected TLA+ specifications",
+    "nightly_jobs": {
+      "nightly-native": "Nightly iOS validation",
+      "nightly-complete": "Nightly coverage"
+    },
+    "nightly_native_step": "Run full iOS validation on CircleCI",
+    "nightly_complete_step": "Full nightly coverage for",
     "workers": {
       "Lint & Formatting": "run_lint",
       "Tool Tests": "run_tools",
