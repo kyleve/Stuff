@@ -67,6 +67,12 @@ Another device can cross the commit limit and trigger compaction just after this
 
 Bind root and child contexts to the admitted copy. Recheck on resume and enforce access through the actual save, including for transactions started before withdrawal. Pause a sheet save and a root save, withdraw access, then let both finish. Neither may succeed against the old copy, publish a change or enqueue an upload. After recovery a fresh context can save. The old one stays invalid.
 
+### Who authorizes an upgrade?
+
+WhereCore supplies the policy for raising an existing history’s minimum data version. Only an eligible recorder can upgrade automatically. Any authorized device that supports the new version can upgrade with the traveler’s explicit confirmation. Where presents [the warning and confirmation](04-where.md#when-can-a-tablet-upgrade-an-existing-history). Recording consent is independent.
+
+CloudSyncKit checks the current history, requests the policy decision and [enforces it through publication](03-transport.md#authorize-a-data-version-upgrade). On first sync, finish private verification and catch-up before offering confirmation. Keep the user context closed until all access checks pass. Where supplies the recording status and checks location permission when evaluating its policy. CloudSyncKit needs no GPS types. Confirmation cannot grant an unauthorized device access.
+
 ## Who owns a stay?
 
 WhereCore starts with an ordinary `Account` model in the authorized history. Once [the verified copy is admitted](04-where.md#use-the-existing-launch-gate), WhereCore can use `try await context.fetch(Account.self, id: .primary)` to decide which setup steps to show. WhereCore defines that well-known ID. A fetch never creates the account. CloudSyncKit needs no `@SyncRoot` or special singleton lookup.

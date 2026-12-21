@@ -79,7 +79,7 @@ Use the winning creator’s current [declared data version](02-local-contexts.md
 | Accepted first commit | What the other device does |
 | --- | --- |
 | Tablet’s tree and minimum 7 | The phone must update before opening or editing the history. |
-| Phone’s tree and minimum 6 | The tablet joins under v6 rules if supported. Otherwise it waits for a [separately authorized upgrade](README.md#q-04). |
+| Phone’s tree and minimum 6 | The tablet finds an existing v6 history. Raising it to 7 needs [separate authorization](#authorize-a-data-version-upgrade). [Q-04](README.md#q-04) covers access while waiting. |
 
 Repeat the interrupted update from the opening example. If the phone stopped before sending, it can prepare a new proposal under v7 after checking that creation is still allowed. If v6 won and the reply was lost, the v7 app recovers an **existing, complete v6 history**. A retry cannot silently raise its version.
 
@@ -88,6 +88,28 @@ Separately, update the phone after it sends the v6 request but before it learns 
 Withhold evidence of the minimum and keep verification blocked. A timeout, missing record, new local file, Reset or Replace cannot reset an established requirement.
 
 Extend the [initial publication model](#publish-the-initial-history-once) with both winners, an app update with an unknown outcome, late delivery, head loss and the import race. Witness a complete publication with the other device offline and recovery after a lost reply. Require counterexamples for accepting an ID without the tree, mixing one creator’s minimum with another’s tree, accepting two winners, opening a partial download or authorizing creation from a missing read. [Q-04](README.md#q-04) still needs proof of fresh, authorized and atomic publication from the transport.
+
+## Authorize a data version upgrade
+
+A v7 tablet can verify the shared v6 requirement while its user context stays closed. An automatic app update alone grants the tablet no authority to change the shared version. A new counting rule can change an existing report even when nobody edits a field. Publish the new minimum for the whole account before relying on that rule. A compatible schema change needs no upgrade.
+
+Before sending, including on retry, recheck account identity, authority over this history, support for the target version and [WhereCore’s upgrade policy](02-local-contexts.md#who-authorizes-an-upgrade). A removed device cannot use either path. Test binding a confirmation to the account, history, generation and exact change from 6 to 7. Delay it across an account switch, replacement or removal. Reject the stale request. A confirmation for 7 cannot authorize 8. Automatic eligibility must never count as the user’s explicit choice.
+
+Switch from account A to B and back to A while the confirmation is onscreen. Even if the history and versions still match, reject the old response. Use the same [session invalidation rule](../../Where/WhereCore/README.md#L39) as store access. If A’s request was already accepted but its reply was lost, verify the published result in the new session without reusing the old confirmation.
+
+| Race | Required outcome |
+| --- | --- |
+| An automatic request loses recorder eligibility before dispatch | Recheck before sending. Withhold the automatic request. |
+| The recorder and a confirmed tablet both propose 7 | Accept one transition. The other device verifies the current requirement. |
+| Version 8 wins before a delayed request for 7 | Keep 8 and its reason. A v7 device must update. |
+| The service accepts 7 but loses the reply | Verify the published version and reason before treating the request as successful. Retry cannot advance a second time. |
+| An offline v6 edit reaches the service after 7 takes effect | Reject the [stale write](#what-can-change-without-a-new-batch) without disturbing accepted data. Retain pending work under the usual recovery rules. |
+
+Test an account or generation change in flight. Condition acceptance on the intended history and current requirement. A stale reply cannot open a different history. Keep the accepted minimum and reason after a later rename or removal.
+
+Repeat with a device removed during publication and a recorder losing permission after dispatch. [Earlier probes](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/02-protocol-evidence.md#b-publications-and-disconnected-edits) show why a local eligibility check cannot prove permission at remote acceptance. Establish which changes can invalidate an in-flight request before adoption.
+
+Extend the [publication model](../../Where/Specifications/CompatibilityPublication/README.md#assumptions-properties-and-bounds) for the proposed protocol. It currently assumes fixed eligibility. Witness both authorized paths, including a history with no recorder. Require failures for automatic publication by a viewer, reuse of confirmation across histories and a late downgrade. Replay the schedules against the adapter. This evidence is still needed under [Q-04](README.md#q-04).
 
 ## Verify the first download
 

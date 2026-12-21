@@ -30,14 +30,28 @@ Repeat with location access still undetermined and the recording choice unset. V
 
 Repeat the [creation race](03-transport.md#which-data-version-starts-a-history) with the tablet declaring 7 and the phone supporting only 6. Let the tablet win with recording off. Deliver verified evidence of the winning version before the phone receives the first tree. Show Where’s [update instructions](../../Where/WhereCore/README.md#data-compatibility) and keep setup, history, writes and recording closed. Repeat on a [phone authorized to record](../../Where/WhereCore/Tests/DataCompatibilityCoordinatorTests.swift#L27-L43). It must also stop without publishing a change. After updating, fetch the accepted tree and catch up. Do not create a replacement for missing parts.
 
-**Upgrading an existing history is separate.** Today the [compatibility coordinator](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift#L241-L264) falls back to the baseline version when its record is missing. If the app needs a higher version, that path can block a tablet with recording off. Distinguish verified fresh creation from an existing history that needs a recorder to advance its version.
+### When can a tablet upgrade an existing history?
 
-Repeat with an existing history that needs a recorder to activate an upgrade. Neither installation can rerun initialization to bypass that requirement.
+A phone records on v6. The tablet updates to v7 overnight. If merely launching the tablet raised the shared requirement, the phone could stop recording when it learned of the change. Today [a viewer waits for a recorder](../../Where/WhereCore/Tests/DataCompatibilityCoordinatorTests.swift#L70-L92). That can leave someone who enters trips by hand unable to upgrade on any device.
 
-- A new installation that still qualifies for the [recording choice](../../Where/WhereUI/Sources/Model/WhereModel.swift#L87-L93) can use the [consent exception](../../Where/WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift#L97-L106) only when blocked for a required recorder. Delay Ontario. Keep that exception closed until the private download and catch-up are verified. Then allow only the consent needed for admission.
-- An established viewer that already confirmed recording off stays blocked until an eligible recorder advances the version. Never reopen the recording choice through this path.
+[WhereCore supplies this policy](02-local-contexts.md#who-authorizes-an-upgrade) for an authorized device that supports the new version.
 
-In both cases keep discovery, recommendations, history and GPS blocked until admission.
+| Installation | Automatic upgrade | With explicit confirmation |
+| --- | --- | --- |
+| [Eligible recording device](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift#L250-L280) | Yes | Yes |
+| Device without recorder eligibility | No | Yes |
+
+Before explicit confirmation, warn that **older devices will need to update and may stop recording until they do**. A tablet can confirm even while another phone records. No search for an active recorder is required. Cancel, a background launch and Retry cannot substitute for confirmation. Never request location permission or change recording preferences as part of confirming a data upgrade.
+
+Have the traveler cancel on the tablet. The shared version stays at 6. The tablet cannot apply v7 rules. Whether it can keep using v6 rules while it waits is [open in Q-04](README.md#q-04).
+
+Test with every device’s recording choice off. The tablet can confirm the [shared upgrade](03-transport.md#authorize-a-data-version-upgrade) and open the verified history without enabling GPS.
+
+Repeat on an authorized device where recording is on but [Always location permission is missing](../../Where/WhereUI/Sources/Model/WhereModel.swift#L96-L104). It cannot upgrade automatically. Let the traveler confirm with no permission prompt. Leave the recording preference on and GPS stopped.
+
+In a separate run, keep the older recording phone offline while the tablet confirms. It may continue under its existing offline rules until it learns of the higher requirement. Then block incompatible access and recording and show update instructions. Verify the original history and [ordinary recovery of pending work](03-transport.md#test-a-forced-resync) after updating. An upgrade alone cannot expire the queue.
+
+Keep a new installation’s [recording choice](../../Where/WhereUI/Sources/Model/WhereModel.swift#L87-L93) separate. Delay Ontario during first sync. Wait for private verification and catch-up before offering an upgrade choice. Neither an upgrade nor the [onboarding consent exception](../../Where/WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift#L97-L106) can open an incomplete history. A viewer that already declined recording can confirm a data upgrade without reopening that choice.
 
 ### When two devices choose regions
 
