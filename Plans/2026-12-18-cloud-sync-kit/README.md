@@ -83,6 +83,7 @@ If the time since that sync exceeds the configured retention interval, [Where sh
 
 ## Review focus
 
+- [Three changes to a stay](04-where.md#when-to-freeze-the-model) Why does reverting a color field leave two entries in model history without requiring a data upgrade?
 - [Ontario arrives during setup](03-transport.md#when-to-stop-catching-up) Why must Where wait for the region in 41 when the GPS sample in 42 can arrive after opening?
 - [A replacement phone](04-where.md#use-the-existing-launch-gate) Why wait for old GPS samples even if both stays and the region choices have arrived?
 - [Before the first edit](#before-the-first-edit) Why can a successful sync with no changes keep a tablet editable while a local edit cannot?
@@ -137,6 +138,8 @@ December 20 · the owner chose [a complete first sync](#when-a-new-device-can-op
 
 December 20 · the owner agreed to [catch up after the initial download](#q-04) and suggested bounded extra passes when that takes a while. Reviewed outlines 02–04 on #754. [03](03-transport.md#when-to-stop-catching-up) owns the comparison and proof of handoff. No implementation requested.
 
+December 20 · the owner proposed a versioned model bundle checked by CI and favored freezing changes on merge to `main`. Reviewed [Q-04](#q-04) and outlines 02–04 on #754. [Pre-merge distribution](04-where.md#when-to-freeze-the-model) still needs a decision. No tooling or release changes requested.
+
 ## What crosses the boundary?
 
 WhereCore owns the meaning of a trip, the rules for valid dates and what someone confirmed in a preview. It declares stable identities, field policies, validators and which relationships matter for a result. CloudSyncKit tracks changes, removes duplicates, checks compatibility and runs the rules at each commit. It also owns storage, transfer and observation. The app still chooses the account, store and recording authority through its existing services. Views continue to use [WhereServices](../../Where/WhereCore/Sources/WhereServices.swift).
@@ -175,6 +178,7 @@ Preserve Swift value semantics and the ability to create values without a databa
 | Failure policy | Declares how to respond if a rule still fails after any applicable merge policy finishes. It cannot select another winner or allow invalid data through. |
 | Resolution issue | A typed description of an unresolved failure derived in a context. Each device can reconstruct it from the same evidence and rules. A correction travels as an ordinary commit. |
 | Revision | Opaque evidence of the state the editor observed. Two offline writers can both increment the same counter. |
+| Schema revision | A frozen description of the [synced model](02-local-contexts.md#describe-the-sync-model) and its declared rules. Compatible additions can change this without raising the minimum data version. |
 | Data version | The minimum semantics a reader or writer needs. Separate from the app build, the edit revision and the portable archive format. |
 | Change | One deliberate mutation, including a clear or deletion. Retain its identity, original time, author and enough evidence to distinguish supersession from concurrent edits. |
 | Commit | An identifiable unit of change applied atomically to one context. It can contain other commits and retains its identity on retry. Remote readers publish all surviving effects of the outer commit together. |
@@ -212,7 +216,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 - **US-01** A traveler edits the same trip on two offline devices and keeps both independent changes when both can still sync incrementally.
 - **US-02** Someone editing linked stays can dismiss a sheet, undo pending commits newest first while preserving earlier work, or cancel the whole editor. Other screens see only complete saves. An unresolved trip cannot stop independent work.
 - **US-03** A replacement phone waits for [the full history](#when-a-new-device-can-open-where) before suggesting setup choices. A returning traveler can edit offline after a recent successful sync. [Before editing resumes](#before-the-first-edit), a device overdue for sync must check in. Unpublished edits can be lost on confirmed expiry, even after a recent sync. Published changes survive and accounts stay isolated.
-- **US-04** A Where developer can declare a rule once for saves, rollback and imports without writing a new sync protocol for each feature.
+- **US-04** A Where developer can declare a rule once for saves, rollback and imports. Before merging, they can see what changed in the sync model and how it affects older devices.
 
 ## Requirements
 
@@ -226,6 +230,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 | R-06 | Use time since the last successful sync for the [offline access check](02-local-contexts.md#check-access-before-editing). Report access at startup and when it changes. Enforce permission through commit. Isolate accounts, generations, recording authority, extension grants and pending work through transfer, retirement and restart. | US-03 | [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-07 | Demonstrate preservation across real devices, upgrades, backups and recovery before changing production behavior. | US-03 | [03](03-transport.md), [04](04-where.md) |
 | R-08 | Derive observable resolution issues from retained evidence. Apply the required fallback immediately. Preserve unresolved work, continue independent commits and recheck corrections against current evidence. Sync an explicit choice even when displayed values stay the same. | US-02, US-04 | [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| R-09 | Check each merge against the previous sync model. Freeze changed models and test mixed versions against independent historical fixtures. Keep the minimum data version separate. | US-03, US-04 | [02](02-local-contexts.md#describe-the-sync-model), [03](03-transport.md#replay-past-models), [04](04-where.md#when-to-freeze-the-model) |
 
 ## Exclusions
 
@@ -236,6 +241,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 
 ## Research and evidence
 
+- [Where's version history](../../Where/WhereCore/README.md#data-compatibility) records a new data version for Canadian subdivisions in existing region fields. A check of field types alone would miss the risk. [Installable PRs](../../Where/DISTRIBUTION.md#L154-L157) can reach devices before merge.
 - On [main](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift#L208-L304), an outage after identity verification can permit access. A stalled identity lookup can still block launch. A [successful import](../2026-12-02-where-cloudkit-diagnostics/README.md#what-a-timeline-can-tell-us) describes activity for the store. It cannot confirm one specific edit or a complete first sync.
 - Open [#738 at 3a34c6525](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/README.md) adds minimum checks for 13 record families. A [second local container](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L126-L164) still wrote a v7 row after the v6 history check and lost it to the delete. Its [isolated launch tests](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/03-offline-launch.md#progress-and-resume-point) exercised local editing and recording with identity pending. A separate test reopened a temporary file. Live transfers and production handoff remain unverified.
 - [Binary Protobuf](https://protobuf.dev/programming-guides/proto3/) illustrates retaining unfamiliar fields. Reconstructing a message from known fields can still lose them. An older writer needs to carry through the opaque value and its revision, or patch only known fields safely. A new rule that changes totals still needs a version check.
@@ -268,7 +274,7 @@ December 20 · the owner confirmed that [explicit deletion](02-local-contexts.md
 
 ### Q-04
 
-**Open · R-04–07, blocks production and evidence removal.** What proves a fresh reader has a complete baseline? When can an old installation safely return after evidence has been retired? Review [#738's outstanding questions](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/README.md#q-04) in [03](03-transport.md) and [04](04-where.md). Account isolation and recovery must survive a switch without reinstating the legacy control zone as a launch dependency.
+**Open · R-04–07, R-09, blocks production and evidence removal.** What proves a fresh reader has a complete baseline? When can an old installation safely return after evidence has been retired? Review [#738's outstanding questions](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/README.md#q-04) in [03](03-transport.md) and [04](04-where.md). Account isolation and recovery must survive a switch without reinstating the legacy control zone as a launch dependency.
 
 December 20 · [forced resync](#when-a-device-must-start-fresh) now permits a narrower recovery guarantee for unpublished edits. In [03](03-transport.md#test-a-forced-resync), establish how to verify expiry and the replacement for the same history and reject late uploads from the expired copy. Until then, ordinary refresh rules apply.
 
@@ -279,6 +285,8 @@ December 20 · the owner chose `lastSuccessfulSyncAt` for the local check, inclu
 December 20 · the owner chose [one complete first download](#when-a-new-device-can-open-where) across all synced types. Opening features separately could offer the wrong actions even before a traveler reads a report. [02](02-local-contexts.md#check-access-before-editing) keeps the copy private and [04](04-where.md#use-the-existing-launch-gate) checks onboarding. [03](03-transport.md#verify-the-first-download) must still prove completeness, including an empty account and changes during download.
 
 December 20 · the owner agreed to [one required catch-up](03-transport.md#when-to-stop-catching-up) after the initially known commits are complete. A long pass may warrant a few more attempts. Compare a bounded extra wait with moving straight to ordinary sync. The limits and how to [resume without gaps](03-transport.md#hand-off-to-ordinary-sync) remain open.
+
+December 20 · the owner proposed [a model bundle](02-local-contexts.md#describe-the-sync-model) and favored [checking every merge](04-where.md#when-to-freeze-the-model). Freeze only changed models. Preserve compatible unknown fields and their revisions. Block older clients when ignoring a field or rule could change results. [03](03-transport.md#replay-past-models) tests both directions. Decide the default for new fields and how to handle models distributed before merge.
 
 ### Q-05
 
@@ -404,9 +412,14 @@ December 20, 2026 · source `04b61cc4c` on #754. Reviewed first sync catch-up ac
 - An independent reader understood the target as the latest save at launch. Defined it at the second check and compared opening immediately after that pass with waiting for another pass.
 - Independent technical review identified a delayed reply that still describes a valid older history. Added a freshness check and distinguished skipping a sample from retaining it for replay. Rechecked the four outcomes and links. Measurements and model checks remain future work.
 
+December 20, 2026 · source `43a46121c` on #754. Reviewed model history in 02–04.
+
+- An independent reader asked what `Current.json` contains. Clarified the pointer and when fixtures freeze. Compared a reverted merge with a closed PR that had already shipped a build.
+- Independent technical review found that reverting an exclusion could silently change totals even with the bytes preserved. Added that case and a local install followed by a download. Kept 03 independent of 02 by integrating the bundle in 04. Rechecked the example, dependencies and links. No generator, CI or runtime changes.
+
 ## Review and delivery
 
-[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Later decisions on forced resync, startup access, sync timing, undo, first sync and catch-up revise outlines 02–04 and postdate 01a's checks.
+[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Later decisions on forced resync, startup access, sync timing, undo, first sync, catch-up and model history revise outlines 02–04 and postdate 01a's checks.
 
 | Decision | Named revision |
 | --- | --- |
@@ -426,3 +439,4 @@ December 20, 2026 · source `04b61cc4c` on #754. Reviewed first sync catch-up ac
 | [Newest-first undo](02-local-contexts.md#rolling-back-a-child) | `088b3ee0-379d-4336-94c1-96cf300ca463` |
 | [Complete first sync](03-transport.md#verify-the-first-download) | `fbbf78a1-ba0d-4425-af25-25bd17846c97` |
 | [Catching up before launch](03-transport.md#when-to-stop-catching-up) | `abe938fb-9e88-4704-843d-25586d3a5d6b` |
+| [Model history on main](04-where.md#when-to-freeze-the-model) | `8814e01d-98f7-4071-bf3b-47f5b07f1d41` |

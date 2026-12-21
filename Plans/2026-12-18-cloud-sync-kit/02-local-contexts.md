@@ -107,6 +107,27 @@ try await root.transaction { context in
 }
 ```
 
+## Describe the sync model
+
+An older tablet can safely change a stay's departure without understanding its new display color if the edit preserves the color and its revision. Ignoring a new field that excludes the stay from day counts would show incorrect totals. Optionality alone cannot tell these cases apart.
+
+Try generating a deterministic description of the synced model from WhereCore's declarations. CloudSyncKit supplies the generator and comparison tools. WhereCore owns the bundle, the intended compatibility of each change and the expected outcomes. This example shows the bundle at [schema revision 002](04-where.md#when-to-freeze-the-model).
+
+```text
+Where.cloudsyncmodel/
+  Current.json
+  Versions/001.json
+  Versions/002.json
+  Fixtures/001/
+  Fixtures/002/
+```
+
+In this sketch `Current.json` points to 002. A developer changing the model generates the next snapshot, updates the pointer and adds fixtures. The proposed files can evolve in review. The snapshot and fixtures become immutable on merge to `main`. The pointer can advance. An unrelated change leaves all three untouched.
+
+Include stable model and field IDs, encodings, defaults, relationships, deletion rules, compatibility requirements and the identities and versions of merge policies, validators and failure policies. Retain retired IDs so an old device's field cannot acquire a new meaning. Omit incidental Swift names, declaration order and build metadata when they have no effect on stored data or behavior.
+
+Require an explicit compatibility decision for a changed rule. Compare two models with identical fields but different rules for same-day stays. A descriptor cannot detect every change inside a Swift function. Pair declared rule versions with [historical behavior tests](03-transport.md#replay-past-models). Whether a new field needs an explicit declaration or defaults to requiring an upgrade remains open.
+
 ## When to validate
 
 A draft can be incomplete while someone types. At Save, check what the author is committing against the state they edited. Check the proposed result again against the receiving context, including any linked changes. Merge policies choose among competing edits. Validators decide whether a proposed result is permissible. Even a save with no conflicts must pass validation.
@@ -352,4 +373,4 @@ Identify the smallest Where editor and query that exercise the contract. Verify 
 
 When adding the library, follow the [target contract](../../.agents/references/targets.md#targets) and [module documentation rules](../../.agents/references/repository-docs.md). Keep declarations in `Shared/CloudSyncKit`, register the library in `Package.swift` and ordinary tests in `Tests/Project.swift` and `TestSuites.swift`. Decide the macro implementation and physical store after measuring. No app rollout here.
 
-[US-01–04 · R-01–06, R-08](README.md#requirements) · [X-01–04](README.md#exclusions)
+[US-01–04 · R-01–06, R-08–09](README.md#requirements) · [X-01–04](README.md#exclusions)

@@ -123,6 +123,16 @@ Separately, [#738's local race](https://github.com/kyleve/Stuff/blob/3a34c65259b
 
 Compare separate and combined transfers for [01's offline workloads](01-replay.md#what-grows-with-each-save). Record attempts, retries, payload bytes, elapsed time to a complete result and first-sync cost. Report actual network bytes separately when observable. Include bytes for retained commit structure. Compare uncompacted and compacted inputs on the same conflict and recovery schedules before proposing to discard any structure.
 
+### Replay past models
+
+Test new readers against synthetic records encoded by previous writers. Freeze the inputs and expected outcomes independently of the current encoder. A rewritten old fixture could hide a regression. Start with standalone fixtures so this transport check can run independently of 02. [04](04-where.md#when-to-freeze-the-model) integrates the same cases with the model bundle.
+
+Run a new writer → supported older writer → new reader round trip. Give a stay a color, edit its departure on the older writer, restart and verify both the new date and the exact original color bytes and revision. Exercise an older writer creating a stay without a color too.
+
+For an incompatible change to day counts, check that the old reader blocks before reporting, merging or deleting once it learns the requirement. Include an offline delete racing the newer write. Then revert the exclusion feature after a device saves an excluded stay. Keeping the bytes and version number alone would let the reverted build count that stay again. Require it to honor the exclusion or block before displaying totals or writing.
+
+Test with preserved reader and writer behavior where the outcome depends on code. Replaying JSON through today's rules alone cannot demonstrate how a distributed build behaves. The [phase 01 replay](../../Where/WhereCore/Tests/CloudSyncKitReplayTests.swift#L568-L631) uses simulated peers. The [merge check](04-where.md#when-to-freeze-the-model) still needs evidence from actual supported versions.
+
 ## Recover without syncing an issue
 
 Start with stays on March 1–10 and 10–20. The phone moves the shared day to 12. The offline tablet later shortens the second stay to end on March 11. Falling back to March 10–11 for just that stay would split the move. Configure the [linked rule](02-local-contexts.md#which-rule-still-fails-after-merging) to request resolution and reject the split immediately.
@@ -206,4 +216,4 @@ December 19 · outline only. No adapter or trial yet. Try [the clock orders](exp
 
 After 01, bound the comparison and define rejection criteria before implementation. When live work resumes, use Development Simulator trials before arranging signed physical checks. The existing pause on live work stands. If no viable design protects the same history, return the smallest failing sequence and leave [Q-04](README.md#q-04) unresolved.
 
-[US-01–04 · R-02–08](README.md#requirements) · [X-01–04](README.md#exclusions)
+[US-01–04 · R-02–09](README.md#requirements) · [X-01–04](README.md#exclusions)

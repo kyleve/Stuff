@@ -61,6 +61,27 @@ Choose the appropriate representation for each family. Distinguish immutable fac
 | [Device attribution](../2026-11-20-where-device-attribution/README.md) | Preserve recorder and correction author independently, global removals and local recording consent. Show late GPS work cannot cross accounts or reset generations. |
 | [Access and launch](../../Where/Guidance/launch.md) | Check foreground and headless operation, stale share writes, widget reads, intent access and late publications after retirement. Reconcile reports and notifications after valid commits. |
 
+## When to freeze the model
+
+Check every proposed merge against the latest `main`. Freeze one revision for the resulting [sync model](02-local-contexts.md#describe-the-sync-model) only when it differs from the previous one. Ordinary app work should leave the bundle untouched. An older installation can still hold data from a change that was reverted the next day.
+
+Illustrative merges starting at schema revision 001 and minimum data version 6. Assume the color is safe to ignore and the old writer can preserve it.
+
+| What lands on main | Schema revision | Minimum data version |
+| --- | --- | --- |
+| Change a screen title | 001 | 6 |
+| Add a display color to a stay | 002 | 6 |
+| Revert the addition while preserving unknown colors and reserving the ID | 003 | 6 |
+| Add an exclusion that changes day counts | 004 | 7 |
+
+Compare adjacent revisions. A revert that changes the model gets a new entry even if it restores an earlier layout. Preserve the intervening snapshots and fixtures. Reverting source cannot lower the shared version or discard previously written data. Replay [the reversal of 004](03-transport.md#replay-past-models) against the bundle. A build that cannot honor a saved exclusion must block.
+
+Have CI regenerate the proposed description, reject stale output, edits to frozen history and reuse of retired IDs, and run [compatibility checks](03-transport.md#replay-past-models). Require review of changed rules and a [version reason](../../Where/WhereCore/README.md#data-compatibility) for incompatible changes. Test two PRs proposing 002. After the first lands, recheck the combined model against 002 before merging the second. Never overwrite 002 or add a duplicate for an unchanged result.
+
+**Open before distribution.** Repeat the color example in an [installable PR](../../Where/DISTRIBUTION.md#L154-L157) that closes without merging. Reinstall `main`. The color can still be present because [Where Dev downloads share local and cloud data](../../Where/DISTRIBUTION.md#L21-L34). This time there is no 002 on `main` to explain it.
+
+Also test [a local build replaced by a download](../../Where/DISTRIBUTION.md#L31-L34). Turning off sync during development can still leave data for the next build to upload. Compare preserving every distributed model before it can write with isolating experimental writes in separate stores. A draft revision number cannot identify the format safely across branches. [Q-04](README.md#q-04) owns this decision.
+
 ## Release evidence
 
 Keep the [two-phone trial](../2026-11-29-where-sync-rollout/01-two-phone-trial.md) and [#738's coordinated upgrade](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/04-device-publication.md#hard-cutover) separate from this proposal. Reconcile their status before planning a switch. Inventory old writers, offline installations and pending exports. Respect #738's plan to retire the separate control zone as an authority at cutover. No old binary can be assumed to honor a newly introduced rule.
@@ -71,4 +92,4 @@ Require an independently verified restore, a trustworthy first read, a way to pr
 
 December 19 · no integration started. After the local and transport evidence, resolve [first-read safety](README.md#q-04) and [commit coverage](README.md#q-06) and review a migration proposal with the owner. Extend existing tests and [architecture enforcement](../../.agents/references/build-system.md#architecture-lint) for the actual dependency. Require `./test --architecture-only`, affected suites and device evidence for the selected paths. Review new dependencies for attribution. This plan does not authorize a release.
 
-[US-01–04 · R-01–08](README.md#requirements) · [X-01–04](README.md#exclusions)
+[US-01–04 · R-01–09](README.md#requirements) · [X-01–04](README.md#exclusions)
