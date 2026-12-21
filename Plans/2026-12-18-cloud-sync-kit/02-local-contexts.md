@@ -57,6 +57,8 @@ for await access in store.access {
 
 Start in `.checking`. Only `.ready` permits consumers to read, observe or edit history. After loading the initial commits privately, [check again for new saves](03-transport.md#when-to-stop-catching-up). Before the first `.ready`, install a verified copy covering everything published through that second check and require the other access checks to pass. If the initial download or required catch-up is interrupted, report `.needsVerification` and support Retry. An unfinished optional pass can continue in the background without exposing partial results.
 
+Creating a synced history [requires an online check](03-transport.md#establish-an-empty-history). If the first phone starts offline, report `.needsVerification`. On Retry establish or join the history. Even with zero publications, verify the initial download and perform the required catch-up before `.ready`. Creating the shared history alone never creates [WhereCore’s Account](#who-owns-a-stay). Local-only stores skip this step.
+
 For a returning synced store, use [time since the last successful sync](03-transport.md#when-can-a-device-edit-offline) to decide whether it needs to check in. A local save cannot refresh `lastSuccessfulSyncAt`. A failed background attempt leaves the previous timestamp in force.
 
 If the check is due and cannot complete, report `.needsVerification` with the queue intact. Retry can restore access to the same copy.

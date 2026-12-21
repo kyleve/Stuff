@@ -46,11 +46,32 @@ Test a v6 tablet that prepares a write at 40. Before it arrives, activate a [v7 
 
 Extend the [01a checks](01a-compaction.md#what-the-race-showed) to cover competing batches, a checkpoint change at the same number and a crash after acceptance. Require a failing case for checking only the number. Replay against the adapter with four or five devices, one recording continuously and another reconnecting with queued edits. Vary batch size and measure retries, queue growth and time to publication per writer. Check whether one writer can keep losing while others progress.
 
+## Establish an empty history
+
+**Decision.** Creating a new synced history requires a connection once. An offline phone with no local records cannot tell whether another device has already started the history or is importing a trip. Keep [Retry available](04-where.md#use-the-existing-launch-gate) until the phone can establish or join the right history. A new installation still completes first sync. An eligible returning device can work offline.
+
+**Candidate to test.** Give all devices starting the same store one well-known place to find its [head](#one-publication-point-per-history) before they know the history ID. At acceptance, create a head at publication zero only if the account and intended store still permit fresh creation, no history already exists and no import is reserved. A missing record alone cannot authorize creation. Establish how to enforce these conditions together without depending on the old control zone.
+
+| What the service establishes | What the device does |
+| --- | --- |
+| Fresh creation succeeded or another device already established the empty history | Use the same history ID. Complete [first sync and catch-up](#verify-the-first-download) even at zero. |
+| A history already has published data | Join it and verify its contents. Never replace it with an empty history. |
+| The store is [reserved for import](#publish-the-initial-history-once) | Wait for the approved baseline, then join it. Zero visible records cannot open setup. |
+| The outcome or authority is unknown | Stay locked and retry for the same account and store. |
+
+Race a phone and a tablet proposing different history IDs. Drop the winning reply and restart both. Require both to discover the same winner. Repeat with a save published before retry. Neither device can reset the head to zero. Switch accounts while waiting and reject a late success for the old account.
+
+Simulate loss of the head record for an established history during a required check-in. The tablet still knows the history ID and has a queued edit. Keep the edit pending and access locked until Retry can recover the original history. Missing metadata alone can authorize neither a fresh start nor [discarding the queue](#test-a-forced-resync). Repeat with a new phone that has no cached ID. It too must wait for recovery.
+
+In a separate run, reserve the store for import while a stale creation request is in flight. Deliver that request before any imported records arrive. It must fail. Reverse the order and require a stale import request to leave a newly established history intact.
+
+Extend the [initial publication model](#publish-the-initial-history-once) with these races and loss of the head. Require counterexamples for treating absence as permission to start fresh and for allowing each creator to succeed under its own ID. [Q-04](README.md#q-04) still needs evidence for the authority to initialize a store and the freshness of the result.
+
 ## Verify the first download
 
 Before [Where chooses a setup flow](04-where.md#use-the-existing-launch-gate), verify one complete history for the current account and generation across **all synced types**. Include old GPS samples and their corrections, trips, regions, device records, attachments, deletions and the evidence needed to interpret outstanding commits and conflicts. A [checkpoint](#check-checkpoint-publication) can replace superseded edits if it preserves those facts and decisions. A complete download can still contain a [conflict awaiting a decision](#recover-without-syncing-an-issue).
 
-The [head](#one-publication-point-per-history) describes a target within a history. It cannot establish account access or prove its own freshness. A missing head or a failed read cannot establish an [empty account ready for setup](#publish-the-initial-history-once). Keep [ordinary offline launch](#when-can-a-device-edit-offline) available on eligible returning devices.
+The [head](#one-publication-point-per-history) describes a target within a history. It cannot establish account access or prove its own freshness. Apply both checks below even for a [newly created empty history](#establish-an-empty-history).
 
 ### When to stop catching up
 

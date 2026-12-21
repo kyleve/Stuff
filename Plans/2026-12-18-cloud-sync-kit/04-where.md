@@ -18,7 +18,11 @@ Start again with an empty account. Have the other phone publish Ontario before [
 
 In the [numbered publication example](03-transport.md#when-to-stop-catching-up), the required check sets 41 as the target. The phone then publishes 42. Deliver its sample before Ontario in 41. Restart before 41 arrives. Keep Where locked through the gap. When 41 is complete and admitted, skip the picker and count the sample once when 42 is applied.
 
-Repeat with a history verified empty through both checks. Allow normal new-user setup. Repeat with a missing [head](03-transport.md#one-publication-point-per-history), a failed read or an offline device with no evidence of emptiness. Only Retry is available.
+Start the first phone offline with no local data. Show Retry. Reconnect and [establish the synced history](03-transport.md#establish-an-empty-history). Allow new-user setup only after both checks verify an empty history with no pending import and the usual access checks pass. A missing head or an interrupted request alone keeps setup closed. This one-time connection requirement does not apply to a local-only store.
+
+Repeat with two devices. Interrupt the tablet after it requests creation. Have the phone finish setup and publish Ontario. On Retry the tablet must join the same history and skip the picker. Repeat during [the planned import](#start-one-history-from-one-verified-export). Neither device can offer fresh setup while waiting for the approved trip.
+
+**Open in [Q-04](README.md#q-04).** Today a [region arriving during the first save](../../Where/WhereCore/Tests/PrimaryRegionStoreTests.swift#L163-L193) invalidates the draft. Now have both devices verify the same empty history and save locally before either sees the other’s choice. The phone chooses Ontario and the tablet chooses Québec. They agree on the history ID. Which regions should appear after sync?
 
 Exercise [the exception for recorder consent](../../Where/WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift#L97-L106) with both an empty account and [an existing account on an older data version](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift#L241-L264). Either can require a recording device before admission. That requirement cannot prove emptiness. Verify the full download privately without requiring consent first. Delay Ontario in the second case and check that the exception stays closed. After verification, allow just the required consent if admission depends on it. Keep discovery, recommendations, history and GPS blocked until admission.
 
