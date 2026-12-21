@@ -129,15 +129,20 @@ The tablet wins the whole value in the first row, including the title it saw. Ap
 
 For each declared to-many relationship, track additions and removals by owner, relationship and member ID within the same history. Two additions of the same ID produce one membership. Omitting a member from a stale or partial list cannot remove it. [Deleting an owned object](#what-did-the-traveler-delete) follows its own rules.
 
-Start each case below without France. The phone adds France to favorites and saves, then removes it in a separate save.
-
-| What the reader receives | Is France a favorite? |
-| --- | --- |
-| The original addition that the phone saw arrives again. | No. A retry preserves the original intent and time. |
-| The tablet sees the removal, then deliberately adds France again. | Yes. This is a new choice. |
-| The tablet independently added France while offline. The phone never saw that addition. | [Open in Q-02](README.md#q-02). Neither edit builds on the other. |
-
 The member’s model governs edits to its contents. WhereCore still defines the display order. A value such as a [manual day’s set of regions](../../Where/WhereCore/Sources/Days/DayPresence.swift#L12-L19) gets no relationship behavior from its Swift type alone. [Replacing a complete selection](../../Shared/CloudSyncKit/ROADMAP.md#when-should-one-selection-replace-another) remains a possible override.
+
+### Does France stay a favorite?
+
+**Use last write wins for concurrent edits to the same link.** First exclude edits superseded by a choice that was based on them. Among the remaining edits, [`.latestEdit`](#one-policy-interface) chooses the latest original UTC edit time. The greater original commit ID breaks a tie. A retry carries the same edit identity and time. Removing a favorite leaves the region intact.
+
+Start each example without France. The phone adds France to favorites at 08:00 UTC and removes it in a separate save at 09:00. The phone has seen no tablet edits.
+
+| What else reaches the reader | Is France a favorite? |
+| --- | --- |
+| The phone’s original addition arrives again. | **No.** The removal superseded that addition. |
+| The offline tablet independently added France at 08:30. | **No.** The 09:00 removal wins. |
+| The offline tablet independently added France at 09:30. | **Yes.** The 09:30 addition wins. |
+| The tablet saw the removal, then reselected France with its clock back at 08:30. | **Yes.** The new choice supersedes the removal. |
 
 ## Proposed context API
 
@@ -600,7 +605,7 @@ Keep `.resyncRequired` across restart while a fresh download is needed. Stay loc
 
 ## Refinement and resume point
 
-December 21 · compare [the two list results](#which-changes-compete) locally and after replay. Resolve [competing edits to one link](README.md#q-02) before relying on that case.
+December 21 · compare [the two list results](#which-changes-compete) locally and after replay. Check [the two 08:30 additions](#does-france-stay-a-favorite) against the same removal. Only one builds on it.
 
 December 21 · check [commit, object and field revisions](#what-each-revision-tells-us) against the two sheets and the stale preview. Measure the shared vector and any extra evidence before choosing an encoding.
 

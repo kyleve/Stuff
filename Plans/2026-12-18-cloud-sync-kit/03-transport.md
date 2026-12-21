@@ -177,7 +177,15 @@ Repeat the phone’s save but drop the tablet’s color edit. Adding Ontario alo
 
 Interrupt delivery between the title edit and the removal. Never expose half the save. Retry the original addition of France after restart. France must stay off the list.
 
-Let the tablet see the phone’s 09:00 removal. Roll the tablet’s clock back to 08:30 UTC and deliberately reselect France. The tablet’s choice builds on the removal even though its clock reads earlier. Retry the removal after restart. A full reader and a reader starting from a checkpoint must both keep France with the tablet’s original revision and author. Extend the [bounded comparison](01b-equivalence.md#compare-the-same-future) before retiring this evidence.
+Start separately with [France absent on both devices](02-local-contexts.md#does-france-stay-a-favorite). The phone adds France at 08:00 UTC and removes it at 09:00. Deliver the tablet’s independent addition before and after the removal in separate runs. An 08:30 addition loses and a 09:30 addition wins. At exactly 09:00 the [greater original commit ID](02-local-contexts.md#one-policy-interface) must win in both orders. Swap those IDs and require the result to reverse.
+
+In a fresh run, the tablet sees the removal. Its clock rolls back to 08:30 and the traveler selects France again. This new edit supersedes the removal. France stays selected even after a restart and retries of both edits.
+
+For each case, start a second reader from a checkpoint covering just the phone’s two saves. Deliver the same tablet edit to that reader. Compare membership, winning revision, time and author with the full history, including when the removal wins.
+
+**Can a checkpoint keep just the winning addition?** Start again without France. The phone adds it at 09:00 UTC and the tablet independently adds it at 08:30. A third device sees both and creates a checkpoint. France is a favorite and the phone’s addition wins.
+
+The phone still knows only its own addition. Its clock rolls back to 08:00 and the traveler removes France. This supersedes only the phone’s addition. The tablet’s 08:30 addition now beats the 08:00 removal. A reader with the full history and one starting from the checkpoint must both keep France with the tablet’s original revision and author. A checkpoint that forgot the tablet’s addition would lose France. Extend the [bounded comparison](01b-equivalence.md#compare-the-same-future) with this variation on the [clock rollback failure](experiment-results.md#when-a-lost-edit-matters) before retiring membership evidence.
 
 Run the whole-object case with a compatible newer field unknown to the winning writer. Deliver that field both before and after the older edit. Its original bytes and revision must survive. If the field must win or lose with the rest of the value, require a [compatible transition](04-where.md#when-to-freeze-the-model) before allowing older writers.
 
