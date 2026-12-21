@@ -75,6 +75,11 @@ def load_manifest(manifest_path: Path) -> TlaManifest:
             f"error: could not read {manifest_path}: {error}"
         ) from error
 
+    return parse_manifest(payload, manifest_path)
+
+
+def parse_manifest(payload: object, manifest_path: Path) -> TlaManifest:
+    """Validate a manifest read from a checkout or a pinned Git tree."""
     if not isinstance(payload, dict):
         raise TlaCheckError(f"error: {manifest_path}: root must be an object")
     source = _required_string(payload.get("source"), "source", manifest_path)

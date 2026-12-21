@@ -24,6 +24,8 @@ class GitRepository:
             "ci_native_evidence",
             "circleci_pipeline",
             "repository",
+            "tla_check",
+            "tla_selection",
         ):
             target = self.root / f"Tools/{name}.py"
             target.parent.mkdir(exist_ok=True)

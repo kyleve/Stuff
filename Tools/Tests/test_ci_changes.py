@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools import ci_changes
+from Tools import ci_changes, ci_paths
 from Tools.Tests.ci_test_support import GitRepository
 
 
@@ -531,8 +531,26 @@ class CIChangesTests(unittest.TestCase):
         self.assertFalse(decision.skip_validation)
         self.assertIn("TimeoutExpired", decision.reason)
 
+    def test_raw_records_keep_both_modes_and_non_utf8_names(self):
+        records = (
+            b":100755 000000 1e4afbd 0000000 D\0old\xff\nname.md\0"
+            b":000000 100644 0000000 18f7bcd A\0new\xff\nname.md\0"
+        )
+        old, new = ci_paths.raw_changes(records)
+        self.assertEqual(os.fsencode(old[0]), b"old\xff\nname.md")
+        self.assertEqual(old[1], (b"100755", b"000000"))
+        self.assertFalse(ci_paths.regular_modes(old[1]))
+        self.assertTrue(ci_paths.regular_modes(new[1]))
+        self.assertFalse(ci_changes.diff_inputs(records).skip_validation)
+
     def test_malformed_diff_cannot_approve_a_skip(self):
-        for raw in (b"record", b"record\0", b"record\0README.md\0"):
+        for raw in (
+            b"record",
+            b"record\0",
+            b"record\0README.md\0",
+            b":100644 100644 1e4afbd 0000000 D\0README.md\0",
+            b":000000 100644 0000000 18f7bcd M\0README.md\0",
+        ):
             with self.subTest(raw=raw):
                 with self.assertRaises(ValueError):
                     ci_changes.diff_inputs(raw)

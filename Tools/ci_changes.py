@@ -14,6 +14,8 @@ from Tools.ci_paths import (
     TLA_ROOT,
     documentation_path,
     mr_review_path,
+    raw_changes,
+    regular_modes,
     subway_mosaic_path,
     where_core_test_path,
     where_tla_spec,
@@ -83,9 +85,6 @@ def diff_inputs(raw_diff, scope="PR"):
     """Classify documentation and targeted validation in the full raw diff."""
     if not raw_diff:
         return Decision(False, f"Empty {scope} diff. Running full CI.")
-    fields = raw_diff.split(b"\0")
-    if fields.pop() != b"" or len(fields) % 2:
-        raise ValueError("Incomplete Git diff")
     docs_only = True
     within_review = True
     within_mosaic = True
@@ -95,19 +94,7 @@ def diff_inputs(raw_diff, scope="PR"):
     mosaic_browser = False
     boundary_tests = False
     installer_preflight = False
-    for index in range(0, len(fields), 2):
-        metadata = fields[index].split()
-        if (
-            len(metadata) != 5
-            or not metadata[0].startswith(b":")
-            or metadata[4] not in (b"A", b"M", b"D", b"T")
-            or not fields[index + 1]
-        ):
-            raise ValueError("Unexpected Git diff record")
-        # Check both modes even on documentation paths. A deletion or mode
-        # change can remove an executable, symlink, or submodule.
-        modes = (metadata[0][1:], metadata[1])
-        path = os.fsdecode(fields[index + 1])
+    for path, modes in raw_changes(raw_diff):
         if path.startswith("Where/RegionKit/Tools/") or path in {
             ".github/workflows/ci.yml",
             ".mise.toml",
@@ -117,7 +104,7 @@ def diff_inputs(raw_diff, scope="PR"):
             boundary_tests = True
         if any(fnmatchcase(path, pattern) for pattern in INSTALLER_PREFLIGHT_INPUTS):
             installer_preflight = True
-        regular = all(mode in (b"000000", b"100644") for mode in modes)
+        regular = regular_modes(modes)
         if regular and documentation_path(path):
             continue
         docs_only = False
