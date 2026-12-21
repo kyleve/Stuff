@@ -48,63 +48,46 @@ Extend the [01a checks](01a-compaction.md#what-the-race-showed) to cover competi
 
 ## Establish an empty history
 
-**Decision.** Creating a new synced history requires a connection once. An offline phone with no local records cannot tell whether another device has already started the history or is importing a trip. Keep [Retry available](04-where.md#use-the-existing-launch-gate) until the phone can establish or join the right history. A new installation still completes first sync. An eligible returning device can work offline.
+An iPhone stops halfway through setup and updates from data version 6 to 7. If it had already published a v6 history ID without its Account, the new build might be unable to finish the v6 tree. **Make initialization the first atomic commit.** A published history always starts with an ID, its minimum data version and a complete initial tree. An empty Where history has no trips or selected regions yet.
 
-**Candidate to test.** Give all devices starting the same store one well-known place to find its [head](#one-publication-point-per-history) before they know the history ID. At acceptance, create a head at publication zero only if the account and intended store still permit fresh creation, no history already exists and no import is reserved. A missing record alone cannot authorize creation. Establish how to enforce these conditions together without depending on the old control zone.
-
-| What the service establishes | What the device does |
-| --- | --- |
-| Fresh creation succeeded or another device established the same new history | Use the shared ID. [Publish or recover the initial tree](#publish-the-first-account-tree) before opening setup. |
-| A history already has published data | Join it and verify its contents. Never replace it with an empty history. |
-| The store is [reserved for import](#publish-the-initial-history-once) | Wait for the approved baseline, then join it. Zero visible records cannot open setup. |
-| The outcome or authority is unknown | Stay locked and retry for the same account and store. |
-
-Race a phone and a tablet proposing different history IDs. Drop the winning reply and restart both. Require both to discover the same winner. Repeat with a save published before retry. Neither device can reset the head to zero. Switch accounts while waiting and reject a late success for the old account.
-
-Simulate loss of the head record for an established history during a required check-in. The tablet still knows the history ID and has a queued edit. Keep the edit pending and access locked until Retry can recover the original history. Missing metadata alone can authorize neither a fresh start nor [discarding the queue](#test-a-forced-resync). Repeat with a new phone that has no cached ID. It too must wait for recovery.
-
-In a separate run, reserve the store for import while a stale creation request is in flight. Deliver that request before any imported records arrive. It must fail. Reverse the order and require a stale import request to leave a newly established history intact.
-
-Extend the [initial publication model](#publish-the-initial-history-once) with these races and loss of the head. Require counterexamples for treating absence as permission to start fresh and for allowing each creator to succeed under its own ID. [Q-04](README.md#q-04) still needs evidence for the authority to initialize a store and the freshness of the result.
-
-### Which data version starts a history?
-
-**Decision.** Use the current [declared data version](02-local-contexts.md#describe-the-sync-model) of the device whose creation request succeeds. Establish the history ID and its minimum together. The minimum applies even at publication zero, before anyone creates the Account tree or saves a trip. This keeps fresh creation simple and lets an incompatible device explain immediately why it needs an update.
-
-Race a phone that declares data version 6 against a tablet that declares 7. Both propose a fresh history for the same store. Stop the winner before it publishes the tree.
-
-| Accepted creator | Starting minimum | What the other device can do |
-| --- | --- | --- |
-| Tablet | 7 | The phone must update before it can initialize, open or edit the history. |
-| Phone | 6 | The tablet can finish only if it can write the complete tree under v6 rules. Otherwise it must wait for a compatible initializer or a [separately authorized upgrade](README.md#q-04). |
-
-If the phone wins and updates its app before retrying, the retry cannot raise 6 to 7. A device finishing the tree inherits the established requirement. Who may activate a later upgrade remains open. The creation rule applies only to a verified fresh start. A new local file, missing record, Reset or Replace cannot reset an existing requirement.
-
-**Recovery still needs a decision.** Suppose that phone is the only device and its updated build cannot create a v6 tree. Requiring recorder consent to upgrade while waiting for the tree before offering consent would leave the owner stuck. [Q-04](README.md#q-04) needs a way out that preserves the accepted requirement until an authorized upgrade.
-
-In the [initial publication checks](#publish-the-initial-history-once), drop the winning reply and retry after an app update. Recover the accepted history and requirement together. Withhold the version and require verification to stay blocked. Challenge the model with a second writer attaching its own minimum and with a v6 phone publishing the tree before learning that the tablet established version 7. Both must fail.
+Creating a synced history [requires a connection once](04-where.md#use-the-existing-launch-gate). Any authorized, compatible device can try, including [a tablet with recording off](04-where.md#can-a-device-initialize-without-recording). A missing head or a failed read cannot prove that creation is safe. An eligible returning device can still work offline.
 
 ### Publish the first Account tree
 
-**Decision.** Establish the shared history first. Then create [WhereCore’s Account and required children](02-local-contexts.md#who-owns-a-stay) together before either device can choose regions. A history awaiting that tree and a complete tree with no selected regions are different states. An [import](#publish-the-initial-history-once) supplies the tree inside its approved baseline.
+1. **Prepare privately.** CloudSyncKit proposes a history ID and takes the creator’s [declared data version](#which-data-version-starts-a-history). WhereCore supplies [the Account and required children](02-local-contexts.md#who-owns-a-stay). Validate them together before submitting the first commit. The device can abandon a private draft without exposing a partial history.
+2. **Publish once.** At acceptance, verify the account, store, generation, creation authority and model compatibility. Require that the store still permits a fresh start, has no established history and has no [reserved import](#publish-the-initial-history-once). Publish the ID, minimum and complete tree together or accept none of them.
+3. **Join the winner.** A losing device discards its private proposal. It never queues those defaults as an ordinary edit. Both devices must verify the accepted history and [catch up](#when-to-stop-catching-up) before opening Where.
 
-Any authorized device compatible with this history can start or finish initialization. If a phone goes offline immediately after establishing the history, a tablet [with recording off](04-where.md#can-a-device-initialize-without-recording) can publish the tree without waiting for the phone. The service must accept exactly one complete tree, even when both devices try.
-
-The [starting minimum](#which-data-version-starts-a-history) applies to every initializer. A device that cannot verify the requirement must wait. A device that verifies a requirement above its supported version must update.
-
-**Candidate to test.** Mark a newly created head at zero as awaiting initialization. Accept one validated initial commit against that exact revision and publish it as entry 1. Check the account, generation, initialization authority and model compatibility at acceptance. A delayed initializer cannot raise the history’s minimum data version or replace the accepted tree. Reject ordinary edits while it is pending. Neither a missing child nor a later empty collection permits initialization.
-
-Repeat each case in a fresh history.
+**Candidate to test.** Use one well-known place per account and store to find the [head](#one-publication-point-per-history) before either device knows the winning history ID. Try conditionally creating the head and entry 1 together. Large immutable parts may be staged first. Verify all referenced parts are durable and complete before accepting publication. Staging alone cannot establish a history. Reject any design that can publish a head without its complete first commit. Prove the acceptance conditions without relying on the old control zone.
 
 | Interruption | Required result |
 | --- | --- |
-| The phone establishes the history and stops before publishing the tree. | With the phone still offline, the authorized, compatible tablet finishes in the same history with recording disabled. A delayed phone proposal cannot replace the accepted tree. |
-| Both propose a tree. The winning reply is lost. | Both recover the same accepted commit and child revisions. No second creation reaches the ordinary export queue. |
-| The tablet receives the Account before its Regions child. | Wait for the missing part through restart. Never create a second child to fill the gap. |
+| The phone stops before sending its proposal. | A tablet can create a complete history on its own. A late phone request cannot replace it. |
+| The phone sends a request and loses the reply. | Treat the outcome as unknown. Recover the accepted result or retry conditionally with the original ID, version and contents while still authorized and compatible. Never assume a timeout means failure. |
+| The v6 tree was published but the tablet still lacks its `Regions` child. | Keep setup closed through restart until the tablet verifies every required part. Never create the missing child locally. |
+| Both devices submit different IDs. The winner later saves Ontario. | Restart both. Recover one history, one initial commit and the same child identities. Retrying must preserve Ontario. |
+| A creator loses authority or switches accounts in flight. | Reject a request whose authority has lapsed at acceptance. A late success for the old account cannot open the new one. |
 
-While the tablet’s request is in flight, revoke its authority in one run and raise the required data version beyond its support in another. Reject both requests at acceptance. A device that can initialize a fresh history must still wait for an [approved import](#publish-the-initial-history-once) when the store is reserved.
+Simulate loss of the head for an established history during a required check-in. Keep a tablet’s [queued edit](#test-a-forced-resync) pending and access locked until recovery. A new phone without a cached history ID must also wait. Neither device may create a replacement from that absence.
 
-Verify the accepted tree and [catch up](#when-to-stop-catching-up) before admitting the copy. Replay the lost reply after Ontario has been published. Retry must retain Ontario. In the [initial publication checks](#publish-the-initial-history-once), demonstrate that the tablet can finish alone. Require counterexamples for admitting a partial tree or accepting a second initializer.
+Reserve the store for import while a creation request is in flight. Deliver that request before any imported records arrive. It must fail. Reverse the order and require a stale import request to leave the accepted history intact.
+
+### Which data version starts a history?
+
+Use the winning creator’s current [declared data version](02-local-contexts.md#describe-the-sync-model). Race a phone declaring 6 and a tablet declaring 7. Each prepares a complete tree using its own model.
+
+| Accepted first commit | What the other device does |
+| --- | --- |
+| Tablet’s tree and minimum 7 | The phone must update before opening or editing the history. |
+| Phone’s tree and minimum 6 | The tablet joins under v6 rules if supported. Otherwise it waits for a [separately authorized upgrade](README.md#q-04). |
+
+Repeat the interrupted update from the opening example. If the phone stopped before sending, it can prepare a new proposal under v7 after checking that creation is still allowed. If v6 won and the reply was lost, the v7 app recovers an **existing, complete v6 history**. A retry cannot silently raise its version.
+
+Separately, update the phone after it sends the v6 request but before it learns the outcome. Assume the new build cannot resubmit the original v6 contents. Try both a dropped request and a delayed one. Require fresh authorization before trying a separate v7 proposal with a new history ID and commit ID. Keep WhereCore’s [stable Account and child IDs](02-local-contexts.md#who-owns-a-stay). Submit it through the same conditional publication for this store. Race it against the delayed v6 request in both orders. Require one complete winner. Recover its history, tree and minimum without replaying the losing proposal as an edit or upgrade.
+
+Withhold evidence of the minimum and keep verification blocked. A timeout, missing record, new local file, Reset or Replace cannot reset an established requirement.
+
+Extend the [initial publication model](#publish-the-initial-history-once) with both winners, an app update with an unknown outcome, late delivery, head loss and the import race. Witness a complete publication with the other device offline and recovery after a lost reply. Require counterexamples for accepting an ID without the tree, mixing one creator’s minimum with another’s tree, accepting two winners, opening a partial download or authorizing creation from a missing read. [Q-04](README.md#q-04) still needs proof of fresh, authorized and atomic publication from the transport.
 
 ## Verify the first download
 
@@ -116,7 +99,7 @@ The [head](#one-publication-point-per-history) describes a target within a histo
 
 A phone can keep recording while a new tablet downloads years of history. Opening immediately could miss a region saved during the download. Waiting for the phone to stop could keep Where locked indefinitely.
 
-**Required catch-up.** Load the complete history through the initial verified revision. Then check once more for published commits. Fix that second target and fetch only the changes needed to reach it. If it is unchanged, the tablet is already caught up. A check at zero cannot substitute for verifying the initial tree.
+**Required catch-up.** Load the complete history through the initial verified revision. Then check once more for published commits. Fix that second target and fetch only the changes needed to reach it. If it is unchanged, the tablet is already caught up. Winning the creation race cannot substitute for the second check.
 
 Require fresh evidence covering everything published before the second check began. Delay a reply from the initial check until after the phone has published Ontario. The old reply can still describe a valid history while missing Ontario. Reject it for the second check. Keep Where locked with Retry until the library can establish that fresh target.
 
@@ -352,9 +335,9 @@ Separately, let two offline devices save different valid corrections before eith
 
 ## Publish the initial history once
 
-For [the first transition](04-where.md#start-one-history-from-one-verified-export), test the moment the approved baseline becomes visible. A device joining a planned import must wait while publication is pending, even if its first download finds zero records. Never publish the [fresh Account tree](#publish-the-first-account-tree) while waiting for an import. An archive alone grants no authority to publish.
+For [the first transition](04-where.md#start-one-history-from-one-verified-export), test the moment the approved baseline becomes visible. A device joining a planned import must wait while publication is pending, even if its first download finds zero records. The reservation grants no access to a history. The approved baseline supplies the complete tree for [the first atomic commit](#publish-the-first-account-tree) in place of the fresh defaults. An archive alone grants no authority to publish.
 
-In the rehearsal, have the approved importer declaring version 7 establish a brand-new history from a compatible export made under version 6. Require the [starting minimum](#which-data-version-starts-a-history) of 7 alongside the accepted history ID. Verify it survives the lost reply below. The export’s archive format does not set that minimum. An importer cannot lower an existing requirement or use this path to bypass approval.
+In the rehearsal, have the approved importer declaring version 7 establish a brand-new history from a compatible export made under version 6. Publish the approved baseline, the history ID and the [starting minimum](#which-data-version-starts-a-history) of 7 atomically. Verify it survives the lost reply below. The export’s archive format does not set that minimum. An importer cannot lower an existing requirement or use this path to bypass approval.
 
 Stage the March 10 export. Reconcile the tablet's pending extension and approve a replacement export through March 12. Deliver the March 10 publication request first. Exactly one winner is insufficient if the wrong export can win. At acceptance, require the current approval to match the exact export, intended account and new history. Reject the stale request even when nothing has been published yet.
 
