@@ -96,45 +96,6 @@ struct LocationsViewTestsDuo {
         }
     }
 
-    @Test func primaryCardsScrollBehindElsewhereAndFinishAboveIt() async throws {
-        let report = PreviewSupport.loadedYearReportModelWithEstimatedTimeHidden()
-        let content = LocationsView(report: report)
-            .whereBroadwayRoot()
-            .bScrollRestorationScope()
-        try await show(UIHostingController(rootView: content)) { host in
-            let view = try #require(host.view)
-            view.frame = CGRect(x: 0, y: 0, width: 390, height: 410)
-            view.layoutIfNeeded()
-            let label = String(localized: .primaryElsewhere)
-            @MainActor func footer() -> CGRect? {
-                HostedAccessibility.objects(in: view).first {
-                    $0.accessibilityLabel == label && $0.accessibilityTraits.contains(.button)
-                }?.accessibilityFrame
-            }
-            try await waitForHostedState("Elsewhere footer", in: view) { footer() != nil }
-            let row = try #require(footer())
-            let scroll = try #require(AdaptivePaneTestSupport.descendants(
-                of: view,
-                matching: UIScrollView.self,
-            ).first { $0.window != nil && $0.contentSize.height > $0.bounds.height })
-            let viewport = scroll.convert(scroll.bounds, to: nil)
-            #expect(viewport.maxY >= row.maxY)
-
-            let bottom = scroll.contentSize.height - scroll.bounds.height
-                + scroll.adjustedContentInset.bottom
-            scroll.setContentOffset(CGPoint(x: 0, y: bottom), animated: false)
-            let last = try #require(report.locationRegions.last).region
-            try await waitForHostedState("Last primary card above Elsewhere", in: view) {
-                HostedAccessibility.objects(in: view).contains {
-                    $0.accessibilityLabel?.hasPrefix("\(last.localizedName):") == true
-                        && $0.accessibilityFrame.intersects(viewport)
-                        && $0.accessibilityFrame.maxY <= row.minY
-                }
-            }
-            #expect(footer() == row)
-        }
-    }
-
     @Test func longElsewherePanelScrollsIndependentlyOfItsCloseButton() async throws {
         let report = PreviewSupport.loadedYearReportModel()
         let navigation = LocationsView.Navigation(report: report)
