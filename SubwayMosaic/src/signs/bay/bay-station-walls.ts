@@ -3,6 +3,17 @@ import type { BaySign } from './bay-art.ts';
 import { box, place, texture } from '../../rendering/scene-parts.ts';
 import { cladding, finish, lamp, repeat, seam, shadow, tube } from './bay-station-materials.ts';
 
+// Aim the light down the wall so the metal housing above a tube
+// does not catch a second, overexposed reflection at night.
+function wallLights(scene: THREE.Scene, y: number, z: number, power: number) {
+    for (const x of [-2, 2]) {
+        const lamp = new THREE.SpotLight(0xfff7e8, power, 10, .94, .72);
+        lamp.position.set(x, y, z);
+        lamp.target.position.set(x, 0, 0);
+        scene.add(lamp, lamp.target);
+    }
+}
+
 export function market(scene: THREE.Scene, sign: BaySign, w: number, h: number) {
     const blue = sign.option === 'Montgomery blue';
     const steel = finish(0x534944, .65, .37);
@@ -24,6 +35,7 @@ export function market(scene: THREE.Scene, sign: BaySign, w: number, h: number) 
     box(scene, steel, [31 * w, 2, 8], [0, -top - 2.38, 2]);
     for (const z of [1.3, 2.8]) tube(scene, steel, 60, .08, [0, -top - 1.35, z]);
     lamp(scene, 0xfff6e3, 3.4, [-2, top + 2.1, 1.5]);
+    if (sign.lighting === 'night') wallLights(scene, top + 2.35, 3.1, 22);
 }
 
 // The sign reads as one long source in the curved steel. A point light
@@ -159,6 +171,7 @@ export function bartWall(scene: THREE.Scene, sign: BaySign, w: number, h: number
     const bulb = new THREE.MeshBasicMaterial({ color: 0xfffce4 });
     for (const x of [-3.6, 0, 3.6]) box(scene, bulb, [3.35, .06, .155], [x, top - .094, 4.16]);
     lamp(scene, 0xffe8c5, 1.85, [-2.46, top - .31, 2.11]);
+    if (sign.lighting === 'night') wallLights(scene, top - .29, 4.16, 15);
     box(scene, steel, [120, .5, 38], [0, top - 4.4, 16]);
     repeat(scene, clip, [.19, .09, 2.7], Array.from({ length: 105 }, (_, i) => [(i - 52) * .65, top - 4.14, 1.55]));
     for (const z of [.83, 2.4]) tube(scene, clip, 112, .08, [0, top - 4.1, z]);

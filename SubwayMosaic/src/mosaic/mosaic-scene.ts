@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { capture } from '../rendering/capture.ts';
 import type { Design } from './design.ts';
 import type { Painting } from '../rendering/paint.worker.ts';
+import { lampHeight, lampOffset } from './walls/vintage-catalog.ts';
 import type { TileRelief } from './render.ts';
 
 // Work in the full relief texture, including when capture renders a large
@@ -39,6 +40,24 @@ const ceramic = `
         shine += vec3(.96, 1., 1.) * stripPower * band * (1. - smoothstep(.27, .51, roughnessFactor));
     }
     outgoingLight = enamel * (1. - shadow) + shine * glaze;
+    if (lampPower > 0.) {
+        // Both shades are fixed to the post, not to the camera. The bulb
+        // scatters a little light in the lens, but only the near hardware
+        // and enamel receive the downward beam. Leave the skyline alone.
+        float x = uv.x * size.x / pitch - post;
+        float drop = row + ${lampHeight}.;
+        for (int side = -1; side <= 1; side += 2) {
+            float dx = x - float(side) * ${lampOffset}.;
+            float d2 = dx * dx + drop * drop;
+            float halo = .65 * exp(-d2 / 14.) + .065 * exp(-d2 / 110.);
+            float shade = smoothstep(-3., 0., drop) * exp(-dx * dx / 63. - drop * drop / 9.);
+            float spread = 9. + .45 * max(0., drop);
+            float beam = exp(-dx * dx / (spread * spread)) * 620. / (360. + d2);
+            beam *= smoothstep(0., 8., drop) * smoothstep(.34, .47, level);
+            vec3 warm = lampPower * vec3(1., .61, .26);
+            outgoingLight += warm * (halo + .26 * shade + beam * (diffuseColor.rgb + .045 * glaze));
+        }
+    }
     #include <opaque_fragment>
 `;
 
@@ -80,10 +99,13 @@ export function photographTiles(image: Painting, surface: TileRelief, design: De
             shader.uniforms.station = { value: station };
             shader.uniforms.pitch = { value: surface.pitch };
             shader.uniforms.wallTop = { value: surface.top };
+            shader.uniforms.post = { value: surface.post ?? 0 };
+            const power = night ? 1.52 : sunset ? .54 : 0;
+            shader.uniforms.lampPower = { value: surface.post === undefined ? 0 : power };
             shader.uniforms.stripPower = { value: surface.reflectStrip ? (design.gloss ?? .5) * (station ? .9 : night ? .28 : 0) : 0 };
             shader.fragmentShader = `
                 uniform bool station;
-                uniform float pitch, wallTop, stripPower;
+                uniform float pitch, wallTop, stripPower, post, lampPower;
             ` + shader.fragmentShader.replace('#include <opaque_fragment>', ceramic);
         };
         scene.add(new THREE.Mesh(shape, finish));

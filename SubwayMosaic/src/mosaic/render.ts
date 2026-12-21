@@ -1,6 +1,7 @@
 import { random } from '../rendering/geometry.ts';
 import { groutColor } from './design.ts';
 import type { Mosaic, View } from './layout.ts';
+import { backgroundFor } from './walls/catalog.ts';
 import { softenDistance } from './walls/platform-depth.ts';
 import { periodFinish, reflectsTube } from './walls/period-finish.ts';
 import { noise } from '../rendering/noise.ts';
@@ -82,12 +83,14 @@ function distances(ids: Uint32Array, width: number) {
 
 // The red channel drives displacement and bump shading. Green is the
 // roughness channel Three.js expects, so one texture can carry both.
-export function tileRelief(mosaic: Mosaic, view: View, width: number, height: number) {
+export function tileRelief(mosaic: Mosaic, view: View, width: number, height: number, wall = true) {
     return {
         data: new Uint8ClampedArray(width * height * 2),
         pitch: width / view.width,
         top: view.y + mosaic.inset,
         reflectStrip: reflectsTube(mosaic),
+        // A custom wallpaper can move the post away from the image center.
+        post: wall && backgroundFor(mosaic.design) === 'woodside' ? mosaic.width / 2 - view.x : undefined,
     };
 }
 

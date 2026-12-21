@@ -1,7 +1,7 @@
 import { random, rectangle, type Polygon } from '../../rendering/geometry.ts';
 import { placeLine, typeset } from '../lines.ts';
 import { disc, type WallContext, type WallSubject, type WallTile } from './geometry.ts';
-import { vintageWalls, westEndGlass, westEndReflection, woodsideBulb, woodsideSky, type VintageWall } from './vintage-catalog.ts';
+import { lampHeight, lampOffset, vintageWalls, westEndGlass, westEndReflection, woodsideBulb, woodsideSky, type VintageWall } from './vintage-catalog.ts';
 
 export function vintageArea(id: VintageWall, { bounds }: WallSubject) {
     const above = id === 'woodside' ? 40 : 16;
@@ -114,7 +114,7 @@ function woodside({ sign, crop, tile, white }: WallContext) {
     box(post - 34, y - 35, 68, 3, edge, 1);
     box(post - 34, y - 35, 68, 1.8, blue, 1.2);
     for (const side of [-1, 1]) {
-        const a = post + 32 * side;
+        const a = post + lampOffset * side;
         tile([[post, y - 22], [a, y - 35], [a, y - 33], [post, y - 20]], blue, .9);
         box(a - 1.5, y - 35, 3, 7, edge, 1.2);
         box(a - 3, y - 29, 6, 4, '#47616c', 1);
@@ -130,7 +130,7 @@ function woodside({ sign, crop, tile, white }: WallContext) {
         for (const [r, v, tone] of [[13, -17, '#f5ebd6'], [12.6, -16.6, '#141b26']] as const) {
             tile(disc(0, 0, r).map(([dx, dy]) => [a + dx, y + v + dy * .24]), tone, 1.55);
         }
-        tile(disc(a, y - 17, 1.8), '#c6c1a7', woodsideBulb);
+        tile(disc(a, y - lampHeight, 1.8), '#c6c1a7', woodsideBulb);
         for (const k of [-1, 1]) tile(disc(a + k * 1.45, y - 33, .48), '#89abb9', 1.25);
     }
     box(x - 3, y - 3, w + 6, h + 6, '#587879', 1);

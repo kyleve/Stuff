@@ -1,6 +1,7 @@
 import { escapeText, rect, text, wormPath, type BayPanel, type BaySign, type BayStyle, type Measure, type View } from '../bay/bay-art.ts';
 import { foldedEdge, screw } from '../board-material.ts';
 import { gradient } from '../sign-surface.ts';
+import type { Lighting } from '../../rendering/lighting.ts';
 
 function worm(x: number, y: number, width: number) {
     return `<path fill="#cd242f" transform="translate(${x} ${y}) scale(${width / 445})" d="${wormPath}"/>`;
@@ -81,28 +82,53 @@ function central(sign: BaySign, measure: Measure): BayPanel {
     return { width, height: 100, face, background };
 }
 
-// The polished post reflects the far platform across the letters. Bend
-// the platform edge and tracks up at the rolled sides of the sheet.
-function castroSteel(height: number) {
-    return `<defs>
-        ${gradient('mirror', ['#6c5747', '#a89888', '#695247', '#514d47', '#957965'], true)}
-        ${gradient('track', ['#100f14', '#282728', '#17191b', '#514e48'], true)}
-        ${gradient('rolled', ['#171619', '#c5b199', '#655448', '#ebe7db', '#625248', '#2c2424', '#ffffff65'])}
+// Keep the painted reflection on the same sightline as the platform in
+// the 3D scene, using world coordinates for the edge and both rail heads.
+export const castroTrack = {
+    edgeY: -.307, edgeZ: -3.47, railY: -1.01, rails: [-2.67, -1.05],
+};
+
+// Taller edited names extend the sheet above and below the reflection.
+// Painting the lettering last keeps the orange vinyl matte.
+function castroSteel(height: number, polished: boolean, light: Lighting = 'station') {
+    const night = light === 'night';
+    const warm = light === 'sunset';
+    const lamp = warm ? '#ffb265' : light === 'daylight' ? '#c1ddff' : '#fff8dc';
+    const sky = night ? '#343947' : warm ? '#cf9273' : light === 'daylight' ? '#91bad5' : '#837668';
+    const rolled = gradient('rolled', ['#171619', '#c5b199', '#655448', lamp, '#625248', '#2c2424', '#ffffff65']);
+    const steel = polished
+        ? gradient('mirror', [sky, '#382e2a', '#775445', '#15161a', '#191b1d', '#56585a'], true)
+        : gradient('steel', ['#6d6a66', '#b3b3b1', '#e4e1d7', '#919897']);
+    // The straight-on pylon camera sits six world units from the post.
+    const project = (y: number, z: number) => height / 2 - y * 600 / (6 - z);
+    const edge = project(castroTrack.edgeY, castroTrack.edgeZ);
+    const rails = castroTrack.rails.map(z => {
+        const y = project(castroTrack.railY, z);
+        return `<path stroke="#b5b6b4" stroke-width="1.2" opacity=".47" fill="none"
+            d="M0 ${y - 47}Q5 ${y} 11 ${y}L46 ${y + 1}Q53 ${y} 56 ${y - 44}"/>`;
+    }).join('');
+    const ceiling = night ? '#948b80' : lamp;
+    return `<defs>${steel}${rolled}
+        ${gradient('rail-edge', ['#574c25', '#dbc764', '#edd069', '#c5b75e', '#5e492c'])}
     </defs>
-    <g transform="scale(1 ${height / 224})">
-        ${rect(0, 0, 56, 224, 'url(#mirror)')}
-        <path fill="#d2cab9" d="M5 0H50L48 47Q28 24 7 57Z"/>
-        <path fill="#4e4b47" d="M5 40L21 0H24L5 51ZM5 60L48 14V18L6 67Z"/>
-        <path fill="#3b3332" d="M5 69Q24 58 51 42L51 82Q25 77 5 91Z"/>
+    ${rect(0, 0, 56, height, polished ? 'url(#mirror)' : 'url(#steel)')}
+    <g opacity="${polished ? 1 : .24}">
+        <path fill="${ceiling}" opacity=".42" d="M5 0H50L48 47Q28 24 7 57Z"/>
+        <path fill="#382e29" d="M5 40L21 0H24L5 51ZM5 60L48 14V18L6 67Z"/>
+        <path fill="#231e1f" opacity=".68" d="M5 69Q24 58 51 42L51 82Q25 77 5 91Z"/>
         <path fill="#a9a397" d="M4 67L52 40L52 46L4 74Z"/>
-        <path fill="url(#track)" d="M0 75Q6 111 10 110L47 111Q52 111 56 68V224H0Z"/>
-        <path fill="#dabe5c" d="M0 69Q6 104 10 104L47 105Q52 105 56 65V73Q52 112 47 111L10 110Q5 111 0 77Z"/>
-        <path stroke="#8c8b85" stroke-width="1.4" opacity=".55" fill="none"
-            d="M0 106Q5 148 11 149L48 151Q53 149 56 106M0 137Q6 173 10 174L46 175Q52 174 56 137"/>
-        <path fill="#b9ada0" opacity=".18" d="M0 24L19 0H27L0 151ZM44 0H55L49 208Z"/>
-        ${rect(0, 0, 7, 224, 'url(#rolled)')}
-        <g transform="translate(56 0) scale(-1 1)">${rect(0, 0, 7, 224, 'url(#rolled)')}</g>
-    </g>`;
+        <path fill="${lamp}" d="M27 4L33 2 22 29 17 31ZM34 31L47 19 47 21 35 33Z"/>
+        <g transform="translate(0 ${edge})">
+            <path fill="#95806b" d="M5 -19H51V2H5Z"/>
+            <path fill="#302b2a" opacity=".85" d="M6 -20H50V-16H6Z"/>
+            <path stroke="${lamp}" stroke-width=".6" opacity=".67" fill="none" d="M6 -15H46L52 -28"/>
+            <path fill="url(#rail-edge)" d="M0 -39Q6 -4 11 -4H46Q52 -4 56 -44V-33Q52 5 46 5H10Q5 5 0 -33Z"/>
+        </g>
+        ${rails}
+        <path fill="${lamp}" opacity=".16" d="M0 24L19 0H27L0 151ZM44 0H55L49 208Z"/>
+    </g>
+    ${rect(0, 0, 7, height, 'url(#rolled)')}
+    <g transform="translate(56 0) scale(-1 1)">${rect(0, 0, 7, height, 'url(#rolled)')}</g>`;
 }
 
 function castro(sign: BaySign, measure: Measure): BayPanel {
@@ -112,9 +138,7 @@ function castro(sign: BaySign, measure: Measure): BayPanel {
     const width = 56;
     const ink = '#bd501e';
     const polished = sign.option !== 'Brushed';
-    const steel = polished ? castroSteel(height)
-        : `<defs>${gradient('steel', ['#6d6a66', '#c0bfb5', '#eae9df', '#919897'])}</defs>`
-            + rect(0, 0, width, height, 'url(#steel)');
+    const steel = castroSteel(height, polished, sign.lighting);
     const available = height - 28;
     const lettering = `<g transform="translate(0 ${height}) rotate(-90)">
         ${text(measure, name, height / 2, 46, 50, available, ink, 700, 'middle')}

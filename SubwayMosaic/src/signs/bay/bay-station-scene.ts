@@ -3,7 +3,7 @@ import type { BaySign } from './bay-art.ts';
 import { cable } from './bay-station-cable.ts';
 import { diffuser } from './diffuser.ts';
 import { finish, tube } from './bay-station-materials.ts';
-import { castro, suspended } from './bay-station-platforms.ts';
+import { castro, suspended, wayfinding } from './bay-station-platforms.ts';
 import { bartWall, central, market } from './bay-station-walls.ts';
 import { random } from '../../rendering/geometry.ts';
 import { box, place, texture, type ScenePlate } from '../../rendering/scene-parts.ts';
@@ -60,7 +60,8 @@ function roofStraps(scene: THREE.Scene, width: number, gold: boolean) {
     }
 }
 
-function stationFace(map: THREE.Texture, sign: BaySign) {
+function stationFace(map: THREE.Texture, plate: ScenePlate, sign: BaySign) {
+    if (sign.style === 'bart-platform' || sign.style === 'bart-transfer') return wayfinding(map, plate, sign);
     if (sign.style === 'muni-central') return diffuser(map, 'uniform');
     if (sign.style === 'bart-classic') {
         // The low sheen keeps the dark enamel dark under the platform tubes.
@@ -70,7 +71,11 @@ function stationFace(map: THREE.Texture, sign: BaySign) {
     }
     if (sign.style === 'muni-castro') {
         const polished = sign.option === 'Polished';
-        return new THREE.MeshPhysicalMaterial({ map, roughness: polished ? .42 : .61, metalness: .08, specularIntensity: .36 });
+        // Three.js reads metalness from blue. The orange vinyl has almost
+        // none, so reflections are strongest on the exposed steel.
+        return new THREE.MeshPhysicalMaterial({
+            map, metalnessMap: map, metalness: polished ? .47 : .4, roughness: polished ? .31 : .55, specularIntensity: .36,
+        });
     }
     return new THREE.MeshStandardMaterial({ map, roughness: .63, metalness: .032 });
 }
@@ -90,7 +95,7 @@ export function buildBayStation(scene: THREE.Scene, sign: BaySign, plate: SceneP
     if (!panel && !column && style !== 'bart-classic') lacquer(plate.canvas, sign.wear);
     const map = texture(plate.canvas);
     map.anisotropy = 4;
-    const face = stationFace(map, sign);
+    const face = stationFace(map, plate, sign);
     const skin = new THREE.PlaneGeometry(w, h, column ? 40 : 1);
     if (column) {
         // Roll the edges around a vertical radius without bending the
