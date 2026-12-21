@@ -60,7 +60,7 @@ For [pending rollback](../../Plans/2026-12-18-cloud-sync-kit/02-local-contexts.m
 
 ## What can we safely forget?
 
-[Versioned objects](../../Plans/2026-12-18-cloud-sync-kit/README.md#what-survives-many-saves) allow a receiver to skip obsolete intermediate saves. Combining pending work safely is already part of the [first experiment](../../Plans/2026-12-18-cloud-sync-kit/01-replay.md). Applying the ordered commit tree to its baseline gives a flattened view, including untouched values from that baseline. Dropping the original structure could erase which changes belonged together. [Q-06](../../Plans/2026-12-18-cloud-sync-kit/README.md#q-06) must establish which evidence each reader still needs.
+[Versioned objects](../../Plans/2026-12-18-cloud-sync-kit/README.md#what-survives-many-saves) allow a receiver to skip displaying intermediate saves. Keep each [commit tree intact until retirement](../../Plans/2026-12-18-cloud-sync-kit/README.md#when-can-a-commit-tree-retire). If large imports make that too costly, compare partial pruning against the same workload. Require evidence that a reader can still tell which changes belong together and resolve later edits identically.
 
 Measure storage growth, including attachments and repeated edits. Before removing old changes or tombstones, demonstrate that a device returning years later cannot resurrect a deleted object, drop unknown fields or erase published work. [Forced resync after expiry](../../Plans/2026-12-18-cloud-sync-kit/README.md#when-a-device-must-start-fresh) may discard that device's unpublished edits. Ordinary retries still preserve them. Compare the cost of durable deletion summaries with requiring a verified fresh start. Address actual erasure of sensitive payloads separately from hiding rows.
 

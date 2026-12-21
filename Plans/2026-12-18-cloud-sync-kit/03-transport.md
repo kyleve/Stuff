@@ -25,7 +25,7 @@ A phone can keep recording while a new tablet downloads years of history. Openin
 
 Require fresh evidence covering everything published before the second check began. Delay a reply from the initial check until after the phone has saved Ontario. The old reply can still describe a valid history while missing Ontario. Reject it for the second check. Keep Where locked with Retry until the library can establish that fresh target.
 
-Each pass must account for [whole commits](#what-must-the-receiver-know), including children, required records and dependencies, or prove the same effects are covered through its target. Knowing the commit IDs alone is insufficient. A pass may take many pages and retries. Later compatible saves cannot move its target.
+Each pass must account for [whole commits](#what-must-the-receiver-know) through its target. Verify the children, required records and dependencies of each retained tree. For a [retired tree](#retire-a-whole-commit-tree), verify that the checkpoint for this target covers its surviving effects. Knowing the commit IDs or the latest field values alone is insufficient. A pass may take many pages and retries. Later compatible saves cannot move its target.
 
 **Optional extra passes.** A slow catch-up can itself leave a backlog. Try letting ordinary sync run a little longer before opening Where. Keep the last verified copy available privately. Advance it only after completing another fixed target. Stop waiting when caught up, when another pass fails or when either the extra time or pass limit runs out. Unfinished changes stay staged for ordinary sync.
 
@@ -67,7 +67,7 @@ Use a durable import context. Test a repeated child, a missing child and a later
 
 Suppose the phone moves March **1**–10 and 10–**20** to March **1**–12 and 12–**20**. The unchanged dates in bold let the reader check both stays. Retain enough evidence to identify those dates and their revisions even without automatic read tracking. Test [the case where both later change](experiment-results.md#why-a-valid-save-can-get-stuck).
 
-Checking only what appears on screen could let a flat list of edits pass. Save each of the [two matching drafts](02-local-contexts.md#what-the-commit-tree-preserves) as **one outer commit**. After reopening the sending store and importing on a clean reader, compare the tree with the original in each run. The original sheet ID must still own only the dates in the first case and both dates plus Spain in the second. Check the enclosing ID and parent-child link as well. In both cases a normal read returns Spain and 12 / 12.
+Checking only what appears on screen could let a flat list of edits pass. Save each of the [two matching drafts](02-local-contexts.md#what-the-commit-tree-preserves) as **one outer commit**. While the tree is retained, reopen the sending store and import on a clean reader. Compare the tree with the original in each run, including after combining uploads. The original sheet ID must still own only the dates in the first case and both dates plus Spain in the second. Check the enclosing ID and parent-child link as well. In both cases a normal read returns Spain and 12 / 12.
 
 Repeat the [reversion and equal-time schedules](02-local-contexts.md#save-current-values-and-pending-work-together) after retry and on a clean installation. When the phone changes Spain back to France before saving, the offline tablet's edit to Italy should survive with 12 / 12. For tied moves, require the original winning pair. A retained child cannot independently export an edit reverted by the parent.
 
@@ -77,9 +77,9 @@ Deliver the tablet edit and the phone's outer commit to a clean reader in both o
 
 Try one record per versioned object for mergeable stays. Check whether that representation can preserve the tree and its dependencies or needs separate commit records. A flat snapshot alone cannot express the difference between the two delivery schedules. Keep immutable observations and single-writer state distinct. The [phase 01 replay](01-replay.md#which-states-can-a-reader-see) did not model nested commits.
 
-For a linked move that fits one request, test [atomic writes within a supported zone](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5/recordzonechangebatch/atomicbyzone). [Fetched changes have no guaranteed order](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5/event/fetchedrecordzonechanges). An accepted write says nothing about which pieces a receiving UI has seen. Stage incoming versions until their required effects are present or provably superseded, then publish the validated result together.
+For a linked move that fits one request, test [atomic writes within a supported zone](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5/recordzonechangebatch/atomicbyzone). [Fetched changes have no guaranteed order](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5/event/fetchedrecordzonechanges). An accepted write says nothing about which pieces a receiving UI has seen. Stage the fragments of a retained tree until it is complete. A later field can win without supplying a missing child. Recover that child before acknowledging the tree as complete. Publish each validated result together.
 
-Repeat with a save too large for one request, a later unrelated edit to one member, partial delivery across restart and a missed notification. Show whether the latest records carry enough evidence without any intermediate versions. Never split a large save into independently visible updates. If completeness cannot be established, keep the last authorized result or report unavailability. Return the smallest failing schedule to [Q-06](README.md#q-06).
+Repeat with a save too large for one request, a later unrelated edit to one member, partial delivery across restart and a missed notification. Show whether the latest records carry enough evidence to recover every retained tree without displaying intermediate values. Never split a large save into independently visible updates. If completeness cannot be established, keep the last authorized result or report unavailability. Return the smallest failing schedule to [Q-06](README.md#q-06).
 
 ## Which work belongs to the library?
 
@@ -208,6 +208,23 @@ Require a way to condition publication on the exact revision across **all** writ
 
 Measure contention and unused staged data as well as retained bytes. Establish how to prove an uncertain upload cannot be referenced by a late request before collecting it. A record count or elapsed time alone cannot establish that. Test an independent restore from before compaction plus newer accepted edits before any destructive trial. A backup by itself cannot restore edits that came later.
 
+### Retire a whole commit tree
+
+Start with the [two drafts that each produce one outer save](02-local-contexts.md#what-the-commit-tree-preserves). In one the parent chose Spain. In the other the sheet chose Spain along with the linked dates. A later save changes Spain to Italy. The linked March 12 dates still matter.
+
+| What a new device receives | What it must recover in each run |
+| --- | --- |
+| The original saves, even in a combined upload | Italy and both March 12 dates, plus the original tree showing whether the parent or the sheet chose Spain. |
+| A verified checkpoint after retirement | Italy and both March 12 dates with their original authors and revisions. The old editor structure can be absent if no supported operation needs it. |
+
+Never cut the region edit out of the tree. Retire the whole tree only after confirming publication of a checkpoint that covers every surviving effect. Preserve the original identities needed for ordering and retries, linked changes, validation inputs, conflict decisions, deletions and compatibility requirements. Keep the tree if coverage is uncertain or a supported reader or pending operation still needs it.
+
+For each draft, compare the two readers above. Redeliver the old child as a fragment of its outer save. Spain must stay superseded. Then deliver a concurrent move with a tied timestamp. Require the same authors, decisions and linked dates on both readers. A crash during cleanup must never expose a partial tree as a valid commit. A reader partway through downloading the old tree must be able to finish safely or refresh from a verified checkpoint.
+
+The earlier [visibility model](../../Where/Specifications/CloudSyncKitCommitVisibility/CloudSyncKitCommitVisibility.tla#L60-L64) can combine two pending moves by dropping the first. Its [acknowledgement](../../Where/Specifications/CloudSyncKitCommitVisibility/CloudSyncKitCommitVisibility.tla#L143-L150) can rely on newer field revisions. Neither check establishes that a reader has an intact tree.
+
+Before relying on retirement, extend that model, [01a](01a-compaction.md#verification-and-limits) and [01b](01b-equivalence.md#what-the-comparison-showed) with a parent and children. Run `./tla-check CloudSyncKitCommitVisibility CloudSyncKitCompaction CloudSyncKitEquivalence`. Witness retirement with a surviving field and a later retry. Require failures for acknowledging a missing child from a newer move alone, removing a child before confirmation and losing the original tie-breaker during replacement. Replay the traces against the adapter.
+
 ## When can a device edit offline?
 
 For a returning installation, require a check-in when the time since `lastSuccessfulSyncAt` exceeds the configured retention interval. Check at launch and on resume. Enforce the same limit through commit. Keep the usual account, compatibility and recording checks. Only the service can confirm that the starting state has expired.
@@ -264,6 +281,8 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 - **On reconnect.** Show that older edits and deletes cannot destroy unseen incompatible data. Delayed required dependencies need recovery or an explicit unavailable result. Empty history and an incomplete download must remain distinguishable.
 
 ## Refinement and resume point
+
+December 21 · test [whole-tree retirement](#retire-a-whole-commit-tree) separately from combining uploads. Establish how to verify complete membership when a receiver has only part of a save.
 
 December 21 · compare [the March 9 cases](#two-deliveries-of-march-9) across consolidation and checkpoint replacement. [01a](01a-compaction.md#verification-and-limits) assumes the required evidence is known. It cannot establish which alternatives a group must retain. [01b](01b-equivalence.md#what-the-comparison-showed) distinguishes several unsafe summaries for one stay. Repeat those cases before testing linked saves and partial delivery.
 

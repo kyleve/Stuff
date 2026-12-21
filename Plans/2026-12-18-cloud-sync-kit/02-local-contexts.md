@@ -33,6 +33,8 @@ A read can apply that tree to the editor’s baseline to produce a temporary fla
 
 The tree tells us what rolls back together. [The order in which the parent accepted the commits](#rolling-back-a-child) determines which one can be undone next.
 
+After the outer save, keep its tree intact even when a later edit replaces one field or the sender combines uploads. One unchanged stay in a [large import](#one-stay-still-uses-the-import) can keep its original dates and authors without keeping the entire tree forever. [Retire the tree together](03-transport.md#retire-a-whole-commit-tree) once a verified, published replacement preserves the surviving effects and readers can switch safely.
+
 ## Check access before editing
 
 The trip through March 10 is still on disk. [Where hides it](04-where.md#use-the-existing-launch-gate) until the tablet can safely open that history. Consumers own the lock screen and Retry action. CloudSyncKit reports the decision and enforces it even if the consumer misses an update.
@@ -397,7 +399,7 @@ Illustrative delivery of the same linked move to two compatible devices. The ret
 
 An import context stages incoming fragments durably across downloads and restarts. Resolve dependencies, apply the declared policies and validate the complete result before committing it to the root through the same atomic publication path as a local save. Preserve the original identities and external origin. Replaying a download cannot create a fresh local edit or echo an upload. Keep network waits outside the storage transaction.
 
-A later complete [move to the 14th](01-replay.md#which-states-can-a-reader-see) may cover both changes. Otherwise request missing data and surface a recovery path. A timeout cannot justify publishing 12 / 10. Receiving both pieces alone cannot establish a fresh reader's baseline.
+A later complete [move to the 14th](01-replay.md#which-states-can-a-reader-see) may let the calendar skip displaying 12 / 12. Keep recovering any missing child of a [retained tree](03-transport.md#what-must-the-receiver-know). The later move alone cannot acknowledge that tree. A timeout cannot justify publishing 12 / 10. Receiving both pieces alone cannot establish a fresh reader's baseline.
 
 ## Save current values and pending work together
 
@@ -411,6 +413,12 @@ Check two ways that keeping a tree could change the result by accident.
 - **Equal times.** Repeat [the two competing moves](01-replay.md#when-two-moves-tie) as child commits. Give the enclosing commits IDs that sort in the opposite order to the children. The same original move must win both endpoints, regardless of how each editor wrapped it.
 
 Check interruption on either side of saving and combining queued work, including a late acknowledgement for the replaced upload. Reopen the file and verify every accepted edit or its successor. Rebuild indexes from current data. Keep pending work intact. Requiring an entire commit log to recover would defeat [the proposed representation](README.md#what-survives-many-saves).
+
+### One stay still uses the import
+
+Import 10,000 synthetic stays in one outer commit with children. Replace the editable values of 9,999 stays in later commits. Reopen the store before and after [retiring the import](03-transport.md#retire-a-whole-commit-tree). Before retirement, check the whole original tree, including the superseded children. Afterward, remove access to the original tree and verify all 10,000 current stays. The untouched stay must still have its original field revisions, authors and times. Measure retained bytes and reopen time at both points. Reconsider partial pruning only if a measured problem warrants it.
+
+### Measure local costs
 
 Repeat [01's measurements](01-replay.md#what-grows-with-each-save) using disposable files with explicit URLs and sync disabled, following [TemporaryHistoryStore](../../Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L150-L179). Measure the database and sidecars at the same lifecycle point. Report cold open, linked reads, durable save latency, observation delay, memory and disk growth. Include five years of synthetic hourly GPS samples and repeated corrections. Store immutable samples and attachment bytes once where possible.
 
@@ -427,6 +435,8 @@ An [unsupported experimental development copy](04-where.md#replacing-an-experime
 Keep `.resyncRequired` across restart while a fresh download is needed. Stay locked with Retry while offline or while [an upload is uncertain](03-transport.md#test-a-development-replacement). Preserve device-only consent and account and version checks. Install the replacement and retire the old queue together only after [verifying the download](03-transport.md#verify-the-first-download). This local replacement sends no tombstones and never resets the shared history.
 
 ## Refinement and resume point
+
+December 21 · check the [large import](#one-stay-still-uses-the-import) across restart and retirement. [01b](01b-equivalence.md#what-the-comparison-showed) did not model trees.
 
 December 21 · compare [accepting the displayed dates](#when-a-hidden-arrival-can-return) with explicit resolution and a save outside the date group on disk. Inspect the queued edits and the scope of each decision. The earlier replay did not test these rules. [01b](01b-equivalence.md#what-the-comparison-showed) covers one date group with fixed inputs. Check the stored bytes, editor and restart behavior separately.
 
