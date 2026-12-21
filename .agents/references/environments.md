@@ -110,6 +110,7 @@ and attaches its products to `test-ios` and the sharded `snapshot` job. A separa
 [daily CircleCI schedule](../../Tools/README.md#daily-where-audience-builds) compiles **Where Beta** and **Where App Store** when main has changed. The iOS
 tests moved there in PR #237 and gained the build handoff in PR #276. CircleCI
 passes `--skip-architecture` and `--skip-host-tests` because GitHub owns those checks.
+For ordinary native PRs the **Mac builder** reads SwiftPM and compares the [affected selection](../../Tools/README.md#affected-tests-on-the-mac-builder) against full execution. Linux only handles event classification, model checks and independent jobs. Inspect the builder and worker comparison artifacts on one workflow attempt. A missing proposal leaves full validation in effect. To request a full run on both providers use GitHub's manual CI dispatch and CircleCI's `manual_full_gate=true` at the same revision.
 Do not read one configuration as the whole of CI. Documentation-only PRs retain required check names and skip expensive jobs.
 Main pushes check both providers for completed PR validation on the landed tree. [CI selection](../../Tools/AGENTS.md#ci-selection) owns reuse and fallback.
 PRs with `NO-CI` in their title skip both CI systems.

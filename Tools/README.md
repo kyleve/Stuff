@@ -213,7 +213,7 @@ Tool Tests runs the offline RegionKit boundary fixtures when a PR changes `Where
 CircleCI starts with [`.circleci/config.yml`](../.circleci/config.yml) on Linux.
 [`ci_circleci.py`](ci_circleci.py) passes the decision to [`.circleci/continue.yml`](../.circleci/continue.yml) through the continuation API.
 Documentation-only PRs, verified documentation updates, Where specification-only PRs, Subway Mosaic PRs and verified merges complete the existing `iOS CI` workflow with a small Linux job.
-Mr Review and WhereCore tests have focused paths below. Other PRs retain the existing macOS build and test graph.
+Mr Review keeps its focused path when the reader is available. For ordinary PRs the existing macOS builder compares the affected tests with the full run.
 Installer and Flyover publication retain their event gates, parameters, and signing boundaries.
 If setup fails before publication starts, both controllers stop on the next poll and report failure.
 Setup passes only `validation_scope` to continuation. The original pipeline parameters stay inherited.
@@ -228,11 +228,28 @@ When a mixed PR gains a documentation commit, [both selectors](ci_followup.py) s
 
 For a series of documentation commits, the selectors try the newest and oldest successful GitHub runs among up to 32 first-parent ancestors. This covers a code run cancelled by a documentation push and later updates that skipped workers. They verify the earlier jobs directly. A previous skip cannot stand in for those jobs. Missing history, a changed base or unavailable evidence leaves the complete PR selection in effect. GitHub still checks guidance on the new tree.
 
-### WhereCore tests and Where specifications
+### Affected tests on the Mac builder
 
-If all changes outside eligible documentation are regular, non-executable Swift files under `Where/WhereCore/Tests/`, CircleCI runs `WhereCoreTests` on one Mac. It builds the shared unit scheme and checks Swift imports, layout and implicit dependencies. GitHub keeps guidance, lint and architecture checks. Snapshot shards, rule tests and unrelated suites stay idle.
+Linux classifies the event and independent jobs. Only a successfully classified native PR can send `candidate` to CircleCI. The builder verifies its checkout and runs `./test --dry-run --json --base "$CI_BASE_SHA" --head "$CI_HEAD_SHA"` once, on macOS. The [adapter](../.circleci/selection.py) checks the event and inventories and intersects the selected bundles with every existing snapshot shard, including intake. Adding a module requires its normal package, target and scheme registrations. There is no module list in the workflow.
 
-The same PR may change `.tla`, `.cfg` and `manifest.json` files directly under `Where/Specifications/<Concern>/`. GitHub runs `./tla-check` for the affected concerns on Linux. With only specifications and eligible documentation, neither provider needs a Mac. A mixed production change runs the full jobs plus the selected models. A removed concern or unsafe input keeps the full jobs.
+**Comparison still runs all native tests.** A unit-only proposal still builds and runs both schemes. Inspect the builder's `comparison/selection.json` for the local explanation, pinned revisions, proposed assignments and actual request. Worker comparison artifacts record each assignment, non-skipped coverage and failures outside the proposal. The full validation jobs still own the host and independent checks. Look at the matching GitHub attempt for those results. Missing comparisons, failed tests or inconsistent coverage cannot establish safe omissions. Compare actual worker times, billed usage and queue latency separately.
+
+Manual gates and failed preflight use `full`. Request **CI** with GitHub's manual workflow dispatch and CircleCI's `manual_full_gate=true` on the same commit for a full control. A failed preview keeps the full run. A mismatched checkout, broken inventory, invalid build artifact, incomplete result or stale worker handoff fails validation. Start a fresh pipeline with matching identities after a failed handoff.
+
+To review one sample, first confirm the linked CircleCI workflow, builder, unit worker and all snapshot workers succeeded, including the final inventory checks. Each worker publishes its comparison before those checks finish. Keep each node's report separately, including `comparison/assignment/comparison.json` for an empty intake. With the PR head checked out and the base commit available, supply the builder record, GitHub run, exact attempt and five worker files to the [offline comparison](../.circleci/compare_selection.py).
+
+```sh
+gh api "repos/kyleve/Stuff/actions/runs/$run" > "$sample/run.json"
+gh api "repos/kyleve/Stuff/actions/runs/$run/attempts/$attempt/jobs?per_page=100" > "$sample/jobs.json"
+python3 .circleci/compare_selection.py "$sample/selection.json" "$sample/run.json" \
+    "$sample/jobs.json" "$sample/workers/"*.json
+```
+
+The report separates proposed, actual and omitted coverage and identifies any failures. It checks the GitHub merge tree and required steps. A missing report or failed check invalidates the sample. This diagnostic cannot grant a skip or replace a successful workflow.
+
+### Independent model checks
+
+GitHub checks affected concerns on Linux for changes to `.tla`, `.cfg` and `manifest.json` directly under `Where/Specifications/<Concern>/`. This applies alongside other changes, including production code. Model-only PRs need no native workers. The classifier checks the event tree and rechecks the prospective merge before passing names to `./tla-check`. The shared checker and unavailable comparisons require the safe inventory. A completely deleted concern widens coverage while surviving concerns still run. Unsafe or incomplete inputs fail validation. Required lint fails if the classifier cannot confirm the model obligation.
 
 ### Subway Mosaic changes
 
@@ -259,7 +276,7 @@ On a non-forced push to main, the selectors look up the merged PR for the exact 
 - GitHub Actions records the PR number and checked-out tree during its guidance check. The selector verifies that marker and the configured jobs in one successful PR workflow attempt.
 - CircleCI runs on the PR head. The selector verifies the configured native job statuses from the CircleCI app, then checks the workflow and pipeline for the PR number, repository, checkout and configuration.
 - Auto-merge can trigger main before the APIs show the merged PR or its successful checks. If either is missing, the Linux selector logs what it could not verify and checks the full evidence once more after 65 seconds, allowing GitHub’s 60-second response cache to expire.
-- Mr Review, Subway Mosaic, WhereCore test and specification merges require the explicit scope step, the exact skipped workers, the matching CircleCI job and a fresh classification of the entire landed range. For every scope, the names of the models checked must match the landed range.
+- Each merge requires the explicit selection step, exact worker and conditional step outcomes, matching CircleCI jobs and a fresh classification of the entire landed range. The model names must match that range. Older dedicated WhereCore runs cannot supply this proof.
 - A documentation-only merge needs the successful GitHub guidance check and CircleCI documentation job from the PR. Both selectors also apply the documentation policy to the full change that landed on main.
 - GitHub supplies the previous main SHA in its push event. CircleCI reads it from GitHub's latest main branch activity. GitHub sometimes records the main branch update one second before the PR merge. CircleCI accepts that difference only for a merge into main with the exact landed SHA. It still verifies ancestry, the complete push and both sets of checks.
 - If the final PR update reused an earlier run for a documentation change, the skipped jobs on that head cannot prove a mixed merge. Main runs full validation in that case.
