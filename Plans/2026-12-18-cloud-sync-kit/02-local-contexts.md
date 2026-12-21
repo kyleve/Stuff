@@ -364,7 +364,7 @@ In this sketch `Current.json` points to 002. A developer changing the model gene
 
 Include the model’s current declared data version in the snapshot. WhereCore owns that declaration, as it does today with [`DataModelVersion.current`](../../Where/WhereCore/Sources/Compatibility/DataModelVersion.swift#L9-L20). CloudSyncKit uses it as the [starting minimum](03-transport.md#which-data-version-starts-a-history) for a brand-new history. A compatible change can advance the schema revision and leave that number alone. There is no need to construct a historical model to create a fresh store.
 
-Include stable model and field IDs, encodings, defaults, stable relationship IDs, ownership, cardinality, deletion rules, compatibility requirements and the identities and versions of actions, merge policies, validators and failure policies. Include each validator’s [declared inputs](#what-travels-with-an-edit) so a change to the required evidence gets a compatibility review. Record each group's effective [rule for hidden edits](#when-a-hidden-arrival-can-return), even when it uses the default. Retain retired IDs so an old device's field cannot acquire a new meaning. Omit incidental Swift names, declaration order and build metadata when they have no effect on stored data or behavior.
+Include stable model and field IDs, encodings, defaults, stable relationship IDs, ownership, cardinality, deletion rules, compatibility requirements and the identities and versions of actions, merge policies, validators, failure policies and [migrations](#migrate-ordinary-domain-objects). Include each validator’s [declared inputs](#what-travels-with-an-edit) so a change to the required evidence gets a compatibility review. Record each group's effective [rule for hidden edits](#when-a-hidden-arrival-can-return), even when it uses the default. Retain retired IDs so an old device's field cannot acquire a new meaning. Omit incidental Swift names, declaration order and build metadata when they have no effect on stored data or behavior.
 
 Version [which changes compete](#which-changes-compete). Record the effective choice of whole object or independent fields, the fields in each group and how each to-many relationship resolves membership. For [linked actions](#which-fields-does-the-action-link), record the participant roles and stable field IDs in each declared link separately from the validation inputs. Resolve inherited defaults in the snapshot. A library upgrade can change the winner without changing a single Swift declaration.
 
@@ -401,7 +401,37 @@ let displayColor: String?
 let excludedFromDayCounts: Bool
 ```
 
-The fallback supplies a value for reading. It creates no edit, author or timestamp. Saving a different field leaves the original absence intact. A required addition with no fallback needs an explicit migration plan and evidence that the data can be converted before adoption. The initial scope excludes a general migration engine.
+The fallback supplies a value for reading. It creates no edit, author or timestamp. Saving a different field leaves the original absence intact. A required addition with no fallback needs an explicit migration plan and evidence that the data can be converted before adoption. Scope the first implementation to Where’s transitions.
+
+### Migrate ordinary domain objects
+
+Today a [planned stay](../../Where/WhereCore/Sources/Forecasting/PlannedStay.swift#L82-L91) can arrive and depart on March 10. Suppose a future release represents an exact same-day stay as a planned `DayVisit` and leaves every other stay unchanged. The migration must read the old stay first because the new `PlannedStay` initializer rejects exact same-day stays.
+
+In this illustration only exact endpoints qualify. An arrival window of March 9–10 and a departure window of March 10–11 still describe a stay, even though they touch. This rule is separate from the color and exclusion examples.
+
+**WhereCore declares the transition between two model revisions.** For each incompatible change, identify how to read existing data and handle edits still queued on older devices. Use an automatic rule when a declared fallback suffices. A change to how days count may need an upgrade with no stored values to rewrite. For a custom conversion, declare ordered deterministic mutations and a failure policy. Identify destructive steps explicitly. A validation error never authorizes deletion.
+
+CloudSyncKit runs those mutations in a private migration context. Give WhereCore ordinary domain values valid under the source model and the familiar [draft and relationship operations](#proposed-context-api) for the destination model. Keep SwiftData rows, serialized commits and transport details inside CloudSyncKit.
+
+Illustrative Swift for one conversion. `OriginalTrips` and `TripsWithVisits` name source and destination model snapshots. Their minimum data versions are 6 and 7 respectively. The transition carries unchanged stays forward. The sketch omits registration and the mapping of references.
+
+```swift
+@SyncMigration(from: OriginalTrips.self, to: TripsWithVisits.self, onFailure: .reject)
+struct ConvertSameDayStays {
+    func migrate(_ stay: OriginalTrips.PlannedStay, in context: MigrationContext) async throws {
+        guard stay.arrival.isExact, stay.departure == stay.arrival else { return }
+        var plan = try await context.draftOwner(of: stay, as: TripsWithVisits.PlannedStays.self)
+        try plan.replaceStayWithDayVisit(stay)
+        try context.update(plan)
+    }
+}
+```
+
+The owner replaces the stay with one visit for the same region and day. Derive the visit’s identity consistently from the original stay and update its references together. A retry or a second device must identify the same visit. Never assign a new edit time based on when a device upgraded.
+
+As with an [action](#declaring-a-linked-move), intermediate drafts can be invalid. Validate the complete destination change before committing. Interrupt the conversion between removing the old membership and adding the visit. After restart require a complete, validated result or the intact source available for recovery. Keep the user context closed until the required baseline is valid. [Handle pending edits](03-transport.md#the-same-edit-on-either-side-of-an-upgrade) as complete outer commits.
+
+**Unexpected failures.** Expect a path for every supported input. If a complete input still cannot be converted safely, roll back the attempted change, preserve the original evidence and invoke the declared failure policy. Never use this as a substitute for a [missing migration](04-where.md#check-migrations-before-merge). A delayed part of a commit still needs delivery. It has not failed conversion.
 
 ## When to validate
 
@@ -697,6 +727,8 @@ Keep `.resyncRequired` across restart while a fresh download is needed. Stay loc
 
 ## Refinement and resume point
 
+December 21 · exercise a [migration context](#migrate-ordinary-domain-objects) on disk with an exact same-day stay. Interrupt the replacement and verify rollback, stable identity and validation before visibility.
+
 December 21 · compare [the two list results](#which-changes-compete) locally and after replay. Check [the two 08:30 additions](#does-france-stay-a-favorite) against the same removal. Only one builds on it.
 
 December 21 · check [commit, object and field revisions](#what-each-revision-tells-us) against the two sheets and the stale preview. Measure the shared vector and any extra evidence before choosing an encoding.
@@ -721,4 +753,4 @@ Identify the smallest Where editor and query that exercise the contract. Verify 
 
 When adding the library, follow the [target contract](../../.agents/references/targets.md#targets) and [module documentation rules](../../.agents/references/repository-docs.md). Keep declarations in `Shared/CloudSyncKit`, register the library in `Package.swift` and ordinary tests in `Tests/Project.swift` and `TestSuites.swift`. Decide the macro implementation and physical store after measuring. No app rollout here.
 
-[US-01–04 · R-01–06, R-08–09](README.md#requirements) · [X-01–04](README.md#exclusions)
+[US-01–04 · R-01–06, R-08–10](README.md#requirements) · [X-01–04](README.md#exclusions)

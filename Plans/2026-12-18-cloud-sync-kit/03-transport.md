@@ -348,6 +348,38 @@ For an incompatible change to day counts, check that the old reader blocks befor
 
 Test with preserved reader and writer behavior where the outcome depends on code. Replaying JSON through today's rules alone cannot demonstrate how a distributed build behaves. The [phase 01 replay](../../Where/WhereCore/Tests/CloudSyncKitReplayTests.swift#L568-L631) uses simulated peers. The [merge check](04-where.md#when-to-freeze-the-model) still needs evidence from actual supported versions.
 
+### The same edit on either side of an upgrade
+
+A v6 phone saves an Ontario stay with arrival and departure both on March 10. Under the [illustrative v7 rule](02-local-contexts.md#migrate-ordinary-domain-objects) that stay becomes a day visit. **With the same edits and starting state, crossing the upgrade boundary should give the same observable result.** Change only when the service accepts the save.
+
+| What happened to the original commit? | What the updated phone must establish |
+| --- | --- |
+| Accepted under v6, reply lost | Recognize the original commit in the history or its checkpoint. Migrate the accepted stay once without resubmitting the queued copy. |
+| Still offline when another device activated v7 | Reject a delayed v6 upload. After updating, verify the account and history, check for prior acceptance and apply the declared transition to the queued change. |
+| Acceptance still unknown | Keep the original queued. Establish coverage before publishing a conversion that could duplicate an accepted stay. |
+
+In the first two runs, start a fresh reader. Require one visit with the same identity, day, region, references and authorship. Count exactly one planned Ontario day and leave recorded presence unchanged. Retry after a crash and then delete the visit. A late delivery of the v6 save cannot recreate it.
+
+Keep the [authored tree](#send-one-outer-commit) immutable. Recover the source model, original revisions and what the author saw. Carry the identity of the original commit through conversion so retries can recognize it. A converted representation cannot replace the bytes under an existing commit ID or reach the service as an unauthorized v6 write. Check ownership, eligibility to sync and the [ordinary expiry rules](#test-a-forced-resync) before publishing.
+
+Also try an edit to an existing March 9–10 stay in France. The phone changes its region to Spain while the tablet extends its departure to March 12. The upgrade must preserve both independent edits under the declared field policies. Converting the phone’s stale copy into a fresh whole-object save could shorten the trip. Test whether converting the authored before and after values preserves the intended edit. Do not assume that transforming the latest row is sufficient.
+
+**What if only the combined edits create a day visit?** Both devices start with the same March 9–11 stay and edit it under v6.
+
+| Edits available | Arrival | Departure | Result after conversion |
+| --- | --- | --- | --- |
+| Phone moves arrival | March 10 | March 11 | Overnight stay |
+| Tablet moves departure | March 9 | March 10 | Overnight stay |
+| Both independent edits | March 10 | March 10 | One day visit |
+
+Accept both under v6 and then upgrade. The result is one March 10 visit. Now hold either edit offline until after the upgrade. Converting each edit in isolation and then running the new stay validator could trigger a fallback that loses one endpoint. Require the same visit and original endpoint evidence in both orders, including when the first edit has already reached a checkpoint. [Q-04](README.md#q-04) must establish what source evidence the transition needs before that checkpoint can replace the tree.
+
+Force conversion to fail after changing a relationship. Keep the entire affected outer commit pending, including its children. A separate valid GPS commit can proceed if the history is admitted and its dependencies are satisfied. A sample inside the failed commit cannot publish on its own. Block access when the required baseline itself cannot be migrated.
+
+[Q-04](README.md#q-04) still needs a publication design. Compare publishing a shared converted baseline with having each device derive the same result. Race two upgraders, interrupt installation and deliver an old save after compaction. Require consistent identity, coverage and atomic visibility in either design. The earlier compaction and equivalence models do not establish these properties across upgrades.
+
+Before adoption, extend the [retirement checks](#retire-a-whole-commit-tree) in PlusCal with both delivery orders and the two endpoint edits. Run `./tla-check CloudSyncKitCommitVisibility CloudSyncKitCompaction CloudSyncKitEquivalence`. Witness each order and compare a full history with a checkpoint followed by the same edits. Require counterexamples for minting a fresh visit ID on retry, dropping an unconfirmed edit on upgrade, losing a valid endpoint through premature validation and exposing a visit before its references are updated. Replay the traces against the adapter.
+
 ## Recover without syncing an issue
 
 Start with stays on March 1–10 and 10–20. The phone moves the shared day to 12. The offline tablet later shortens the second stay to end on March 11. Falling back to March 10–11 for just that stay would split the move. Configure the [linked rule](02-local-contexts.md#which-rule-still-fails-after-merging) to request resolution and reject the split immediately.
@@ -480,6 +512,8 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 
 ## Refinement and resume point
 
+December 21 · compare [one stay on either side of an upgrade](#the-same-edit-on-either-side-of-an-upgrade), including a lost receipt, a concurrent edit and a retry after retirement. Use standalone fixtures until the context API is available.
+
 December 21 · verify the [shared vector and both sheets](#send-one-outer-commit) under split delivery, retries and retirement. Distinguish common history from the exact revisions each edit used.
 
 December 21 · verify [action commits](#send-one-outer-commit) across restart and [owner deletion](#validation-across-versions) against a delayed child. The earlier experiments predate these rules.
@@ -496,4 +530,4 @@ December 19 · outline only. No adapter or trial yet. Try [the clock orders](exp
 
 After 01, bound the comparison and define rejection criteria before implementation. When live work resumes, use Development Simulator trials before arranging signed physical checks. The existing pause on live work stands. If no viable design protects the same history, return the smallest failing sequence and leave [Q-04](README.md#q-04) unresolved.
 
-[US-01–04 · R-02–09](README.md#requirements) · [X-01–04](README.md#exclusions)
+[US-01–04 · R-02–10](README.md#requirements) · [X-01–04](README.md#exclusions)

@@ -226,6 +226,20 @@ Change just the [inputs declared by a validator](02-local-contexts.md#what-trave
 
 Change only the date group's treatment of hidden edits. Require a new schema revision and [mixed-version replay](03-transport.md#validation-across-versions) through the departure extension. Comparing just the initial March 1–8 result would miss the change. Block incompatible readers before they apply the wrong rule.
 
+### Check migrations before merge
+
+Every incompatible change needs a [declared transition](02-local-contexts.md#migrate-ordinary-domain-objects) for supported stored data and unpublished commits. Freeze the source and destination revisions, rule identifiers, order, failure behavior and any intended removals with the model. A rule-only change can declare that no rewrite is necessary. Check its behavior against historical inputs anyway.
+
+Use a separate synthetic example. An Ontario stay with arrival and departure both on March 10 under v6 becomes one `DayVisit` under v7. A March 9–10 stay in France remains a stay. Freeze the original saves, their references and the expected results independently of the migration.
+
+Run the Ontario save [on either side of the upgrade](03-transport.md#the-same-edit-on-either-side-of-an-upgrade). First let the service accept it under v6 and lose the reply. Then start again and leave it queued until v7. Require one planned Ontario day with the same visit ID, author and references in both runs. Verify the overnight stay survives. Repeat from an earlier supported revision that skips an app release. Verify each required transition in order.
+
+Include a stay whose arrival and departure windows touch on March 10 but allow other dates. Keep it as a stay. In a separate fixture, [two independent edits](03-transport.md#the-same-edit-on-either-side-of-an-upgrade) narrow March 9–11 to exactly March 10. Require one visit even if only one edit reached a checkpoint before the upgrade. A test that converts only isolated rows would miss this case.
+
+Fail CI for a missing path, a known valid input that cannot migrate, an undeclared removal or different results after retry. A declared failure handler cannot excuse an unsupported case in the fixtures. Separately inject an unexpected conversion error. Verify rollback and retained evidence. Withhold part of a commit and require recovery of that part before conversion. A passing fixture suite cannot prove that every input will convert.
+
+These checks cover upgrades within CloudSyncKit. The [one-time export](#start-one-history-from-one-verified-export) and the development replacement below keep their separate rules.
+
 ### Replacing an experimental development build
 
 Repeat the color example in an [installable PR](../../Where/DISTRIBUTION.md#L154-L157) that closes without merging. Reinstall Where Dev from `main`. If it cannot open the experimental local model, let CloudSyncKit [replace that development copy](02-local-contexts.md#replace-an-expired-copy) and lose its unpublished edits, even if it synced recently. Keep the merge history on `main`. A disposable local model needs no permanent snapshot or migration merely because someone installed the PR.
@@ -244,8 +258,10 @@ Require an independently verified restore, a trustworthy first read, a way to pr
 
 ## Refinement and resume point
 
+December 21 · exercise [migration checks](#check-migrations-before-merge) with frozen synthetic inputs after 02 and 03 establish conversion and replay. No change to Where’s actual stay rules is proposed.
+
 December 21 · after 02 and 03, verify that the [stay workflow](#prove-one-workflow-before-moving-the-rest) gives the same result when one commit spans several records. Keep transfer and replay inside CloudSyncKit.
 
 December 20 · the owner chose [one verified export](#start-one-history-from-one-verified-export) for the first transition. No integration started. After local and transport evidence, resolve [first-read safety](README.md#q-04) and [commit coverage](README.md#q-06) and review the rehearsal with the owner. Extend existing tests and [architecture enforcement](../../.agents/references/build-system.md#architecture-lint) for the actual dependency. Require `./test --architecture-only`, affected suites and device evidence for the selected paths. Review new dependencies for attribution. This plan does not authorize a release.
 
-[US-01–04 · R-01–09](README.md#requirements) · [X-01–04](README.md#exclusions)
+[US-01–04 · R-01–10](README.md#requirements) · [X-01–04](README.md#exclusions)

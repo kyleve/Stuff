@@ -15,7 +15,7 @@ WhereCore declares what changes mean and reads current values through a context.
 | Decision | Evidence still needed |
 | --- | --- |
 | [Q-06 · What a commit must retain](#q-06) | Preserve [the revision behind an edit](02-local-contexts.md#when-a-later-edit-can-leave-a-gap) and the [unchanged values carried with a save](02-local-contexts.md#what-travels-with-an-edit) across retries, split delivery and retirement. |
-| [Q-04 · When a device can open history](#q-04) | Verify the [first download](03-transport.md#verify-the-first-download), expiry and account changes across interrupted syncs and mixed app versions. |
+| [Q-04 · When a device can open history](#q-04) | Verify the [first download](03-transport.md#verify-the-first-download), [migrations of pending edits](03-transport.md#the-same-edit-on-either-side-of-an-upgrade), expiry and account changes across interrupted syncs and mixed app versions. |
 | [Q-03 · Which transport to use](#q-03) | Establish whether the [local store and CloudKit candidate](03-transport.md#which-work-belongs-to-the-library) deliver those guarantees before adoption. |
 | [Q-07 · Object storage for large files](#q-07) | Deferred until we model attachments. How should a commit identify the exact file version it references? |
 
@@ -112,6 +112,12 @@ A phone records on v6 and a tablet installs v7. The tablet must never silently r
 
 If the traveler [waits for another device](04-where.md#waiting-for-another-device), the tablet stays locked. Even a read-only report could give the wrong day count. The phone can keep recording under v6. Even if the tablet [becomes eligible to record](04-where.md#when-the-tablet-becomes-eligible-to-record), it keeps waiting across restarts. The traveler can confirm the upgrade later or let another device do it. Compatible changes such as adding a stay color keep the same data version and skip this choice.
 
+## Migrating a stay across versions
+
+Suppose a new Where model represents a same-day stay as a day visit. A phone saves March 10 in Ontario while offline. The traveler should see the same visit whether the save reaches iCloud [just before or just after the upgrade](03-transport.md#the-same-edit-on-either-side-of-an-upgrade).
+
+WhereCore declares each transition using [ordinary domain objects in a migration context](02-local-contexts.md#migrate-ordinary-domain-objects). CloudSyncKit runs the steps, validates the result and handles recovery. Expect a conversion for every supported case. [CI should catch missing paths](04-where.md#check-migrations-before-merge). If a conversion unexpectedly fails on a device, preserve the input and withhold the unsafe result. Never infer that the traveler wanted to delete a stay.
+
 ## Before the first edit
 
 A traveler opens a tablet and wants to extend the trip to March 12. The last edit might have been a year ago even though the tablet synced this morning. Or the traveler might have edited the trip yesterday without syncing for months.
@@ -124,6 +130,7 @@ If the time since that sync exceeds the configured retention interval, [Where sh
 
 ## Review focus
 
+- [A queued stay crossing an upgrade](03-transport.md#the-same-edit-on-either-side-of-an-upgrade) Can a lost upload receipt produce two March 10 visits when the phone runs the migration?
 - [Restoring location permission](04-where.md#when-the-tablet-becomes-eligible-to-record) Can a background launch upgrade the account and interrupt the phone after the traveler chose Wait on the tablet?
 - [Waiting for an upgrade](03-transport.md#verify-the-upgrade-before-reopening) The tablet synced this morning. What stops a v6 receipt from opening a v7 report with the wrong day count after an offline restart?
 - [One atomic first commit](03-transport.md#publish-the-first-account-tree) If the phone stops during creation, how does the tablet distinguish an unpublished draft from a published tree that is still downloading?
@@ -262,6 +269,8 @@ December 21 · the owner chose to [keep the newer device locked while waiting](#
 
 December 21 · the owner confirmed that [Wait survives a change in recorder eligibility](#q-04). Updated outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). Next discuss how to handle edits queued under older rules when the app updates. Design only.
 
+December 21 · the owner approved [migrations on ordinary domain objects](#q-04). Updated outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). Next discuss whether each device derives the conversion or one device publishes a shared result. Design only.
+
 ## What crosses the boundary?
 
 WhereCore owns the meaning of a trip, the rules for valid dates and what someone confirmed in a preview. It declares stable identities, field policies, validators and which relationships matter for a result. WhereCore also supplies [the upgrade policy](02-local-contexts.md#who-authorizes-an-upgrade). CloudSyncKit tracks changes, removes duplicates, checks compatibility and runs the rules at each commit. It also owns storage, transfer and observation. The app still chooses the account, store and recording authority through its existing services. Views continue to use [WhereServices](../../Where/WhereCore/Sources/WhereServices.swift).
@@ -344,7 +353,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 - **US-01** A traveler edits the same trip on two offline devices and keeps both independent changes when both can still sync incrementally.
 - **US-02** Someone editing linked stays can dismiss a sheet, undo pending commits newest first while preserving earlier work, or cancel the whole editor. Other screens see only complete saves. An unresolved trip cannot stop independent work.
 - **US-03** A traveler connects once to create a synced history and can finish on a tablet with recording off. Two devices choosing different regions during setup keep both. A replacement phone waits for [the full history](#when-a-new-device-can-open-where) before suggesting setup choices. A returning traveler can edit offline after a recent successful sync on a compatible build. They can defer a shared upgrade and keep recording on the older phone while the newer tablet waits. [Before editing resumes](#before-the-first-edit), a device overdue for sync must check in. Unpublished edits can be lost on confirmed expiry, even after a recent sync. Published changes survive and accounts stay isolated.
-- **US-04** A Where developer can declare a rule once for saves, rollback and imports. Before merging, they can see what changed in the sync model and how it affects older devices.
+- **US-04** A Where developer can declare a rule once for saves, rollback and imports. Before merging, they can see what changed in the sync model and how it affects older devices. They can describe how an upgrade handles both existing records and queued saves using the same domain types as their app.
 
 ## Requirements
 
@@ -359,10 +368,11 @@ These examples constrain the design. The first experiment uses stays and synthet
 | R-07 | Reconcile pending work before seeding one fresh history from a verified export. Other devices join by downloading. Demonstrate preservation across devices, upgrades, backups and recovery before production adoption. | US-03 | [03](03-transport.md#publish-the-initial-history-once), [04](04-where.md#start-one-history-from-one-verified-export) |
 | R-08 | Derive observable resolution issues from retained evidence. Apply the required fallback immediately. Preserve unresolved work, continue independent commits and recheck corrections against current evidence. Sync an explicit choice even when displayed values stay the same. | US-02, US-04 | [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-09 | Require an explicit compatibility choice for every new synced field. Version the effective merge granularity and relationship rules. Check each merge against the previous sync model. Freeze changed models and test mixed versions against independent historical fixtures. Keep the minimum data version separate. [Start a fresh synced history](03-transport.md#which-data-version-starts-a-history) at the creator’s current declared data version. Apply [WhereCore’s upgrade policy](#upgrading-an-existing-history) to an existing history. Honor an explicit Wait on that installation for the pending upgrade, even after recorder eligibility changes. Require clients below the shared minimum to update. [Keep a newer client locked](04-where.md#waiting-for-another-device) until it verifies the data version it requires and passes the usual access checks. | US-03, US-04 | [02](02-local-contexts.md#adding-a-synced-field), [03](03-transport.md#replay-past-models), [04](04-where.md#when-to-freeze-the-model) |
+| R-10 | Declare versioned transitions for incompatible changes. Run automatic or custom migrations against ordinary domain objects in a private context. Validate and apply each complete change atomically. Require explicit destructive steps and preserve unexpected failures for recovery. Compare the same edit before and after an upgrade, including retries and original authorship. | US-01, US-03, US-04 | [02](02-local-contexts.md#migrate-ordinary-domain-objects), [03](03-transport.md#the-same-edit-on-either-side-of-an-upgrade), [04](04-where.md#check-migrations-before-merge) |
 
 ## Exclusions
 
-- **X-01** Limit the first release to demonstrated Where cases. Merge policies may select or combine existing values. Capture declared validation inputs. Defer general tracking of reads and writes between commits. Retain the [evidence for complete delivery](#q-06). Synthesis of new values is out of scope. No general relationship engine, counter library, universal schema migration or second consumer required.
+- **X-01** Limit the first release to demonstrated Where cases. Merge policies may select or combine existing values. Capture declared validation inputs. Defer general tracking of reads and writes between commits. Retain the [evidence for complete delivery](#q-06). Merge policies cannot synthesize new values. A declared model migration may convert a stay into its replacement. No general relationship engine, counter library, universal schema migration or second consumer required.
 - **X-02** Keep production launch, the separate control record, backups and automatic mirroring unchanged during experiments. No personal data, deployment, zone cleanup or retirement of existing protections.
 - **X-03** No implicit deletion from absence or cleanup, silent exclusion of unsupported data, or expiry of deletion evidence based solely on elapsed time.
 - **X-04** No final backend, wire format or Swift API commitment. No permanent event log, second database or general conflict recovery UI required. Do not sync a separate issue record or require Where to prompt for a resolution.
@@ -416,7 +426,7 @@ December 21 · the owner chose [last write wins per link](02-local-contexts.md#d
 
 ### Q-04
 
-**Open · R-04–07, R-09, blocks production and evidence removal.** What proves a fresh reader has a complete baseline? When can an old installation safely return after evidence has been retired? Review [#738's outstanding questions](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/README.md#q-04) in [03](03-transport.md) and [04](04-where.md). Account isolation and recovery must survive a switch without reinstating the legacy control zone as a launch dependency.
+**Open · R-04–07, R-09–10, blocks production and evidence removal.** What proves a fresh reader has a complete baseline? When can an old installation safely return after evidence has been retired? Review [#738's outstanding questions](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/README.md#q-04) in [03](03-transport.md) and [04](04-where.md). Account isolation and recovery must survive a switch without reinstating the legacy control zone as a launch dependency.
 
 December 20 · [forced resync](#when-a-device-must-start-fresh) now permits a narrower recovery guarantee for unpublished edits. In [03](03-transport.md#test-a-forced-resync), establish how to verify expiry and the replacement for the same history and reject late uploads from the expired copy. Until then, ordinary refresh rules apply.
 
@@ -461,6 +471,8 @@ December 21 · the owner agreed to [automatic upgrades by eligible recorders and
 December 21 · the owner chose [a locked tablet while waiting](04-where.md#waiting-for-another-device) for the first release of CloudSyncKit. Maintaining older rules would complicate every upgrade, and read-only access could still show incorrect reports. Require [verification before reopening](03-transport.md#verify-the-upgrade-before-reopening), including after an offline restart. Demonstrate that a recent receipt for the old version cannot open the new one.
 
 December 21 · the owner confirmed that [choosing Wait still applies after granting location permission](04-where.md#when-the-tablet-becomes-eligible-to-record). The choice blocks automatic upgrades on that installation for the pending change. It leaves explicit confirmation and upgrades elsewhere available. [Check the choice before sending](03-transport.md#authorize-a-data-version-upgrade), including after a restart. The current publication model assumes fixed eligibility.
+
+December 21 · the owner agreed to versioned migrations using [ordinary domain objects](02-local-contexts.md#migrate-ordinary-domain-objects) and questioned how often conversion should be impossible. Treat failure as exceptional. Require a declared transition for supported inputs, check it [before merge](04-where.md#check-migrations-before-merge) and keep a safe fallback for unexpected failures. Test [equivalent results across the upgrade](03-transport.md#the-same-edit-on-either-side-of-an-upgrade). Where to publish the conversion and how to prove coverage for pending commits remain open.
 
 ### Q-05
 
@@ -695,9 +707,11 @@ December 21, 2026 · source `7c7a6fb9c` on #754. Reviewed [waiting for an upgrad
 
 December 21, 2026 · source `3a762e60a` on #754. Reviewed [Wait after a permission change](04-where.md#when-the-tablet-becomes-eligible-to-record) across 02–04. An independent reader asked whether GPS had to be running. Clarified [how Where checks eligibility](02-local-contexts.md#who-authorizes-an-upgrade) while locked. Independent technical review found no material issues. Checked the choice across restart, account switches and retry by inspection, plus links and dependencies. The proposed [publication checks](03-transport.md#authorize-a-data-version-upgrade) still need a model with changing eligibility.
 
+December 21, 2026 · source `ff39693fa` on #754. Reviewed [model migrations](#migrating-a-stay-across-versions) across 02–04. An independent reader flagged ambiguity between schema revisions and data versions. Named both model snapshots and made the CI example self-contained. Independent technical review identified [two edits that only together create a visit](03-transport.md#the-same-edit-on-either-side-of-an-upgrade) and [date windows](../../Where/WhereCore/Sources/Forecasting/PlannedStay.swift#L82-L91) that touch without fixing both endpoints. Added both cases and checked the requirements, links and dependencies. Existing experiments do not verify migration behavior.
+
 ## Review and delivery
 
-[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Subsequent design decisions in 02–04 postdate 01a's checks. The equivalence revision covers 01b and adds the resulting checks to outlines 02 and 03. The whole-tree decision revises those two outlines. The commit transfer and validation input revisions cover outlines 02–04. The declaration revision covers outlines 02 and 03. Ownership, validation lifetime and shared revision history apply to outlines 02–04. The merge granularity decision covers outlines 02–04 and the roadmap. The decision about concurrent edits to one membership updates outlines 02 and 03. The explicit field declarations, two independent links and single reschedule action cover outlines 02–04. The shared publication point covers outlines 03 and 04. Online creation, the shared Account tree with independent region choices, initialization without recording, the starting data version, atomic initialization, upgrade authorization, waiting for an upgrade and honoring Wait after a permission change cover outlines 02–04.
+[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Subsequent design decisions in 02–04 postdate 01a's checks. The equivalence revision covers 01b and adds the resulting checks to outlines 02 and 03. The whole-tree decision revises those two outlines. The commit transfer and validation input revisions cover outlines 02–04. The declaration revision covers outlines 02 and 03. Ownership, validation lifetime and shared revision history apply to outlines 02–04. The merge granularity decision covers outlines 02–04 and the roadmap. The decision about concurrent edits to one membership updates outlines 02 and 03. The explicit field declarations, two independent links and single reschedule action cover outlines 02–04. The shared publication point covers outlines 03 and 04. Online creation, the shared Account tree with independent region choices, initialization without recording, the starting data version, atomic initialization, upgrade authorization, waiting for an upgrade, honoring Wait after a permission change and model migrations cover outlines 02–04.
 
 | Decision | Named revision |
 | --- | --- |
@@ -746,3 +760,4 @@ December 21, 2026 · source `3a762e60a` on #754. Reviewed [Wait after a permissi
 | [Upgrade authorization](04-where.md#when-can-a-tablet-upgrade-an-existing-history) | `e05fcc78-e389-4e45-bf3b-40028eb000eb` |
 | [Waiting for an upgrade](04-where.md#waiting-for-another-device) | `0b6042ef-b4d2-4689-a9cd-2751bd7b3c2a` |
 | [Wait after a permission change](04-where.md#when-the-tablet-becomes-eligible-to-record) | `1d268b6c-661d-49da-9a81-4e3d6e1f5b47` |
+| [Migrations on domain objects](02-local-contexts.md#migrate-ordinary-domain-objects) | `511661a4-2658-4898-8248-afd73d7eb381` |
