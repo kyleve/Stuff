@@ -36,7 +36,7 @@ Illustrative race in H. Both devices have already saved locally.
 
 Keep the original commit ID, author, edit time and causal history. Recheck account, generation, compatibility and support for the writer’s starting state before retrying.
 
-A lost reply leaves the tablet uncertain whether 42 succeeded. A newer head alone cannot answer that question. Establish how to verify each commit’s identity and coverage even after [retirement](#retire-a-whole-commit-tree). Keep uncertain work pending under the [recovery rules](#test-a-forced-resync).
+A lost reply leaves the tablet uncertain whether 42 succeeded. A newer head alone cannot answer that question. Check [which commits were published](#which-commits-were-published) even after [retirement](#retire-a-whole-commit-tree). Keep uncertain work pending under the [recovery rules](#test-a-forced-resync).
 
 Repeat with a different edit winning 42. Lose the reply to the tablet again and replace 42 with a checkpoint. Both runs end at the same number. In the first, confirm the original commit without publishing it again. In the second, prove the original is absent and retry it under the same ID while the writer remains eligible.
 
@@ -370,6 +370,31 @@ For an incompatible change to day counts, check that the old reader blocks befor
 
 Test with preserved reader and writer behavior where the outcome depends on code. Replaying JSON through today's rules alone cannot demonstrate how a distributed build behaves. The [phase 01 replay](../../Where/WhereCore/Tests/CloudSyncKitReplayTests.swift#L568-L631) uses simulated peers. The [merge check](04-where.md#when-to-freeze-the-model) still needs evidence from actual supported versions.
 
+### Which commits were published?
+
+The phone numbers its own saves. P17 is a March 10 Ontario stay and P18 is an independent GPS sample. The phone loses the reply for P17. The tablet can see P18 when it upgrades to v7 and publishes a checkpoint through batch 40. Treating the later GPS save as proof that the stay arrived could silently drop the stay.
+
+**Keep the exact set of published outer commit IDs for the lifetime of each history.** Every checkpoint must identify precisely the commits published through its boundary, including those whose effects have since lost a conflict or been deleted. Retire [whole trees](#retire-a-whole-commit-tree) when safe. Keep the publication evidence even after the writer's old copy expires.
+
+Try encoding the set as ranges of sequence numbers per writer within the account, generation and history. Compare two runs with the shared head still at batch 40 and the phone's starting state still supported.
+
+| What reached publication before the upgrade? | Verified checkpoint | What the updated phone does with P17 |
+| --- | --- | --- |
+| Both the stay and GPS sample | P1–P18 | Confirm P17 and remove it from the queue. |
+| Only the GPS sample after P16 | P1–P16, P18 | Migrate the pending stay and retry under its original identity. Only acceptance closes the gap. |
+
+Read the verified checkpoint **and all subsequent batches through the exact head revision** before concluding that a commit is absent. In a third run, the phone verifies a v6 checkpoint through 40 with the same gap as the second row. It submits P17 against that exact head revision. The service accepts it in batch 41 but the phone loses the reply.
+
+The tablet verifies 41 before activating v7. Withhold 41 from the phone through restart. The phone sees that the head requires 41 and keeps P17 queued without resending. Finding P17 in the verified batch clears the queue entry.
+
+The [version vector](02-local-contexts.md#what-each-revision-tells-us) describes what the author had seen. Only publication adds an ID to the set. A staged tree, even one with every part uploaded, can lose the race. Store converted parts separately from the immutable original. Recheck eligibility and condition publication on the same [head revision](#when-two-writers-want-the-same-number) used to establish absence. If it changes, verify again. Never reuse an identity [after restoring a copy](#test-a-forced-resync).
+
+The [local deadline](#when-can-a-device-edit-offline) triggers a check-in. A device past it can still catch up if the service supports its starting state. Even a phone that synced yesterday can need a replacement if other writers have since caused its starting state to expire. Once the service confirms expiry and rejects even delayed writes from that copy, follow [forced resync](#test-a-forced-resync). The verified replacement can drop unpublished work. Expiry never removes a published ID.
+
+Extend [01a](01a-compaction.md#verification-and-limits) to compare the checkpoint set with an independent record of accepted outer commits through the same boundary. Track the phone’s verified revision, each retry it sends and each service acceptance separately. A retry while 41 is missing must fail the check even if the service ignores the duplicate. The [original model](../../Where/Specifications/CloudSyncKitCompaction/CloudSyncKitCompaction.tla#L49-L57) skips already covered writes.
+
+Run `./tla-check CloudSyncKitCompaction` after adding migration, two successive checkpoints and expiry of the writer’s copy. Require failures for filling a gap from the largest sequence, counting staged parts, retrying before checking later batches or forgetting an expired writer. Replay against the adapter and [measure fragmented ranges](02-local-contexts.md#measure-local-costs). The existing model does not verify these cases.
+
 ### The same edit on either side of an upgrade
 
 A v6 phone saves an Ontario stay with arrival and departure both on March 10. Under the [illustrative v7 rule](02-local-contexts.md#migrate-ordinary-domain-objects) that stay becomes a day visit. **With the same edits and starting state, crossing the upgrade boundary should give the same observable result.** Change only when the service accepts the save.
@@ -571,6 +596,8 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 - **On reconnect.** Show that older edits and deletes cannot destroy unseen incompatible data. Delayed required dependencies need recovery or an explicit unavailable result. Empty history and an incomplete download must remain distinguishable.
 
 ## Refinement and resume point
+
+December 21 · [verify P17](#which-commits-were-published) with a lost reply, an independent later save and a missing batch. Check that expiry blocks delayed writes without erasing earlier publications.
 
 December 21 · compare [quarantine and an explicit clear](#quarantine-through-a-checkpoint) through a checkpoint and subsequent repair. Deliver the clear on both sides of repair.
 

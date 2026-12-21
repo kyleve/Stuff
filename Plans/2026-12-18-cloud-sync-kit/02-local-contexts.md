@@ -736,6 +736,8 @@ Import 10,000 synthetic stays in one outer commit with children. Replace the edi
 
 ### Measure local costs
 
+Track [published commit IDs](03-transport.md#which-commits-were-published) separately from the author's observed history. After the trees retire, four published IDs can still take one range (P1–P4) or four (P1, P3, P5, P7). Compare both patterns with the same number of published IDs. Measure bytes and lookup time after reopening, filling gaps and replacing expired copies. Include retired writers. Check that a retry finds its original ID even when no field still uses it.
+
 Encode the same saves twice. Share [one vector per outer commit](#what-each-revision-tells-us) in one run and repeat the writer counters on each edit as in the [phase 01 replica](../../Where/WhereCore/Tests/CloudSyncReplica.swift#L57-L72) in the other. Keep the logical evidence and save boundaries identical. Include one GPS sample per save as well as a large import. Vary writer count, fields per save and how many edits used a different starting revision. Report bytes for shared history and additional evidence separately. Measure reading one object after the original tree retires.
 
 Repeat [01's measurements](01-replay.md#what-grows-with-each-save) using disposable files with explicit URLs and sync disabled, following [TemporaryHistoryStore](../../Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L150-L179). Measure the database and sidecars at the same lifecycle point. Report cold open, linked reads, durable save latency, observation delay, memory and disk growth. Include five years of synthetic hourly GPS samples and repeated corrections. Store immutable samples and attachment bytes once where possible.
@@ -753,6 +755,8 @@ An [unsupported experimental development copy](04-where.md#replacing-an-experime
 Keep `.resyncRequired` across restart while a fresh download is needed. Stay locked with Retry while offline or while [an upload is uncertain](03-transport.md#test-a-development-replacement). Preserve device-only consent and account and version checks. Install the replacement and retire the old queue together only after [verifying the download](03-transport.md#verify-the-first-download). This local replacement sends no tombstones and never resets the shared history.
 
 ## Refinement and resume point
+
+December 21 · [measure publication history](#measure-local-costs) through restart and replacement. A later independent GPS sample must leave an unpublished stay queued.
 
 December 21 · exercise a [migration context](#migrate-ordinary-domain-objects) on disk with an exact same-day stay. Interrupt the replacement and verify rollback, stable identity and validation before visibility. Check that conversion alone queues no upload. Verify that an interrupted preparation leaves the prior state and pending work intact. Compare [both failure policies](#how-a-migration-handles-failure) with the same complete input. Verify [repair eligibility](#when-a-quarantined-value-can-return) after an unrelated edit, a rename and a clear.
 
