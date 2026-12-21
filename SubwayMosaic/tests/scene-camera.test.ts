@@ -5,7 +5,7 @@ import { sceneCamera } from '../src/rendering/scene-camera.ts';
 
 void test('each background margin reframes the whole cabinet, even for a phone or panoramic export', () => {
     for (const view of ['led', '3d'] as const) {
-        const [w, h, front, back] = view === 'led' ? [2.5, .91, .155, -.45] : [3.3, .56, .03, -.38];
+        const [w, h, front, back] = view === 'led' ? [2.5, .91, .155, -.45] : [3.3, .46, .03, -.38];
         for (const aspect of [.25, 9 / 19.5, .9997, 1, 16 / 9, 2.9, 12]) {
             let previous = 0;
             for (let margin = -1; margin <= 6; margin += .5) {
@@ -29,7 +29,7 @@ void test('each background margin reframes the whole cabinet, even for a phone o
 
 void test('the arrival board and lightbox face the camera straight on', () => {
     for (const view of ['led', '3d'] as const) {
-        const [w, h] = view === 'led' ? [2.5, .91] : [3.3, .56];
+        const [w, h] = view === 'led' ? [2.5, .91] : [3.3, .46];
         const camera = sceneCamera(view, 2.9, true, 1);
         camera.updateMatrixWorld();
         const left = new Vector3(-w, h, 0).project(camera);

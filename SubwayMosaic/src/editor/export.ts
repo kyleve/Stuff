@@ -1,3 +1,4 @@
+import { familyFor } from '../signs/agencies.ts';
 import { isFlat, type Artwork } from '../signs/signs.ts';
 import { modelSurface } from '../rendering/context.ts';
 import type { ExportFrame } from '../mosaic/layout.ts';
@@ -317,7 +318,10 @@ export function setupExport(getDesign: () => Artwork) {
         if (svgOnly) byId<HTMLInputElement>('svg').checked = true;
         else if (png.disabled) png.checked = true;
         png.disabled = svgOnly;
-        if (svgOnly) {
+        if (['stripe', 'lightbox', 'bartWay'].includes(familyFor(design))) {
+            vectorDetail.textContent = 'SVG saves the front view with outlined lettering. Lines with unsupported characters use local fonts. '
+                + (svgOnly ? 'A 3D PNG requires WebGL 2.' : 'Choose PNG to keep the 3D scene.');
+        } else if (svgOnly) {
             vectorDetail.textContent = 'SVG saves the editable artwork. A 3D PNG requires WebGL 2.';
         } else if ('kind' in design && design.kind === 'street') {
             vectorDetail.textContent = design.flat ? 'Vector plates on a transparent background.'
