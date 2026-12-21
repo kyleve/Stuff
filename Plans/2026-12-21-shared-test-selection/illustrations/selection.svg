@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 488" width="560" height="488" role="img" aria-labelledby="title detail">
+  <title id="title">Where the proposed CI makes each decision</title>
+  <desc id="detail">Linux checks the complete event and separates independent jobs. Eligible native changes reach the Mac builder. The Mac follows all consumers, then passes a validated selection to unit and snapshot workers. Uncertain inputs require full coverage. Results must prove what ran before reuse.</desc>
+  <defs>
+    <marker id="end" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#446578"/></marker>
+    <style>
+      text {font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif; text-anchor:middle; fill:#17384c; font-size:16px}
+      .label {font-size:14px; font-weight:700; letter-spacing:1px}
+      .bold {font-weight:600; font-size:18px}
+      .wire {fill:none; stroke:#446578; stroke-width:2; marker-end:url(#end)}
+    </style>
+  </defs>
+  <rect width="560" height="488" rx="16" fill="#f5f8fa"/>
+  <text class="label" x="280" y="29">FRESH PR RUN  ·  AFTER FILTERING IS ENABLED</text>
+  <rect x="18" y="45" width="524" height="69" rx="10" fill="#deebf6"/>
+  <text x="280" y="72" class="bold">Linux checks the complete change</text>
+  <text x="280" y="96">Event revisions, paths, file modes and prior results</text>
+  <path class="wire" d="M116 114V155"/>
+  <path class="wire" d="M384 114V155"/>
+  <text x="103" y="140" style="text-anchor:end">Checks</text>
+  <text x="371" y="140" style="text-anchor:end">Native work</text>
+  <rect x="18" y="160" width="196" height="202" rx="10" fill="#deebf6"/>
+  <text class="bold" x="116" y="192">Independent jobs</text>
+  <text x="116" y="226">Guidance and lint</text>
+  <text x="116" y="252">Tools and web</text>
+  <text x="116" y="278">Host and architecture</text>
+  <text x="116" y="304">Affected models</text>
+  <rect x="228" y="160" width="314" height="100" rx="10" fill="#cceee7"/>
+  <text class="bold" x="385" y="189">Mac builder runs the selector</text>
+  <text x="385" y="216">SwiftPM and project manifests</text>
+  <text x="385" y="240">All owners and dependents</text>
+  <path class="wire" d="M385 260V288"/>
+  <rect x="228" y="293" width="314" height="69" rx="10" fill="#cceee7"/>
+  <text class="bold" x="385" y="320">Unit and snapshot workers</text>
+  <text x="385" y="345">Uncertain selection → full suite</text>
+  <path class="wire" d="M116 362V389H279V407"/>
+  <path style="fill:none;stroke:#446578;stroke-width:2" d="M385 362V389H279"/>
+  <rect x="18" y="412" width="524" height="58" rx="10" fill="#17384c"/>
+  <text x="280" y="436" class="bold" style="fill:#ffffff">Verify what ran before reusing it</text>
+  <text x="280" y="457" style="fill:#e1edf6">Same inputs, successful jobs and complete coverage</text>
+</svg>
