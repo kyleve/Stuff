@@ -30,7 +30,7 @@ Detail all three phases. The owners and execution interfaces already exist. The 
 
 - Updated 2026-12-21 against `889850e40` on `ci/narrow-pr-test-selection`. The owner requested a plan on #799, including production changes, macOS selection, automatic model checks and a nightly full run on changed main.
 - The owner reviewed the proposal and requested execution of all three phases on #799. Rechecked the clean branch at `25db91dea`, PR discussions and dependencies on December 21. No pending feedback.
-- [01 shipped to the PR](01-shared-decision.md#resume-point) at `0d62ce1dd`. [02 is underway](02-compare-on-ci.md#resume-point). Codex coordinates the work on `ci/narrow-pr-test-selection` in `/private/tmp/stuff-ci-selection.LdztYzZB/Stuff`. The graph, models and runner workers for 01 and the routing, Actions, result export and offline comparison workers for 02 return their changes, checks and remaining gaps to Codex for integration, review, publication and reporting. The later phases require their preceding results.
+- [01 shipped to the PR](01-shared-decision.md#resume-point) at `0d62ce1dd`. [02 is awaiting publication and hosted evidence](02-compare-on-ci.md#resume-point). [03’s nightly safeguard](03-verified-rollout.md#resume-point) is implemented locally through `283f64fbe`. The PR worktree uses SSH for pushes. The login agent has no unlocked signing key. Publish the branch after SSH authentication succeeds, then verify the hosted run. Codex coordinates the work on `ci/narrow-pr-test-selection` in `/private/tmp/stuff-ci-selection.LdztYzZB/Stuff`. The graph, models and runner workers for 01 and the routing, Actions, result export and offline comparison workers for 02 return their changes, checks and remaining gaps to Codex for integration, review, publication and reporting. For 03 the controller worker owns CircleCI polling and the Actions worker owns the schedule and history check. Both return evidence to Codex on this branch. Rollout depends on hosted results.
 
 ## Discovery and evidence
 
@@ -112,4 +112,4 @@ Initial proposal **Shared test selection on macOS** · `5dbfa397-0a07-4bba-9ae7-
 
 ## Outcome
 
-Local selection is implemented on #799. The Mac comparison is implemented and awaiting hosted evidence. Hosted filtering remains off.
+Local selection is implemented on #799. The Mac comparison and nightly full check are committed locally. Both await publication and hosted evidence. Filtering remains off.

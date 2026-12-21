@@ -1,6 +1,6 @@
 # 03 — Enable affected tests behind verified coverage
 
-- Status: ready
+- Status: blocked
 - Depends on: [02 · Compare on CI](02-compare-on-ci.md)
 - Shared context: [Overview](README.md) · [R-05 to R-07](README.md#requirements) · [US-03](README.md#user-stories)
 
@@ -86,18 +86,25 @@ Before any build, an unusable candidate chooses explicit full coverage. A broken
 
 [Q-02 and Q-04](README.md#questions-and-resolutions) set the production and nightly requirements on December 21. The rollout order, time of night and comparison minimum are engineering proposals.
 
+- [x] Implement and test the independent full nightly safeguard locally.
 - [ ] Deploy and verify the safety net and collect comparisons.
 - [ ] Verify workers and reuse with filtering disabled.
 - [ ] Enable eligible classes separately, measure results, review and publish.
 
 ## Execution record
 
-Pending. Record adopted revision, each PR, comparison cohorts, nightly and filtered run links, coverage, costs, failures and any reverted policy here.
+December 21, 2026. For [#799](https://github.com/kyleve/Stuff/pull/799) and proposal `5dbfa397-0a07-4bba-9ae7-6a86c0a492ac`, `d80e4d6c0` shares CircleCI polling and `283f64fbe` adds the [07:17 UTC schedule](../../Tools/README.md#nightly-full-validation-on-changed-main). The controller checks both revisions, setup, final workflow and worker identities. No signing or publication parameters are sent. Only a complete successful GitHub attempt and its marker can skip an unchanged night. Review reproduced two cases now covered by regressions. Verification rejects a partial model list and a retry reruns full even when an older night succeeded. The existing PR workflow supplied a real example of the setup tag and worker names, but no scheduled run has occurred.
+
+A simulated schedule on `283f64fbe` ran the actual classifier without a history token. It selected every worker and conditional suite. `./tla-check` matched all 108 expected outcomes across 13 concerns and `python3 -m Tools.ci_changes --verify` accepted the complete record. This verifies the local invocation and model expectations. It does not establish provider behavior or model the CI protocol.
+
+The CI discovery command passed 171 tests, including unchanged, failed and repeated nights. The combined runner, distribution, shard, import and selection checks passed 197 tests. CircleCI helper discovery passed 42. Shard inventory, ShellCheck, npm lint, guidance and diff checks passed. These test sets overlap. `./test --everything` and [the full artifact checks](02-compare-on-ci.md#execution-record) describe the preceding comparison work.
+
+On `f7fb2956a`, the two-scheme build ran only CreditKitTests and WhereCoreTests through `./test` with the artifact manifest, exporting 1,040 Xcode cases and exactly these two logical owners. Xcode enumeration matched all 85 suites. The intake replay hydrated 16 references and `./snapshot-shards verify-execution` confirmed all four assigned suites. These are manual worker checks with a local simulator. They do not prove the future filter, final coverage job or cost.
 
 ## Resume point
 
-After 02, check its evidence and deployment state. Start [nightly validation](#prove-the-nightly-run) with the unchanged-night and failed-night fixtures. Wait for the actual scheduled proof before enabling filtering.
+Publish the schedule alongside 02 and review its first hosted comparison. After 02 passes, prepare the disabled worker filters and final coverage verifier. Recheck reuse with that evidence. After deployment to main collect a successful changed-main night, an ordinary test-only PR and a production PR. Both stages still require the live controls and seven-day measurements. No merge is authorized.
 
 ## Outcome
 
-No rollout has occurred.
+The nightly safeguard is committed locally. Publication and hosted comparison are blocked as recorded in [02](02-compare-on-ci.md#resume-point). No rollout has occurred.

@@ -1,6 +1,6 @@
 # 02 — Compare the Mac selection with full CI
 
-- Status: executing
+- Status: blocked
 - Depends on: [01 · Shared decision](01-shared-decision.md)
 - Shared context: [Overview](README.md) · [R-01 and R-03 to R-06](README.md#requirements) · [US-01 to US-03](README.md#user-stories)
 
@@ -116,10 +116,12 @@ The Mac adapter reproduced the four pinned [01 replays](01-shared-decision.md#re
 
 The provider change is `f6d49976a` and the diagnostic is `545cc0fa5`. Local checks passed on December 21. These included 148 CI tests, 42 CircleCI helper tests, the 63 selection, import, ownership and workflow tests and 110 runner, shard, pipeline and artifact tests. The sets overlap. The shard check covered 85 suites. ShellCheck, SwiftFormat lint, npm lint, guidance, plan links and diff checks passed. The earlier [Tool Tests failure](https://github.com/kyleve/Stuff/actions/runs/50891809323/job/157090208975) on `0d62ce1dd` was an older graph constructor missing the new resource argument. `a06f4974b` restored compatibility and the corresponding CircleCI helper test now passes. A local build on that revision bound both schemes and the actual ownership map to the Mac proposal. Hosted comparison is pending.
 
+The isolated `./test --everything` on `0d62ce1dd` passed. Its strict snapshot export found 93 cases in all 85 suites. The full unit rerun from `./test --everything --build-artifacts` and `./test --all --test-artifacts` on `a06f4974b` found 3,315 Xcode cases and all 24 logical bundles. Neither export reported missing, skipped-only, duplicate, failed or unexpected assignments. Against those local results the test-only replays each omitted 23 unit bundles and 85 suites. The production replay omitted 18 bundles and nine suites. The shared TestStore helper selected both WhereUI bundles. These diagnostics use two local builds. They cannot replace one complete hosted attempt.
+
 ## Resume point
 
-Inspect the hosted #799 builder and all five worker records with [the comparison procedure](../../Tools/README.md#affected-tests-on-the-mac-builder). Confirm the workflow and independent jobs finished successfully. Record links, identities and failures before accepting 02. Keep native execution full.
+Publish the checked commits over SSH when the login agent can sign. Then inspect the hosted #799 builder and all five worker records with [the comparison procedure](../../Tools/README.md#affected-tests-on-the-mac-builder). Confirm the workflow and independent jobs finished successfully. Record links, identities and failures before accepting 02. Keep native execution full.
 
 ## Outcome
 
-Implemented in comparison mode on #799. Acceptance still requires the hosted run.
+Comparison is committed locally. The workflow update is blocked on SSH authentication. The passing [previous iOS run](https://app.circleci.com/workflow/71607bb3-dff6-4f7f-a651-8e530c883f8d) predates comparison and cannot establish acceptance.
