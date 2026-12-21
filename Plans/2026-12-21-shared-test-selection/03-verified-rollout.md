@@ -1,6 +1,6 @@
 # 03 — Enable affected tests behind verified coverage
 
-- Status: executing
+- Status: blocked
 - Depends on: [02 · Compare on CI](02-compare-on-ci.md)
 - Shared context: [Overview](README.md) · [R-05 to R-07](README.md#requirements) · [US-03](README.md#user-stories)
 
@@ -90,7 +90,7 @@ Before any build, an unusable candidate chooses explicit full coverage. A broken
 - [ ] Deploy and verify the safety net and collect comparisons.
 - [x] Exercise workers and reuse locally with deployment set to comparison.
 - [x] Verify the four-job workflow and coverage artifact on CircleCI.
-- [ ] Prepare the test-only switch for review in a draft PR. Keep main in comparison until the live checks pass.
+- [x] Prepare the test-only switch for review in a draft PR. Keep main in comparison until the live checks pass.
 - [ ] Enable eligible classes separately, measure results, review and publish.
 
 ## Execution record
@@ -127,12 +127,32 @@ The [CI discovery command](../../Tools/README.md#reusing-pr-validation-on-main) 
 
 [CircleCI](https://app.circleci.com/workflow/6ebed074-35e2-4325-91d5-daaa560dcc1a) ran all four jobs. The [verifier](https://app.circleci.com/workflow/6ebed074-35e2-4325-91d5-daaa560dcc1a/job/8d1d13aa-45ca-486c-8d07-49004d57714e) accepted five reports for 24 unit bundles (3,315 cases) and 85 snapshot suites (93 cases). The native evidence reader accepted the real job IDs and dependencies. Insights attributed 31 seconds and three credits to the verifier including startup and workspace attachment, within 850 seconds and 9,028 credits for iOS CI. Setup added 13 seconds and one credit. The executable change forced the full fallback. This validates the verifier without measuring savings.
 
+### Test-only draft on December 21
+
+The follow-up on `codex/ci-test-only-filtering` adopts phase 03 of [#799](https://github.com/kyleve/Stuff/pull/799), revision `5dbfa397-0a07-4bba-9ae7-6a86c0a492ac`. `b2460f65b` keeps full production comparisons readable and rejects filtered runs as controls. `40af1ca9d` checks every declared snapshot Swift source when deciding whether to enumerate the compiled scheme. The previous directory check missed suites added through shared helpers. Regression cases cover additions, moves, deletions and missing history. `6d6079d5d` stages the policy switch and documents rollback. Review also corrected the scheme and reuse guidance.
+
+Local Mac replay used isolated Git changes over `7ae4980d3` with `./test --dry-run --json --base <merge> --head <edit>` through the builder. The merged policy requested all 24 unit bundles and 85 snapshot suites in every row. The table shows the draft assignments on the same inputs after [#798](https://github.com/kyleve/Stuff/pull/798) rebalanced the shards.
+
+| Illustrative input | Unit bundles | Snapshot suites |
+| --- | ---: | ---: |
+| CreditKit attribution test | 1 | 0 |
+| Inspector snapshot test | 0 | 1 |
+| WhereUI shared TestStore helper | 1 | 76 |
+| CreditKit test with README and LaunchLifecycle model | 1 | 0 |
+| CreditKit production source, alone or with its test | 24 | 85 |
+| Each registered Where icon separately | 24 | 85 |
+| Selection policy with a unit edit | 24 | 85 |
+
+The model stayed selected. The 76 WhereUI suites were assigned 30, 20, 26 and zero. The empty intake still requires a report. These nine previews establish assignment behavior only. The draft changes CI code, so it also requires full validation.
+
+Local verification passed 186 CI tests, 64 CircleCI helper tests and 202 related tests with overlap. Shard inventory, ShellCheck, npm lint, guidance and diff checks passed. The independent reviewer rechecked the policy, manual and forced-full routes, comparison rollback and documentation. The draft did not repeat the earlier simulator executions.
+
 ## Resume point
 
-On December 21 the owner requested a draft for the test-only switch after merging #799. Prepare it separately from production filtering. Keep the draft on hold until the checks below pass.
+Keep the test-only PR in draft. Record the links, exact revisions, preview agreement, actual coverage and costs for each outstanding check here before advancing.
 
 **Rollout is blocked on live evidence.** The schedule is now on main. Record a successful changed-main night and complete ordinary comparisons on one test-only PR and one production PR. Follow the reviewed rollout order, controls and seven-day measurements before expanding. No merge is authorized.
 
 ## Outcome
 
-Nightly validation, both filter settings, verified worker assignments and stricter reuse are implemented on #799. Comparison remains active. No class has been enabled and no cost saving has been established.
+Main runs full comparisons. The draft stages test-only filtering. Production filtering remains off. Cost and latency effects are still unknown.
