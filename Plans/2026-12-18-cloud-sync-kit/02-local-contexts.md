@@ -452,6 +452,14 @@ Quarantine must be deterministic. Preserve the original value, identity, revisio
 
 Recover a delayed part of a commit before trying conversion. A [missing migration](04-where.md#check-migrations-before-merge), lost authority or a device running out of space cannot select quarantine. If installation fails after acceptance, keep that device locked and retry locally. The accepted version stands.
 
+### When a quarantined value can return
+
+**Only a later, explicitly declared migration can repair quarantined data.** Reopening the app, syncing, retrying delivery or installing a different build cannot independently restore the value. Replaying the declared repair after an interruption must give the same result.
+
+Check the revision the repair targets. If that value is still quarantined and the repaired result validates, recover it with its original authorship. If the traveler has since replaced it or explicitly cleared it, preserve that decision and its revision. A change to the surrounding object alone cannot tell us whether the traveler edited the quarantined value. Check the recorded edits and decisions. An unrelated change does not cancel a repair. A repair cannot win a conflict merely by running later.
+
+For a [device nickname](04-where.md#what-does-clearing-a-nickname-save), displaying the hardware name is a read. An explicit clear while that fallback is visible is a decision. Give it a revision that supersedes the quarantined revision even though the text on screen stays the same. WhereCore determines which action the traveler took. CloudSyncKit preserves its meaning through [checkpoint recovery](03-transport.md#quarantine-through-a-checkpoint).
+
 ## When to validate
 
 A draft can be incomplete while someone types. At Save, check what the author is committing against the state they edited. Check the proposed result again against the receiving context, including any linked changes. Merge policies choose among competing edits. Validators decide whether a proposed result is permissible. Even a save with no conflicts must pass validation.
@@ -746,7 +754,7 @@ Keep `.resyncRequired` across restart while a fresh download is needed. Stay loc
 
 ## Refinement and resume point
 
-December 21 · exercise a [migration context](#migrate-ordinary-domain-objects) on disk with an exact same-day stay. Interrupt the replacement and verify rollback, stable identity and validation before visibility. Check that conversion alone queues no upload. Verify that an interrupted preparation leaves the prior state and pending work intact. Compare [both failure policies](#how-a-migration-handles-failure) with the same complete input.
+December 21 · exercise a [migration context](#migrate-ordinary-domain-objects) on disk with an exact same-day stay. Interrupt the replacement and verify rollback, stable identity and validation before visibility. Check that conversion alone queues no upload. Verify that an interrupted preparation leaves the prior state and pending work intact. Compare [both failure policies](#how-a-migration-handles-failure) with the same complete input. Verify [repair eligibility](#when-a-quarantined-value-can-return) after an unrelated edit, a rename and a clear.
 
 December 21 · compare [the two list results](#which-changes-compete) locally and after replay. Check [the two 08:30 additions](#does-france-stay-a-favorite) against the same removal. Only one builds on it.
 

@@ -265,6 +265,20 @@ Suppose a new nickname rule rejects a character in an older device name. Today W
 
 Restart and repeat the [checkpoint and repair comparison](03-transport.md#quarantine-through-a-checkpoint) with a fresh reader. A deliberately cleared nickname must stay cleared after repair. An unavailable input requires download, and lack of disk space requires local recovery. Neither can change the chosen interpretation of the record.
 
+### What does clearing a nickname save?
+
+Suppose the original nickname “Travel Phone ✈” is quarantined and the hardware label is “iPhone”. The traveler sees “iPhone” without writing anything. A [later migration](02-local-contexts.md#when-a-quarantined-value-can-return) can convert the original nickname. Test the following cases from that same starting point.
+
+| Traveler action | Authored change | Display after repair |
+| --- | --- | --- |
+| Leave the nickname alone | None | Travel Phone ✈ |
+| Rename to “Work Phone” | Set the nickname to “Work Phone” with a new revision | Work Phone |
+| Explicitly clear the nickname or choose the suggested name | Clear with a new revision, leaving the nickname `nil` | iPhone, from the hardware label |
+
+These examples use [Where’s existing naming convention](../../Where/WhereCore/Tests/RecordingDeviceNameTests.swift#L15-L27). Choosing the exact suggested name “iPhone” has the same meaning as clearing the nickname. Saving the label as a literal string would turn a choice to follow the device name into a fixed nickname. On a device whose label is “iPhone 15 Pro”, entering “iPhone” sets a custom nickname. WhereCore owns that interpretation. The shared recovery rule preserves whichever decision it records.
+
+Today [Settings compares normalized names](../../Where/WhereUI/Sources/Settings/DeviceSettingsRowModel.swift#L65-L74), and [the controller skips an equal value](../../Where/WhereCore/Sources/Devices/DeviceRecordingController.swift#L204-L212). Treating quarantine as just `nil` could swallow an explicit clear at either step. Verify that the clear reaches the context once and survives [a checkpoint and delayed delivery](03-transport.md#quarantine-through-a-checkpoint). Simply opening and dismissing the editor must leave the quarantine untouched.
+
 ### Replacing an experimental development build
 
 Repeat the color example in an [installable PR](../../Where/DISTRIBUTION.md#L154-L157) that closes without merging. Reinstall Where Dev from `main`. If it cannot open the experimental local model, let CloudSyncKit [replace that development copy](02-local-contexts.md#replace-an-expired-copy) and lose its unpublished edits, even if it synced recently. Keep the merge history on `main`. A disposable local model needs no permanent snapshot or migration merely because someone installed the PR.
@@ -283,7 +297,7 @@ Require an independently verified restore, a trustworthy first read, a way to pr
 
 ## Refinement and resume point
 
-December 21 · exercise [migration checks](#check-migrations-before-merge) on independent copies of frozen synthetic inputs after 02 and 03 establish conversion and replay. Check [both failure policies](#when-one-record-cannot-migrate) and verify that failed validation prevents activation. No change to Where’s actual stay rules is proposed.
+December 21 · exercise [migration checks](#check-migrations-before-merge) on independent copies of frozen synthetic inputs after 02 and 03 establish conversion and replay. Check [both failure policies](#when-one-record-cannot-migrate) and verify that failed validation prevents activation. Test [clear and rename intent](#what-does-clearing-a-nickname-save) through both Settings and WhereCore. No change to Where’s actual stay rules is proposed.
 
 December 21 · after 02 and 03, verify that the [stay workflow](#prove-one-workflow-before-moving-the-rest) gives the same result when one commit spans several records. Keep transfer and replay inside CloudSyncKit.
 

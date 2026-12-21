@@ -424,7 +424,9 @@ Before adoption, extend the [retirement checks](#retire-a-whole-commit-tree) in 
 
 ### Quarantine through a checkpoint
 
-Use [the optional device nickname](04-where.md#when-one-record-cannot-migrate) as an isolated example. Start with the same accepted change on a phone and tablet. Both run the migration independently. Under `.quarantine`, both must retain the original nickname with its revision, author, device link and failed rule version. Neither sends a clear, a deletion or a replacement nickname.
+Use [the optional device nickname](04-where.md#when-one-record-cannot-migrate) as an isolated example. Start with the same accepted nickname “Travel Phone ✈” on a phone and tablet. Both run the migration independently. Under `.quarantine`, both must retain the original nickname with its revision, author, device link and failed rule version. Quarantine itself sends no clear, deletion or replacement nickname.
+
+Run two copies of this example. In one, leave the nickname untouched. In the other, have the traveler [explicitly clear it](04-where.md#what-does-clearing-a-nickname-save) and sync that decision. Both devices display “iPhone” in both runs. Now checkpoint each history.
 
 Retire the original commit only when the [checkpoint](#retire-a-whole-commit-tree) preserves the same recovery evidence and satisfies all other retirement checks. A new reader must distinguish a quarantined nickname from an explicit clear even though both display the hardware name.
 
@@ -432,9 +434,11 @@ Start a new reader from the checkpoint alone. Deny access to the retired commit 
 
 Repeat with the nickname change queued offline at activation. The local fallback cannot acknowledge that save or put unpublished data in the shared checkpoint. Apply the [same coverage checks](#the-same-edit-on-either-side-of-an-upgrade) as any other queued edit. If the complete converted commit cannot validate, keep the whole commit pending.
 
-**Open in [Q-04](README.md#q-04).** The quarantined nickname is “Travel Phone ✈”. Where displays “iPhone” until the traveler renames it “Work Phone”. A later repair now understands the original nickname. Decide when to attempt repair and how to keep it from overwriting that newer choice. Also consider an explicit clear while the hardware name is already visible. [Where skips an unchanged nickname](../../Where/WhereCore/Sources/Devices/DeviceRecordingController.swift#L204-L212). Representing quarantine as `nil` alone could make a deliberate clear look like a no-op.
+**Only a [subsequent repair migration](02-local-contexts.md#when-a-quarantined-value-can-return) can recover the nickname.** Restart and sync before that migration. Neither can restore “Travel Phone ✈”. In a third run, rename the device to “Work Phone” before the checkpoint. Preserve that name and its revision through compaction and repair. A save unrelated to the nickname must still allow recovery.
 
-Extend the [equivalence checks](#retire-a-whole-commit-tree) with the two identical display names. Run `./tla-check CloudSyncKitEquivalence` after the extension. Withhold redelivery through the first repair in both runs. Witness successful recovery of the quarantined nickname with the deliberate clear unchanged. Require a counterexample for dropping the original value at compaction. The difference becomes visible when a later migration recovers the nickname. The existing model does not cover this case.
+Roll the clearing device’s clock back before the original edit time. Clear the nickname against the quarantined revision and deliver that decision either before or after another device repairs the value. Reconcile the late save through the [supported upgrade path](#the-same-edit-on-either-side-of-an-upgrade). In both runs the clear [supersedes the original revision](02-local-contexts.md#one-policy-interface) despite its earlier timestamp. Require the same clear revision and author. Retry the repair and redeliver the old nickname. Neither can undo that decision.
+
+Extend the [equivalence checks](#retire-a-whole-commit-tree) with the two identical display names. Run `./tla-check CloudSyncKitEquivalence` after the extension. Withhold redelivery through the first repair in both runs. Witness successful recovery of the quarantined nickname with the deliberate clear unchanged. Require counterexamples for dropping the original value at compaction, losing a clear that leaves the display unchanged and treating the repair as a new competing revision whose later timestamp defeats a delayed clear. The difference becomes visible when a later migration recovers the nickname. The existing model does not cover this case.
 
 ## Recover without syncing an issue
 
@@ -568,7 +572,7 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 
 ## Refinement and resume point
 
-December 21 · compare [quarantine and an explicit clear](#quarantine-through-a-checkpoint) through a checkpoint and subsequent repair.
+December 21 · compare [quarantine and an explicit clear](#quarantine-through-a-checkpoint) through a checkpoint and subsequent repair. Deliver the clear on both sides of repair.
 
 December 21 · verify [the upgrade race](#validate-the-history-before-publishing) against the shared head, including a checkpoint change at the same batch number and a lost reply.
 
