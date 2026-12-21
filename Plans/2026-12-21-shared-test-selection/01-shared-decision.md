@@ -1,6 +1,6 @@
 # 01 — Make the local decision reusable
 
-- Status: ready
+- Status: executing
 - Depends on: None
 - Shared context: [Overview](README.md) · [R-01 to R-03](README.md#requirements) · [US-01 and US-02](README.md#user-stories)
 
@@ -100,16 +100,23 @@ If local and candidate output disagree, retain the wider safe result, save the m
 
 ## Progress
 
-- [ ] Verify Git inputs, graph edges and model handling.
+- [x] Verify Git inputs, graph edges and model handling.
 - [ ] Compare public reports and actual commands, record smoke results, review and publish.
 
 ## Execution record
 
-No implementation checks yet. Record revisions, commands, actual counts and outstanding gaps here.
+[PR #799](https://github.com/kyleve/Stuff/pull/799) implements revision `5dbfa397-0a07-4bba-9ae7-6a86c0a492ac` on `ci/narrow-pr-test-selection`.
+
+- December 21, 2026. `97855d8d0` shares Git mode parsing and validates the complete local or committed model inputs. `python3 -m unittest Tools.Tests.test_tla_selection Tools.Tests.test_tla_check Tools.Tests.test_ci_changes` passed 63 tests.
+- A cold `./tla-check` run in the PR checkout took 129 seconds including setup. All 108 cases across 13 concerns matched the manifest expectations. This measures local execution and exercises the existing bounded models. It does not verify CI scheduling or establish a hosted runtime.
+- `448e864ff` integrated selection and the public command. Ran the acceptance suite above with `Tools.Tests.test_tla_selection`, `test_installer_apps`, `test_installer_site_data` and `test_snapshot_inventory` (179 passes), then `python3 -m unittest Tools.Tests.test_selection_ownership` (10 passes). The Ruby TLA+ command suite passed 3 tests. ShellCheck, npm lint, diff checks and both sync commands under mise passed. Four optional external skills were absent from this checkout.
+- Replayed the four pinned comparisons. #553 selected WhereUITests, #398 dropped from seven bundles to WhereCoreTests, #735 kept six units and WhereUISnapshotTests, and #754 added the three named historical models to WhereCoreTests. Separate one-file Git fixtures swapping the registered PNG data for each appearance selected both WhereTests and ToolsSnapshotTests.
+- Isolated checkout on iOS 27.2, implementation snapshot `d56317d0c` before the final review fixes. A LaunchLifecycle comment produced no native or independent work. Both previewed scenarios executed the checker once and matched all [nine manifest outcomes](../../Where/Specifications/LaunchLifecycle/manifest.json), including seven expected failures. Adding a DemoModeTests.swift comment ran only WhereUITests, passing the same 828 tests as the baseline. Bumper passed 36 tests and enforcement. Flyover, attribution (2 tests) and the backup upgrader (37 tests) passed. No reference images changed.
+- Independent review identified missing-base replays reading local models, noncanonical roots bypassing the overlap guard and linked artwork hiding a consumer. Added regressions and rechecked all three. The missing-base replay at `e0b0babc8` now reports all 16 historical models. The Mac overlap check will join the full builder in 02.
 
 ## Resume point
 
-After authorization, recheck the branch and start with the [mode and documentation fixtures](#preserve-the-comparison-before-classifying-it).
+Publish the reviewed changes on #799, then proceed to [02](02-compare-on-ci.md).
 
 ## Outcome
 

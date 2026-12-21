@@ -29,8 +29,8 @@ Detail all three phases. The owners and execution interfaces already exist. A la
 ### Planning checkpoint
 
 - Updated 2026-12-21 against `889850e40` on `ci/narrow-pr-test-selection`. The owner requested a plan on #799, including production changes, macOS selection, automatic model checks and a nightly full run on changed main.
-- Operation — initial planning, now at handoff. Related work and both providers inspected, [Linear issue](https://linear.app/kve/issue/STU-406) linked, all three phases reviewed and answers integrated below.
-- Next action — await an execution request. Then recheck the branch, PR discussions and dependencies before [starting 01](01-shared-decision.md#resume-point). The later phases require their preceding results.
+- The owner reviewed the proposal and requested execution of all three phases on #799. Rechecked the clean branch at `25db91dea`, PR discussions and dependencies on December 21. No pending feedback.
+- [01 is underway](01-shared-decision.md#resume-point). Codex coordinates the work on `ci/narrow-pr-test-selection` in `/private/tmp/stuff-ci-selection.LdztYzZB/Stuff`. The graph, models and runner workers return their changes, checks and remaining gaps to Codex for integration, review, publication and reporting. The later phases require their preceding results.
 
 ## Discovery and evidence
 
@@ -112,4 +112,4 @@ Initial proposal **Shared test selection on macOS** · `5dbfa397-0a07-4bba-9ae7-
 
 ## Outcome
 
-Implementation has not started.
+Local implementation is underway. Hosted filtering remains off.
