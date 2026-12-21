@@ -1,6 +1,6 @@
 # 01b. Does compacting history change the next edit?
 
-**Status** `ready` · **Depends on** [01 · Versioned objects](01-replay.md) and [01a · Compaction](01a-compaction.md) · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
+**Status** `executing` · **Depends on** [01 · Versioned objects](01-replay.md) and [01a · Compaction](01a-compaction.md) · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
 
 Two phones both show March 1–8. One still has the entire history. The other has only a checkpoint. Now a third device extends the stay to March 12. If the first phone remembers a competing March 9 arrival and the checkpoint forgot it, the phones can show different trips for the first time **after** the extension.
 
@@ -38,8 +38,18 @@ Limit this pass to two finite input sizes and targeted controls. An exhausted ca
 
 This checks the proposed merge behavior for complete inputs. It cannot establish a storage bound, arbitrary policy behavior, safety of partial delivery, expiry or any production implementation. No Swift changes, data removal, live trial or authorization to compact follows.
 
+## What the comparison showed
+
+**A decision can outlive the edit that recorded it.** The tablet accepted March 1 when saving March 1–7. The independent March 12 departure won later. The checkpoint still needed the tablet's decision to reject a late copy of A. Both readers showed March 1–12 with the original arrival, the independent departure and the tablet's own decision.
+
+The [candidate and eight counterexamples](../../Where/Specifications/CloudSyncKitEquivalence/README.md#traces-and-results) distinguish automatic fallback, acceptance and explicit choice. A summary that kept just one of two hidden March 9 arrivals preserved the display, authors and fallback but changed what the next Save would settle. Another that rejected March 9 by value failed only when the other writer's edit arrived.
+
+The candidate retained eligible alternatives, original validated pairs, decisions and the IDs they cover separately from the current winners. It also kept the deletion identity. This was sufficient for these inputs. They cannot tell us the smallest safe representation or how to retire a nested commit.
+
 ## Progress and resume point
 
-December 21 · the owner requested this comparison at design source `ed711dc5c`. Checked [#754](https://github.com/kyleve/Stuff/pull/754) at 15:17 UTC with no review feedback. The owner authorized the bounded verification only. [Review](README.md#plan-review) complete. Next run the comparison under revision `c128a8e9-ac8f-4584-814a-5a8ce288d1ff`. [Q-06](README.md#q-06) remains open for storage and linked delivery.
+December 21 · the owner requested the comparison at `ed711dc5c`. Checked [#754](https://github.com/kyleve/Stuff/pull/754) at 15:17 UTC with no review feedback. Executed [the reviewed plan](https://github.com/kyleve/Stuff/tree/9a30bc979012733dd566bbf687569be686d95af9/Plans/2026-12-18-cloud-sync-kit) under revision `c128a8e9-ac8f-4584-814a-5a8ce288d1ff`. `./tla-check --list` discovered the concern. `./tla-check CloudSyncKitEquivalence` matched all 17 expectations. The small and full searches exhausted 216 and 634,960 distinct states without error or deadlock. Inspected the translation, eight counterexamples and seven reachability traces.
+
+[02](02-local-contexts.md#what-must-hold-across-retries) and [03](03-transport.md#two-deliveries-of-march-9) carry the traces into future checks. Continue [Q-06](README.md#q-06) with the retention of nested commits. No storage or live work requested.
 
 [US-01–03 · R-02–05, R-08](README.md#requirements) · [X-01–04](README.md#exclusions)

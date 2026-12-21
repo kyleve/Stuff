@@ -1,6 +1,6 @@
 # 03. Can CloudKit deliver complete results after missed saves?
 
-**Status** `outline` · **Depends on** [01 · Versioned objects](01-replay.md) and [01a · Compaction](01a-compaction.md) · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
+**Status** `outline` · **Depends on** [01 · Versioned objects](01-replay.md), [01a · Compaction](01a-compaction.md) and [01b · Equivalence](01b-equivalence.md) · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
 
 A phone saves a correction underground and changes iCloud accounts before reconnecting. The correction must survive for the original account. It must never reach the new account.
 
@@ -123,6 +123,8 @@ Both extensions were validated with the original March 1 revision. Preserve that
 In a fresh run, give the tablet A without an explicit decision. At 10:30, save **1–7** from 1–8 on the tablet. Deliver the same independent 11:00 extension. The 12th wins for departure, but the tablet's save still settled A. Require **1–12**. Dropping everything about the losing departure would incorrectly bring back March 9.
 
 **Compact on either side of Save.** Restore 1–8 from a checkpoint before the extension. Repeat the tablet and separate-writer cases without another copy of the hidden arrival. A checkpoint that kept only the displayed dates could lose A in the destination case. Then compact after the tablet's extension and replay both rows on a fresh reader. Retain the scope of acceptance even if an obsolete payload can be retired. Remove a required companion date and require a wait or recovery before selection.
+
+Use each [01b trace](../../Where/Specifications/CloudSyncKitEquivalence/README.md#traces-and-results) as a deterministic adapter test. At each checkpoint give a fresh reader only the proposed replacement. Compare it after every delivery with a reader that kept the entire history. Include a decision arriving ahead of the edits it names, a phone replacing its arrival after clock rollback, and a late edit to a deleted stay with a replacement under a new ID. Verify the exact authors and decisions as well as dates. If the adapter needs more records to interpret a decision, test the wait and recovery before comparing the complete result.
 
 One candidate for [Q-06](README.md#q-06) pairs each outer save's stable writer ID and sequence number with a version vector summarizing what the group had incorporated. Preserve child and field identities, eligible values and the scope of each date edit or explicit decision separately. Compare the incoming edit with the history attached to the save before combining histories.
 
@@ -263,7 +265,7 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 
 ## Refinement and resume point
 
-December 21 · compare [the March 9 cases](#two-deliveries-of-march-9) across consolidation and checkpoint replacement. [01a](01a-compaction.md#verification-and-limits) assumes the required evidence is known. It cannot establish which alternatives a group must retain.
+December 21 · compare [the March 9 cases](#two-deliveries-of-march-9) across consolidation and checkpoint replacement. [01a](01a-compaction.md#verification-and-limits) assumes the required evidence is known. It cannot establish which alternatives a group must retain. [01b](01b-equivalence.md#what-the-comparison-showed) distinguishes several unsafe summaries for one stay. Repeat those cases before testing linked saves and partial delivery.
 
 December 19 · outline only. No adapter or trial yet. Try [the clock orders](experiment-results.md#when-a-lost-edit-matters) and [the four-date schedule](experiment-results.md#why-a-valid-save-can-get-stuck) using only records that a new installation can actually fetch. Check whether a writer can discard a losing concurrent edit or a required endpoint before another device receives it. A successful local replay presupposes that evidence. Review [#738's automated and live cases](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/02-protocol-evidence.md#automated-findings) before designing new experiments. Recheck the assumptions in [its compatibility models](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/Specifications/README.md#compatibility-verification), especially handoff, checkpoints, publication evidence and local inspection.
 

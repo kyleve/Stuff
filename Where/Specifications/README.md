@@ -42,6 +42,8 @@ unchanged before returning.
   moves stay complete across partial delivery, consolidation, restart and retry.
 - [CloudSyncKitCompaction](CloudSyncKitCompaction/README.md) checks checkpoint publication,
   late writes, uncertain replies and retirement of the previous history.
+- [CloudSyncKitEquivalence](CloudSyncKitEquivalence/README.md) compares full and compacted
+  histories after each edit, including authorship, conflict decisions and the next preview.
 
 ## Compatibility verification
 

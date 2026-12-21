@@ -8,11 +8,13 @@ WhereCore would declare what each change means. **CloudSyncKit** would handle ho
 
 **[Compaction check](01a-compaction.md#what-the-race-showed)** · Checking just before sending a replacement can lose a later save. The bounded candidate kept every required fact reachable by checking the revision at publication and keeping uncertain uploads. It predates [forced resync after expiry](#when-a-device-must-start-fresh). No production compaction or data removal is authorized.
 
+**[What the checkpoint must remember](01b-equivalence.md#what-the-comparison-showed)** · The tablet's departure lost to a later edit. Its decision to keep March 1 still mattered. In one modeled stay, preserving those decisions separately let a fresh reader distinguish a retry from a new edit with the same date.
+
 ## What remains to settle
 
 | Decision | Evidence still needed |
 | --- | --- |
-| [Q-06 · What a commit must retain](#q-06) | Can a fresh reader tell which arrival edits a saved extension settled? Compare [the two March 9 deliveries](03-transport.md#two-deliveries-of-march-9) before choosing storage. |
+| [Q-06 · What a commit must retain](#q-06) | After a verified checkpoint, how much of a [nested commit](02-local-contexts.md#what-the-commit-tree-preserves) must a new device recover? Repeat [the date cases](03-transport.md#two-deliveries-of-march-9) with linked saves and partial delivery. |
 | [Q-04 · When a device can open history](#q-04) | Verify the [first download](03-transport.md#verify-the-first-download), expiry and account changes across interrupted syncs and mixed app versions. |
 | [Q-03 · Which transport to use](#q-03) | Establish whether the [local store and CloudKit candidate](03-transport.md#which-work-belongs-to-the-library) deliver those guarantees before adoption. |
 
@@ -167,7 +169,7 @@ December 20 · the owner requested continued design work before any more impleme
 
 December 21 · the earlier [reconsideration proposal](https://github.com/kyleve/Stuff/blob/bbafb6d26df69cfcc04c949d454521fd8178c4df/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#when-a-hidden-arrival-can-return) prompted the owner to revisit the surprise of a departure change moving arrival. The owner chose to [accept the displayed range on a date edit](#q-02). Revised 02–04 on #754. Next compare which evidence survives [checkpoint replacement](03-transport.md#two-deliveries-of-march-9) under [Q-06](#q-06). Design only. Further execution awaits a request.
 
-December 21 · the owner requested [01b](01b-equivalence.md), a bounded PlusCal comparison of compacted and full histories. The primary agent owns the model, verification and report on `plan/mr-sync` in this worktree for [#754](https://github.com/kyleve/Stuff/pull/754). The design is reviewed. Next run 01b. No library, production or live sync work authorized.
+December 21 · the owner requested [01b](01b-equivalence.md), a bounded PlusCal comparison of compacted and full histories. The primary agent owns the model, verification and report on `plan/mr-sync` in this worktree for [#754](https://github.com/kyleve/Stuff/pull/754). Checked all 17 cases against the reviewed plan at `9a30bc979`. See the [result and next discussion](01b-equivalence.md#progress-and-resume-point). No library, production or live sync work authorized.
 
 ## What crosses the boundary?
 
@@ -236,7 +238,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 | --- | --- | --- |
 | 01 | [Test versioned objects, grouped saves and revision costs](01-replay.md) | [Measured locally](experiment-results.md). Read the limits before choosing an API. |
 | 01a | [Check checkpoint handoff with PlusCal](01a-compaction.md) | Carry [the ten counterexamples](../../Where/Specifications/CloudSyncKitCompaction/README.md#failure-traces-to-replay) into the transport checks. |
-| 01b | [Compare full and compacted histories](01b-equivalence.md) | Check whether the same subsequent edits preserve dates, authors, decisions and deletion behavior. |
+| 01b | [Compare full and compacted histories](01b-equivalence.md) | Replay [the eight failures and seven witnesses](../../Where/Specifications/CloudSyncKitEquivalence/README.md#traces-and-results) against storage and transport. |
 | 02 | [Build the local context and observation contract](02-local-contexts.md) | With [undo order](02-local-contexts.md#rolling-back-a-child) settled, verify inputs for the [Q-02 policies](#q-02) and refine the editor checks. |
 | 03 | [Test SwiftData locally with CKSyncEngine](03-transport.md) | Check delivery of the [four-date case](experiment-results.md#why-a-valid-save-can-get-stuck), identity and recovery. |
 | 04 | [Adopt CloudSyncKit in Where](04-where.md) | After 02 and 03 establish a viable local and remote path. |
@@ -370,7 +372,9 @@ December 20 · the owner chose [newest-first undo](02-local-contexts.md#rolling-
 
 December 21 · [Q-02](#q-02) separates seeing an edit from settling it. Keep eligible alternatives until superseded. A later date edit can settle a hidden arrival without changing its displayed counterpart's authorship. Retain enough evidence to reject a retry and admit an unseen edit. A settled edit may still be needed to validate another save. Compare [compacted and uncombined histories](03-transport.md#two-deliveries-of-march-9) before deciding what to retire.
 
-**Still open.** How can an importer prove the entire surviving outer commit is present, and what evidence can be compacted without changing future outcomes? The logical tree leaves storage format and retention open. [Q-04](#q-04) also governs evidence needed by returning installations.
+December 21 · [01b](01b-equivalence.md#what-the-comparison-showed) preserved the original authors, date decisions, previews and deletion behavior across repeated checkpoints for one modeled stay. A decision can still matter after the departure that recorded it loses. This limits what we can drop without settling how long to keep an entire tree.
+
+**Still open.** How can an importer prove the entire surviving outer commit is present, and what evidence can be compacted without changing future outcomes? The logical tree leaves storage format and retention open. [Q-04](#q-04) also governs evidence needed by returning installations. When a verified checkpoint covers a closed tree, must a new installation still recover [which child owned Spain](02-local-contexts.md#what-the-commit-tree-preserves)?
 
 ## Plan review
 
@@ -491,9 +495,11 @@ December 21, 2026 · source `bbafb6d26` on #754. Reviewed acceptance of displaye
 
 December 21, 2026 · source `ed711dc5c` on #754. Reviewed [01b](01b-equivalence.md) for execution. An independent reader prompted a direct comparison of two writers extending the same stay. Independent technical review caught that sharing an already authored save could hide a missing alternative. Required each reader to recover its own preview inputs and rechecked the revised comparison. Only the bounded experiment is ready.
 
+December 21, 2026 · independent model review against `9a30bc979` identified a shared helper that could give both readers the same incorrect decision. Added literal expectations for the original arrival, decision authorship, time, selected revisions and reviewed IDs. A separate control drops one hidden arrival and fails only the preview comparison. Reran all cases. The [evidence](../../Where/Specifications/CloudSyncKitEquivalence/README.md#traces-and-results) covers the proposed date example with complete inputs.
+
 ## Review and delivery
 
-[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. The later decisions in this table revise the design in 02–04 and postdate 01a's checks.
+[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Subsequent design decisions in 02–04 postdate 01a's checks. The equivalence revision covers 01b and adds the resulting checks to outlines 02 and 03.
 
 | Decision | Named revision |
 | --- | --- |

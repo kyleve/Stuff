@@ -1,6 +1,6 @@
 # 02. Edit and observe consistent local state
 
-**Status** `outline` · **Depends on** [01 · Versioned objects](01-replay.md) and [01a · Compaction](01a-compaction.md) for refresh checks · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
+**Status** `outline` · **Depends on** [01 · Versioned objects](01-replay.md), [01a · Compaction](01a-compaction.md) and [01b · Equivalence](01b-equivalence.md) for refresh and retention checks · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
 
 A traveler opens a stay editor, changes a date in a sheet, accepts the sheet and then cancels the editor. The calendar should never show that change. If the traveler instead saves the editor, every affected stay should appear together and survive a restart, even while iCloud is unreachable.
 
@@ -297,6 +297,7 @@ If neither pair is exact, both remain eligible. If only one is exact, a later ap
 - Give each policy the same ordered set for the same evidence, including the [clock rollback](experiment-results.md#when-a-lost-edit-matters). Folding pairs in delivery order can discard a later winner. Require deterministic, side-effect-free rules independent of local time, device identity and arrival order. Check custom rules with permutations and duplicates.
 - Check that every selection came from the offered inputs. Preserve each field's original identity, author and time. Replaying the phone edit alone leaves March 1–8 unchanged and queues no upload.
 - Reopen the store before [extending departure](#when-a-hidden-arrival-can-return). Check all four outcomes after restart and a duplicate phone edit. Compare with [an unseen edit of the same value](03-transport.md#two-deliveries-of-march-9). A retry cannot change the result or its author.
+- Replay the [01b traces](../../Where/Specifications/CloudSyncKitEquivalence/README.md#traces-and-results) against two stores. Keep the full history in one. Reopen the other from the checkpoint alone at each marked step. Compare the actual preview and the IDs the next Save would settle before handing either store a completed decision. When the phone and Mac both chose March 9, dropping just one can leave dates, authors and fallback unchanged.
 - Reverse the roles. From 1–10, the phone shortens departure to 2 and the offline tablet later moves arrival to 5. The fallback is 5–10. Moving arrival back to 1 after seeing that fallback must keep departure at 10.
 - Separately, roll the clock back before saving a new March 5 arrival from the 1–8 fallback. It must supersede the observed March 9 even with an earlier timestamp. Extending to March 12 then gives **5–12**.
 - Validate the complete result with Where's declared constraints, including linked neighbors. If a required value is unavailable, stage the work and request it. If validation still fails with complete evidence after merging, apply the policies for the remaining failures and preserve the conflict for Where to resolve. Keep the last authorized snapshot or report unavailability. Publish a valid group atomically and notify observers only after durable application.
@@ -427,7 +428,7 @@ Keep `.resyncRequired` across restart while a fresh download is needed. Stay loc
 
 ## Refinement and resume point
 
-December 21 · compare [accepting the displayed dates](#when-a-hidden-arrival-can-return) with explicit resolution and a save outside the date group on disk. Inspect the queued edits and the scope of each decision. The earlier replay did not test these rules.
+December 21 · compare [accepting the displayed dates](#when-a-hidden-arrival-can-return) with explicit resolution and a save outside the date group on disk. Inspect the queued edits and the scope of each decision. The earlier replay did not test these rules. [01b](01b-equivalence.md#what-the-comparison-showed) covers one date group with fixed inputs. Check the stored bytes, editor and restart behavior separately.
 
 Test [an unanswered issue](#when-nobody-responds) without a UI or an active observer. Omit the fallback in a declaration and require a compiler diagnostic. Restore it and check that reobserving after a restart produces one issue for the same unresolved inputs.
 
