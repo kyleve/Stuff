@@ -418,9 +418,13 @@ def main(arguments: Optional[Iterable[str]] = None) -> int:
     elif options.command == "grouped-filters":
         identifiers = sys.stdin.read().splitlines()
         try:
-            if any(item.partition("/")[0] != GROUPED_BUNDLE for item in identifiers):
+            if options.manifest or any(
+                item.partition("/")[0] != GROUPED_BUNDLE for item in identifiers
+            ):
                 suites = GroupedTestSuites.from_manifest_or_repository(
-                    repository_root(options.project or __file__), options.manifest
+                    repository_root(options.project or __file__),
+                    options.manifest,
+                    require_manifest=options.manifest is not None,
                 )
                 identifiers = grouped_filters(identifiers, suites)
             print("\n".join(identifiers))

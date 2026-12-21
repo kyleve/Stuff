@@ -736,8 +736,7 @@ class XcodeCommandContractTests(unittest.TestCase):
             1, fixture.command_log().count("test-without-building -xctestrun")
         )
 
-        # Older artifacts lack a suite inventory. Resolve their owners from the
-        # checkout even when the caller launched ./test outside the repository.
+        # Never map a filtered artifact using suites from a different build.
         del manifest["groupedSuiteOwners"]
         (artifacts / "manifest.json").write_text(json.dumps(manifest))
         result = fixture.run(
@@ -748,9 +747,11 @@ class XcodeCommandContractTests(unittest.TestCase):
             "--only",
             "UITests/ViewTests",
         )
-        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        self.assertIn(
-            "-only-testing:GroupedLibraryTests/ViewTests", fixture.command_log()
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("groupedSuiteOwners", result.stderr)
+        self.assertNotIn("xcrun --find swift", fixture.command_log())
+        self.assertEqual(
+            1, fixture.command_log().count("test-without-building -xctestrun")
         )
 
     def test_runner_forwards_snapshot_and_flyover_settings_without_resource_paths(self):

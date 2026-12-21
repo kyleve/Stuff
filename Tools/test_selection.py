@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -255,7 +255,7 @@ class Graph:
     dependencies: dict[str, set[str]]
     bundles: dict[str, str]
     host_tests: dict[str, str]
-    resources: set[str]
+    resources: set[str] = field(default_factory=set)
 
     @classmethod
     def read(cls, package: dict, *projects: str) -> "Graph":

@@ -178,7 +178,15 @@ class JUnitTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output = pathlib.Path(directory) / "results.xml"
             MODULE.write_junit(
-                [("WhereUISnapshotTests", "CalendarTests", "calendar", "Passed", 1.25)],
+                [
+                    MODULE.Case(
+                        "WhereUISnapshotTests",
+                        "CalendarTests",
+                        "calendar",
+                        "Passed",
+                        1.25,
+                    )
+                ],
                 output,
             )
 
@@ -187,6 +195,201 @@ class JUnitTests(unittest.TestCase):
                 test_case.get("file"), "WhereUISnapshotTests/CalendarTests"
             )
             self.assertEqual(test_case.get("time"), "1.250")
+
+
+class StrictJUnitTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = pathlib.Path(temporary.name)
+        self.output = self.root / "junit.xml"
+        self.manifest = self.root / "manifest.json"
+        command = self.root / "xcrun"
+        command.write_text(
+            f"#!{sys.executable}\n"
+            "import pathlib, sys\n"
+            "assert sys.argv[1:4] == ['xcresulttool', 'get', 'test-results']\n"
+            "print((pathlib.Path(sys.argv[-1]) / sys.argv[4]).read_text())\n"
+        )
+        command.chmod(0o755)
+        self.case = {
+            "nodeType": "Test Case",
+            "nodeIdentifier": "Outer/Nested/test()",
+            "name": "Example",
+            "result": "Passed",
+        }
+        self.summary = {
+            "result": "Passed",
+            "startTime": 1.1,
+            "finishTime": 2.2,
+            "totalTestCount": 1,
+            "passedTests": 1,
+            "expectedFailures": 0,
+            "failedTests": 0,
+            "skippedTests": 0,
+            "testFailures": [],
+        }
+
+    def result(self, scheme, bundle, cases=None, **overrides):
+        path = self.root / f"{scheme}.xcresult"
+        path.mkdir(exist_ok=True)
+        summary = {**self.summary, **overrides}
+        node = {
+            "nodeType": "Test Suite",
+            "name": "Nested label",
+            "result": summary["result"],
+            "children": [self.case] if cases is None else cases,
+        }
+        for kind, name in (("Unit test bundle", bundle), ("Test Plan", scheme)):
+            node = {
+                "nodeType": kind,
+                "name": name,
+                "result": summary["result"],
+                "children": [node],
+            }
+        (path / "tests").write_text(json.dumps({"testNodes": [node]}))
+        (path / "summary").write_text(json.dumps(summary))
+        return path
+
+    def export(self, *schemes, error=None):
+        args = [sys.executable, SCRIPT, self.root, self.output]
+        for scheme in schemes:
+            args.extend(["--require-scheme", scheme])
+        if self.manifest.exists():
+            args.extend(["--test-artifact-manifest", self.manifest])
+        completed = subprocess.run(
+            args,
+            env={
+                **os.environ,
+                "PATH": str(self.root) + os.pathsep + os.environ["PATH"],
+            },
+            capture_output=True,
+            text=True,
+        )
+        if error:
+            self.assertNotEqual(0, completed.returncode)
+            self.assertIn(error, completed.stderr)
+        else:
+            self.assertEqual(0, completed.returncode, completed.stderr)
+
+    def test_missing_extra_or_unreadable_results_cannot_hide_behind_a_pass(self):
+        self.result("A", "CoreTests")
+        self.export("A", "B", error="expected exactly")
+        sibling = self.result("B", "UITests")
+        self.export("A", error="expected exactly")
+        for report in ("summary", "tests"):
+            (sibling / report).unlink()
+            self.export("A", "B", error=f"could not read {report}")
+            self.assertFalse(self.output.exists())
+
+    def test_rejects_incomplete_actions_and_inconsistent_counts(self):
+        for fields, reason in (
+            ({"finishTime": None}, "incomplete test action"),
+            ({"finishTime": 0}, "incomplete test action"),
+            ({"result": "Cancelled"}, "unknown outcome"),
+            ({"result": "Failed"}, "inconsistent test results"),
+            ({"testFailures": [{"testName": "Unexpected"}]}, "inconsistent"),
+            ({"totalTestCount": 2}, "totalTestCount"),
+            ({"passedTests": True}, "passedTests"),
+            ({"skippedTests": 1}, "skippedTests"),
+            ({"failedTests": 1}, "failedTests"),
+            ({"expectedFailures": 1}, "expectedFailures"),
+        ):
+            with self.subTest(fields=fields):
+                self.result("A", "CoreTests", **fields)
+                self.export("A", error=reason)
+                self.assertFalse(self.output.exists())
+
+    def test_unknown_or_duplicate_cases_in_a_passing_bundle_reject_conversion(self):
+        for fields, reason in (
+            ({"nodeIdentifier": ""}, "missing test identity"),
+            ({"result": "unknown"}, "unknown outcome"),
+            ({"result": "Failed"}, "unreported failure"),
+            (
+                {"children": [{"name": "input", "nodeType": "Arguments"}]},
+                "unknown outcome",
+            ),
+            ({}, "duplicate test identifier"),
+        ):
+            with self.subTest(fields=fields):
+                self.result(
+                    "A",
+                    "CoreTests",
+                    [self.case, {**self.case, **fields}],
+                    passedTests=2,
+                    totalTestCount=2,
+                )
+                self.export("A", error=reason)
+                self.assertFalse(self.output.exists())
+
+    def test_grouped_results_require_the_artifact_owner(self):
+        self.result("Stuff-iOS-FullTests", "GroupedLibraryTests")
+        self.export("Stuff-iOS-FullTests", error="groupedSuiteOwners")
+        self.manifest.write_text("{}")
+        self.export("Stuff-iOS-FullTests", error="groupedSuiteOwners")
+        self.manifest.write_text('{"groupedSuiteOwners": {"Other":"CoreTests"}}')
+        self.export("Stuff-iOS-FullTests", error="no logical test module")
+        self.assertFalse(self.output.exists())
+        self.manifest.write_text('{"groupedSuiteOwners": {"Outer":"CoreTests"}}')
+        self.export("Stuff-iOS-FullTests")
+        case = ET.parse(self.output).find(".//testcase")
+        self.assertEqual("CoreTests/Outer/Nested/test()", case.get("id"))
+
+    def test_nested_snapshot_arguments_and_known_issues_keep_one_logical_case(self):
+        argument = {
+            "nodeType": "Arguments",
+            "name": "value",
+            "result": "Expected Failure",
+        }
+        cases = [
+            self.case,
+            {
+                **self.case,
+                "nodeIdentifier": "Outer.Nested/more(_:)",
+                "result": "Expected Failure",
+                "children": [argument, argument],
+            },
+            {**self.case, "nodeIdentifier": "Outer/later()", "result": "Skipped"},
+        ]
+        self.result(
+            "Images",
+            "UISnapshotTests",
+            cases,
+            expectedFailures=1,
+            skippedTests=1,
+            totalTestCount=3,
+        )
+        self.export("Images")
+        junit = ET.parse(self.output)
+        self.assertEqual(3, len(junit.findall(".//testcase")))
+        self.assertEqual(
+            {"UISnapshotTests/Outer"},
+            {case.get("file") for case in junit.iter("testcase")},
+        )
+        self.assertEqual(
+            1, len(junit.findall(".//testcase[@status='Expected Failure']"))
+        )
+        self.assertEqual(1, len(junit.findall(".//skipped")))
+        self.assertFalse(junit.findall(".//failure"))
+
+    def test_snapshot_suite_can_have_the_same_name_as_its_bundle(self):
+        name = "FeatureSnapshotTests"
+        cases = [
+            {**self.case, "nodeIdentifier": f"{name}/first()"},
+            {**self.case, "nodeIdentifier": f"{name}/{name}/second()"},
+        ]
+        self.result("Images", name, cases, passedTests=2, totalTestCount=2)
+        self.export("Images")
+        self.assertEqual(
+            {case.get("file") for case in ET.parse(self.output).iter("testcase")},
+            {f"{name}/{name}"},
+        )
+
+    def test_failed_case_is_visible_in_junit_and_fails_the_command(self):
+        self.case["result"] = "Failed"
+        self.result("A", "CoreTests", result="Failed", passedTests=0, failedTests=1)
+        self.export("A", error="test failures recorded")
+        self.assertIsNotNone(ET.parse(self.output).find(".//testcase/failure"))
 
 
 if __name__ == "__main__":

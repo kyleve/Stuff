@@ -471,7 +471,7 @@ class SelectionCommandTests(SelectionCommandFixture):
         self.write("Shared/Core/Tests/Other.swift", "new")
         self.assertEqual(["AppTests", "CoreTests"], self.preview()["selected"])
 
-    def test_preview_uses_only_where_core_tests_with_companion_models(self):
+    def test_preview_combines_model_and_target_reasons(self):
         project = self.root / "Tests/Project.swift"
         project.write_text(
             project.read_text()
