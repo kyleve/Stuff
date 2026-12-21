@@ -4,9 +4,9 @@ import unittest
 from contextlib import redirect_stderr
 from unittest.mock import patch
 
-from Tools.ci_actions_evidence import ActionsRun
 from Tools.ci_changes import classify_changes
 from Tools.Tests.ci_test_support import GitRepository
+from Tools.Tests.model_fixture import write_model
 
 
 class DocumentationFollowupTests(unittest.TestCase):
@@ -18,7 +18,7 @@ class DocumentationFollowupTests(unittest.TestCase):
         self.get = self.mock("github_reader").return_value
         self.actions = self.mock("validated_actions_run")
         self.native = self.mock("validated_native_run")
-        self.actions.return_value = ActionsRun("actions-url", False)
+        self.actions.return_value = "actions-url"
         self.native.return_value = "native-url"
         self.pr = {
             "number": 754,
@@ -36,6 +36,7 @@ class DocumentationFollowupTests(unittest.TestCase):
     def classify(self, **overrides):
         head = self.repo.git("rev-parse", "HEAD")
         self.pr["head"]["sha"] = head
+        self.pr["base"]["sha"] = overrides.get("base", self.repo.base)
         arguments = dict(
             event="pull_request",
             base=self.repo.base,
@@ -69,7 +70,7 @@ class DocumentationFollowupTests(unittest.TestCase):
             self.assertEqual(provider.call_args.kwargs["base_sha"], base)
 
     def test_repeated_docs_need_the_original_where_tests_and_models(self):
-        self.repo.write("Where/Specifications/Sync/manifest.json", "{}")
+        write_model(self.repo.root, "Sync")
         self.change("Where/WhereCore/Tests/Sync.swift", "// cancelled")
         ran = self.change()
         middle = self.change("Plans/Proposal/figures.md")
@@ -80,13 +81,13 @@ class DocumentationFollowupTests(unittest.TestCase):
             self.pr,
             {"workflow_runs": [{"head_sha": sha} for sha in (previous, middle, ran)]},
         ]
-        self.actions.side_effect = [
-            ActionsRun("skipped", True),
-            ActionsRun("ran", False, where_core_only=True, checked_tla=("Sync",)),
-        ]
+        self.actions.side_effect = [None, "ran"]
         result = self.classify()
         self.assertTrue(result.skip_validation)
-        self.assertFalse(result.where_core_only or result.tla_specs)
+        self.assertFalse(result.run_native or result.tla_specs)
+        expected = self.actions.call_args.kwargs["decision"]
+        self.assertEqual(expected.tla_specs, ("Sync",))
+        self.assertEqual(expected.selection, "native")
         self.assertEqual(
             [call.args[2] for call in self.actions.call_args_list], [previous, ran]
         )
@@ -95,31 +96,26 @@ class DocumentationFollowupTests(unittest.TestCase):
         )
         self.native.assert_called_once()
         self.assertEqual(self.native.call_args.args[1], ran)
-        self.assertTrue(self.native.call_args.kwargs["where_core_only"])
+        self.assertFalse(self.native.call_args.kwargs["skip_native"])
 
     def test_scoped_checks_require_complete_evidence_or_run_again(self):
-        self.change("Where/Specifications/Sync/manifest.json", "{}")
+        write_model(self.repo.root, "Sync")
+        self.repo.commit()
         self.change()
-        ran = ActionsRun("ran", False, tla_only=True, checked_tla=("Sync",))
-        for proof in (
-            None,
-            ActionsRun("docs", True),
-            ActionsRun("other", False, tla_only=True, checked_tla=("Other",)),
-            ActionsRun("unmatched", False, where_core_only=True, checked_tla=("Sync",)),
-            ran,
-        ):
-            with self.subTest(proof=proof):
-                self.actions.return_value = proof
-                self.native.return_value = None
-                result = self.classify()
-                self.assertTrue(result.tla_only)
-                self.assertEqual(result.tla_specs, ("Sync",))
-                self.assertFalse(result.skip_validation)
+        self.actions.return_value = None
+        result = self.classify()
+        self.assertFalse(result.skip_validation or result.run_native)
+        self.assertEqual(result.tla_specs, ("Sync",))
+        self.assertEqual(self.actions.call_args.kwargs["decision"], result)
+        self.native.assert_not_called()
+        self.actions.return_value = "ran"
+        self.native.return_value = None
+        self.assertEqual(self.classify(), result)
         self.native.assert_called_once()
         self.assertTrue(self.native.call_args.kwargs["skip_native"])
         self.native.return_value = "verified"
         self.assertTrue(self.classify().skip_validation)
-        self.assertEqual(self.classify(force=True).tla_specs, ("Sync",))
+        self.assertTrue(self.classify(force=True).all_models)
 
     def test_renamed_document_in_the_merge_cannot_hide_a_build_input(self):
         self.repo.git("switch", "main")
@@ -158,13 +154,13 @@ class DocumentationFollowupTests(unittest.TestCase):
         code = self.change("Where/WhereCore/Tests/Test.swift", "// test")
         self.change()
         self.pr["head"]["repo"]["full_name"] = "fork/Stuff"
-        self.assertTrue(self.classify().where_core_only)
+        self.assertEqual(self.classify().selection, "native")
         self.pr["head"]["repo"]["full_name"] = self.repository
         self.get.return_value = dict(self.pr, head=dict(self.pr["head"], sha=code))
-        self.assertTrue(self.classify().where_core_only)
+        self.assertEqual(self.classify().selection, "native")
         self.get.side_effect = TimeoutError("sensitive provider response")
         log = io.StringIO()
         with redirect_stderr(log):
-            self.assertTrue(self.classify().where_core_only)
+            self.assertEqual(self.classify().selection, "native")
         self.assertNotIn("sensitive", log.getvalue())
         self.actions.assert_not_called()

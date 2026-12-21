@@ -1,8 +1,9 @@
 """Select validation for PRs and main pushes, defaulting to full CI."""
 
 import argparse
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fnmatch import fnmatchcase
+import json
 import os
 import re
 import subprocess
@@ -12,15 +13,16 @@ from Tools.ci_followup import validated_followup
 from Tools.ci_merge_validation import MissingMergeEvidence, validated_merge
 from Tools.ci_paths import (
     TLA_ROOT,
+    TLA_SPEC_NAME,
     documentation_path,
     mr_review_path,
     raw_changes,
     regular_modes,
     subway_mosaic_path,
-    where_core_test_path,
     where_tla_spec,
 )
 from Tools.repository import repository_root
+from Tools.tla_selection import CHECKER_INPUTS, affected_models, validate_models
 
 
 MOSAIC_BROWSER_INPUTS = {
@@ -66,166 +68,175 @@ INSTALLER_PREFLIGHT_INPUTS = (
 
 @dataclass(frozen=True)
 class Decision:
-    skip_validation: bool
+    selection: str
     reason: str
-    run_boundary_tests: bool = True
-    run_installer_preflight: bool = True
-    mr_review_only: bool = False
-    subway_mosaic_only: bool = False
-    run_mosaic_browser: bool = True
-    where_core_only: bool = False
-    tla_only: bool = False
     tla_specs: tuple[str, ...] = ()
-    # An error or unavailable input can also request full CI. Only a
-    # successfully classified, nonempty change can reuse a previous run.
-    can_reuse: bool = False
+    run_boundary_tests: bool = False
+    run_installer_preflight: bool = False
+    run_mosaic_browser: bool = False
+    review_available: bool = False
+    all_models: bool = False
+    model_error: bool = False
+
+    @property
+    def skip_validation(self):
+        return self.selection in {"documentation", "reused"}
+
+    @property
+    def subway_mosaic_only(self):
+        # The installer uses this stricter test to skip publication.
+        return self.selection == "mosaic" and not self.tla_specs
+
+    @property
+    def run_native(self):
+        return self.selection in {"native", "full", "review"}
+
+    @property
+    def can_reuse(self):
+        return self.selection in {"native", "mosaic", "review", "independent"}
+
+    def outputs(self):
+        ordinary = self.selection in {"native", "full"}
+        flags = {
+            "run_lint": self.run_native,
+            "run_tools": ordinary,
+            "run_web": ordinary or self.selection == "mosaic",
+            "run_architecture": self.run_native,
+            "run_macos": self.run_native,
+            "run_native": self.run_native,
+            "run_lint_rules": ordinary,
+            "run_architecture_rules": ordinary,
+            "run_host_tests": ordinary,
+            "run_web_checks": ordinary,
+            "run_mosaic_checks": self.selection == "mosaic",
+            "run_boundary_tests": self.run_boundary_tests,
+            "run_installer_preflight": self.run_installer_preflight,
+            "run_mosaic_browser": self.run_mosaic_browser,
+        }
+        return {
+            "selection": self.selection,
+            **{name: str(flag).lower() for name, flag in flags.items()},
+            "tla_specs": " ".join(self.tla_specs),
+        }
+
+
+def full(reason, *, specs=(), all_models=False, model_error=False):
+    return Decision(
+        "full",
+        reason,
+        specs,
+        run_boundary_tests=True,
+        run_installer_preflight=True,
+        run_mosaic_browser=True,
+        all_models=all_models,
+        model_error=model_error,
+    )
+
+
+def consistent_outputs(outputs):
+    # Verify the whole record before any false value can skip work. In
+    # particular, a lost model output must not turn a timeout into a pass.
+    selection = outputs["selection"]
+    names = tuple(outputs["tla_specs"].split(" ")) if outputs["tla_specs"] else ()
+    if names != tuple(sorted(set(names))) or not all(
+        TLA_SPEC_NAME.fullmatch(name) for name in names
+    ):
+        return False
+    if selection == "full":
+        expected = full("", specs=names)
+    elif selection == "native":
+        expected = Decision(
+            "native",
+            "",
+            names,
+            run_boundary_tests=outputs["run_boundary_tests"] == "true",
+            run_installer_preflight=outputs["run_installer_preflight"] == "true",
+            run_mosaic_browser=outputs["run_mosaic_browser"] == "true",
+        )
+    elif selection in {"documentation", "reused", "review", "mosaic", "independent"}:
+        if (selection in {"documentation", "reused"} and names) or (
+            selection == "independent" and not names
+        ):
+            return False
+        expected = Decision(
+            selection, "", names, run_mosaic_browser=selection == "mosaic"
+        )
+    else:
+        return False
+    return {
+        key: value for key, value in outputs.items() if key != "tree"
+    } == expected.outputs()
 
 
 def diff_inputs(raw_diff, scope="PR"):
-    """Classify documentation and targeted validation in the full raw diff."""
+    """Classify the non-model work. Every affected concern is additive."""
     if not raw_diff:
-        return Decision(False, f"Empty {scope} diff. Running full CI.")
-    docs_only = True
-    within_review = True
-    within_mosaic = True
-    within_where_tests = True
-    where_core_tests = False
-    specs = set()
-    mosaic_browser = False
-    boundary_tests = False
-    installer_preflight = False
+        return full(f"Empty {scope} diff. Running full CI.", all_models=True)
+    ordinary = []
+    models = set()
     for path, modes in raw_changes(raw_diff):
-        if path.startswith("Where/RegionKit/Tools/") or path in {
-            ".github/workflows/ci.yml",
-            ".mise.toml",
-            "Tools/ci_changes.py",
-            "Tools/ci_paths.py",
-        }:
-            boundary_tests = True
-        if any(fnmatchcase(path, pattern) for pattern in INSTALLER_PREFLIGHT_INPUTS):
-            installer_preflight = True
-        regular = regular_modes(modes)
-        if regular and documentation_path(path):
-            continue
-        docs_only = False
-        spec = where_tla_spec(path)
-        if regular and spec:
-            # Mixed changes still need to check every affected model.
-            specs.add(spec)
-        elif regular and where_core_test_path(path):
-            where_core_tests = True
-        else:
-            within_where_tests = False
-        # A mixed PR still needs the editor's browser suite. Workspace
-        # manifests share the root npm install even across unrelated sites.
-        if (
+        if regular_modes(modes):
+            if documentation_path(path):
+                continue
+            if name := where_tla_spec(path):
+                models.add(name)
+                continue
+        ordinary.append((path, modes))
+    specs = tuple(sorted(models))
+    if not ordinary:
+        if specs:
+            return Decision(
+                "independent", f"Checking affected models for the {scope}.", specs
+            )
+        return Decision(
+            "documentation", f"The complete {scope} diff changes only documentation."
+        )
+    if all(
+        mr_review_path(path)
+        and all(mode in (b"000000", b"100644", b"100755") for mode in modes)
+        for path, modes in ordinary
+    ):
+        return Decision("review", f"Running Mr Review checks for the {scope}.", specs)
+    if all(
+        subway_mosaic_path(path) and regular_modes(modes) for path, modes in ordinary
+    ):
+        return Decision(
+            "mosaic",
+            f"Running Subway Mosaic checks for the {scope}.",
+            specs,
+            run_mosaic_browser=True,
+        )
+    paths = {path for path, _ in ordinary}
+    return Decision(
+        "native",
+        f"Running native validation for the {scope}.",
+        specs,
+        run_boundary_tests=any(
+            path.startswith("Where/RegionKit/Tools/")
+            or path
+            in {
+                ".github/workflows/ci.yml",
+                ".mise.toml",
+                "Tools/ci_changes.py",
+                "Tools/ci_paths.py",
+            }
+            for path in paths
+        ),
+        run_installer_preflight=any(
+            fnmatchcase(path, pattern)
+            for path in paths
+            for pattern in INSTALLER_PREFLIGHT_INPUTS
+        ),
+        run_mosaic_browser=any(
             path.startswith("SubwayMosaic/")
             or path.endswith("/package.json")
             or path in MOSAIC_BROWSER_INPUTS
-        ):
-            mosaic_browser = True
-        if not regular or not subway_mosaic_path(path):
-            within_mosaic = False
-        # The launcher is executable. A symlink or submodule can reach outside
-        # the product, so neither side of such a change can narrow validation.
-        if not mr_review_path(path) or any(
-            mode not in (b"000000", b"100644", b"100755") for mode in modes
-        ):
-            within_review = False
-    if docs_only:
-        return Decision(
-            True,
-            f"The complete {scope} diff changes only documentation.",
-            run_boundary_tests=False,
-            run_installer_preflight=False,
-            run_mosaic_browser=False,
-        )
-    if within_review:
-        return Decision(
-            False,
-            f"Only Mr Review and documentation changed in the {scope}. Running Mr Review tests.",
-            run_boundary_tests=False,
-            run_installer_preflight=False,
-            mr_review_only=True,
-            can_reuse=True,
-            run_mosaic_browser=False,
-        )
-    if within_mosaic:
-        return Decision(
-            False,
-            f"Only Subway Mosaic and documentation changed in the {scope}. Running Subway Mosaic checks.",
-            run_boundary_tests=False,
-            run_installer_preflight=False,
-            subway_mosaic_only=True,
-            can_reuse=True,
-        )
-    if within_where_tests:
-        selected = "WhereCore tests" if where_core_tests else "Where specifications"
-        if where_core_tests and specs:
-            selected += " and Where specifications"
-        return Decision(
-            False,
-            f"Running {selected} for the {scope}.",
-            run_boundary_tests=False,
-            run_installer_preflight=False,
-            run_mosaic_browser=False,
-            where_core_only=where_core_tests,
-            tla_only=not where_core_tests,
-            can_reuse=True,
-            tla_specs=tuple(sorted(specs)),
-        )
-    return Decision(
-        False,
-        f"The {scope} includes inputs outside a single supported product. Running full CI.",
-        run_boundary_tests=boundary_tests,
-        run_installer_preflight=installer_preflight,
-        run_mosaic_browser=mosaic_browser,
-        can_reuse=True,
-        tla_specs=tuple(sorted(specs)),
+            for path in paths
+        ),
     )
 
 
-def check_tla_inputs(root, head, decision):
-    # Check the event tree, including unchanged manifests. CircleCI only
-    # checks out Tools and .circleci when selecting work.
-    paths = {name: set() for name in decision.tla_specs}
-    unsafe = set()
-    tree = subprocess.check_output(
-        ["git", "ls-tree", "-r", "-z", head, "--", TLA_ROOT],
-        cwd=root,
-        stderr=subprocess.PIPE,
-        timeout=10,
-    )
-    for record in tree.split(b"\0"):
-        if not record:
-            continue
-        metadata, path = record.split(b"\t", 1)
-        name, _, filename = os.fsdecode(path).removeprefix(TLA_ROOT).partition("/")
-        if name in paths:
-            if not metadata.startswith(b"100644 blob "):
-                unsafe.add(name)
-            paths[name].add(filename)
-    if unsafe or any("manifest.json" not in files for files in paths.values()):
-        # Do not invoke a deleted concern or follow a symlink. If a model
-        # remains without its manifest, let ./tla-check report that error.
-        surviving = tuple(
-            name
-            for name, files in paths.items()
-            if name not in unsafe
-            and any(
-                file.endswith((".tla", ".cfg")) or file == "manifest.json"
-                for file in files
-            )
-        )
-        return Decision(
-            False,
-            "A Where specification was removed or has unsafe inputs. Running full CI.",
-            tla_specs=surviving,
-        )
-    return decision
-
-
-def raw_diff(root, revisions):
+def raw_diff(root, revisions, *paths):
     return subprocess.check_output(
         [
             "git",
@@ -237,6 +248,7 @@ def raw_diff(root, revisions):
             "--no-textconv",
             revisions,
             "--",
+            *paths,
         ],
         cwd=root,
         stderr=subprocess.PIPE,
@@ -244,13 +256,22 @@ def raw_diff(root, revisions):
     )
 
 
-def classify_diff(root, base, head, *, pull_request):
+def review_runner(root, head):
+    # CircleCI's sparse setup checkout omits the reader directory.
+    runner = subprocess.check_output(
+        ["git", "ls-tree", head, "--", "MrReview/Tools/test.rb"],
+        cwd=root,
+        stderr=subprocess.PIPE,
+        timeout=10,
+    )
+    return runner.startswith((b"100644 blob ", b"100755 blob "))
+
+
+def classify_diff(root, base, head, *, pull_request, checkout=None):
     scope = "PR" if pull_request else "push"
     try:
-        if not all(re.fullmatch(r"[0-9a-fA-F]{40}", sha) for sha in (base, head)):
+        if not all(re.fullmatch(r"[0-9a-f]{40}", sha) for sha in (base, head)):
             raise ValueError("Missing commit identity")
-        # PRs contribute changes since their merge base. A push contributes
-        # everything that changed from the previous main tip to the new tip.
         if not pull_request:
             subprocess.run(
                 ["git", "merge-base", "--is-ancestor", base, head],
@@ -260,27 +281,78 @@ def classify_diff(root, base, head, *, pull_request):
                 timeout=10,
             )
         revisions = f"{base}...{head}" if pull_request else f"{base}..{head}"
-        decision = diff_inputs(raw_diff(root, revisions), scope)
-        if decision.tla_specs:
-            return check_tla_inputs(root, head, decision)
-        if decision.mr_review_only:
-            # Routing lands before the app. Check the event tree because
-            # CircleCI's sparse setup checkout omits the product directory.
-            runner = subprocess.run(
-                ["git", "ls-tree", head, "--", "MrReview/Tools/test.rb"],
-                cwd=root,
-                capture_output=True,
-                check=True,
-                timeout=10,
-            )
-            if not runner.stdout.startswith((b"100644 blob ", b"100755 blob ")):
-                return Decision(False, "Mr Review is unavailable. Running full CI.")
-        return decision
+        raw = raw_diff(root, revisions)
+        decision = diff_inputs(raw, scope)
+        changed = {path: regular_modes(modes) for path, modes in raw_changes(raw)}
+        if decision.run_native:
+            runner = review_runner(root, head)
+            if decision.selection == "review" and not runner:
+                decision = full("Mr Review is unavailable. Running full CI.")
+            decision = replace(decision, review_available=runner)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
-        return Decision(
-            False,
+        return full(
             f"Cannot classify the {scope} ({type(error).__name__}). Running full CI.",
+            all_models=True,
         )
+    try:
+        models, fallback = affected_models(root, head, changed)
+        if fallback and checkout is not None and checkout != head:
+            # A concern deleted on the branch can survive in the merge if
+            # main added a sibling. Reject a partial concern and check any
+            # restored one alongside the surviving branch models.
+            merged, _ = affected_models(root, checkout, changed)
+            models.update(merged)
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        return full(
+            f"Cannot verify affected models ({error}). Running full CI.",
+            model_error=True,
+        )
+    if fallback:
+        decision = full(f"{fallback}. Running full CI.")
+    return replace(
+        decision,
+        tla_specs=tuple(sorted(models)),
+        all_models=decision.all_models or bool(CHECKER_INPUTS.intersection(changed)),
+    )
+
+
+def check_checkout(root, head, checkout, decision):
+    """Actions runs a prospective merge. Validate its complete model inputs before reuse."""
+    actual = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"],
+        cwd=root,
+        text=True,
+        stderr=subprocess.PIPE,
+        timeout=10,
+    ).strip()
+    if actual != checkout:
+        raise ValueError("The checked-out commit differs from the event checkout")
+    names = decision.tla_specs
+    if decision.all_models:
+        models, _ = affected_models(root, checkout, {}, full=True)
+        names = tuple(models)
+    if decision.tla_specs:
+        validate_models(root, decision.tla_specs, checkout)
+    if names:
+        validate_models(root, names)
+    # Even a safe base-only rename can change which inputs the proof covers.
+    # Never accept the branch's evidence for different model files.
+    if (
+        decision.can_reuse
+        and names
+        and (
+            names != decision.tla_specs
+            or raw_diff(
+                root, f"{head}..{checkout}", *(TLA_ROOT + name for name in names)
+            )
+        )
+    ):
+        return full("The merge changed model inputs. Running full CI.", specs=names)
+    if decision.selection == "review" and not review_runner(root, checkout):
+        return full(
+            "Mr Review is unavailable on the merge. Running full CI.", specs=names
+        )
+    return replace(decision, tla_specs=names)
 
 
 def classify_changes(
@@ -295,9 +367,28 @@ def classify_changes(
     pr_number="",
     push_forced="",
     token=None,
+    checkout=None,
 ):
-    if not force and event == "push" and branch == "main" and push_forced == "false":
-        push_diff = classify_diff(root, base, head, pull_request=False)
+    if (
+        force
+        or event not in {"pull_request", "push"}
+        or (event == "push" and (branch != "main" or push_forced != "false"))
+    ):
+        decision = full("Full CI requested by this event.", all_models=True)
+    else:
+        decision = classify_diff(
+            root, base, head, pull_request=event == "pull_request", checkout=checkout
+        )
+    if checkout is not None and not decision.model_error:
+        try:
+            decision = check_checkout(root, head, checkout, decision)
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            return full(
+                f"Cannot verify checkout ({error}). Running full CI.", model_error=True
+            )
+    if force or decision.model_error:
+        return decision
+    if event == "push" and branch == "main" and push_forced == "false":
 
         def classify_push(before):
             return classify_diff(root, before, head, pull_request=False)
@@ -312,40 +403,17 @@ def classify_changes(
                 classify_push=classify_push,
             )
         except MissingMergeEvidence as error:
-            return Decision(
-                False,
-                f"{error}. Running full CI.",
-                tla_specs=push_diff.tla_specs,
-                run_installer_preflight=push_diff.run_installer_preflight,
-            )
+            return full(f"{error}. Running full CI.", specs=decision.tla_specs)
         except Exception as error:
-            # Evidence lookup is optional. Even an unexpected provider response
-            # must continue the pipeline, without exposing response data.
-            return Decision(
-                False,
+            # Provider response bodies can contain secrets.
+            return full(
                 f"Cannot verify the merged PR ({type(error).__name__}). Running full CI.",
-                tla_specs=push_diff.tla_specs,
+                specs=decision.tla_specs,
             )
         if evidence:
-            return Decision(
-                True,
-                evidence,
-                run_boundary_tests=False,
-                run_installer_preflight=False,
-                run_mosaic_browser=False,
-            )
-        return Decision(
-            False,
-            "No matching PR validation. Running full CI.",
-            tla_specs=push_diff.tla_specs,
-            run_installer_preflight=push_diff.run_installer_preflight,
-        )
-    if event != "pull_request":
-        return Decision(False, "Full CI requested by this event.")
-    decision = classify_diff(root, base, head, pull_request=True)
-    if force:
-        return Decision(
-            False, "Full CI requested by this event.", tla_specs=decision.tla_specs
+            return Decision("reused", evidence)
+        return full(
+            "No matching PR validation. Running full CI.", specs=decision.tla_specs
         )
     if decision.can_reuse and repository and re.fullmatch(r"[1-9][0-9]*", pr_number):
 
@@ -357,39 +425,69 @@ def classify_changes(
                 root, repository, int(pr_number), base, head, token, decision, docs_only
             )
         except Exception as error:
-            # Preserve the full PR's selection if either provider is unavailable.
             print(
                 f"Cannot verify earlier checks ({type(error).__name__}).",
                 file=sys.stderr,
             )
         else:
             if evidence:
-                return Decision(
-                    True,
-                    evidence,
-                    run_boundary_tests=False,
-                    run_installer_preflight=False,
-                    run_mosaic_browser=False,
-                )
+                return Decision("reused", evidence)
     return decision
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--event", required=True)
-    parser.add_argument("--base", required=True)
-    parser.add_argument("--head", required=True)
+    parser.add_argument("--verify", action="store_true")
+    parser.add_argument("--event")
+    parser.add_argument("--base")
+    parser.add_argument("--head")
+    parser.add_argument("--checkout")
     parser.add_argument("--push-forced", default="")
     parser.add_argument("--branch", default="")
     parser.add_argument("--repository", default="")
     parser.add_argument("--pr-number", default="")
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)
+    if args.verify:
+        try:
+            outputs = json.loads(os.environ["CI_DECISION"])
+            if (
+                isinstance(outputs, dict)
+                and consistent_outputs(outputs)
+                and os.environ["CI_MODEL_RESULT"]
+                == ("success" if outputs["tla_specs"] else "skipped")
+                and outputs["tree"]
+                == subprocess.check_output(
+                    ["git", "rev-parse", "HEAD^{tree}"],
+                    cwd=repository_root(__file__),
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    timeout=10,
+                ).strip()
+            ):
+                return 0
+        except (
+            KeyError,
+            ValueError,
+            TypeError,
+            AttributeError,
+            OSError,
+            subprocess.SubprocessError,
+        ):
+            pass
+        print(
+            "Incomplete CI selection or missing successful model checks.",
+            file=sys.stderr,
+        )
+        return 1
+    if None in (args.event, args.base, args.head, args.checkout):
+        parser.error("--event, --base, --head and --checkout are required")
     decision = classify_changes(
         repository_root(__file__),
         event=args.event,
         base=args.base,
         head=args.head,
+        checkout=args.checkout,
         force=args.force,
         branch=args.branch,
         push_forced=args.push_forced,
@@ -398,15 +496,10 @@ def main(argv=None):
         token=os.getenv("GH_TOKEN"),
     )
     print(decision.reason, file=sys.stderr)
-    print(f"skip_validation={str(decision.skip_validation).lower()}")
-    print(f"run_boundary_tests={str(decision.run_boundary_tests).lower()}")
-    print(f"run_installer_preflight={str(decision.run_installer_preflight).lower()}")
-    print(f"mr_review_only={str(decision.mr_review_only).lower()}")
-    print(f"subway_mosaic_only={str(decision.subway_mosaic_only).lower()}")
-    print(f"run_mosaic_browser={str(decision.run_mosaic_browser).lower()}")
-    print(f"where_core_only={str(decision.where_core_only).lower()}")
-    print(f"tla_only={str(decision.tla_only).lower()}")
-    print(f"tla_specs={' '.join(decision.tla_specs)}")
+    if decision.model_error:
+        return 1
+    for name, value in decision.outputs().items():
+        print(f"{name}={value}")
     return 0
 
 

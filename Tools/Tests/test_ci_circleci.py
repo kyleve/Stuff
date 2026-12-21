@@ -1,6 +1,5 @@
 import contextlib
 import io
-from itertools import combinations
 import json
 import tempfile
 import unittest
@@ -10,6 +9,7 @@ from urllib.error import HTTPError
 from Tools import ci_circleci
 from Tools.ci_changes import Decision
 from Tools.Tests.ci_test_support import GitRepository
+from Tools.Tests.model_fixture import write_model
 
 
 PIPELINE_ID = "207b800f-996b-4496-a121-3a17d71f6e9e"
@@ -17,7 +17,7 @@ PUSH_SHA = "1" * 40
 FULL = {"validation_scope": "full"}
 SKIP = {"validation_scope": "skip"}
 MR_REVIEW = {"validation_scope": "mr_review"}
-WHERE_CORE = {"validation_scope": "where_core"}
+CANDIDATE = {"validation_scope": "candidate"}
 MAIN_PUSH = {
     "CI_EVENT": "push",
     "CI_CHECKOUT_SHA": PUSH_SHA,
@@ -46,11 +46,16 @@ class CICircleCITests(unittest.TestCase):
             "CI_EVENT": "pull_request",
             "CI_BASE_SHA": self.repo.base,
             "CI_HEAD_SHA": head,
+            "CI_REPOSITORY": "example/Stuff",
+            "CI_PR_NUMBER": "754",
+            "CI_CHECKOUT_SHA": head,
             "CIRCLE_CONTINUATION_KEY": "synthetic-secret",
         }
 
     def request(self, **environment):
         requests = []
+        if "CI_HEAD_SHA" in environment:
+            environment.setdefault("CI_CHECKOUT_SHA", environment["CI_HEAD_SHA"])
         with contextlib.redirect_stderr(io.StringIO()):
             ci_circleci.continue_pipeline(
                 self.repo.root, {**self.environment, **environment}, requests.append
@@ -80,7 +85,7 @@ class CICircleCITests(unittest.TestCase):
         )
         self.repo.write("package-lock.json", "shared")
         self.assertEqual(
-            self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], FULL
+            self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], CANDIDATE
         )
 
     def test_mr_review_and_docs_select_one_mac_until_another_input_changes(self):
@@ -95,30 +100,28 @@ class CICircleCITests(unittest.TestCase):
         )
         self.repo.write("app.py", "mixed = True\n")
         self.assertEqual(
-            self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], FULL
+            self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], CANDIDATE
         )
 
-    def test_where_core_tests_with_or_without_a_model_select_one_mac(self):
+    def test_native_edits_with_or_without_models_select_a_candidate(self):
         self.repo.write("Where/WhereCore/Tests/ReconcileTests.swift", "// test\n")
         self.assertEqual(
-            self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], WHERE_CORE
+            self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], CANDIDATE
         )
-        self.repo.write("Where/Specifications/LogRouting/manifest.json", "{}")
-        self.repo.write("Where/Specifications/LogRouting/LogRouting.tla", "model")
+        write_model(self.repo.root, "LogRouting")
         head = self.repo.commit()
-        self.assertEqual(self.request(CI_HEAD_SHA=head)["parameters"], WHERE_CORE)
+        self.assertEqual(self.request(CI_HEAD_SHA=head)["parameters"], CANDIDATE)
         self.assertEqual(
             self.request(CI_HEAD_SHA=head, CI_MANUAL_FULL_GATE="true")["parameters"],
             FULL,
         )
         self.repo.write("Where/WhereCore/Sources/Reconcile.swift", "// code\n")
         self.assertEqual(
-            self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], FULL
+            self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], CANDIDATE
         )
 
-    def test_tla_only_needs_no_mac_in_the_sparse_setup_checkout(self):
-        self.repo.write("Where/Specifications/LogRouting/manifest.json", "{}")
-        self.repo.write("Where/Specifications/LogRouting/LogRouting.tla", "model")
+    def test_models_need_no_mac_in_the_sparse_setup_checkout(self):
+        write_model(self.repo.root, "LogRouting")
         head = self.repo.commit()
         self.repo.git("sparse-checkout", "set", "Tools", ".circleci")
         self.assertFalse((self.repo.root / "Where").exists())
@@ -141,26 +144,58 @@ class CICircleCITests(unittest.TestCase):
                     FULL,
                 )
 
-    def test_conflicting_shortcuts_keep_full_ci(self):
-        flags = (
-            "skip_validation",
-            "mr_review_only",
-            "subway_mosaic_only",
-            "tla_only",
-            "where_core_only",
+    def test_incomplete_event_empty_diff_or_broken_preflight_prohibits_a_candidate(
+        self,
+    ):
+        self.repo.write("Where/WhereUI/Tests/Example.swift", "Test")
+        head = self.repo.commit()
+        self.assertEqual(self.request(CI_HEAD_SHA=head)["parameters"], CANDIDATE)
+        for override in (
+            {"CI_PR_NUMBER": "0"},
+            {"CI_REPOSITORY": ""},
+            {"CI_CHECKOUT_SHA": self.repo.base},
+            {"CI_BASE_SHA": head},
+            {"CI_BASE_SHA": "1" * 40},
+            {"CI_MANUAL_FULL_GATE": "true"},
+        ):
+            with self.subTest(override=override):
+                self.assertEqual(
+                    self.request(CI_HEAD_SHA=head, **override)["parameters"], FULL
+                )
+        self.repo.write("Where/Specifications/Model/manifest.json", "{}")
+        self.assertEqual(
+            self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], FULL
         )
-        with patch.object(ci_circleci, "classify_changes") as classify:
-            for pair in combinations(flags, 2):
-                with self.subTest(pair=pair):
-                    classify.return_value = Decision(
-                        reason="conflicting scopes",
-                        **{flag: flag in pair for flag in flags},
-                    )
-                    self.assertEqual(self.request()["parameters"], FULL)
+
+    def test_reused_proof_cannot_override_invalid_event_or_checkout(self):
+        with patch.object(
+            ci_circleci, "classify_changes", return_value=Decision("reused", "verified")
+        ):
+            for override in (
+                {"CI_CHECKOUT_SHA": self.repo.base},
+                {"CI_PR_NUMBER": ""},
+                {"CI_BASE_SHA": "unknown"},
+                {"CI_REPOSITORY": ""},
+                {"CI_MANUAL_FULL_GATE": "true"},
+                {"CI_EVENT": "api"},
+                {"CI_EVENT": "push", "CI_BRANCH": "main"},
+            ):
+                with self.subTest(override=override):
+                    self.assertEqual(self.request(**override)["parameters"], FULL)
+
+    def test_internal_classification_failure_still_continues_full_once(self):
+        with patch.object(
+            ci_circleci, "classify_changes", side_effect=TimeoutError("failed")
+        ):
+            self.assertEqual(self.request()["parameters"], FULL)
+
+    def test_stale_sparse_checkout_prohibits_a_skip(self):
+        self.repo.git("checkout", "--detach", self.repo.base)
+        self.assertEqual(self.request()["parameters"], FULL)
 
     def test_pull_request_number_reaches_the_shared_classifier(self):
         with patch.object(ci_circleci, "classify_changes") as classify:
-            classify.return_value = Decision(True, "verified earlier PR run")
+            classify.return_value = Decision("reused", "verified earlier PR run")
             self.assertEqual(self.request(CI_PR_NUMBER="754")["parameters"], SKIP)
         self.assertEqual(classify.call_args.kwargs["pr_number"], "754")
 
@@ -171,7 +206,7 @@ class CICircleCITests(unittest.TestCase):
             ) as get,
             patch.object(ci_circleci, "classify_changes") as classify,
         ):
-            classify.return_value = Decision(True, "verified merge")
+            classify.return_value = Decision("reused", "verified merge")
             payload = self.request(**MAIN_PUSH)
         get.assert_called_once_with(f"pipeline/{PIPELINE_ID}/values")
         classify.assert_called_once_with(
@@ -182,7 +217,7 @@ class CICircleCITests(unittest.TestCase):
             base="",
             head=PUSH_SHA,
             repository="kyleve/Stuff",
-            pr_number="",
+            pr_number="754",
             force=False,
         )
         self.assertEqual(payload["parameters"], SKIP)

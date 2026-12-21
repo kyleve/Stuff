@@ -60,17 +60,6 @@ def github_reader(repository, token):
     return get
 
 
-def matches_scope(actions, decision):
-    return (
-        actions.documentation_only == decision.skip_validation
-        and actions.mr_review_only == decision.mr_review_only
-        and actions.subway_mosaic_only == decision.subway_mosaic_only
-        and actions.where_core_only == decision.where_core_only
-        and actions.tla_only == decision.tla_only
-        and actions.checked_tla == decision.tla_specs
-    )
-
-
 def matches_merge_time(timestamp, merged_at):
     for value in (timestamp, merged_at):
         if not isinstance(value, str) or not re.fullmatch(
@@ -140,16 +129,6 @@ def validated_pr(root, repository, revision, tree, get, before, classify_push):
     if tested_commit["sha"] != head or tested_commit["tree"]["sha"] != tree:
         return None
     jobs = json.loads((root / "Tools/ci-validation-jobs.json").read_text())
-    actions = validated_actions_run(get, number, head, tree, jobs["github_actions"])
-    if not actions:
-        raise MissingMergeEvidence(
-            f"GitHub Actions has no verified run for PR #{number}"
-        )
-    detail = ""
-    skip_native = (
-        actions.documentation_only or actions.subway_mosaic_only or actions.tla_only
-    )
-    scoped = skip_native or actions.mr_review_only or actions.where_core_only
     if not before:
         before = previous_main_tip(get, revision, pr["merged_at"])
         if not before:
@@ -161,33 +140,37 @@ def validated_pr(root, repository, revision, tree, get, before, classify_push):
     landed = classify_push(before)
     if not (landed.can_reuse or landed.skip_validation):
         return None
-    if actions.checked_tla != landed.tla_specs:
-        return None
-    if scoped:
-        if not matches_scope(actions, landed):
-            return None
-        if actions.documentation_only:
-            detail = " (documentation-only push)"
-        elif actions.mr_review_only:
-            detail = " (Mr Review push)"
-        elif actions.where_core_only:
-            detail = " (WhereCore test push)"
-        elif actions.tla_only:
-            detail = " (TLA+ push)"
-        elif actions.subway_mosaic_only:
-            detail = " (Subway Mosaic push)"
+    actions = validated_actions_run(
+        get,
+        number,
+        head,
+        tree,
+        jobs["github_actions"],
+        base_sha=before,
+        decision=landed,
+    )
+    if not actions:
+        raise MissingMergeEvidence(
+            f"GitHub Actions has no verified run for PR #{number}"
+        )
+    detail = {
+        "documentation": " (documentation-only push)",
+        "review": " (Mr Review push)",
+        "mosaic": " (Subway Mosaic push)",
+        "independent": " (TLA+ push)",
+    }.get(landed.selection, "")
     native = validated_native_run(
         get,
         head,
         repository,
         number,
         jobs["circleci"],
-        skip_native=skip_native,
-        mr_review_only=actions.mr_review_only,
-        where_core_only=actions.where_core_only,
+        skip_native=not landed.run_native,
+        mr_review_only=landed.selection == "review",
+        base_sha=before,
     )
     if not native:
         raise MissingMergeEvidence(
             f"CircleCI has no matching verified run for PR #{number}"
         )
-    return f"PR #{number} passed on the landed tree {tree}{detail}. GitHub Actions: {actions.url} · CircleCI: {native}"
+    return f"PR #{number} passed on the landed tree {tree}{detail}. GitHub Actions: {actions} · CircleCI: {native}"

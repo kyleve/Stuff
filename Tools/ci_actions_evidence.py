@@ -1,55 +1,55 @@
 """Identify the successful CI checks on the landed PR's exact source tree."""
 
-from dataclasses import dataclass
-
-from Tools.ci_paths import TLA_SPEC_NAME
-
-
-@dataclass(frozen=True)
-class ActionsRun:
-    url: str
-    documentation_only: bool
-    mr_review_only: bool = False
-    subway_mosaic_only: bool = False
-    where_core_only: bool = False
-    tla_only: bool = False
-    checked_tla: tuple[str, ...] = ()
-
 
 def succeeded(record):
     return record["status"] == "completed" and record["conclusion"] == "success"
 
 
-def checked_specifications(steps, prefix):
-    """Return the exact models checked, or None for ambiguous or failed checks."""
-    checks = [step for step in steps if step["name"].startswith(prefix)]
-    if not checks:
-        return ()
-    if len(checks) != 1 or checks[0]["status"] != "completed":
-        return None
-    check = checks[0]
-    if check["conclusion"] == "skipped":
-        return ()
-    if not succeeded(check) or not check["name"].startswith(prefix + " "):
-        return None
-    # The classifier supplies sorted, unique names separated by single spaces.
-    names = tuple(check["name"].removeprefix(prefix + " ").split(" "))
-    if names != tuple(sorted(set(names))) or not all(
-        TLA_SPEC_NAME.fullmatch(name) for name in names
-    ):
-        return None
-    return names
+def completed_step(steps, name, *, required=True, prefix=None):
+    matches = [
+        step
+        for step in steps
+        if (step["name"].startswith(prefix) if prefix else step["name"] == name)
+    ]
+    if len(matches) != 1 or matches[0]["status"] != "completed":
+        return False
+    if not required:
+        return matches[0]["conclusion"] == "skipped"
+    return matches[0]["name"] == name and succeeded(matches[0])
+
+
+def matches_workers(by_name, jobs_config, decision):
+    flags = decision.outputs()
+    flags["run_review_tests"] = str(decision.review_available).lower()
+    flags["run_review_architecture"] = str(decision.selection == "review").lower()
+    for name, flag in jobs_config["workers"].items():
+        expected = "success" if flags[flag] == "true" else "skipped"
+        if by_name[name]["conclusion"] != expected or (
+            expected == "skipped" and by_name[name].get("steps")
+        ):
+            return False
+    for name, step in jobs_config["steps"].items():
+        job = by_name[step["job"]]
+        required = flags[step["flag"]] == "true"
+        if job["conclusion"] == "skipped":
+            if required:
+                return False
+        elif not completed_step(job["steps"], name, required=required):
+            return False
+    return True
 
 
 def validated_actions_run(
-    get, pr_number, head_sha, tree_sha, jobs_config, *, base_sha=None
+    get, pr_number, head_sha, tree_sha, jobs_config, *, base_sha, decision
 ):
     """Match one complete attempt to the exact worker set for its declared scope."""
+    if not decision.can_reuse and decision.selection != "documentation":
+        return None
     runs = get(
         "actions/workflows/ci.yml/runs"
         f"?event=pull_request&head_sha={head_sha}&per_page=1"
     )["workflow_runs"]
-    if not runs:
+    if len(runs) != 1:
         return None
     run = runs[0]
     if (
@@ -65,9 +65,7 @@ def validated_actions_run(
     # run and job SHAs, plus the PR/tree marker, identify the actual checkout.
     # GitHub can drop the association after merge or branch deletion.
     if run["pull_requests"] and not any(
-        pr["number"] == pr_number
-        and (base_sha is not None or pr["head"]["sha"] == head_sha)
-        for pr in run["pull_requests"]
+        pr["number"] == pr_number for pr in run["pull_requests"]
     ):
         return None
 
@@ -89,61 +87,27 @@ def validated_actions_run(
     ):
         return None
 
-    if not succeeded(by_name[classifier]):
+    if not succeeded(by_name[classifier]) or not matches_workers(
+        by_name, jobs_config, decision
+    ):
         return None
-    marker = f"Check agent guidance for PR #{pr_number} on tree {tree_sha}"
     steps = by_name[classifier]["steps"]
-    if not any(step["name"] == marker and succeeded(step) for step in steps):
+    selection = jobs_config["selection_step"]
+    markers = {
+        "Check agent guidance for PR ": f"Check agent guidance for PR #{pr_number} on tree {tree_sha}",
+        "PR base ": f"PR base {base_sha}",
+        selection: f"{selection} {decision.selection}",
+    }
+    if not all(
+        completed_step(steps, name, prefix=prefix) for prefix, name in markers.items()
+    ):
         return None
-    if base_sha is not None:
-        bases = [step for step in steps if step["name"].startswith("PR base ")]
-        if (
-            len(bases) != 1
-            or bases[0]["name"] != f"PR base {base_sha}"
-            or not succeeded(bases[0])
-        ):
-            return None
-    checked_tla = checked_specifications(steps, jobs_config["tla_check_step"])
-    if checked_tla is None:
+    prefix = jobs_config["tla_check_step"]
+    if not completed_step(
+        steps,
+        f"{prefix} {' '.join(decision.tla_specs)}",
+        required=bool(decision.tla_specs),
+        prefix=prefix,
+    ):
         return None
-    selected = None
-    for scope in ("mr_review", "subway_mosaic", "where_core", "tla"):
-        name = jobs_config[f"{scope}_step"]
-        matches = [step for step in steps if step["name"] == name]
-        if not matches:
-            continue
-        if len(matches) != 1 or matches[0]["status"] != "completed":
-            return None
-        if matches[0]["conclusion"] == "skipped":
-            continue
-        if not succeeded(matches[0]) or selected is not None:
-            return None
-        selected = scope
-
-    workers = set(jobs_config["workers"])
-    skipped = {name for name in workers if by_name[name]["conclusion"] == "skipped"}
-    if not workers or not all(succeeded(by_name[name]) for name in workers - skipped):
-        return None
-    # A mixed set of successful and skipped workers could also be an interrupted
-    # run. Only the classifier can attest that this exact subset was intentional.
-    if selected:
-        expected = set(jobs_config[f"{selected}_skipped_workers"])
-        if skipped != expected or not skipped:
-            return None
-        if selected == "tla":
-            if not checked_tla or skipped != workers:
-                return None
-        elif skipped == workers:
-            return None
-    elif skipped and (skipped != workers or checked_tla):
-        return None
-    url = f"https://github.com/{run['repository']['full_name']}/actions/runs/{run_id}/attempts/{attempt}"
-    return ActionsRun(
-        url,
-        documentation_only=skipped == workers and selected is None,
-        mr_review_only=selected == "mr_review",
-        subway_mosaic_only=selected == "subway_mosaic",
-        where_core_only=selected == "where_core",
-        tla_only=selected == "tla",
-        checked_tla=checked_tla,
-    )
+    return f"https://github.com/{run['repository']['full_name']}/actions/runs/{run_id}/attempts/{attempt}"

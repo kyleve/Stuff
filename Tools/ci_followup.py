@@ -5,7 +5,7 @@ import subprocess
 from urllib.parse import quote
 
 from Tools.ci_actions_evidence import validated_actions_run
-from Tools.ci_merge_validation import github_reader, matches_scope
+from Tools.ci_merge_validation import github_reader
 from Tools.ci_native_evidence import validated_native_run
 
 
@@ -54,6 +54,7 @@ def validated_followup(
         pr["number"] != number
         or pr["state"] != "open"
         or pr["base"]["ref"] != "main"
+        or pr["base"]["sha"] != base
         or pr["base"]["repo"]["full_name"] != repository
         or pr["head"]["repo"]["full_name"] != repository
         or pr["head"]["sha"] != head
@@ -69,9 +70,15 @@ def validated_followup(
         if not docs_only(tested_tree, current_tree):
             continue
         actions = validated_actions_run(
-            get, number, prior, tested_tree, jobs["github_actions"], base_sha=base
+            get,
+            number,
+            prior,
+            tested_tree,
+            jobs["github_actions"],
+            base_sha=base,
+            decision=decision,
         )
-        if not actions or not matches_scope(actions, decision):
+        if not actions:
             continue
         native = validated_native_run(
             get,
@@ -79,14 +86,13 @@ def validated_followup(
             repository,
             number,
             jobs["circleci"],
-            skip_native=actions.tla_only or actions.subway_mosaic_only,
-            mr_review_only=actions.mr_review_only,
-            where_core_only=actions.where_core_only,
+            skip_native=not decision.run_native,
+            mr_review_only=decision.selection == "review",
             base_sha=base,
         )
         if native:
             return (
                 f"Only documentation changed since PR #{number} passed at {prior}. "
-                f"GitHub Actions: {actions.url} · CircleCI: {native}"
+                f"GitHub Actions: {actions} · CircleCI: {native}"
             )
     return None

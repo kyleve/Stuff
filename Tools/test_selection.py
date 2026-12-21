@@ -217,19 +217,19 @@ def _unit_test_dependencies(project: str) -> set[str]:
             raise ValueError("unsupported or missing unitTests helper")
         return set()
     signature = helper[0]
-    for field in ("resources", "extraPackageProducts", "scripts"):
-        if re.search(rf"\b{field}:", signature) and not re.search(
-            rf"\b{field}:\s*(?:\[\w+\]|\w+)\s*=\s*\[\s*\]\s*[,)]",
+    for parameter in ("resources", "extraPackageProducts", "scripts"):
+        if re.search(rf"\b{parameter}:", signature) and not re.search(
+            rf"\b{parameter}:\s*(?:\[\w+\]|\w+)\s*=\s*\[\s*\]\s*[,)]",
             signature,
         ):
-            raise ValueError(f"unsupported unitTests helper {field} default")
+            raise ValueError(f"unsupported unitTests helper {parameter} default")
     start = helper.end() - 1
     body = project[start : _end(project, start)]
-    for field in ("dependencies", "sources", "resources", "scripts"):
+    for parameter in ("dependencies", "sources", "resources", "scripts"):
         if (
-            field == "dependencies" or re.search(rf"\b{field}:", signature)
-        ) and not re.search(rf"\b{field}:\s*{field}\s*[,)]", body):
-            raise ValueError(f"unsupported unitTests helper {field} forwarding")
+            parameter == "dependencies" or re.search(rf"\b{parameter}:", signature)
+        ) and not re.search(rf"\b{parameter}:\s*{parameter}\s*[,)]", body):
+            raise ValueError(f"unsupported unitTests helper {parameter} forwarding")
     match = re.search(r"var dependencies: \[TargetDependency\] = (\[[\s\S]*?\])", body)
     if not match:
         raise ValueError("unsupported unitTests helper dependencies")

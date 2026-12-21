@@ -1,5 +1,6 @@
 """Verify the native jobs CircleCI ran on a pull request's head."""
 
+from datetime import datetime
 import json
 import re
 from urllib.request import build_opener
@@ -30,24 +31,21 @@ def validated_native_run(
     *,
     skip_native=False,
     mr_review_only=False,
-    where_core_only=False,
-    base_sha=None,
+    base_sha,
     circle_get=public_circleci_get,
 ):
     """Return the successful CircleCI workflow matching this PR's validation."""
-    if not re.fullmatch("[0-9a-f]{40}", head_sha):
+    if not all(re.fullmatch("[0-9a-f]{40}", sha) for sha in (head_sha, base_sha)):
         return None
-    if sum((skip_native, mr_review_only, where_core_only)) > 1:
+    if skip_native and mr_review_only:
         return None
-    if where_core_only:
-        jobs = [jobs_config["where_core_job"]]
-    elif mr_review_only:
+    if mr_review_only:
         jobs = [jobs_config["mr_review_job"]]
     elif skip_native:
         jobs = [jobs_config["skipped_job"]]
     else:
         jobs = jobs_config["jobs"]
-    if not isinstance(jobs, list):
+    if not isinstance(jobs, list) or not jobs or len(jobs) != len(set(jobs)):
         return None
     contexts = {f"ci/circleci: {name}" for name in jobs}
     other_contexts = {
@@ -56,7 +54,6 @@ def validated_native_run(
             *jobs_config["jobs"],
             jobs_config["skipped_job"],
             jobs_config["mr_review_job"],
-            jobs_config.get("where_core_job"),
         )
         if name
     } - contexts
@@ -72,12 +69,12 @@ def validated_native_run(
             latest.setdefault(context, status)
             if latest.keys() == contexts:
                 break
-    if latest.keys() != contexts:
+    if latest.keys() != contexts or len(statuses) >= 100:
         return None
 
     workflow_urls = set()
-    job_ids = set()
-    for status in latest.values():
+    job_ids = {}
+    for context, status in latest.items():
         if (
             status["state"] != "success"
             or (status.get("creator") or {}).get("id") != CIRCLECI_BOT_ID
@@ -87,7 +84,7 @@ def validated_native_run(
         if not match:
             return None
         workflow_urls.add(match[1])
-        job_ids.add(match[2])
+        job_ids[match[2]] = context.removeprefix("ci/circleci: ")
     if len(workflow_urls) != 1 or len(job_ids) != len(jobs):
         return None
     workflow_url = workflow_urls.pop()
@@ -103,20 +100,31 @@ def validated_native_run(
     ):
         return None
 
-    if mr_review_only or where_core_only:
-        # The same commit can have statuses from several workflows. Verify
-        # that the advertised job alone comprised this successful workflow.
-        page = circle_get(f"workflow/{workflow_id}/job")
-        items = page["items"]
-        if page.get("next_page_token") is not None or len(items) != 1:
+    # A slow workflow can post green results after a newer attempt failed.
+    # Another validation started during this workflow makes reuse ambiguous.
+    for status in statuses:
+        if status["context"] not in contexts | other_contexts:
+            continue
+        match = JOB_URL.fullmatch(status.get("target_url") or "")
+        if match and match[1] == workflow_url:
+            continue
+        if not status.get("created_at") or not workflow.get("created_at"):
             return None
-        job = items[0]
-        if (
-            job["id"] not in job_ids
-            or job["name"] != jobs[0]
-            or job["status"] != "success"
-        ):
+        if datetime.fromisoformat(
+            status["created_at"].replace("Z", "+00:00")
+        ) >= datetime.fromisoformat(workflow["created_at"].replace("Z", "+00:00")):
             return None
+
+    # Match each advertised job ID to its actual name and successful outcome.
+    page = circle_get(f"workflow/{workflow_id}/job")
+    items = page["items"]
+    if (
+        page.get("next_page_token") is not None
+        or len(items) != len(jobs)
+        or {job["id"]: job["name"] for job in items} != job_ids
+        or any(job["status"] != "success" for job in items)
+    ):
+        return None
 
     # The app posts the same job contexts for manual and PR workflows. Check
     # the recorded trigger, checkout and configuration before accepting them.
@@ -132,11 +140,10 @@ def validated_native_run(
         "pipeline.config.sha": head_sha,
         "pipeline.event.name": "pull_request",
         "pipeline.event.github.pull_request.base.ref": "main",
+        "pipeline.event.github.pull_request.base.sha": base_sha,
         "pipeline.event.github.pull_request.head.sha": head_sha,
         "pipeline.event.github.pull_request.number": pr_number,
     }
-    if base_sha:
-        expected["pipeline.event.github.pull_request.base.sha"] = base_sha
     if all(values.get(key) == value for key, value in expected.items()):
         return workflow_url
     return None

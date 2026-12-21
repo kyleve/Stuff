@@ -61,10 +61,6 @@ def mr_review_path(path: str) -> bool:
     return path == "mr-review" or path.startswith("MrReview/")
 
 
-def where_core_test_path(path: str) -> bool:
-    return path.startswith("Where/WhereCore/Tests/") and path.endswith(".swift")
-
-
 def where_tla_spec(path: str) -> str | None:
     match = TLA_INPUT.fullmatch(path)
     return match[1] if match else None

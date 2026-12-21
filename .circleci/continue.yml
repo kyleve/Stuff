@@ -3,7 +3,7 @@ version: 2.1
 parameters:
   validation_scope:
     type: enum
-    enum: [full, skip, mr_review, where_core]
+    enum: [full, skip, mr_review, candidate]
     default: full
   flyover_export:
     type: enum
@@ -85,6 +85,24 @@ commands:
             printf '%s\n' 'export TEST_WORKDIR="$CIRCLE_WORKING_DIRECTORY/<< parameters.test_workdir >>"' >> "$BASH_ENV"
             mkdir -p "$CIRCLE_WORKING_DIRECTORY/<< parameters.test_workdir >>"
             chmod 700 "$CIRCLE_WORKING_DIRECTORY/<< parameters.test_workdir >>"
+
+  pin_validation_event:
+    steps:
+      - run:
+          name: Pin the validation event for the builder and workers
+          environment:
+            CI_PIPELINE_ID: << pipeline.id >>
+            CI_VALIDATION_SCOPE: << pipeline.parameters.validation_scope >>
+            CI_CHECKOUT_SHA: << pipeline.git.revision >>
+            CI_EVENT: << pipeline.event.name >>
+            CI_REPOSITORY: "<< pipeline.event.github.repository.owner.login >>/<< pipeline.event.github.repository.name >>"
+            CI_BASE_SHA: << pipeline.event.github.pull_request.base.sha >>
+            CI_HEAD_SHA: << pipeline.event.github.pull_request.head.sha >>
+            CI_PR_NUMBER: "<< pipeline.event.github.pull_request.number >>"
+          command: |
+            for key in CI_PIPELINE_ID CI_VALIDATION_SCOPE CI_CHECKOUT_SHA CI_EVENT CI_REPOSITORY CI_BASE_SHA CI_HEAD_SHA CI_PR_NUMBER; do
+              printf 'export %s=%q\n' "$key" "${!key}" >> "$BASH_ENV"
+            done
 
   validate_build_environment:
     steps:
@@ -289,18 +307,41 @@ commands:
         type: string
       output_directory:
         type: string
+      scheme:
+        type: string
+        default: ""
     steps:
       - run:
           name: Convert Xcode results to JUnit
           when: always
           command: |
             mkdir -p "<< parameters.output_directory >>"
+            strict=()
+            if [[ -n "<< parameters.scheme >>" ]]; then
+              strict=(--require-scheme "<< parameters.scheme >>")
+            fi
             python3 .circleci/xcresult_to_junit.py \
-              "<< parameters.test_workdir >>" \
+              "<< parameters.test_workdir >>" "${strict[@]}" \
               "<< parameters.output_directory >>/results.xml" \
               --test-artifact-manifest "$CIRCLE_WORKING_DIRECTORY/ci-test-build/manifest.json"
       - store_test_results:
           path: << parameters.output_directory >>
+
+  compare_results:
+    parameters:
+      worker:
+        type: string
+      directory:
+        type: string
+    steps:
+      - run:
+          name: Compare actual coverage with the Mac preview
+          when: always
+          command: |
+            python3 .circleci/selection.py << parameters.worker >> test-results-<< parameters.directory >>/results.xml
+      - store_artifacts:
+          path: test-output-<< parameters.directory >>/comparison.json
+          destination: comparison/<< parameters.worker >>.json
 
   collect_diagnostics:
     parameters:
@@ -455,25 +496,6 @@ jobs:
           artifact_name: mr-review-ios
           include_snapshot_images: true
 
-  where-core-ios:
-    executor: m4-pro-medium
-    steps:
-      - prepare_builder:
-          test_workdir: test-output-where-core
-          require_site_dependencies: false
-      - check_swift_inputs
-      - run_with_timeout:
-          seconds: 2700
-          command: >-
-            ./test WhereCoreTests --shared --os 27.2
-            --no-generate --skip-architecture --skip-host-tests
-      - export_test_results:
-          test_workdir: test-output-where-core
-          output_directory: test-results-where-core
-      - collect_diagnostics:
-          test_workdir: test-output-where-core
-          artifact_name: where-core-ios
-
   build-ios-tests:
     executor: m4-pro-large
     environment:
@@ -482,9 +504,11 @@ jobs:
       - prepare_builder:
           test_workdir: test-output-build
           require_site_dependencies: false
+      - pin_validation_event
+      - check_swift_inputs
       - run:
-          name: Check implicit project dependencies
-          command: mise exec -- tuist inspect dependencies --only implicit
+          name: Preview affected tests against the pinned PR
+          command: python3 .circleci/selection.py prepare
       - run:
           name: Fingerprint installer-site snapshot inputs
           command: python3 .circleci/installer_snapshot_fixture.py key > "$TEST_WORKDIR/installer-site-fixture.key"
@@ -507,10 +531,17 @@ jobs:
             ./test --everything
             --build-artifacts "$CIRCLE_WORKING_DIRECTORY/ci-test-build"
             --no-generate --skip-architecture --skip-host-tests
+      - run:
+          name: Associate the selection with the completed test build
+          command: python3 .circleci/selection.py bind
+      - store_artifacts:
+          path: ci-test-build/selection.json
+          destination: comparison/selection.json
       - persist_to_workspace:
           root: ci-test-build
           paths:
             - manifest.json
+            - selection.json
             - DerivedData/Build/Products
       - collect_diagnostics:
           test_workdir: test-output-build
@@ -519,6 +550,7 @@ jobs:
   test-ios:
     executor: m4-pro-medium
     steps:
+      - pin_validation_event
       - prepare_worker:
           test_workdir: test-output-ios
       - run_with_timeout:
@@ -530,6 +562,10 @@ jobs:
       - export_test_results:
           test_workdir: test-output-ios
           output_directory: test-results-ios
+          scheme: Stuff-iOS-FullTests
+      - compare_results:
+          worker: units
+          directory: ios
       - run:
           name: Validate changed snapshot inventory with Xcode
           command: bash .circleci/validate_snapshot_inventory.sh
@@ -582,6 +618,9 @@ jobs:
       SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER: "2"
     steps:
       - checkout_without_lfs
+      - pin_validation_event
+      - attach_workspace:
+          at: ci-test-build
       - configure_test_workdir:
           test_workdir: test-output-snapshots
       - run:
@@ -595,15 +634,25 @@ jobs:
               "$CIRCLE_NODE_INDEX" "$CIRCLE_NODE_TOTAL" "$suite_count"
             echo "Assigned snapshot suites:"
             sed 's/^/  /' "$TEST_WORKDIR/shard.txt"
+            mkdir -p "$TEST_WORKDIR/assignment"
+            cp "$TEST_WORKDIR/shard.txt" "$TEST_WORKDIR/assignment/shard.txt"
             if [[ ! -s "$TEST_WORKDIR/shard.txt" ]]; then
+              TEST_WORKDIR="$TEST_WORKDIR/assignment" python3 .circleci/selection.py empty-snapshots
+            fi
+      - store_artifacts:
+          path: test-output-snapshots/assignment
+          destination: comparison/assignment
+      - run:
+          name: Stop after recording an empty assignment
+          command: |
+            if [[ ! -s "$TEST_WORKDIR/shard.txt" ]]; then
+              test -s "$TEST_WORKDIR/assignment/comparison.json"
               echo "The snapshot intake shard is empty."
               circleci-agent step halt
             fi
       - run:
           name: Hydrate snapshot references
           command: ./snapshot-shards hydrate --assignment "$TEST_WORKDIR/shard.txt"
-      - attach_workspace:
-          at: ci-test-build
       - validate_runner_environment
       - run_with_timeout:
           seconds: 3600
@@ -615,6 +664,10 @@ jobs:
       - export_test_results:
           test_workdir: test-output-snapshots
           output_directory: test-results-snapshots
+          scheme: StuffSnapshotTests
+      - compare_results:
+          worker: snapshots
+          directory: snapshots
       - run:
           name: Validate snapshot shard execution
           command: >-
@@ -661,20 +714,17 @@ workflows:
       - mr-review-ios:
           name: Mr Review (iOS)
           filters: pipeline.parameters.manual_full_gate == "false" and pipeline.parameters.validation_scope == "mr_review"
-      - where-core-ios:
-          name: WhereCore Tests (iOS)
-          filters: pipeline.parameters.manual_full_gate == "false" and pipeline.parameters.validation_scope == "where_core"
       - build-ios-tests:
           name: Build iOS Tests
-          filters: pipeline.parameters.manual_full_gate == "true" or pipeline.parameters.validation_scope == "full"
+          filters: pipeline.parameters.manual_full_gate == "true" or pipeline.parameters.validation_scope == "full" or pipeline.parameters.validation_scope == "candidate"
       - test-ios:
           name: Build & Test (iOS)
-          filters: pipeline.parameters.manual_full_gate == "true" or pipeline.parameters.validation_scope == "full"
+          filters: pipeline.parameters.manual_full_gate == "true" or pipeline.parameters.validation_scope == "full" or pipeline.parameters.validation_scope == "candidate"
           requires:
             - Build iOS Tests
       - snapshot:
           name: Snapshot Tests (iOS)
-          filters: pipeline.parameters.manual_full_gate == "true" or pipeline.parameters.validation_scope == "full"
+          filters: pipeline.parameters.manual_full_gate == "true" or pipeline.parameters.validation_scope == "full" or pipeline.parameters.validation_scope == "candidate"
           requires:
             - Build iOS Tests
 

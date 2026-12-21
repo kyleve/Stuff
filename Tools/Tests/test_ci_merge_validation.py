@@ -1,21 +1,22 @@
 import copy
 import io
 import json
+from pathlib import Path
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
-from dataclasses import replace
 from unittest.mock import patch
 
-from Tools.ci_actions_evidence import ActionsRun
 from Tools.ci_changes import classify_changes, main
 from Tools.Tests.ci_test_support import GitRepository
+from Tools.Tests.model_fixture import write_model
 
 
 class MergedValidationTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
+        write_model(Path(temporary.name), "Baseline")
         self.repo = GitRepository(temporary.name)
         self.root = self.repo.root
         self.repository = "example/Stuff"
@@ -39,9 +40,7 @@ class MergedValidationTests(unittest.TestCase):
         self.actions = self.enter_patch(
             "Tools.ci_merge_validation.validated_actions_run"
         )
-        self.actions.return_value = ActionsRun(
-            "https://github.com/example/Stuff/actions/runs/123", False
-        )
+        self.actions.return_value = "https://github.com/example/Stuff/actions/runs/123"
         self.native = self.enter_patch("Tools.ci_merge_validation.validated_native_run")
         self.native.return_value = "https://app.circleci.com/workflow/example"
         self.sleep = self.enter_patch("Tools.ci_merge_validation.sleep")
@@ -81,9 +80,6 @@ class MergedValidationTests(unittest.TestCase):
             "MrReview/MrReviewCore/Sources/Example.swift",
             "struct Example {}\n",
         )
-        self.actions.return_value = ActionsRun(
-            self.actions.return_value.url, documentation_only=False, mr_review_only=True
-        )
 
     def classify(self, **overrides):
         arguments = dict(
@@ -103,7 +99,7 @@ class MergedValidationTests(unittest.TestCase):
         self.assertNotEqual(self.landed, self.head)
         result = self.classify()
         self.assertTrue(result.skip_validation)
-        for url in (self.actions.return_value.url, self.native.return_value):
+        for url in (self.actions.return_value, self.native.return_value):
             self.assertIn(url, result.reason)
         jobs = json.loads((self.root / "Tools/ci-validation-jobs.json").read_text())
         self.assertEqual(
@@ -117,12 +113,12 @@ class MergedValidationTests(unittest.TestCase):
         self.sleep.assert_not_called()
 
     def test_documentation_proof_requires_the_entire_push_and_both_providers(self):
-        self.actions.return_value = ActionsRun(self.actions.return_value.url, True)
         result = self.classify(base=self.before)
         self.assertTrue(result.skip_validation)
         self.assertIn("documentation-only push", result.reason)
         self.assertTrue(self.native.call_args.kwargs["skip_native"])
         self.native.reset_mock()
+        self.require_proof("documentation")
         # The associated PR and final commit contain only Markdown. The push
         # also included a previous commit changing app.py.
         for base in (self.old_main, self.landed, "f" * 40, "unknown"):
@@ -133,7 +129,6 @@ class MergedValidationTests(unittest.TestCase):
         self.assertFalse(self.classify(base=self.before).skip_validation)
 
     def test_documentation_merge_command_emits_skip_and_verification_diagnostic(self):
-        self.actions.return_value = ActionsRun(self.actions.return_value.url, True)
         self.assert_merge_command("documentation-only push")
 
     def test_scoped_merge_command_reuses_only_a_fully_covered_push(self):
@@ -143,11 +138,12 @@ class MergedValidationTests(unittest.TestCase):
         self.assertTrue(self.native.call_args.kwargs["mr_review_only"])
         self.assertFalse(self.native.call_args.kwargs["skip_native"])
         self.native.reset_mock()
+        self.require_proof("review")
         for base in (self.old_main, self.landed, "f" * 40, "unknown"):
             with self.subTest(base=base):
                 result = self.classify(base=base)
                 self.assertFalse(result.skip_validation)
-                self.assertFalse(result.mr_review_only)
+                self.assertEqual(result.selection, "full")
         self.native.assert_not_called()
         self.native.return_value = None
         self.assertFalse(self.classify(base=self.before).skip_validation)
@@ -163,11 +159,7 @@ class MergedValidationTests(unittest.TestCase):
 
     def test_subway_mosaic_push_requires_the_skipped_job_and_exact_landed_scope(self):
         self.squash("mosaic", "SubwayMosaic/src/sign.ts", "export const size = 72\n")
-        self.actions.return_value = ActionsRun(
-            self.actions.return_value.url,
-            documentation_only=False,
-            subway_mosaic_only=True,
-        )
+        self.require_proof("mosaic")
         self.assert_merge_command("Subway Mosaic push")
         self.responses["activity?ref=refs/heads/main&per_page=1"] = [
             {**self.main_update(), "timestamp": "2026-11-19T23:59:59Z"}
@@ -183,6 +175,7 @@ class MergedValidationTests(unittest.TestCase):
 
     def test_scoped_merge_uses_the_actual_previous_main_tip_for_circleci(self):
         self.land_mr_review()
+        self.require_proof("review")
         path = "activity?ref=refs/heads/main&per_page=1"
         update = self.main_update()
         self.responses[path] = [update]
@@ -192,51 +185,34 @@ class MergedValidationTests(unittest.TestCase):
         self.responses[path] = []
         self.assertFalse(self.classify(base="").skip_validation)
 
-    def test_where_core_push_requires_matching_scope_and_native_tests(self):
-        self.squash("tests", "Where/WhereCore/Tests/Replica.swift", "// test")
-        self.actions.return_value = replace(
-            self.actions.return_value, where_core_only=True
-        )
-        self.assert_merge_command("WhereCore test push")
-        self.assertTrue(self.native.call_args.kwargs["where_core_only"])
-        self.assertFalse(self.native.call_args.kwargs["skip_native"])
-        self.native.reset_mock()
-        self.assertFalse(self.classify(base=self.old_main).skip_validation)
-        self.native.assert_not_called()
-        self.native.return_value = None
-        result = self.classify()
-        self.assertFalse(result.skip_validation or result.where_core_only)
+    def require_proof(self, selection, specs=()):
+        def match(*args, decision, base_sha):
+            if decision.selection == selection and decision.tla_specs == specs:
+                return self.actions.return_value
+            return None
+
+        self.actions.side_effect = match
 
     def test_specification_push_requires_checked_models_and_native_skip(self):
-        self.squash("model", "Where/Specifications/Compaction/manifest.json", "{}")
-        self.actions.return_value = replace(
-            self.actions.return_value,
-            tla_only=True,
-            checked_tla=("Compaction",),
-        )
+        write_model(self.repo.root, "Compaction")
+        self.squash("model", "Where/Specifications/Compaction/Current.cfg", "cfg")
+        self.require_proof("independent", ("Compaction",))
         self.responses["activity?ref=refs/heads/main&per_page=1"] = [self.main_update()]
         self.assert_merge_command("TLA+ push", base="")
         self.assertTrue(self.native.call_args.kwargs["skip_native"])
-        self.assertFalse(self.native.call_args.kwargs["where_core_only"])
         self.native.return_value = None
         result = self.classify()
-        self.assertFalse(result.skip_validation or result.tla_only)
+        self.assertEqual(result.selection, "full")
         self.assertEqual(("Compaction",), result.tla_specs)
 
-    def test_where_core_push_also_requires_every_affected_specification(self):
-        self.repo.write("Where/Specifications/Compaction/manifest.json", "{}")
-        self.repo.write("Where/Specifications/Visibility/manifest.json", "{}")
+    def test_tests_and_source_pushes_both_require_every_model_and_full_native(self):
+        write_model(self.repo.root, "Compaction")
+        write_model(self.repo.root, "Visibility")
         self.squash("tests", "Where/WhereCore/Tests/Replica.swift", "// test")
-        self.assert_requires_landed_specs(
-            ("Compaction", "Visibility"), where_core_only=True
-        )
-        self.assertTrue(self.native.call_args.kwargs["where_core_only"])
-
-    def test_full_source_push_still_requires_the_affected_specification(self):
-        self.repo.write("Where/Specifications/Compaction/manifest.json", "{}")
+        self.assert_requires_landed_specs(("Compaction", "Visibility"))
+        self.native.reset_mock()
         self.squash("source", "Where/WhereCore/Sources/Replica.swift", "// code")
-        self.assert_requires_landed_specs(("Compaction",), where_core_only=False)
-        self.assertFalse(self.native.call_args.kwargs["where_core_only"])
+        self.assert_requires_landed_specs(("Compaction", "Visibility"))
 
     def test_full_proof_cannot_rule_out_affected_models_without_a_valid_diff(self):
         self.responses["activity?ref=refs/heads/main&per_page=1"] = []
@@ -246,40 +222,34 @@ class MergedValidationTests(unittest.TestCase):
         self.native.assert_not_called()
 
     def test_circleci_full_push_checks_affected_models_even_without_a_base_sha(self):
-        self.repo.write("Where/Specifications/Compaction/manifest.json", "{}")
+        write_model(self.repo.root, "Compaction")
         self.squash("source", "Where/WhereCore/Sources/Replica.swift", "// code")
         self.responses["activity?ref=refs/heads/main&per_page=1"] = [self.main_update()]
+        self.require_proof("native")
         self.assertFalse(self.classify(base="").skip_validation)
         self.native.assert_not_called()
-        self.actions.return_value = replace(
-            self.actions.return_value, checked_tla=("Compaction",)
-        )
+        self.require_proof("native", ("Compaction",))
         self.assertTrue(self.classify(base="").skip_validation)
+        for provider in (self.native, self.actions):
+            self.assertEqual(provider.call_args.kwargs["base_sha"], self.before)
 
-    def assert_requires_landed_specs(self, specs, *, where_core_only):
-        evidence = replace(
-            self.actions.return_value,
-            where_core_only=where_core_only,
-            checked_tla=specs,
-        )
+    def assert_requires_landed_specs(self, specs):
         for checked in ((), (*specs[:-1], "Other"), (*specs, "Extra")):
             with self.subTest(checked=checked):
-                self.actions.return_value = replace(evidence, checked_tla=checked)
+                self.require_proof("native", checked)
                 result = self.classify()
-                self.assertFalse(result.skip_validation or result.where_core_only)
+                self.assertEqual(result.selection, "full")
                 self.assertEqual(specs, result.tla_specs)
         self.native.assert_not_called()
-        self.actions.return_value = evidence
+        self.require_proof("native", specs)
         self.assertTrue(self.classify().skip_validation)
         self.assertFalse(self.native.call_args.kwargs["skip_native"])
 
     def test_restricted_proof_must_match_the_landed_classification_exactly(self):
-        self.actions.return_value = ActionsRun(
-            self.actions.return_value.url, documentation_only=False, mr_review_only=True
-        )
+        self.require_proof("review")
         self.assertFalse(self.classify(base=self.before).skip_validation)
         self.land_mr_review()
-        self.actions.return_value = ActionsRun(self.actions.return_value.url, True)
+        self.require_proof("documentation")
         self.assertFalse(self.classify(base=self.before).skip_validation)
         self.native.assert_not_called()
 
@@ -302,22 +272,22 @@ class MergedValidationTests(unittest.TestCase):
                     self.repository,
                     "--head",
                     self.landed,
+                    "--checkout",
+                    self.landed,
                     "--base",
                     self.before if base is None else base,
                 ]
             )
         self.assertEqual(status, 0)
-        self.assertEqual(
-            stdout.getvalue(),
-            "skip_validation=true\nrun_boundary_tests=false\nrun_installer_preflight=false\n"
-            "mr_review_only=false\nsubway_mosaic_only=false\nrun_mosaic_browser=false\n"
-            "where_core_only=false\ntla_only=false\ntla_specs=\n",
-        )
+        outputs = dict(line.split("=", 1) for line in stdout.getvalue().splitlines())
+        self.assertEqual(outputs.pop("selection"), "reused")
+        self.assertEqual(outputs.pop("tla_specs"), "")
+        self.assertEqual(set(outputs.values()), {"false"})
         self.assertIn(reason, stderr.getvalue())
         self.assertIn(self.native.return_value, stderr.getvalue())
 
     def test_circleci_uses_only_the_matching_main_ref_update_for_missing_before(self):
-        self.actions.return_value = ActionsRun(self.actions.return_value.url, True)
+        self.require_proof("documentation")
         path = "activity?ref=refs/heads/main&per_page=1"
         update = self.main_update()
         self.responses[path] = [update]
