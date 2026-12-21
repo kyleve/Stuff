@@ -52,6 +52,8 @@ Use the sun menu below the preview. In **Flat** mode the artwork has no lighting
 
 Choose PNG to keep the lighting, reflections and glow. The SVG preview on signs shows the editable vector artwork. Both formats use the same letter positions, including the segmented Breda display.
 
+Try **Night** on 61 St · Woodside to see both lamps spill across the enamel plate. At Castro, the platform edge and rails reflect in the steel around the orange letters. On San Francisco street signs the older enamel catches narrow reflections, while the newer white backgrounds return more light toward the viewer. The [street sign field guide](https://www.fogcitytype.com/stories/sf-street-sign-field-guide) describes the transition to reflective sheeting. The strength of the reflections is illustrative.
+
 ## Choose a starting point
 
 **Station library** opens on the current type. Search across all three agencies or choose a sign type. Open **Collections** and pick **Powell Street** to compare Muni and BART, or pick a theme such as **Early IRT**. Follow **Photo** to compare a design with its reference. Selecting an example replaces that type’s draft. Use **Copy link** first to keep it.

@@ -4,6 +4,7 @@ const forgotten = 'https://forgotten-ny.com/';
 // depth. The lighting pass needs the same values as the wall builder.
 export const westEndGlass = .15, westEndReflection = .18;
 export const woodsideSky = .1, woodsideBulb = 1.7;
+export const lampOffset = 32, lampHeight = 17;
 
 export const vintageWalls = {
     westEnd: {

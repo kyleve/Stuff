@@ -1,6 +1,31 @@
 import * as THREE from 'three';
-import { box, contactShadow, place } from '../../rendering/scene-parts.ts';
+import { castroTrack } from '../muni/muni-metro.ts';
+import type { BaySign } from './bay-art.ts';
+import { diffuser } from './diffuser.ts';
+import { softLayer } from './cab-glass.ts';
+import { box, contactShadow, place, type ScenePlate } from '../../rendering/scene-parts.ts';
 import { cladding, finish, lamp, repeat, seam, shadow, tube } from './bay-station-materials.ts';
+
+export function wayfinding(map: THREE.Texture, plate: ScenePlate, sign: BaySign) {
+    const night = sign.lighting === 'night';
+    // The black face masks the diffuser everywhere except the white
+    // lettering, which skews cooler on the newer destination signs.
+    const face = diffuser(map, 'uniform');
+    face.emissive.set(sign.style === 'bart-transfer' ? 0xf9f3ff : 0x82caff);
+    face.lightMapIntensity = 8.8;
+    face.emissiveIntensity = night ? .53 : .33;
+    // Scatter a little light across the acrylic in panel coordinates.
+    // The plate texture is shared by the preview and tiled PNG exports.
+    const { canvas, width, height } = plate;
+    const ctx = canvas.getContext('2d')!;
+    ctx.save();
+    ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+    softLayer(ctx, width, height, 4, night ? .14 : .075, layer => {
+        layer.drawImage(canvas, 0, 0, width, height);
+    }, 'lighter');
+    ctx.restore();
+    return face;
+}
 
 export function suspended(scene: THREE.Scene, w: number, h: number, classic: boolean) {
     const dark = finish(0x211f20, .54);
@@ -56,7 +81,11 @@ export function suspended(scene: THREE.Scene, w: number, h: number, classic: boo
             box(scene, dark, [3.52, .22, 54], [side * 5.87, -4.43, -13]);
             tube(scene, steel, 53, .083, [side * 4.7, -4.27, -13], 'z');
             repeat(scene, steel, [.42, 7.2, .72], Array.from({ length: 8 }, (_, i) => [side * 7.36, -1.81, -i * 5]));
-            lamp(scene, side > 0 ? 0xffefdc : 0xe2efff, 8, [side * 3.23, ceiling - .36, -3.3]);
+            // The fixtures continue past the sign toward the viewer. The
+            // near pair lights the hangers and face, the far pair the platform.
+            const light = side > 0 ? 0xffefdc : 0xe2efff;
+            lamp(scene, light, 5, [side * 3.23, ceiling - .49, -3.3]);
+            lamp(scene, light, 3.4, [side * 3.23, ceiling - .49, 2.64]);
         }
         box(scene, dark, [16, 8, .24], [0, -2, -32]);
         for (const z of [-7.5, -17.5, -27.5]) {
@@ -80,6 +109,11 @@ export function suspended(scene: THREE.Scene, w: number, h: number, classic: boo
 }
 
 export function castro(scene: THREE.Scene, w: number, h: number) {
+    // The near row of ceiling lights grazes the post without relighting
+    // the tracks and wall on the far side of the station.
+    const downlight = new THREE.PointLight(0xffe3c7, 5.4, 5.1);
+    downlight.position.set(-.88, 2.13, 1.65);
+    scene.add(downlight);
     const tile = cladding(['#563632', '#a16852', '#64362e'], 30, 2, ctx => {
         ctx.fillStyle = '#4f271e55';
         for (let i = 0; i < 32; i++) {
@@ -124,14 +158,14 @@ export function castro(scene: THREE.Scene, w: number, h: number) {
     repeat(scene, handrail, [.025, .55, .066], Array.from({ length: posts }, (_, i) =>
         [.34 + i * pitch, .22 + i * pitch * Math.tan(angle), -4.33]));
     box(scene, finish(0x9e7761), [96, .085, 2.42], [0, -.302, -4.56]);
-    box(scene, caution, [96, .094, .39], [0, -.307, -3.47]);
+    box(scene, caution, [96, .094, .39], [0, castroTrack.edgeY, castroTrack.edgeZ]);
     box(scene, dark, [96, 1.65, .16], [0, -1.18, -3.44]);
     shadow(scene, 96, .56, [0, -.63, -3.31], .89);
     box(scene, dark, [96, .36, 3.16], [0, -1.42, -1.77]);
     repeat(scene, dark, [.19, .13, 2.45], Array.from({ length: 84 }, (_, i) => [i * .41 - 17, -1.19, -1.8]));
-    for (const z of [-2.67, -1.05]) {
+    for (const z of castroTrack.rails) {
         box(scene, dark, [96, .13, .094], [0, -1.08, z]);
-        box(scene, handrail, [96, .036, .11], [0, -1.01, z], .013);
+        box(scene, handrail, [96, .036, .11], [0, castroTrack.railY, z], .013);
     }
     const floor = cladding(['#373638', '#403d3b', '#373638'], 57, 6, seam);
     box(scene, floor, [96, .21, 7], [0, -h / 2 - .14, 2.93]);

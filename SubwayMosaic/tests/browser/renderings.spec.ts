@@ -52,7 +52,10 @@ function renderings(title: string, examples: Record<string, Example>, mode: Mode
                     return sign?.ariaLabel && sign.ariaLabel !== previous;
                 }, previousLabel, { timeout: renderTimeout });
                 await expect(page.locator('#notice')).toBeEmpty();
-                if (lighting) await expect(page.locator('#sign-lighting')).toHaveValue(lighting);
+                if (lighting) {
+                    const control = id.startsWith('mosaic/') ? '#tile-lighting' : '#sign-lighting';
+                    await expect(page.locator(control)).toHaveValue(lighting);
+                }
                 const { label, width, height, png } = await page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => ({
                     label: canvas.ariaLabel, width: canvas.width, height: canvas.height,
                     png: canvas.toDataURL('image/png').slice('data:image/png;base64,'.length),
@@ -74,6 +77,7 @@ renderings('MTA mosaics and enamel plates', {
     panel: 'mosaic/72 St · Historic panel',
     bleecker: 'mosaic/Bleecker St',
     museum: 'mosaic/81 St – Museum of Natural History',
+    woodsideNight: { id: 'mosaic/61 St · Woodside', lighting: 'night' },
     enamel: 'mosaic/50 St · West End',
     woodside: 'mosaic/61 St · Woodside',
 });
@@ -120,6 +124,8 @@ renderings('BART platforms, trains and arrivals', {
     train: 'bartTrain/Daly City · Blue Line',
     arrivals: 'bartArrivals/Millbrae · Caltrain',
     lightboxNight: { id: 'lightbox/Powell · Lightbox', lighting: 'night' },
+    wayNight: { id: 'bartWay/Daly City · SFO', lighting: 'night' },
+    stripeNight: { id: 'stripe/Powell', lighting: 'night' },
     trainNight: { id: 'bartTrain/San Bruno · Red Line', lighting: 'night' },
 });
 
@@ -129,6 +135,8 @@ renderings('San Francisco street plates', {
     highway: 'street/Octavia',
     aluminum: 'street/Castro',
     modern: 'street/Hickory',
+    raisedNight: { id: 'street/Scott', lighting: 'night' },
+    modernNight: { id: 'street/Hickory', lighting: 'night' },
 });
 
 renderings('Flat station and street signs', {

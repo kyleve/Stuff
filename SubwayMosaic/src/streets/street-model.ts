@@ -89,6 +89,19 @@ const enamel = `
     reflectedLight.directSpecular *= 1. - blocked;
     reflectedLight.indirectDiffuse *= max(0., 1. - occlusion);
     reflectedLight.indirectSpecular *= max(0., 1. - occlusion);
+    if (night > 0.) {
+        // A headlamp near the viewer returns light from the pale sheeting.
+        // Ink, bolts and the rolled metal edge stay dark.
+        float white = smoothstep(.09, .63, diffuseColor.g);
+        float beam = exp(-3.6 * pow(abs(xy.x / plateSize.x + .15), 2.));
+        float sheet = retro * white * (.46 + .54 * beam) * (1. - washer);
+        reflectedLight.directDiffuse += vec3(1., .97, .85) * sheet * diffuseColor.rgb;
+        // Earlier enamel carries a stretched reflection of the sodium
+        // streetlights. The stamped shoulders bend it around each letter.
+        vec2 offset = (ray.xy - vec2(-.018, .027)) * vec2(17., 62.);
+        float streak = exp(-dot(offset, offset));
+        reflectedLight.indirectSpecular += vec3(.18, .083, .027) * streak * glaze;
+    }
 `;
 
 function finish(plate: PlateTexture, design: StreetSign, depth: number, inset: number, lamp: THREE.Vector3) {
@@ -104,6 +117,9 @@ function finish(plate: PlateTexture, design: StreetSign, depth: number, inset: n
         shader.uniforms.plateSize = { value: new THREE.Vector2(plate.width, plate.height) };
         shader.uniforms.inset = { value: inset };
         shader.uniforms.lamp = { value: lamp };
+        shader.uniforms.night = { value: design.lighting === 'night' ? 1 : 0 };
+        const sheeting = design.era === 'modern' ? .7 : design.era === 'aluminum' ? .28 : 0;
+        shader.uniforms.retro = { value: sheeting * (1 - .62 * design.wear) };
         const tint = design.lighting === 'sunset' ? 0xffba84 : design.lighting === 'studio' ? 0xffffff : 0xa4cdff;
         shader.uniforms.skyTint = { value: new THREE.Color(tint).multiplyScalar(design.lighting === 'night' ? .009 : .032) };
         shader.vertexShader = 'uniform float bevelLevel;\n' + shader.vertexShader.replace(
@@ -111,7 +127,7 @@ function finish(plate: PlateTexture, design: StreetSign, depth: number, inset: n
             'transformed.z += displacementScale * textureLod(displacementMap, vDisplacementMapUv, bevelLevel).r;',
         );
         shader.fragmentShader = `
-            uniform float bevelLevel, inset;
+            uniform float bevelLevel, inset, night, retro;
             uniform vec2 plateSize;
             uniform vec3 lamp, skyTint;
         ` + shader.fragmentShader.replace('#include <normal_fragment_maps>', pressedSteel)
