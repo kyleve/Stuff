@@ -57,7 +57,7 @@ for await access in store.access {
 
 Start in `.checking`. Only `.ready` permits consumers to read, observe or edit history. After loading the initial commits privately, [check again for new saves](03-transport.md#when-to-stop-catching-up). Before the first `.ready`, install a verified copy covering everything published through that second check and require the other access checks to pass. If the initial download or required catch-up is interrupted, report `.needsVerification` and support Retry. An unfinished optional pass can continue in the background without exposing partial results.
 
-Creating a synced history [requires an online check](03-transport.md#establish-an-empty-history). If the first phone starts offline, report `.needsVerification`. On Retry establish or join the history. Even with zero publications, verify the initial download and perform the required catch-up before `.ready`. Creating the shared history alone never creates [WhereCore’s Account](#who-owns-a-stay). Local-only stores skip this step.
+Creating a synced history [requires a connection](03-transport.md#establish-an-empty-history). If the first phone starts offline, report `.needsVerification`. On Retry, establish or join the shared history. For a fresh start, [initialize its Account tree](#who-owns-a-stay) before opening a user context. Verify the complete tree and perform the required catch-up before `.ready`. Local-only stores skip the online step.
 
 For a returning synced store, use [time since the last successful sync](03-transport.md#when-can-a-device-edit-offline) to decide whether it needs to check in. A local save cannot refresh `lastSuccessfulSyncAt`. A failed background attempt leaves the previous timestamp in force.
 
@@ -69,7 +69,7 @@ Bind root and child contexts to the admitted copy. Recheck on resume and enforce
 
 ## Who owns a stay?
 
-WhereCore starts with an ordinary `Account` model in the authorized history. Once [first sync and setup](04-where.md#use-the-existing-launch-gate) allow access, it can use `try await context.fetch(Account.self, id: .primary)`. WhereCore defines that well-known ID. A fetch never creates the account. CloudSyncKit needs no `@SyncRoot` or special singleton lookup.
+WhereCore starts with an ordinary `Account` model in the authorized history. Once [the verified copy is admitted](04-where.md#use-the-existing-launch-gate), WhereCore can use `try await context.fetch(Account.self, id: .primary)` to decide which setup steps to show. WhereCore defines that well-known ID. A fetch never creates the account. CloudSyncKit needs no `@SyncRoot` or special singleton lookup.
 
 Illustrative ownership tree for Where. Each branch holds persisted objects, even when a collection has no members.
 
@@ -86,6 +86,10 @@ Account (.primary)
 └── Regions
     └── Region
 ```
+
+**Initial contents.** After CloudSyncKit establishes the shared history, WhereCore supplies the `Account` with ID `.primary` and its required children. In the example above those are `PlannedStays`, `SyncedSettings`, `Devices`, `GPSRecording` and `Regions`. Start the collections empty. Trips, device registrations and region selections come later. The [approved import](04-where.md#start-one-history-from-one-verified-export) supplies its own complete tree instead.
+
+Try having CloudSyncKit run that declaration in a private context restricted to initialization. Validate the whole tree as one outer commit and [publish it once](03-transport.md#publish-the-first-account-tree). No ordinary editor opens early. A joining device uses the accepted identities and revisions even if it proposed identical values.
 
 Suppose two offline devices each add a stay. Both additions must survive without either device rewriting a shared list. The array below presents independently stored members. Adding a stay leaves both the collection’s revision and the account’s revision unchanged.
 
@@ -130,6 +134,8 @@ The tablet wins the whole value in the first row, including the title it saw. Ap
 **If the tablet only adds Ontario, Summer wins in both rows.** Editing the collection’s membership gives the tablet no new claim on the title. Removing France from favorites leaves the region itself intact. For [planned stays](README.md#what-should-survive-a-save), WhereCore explicitly opts into field merging so Spain survives a concurrent departure change.
 
 For each declared to-many relationship, track additions and removals by owner, relationship and member ID within the same history. Two additions of the same ID produce one membership. Omitting a member from a stale or partial list cannot remove it. [Deleting an owned object](#what-did-the-traveler-delete) follows its own rules.
+
+Use that rule for [first region choices](04-where.md#when-two-devices-choose-regions). An explicit pick adds a membership to the shared `Regions` collection. Picking Ontario on one device and Québec on the other leaves both selected. Skipping the picker writes no membership change. Defaults shown in a draft carry no authority to remove another choice.
 
 The member’s model governs edits to its contents. WhereCore still defines the display order. A value such as a [manual day’s set of regions](../../Where/WhereCore/Sources/Days/DayPresence.swift#L12-L19) gets no relationship behavior from its Swift type alone. [Replacing a complete selection](../../Shared/CloudSyncKit/ROADMAP.md#when-should-one-selection-replace-another) remains a possible override.
 

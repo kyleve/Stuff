@@ -10,21 +10,40 @@ On a replacement phone, keep [the first download](03-transport.md#verify-the-fir
 
 Today [onboarding discovery](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift#L425-L445) waits for an import when mirroring is enabled. Test a successful import that contains trips but omits Ontario and another phone's recent recording activity. Never flash the [region picker](../../Where/WhereUI/Sources/Onboarding/OnboardingFlowModel.swift#L124-L145) or [recommend recording](../../Where/WhereCore/Sources/Devices/RecordingOnboardingRecommendation.swift#L15-L30) based on that partial result.
 
-In one run deliver [WhereCore’s Account](02-local-contexts.md#who-owns-a-stay) first. In another deliver it last. Its well-known ID identifies a model within an authorized history. It establishes neither iCloud identity nor completeness. WhereCore creates the account and required children during fresh setup only after [verifying an empty history with no pending import](03-transport.md#publish-the-initial-history-once). A missing row during sync must never start setup. Switch accounts while the lookup is pending. The same local ID in both histories must never let an old response through.
+In one run deliver [WhereCore’s Account](02-local-contexts.md#who-owns-a-stay) first. In another deliver it last. Its well-known ID identifies a model within an authorized history. It establishes neither iCloud identity nor completeness. Delay the `Regions` container. Even a phone with no selected regions needs that container before opening the picker. A missing row during sync must never start setup. Switch accounts while the lookup is pending. The same local ID in both histories must never let an old response through.
 
 Deliver Ontario and the other phone’s recording activity. The only GPS sample placing the traveler in Ontario on March 10 was published before the required catch-up check. Delay its delivery. Setup now has the right inputs, but the first report could still omit a day. Use one opening rule across features so Where can take the traveler straight from setup to a complete report. Keep waiting through restart. Once the full copy is installed and admitted, skip region selection, account for the other recorder in the recommendation and include March 10 in the report. The traveler still confirms the recording choice.
 
-Start again with an empty account. Have the other phone publish Ontario before [the catch-up check](03-transport.md#when-to-stop-catching-up), then keep recording. Interrupt the download of Ontario. Retry must lead straight to the saved choice without flashing the picker or waiting for recording to stop. Let an optional pass run out of time. The next sample must appear once through ordinary sync without restarting setup.
+Start again with the complete Account tree and no selections. Have the other phone publish Ontario before [the catch-up check](03-transport.md#when-to-stop-catching-up), then keep recording. Interrupt the download of Ontario. Retry must lead straight to the saved choice without flashing the picker or waiting for recording to stop. Let an optional pass run out of time. The next sample must appear once through ordinary sync without restarting setup.
 
 In the [numbered publication example](03-transport.md#when-to-stop-catching-up), the required check sets 41 as the target. The phone then publishes 42. Deliver its sample before Ontario in 41. Restart before 41 arrives. Keep Where locked through the gap. When 41 is complete and admitted, skip the picker and count the sample once when 42 is applied.
 
-Start the first phone offline with no local data. Show Retry. Reconnect and [establish the synced history](03-transport.md#establish-an-empty-history). Allow new-user setup only after both checks verify an empty history with no pending import and the usual access checks pass. A missing head or an interrupted request alone keeps setup closed. This one-time connection requirement does not apply to a local-only store.
+Start the first phone offline with no local data. Show Retry. Reconnect and [establish the shared history](03-transport.md#establish-an-empty-history). WhereCore then supplies the [initial Account tree](03-transport.md#publish-the-first-account-tree). Only after verifying the full tree, catching up and passing the usual access checks can Where offer data-dependent setup. A missing head or interrupted request keeps setup closed. Local-only stores skip the online step.
 
 Repeat with two devices. Interrupt the tablet after it requests creation. Have the phone finish setup and publish Ontario. On Retry the tablet must join the same history and skip the picker. Repeat during [the planned import](#start-one-history-from-one-verified-export). Neither device can offer fresh setup while waiting for the approved trip.
 
-**Open in [Q-04](README.md#q-04).** Today a [region arriving during the first save](../../Where/WhereCore/Tests/PrimaryRegionStoreTests.swift#L163-L193) invalidates the draft. Now have both devices verify the same empty history and save locally before either sees the other’s choice. The phone chooses Ontario and the tablet chooses Québec. They agree on the history ID. Which regions should appear after sync?
+### Can a device initialize without recording?
 
-Exercise [the exception for recorder consent](../../Where/WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift#L97-L106) with both an empty account and [an existing account on an older data version](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift#L241-L264). Either can require a recording device before admission. That requirement cannot prove emptiness. Verify the full download privately without requiring consent first. Delay Ontario in the second case and check that the exception stays closed. After verification, allow just the required consent if admission depends on it. Keep discovery, recommendations, history and GPS blocked until admission.
+Today an [older data version](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift#L241-L264) can require a recorder to advance it. For an existing Account tree, verify the full download privately. Delay Ontario and check that the [exception for consent](../../Where/WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift#L97-L106) stays closed until verification finishes. Then allow only the consent needed for admission. Keep discovery, recommendations, history and GPS blocked until admission.
+
+**Open in [Q-04](README.md#q-04).** A fresh history has no Account yet. Can a compatible device create that tree without changing the required data version or enabling recording? Test a tablet with recording disabled. Keep onboarding closed if no device has authority to initialize.
+
+If the first publication must require a recorder, evaluate whether [local consent](../../Where/WhereUI/Sources/Model/WhereModel.swift#L87-L104) can safely precede the tree. This would be an exception to the agreed order. First verify pending initialization and exclude a reserved import through both checks at zero. Recheck authority at publication. Repeat first sync and catch-up against the accepted tree before opening setup. The earlier checks cannot admit the copy.
+
+### When two devices choose regions
+
+The phone and tablet both verify the same Account tree before either has chosen a region. The traveler picks Ontario on the phone and Québec on the tablet. **If each device saves before seeing the other’s change, both choices survive.** Each pick was deliberate. Apply [ordinary to-many membership](02-local-contexts.md#which-changes-compete) to the shared collection.
+
+| Changes after setup opens | Expected result |
+| --- | --- |
+| The tablet applies Ontario before Québec commits | Reject the stale save and refresh the draft against the current history. Québec is still uncommitted. |
+| The tablet applies Ontario after Québec commits independently | Once synced, both devices and a fresh reader show Ontario and Québec once each, with each choice’s own author and appearance. |
+| Both devices choose Ontario | One membership. Resolve any competing attributes under the model’s declared rules. |
+| The tablet skips the picker | Keep Ontario. Skip creates no region edit. |
+
+Repeat the independent saves in both delivery orders, with a lost reply and after restart. Never infer removals from omitted or [unrecognized regions](../../Where/WhereCore/Tests/PrimaryRegionStoreTests.swift#L59-L81). Keep all merged selections, even [above the picker limit](../../Where/WhereUI/Tests/PrimaryRegionSelectionModelTests.swift#L337-L367).
+
+Keep the existing [check for a change during the first save](../../Where/WhereCore/Tests/PrimaryRegionStoreTests.swift#L163-L193). It protects a stale draft. Once both edits are committed independently, upload order cannot decide which selection survives.
 
 ### Returning to an existing copy
 

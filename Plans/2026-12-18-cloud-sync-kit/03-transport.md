@@ -54,7 +54,7 @@ Extend the [01a checks](01a-compaction.md#what-the-race-showed) to cover competi
 
 | What the service establishes | What the device does |
 | --- | --- |
-| Fresh creation succeeded or another device already established the empty history | Use the same history ID. Complete [first sync and catch-up](#verify-the-first-download) even at zero. |
+| Fresh creation succeeded or another device established the same new history | Use the shared ID. [Publish or recover the initial tree](#publish-the-first-account-tree) before opening setup. |
 | A history already has published data | Join it and verify its contents. Never replace it with an empty history. |
 | The store is [reserved for import](#publish-the-initial-history-once) | Wait for the approved baseline, then join it. Zero visible records cannot open setup. |
 | The outcome or authority is unknown | Stay locked and retry for the same account and store. |
@@ -67,17 +67,33 @@ In a separate run, reserve the store for import while a stale creation request i
 
 Extend the [initial publication model](#publish-the-initial-history-once) with these races and loss of the head. Require counterexamples for treating absence as permission to start fresh and for allowing each creator to succeed under its own ID. [Q-04](README.md#q-04) still needs evidence for the authority to initialize a store and the freshness of the result.
 
+### Publish the first Account tree
+
+**Decision.** Establish the shared history first. Then create [WhereCore’s Account and required children](02-local-contexts.md#who-owns-a-stay) together before either device can choose regions. A history awaiting that tree and a complete tree with no selected regions are different states. An [import](#publish-the-initial-history-once) supplies the tree inside its approved baseline.
+
+**Candidate to test.** Mark a newly created head at zero as awaiting initialization. Accept one validated initial commit against that exact revision and publish it as entry 1. Check the account, generation, initialization authority and model compatibility at acceptance. Only an eligible initializer can complete this step. Reject ordinary edits while it is pending. Neither a missing child nor a later empty collection permits initialization.
+
+Test these interruptions in one fresh history. [Who can initialize it](04-where.md#can-a-device-initialize-without-recording) remains open.
+
+| Interruption | Expected under this proposal |
+| --- | --- |
+| The phone establishes the history and stops before publishing the tree. | An eligible tablet can finish initialization in the same history. A delayed phone proposal cannot replace the accepted tree. |
+| Both propose a tree. The winning reply is lost. | Both recover the same accepted commit and child revisions. No second creation reaches the ordinary export queue. |
+| The tablet receives the Account before its Regions child. | Wait for the missing part through restart. Never create a second child to fill the gap. |
+
+Verify the accepted tree and [catch up](#when-to-stop-catching-up) before admitting the copy. Replay the lost reply after Ontario has been published. Retry must retain Ontario. Extend the [initial publication checks](#publish-the-initial-history-once) with these cases and require counterexamples for admitting a partial tree or accepting a second initializer.
+
 ## Verify the first download
 
 Before [Where chooses a setup flow](04-where.md#use-the-existing-launch-gate), verify one complete history for the current account and generation across **all synced types**. Include old GPS samples and their corrections, trips, regions, device records, attachments, deletions and the evidence needed to interpret outstanding commits and conflicts. A [checkpoint](#check-checkpoint-publication) can replace superseded edits if it preserves those facts and decisions. A complete download can still contain a [conflict awaiting a decision](#recover-without-syncing-an-issue).
 
-The [head](#one-publication-point-per-history) describes a target within a history. It cannot establish account access or prove its own freshness. Apply both checks below even for a [newly created empty history](#establish-an-empty-history).
+The [head](#one-publication-point-per-history) describes a target within a history. It cannot establish account access or prove its own freshness. Apply both checks below even when the [initial tree](#publish-the-first-account-tree) is the only published commit.
 
 ### When to stop catching up
 
 A phone can keep recording while a new tablet downloads years of history. Opening immediately could miss a region saved during the download. Waiting for the phone to stop could keep Where locked indefinitely.
 
-**Required catch-up.** Load the complete history through the initial verified revision. Then check once more for published commits. Fix that second target and fetch only the changes needed to reach it. If it is unchanged, the tablet is already caught up. Even an initially empty history needs the second check.
+**Required catch-up.** Load the complete history through the initial verified revision. Then check once more for published commits. Fix that second target and fetch only the changes needed to reach it. If it is unchanged, the tablet is already caught up. A check at zero cannot substitute for verifying the initial tree.
 
 Require fresh evidence covering everything published before the second check began. Delay a reply from the initial check until after the phone has published Ontario. The old reply can still describe a valid history while missing Ontario. Reject it for the second check. Keep Where locked with Retry until the library can establish that fresh target.
 
@@ -313,7 +329,7 @@ Separately, let two offline devices save different valid corrections before eith
 
 ## Publish the initial history once
 
-For [the first transition](04-where.md#start-one-history-from-one-verified-export), test the moment the approved baseline becomes visible. A device joining a planned import must wait while publication is pending, even if its first download finds zero records. Only a verified empty account with no pending import can proceed to new-user setup. An archive alone grants no authority to publish.
+For [the first transition](04-where.md#start-one-history-from-one-verified-export), test the moment the approved baseline becomes visible. A device joining a planned import must wait while publication is pending, even if its first download finds zero records. Never publish the [fresh Account tree](#publish-the-first-account-tree) while waiting for an import. An archive alone grants no authority to publish.
 
 Stage the March 10 export. Reconcile the tablet's pending extension and approve a replacement export through March 12. Deliver the March 10 publication request first. Exactly one winner is insufficient if the wrong export can win. At acceptance, require the current approval to match the exact export, intended account and new history. Reject the stale request even when nothing has been published yet.
 
