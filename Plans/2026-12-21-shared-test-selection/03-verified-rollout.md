@@ -1,6 +1,6 @@
 # 03 — Enable affected tests behind verified coverage
 
-- Status: executing
+- Status: blocked
 - Depends on: [02 · Compare on CI](02-compare-on-ci.md)
 - Shared context: [Overview](README.md) · [R-05 to R-07](README.md#requirements) · [US-03](README.md#user-stories)
 
@@ -88,7 +88,8 @@ Before any build, an unusable candidate chooses explicit full coverage. A broken
 
 - [x] Implement and test the independent full nightly safeguard locally.
 - [ ] Deploy and verify the safety net and collect comparisons.
-- [ ] Verify workers and reuse with filtering disabled.
+- [x] Exercise workers and reuse locally with deployment set to comparison.
+- [ ] Verify the four-job workflow and coverage artifact on CircleCI.
 - [ ] Enable eligible classes separately, measure results, review and publish.
 
 ## Execution record
@@ -101,10 +102,30 @@ The CI discovery command passed 171 tests, including unchanged, failed and repea
 
 On `f7fb2956a`, the two-scheme build ran only CreditKitTests and WhereCoreTests through `./test` with the artifact manifest, exporting 1,040 Xcode cases and exactly these two logical owners. Xcode enumeration matched all 85 suites. The intake replay hydrated 16 references and `./snapshot-shards verify-execution` confirmed all four assigned suites. These are manual worker checks with a local simulator. They do not prove the future filter, final coverage job or cost.
 
+### Worker and reuse checks on December 21
+
+On [#799](https://github.com/kyleve/Stuff/pull/799), `d34bf1671` lets the builder ask whether inventory enumeration needs the snapshot scheme. `6e8a95933` pins the merge base and checks prior attempts in order. `03237342e` adds the [worker assignments and final verifier](../../Tools/README.md#affected-tests-on-the-mac-builder) under `POLICY = "compare"`. The proposal remains `5dbfa397-0a07-4bba-9ae7-6a86c0a492ac`. A previous three-job run can inform diagnostics but cannot supply the new proof.
+
+On the working changes over `fa5957782`, the Mac builder prepared and bound both schemes for the actual PR. To exercise each assignment, the local replay supplied test paths to the graph and changed the policy in memory. Each row used iOS 27.2 and the same checkout, Xcode build and grouping. It used the artifact build for the required schemes and ran the assigned tests on an isolated simulator with recording disabled.
+
+| Simulated edit | Schemes built | Executed unit cases | Executed snapshot cases | Explicit empty reports |
+| --- | --- | ---: | ---: | ---: |
+| CreditKit attribution tests | Unit | 11 | 0 | 4 |
+| Inspector snapshots | Snapshot | 0 | 1 | 4 |
+| Both files | Both | 11 | 1 | 3 |
+
+The executed names were `CreditKitTests` and `InspectorSnapshotTests/InspectorSnapshotTests` as applicable. The strict exporter, snapshot execution check and five-report verifier passed. Separately, replaying saved unit and snapshot JUnit through the worker commands and `python3 .circleci/verify_coverage.py` accounted for 3,315 unit cases and 93 snapshot cases. Removing the intake report failed the command and cleared the previous success. This replay combined earlier results with local workflow identities. It cannot prove a hosted attempt.
+
+Independent review reproduced a failed coverage job hidden by an earlier success on a documentation update. Reuse now stops at the first unverified run. It checks up to three previous runs and crosses an intervening skip only when both providers confirm that skip. Regression tests cover failed or cancelled attempts, retries with different job dependencies, changed inputs and bases, malformed records and returning to comparison. The reviewer rechecked the fix. The recorded three-job workflow was rejected. The four-job success case used a simulated verifier.
+
+The [CI discovery command](../../Tools/README.md#reusing-pr-validation-on-main) passed 186 tests. The related runner, distribution, shard, import and selection checks passed 198 tests. `python3 -m unittest discover -s .circleci/Tests` passed 61 tests. These groups overlap. `./snapshot-shards check`, `./shellcheck`, `mise exec -- npm run lint`, `mise exec -- ./sync-agents --check` and `git diff --check` passed.
+
 ## Resume point
 
-The [first hosted comparison](02-compare-on-ci.md#hosted-comparison-on-december-21) passed. Prepare the disabled worker filters and final coverage verifier. Recheck reuse with that evidence. After deployment to main collect a successful changed-main night, an ordinary test-only PR and a production PR. Both stages still require the live controls and seven-day measurements. No merge is authorized.
+The [first hosted comparison](02-compare-on-ci.md#hosted-comparison-on-december-21) passed before the verifier existed. First inspect the new #799 run for the four successful jobs, five reports, matching dependencies and `comparison/coverage.json`. Check the corresponding GitHub attempt. Include verifier workspace transfer and startup in the timing and cost record.
+
+**Rollout is blocked on live evidence.** The schedule can run only after deployment to main. Record a successful changed-main night and complete ordinary comparisons on one test-only PR and one production PR. Follow the reviewed rollout order, controls and seven-day measurements before expanding. No merge is authorized.
 
 ## Outcome
 
-The nightly safeguard is implemented on #799. Worker and coverage checks are underway. The schedule can first run after deployment to main. No rollout has occurred.
+Nightly validation, both filter settings, verified worker assignments and stricter reuse are implemented on #799. Comparison remains active. No class has been enabled and no cost saving has been established.
