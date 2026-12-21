@@ -1,5 +1,6 @@
 import contextlib
 import io
+from itertools import combinations
 import json
 import tempfile
 import unittest
@@ -16,6 +17,7 @@ PUSH_SHA = "1" * 40
 FULL = {"validation_scope": "full"}
 SKIP = {"validation_scope": "skip"}
 MR_REVIEW = {"validation_scope": "mr_review"}
+WHERE_CORE = {"validation_scope": "where_core"}
 MAIN_PUSH = {
     "CI_EVENT": "push",
     "CI_CHECKOUT_SHA": PUSH_SHA,
@@ -96,6 +98,36 @@ class CICircleCITests(unittest.TestCase):
             self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], FULL
         )
 
+    def test_where_core_tests_with_or_without_a_model_select_one_mac(self):
+        self.repo.write("Where/WhereCore/Tests/ReconcileTests.swift", "// test\n")
+        self.assertEqual(
+            self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], WHERE_CORE
+        )
+        self.repo.write("Where/Specifications/LogRouting/manifest.json", "{}")
+        self.repo.write("Where/Specifications/LogRouting/LogRouting.tla", "model")
+        head = self.repo.commit()
+        self.assertEqual(self.request(CI_HEAD_SHA=head)["parameters"], WHERE_CORE)
+        self.assertEqual(
+            self.request(CI_HEAD_SHA=head, CI_MANUAL_FULL_GATE="true")["parameters"],
+            FULL,
+        )
+        self.repo.write("Where/WhereCore/Sources/Reconcile.swift", "// code\n")
+        self.assertEqual(
+            self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], FULL
+        )
+
+    def test_tla_only_needs_no_mac_in_the_sparse_setup_checkout(self):
+        self.repo.write("Where/Specifications/LogRouting/manifest.json", "{}")
+        self.repo.write("Where/Specifications/LogRouting/LogRouting.tla", "model")
+        head = self.repo.commit()
+        self.repo.git("sparse-checkout", "set", "Tools", ".circleci")
+        self.assertFalse((self.repo.root / "Where").exists())
+        self.assertEqual(self.request(CI_HEAD_SHA=head)["parameters"], SKIP)
+        self.assertEqual(
+            self.request(CI_HEAD_SHA=head, CI_MANUAL_FULL_GATE="true")["parameters"],
+            FULL,
+        )
+
     def test_manual_unverified_push_and_publication_requests_keep_full_ci(self):
         for environment in (
             {"CI_MANUAL_FULL_GATE": "true"},
@@ -110,19 +142,27 @@ class CICircleCITests(unittest.TestCase):
                 )
 
     def test_conflicting_shortcuts_keep_full_ci(self):
+        flags = (
+            "skip_validation",
+            "mr_review_only",
+            "subway_mosaic_only",
+            "tla_only",
+            "where_core_only",
+        )
         with patch.object(ci_circleci, "classify_changes") as classify:
-            for docs, review, mosaic in (
-                (True, True, False),
-                (False, True, True),
-                (True, False, True),
-            ):
-                classify.return_value = Decision(
-                    docs,
-                    "conflicting scopes",
-                    mr_review_only=review,
-                    subway_mosaic_only=mosaic,
-                )
-                self.assertEqual(self.request()["parameters"], FULL)
+            for pair in combinations(flags, 2):
+                with self.subTest(pair=pair):
+                    classify.return_value = Decision(
+                        reason="conflicting scopes",
+                        **{flag: flag in pair for flag in flags},
+                    )
+                    self.assertEqual(self.request()["parameters"], FULL)
+
+    def test_pull_request_number_reaches_the_shared_classifier(self):
+        with patch.object(ci_circleci, "classify_changes") as classify:
+            classify.return_value = Decision(True, "verified earlier PR run")
+            self.assertEqual(self.request(CI_PR_NUMBER="754")["parameters"], SKIP)
+        self.assertEqual(classify.call_args.kwargs["pr_number"], "754")
 
     def test_main_push_classifies_the_revision_and_force_flag_from_the_provider(self):
         with (
@@ -142,6 +182,7 @@ class CICircleCITests(unittest.TestCase):
             base="",
             head=PUSH_SHA,
             repository="kyleve/Stuff",
+            pr_number="",
             force=False,
         )
         self.assertEqual(payload["parameters"], SKIP)

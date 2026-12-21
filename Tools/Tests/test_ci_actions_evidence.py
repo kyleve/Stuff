@@ -24,11 +24,16 @@ class ActionsEvidenceTests(unittest.TestCase):
         self.marker = f"Check agent guidance for PR #42 on tree {self.tree}"
         self.config = {
             "classifier": "Inspect",
-            "workers": ["Compile", "Test"],
+            "workers": ["Compile", "Test", "Mac"],
             "mr_review_step": "Validate Mr Review scope",
             "mr_review_skipped_workers": ["Test"],
             "subway_mosaic_step": "Validate Subway Mosaic scope",
             "subway_mosaic_skipped_workers": ["Compile"],
+            "where_core_step": "Validate WhereCore test scope",
+            "where_core_skipped_workers": ["Test", "Mac"],
+            "tla_step": "Validate TLA+ scope",
+            "tla_check_step": "Check affected TLA+ specifications",
+            "tla_skipped_workers": ["Compile", "Test", "Mac"],
         }
         self.jobs = {
             name: {
@@ -40,13 +45,13 @@ class ActionsEvidenceTests(unittest.TestCase):
                 "head_sha": self.head,
                 "steps": [],
             }
-            for name in ("Inspect", "Compile", "Test")
+            for name in ("Inspect", *self.config["workers"])
         }
         self.jobs["Inspect"]["steps"].append(
             {"name": self.marker, "status": "completed", "conclusion": "success"}
         )
 
-    def select(self, run=None, jobs=None, total_count=None, config=None):
+    def select(self, run=None, jobs=None, total_count=None, config=None, base_sha=None):
         jobs = list(self.jobs.values()) if jobs is None else jobs
         self.get = Mock(
             side_effect=[
@@ -63,6 +68,7 @@ class ActionsEvidenceTests(unittest.TestCase):
             self.head,
             self.tree,
             self.config if config is None else config,
+            base_sha=base_sha,
         )
 
     def test_uses_actual_checkout_tree_even_after_pr_association_disappears(self):
@@ -94,6 +100,41 @@ class ActionsEvidenceTests(unittest.TestCase):
         self.jobs["Inspect"]["conclusion"] = "success"
         self.jobs["Inspect"]["steps"][0]["name"] = "Agent guidance check"
         self.assertIsNone(self.select())
+
+    def test_historical_run_has_the_old_job_sha_but_the_current_pr_association(self):
+        base = "b" * 40
+        self.run["pull_requests"] = [{"number": 42, "head": {"sha": "d" * 40}}]
+        steps = self.jobs["Inspect"]["steps"]
+        steps.append({**steps[0], "name": f"PR base {base}"})
+        self.assertIsNotNone(self.select(base_sha=base))
+        self.assertIsNone(self.select())
+        self.run["pull_requests"][0]["number"] = 43
+        self.assertIsNone(self.select(base_sha=base))
+        self.run["pull_requests"][0]["number"] = 42
+        self.jobs["Test"]["head_sha"] = "d" * 40
+        self.assertIsNone(self.select(base_sha=base))
+
+    def test_requested_base_requires_one_exact_successful_classifier_step(self):
+        base = "c" * 40
+        steps = self.jobs["Inspect"]["steps"]
+        marker = {**steps[0], "name": f"PR base {base}"}
+        self.jobs["Compile"]["steps"].append(marker)
+        self.assertIsNone(self.select(base_sha=base))
+        steps.append(marker)
+        self.assertIsNotNone(self.select(base_sha=base))
+        self.assertIsNone(self.select(base_sha=self.head))
+        for change in (
+            {"name": marker["name"] + " suffix"},
+            {"status": "queued"},
+            {"conclusion": "skipped"},
+            {"conclusion": "failure"},
+        ):
+            with self.subTest(change=change):
+                steps[-1] = {**marker, **change}
+                self.assertIsNone(self.select(base_sha=base))
+        steps[-1] = marker
+        steps.append(marker)
+        self.assertIsNone(self.select(base_sha=base))
 
     def test_requires_successful_same_repository_ci_pull_request_run(self):
         for overrides in (
@@ -165,14 +206,80 @@ class ActionsEvidenceTests(unittest.TestCase):
         self.jobs["Compile"]["conclusion"] = "success"
         self.assertIsNone(self.select())
 
+    def test_where_core_requires_its_worker_set_and_records_optional_models(self):
+        steps = self.jobs["Inspect"]["steps"]
+        for worker in self.config["where_core_skipped_workers"]:
+            self.jobs[worker]["conclusion"] = "skipped"
+        self.assertIsNone(self.select())
+        steps.append({**steps[0], "name": self.config["where_core_step"]})
+        check = {**steps[0], "name": self.config["tla_check_step"]}
+        steps.append({**check, "conclusion": "skipped"})
+        evidence = self.select()
+        self.assertTrue(evidence.where_core_only)
+        self.assertFalse(evidence.tla_only)
+        self.assertEqual(evidence.checked_tla, ())
+        steps[-1] = {**check, "name": check["name"] + " LaunchLifecycle LogRouting"}
+        self.assertEqual(self.select().checked_tla, ("LaunchLifecycle", "LogRouting"))
+        self.jobs["Mac"]["conclusion"] = "success"
+        self.assertIsNone(self.select())
+
+    def test_tla_only_requires_the_check_and_scope_even_with_all_workers_skipped(self):
+        for worker in self.config["workers"]:
+            self.jobs[worker]["conclusion"] = "skipped"
+        steps = self.jobs["Inspect"]["steps"]
+        steps.append({**steps[0], "name": self.config["tla_step"]})
+        self.assertIsNone(self.select())
+        check = {**steps[0], "name": self.config["tla_check_step"] + " LogRouting"}
+        steps.append(check)
+        evidence = self.select()
+        self.assertTrue(evidence.tla_only)
+        self.assertFalse(evidence.documentation_only)
+        self.assertEqual(evidence.checked_tla, ("LogRouting",))
+        for change in (
+            {"status": "in_progress"},
+            {"conclusion": "skipped"},
+            {"conclusion": "failure"},
+        ):
+            with self.subTest(change=change):
+                steps[-1] = {**check, **change}
+                self.assertIsNone(self.select())
+        steps[-1] = check
+        self.jobs["Compile"]["conclusion"] = "success"
+        self.assertIsNone(self.select())
+        self.jobs["Compile"]["conclusion"] = "skipped"
+        steps.pop(1)
+        self.assertIsNone(self.select())
+
+    def test_mixed_run_accepts_only_one_canonical_model_list(self):
+        steps = self.jobs["Inspect"]["steps"]
+        prefix = self.config["tla_check_step"]
+        check = {**steps[0], "name": prefix + " A-1 B_2"}
+        steps.append(check)
+        self.assertEqual(self.select().checked_tla, ("A-1", "B_2"))
+        for suffix in (
+            "",
+            " ",
+            "A",
+            " A  B",
+            " A\tB",
+            " A ",
+            " A A",
+            " B A",
+            " ../A",
+            " --list",
+        ):
+            with self.subTest(suffix=suffix):
+                steps[-1] = {**check, "name": prefix + suffix}
+                self.assertIsNone(self.select())
+        steps[-1:] = [check, check]
+        self.assertIsNone(self.select())
+
     def test_unselected_scope_step_keeps_full_and_documentation_runs_eligible(self):
-        self.jobs["Inspect"]["steps"].append(
-            {
-                "name": self.config["mr_review_step"],
-                "status": "completed",
-                "conclusion": "skipped",
-            }
-        )
+        for key, name in self.config.items():
+            if key.endswith("_step"):
+                self.jobs["Inspect"]["steps"].append(
+                    {"name": name, "status": "completed", "conclusion": "skipped"}
+                )
         self.assertFalse(self.select().mr_review_only)
         for name in self.config["workers"]:
             self.jobs[name]["conclusion"] = "skipped"
@@ -199,10 +306,10 @@ class ActionsEvidenceTests(unittest.TestCase):
         for config in (
             {"classifier": "Inspect", "workers": ["Compile"]},
             {"classifier": "Inspect", "workers": ["Compile", "Publish"]},
-            {"classifier": "Compile", "workers": ["Inspect", "Test"]},
+            {"classifier": "Compile", "workers": ["Inspect", "Test", "Mac"]},
         ):
             with self.subTest(config=config):
-                self.assertIsNone(self.select(config=config))
+                self.assertIsNone(self.select(config=self.config | config))
 
     def test_only_completed_classifier_step_can_attest_pr_and_tree(self):
         for marker in (

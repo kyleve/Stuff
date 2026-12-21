@@ -9,7 +9,13 @@ from pathlib import Path, PurePosixPath
 import re
 import subprocess
 
-from ci_paths import documentation_path, mr_review_path, subway_mosaic_path
+from ci_paths import (
+    documentation_path,
+    mr_review_path,
+    subway_mosaic_path,
+    where_core_test_path,
+    where_tla_spec,
+)
 from repository import PROJECT_MANIFESTS
 
 
@@ -334,6 +340,9 @@ class Graph:
         all_tests = self.bundles | self.host_tests
         non_docs = {path for path in changed if not documentation_path(path)}
         mosaic_only = bool(non_docs) and all(map(subway_mosaic_path, non_docs))
+        where_tests = any(map(where_core_test_path, non_docs)) and all(
+            where_core_test_path(path) or where_tla_spec(path) for path in non_docs
+        )
         for path in sorted(set(changed)):
             if path in GLOBAL_PATHS or path.startswith(GLOBAL_DIRECTORIES):
                 fallback = fallback or f"global test/build input: {path}"
@@ -356,6 +365,10 @@ class Graph:
                 owners.add(self.bundles["ToolsSnapshotTests"])
             if not owners and documentation_path(path):
                 ignored.append(path)
+                continue
+            # ./tla-check owns the companion models. Keep the graph's actual
+            # Swift consumers and the fallback for unknown or model-only diffs.
+            if not owners and where_tests and where_tla_spec(path):
                 continue
             # Only waive the unowned-input fallback for a standalone editor
             # change. Declared native consumers still take precedence.

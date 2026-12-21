@@ -3,7 +3,7 @@ version: 2.1
 parameters:
   validation_scope:
     type: enum
-    enum: [full, skip, mr_review]
+    enum: [full, skip, mr_review, where_core]
     default: full
   flyover_export:
     type: enum
@@ -133,6 +133,17 @@ commands:
     steps:
       - validate_build_environment
       - validate_simulator_environment
+
+  # Focused jobs skip Tool Tests and the full iOS builder, which normally
+  # check direct imports, Swift layout and implicit dependencies.
+  check_swift_inputs:
+    steps:
+      - run:
+          name: Check Swift imports, layout and implicit project dependencies
+          command: |
+            python3 -m unittest Tools.Tests.test_direct_imports
+            python3 -m Tools.swift_layout_lint
+            mise exec -- tuist inspect dependencies --only implicit
 
   install_mise:
     steps:
@@ -423,13 +434,7 @@ jobs:
       - prepare_builder:
           test_workdir: test-output-mr-review
           require_site_dependencies: false
-      # The full gate splits these source checks across Tool Tests and the builder.
-      - run:
-          name: Check Swift imports, layout and implicit project dependencies
-          command: |
-            python3 -m unittest Tools.Tests.test_direct_imports
-            python3 -m Tools.swift_layout_lint
-            mise exec -- tuist inspect dependencies --only implicit
+      - check_swift_inputs
       - run:
           name: Hydrate Mr Review snapshot references
           command: python3 .circleci/mr_review_tests.py hydrate
@@ -449,6 +454,25 @@ jobs:
           test_workdir: test-output-mr-review
           artifact_name: mr-review-ios
           include_snapshot_images: true
+
+  where-core-ios:
+    executor: m4-pro-medium
+    steps:
+      - prepare_builder:
+          test_workdir: test-output-where-core
+          require_site_dependencies: false
+      - check_swift_inputs
+      - run_with_timeout:
+          seconds: 2700
+          command: >-
+            ./test WhereCoreTests --shared --os 27.2
+            --no-generate --skip-architecture --skip-host-tests
+      - export_test_results:
+          test_workdir: test-output-where-core
+          output_directory: test-results-where-core
+      - collect_diagnostics:
+          test_workdir: test-output-where-core
+          artifact_name: where-core-ios
 
   build-ios-tests:
     executor: m4-pro-large
@@ -637,6 +661,9 @@ workflows:
       - mr-review-ios:
           name: Mr Review (iOS)
           filters: pipeline.parameters.manual_full_gate == "false" and pipeline.parameters.validation_scope == "mr_review"
+      - where-core-ios:
+          name: WhereCore Tests (iOS)
+          filters: pipeline.parameters.manual_full_gate == "false" and pipeline.parameters.validation_scope == "where_core"
       - build-ios-tests:
           name: Build iOS Tests
           filters: pipeline.parameters.manual_full_gate == "true" or pipeline.parameters.validation_scope == "full"

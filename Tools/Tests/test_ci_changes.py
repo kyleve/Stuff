@@ -54,6 +54,119 @@ class CIChangesTests(unittest.TestCase):
         self.assertFalse(self.decision(event="workflow_dispatch").subway_mosaic_only)
         self.assertFalse(self.decision(base="").subway_mosaic_only)
 
+    def test_where_core_tests_with_plans_and_specs_use_focused_checks(self):
+        self.repo.write("Where/WhereCore/Tests/Helpers/Replica.swift", "// helper")
+        self.repo.write("Plans/review/figure.svg", "<svg/>")
+        self.repo.write("Shared/CloudSyncKit/ROADMAP.md", "Docs")
+        self.repo.commit()
+        swift = self.decision()
+        self.assertTrue(swift.where_core_only)
+        self.assertFalse(swift.skip_validation or swift.tla_only)
+        self.assertEqual((), swift.tla_specs)
+
+        for name in ("Visibility", "Compaction"):
+            self.repo.write(f"Where/Specifications/{name}/manifest.json", "{}")
+            self.repo.write(f"Where/Specifications/{name}/{name}.tla", "module")
+            self.repo.write(f"Where/Specifications/{name}/Example.cfg", "config")
+        head = self.repo.commit()
+        self.repo.git("sparse-checkout", "set", "Tools", ".circleci")
+        self.assertFalse((self.repo.root / "Where").exists())
+        result = self.decision()
+        self.assertEqual(("Compaction", "Visibility"), result.tla_specs)
+        self.assertTrue(result.where_core_only)
+        self.assertFalse(result.skip_validation or result.tla_only)
+        self.assertFalse(result.mr_review_only or result.subway_mosaic_only)
+        self.assertFalse(result.run_mosaic_browser or result.run_boundary_tests)
+        self.assertFalse(result.run_installer_preflight)
+        self.assertFalse(self.decision(force=True).where_core_only)
+        command = self.command(head)
+        self.assertIn("WhereCore tests and Where specifications", command.stderr)
+        self.assertIn(
+            "where_core_only=true\ntla_only=false\ntla_specs=Compaction Visibility\n",
+            command.stdout,
+        )
+
+    def test_model_only_and_mixed_changes_keep_affected_specs(self):
+        self.repo.write("Where/Specifications/Run/manifest.json", "{}")
+        base = self.repo.commit()
+        self.repo.write("Where/Specifications/Run/Check.cfg", "config")
+        self.repo.write("Plans/review/README.md", "Docs")
+        self.repo.commit()
+        result = self.decision(base=base)
+        self.assertTrue(result.tla_only)
+        self.assertFalse(result.skip_validation or result.where_core_only)
+        self.assertEqual(("Run",), result.tla_specs)
+        self.repo.write("Where/WhereCore/Sources/Core.swift", "// app code")
+        self.repo.commit()
+        mixed = self.decision(base=base)
+        self.assertFalse(
+            mixed.skip_validation or mixed.tla_only or mixed.where_core_only
+        )
+        self.assertEqual(("Run",), mixed.tla_specs)
+
+    def test_where_tests_cannot_mask_other_inputs_or_unsafe_spec_names(self):
+        self.repo.write("Where/WhereCore/Tests/Replica.swift", "// helper")
+        self.repo.commit()
+        for path in (
+            "Where/WhereCore/Sources/Core.swift",
+            "Where/WhereCore/Tests/Fixtures/flight.json",
+            "Where/WhereCore/TestsExtra/Test.swift",
+            "Tests/Project.swift",
+            "Tools/test_runner.py",
+            "Where/Specifications/Run/test.py",
+            "Where/Specifications/Run/nested/Foo.cfg",
+            "Where/Specifications/Run\nskip_validation=true/Foo.cfg",
+            "Where/Specifications/--list/manifest.json",
+            "Where/Specifications/Run Other/Foo.cfg",
+        ):
+            with self.subTest(path=path):
+                self.repo.write(path, "input")
+                self.repo.commit()
+                decision = self.decision()
+                self.assertFalse(decision.tla_only or decision.where_core_only)
+                self.assertFalse(decision.skip_validation)
+                self.assertEqual((), decision.tla_specs)
+                self.repo.git("rm", path)
+                self.repo.commit()
+
+    def test_where_tests_require_regular_files_on_both_sides(self):
+        path = "Where/WhereCore/Tests/Replica.swift"
+        self.repo.write(path, "// test")
+        (self.repo.root / path).chmod(0o755)
+        executable = self.repo.commit()
+        self.assertFalse(self.decision().where_core_only)
+        (self.repo.root / path).chmod(0o644)
+        self.repo.commit()
+        self.assertFalse(self.decision(base=executable).where_core_only)
+        self.repo.git("mv", "app.py", "Where/WhereCore/Tests/Moved.swift")
+        self.repo.commit()
+        self.assertFalse(self.decision().where_core_only)
+
+    def test_deleted_model_and_missing_or_linked_manifest_restore_full_ci(self):
+        spec = "Where/Specifications/Run"
+        self.repo.write(f"{spec}/manifest.json", "{}")
+        self.repo.write(f"{spec}/Run.tla", "module")
+        base = self.repo.commit()
+        self.repo.git("rm", f"{spec}/manifest.json")
+        self.repo.commit()
+        missing = self.decision(base=base)
+        self.assertFalse(missing.tla_only)
+        self.assertEqual(("Run",), missing.tla_specs)
+        (self.repo.root / spec / "manifest.json").symlink_to("../../../app.py")
+        link = self.repo.commit()
+        self.repo.write(f"{spec}/Run.tla", "new module")
+        self.repo.commit()
+        linked = self.decision(base=link)
+        self.assertFalse(linked.tla_only)
+        self.assertEqual((), linked.tla_specs)
+        self.repo.git("rm", "-r", spec)
+        self.repo.write("Where/WhereCore/Tests/Replica.swift", "// helper")
+        self.repo.write("Where/Specifications/Other/manifest.json", "{}")
+        self.repo.commit()
+        removed = self.decision(base=base)
+        self.assertFalse(removed.tla_only or removed.where_core_only)
+        self.assertEqual(("Other",), removed.tla_specs)
+
     def test_mixed_mosaic_changes_and_cross_product_moves_keep_full_coverage(self):
         self.repo.write("SubwayMosaic/src/sign.ts", "sign")
         self.repo.commit()
@@ -424,9 +537,7 @@ class CIChangesTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     ci_changes.diff_inputs(raw)
 
-    def test_command_emits_github_output_and_diagnostic_separately(self):
-        self.repo.write("README.md", "Revised docs\n")
-        head = self.repo.commit()
+    def command(self, head):
         result = subprocess.run(
             [
                 sys.executable,
@@ -445,10 +556,16 @@ class CIChangesTests(unittest.TestCase):
             env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
         )
         self.assertEqual(result.returncode, 0, result.stderr)
+        return result
+
+    def test_command_emits_github_output_and_diagnostic_separately(self):
+        self.repo.write("README.md", "Revised docs\n")
+        result = self.command(self.repo.commit())
         self.assertEqual(
             result.stdout,
             "skip_validation=true\nrun_boundary_tests=false\nrun_installer_preflight=false\n"
-            "mr_review_only=false\nsubway_mosaic_only=false\nrun_mosaic_browser=false\n",
+            "mr_review_only=false\nsubway_mosaic_only=false\nrun_mosaic_browser=false\n"
+            "where_core_only=false\ntla_only=false\ntla_specs=\n",
         )
         self.assertIn("complete PR diff", result.stderr)
 
@@ -466,6 +583,7 @@ class CIChangesTests(unittest.TestCase):
         self.assertEqual(
             stdout.getvalue(),
             "skip_validation=false\nrun_boundary_tests=true\nrun_installer_preflight=true\n"
-            "mr_review_only=false\nsubway_mosaic_only=false\nrun_mosaic_browser=true\n",
+            "mr_review_only=false\nsubway_mosaic_only=false\nrun_mosaic_browser=true\n"
+            "where_core_only=false\ntla_only=false\ntla_specs=\n",
         )
         self.assertIn("Running full CI", stderr.getvalue())

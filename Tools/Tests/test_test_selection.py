@@ -95,6 +95,24 @@ class SelectionPolicyTests(unittest.TestCase):
         self.assertEqual(["UISnapshotTests", "UITests"], report["selected"])
         self.assertEqual(13, len(report["skipped"]))
 
+    def test_companion_specs_only_narrow_an_owned_where_core_test_diff(self):
+        source = "Where/WhereCore/Tests/Playback.swift"
+        model = "Where/Specifications/Playback/Playback.tla"
+        project = self.project.replace("Shared/Core/Tests", "Where/WhereCore/Tests")
+        graph = Graph.read(self.package, project)
+        report = graph.select([source, model, "Plans/demo/figure.svg"])
+        self.assertEqual("affected", report["mode"])
+        self.assertEqual(["CoreTests"], report["selected"])
+        self.assertEqual(["Plans/demo/figure.svg"], report["ignored_documentation"])
+        self.assertEqual("full", self.graph.select([source, model])["mode"])
+        for changed in (
+            [model],
+            [source, model, "Shared/Core/Sources/Value.swift"],
+            [source, "Where/Specifications/Playback/unknown.py"],
+        ):
+            with self.subTest(changed=changed):
+                self.assertEqual("full", graph.select(changed)["mode"])
+
     def test_literal_resource_directory_and_double_star_extension(self):
         for path in (
             "Shared/Core/Tests/Nested/Test.swift",
@@ -404,6 +422,26 @@ cat package-fixture.json
         self.write("App/Sources/Feature.swift", "new")
         self.write("Shared/Core/Tests/Other.swift", "new")
         self.assertEqual(["AppTests", "CoreTests"], self.preview()["selected"])
+
+    def test_preview_uses_only_where_core_tests_with_companion_models(self):
+        project = self.root / "Tests/Project.swift"
+        project.write_text(
+            project.read_text()
+            .replace("Shared/Core/Tests", "Where/WhereCore/Tests")
+            .replace("CoreTests", "WhereCoreTests")
+        )
+        self.git("add", "Tests/Project.swift")
+        self.git("commit", "-qm", "Where fixture")
+        self.write("Where/WhereCore/Tests/ReplayTests.swift", "test")
+        self.write("Where/Specifications/Replay/Replay.tla", "module")
+        self.write("Where/Specifications/Replay/Case.cfg", "case")
+        self.write("Where/Specifications/Replay/manifest.json", "{}")
+        self.write("Plans/review/README.md", "notes")
+        report = self.preview("--base", "HEAD")
+        self.assertEqual("affected", report["mode"])
+        self.assertEqual(["WhereCoreTests"], report["selected"])
+        self.assertEqual([], report["host_tests"])
+        self.assertIsNone(report["fallback_reason"])
 
     def test_mosaic_changes_run_only_the_previewed_web_checks(self):
         self.write("SubwayMosaic/src/sign.ts", "sign")

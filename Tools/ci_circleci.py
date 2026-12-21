@@ -50,6 +50,7 @@ def continue_pipeline(root, environ, transport):
     decision = classify_changes(
         root,
         event=event,
+        pr_number=environ.get("CI_PR_NUMBER", ""),
         push_forced=push_forced(environ),
         # CircleCI exposes the PR base but omits GitHub's push before SHA.
         # The merged-PR verifier can read that range from main's branch activity.
@@ -64,16 +65,17 @@ def continue_pipeline(root, environ, transport):
     if not key:
         raise ValueError("Missing continuation key")
     configuration = (root / ".circleci/continue.yml").read_text()
-    scope = "full"
-    # Subway Mosaic's checks run on GitHub. Only one unambiguous decision
-    # can narrow the native workflow.
+    # GitHub runs Subway Mosaic and TLA+ checks. Even two shortcuts that
+    # skip native tests indicate a conflicting decision and require full CI.
     shortcuts = (
-        decision.skip_validation,
-        decision.mr_review_only,
-        decision.subway_mosaic_only,
+        (decision.skip_validation, "skip"),
+        (decision.mr_review_only, "mr_review"),
+        (decision.subway_mosaic_only, "skip"),
+        (decision.tla_only, "skip"),
+        (decision.where_core_only, "where_core"),
     )
-    if sum(shortcuts) == 1:
-        scope = "mr_review" if decision.mr_review_only else "skip"
+    selected = [scope for enabled, scope in shortcuts if enabled]
+    scope = selected[0] if len(selected) == 1 else "full"
     transport(
         Request(
             "https://circleci.com/api/v2/pipeline/continue",

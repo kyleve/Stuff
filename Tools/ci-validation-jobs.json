@@ -3,6 +3,21 @@
     "classifier": "Classify changes",
     "mr_review_step": "Validate Mr Review scope",
     "mr_review_skipped_workers": ["Tool Tests", "Web Checks & Tests"],
+    "where_core_step": "Validate WhereCore test scope",
+    "where_core_skipped_workers": [
+      "Tool Tests",
+      "Web Checks & Tests",
+      "Build & Test (macOS)"
+    ],
+    "tla_step": "Validate TLA+ scope",
+    "tla_check_step": "Check affected TLA+ specifications",
+    "tla_skipped_workers": [
+      "Lint & Formatting",
+      "Tool Tests",
+      "Web Checks & Tests",
+      "Bumper Bowling",
+      "Build & Test (macOS)"
+    ],
     "subway_mosaic_step": "Validate Subway Mosaic scope",
     "subway_mosaic_skipped_workers": [
       "Lint & Formatting",
@@ -22,6 +37,7 @@
     "workflow": "iOS CI",
     "skipped_job": "Validation skipped",
     "mr_review_job": "Mr Review (iOS)",
+    "where_core_job": "WhereCore Tests (iOS)",
     "jobs": [
       "Build iOS Tests",
       "Build & Test (iOS)",

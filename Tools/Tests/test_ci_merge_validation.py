@@ -4,6 +4,7 @@ import json
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from dataclasses import replace
 from unittest.mock import patch
 
 from Tools.ci_actions_evidence import ActionsRun
@@ -89,7 +90,7 @@ class MergedValidationTests(unittest.TestCase):
             event="push",
             push_forced="false",
             branch="main",
-            base="",
+            base=self.before,
             head=self.landed,
             repository=self.repository,
             force=False,
@@ -185,11 +186,92 @@ class MergedValidationTests(unittest.TestCase):
         path = "activity?ref=refs/heads/main&per_page=1"
         update = self.main_update()
         self.responses[path] = [update]
-        self.assertTrue(self.classify().skip_validation)
+        self.assertTrue(self.classify(base="").skip_validation)
         self.responses[path] = [{**update, "before": self.old_main}]
-        self.assertFalse(self.classify().skip_validation)
+        self.assertFalse(self.classify(base="").skip_validation)
         self.responses[path] = []
-        self.assertFalse(self.classify().skip_validation)
+        self.assertFalse(self.classify(base="").skip_validation)
+
+    def test_where_core_push_requires_matching_scope_and_native_tests(self):
+        self.squash("tests", "Where/WhereCore/Tests/Replica.swift", "// test")
+        self.actions.return_value = replace(
+            self.actions.return_value, where_core_only=True
+        )
+        self.assert_merge_command("WhereCore test push")
+        self.assertTrue(self.native.call_args.kwargs["where_core_only"])
+        self.assertFalse(self.native.call_args.kwargs["skip_native"])
+        self.native.reset_mock()
+        self.assertFalse(self.classify(base=self.old_main).skip_validation)
+        self.native.assert_not_called()
+        self.native.return_value = None
+        result = self.classify()
+        self.assertFalse(result.skip_validation or result.where_core_only)
+
+    def test_specification_push_requires_checked_models_and_native_skip(self):
+        self.squash("model", "Where/Specifications/Compaction/manifest.json", "{}")
+        self.actions.return_value = replace(
+            self.actions.return_value,
+            tla_only=True,
+            checked_tla=("Compaction",),
+        )
+        self.responses["activity?ref=refs/heads/main&per_page=1"] = [self.main_update()]
+        self.assert_merge_command("TLA+ push", base="")
+        self.assertTrue(self.native.call_args.kwargs["skip_native"])
+        self.assertFalse(self.native.call_args.kwargs["where_core_only"])
+        self.native.return_value = None
+        result = self.classify()
+        self.assertFalse(result.skip_validation or result.tla_only)
+        self.assertEqual(("Compaction",), result.tla_specs)
+
+    def test_where_core_push_also_requires_every_affected_specification(self):
+        self.repo.write("Where/Specifications/Compaction/manifest.json", "{}")
+        self.repo.write("Where/Specifications/Visibility/manifest.json", "{}")
+        self.squash("tests", "Where/WhereCore/Tests/Replica.swift", "// test")
+        self.assert_requires_landed_specs(
+            ("Compaction", "Visibility"), where_core_only=True
+        )
+        self.assertTrue(self.native.call_args.kwargs["where_core_only"])
+
+    def test_full_source_push_still_requires_the_affected_specification(self):
+        self.repo.write("Where/Specifications/Compaction/manifest.json", "{}")
+        self.squash("source", "Where/WhereCore/Sources/Replica.swift", "// code")
+        self.assert_requires_landed_specs(("Compaction",), where_core_only=False)
+        self.assertFalse(self.native.call_args.kwargs["where_core_only"])
+
+    def test_full_proof_cannot_rule_out_affected_models_without_a_valid_diff(self):
+        self.responses["activity?ref=refs/heads/main&per_page=1"] = []
+        for base in ("", self.landed, "f" * 40):
+            with self.subTest(base=base):
+                self.assertFalse(self.classify(base=base).skip_validation)
+        self.native.assert_not_called()
+
+    def test_circleci_full_push_checks_affected_models_even_without_a_base_sha(self):
+        self.repo.write("Where/Specifications/Compaction/manifest.json", "{}")
+        self.squash("source", "Where/WhereCore/Sources/Replica.swift", "// code")
+        self.responses["activity?ref=refs/heads/main&per_page=1"] = [self.main_update()]
+        self.assertFalse(self.classify(base="").skip_validation)
+        self.native.assert_not_called()
+        self.actions.return_value = replace(
+            self.actions.return_value, checked_tla=("Compaction",)
+        )
+        self.assertTrue(self.classify(base="").skip_validation)
+
+    def assert_requires_landed_specs(self, specs, *, where_core_only):
+        evidence = replace(
+            self.actions.return_value,
+            where_core_only=where_core_only,
+            checked_tla=specs,
+        )
+        for checked in ((), (*specs[:-1], "Other"), (*specs, "Extra")):
+            with self.subTest(checked=checked):
+                self.actions.return_value = replace(evidence, checked_tla=checked)
+                result = self.classify()
+                self.assertFalse(result.skip_validation or result.where_core_only)
+                self.assertEqual(specs, result.tla_specs)
+        self.native.assert_not_called()
+        self.actions.return_value = evidence
+        self.assertTrue(self.classify().skip_validation)
+        self.assertFalse(self.native.call_args.kwargs["skip_native"])
 
     def test_restricted_proof_must_match_the_landed_classification_exactly(self):
         self.actions.return_value = ActionsRun(
@@ -228,7 +310,8 @@ class MergedValidationTests(unittest.TestCase):
         self.assertEqual(
             stdout.getvalue(),
             "skip_validation=true\nrun_boundary_tests=false\nrun_installer_preflight=false\n"
-            "mr_review_only=false\nsubway_mosaic_only=false\nrun_mosaic_browser=false\n",
+            "mr_review_only=false\nsubway_mosaic_only=false\nrun_mosaic_browser=false\n"
+            "where_core_only=false\ntla_only=false\ntla_specs=\n",
         )
         self.assertIn(reason, stderr.getvalue())
         self.assertIn(self.native.return_value, stderr.getvalue())
@@ -238,7 +321,7 @@ class MergedValidationTests(unittest.TestCase):
         path = "activity?ref=refs/heads/main&per_page=1"
         update = self.main_update()
         self.responses[path] = [update]
-        self.assertTrue(self.classify().skip_validation)
+        self.assertTrue(self.classify(base="").skip_validation)
         # The PR merged at midnight. CircleCI has no base SHA in its event.
         update["timestamp"] = "2026-11-19T23:59:59Z"
         self.assert_merge_command("documentation-only push", base="")
@@ -260,10 +343,10 @@ class MergedValidationTests(unittest.TestCase):
         ):
             with self.subTest(updates=updates):
                 self.responses[path] = updates
-                self.assertFalse(self.classify().skip_validation)
+                self.assertFalse(self.classify(base="").skip_validation)
         self.pr["merged_at"] = update["timestamp"] = "2026-11-31T00:00:00Z"
         self.responses[path] = [update]
-        self.assertFalse(self.classify().skip_validation)
+        self.assertFalse(self.classify(base="").skip_validation)
         self.native.assert_not_called()
 
     def test_waits_for_empty_or_unmerged_pr_association(self):

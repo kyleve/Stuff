@@ -1,12 +1,22 @@
 """Path ownership shared by local affected tests and both CI providers."""
 
+from __future__ import annotations
+
 from pathlib import PurePosixPath
+import re
 
 
 DOCUMENTATION_SUFFIXES = {".md", ".markdown"}
 # Markdown here can be rendered content or a test/build input. Add new
 # consumers before allowing their documentation to skip validation.
 INPUT_DIRECTORIES = {"resources", "fixtures", "__snapshots__", "src", "public"}
+TLA_ROOT = "Where/Specifications/"
+# These names also cross the GitHub output and ./tla-check argument boundaries.
+TLA_SPEC_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]*")
+TLA_INPUT = re.compile(
+    TLA_ROOT + rf"({TLA_SPEC_NAME.pattern})/"
+    r"(?:manifest\.json|[A-Za-z0-9_][A-Za-z0-9_.-]*\.(?:tla|cfg))"
+)
 
 
 def documentation_path(path: str) -> bool:
@@ -20,6 +30,15 @@ def documentation_path(path: str) -> bool:
 
 def mr_review_path(path: str) -> bool:
     return path == "mr-review" or path.startswith("MrReview/")
+
+
+def where_core_test_path(path: str) -> bool:
+    return path.startswith("Where/WhereCore/Tests/") and path.endswith(".swift")
+
+
+def where_tla_spec(path: str) -> str | None:
+    match = TLA_INPUT.fullmatch(path)
+    return match[1] if match else None
 
 
 def subway_mosaic_path(path: str) -> bool:

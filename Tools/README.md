@@ -212,8 +212,8 @@ Tool Tests runs the offline RegionKit boundary fixtures when a PR changes `Where
 
 CircleCI starts with [`.circleci/config.yml`](../.circleci/config.yml) on Linux.
 [`ci_circleci.py`](ci_circleci.py) passes the decision to [`.circleci/continue.yml`](../.circleci/continue.yml) through the continuation API.
-Documentation-only PRs, Subway Mosaic PRs and verified merges complete the existing `iOS CI` workflow with a small Linux job.
-Mr Review has the focused path below. Other PRs retain the existing macOS build and test graph.
+Documentation-only PRs, Where specification-only PRs, Subway Mosaic PRs and verified merges complete the existing `iOS CI` workflow with a small Linux job.
+Mr Review and WhereCore tests have focused paths below. Other PRs retain the existing macOS build and test graph.
 Installer and Flyover publication retain their event gates, parameters, and signing boundaries.
 If setup fails before publication starts, both controllers stop on the next poll and report failure.
 Setup passes only `validation_scope` to continuation. The original pipeline parameters stay inherited.
@@ -221,6 +221,12 @@ Setup passes only `validation_scope` to continuation. The original pipeline para
 This flow requires CircleCI's dynamic configuration setting, which new projects enable by default.
 After a setup failure, trigger a new pipeline. CircleCI does not permit continuation twice for the same pipeline.
 See [CircleCI's dynamic configuration requirements](https://circleci.com/docs/guides/orchestrate/dynamic-config/).
+
+### WhereCore tests and Where specifications
+
+If all changes outside eligible documentation are regular, non-executable Swift files under `Where/WhereCore/Tests/`, CircleCI runs `WhereCoreTests` on one Mac. It builds the shared unit scheme and checks Swift imports, layout and implicit dependencies. GitHub keeps guidance, lint and architecture checks. Snapshot shards, rule tests and unrelated suites stay idle.
+
+The same PR may change `.tla`, `.cfg` and `manifest.json` files directly under `Where/Specifications/<Concern>/`. GitHub runs `./tla-check` for the affected concerns on Linux. With only specifications and eligible documentation, neither provider needs a Mac. A mixed production change runs the full jobs plus the selected models. A removed concern or unsafe input keeps the full jobs.
 
 ### Subway Mosaic changes
 
@@ -247,9 +253,9 @@ On a non-forced push to main, the selectors look up the merged PR for the exact 
 - GitHub Actions records the PR number and checked-out tree during its guidance check. The selector verifies that marker and the configured jobs in one successful PR workflow attempt.
 - CircleCI runs on the PR head. The selector verifies the configured native job statuses from the CircleCI app, then checks the workflow and pipeline for the PR number, repository, checkout and configuration.
 - Auto-merge can trigger main before the APIs show the merged PR or its successful checks. If either is missing, the Linux selector logs what it could not verify and checks the full evidence once more after 65 seconds, allowing GitHub’s 60-second response cache to expire.
-- Mr Review and Subway Mosaic merges require the explicit scope step, the exact skipped workers, the matching CircleCI job and a fresh classification of the entire landed range. A mixed or partial run cannot substitute for either provider’s proof.
+- Mr Review, Subway Mosaic, WhereCore test and specification merges require the explicit scope step, the exact skipped workers, the matching CircleCI job and a fresh classification of the entire landed range. For every scope, the names of the models checked must match the landed range.
 - A documentation-only merge needs the successful GitHub guidance check and CircleCI documentation job from the PR. Both selectors also apply the documentation policy to the full change that landed on main.
-- For all focused merges, GitHub supplies the previous main SHA in its push event. CircleCI reads it from GitHub's latest main branch activity. GitHub sometimes records the main branch update one second before the PR merge. CircleCI accepts that difference only for a merge into main with the exact landed SHA. It still verifies ancestry, the complete push and both sets of checks.
+- GitHub supplies the previous main SHA in its push event. CircleCI reads it from GitHub's latest main branch activity. GitHub sometimes records the main branch update one second before the PR merge. CircleCI accepts that difference only for a merge into main with the exact landed SHA. It still verifies ancestry, the complete push and both sets of checks.
 - Each selector logs both run links when it reuses validation. Direct changes, forced pushes, partial checks, and missing evidence select full CI. Runs predating the GitHub tree marker also take that path.
 
 Manual full runs always execute. Signed archives and publication run from the landed commit; this shortcut reuses test results only.
@@ -398,6 +404,8 @@ Selection limits test execution. Builds still compile the chosen schemes. Once t
 `./test --all` and `./test --everything` share one test host across twelve library modules. Named bundles, affected tests, and `--only ModuleTests/Suite/test()` keep their original module names. The same identifiers work with `--test-artifacts` from a full build. The full artifact manifest records suite ownership so CircleCI results and failure reruns identify each test by its original module.
 
 For [Subway Mosaic changes](#subway-mosaic-changes), local affected selection runs the editor’s Astro check and unit tests. Editor-only changes need no simulator. Mixed changes retain the editor checks alongside native validation. CI also verifies publication and runs both browsers.
+
+For [WhereCore tests with companion specifications](#wherecore-tests-and-where-specifications), local affected selection keeps the Swift test owners. Run `./tla-check <Concern> ...` separately for the models. For a specification-only change, use `./tla-check` directly. Local `./test` retains its full fallback for that case.
 
 Install the site dependencies before these checks, the retained installer tests or snapshot builds:
 

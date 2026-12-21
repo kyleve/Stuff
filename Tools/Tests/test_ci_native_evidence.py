@@ -5,6 +5,7 @@ from Tools.ci_native_evidence import validated_native_run
 
 
 HEAD = "a" * 40
+BASE = "b" * 40
 WORKFLOW = "https://app.circleci.com/workflow/445a225a-8ba2-4e89-8aba-04ae1698d77e"
 PIPELINE = "8883c1e8-657c-4bc6-8562-50510a52b8b6"
 CONFIG = {
@@ -12,6 +13,7 @@ CONFIG = {
     "jobs": ["Compile", "Run tests"],
     "skipped_job": "Skip validation",
     "mr_review_job": "Mr Review (iOS)",
+    "where_core_job": "WhereCore Tests (iOS)",
 }
 
 
@@ -55,6 +57,8 @@ class NativeEvidenceTests(unittest.TestCase):
         values=None,
         skip_native=False,
         mr_review_only=False,
+        where_core_only=False,
+        base_sha=None,
         job_page=None,
     ):
         get = Mock(return_value=statuses)
@@ -75,6 +79,8 @@ class NativeEvidenceTests(unittest.TestCase):
             circle_get=circle.__getitem__,
             skip_native=skip_native,
             mr_review_only=mr_review_only,
+            where_core_only=where_core_only,
+            base_sha=base_sha,
         )
         get.assert_called_once_with(f"commits/{HEAD}/statuses?per_page=100")
         return result
@@ -82,6 +88,17 @@ class NativeEvidenceTests(unittest.TestCase):
     def test_latest_successes_all_belong_to_the_proven_pr_workflow(self):
         older_pending = {**self.statuses[0], "state": "pending"}
         self.assertEqual(self.evidence([*self.statuses, older_pending]), WORKFLOW)
+
+    def test_reusing_an_earlier_commit_requires_the_same_pr_base(self):
+        field = "pipeline.event.github.pull_request.base.sha"
+        values = {**self.values, field: BASE}
+        self.assertEqual(
+            self.evidence(self.statuses, base_sha=BASE, values=values), WORKFLOW
+        )
+        self.assertIsNone(self.evidence(self.statuses, base_sha=BASE))
+        self.assertIsNone(
+            self.evidence(self.statuses, base_sha="c" * 40, values=values)
+        )
 
     def test_skipped_or_partial_pr_run_has_no_proof(self):
         for missing in range(len(self.statuses)):
@@ -115,20 +132,24 @@ class NativeEvidenceTests(unittest.TestCase):
                     self.evidence(self.statuses, config={**CONFIG, "jobs": jobs})
                 )
 
-    def test_scoped_proof_needs_one_matching_native_job_and_the_same_pr(self):
-        status = {**self.statuses[0], "context": "ci/circleci: Mr Review (iOS)"}
+    def test_mr_review_needs_one_matching_native_job_and_the_same_pr(self):
+        self.assert_scoped_proof(CONFIG["mr_review_job"], mr_review_only=True)
+
+    def test_where_core_needs_one_matching_native_job_and_the_same_pr(self):
+        self.assert_scoped_proof(CONFIG["where_core_job"], where_core_only=True)
+
+    def assert_scoped_proof(self, name, **scope):
+        status = {**self.statuses[0], "context": f"ci/circleci: {name}"}
         job = {
             "id": status["target_url"].rsplit("/", 1)[1],
-            "name": CONFIG["mr_review_job"],
+            "name": name,
             "status": "success",
         }
         # CircleCI omits the token on the last page.
         page = {"items": [job]}
 
         def scoped(statuses, *, jobs=page, values=None):
-            return self.evidence(
-                statuses, mr_review_only=True, job_page=jobs, values=values
-            )
+            return self.evidence(statuses, job_page=jobs, values=values, **scope)
 
         self.assertEqual(scoped([status]), WORKFLOW)
         self.assertEqual(scoped([status, *self.statuses]), WORKFLOW)
@@ -151,6 +172,23 @@ class NativeEvidenceTests(unittest.TestCase):
         ):
             with self.subTest(jobs=jobs):
                 self.assertIsNone(scoped([status], jobs=jobs))
+
+    def test_where_core_cannot_be_combined_with_another_scope(self):
+        get = Mock()
+        for other in ({"mr_review_only": True}, {"skip_native": True}):
+            with self.subTest(other=other):
+                self.assertIsNone(
+                    validated_native_run(
+                        get,
+                        HEAD,
+                        "kyleve/Stuff",
+                        542,
+                        CONFIG,
+                        where_core_only=True,
+                        **other,
+                    )
+                )
+        get.assert_not_called()
 
     def test_newer_failure_pending_or_untrusted_status_supersedes_success(self):
         for changed in [

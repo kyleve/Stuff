@@ -30,14 +30,18 @@ def validated_native_run(
     *,
     skip_native=False,
     mr_review_only=False,
+    where_core_only=False,
+    base_sha=None,
     circle_get=public_circleci_get,
 ):
     """Return the successful CircleCI workflow matching this PR's validation."""
     if not re.fullmatch("[0-9a-f]{40}", head_sha):
         return None
-    if skip_native and mr_review_only:
+    if sum((skip_native, mr_review_only, where_core_only)) > 1:
         return None
-    if mr_review_only:
+    if where_core_only:
+        jobs = [jobs_config["where_core_job"]]
+    elif mr_review_only:
         jobs = [jobs_config["mr_review_job"]]
     elif skip_native:
         jobs = [jobs_config["skipped_job"]]
@@ -52,7 +56,9 @@ def validated_native_run(
             *jobs_config["jobs"],
             jobs_config["skipped_job"],
             jobs_config["mr_review_job"],
+            jobs_config.get("where_core_job"),
         )
+        if name
     } - contexts
     statuses = get(f"commits/{head_sha}/statuses?per_page=100")
     latest = {}
@@ -97,7 +103,7 @@ def validated_native_run(
     ):
         return None
 
-    if mr_review_only:
+    if mr_review_only or where_core_only:
         # The same commit can have statuses from several workflows. Verify
         # that the advertised job alone comprised this successful workflow.
         page = circle_get(f"workflow/{workflow_id}/job")
@@ -129,6 +135,8 @@ def validated_native_run(
         "pipeline.event.github.pull_request.head.sha": head_sha,
         "pipeline.event.github.pull_request.number": pr_number,
     }
+    if base_sha:
+        expected["pipeline.event.github.pull_request.base.sha"] = base_sha
     if all(values.get(key) == value for key, value in expected.items()):
         return workflow_url
     return None

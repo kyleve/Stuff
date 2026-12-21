@@ -9,7 +9,14 @@ import subprocess
 import sys
 
 from Tools.ci_merge_validation import MissingMergeEvidence, validated_merge
-from Tools.ci_paths import documentation_path, mr_review_path, subway_mosaic_path
+from Tools.ci_paths import (
+    TLA_ROOT,
+    documentation_path,
+    mr_review_path,
+    subway_mosaic_path,
+    where_core_test_path,
+    where_tla_spec,
+)
 from Tools.repository import repository_root
 
 
@@ -63,6 +70,12 @@ class Decision:
     mr_review_only: bool = False
     subway_mosaic_only: bool = False
     run_mosaic_browser: bool = True
+    where_core_only: bool = False
+    tla_only: bool = False
+    tla_specs: tuple[str, ...] = ()
+    # An error or unavailable input can also request full CI. Only a
+    # successfully classified, nonempty change can reuse a previous run.
+    can_reuse: bool = False
 
 
 def diff_inputs(raw_diff, scope="PR"):
@@ -75,6 +88,9 @@ def diff_inputs(raw_diff, scope="PR"):
     docs_only = True
     within_review = True
     within_mosaic = True
+    within_where_tests = True
+    where_core_tests = False
+    specs = set()
     mosaic_browser = False
     boundary_tests = False
     installer_preflight = False
@@ -104,6 +120,14 @@ def diff_inputs(raw_diff, scope="PR"):
         if regular and documentation_path(path):
             continue
         docs_only = False
+        spec = where_tla_spec(path)
+        if regular and spec:
+            # Mixed changes still need to check every affected model.
+            specs.add(spec)
+        elif regular and where_core_test_path(path):
+            where_core_tests = True
+        else:
+            within_where_tests = False
         # A mixed PR still needs the editor's browser suite. Workspace
         # manifests share the root npm install even across unrelated sites.
         if (
@@ -135,6 +159,7 @@ def diff_inputs(raw_diff, scope="PR"):
             run_boundary_tests=False,
             run_installer_preflight=False,
             mr_review_only=True,
+            can_reuse=True,
             run_mosaic_browser=False,
         )
     if within_mosaic:
@@ -144,6 +169,22 @@ def diff_inputs(raw_diff, scope="PR"):
             run_boundary_tests=False,
             run_installer_preflight=False,
             subway_mosaic_only=True,
+            can_reuse=True,
+        )
+    if within_where_tests:
+        selected = "WhereCore tests" if where_core_tests else "Where specifications"
+        if where_core_tests and specs:
+            selected += " and Where specifications"
+        return Decision(
+            False,
+            f"Running {selected} for the {scope}.",
+            run_boundary_tests=False,
+            run_installer_preflight=False,
+            run_mosaic_browser=False,
+            where_core_only=where_core_tests,
+            tla_only=not where_core_tests,
+            can_reuse=True,
+            tla_specs=tuple(sorted(specs)),
         )
     return Decision(
         False,
@@ -151,6 +192,67 @@ def diff_inputs(raw_diff, scope="PR"):
         run_boundary_tests=boundary_tests,
         run_installer_preflight=installer_preflight,
         run_mosaic_browser=mosaic_browser,
+        can_reuse=True,
+        tla_specs=tuple(sorted(specs)),
+    )
+
+
+def check_tla_inputs(root, head, decision):
+    # Check the event tree, including unchanged manifests. CircleCI only
+    # checks out Tools and .circleci when selecting work.
+    paths = {name: set() for name in decision.tla_specs}
+    unsafe = set()
+    tree = subprocess.check_output(
+        ["git", "ls-tree", "-r", "-z", head, "--", TLA_ROOT],
+        cwd=root,
+        stderr=subprocess.PIPE,
+        timeout=10,
+    )
+    for record in tree.split(b"\0"):
+        if not record:
+            continue
+        metadata, path = record.split(b"\t", 1)
+        name, _, filename = os.fsdecode(path).removeprefix(TLA_ROOT).partition("/")
+        if name in paths:
+            if not metadata.startswith(b"100644 blob "):
+                unsafe.add(name)
+            paths[name].add(filename)
+    if unsafe or any("manifest.json" not in files for files in paths.values()):
+        # Do not invoke a deleted concern or follow a symlink. If a model
+        # remains without its manifest, let ./tla-check report that error.
+        surviving = tuple(
+            name
+            for name, files in paths.items()
+            if name not in unsafe
+            and any(
+                file.endswith((".tla", ".cfg")) or file == "manifest.json"
+                for file in files
+            )
+        )
+        return Decision(
+            False,
+            "A Where specification was removed or has unsafe inputs. Running full CI.",
+            tla_specs=surviving,
+        )
+    return decision
+
+
+def raw_diff(root, revisions):
+    return subprocess.check_output(
+        [
+            "git",
+            "diff",
+            "--raw",
+            "-z",
+            "--no-renames",
+            "--no-ext-diff",
+            "--no-textconv",
+            revisions,
+            "--",
+        ],
+        cwd=root,
+        stderr=subprocess.PIPE,
+        timeout=60,
     )
 
 
@@ -170,24 +272,9 @@ def classify_diff(root, base, head, *, pull_request):
                 timeout=10,
             )
         revisions = f"{base}...{head}" if pull_request else f"{base}..{head}"
-        result = subprocess.run(
-            [
-                "git",
-                "diff",
-                "--raw",
-                "-z",
-                "--no-renames",
-                "--no-ext-diff",
-                "--no-textconv",
-                revisions,
-                "--",
-            ],
-            cwd=root,
-            capture_output=True,
-            check=True,
-            timeout=60,
-        )
-        decision = diff_inputs(result.stdout, scope)
+        decision = diff_inputs(raw_diff(root, revisions), scope)
+        if decision.tla_specs:
+            return check_tla_inputs(root, head, decision)
         if decision.mr_review_only:
             # Routing lands before the app. Check the event tree because
             # CircleCI's sparse setup checkout omits the product directory.
@@ -217,6 +304,7 @@ def classify_changes(
     force,
     branch="",
     repository="",
+    pr_number="",
     push_forced="",
     token=None,
 ):
@@ -239,6 +327,7 @@ def classify_changes(
             return Decision(
                 False,
                 f"{error}. Running full CI.",
+                tla_specs=push_diff.tla_specs,
                 run_installer_preflight=push_diff.run_installer_preflight,
             )
         except Exception as error:
@@ -247,6 +336,7 @@ def classify_changes(
             return Decision(
                 False,
                 f"Cannot verify the merged PR ({type(error).__name__}). Running full CI.",
+                tla_specs=push_diff.tla_specs,
             )
         if evidence:
             return Decision(
@@ -259,11 +349,17 @@ def classify_changes(
         return Decision(
             False,
             "No matching PR validation. Running full CI.",
+            tla_specs=push_diff.tla_specs,
             run_installer_preflight=push_diff.run_installer_preflight,
         )
-    if force or event != "pull_request":
+    if event != "pull_request":
         return Decision(False, "Full CI requested by this event.")
-    return classify_diff(root, base, head, pull_request=True)
+    decision = classify_diff(root, base, head, pull_request=True)
+    if force:
+        return Decision(
+            False, "Full CI requested by this event.", tla_specs=decision.tla_specs
+        )
+    return decision
 
 
 def main(argv=None):
@@ -274,6 +370,7 @@ def main(argv=None):
     parser.add_argument("--push-forced", default="")
     parser.add_argument("--branch", default="")
     parser.add_argument("--repository", default="")
+    parser.add_argument("--pr-number", default="")
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)
     decision = classify_changes(
@@ -285,6 +382,7 @@ def main(argv=None):
         branch=args.branch,
         push_forced=args.push_forced,
         repository=args.repository,
+        pr_number=args.pr_number,
         token=os.getenv("GH_TOKEN"),
     )
     print(decision.reason, file=sys.stderr)
@@ -294,6 +392,9 @@ def main(argv=None):
     print(f"mr_review_only={str(decision.mr_review_only).lower()}")
     print(f"subway_mosaic_only={str(decision.subway_mosaic_only).lower()}")
     print(f"run_mosaic_browser={str(decision.run_mosaic_browser).lower()}")
+    print(f"where_core_only={str(decision.where_core_only).lower()}")
+    print(f"tla_only={str(decision.tla_only).lower()}")
+    print(f"tla_specs={' '.join(decision.tla_specs)}")
     return 0
 
 
