@@ -14,6 +14,8 @@ The new schedule and comparison mode must work on main before ordinary PRs can l
 
 ### Prove the nightly run
 
+As recorded in the [planning horizon](README.md#planning-horizon), the unconditional nightly controller and its fixtures can be prepared alongside the hosted 02 comparison. This uses the existing manual full gate. It cannot enable a filter. The rest of this phase still requires the preceding comparison and its review.
+
 The [current daily CircleCI schedule](../../Tools/README.md#daily-where-audience-builds) compiles two audiences. It cannot establish test coverage. Keep it independent.
 
 1. Add an off-hour daily `schedule` to [GitHub CI](../../.github/workflows/ci.yml), for example `17 7 * * *` UTC. Use a distinct concurrency group so a main push cannot cancel a scheduled run. Pin the scheduled main commit and require the default branch. Before allocating expensive workers, check the last successful full nightly coverage for that SHA. Inspect actual jobs and a successful completion marker. A skipped, failed or partial night cannot count. Missing history means run.

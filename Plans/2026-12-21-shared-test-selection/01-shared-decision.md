@@ -1,6 +1,6 @@
 # 01 — Make the local decision reusable
 
-- Status: executing
+- Status: complete
 - Depends on: None
 - Shared context: [Overview](README.md) · [R-01 to R-03](README.md#requirements) · [US-01 and US-02](README.md#user-stories)
 
@@ -101,7 +101,7 @@ If local and candidate output disagree, retain the wider safe result, save the m
 ## Progress
 
 - [x] Verify Git inputs, graph edges and model handling.
-- [ ] Compare public reports and actual commands, record smoke results, review and publish.
+- [x] Compare public reports and actual commands, record smoke results, review and publish.
 
 ## Execution record
 
@@ -116,8 +116,8 @@ If local and candidate output disagree, retain the wider safe result, save the m
 
 ## Resume point
 
-Publish the reviewed changes on #799, then proceed to [02](02-compare-on-ci.md).
+Published at `0d62ce1dd` on [#799](https://github.com/kyleve/Stuff/pull/799). Continue with [02](02-compare-on-ci.md).
 
 ## Outcome
 
-Pending implementation.
+Preview and execution agree on the tested inputs. CI comparison and rollout remain separate.

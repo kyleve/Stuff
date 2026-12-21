@@ -1,6 +1,6 @@
 # 02 — Compare the Mac selection with full CI
 
-- Status: ready
+- Status: executing
 - Depends on: [01 · Shared decision](01-shared-decision.md)
 - Shared context: [Overview](README.md) · [R-01 and R-03 to R-06](README.md#requirements) · [US-01 to US-03](README.md#user-stories)
 
@@ -103,17 +103,23 @@ If the adapter fails, keep full coverage and log a failed comparison. Do not hid
 
 ## Progress
 
-- [ ] Verify provider routing, Mac output and comparison reports.
+- [x] Verify provider routing, Mac output and comparison reports locally.
 - [ ] Record full-run evidence, review and publish.
 
 ## Execution record
 
-No implementation or provider runs for this phase yet.
+December 21, 2026. The real grouped run on `0d62ce1dd` produced 3,314 Xcode cases but only 23 of the 24 declared unit bundles. BroadwayCatalogTests contained an empty type. The [Catalog contract](../../Shared/Broadway/BroadwayCatalog/AGENTS.md) requires an app host with iPhone and iPad destinations. The built host passed the new packaging test in `4e316c975` on iOS 27.2. Every missing assignment still fails. No product, grouping or scheme change is needed.
+
+The [#799 delivery](https://github.com/kyleve/Stuff/pull/799) follows proposal `5dbfa397-0a07-4bba-9ae7-6a86c0a492ac`. `a06f4974b` added strict export. Review reproduced and fixed wrong checkout reuse, missing merge-only models after a global checker change, loss of the logical suite when suite and bundle share a name, and a missing report for an empty intake. The new fixtures also reject stale worker results, missing reports, failed host jobs and failed cases outside the proposed selection.
+
+The Mac adapter reproduced the four pinned [01 replays](01-shared-decision.md#replay-real-changes). Production change #735 kept six unit bundles and all 76 WhereUI snapshot suites across the four workers (29, 21, 22, 4). Each test-only example kept one unit bundle. The real PR diff widens to both schemes and all 13 models. This is local evidence on the current graph. None of the replays drove CI or reuse.
+
+The provider change is `f6d49976a` and the diagnostic is `545cc0fa5`. Local checks passed on December 21. These included 148 CI tests, 42 CircleCI helper tests, the 63 selection, import, ownership and workflow tests and 110 runner, shard, pipeline and artifact tests. The sets overlap. The shard check covered 85 suites. ShellCheck, SwiftFormat lint, npm lint, guidance, plan links and diff checks passed. The earlier [Tool Tests failure](https://github.com/kyleve/Stuff/actions/runs/50891809323/job/157090208975) on `0d62ce1dd` was an older graph constructor missing the new resource argument. `a06f4974b` restored compatibility and the corresponding CircleCI helper test now passes. A local build on that revision bound both schemes and the actual ownership map to the Mac proposal. Hosted comparison is pending.
 
 ## Resume point
 
-After 01 passes, capture the existing job matrix in fixtures before changing any provider conditions. Verify each step before committing it.
+Inspect the hosted #799 builder and all five worker records with [the comparison procedure](../../Tools/README.md#affected-tests-on-the-mac-builder). Confirm the workflow and independent jobs finished successfully. Record links, identities and failures before accepting 02. Keep native execution full.
 
 ## Outcome
 
-Pending implementation.
+Implemented in comparison mode on #799. Acceptance still requires the hosted run.

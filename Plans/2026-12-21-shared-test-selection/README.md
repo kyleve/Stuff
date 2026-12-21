@@ -4,7 +4,7 @@ A change to the WhereUI demo tests in [#553](https://github.com/kyleve/Stuff/pul
 
 The goal is to register a Swift module once in the normal build manifests. A developer can then preview which tests their change reaches, run them locally and read the same explanation in CI. Editing a TLA+ specification alongside that change should add a model check without changing which Swift tests run.
 
-[STU-406](https://linear.app/kve/issue/STU-406) tracks this work. The proposed changes below replace the special cases in `cd7037ba6` and preserve the verified documentation reuse introduced in `889850e40`. Those commits remain on the branch. This proposal changes no running code.
+[STU-406](https://linear.app/kve/issue/STU-406) tracks this work. The proposed changes below replace the special cases in `cd7037ba6` and preserve the verified documentation reuse introduced in `889850e40`. Those commits remain on the branch. The reviewed proposal is preserved at `25db91dea`. The checkpoint below tracks its implementation.
 
 ## Where each decision belongs
 
@@ -24,13 +24,13 @@ For example, [TestStore.swift](../../Where/WhereUI/Tests/Support/TestStore.swift
 
 ### Planning horizon
 
-Detail all three phases. The owners and execution interfaces already exist. A later phase starts only after its predecessor passes acceptance. At the end of 02, use the comparison results to recheck 03 before enabling any skips. If the evidence contradicts an assumption, revise and review the affected steps first.
+Detail all three phases. The owners and execution interfaces already exist. The original sequence required each predecessor to pass acceptance before starting any later work. On December 21 a review of the actual controller confirmed that the nightly full gate can be prepared independently after publishing 02. It uses the existing unconditional manual route, even if no comparison is available. This lets both safeguards land together. The filtered workers, reuse and activation still depend on accepted 02 evidence. Recheck 03 against those results before enabling any skips. If the evidence contradicts an assumption, revise and review the affected steps first.
 
 ### Planning checkpoint
 
 - Updated 2026-12-21 against `889850e40` on `ci/narrow-pr-test-selection`. The owner requested a plan on #799, including production changes, macOS selection, automatic model checks and a nightly full run on changed main.
 - The owner reviewed the proposal and requested execution of all three phases on #799. Rechecked the clean branch at `25db91dea`, PR discussions and dependencies on December 21. No pending feedback.
-- [01 is underway](01-shared-decision.md#resume-point). Codex coordinates the work on `ci/narrow-pr-test-selection` in `/private/tmp/stuff-ci-selection.LdztYzZB/Stuff`. The graph, models and runner workers return their changes, checks and remaining gaps to Codex for integration, review, publication and reporting. The later phases require their preceding results.
+- [01 shipped to the PR](01-shared-decision.md#resume-point) at `0d62ce1dd`. [02 is underway](02-compare-on-ci.md#resume-point). Codex coordinates the work on `ci/narrow-pr-test-selection` in `/private/tmp/stuff-ci-selection.LdztYzZB/Stuff`. The graph, models and runner workers for 01 and the routing, Actions, result export and offline comparison workers for 02 return their changes, checks and remaining gaps to Codex for integration, review, publication and reporting. The later phases require their preceding results.
 
 ## Discovery and evidence
 
@@ -112,4 +112,4 @@ Initial proposal **Shared test selection on macOS** · `5dbfa397-0a07-4bba-9ae7-
 
 ## Outcome
 
-Local implementation is underway. Hosted filtering remains off.
+Local selection is implemented on #799. The Mac comparison is implemented and awaiting hosted evidence. Hosted filtering remains off.
