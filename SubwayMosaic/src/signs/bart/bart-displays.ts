@@ -18,14 +18,15 @@ export function bartMatrix(sign: BaySign) {
         const accented = hasMarks(sign.name);
         return {
             x: 12, y: 12, pitch: 4, columns: 178, rows: 16, route: lamps.get(sign.option) ?? '#25b7ff',
-            family: fontFamily, weight: 700,
+            // Reserve one lamp of tracking before fitting long destinations.
+            family: fontFamily, weight: 700, spacing: 4,
             lines: [{ value: sign.name, center: 400, baseline: accented ? 63 : 59, size: accented ? 51 : 59, maxWidth: 636 }],
         };
     }
     const first = 115 - (sign.line ? 22 : 0) - (sign.detail ? 21 : 0);
     return {
         x: 25, y: 34, pitch: 2.5, columns: 180, rows: 50, route: '',
-        family: 'Menlo, Consolas, monospace', weight: 400,
+        family: 'Menlo, Consolas, monospace', weight: 400, spacing: 0,
         lines: [sign.name, sign.line, sign.detail].map((value, i) => ({
             value: value.toUpperCase(), center: 250, baseline: i === 2 ? 152 : first + i * 44,
             size: i === 2 ? 30 : hasMarks(value) ? 37 : 46, maxWidth: 436,
@@ -34,14 +35,14 @@ export function bartMatrix(sign: BaySign) {
 }
 
 function matrix(sign: BaySign, measure: Measure) {
-    const { x, y, pitch, rows, columns, route, lines, family, weight } = bartMatrix(sign);
+    const { x, y, pitch, rows, columns, route, lines, family, weight, spacing } = bartMatrix(sign);
     const width = columns * pitch, height = rows * pitch;
     return `<defs><pattern id="grid" patternUnits="userSpaceOnUse" x="${x}" y="${y}" width="${pitch}" height="${pitch}">
         <path d="M0 ${pitch}V0H${pitch}" stroke="#000" stroke-opacity=".68" stroke-width="${pitch * .32}" fill="none"/>
     </pattern></defs>` + rect(x, y, width, height, route ? '#37373a' : '#3d0e13')
         + (route ? rect(x, y, height, height, route) : '')
         + lines.map(line => text(measure, line.value, line.center, line.baseline, line.size, line.maxWidth,
-            route ? '#ffb44d' : '#ff5645', weight, 'middle', family)).join('')
+            route ? '#ffb44d' : '#ff5645', weight, 'middle', family, spacing)).join('')
         + rect(x, y, width, height, 'url(#grid)');
 }
 

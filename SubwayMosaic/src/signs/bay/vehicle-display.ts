@@ -3,7 +3,8 @@ import { lampCoverage } from '../bart/bart-display-surface.ts';
 import { bartMatrix } from '../bart/bart-displays.ts';
 import { lampBanks } from './lamp-banks.ts';
 import type { BaySign } from './bay-art.ts';
-import { siemensMatrix, siemensSpill } from '../muni/siemens-matrix.ts';
+import { ledSpill } from './led-spill.ts';
+import { siemensMatrix } from '../muni/siemens-matrix.ts';
 import { box, place, texture, type ScenePlate } from '../../rendering/scene-parts.ts';
 
 function amberGrid(sign: BaySign) {
@@ -15,23 +16,22 @@ function amberGrid(sign: BaySign) {
 }
 
 function diodes(scene: THREE.Scene, sign: BaySign, plate: ScenePlate, thumbnail: boolean) {
-    const siemens = sign.style === 'siemens';
-    if (thumbnail && !siemens) return;
     const grid = amberGrid(sign);
     const { x, y, columns, rows, pitch, route, levels } = grid;
     const left = (x - plate.width / 2) / 100;
     const top = (plate.height / 2 - y) / 100;
     const spacing = pitch / 100;
-    if (siemens) {
-        // The light crosses the raised lenses under the cab glass. Keep
-        // this layer in small previews even when we omit the lens geometry.
-        const glass = new THREE.MeshBasicMaterial({
-            map: texture(siemensSpill(grid, sign.lighting)),
-            transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-        });
-        const width = columns * spacing, height = rows * spacing;
-        place(scene, new THREE.PlaneGeometry(width, height), glass, [left + width / 2, top - height / 2, .014]);
-    }
+    // On BART the square fills the entire grid height. Let its light
+    // reach the surrounding bezel before the windshield catches it.
+    const margin = route ? 3 : 0;
+    const glass = new THREE.MeshBasicMaterial({
+        map: texture(ledSpill(grid, sign.lighting, margin)),
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    const width = columns * spacing, height = rows * spacing;
+    const border = 2 * margin * spacing;
+    place(scene, new THREE.PlaneGeometry(width + border, height + border), glass,
+        [left + width / 2, top - height / 2, route ? .018 : .014]);
     if (thumbnail) return;
     const lens = new THREE.CircleGeometry(spacing * .415, 10);
     const points = lens.getAttribute('position');
@@ -42,23 +42,24 @@ function diodes(scene: THREE.Scene, sign: BaySign, plate: ScenePlate, thumbnail:
     const lamps = new THREE.InstancedMesh(lens, new THREE.MeshBasicMaterial({ vertexColors: true }), levels.length);
     const at = new THREE.Matrix4();
     const color = new THREE.Color();
-    const tile = new THREE.Color(route || '#ffffff').multiplyScalar(2.6);
+    const tile = route ? new THREE.Color(route).multiplyScalar(2).addScalar(sign.lighting === 'daylight' ? .035 : .27) : null;
     for (let i = 0; i < levels.length; i++) {
         const col = i % columns;
         const px = left + (col + .5) * spacing;
         const py = top - (Math.floor(i / columns) + .5) * spacing;
         lamps.setMatrixAt(i, at.makeTranslation(px, py, .006));
         const level = levels[i];
-        color.setRGB(.012 + 3.3 * level, .012 + 1.32 * level, .014 + .33 * level);
-        lamps.setColorAt(i, route && col < rows ? tile : color);
+        if (route) color.setRGB(.004 + 3.5 * level, .006 + 1.58 * level, .008 + .57 * level);
+        else color.setRGB(.012 + 3.3 * level, .012 + 1.32 * level, .014 + .33 * level);
+        lamps.setColorAt(i, tile && col < rows ? tile : color);
     }
     scene.add(lamps);
-    // A single light can land between words on the wide Siemens display.
-    // Keep the original centered height and single amber lamp on BART.
-    for (const bank of lampBanks(levels, columns, siemens ? 6 : 1)) {
-        const glow = new THREE.PointLight(0xff9422, bank.power * .00033, 2.5);
-        const row = siemens ? bank.y : rows / 2;
-        glow.position.set(left + bank.x * spacing, top - row * spacing, .22);
+    // The square has its own light. Only the destination contributes
+    // amber light, so the brightest areas follow the words as they move.
+    const powerPerLamp = route ? .00074 : .00033;
+    for (const bank of lampBanks(levels, columns)) {
+        const glow = new THREE.PointLight(0xff9422, bank.power * powerPerLamp, 2.5);
+        glow.position.set(left + bank.x * spacing, top - bank.y * spacing, .22);
         scene.add(glow);
     }
     if (route) {
@@ -77,7 +78,8 @@ export function display(scene: THREE.Scene, sign: BaySign, plate: ScenePlate, th
     const nickel = new THREE.MeshStandardMaterial({ color: 0x817b70, metalness: .87, roughness: .35 });
     // The front display and its lamps share the cab glass. A second
     // chrome rim across that pane looks like an external sign box.
-    const behindGlass = wall && (sign.style === 'boeing' || sign.option === 'Front' || sign.option === 'Test car');
+    const behindGlass = wall && (sign.style === 'bart-vehicle' || sign.style === 'boeing'
+        || sign.option === 'Front' || sign.option === 'Test car');
     if (sign.style !== 'pcc' && !behindGlass) {
         box(scene, rim, [w + .064, h + .064, .15], [0, 0, -.08], .031);
         for (const side of [-1, 1]) {

@@ -1,8 +1,8 @@
 // A point light per LED would shade every pixel in the scene thousands of
 // times. Group nearby lamps for lighting the surroundings, while keeping
 // individual lenses and their glow on the display.
-export function lampBanks(mask: Float32Array, columns: number, count = 6) {
-    const banks = Array.from({ length: count }, () => ({ power: 0, x: 0, y: 0 }));
+export function lampBanks(mask: Float32Array, columns: number) {
+    const banks = Array.from({ length: 6 }, () => ({ power: 0, x: 0, y: 0 }));
     for (let i = 0; i < mask.length; i++) {
         const x = i % columns;
         const bank = banks[Math.floor(x * banks.length / columns)];

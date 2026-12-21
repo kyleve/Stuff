@@ -75,10 +75,12 @@ export function escapeText(value: string) {
 
 export function text(
     measure: Measure, value: string, x: number, baseline: number, size: number, maxWidth: number,
-    color: string, weight = 700, anchor: 'start' | 'middle' | 'end' = 'start', family = fontFamily,
+    color: string, weight = 700, anchor: 'start' | 'middle' | 'end' = 'start', family = fontFamily, spacing = 0,
 ) {
     if (!value) return '';
-    const width = Math.min(maxWidth, measure(value, size, weight, family));
+    const tracking = spacing ? ` letter-spacing="${spacing}"` : '';
+    const extra = spacing ? spacing * [...value.normalize('NFC')].length : 0;
+    const width = Math.min(maxWidth, measure(value, size, weight, family) + extra);
     const font = escapeText(family).replaceAll('"', '&quot;');
-    return `<text x="${x}" y="${baseline}" text-anchor="${anchor}" font-family="${font}" font-size="${size}" font-weight="${weight}" textLength="${width}" lengthAdjust="spacingAndGlyphs" fill="${color}">${escapeText(value)}</text>`;
+    return `<text x="${x}" y="${baseline}" text-anchor="${anchor}" font-family="${font}" font-size="${size}" font-weight="${weight}"${tracking} textLength="${width}" lengthAdjust="spacingAndGlyphs" fill="${color}">${escapeText(value)}</text>`;
 }

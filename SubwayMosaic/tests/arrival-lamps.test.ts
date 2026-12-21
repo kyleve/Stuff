@@ -20,9 +20,18 @@ void test('changing a message redistributes the lights while preserving total LE
     mask[30] = 1;
     const banks = lampBanks(mask, 180);
     assert.deepEqual(banks.slice(0, 2), [{ power: 1.5, x: 2.5, y: 1.5 }, { power: 1, x: 30.5, y: .5 }]);
-    // The BART train uses a single light at the weighted center of the message.
-    assert.deepEqual(lampBanks(mask, 180, 1), [{ power: 2.5, x: 13.7, y: 1.1 }]);
     const all = lampBanks(mask.fill(1), 180);
     assert.equal(all.length, 6);
     assert.equal(all.reduce((total, bank) => total + bank.power, 0), mask.length);
+});
+
+void test('the BART train distributes partial edge lamps across its 178 columns', () => {
+    const mask = new Float32Array(178 * 16);
+    mask[29] = .25;
+    mask[30] = 1;
+    mask[mask.length - 1] = .5;
+    const banks = lampBanks(mask, 178);
+    assert.deepEqual(banks[0], { power: .25, x: 29.5, y: .5 });
+    assert.deepEqual(banks[1], { power: 1, x: 30.5, y: .5 });
+    assert.deepEqual(banks[5], { power: .5, x: 177.5, y: 15.5 });
 });
