@@ -28,6 +28,8 @@ Repeat with two devices. Interrupt the tablet after it requests creation. Have t
 
 Repeat with location access still undetermined and the recording choice unset. Verify that the tablet reaches region selection without requesting authorization or saving a choice. In every run, the [local recording choice](../../Where/WhereUI/Sources/Model/WhereModel.swift#L87-L104) stays unchanged. A later choice to record belongs to this installation alone. Creating the `GPSRecording` container grants no permission to record.
 
+Repeat the [creation race](03-transport.md#which-data-version-starts-a-history) with the tablet declaring 7 and the phone supporting only 6. Let the tablet win with recording off. Before any Account records arrive, give the phone verified evidence of the minimum. Show Where’s [update instructions](../../Where/WhereCore/README.md#data-compatibility) and keep setup, history, writes and recording closed. Repeat on a [phone authorized to record](../../Where/WhereCore/Tests/DataCompatibilityCoordinatorTests.swift#L27-L43). It must also stop without publishing a change. After updating, join the same history and finish the tree if it is still pending.
+
 **Upgrading an existing history is separate.** Today the [compatibility coordinator](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift#L241-L264) falls back to the baseline version when its record is missing. If the app needs a higher version, that path can block a tablet with recording off. Distinguish verified fresh creation from an existing history that needs a recorder to advance its version.
 
 Repeat with an existing history that needs a recorder to activate an upgrade. Neither installation can rerun initialization to bypass that requirement.
@@ -143,7 +145,7 @@ Proposed rehearsal using the same trip on disposable devices. The physical stora
 | Reconcile the old devices | Account for every writer, including offline devices, queued GPS work and extensions. Resolve any unique edits. Confirm Spain through March 12 on the source. Stop if a device has outstanding work that cannot be accounted for. |
 | Take the final snapshot | Pause old writers and drain outstanding work. Verify the export against the source. If a late change reaches the old history, reconcile and take a new snapshot before proceeding. |
 | Restore privately | Start with an isolated empty destination. Attach the restored records to their owners. Check original identities, authors, timestamps, removals, corrections, attachment bytes and derived reports against the source. Do not invent a sequence of edits to explain the imported values. |
-| Publish once | Approve one verified export for the intended account and fresh history. Reject superseded exports at publication. Verify one complete publication before admitting any writer. Leave the old history intact and prevent old writers from feeding the new one. |
+| Publish once | Approve one verified export for the intended account and fresh history. Reject superseded exports at publication. Check the [starting data version](03-transport.md#which-data-version-starts-a-history) against the creating build. Verify one complete publication before admitting any writer. Leave the old history intact and prevent old writers from feeding the new one. |
 | Join the remaining devices | Use [complete first sync and catch-up](03-transport.md#verify-the-first-download) on each device. Fetch the existing account and check the same owned identities. Compare reports at the same verified revision. Each device keeps its own recording consent. |
 
 Verify Spain through March 12 in the baseline. Now have the first phone extend the trip to March 14 in the new history before the tablet's catch-up check. The tablet must open with **Spain through March 14**. Restoring the archive again would lose that edit.
@@ -172,6 +174,8 @@ Illustrative merges starting at schema revision 001 and minimum data version 6. 
 | Add a display color to a stay | 002 | 6 |
 | Revert the addition while preserving unknown colors and reserving the ID | 003 | 6 |
 | Add an exclusion that changes day counts | 004 | 7 |
+
+Create a fresh history with each build above. Revisions 001–003 all start at data version 6. Revision 004 starts at 7 even without a single saved exclusion. A compatible 001 reader can still join a 002 history. It must update to join a 004 history. Installing 004 on a device that joins an existing history cannot by itself advance the shared requirement.
 
 Compare adjacent revisions. A revert that changes the model gets a new entry even if it restores an earlier layout. Preserve the intervening snapshots and fixtures. Reverting source cannot lower the shared version or discard previously written data. Replay [the reversal of 004](03-transport.md#replay-past-models) against the bundle. A build that cannot honor a saved exclusion must block.
 

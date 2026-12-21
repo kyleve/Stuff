@@ -67,13 +67,30 @@ In a separate run, reserve the store for import while a stale creation request i
 
 Extend the [initial publication model](#publish-the-initial-history-once) with these races and loss of the head. Require counterexamples for treating absence as permission to start fresh and for allowing each creator to succeed under its own ID. [Q-04](README.md#q-04) still needs evidence for the authority to initialize a store and the freshness of the result.
 
+### Which data version starts a history?
+
+**Decision.** Use the current [declared data version](02-local-contexts.md#describe-the-sync-model) of the device whose creation request succeeds. Establish the history ID and its minimum together. The minimum applies even at publication zero, before anyone creates the Account tree or saves a trip. This keeps fresh creation simple and lets an incompatible device explain immediately why it needs an update.
+
+Race a phone that declares data version 6 against a tablet that declares 7. Both propose a fresh history for the same store. Stop the winner before it publishes the tree.
+
+| Accepted creator | Starting minimum | What the other device can do |
+| --- | --- | --- |
+| Tablet | 7 | The phone must update before it can initialize, open or edit the history. |
+| Phone | 6 | The tablet can finish only if it can write the complete tree under v6 rules. Otherwise it must wait for a compatible initializer or a [separately authorized upgrade](README.md#q-04). |
+
+If the phone wins and updates its app before retrying, the retry cannot raise 6 to 7. A device finishing the tree inherits the established requirement. Who may activate a later upgrade remains open. The creation rule applies only to a verified fresh start. A new local file, missing record, Reset or Replace cannot reset an existing requirement.
+
+**Recovery still needs a decision.** Suppose that phone is the only device and its updated build cannot create a v6 tree. Requiring recorder consent to upgrade while waiting for the tree before offering consent would leave the owner stuck. [Q-04](README.md#q-04) needs a way out that preserves the accepted requirement until an authorized upgrade.
+
+In the [initial publication checks](#publish-the-initial-history-once), drop the winning reply and retry after an app update. Recover the accepted history and requirement together. Withhold the version and require verification to stay blocked. Challenge the model with a second writer attaching its own minimum and with a v6 phone publishing the tree before learning that the tablet established version 7. Both must fail.
+
 ### Publish the first Account tree
 
 **Decision.** Establish the shared history first. Then create [WhereCore’s Account and required children](02-local-contexts.md#who-owns-a-stay) together before either device can choose regions. A history awaiting that tree and a complete tree with no selected regions are different states. An [import](#publish-the-initial-history-once) supplies the tree inside its approved baseline.
 
 Any authorized device compatible with this history can start or finish initialization. If a phone goes offline immediately after establishing the history, a tablet [with recording off](04-where.md#can-a-device-initialize-without-recording) can publish the tree without waiting for the phone. The service must accept exactly one complete tree, even when both devices try.
 
-For example, a newer phone starts a history and stops. If the history requires v7 rules, a v6 tablet cannot initialize it. If the history permits v6 and the tablet can create the entire required tree under those rules, it can finish. The [initial minimum data version](README.md#q-04) is a separate decision.
+The [starting minimum](#which-data-version-starts-a-history) applies to every initializer. A device that cannot verify the requirement must wait. A device that verifies a requirement above its supported version must update.
 
 **Candidate to test.** Mark a newly created head at zero as awaiting initialization. Accept one validated initial commit against that exact revision and publish it as entry 1. Check the account, generation, initialization authority and model compatibility at acceptance. A delayed initializer cannot raise the history’s minimum data version or replace the accepted tree. Reject ordinary edits while it is pending. Neither a missing child nor a later empty collection permits initialization.
 
@@ -336,6 +353,8 @@ Separately, let two offline devices save different valid corrections before eith
 ## Publish the initial history once
 
 For [the first transition](04-where.md#start-one-history-from-one-verified-export), test the moment the approved baseline becomes visible. A device joining a planned import must wait while publication is pending, even if its first download finds zero records. Never publish the [fresh Account tree](#publish-the-first-account-tree) while waiting for an import. An archive alone grants no authority to publish.
+
+In the rehearsal, have the approved importer declaring version 7 establish a brand-new history from a compatible export made under version 6. Require the [starting minimum](#which-data-version-starts-a-history) of 7 alongside the accepted history ID. Verify it survives the lost reply below. The export’s archive format does not set that minimum. An importer cannot lower an existing requirement or use this path to bypass approval.
 
 Stage the March 10 export. Reconcile the tablet's pending extension and approve a replacement export through March 12. Deliver the March 10 publication request first. Exactly one winner is insufficient if the wrong export can win. At acceptance, require the current approval to match the exact export, intended account and new history. Reject the stale request even when nothing has been published yet.
 
