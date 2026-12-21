@@ -1,6 +1,3 @@
-import { illuminate, type Surface } from './illumination.ts';
-import type { Lighting } from './lighting.ts';
-import type { View } from '../mosaic/layout.ts';
 import type { Design } from '../mosaic/design.ts';
 import { compose, framing, type ExportFrame, type Preview } from '../mosaic/layout.ts';
 import { render, tileRelief, type TileRelief } from '../mosaic/render.ts';
@@ -24,22 +21,8 @@ export type Painting = Omit<ReturnType<typeof render>, 'ids'> & {
 };
 export type PaintResult = Painting | string | null;
 
-export interface FinishRequest {
-    image: Painting;
-    view: View;
-    box: View;
-    surface: Surface;
-    lighting: Lighting;
-}
-
-self.onmessage = ({ data }: MessageEvent<PaintRequest | FinishRequest>) => {
+self.onmessage = ({ data }: MessageEvent<PaintRequest>) => {
     try {
-        if ('image' in data) {
-            const { image, view, box, surface, lighting } = data;
-            illuminate(image, view, box, surface, lighting);
-            self.postMessage(image, { transfer: [image.pixels.buffer] });
-            return;
-        }
         const { design, wall, width, format, preview, frame } = data;
         const exact = frame?.exact;
         if (exact && !validDimensions(exact)) throw new Error('Invalid image dimensions');
@@ -53,9 +36,8 @@ self.onmessage = ({ data }: MessageEvent<PaintRequest | FinishRequest>) => {
             const aspect = exact ?? frame?.wallpaper ?? view;
             if (!validSize(aspect, width)) throw new Error('Invalid image size');
             const size = dimensions(aspect, width);
-            const relief = design.view && !data.vectorProof ? tileRelief(mosaic, view, size.width, size.height, wall) : undefined;
+            const relief = !data.vectorProof ? tileRelief(mosaic, view, size.width, size.height, wall) : undefined;
             const { ids, ...image } = render(mosaic, view, size.width, wall, size.height, relief, data.vectorProof);
-            if (!data.vectorProof && !relief) illuminate(image, view, wall ? mosaic.wallArea : mosaic.bounds, 'mosaic', design.lighting ?? 'station');
             // Reuse the rasterizer's topmost tile IDs for accurate picking,
             // including zoomed views and the cuts inside letter shapes.
             const pieces = preview ? { ids, first: mosaic.tiles.findIndex(t => t.material !== 'wall') } : undefined;

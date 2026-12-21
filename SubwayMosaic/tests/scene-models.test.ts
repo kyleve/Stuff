@@ -24,7 +24,7 @@ void test('MTA 3D and Flat links open in the same editor and retain the editable
                 assert.deepEqual(readDesign(hash), design);
                 assert.equal(readDesign(hash + '&view=model'), undefined);
                 assert.equal(readDesign(hash.replace('view=model', 'view=led')), undefined);
-                assert.equal(renderExample(front, 'flat'), front);
+                assert.deepEqual(renderExample(front, 'flat'), design);
                 continue;
             }
             assert.ok(front.kind !== 'bay' && front.kind !== 'street');

@@ -10,17 +10,23 @@ export function webGLTimeout(normal = 40_000) {
     return desktopCI() ? 60_000 : normal;
 }
 
-export async function prepareWebGL(page: Page, slowFrames = 3) {
+export async function requireWebGL(page: Page, slowFrames: number) {
+    test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), 'WebGL 2 required');
     // The usual 90s slow-test limit can expire across multiple captures.
     if (desktopCI()) test.setTimeout(slowFrames * webGLTimeout() + 30_000);
+}
 
-    // Link and form tests need 3D mode to be selectable, but do not
-    // inspect the preview pixels. Leave WebGL available for real exports.
-    if (test.info().tags.includes('@draft')) return interactionPreview(page, { webGL: true });
+export async function prepareWebGL(page: Page, slowFrames = 3) {
+    await requireWebGL(page, slowFrames);
+    // Form tests use the vector proof. Tests that sample lighting or
+    // wear can use the same small canvas with the real scene.
+    const tags = test.info().tags;
+    if (tags.includes('@draft')) return interactionPreview(page);
+    if (tags.includes('@finish')) return interactionPreview(page, { finish: true });
     if (!desktopCI()) return;
 
     // Keep the seam test wide enough to require a second WebGL capture.
-    if (test.info().tags.includes('@tiled')) {
+    if (tags.includes('@tiled')) {
         await page.setViewportSize({ width: 1024, height: 850 });
         return;
     }

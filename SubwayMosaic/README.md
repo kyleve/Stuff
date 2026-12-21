@@ -2,7 +2,7 @@
 
 Choose **Transit** to work with a station mosaic, platform sign or vehicle display. Choose **Streets** to make a street name plate. Switching sections keeps both drafts, including incomplete fields, until you reload the page. Copy an editable link to open the design again.
 
-Designs open in **3D**. Some earlier screenshots show a retired 2D selector. See [Preview and export](#preview-and-export-a-design) for **Flat** and the automatic fallback.
+Designs open in **3D**. Some earlier screenshots show a retired 2D selector. See [Preview and export](#preview-and-export-a-design) for **Flat** and WebGL requirements.
 
 ## San Francisco street signs
 
@@ -180,7 +180,14 @@ The editor and library open in **3D**. Under **MTA → Station**, **Wayfinding**
 
 **Copy link** keeps the editor, lettering and finish. Earlier 2D links open in 3D. Flat links still open in Flat. Choose **PNG** for the rendered scene or **SVG** for editable front artwork.
 
-If WebGL 2 is unavailable, the editor labels the option beside **Flat** as **Standard**. This fallback uses the editable sign artwork with a light tint and the mosaic’s shared tile painting. It skips simulated glass, fabric transmission, stamped metal and other 3D finishes. Edits, links and downloads still work. If a single scene fails, the preview and PNG use the fallback for that design and the next edit retries 3D.
+3D previews and 3D PNGs require WebGL 2. Without it, the editor shows a message in the preview. You can still edit the design, copy a link, or export the artwork as **SVG**. For MTA signs and street signs, switch to **Flat** to preview the artwork and download a PNG. If a render fails, the next edit retries the selected view.
+
+<details>
+<summary>What the editor, library and export options look like without WebGL 2</summary>
+
+<img src="docs/screenshots/webgl.jpg" width="600" alt="WebGL 2 notice above the Copy link control, an unavailable library preview, and Export with SVG selected and PNG disabled">
+
+</details>
 
 <details>
 <summary>See the mosaic and wayfinding controls, the Muni library and phone previews</summary>
@@ -248,7 +255,7 @@ Open **Export** and choose **PNG** to keep the lettering exactly as shown. Pick 
 
 Choose **Flat** to print the lettering and stripe on white boards. **PNG** and **SVG** crop to the outer edges and leave the gap between boards transparent. Clear both directions to export just the name. Switch back to **3D** to restore the station, lighting and wear.
 
-| LIRR · WebGL unavailable | LIRR · Flat | Metro-North · WebGL unavailable | Metro-North · Flat |
+| LIRR · Earlier 2D preview | LIRR · Flat | Metro-North · Earlier 2D preview | Metro-North · Flat |
 | --- | --- | --- | --- |
 | <img src="docs/screenshots/lirr.jpg" width="200" alt="Mastic – Shirley and directions to New York and Points East on platform supports"> | <img src="docs/screenshots/lirr-flat.jpg" width="200" alt="The same two blue-striped boards in Flat"> | <img src="docs/screenshots/north.jpg" width="200" alt="New Rochelle on the platform with slanted lettering and a red stripe"> | <img src="docs/screenshots/north-flat.jpg" width="200" alt="The same New Rochelle name board in Flat"> |
 
@@ -342,9 +349,9 @@ mise exec -- npm run test:browser --workspace stuff-subway-mosaic
 
 Browser tests use the running server on port 4397, Chromium and WebKit. If the browsers are missing, run `mise exec -- npx playwright install --only-shell chromium webkit`.
 
-Interaction tests use a 522-pixel draft preview with the same layout, editing controls, paint worker and tile picking as the editor. They skip WebGL and use the vector proof to avoid lighting and surface effects. Use `{ finish: true }` for surface checks. The expanded editor needs a wider draft so landscape crops meet the minimum height. Export proofs and files always use the normal export pipeline.
+Interaction tests use a 522-pixel draft preview with the same layout, editing controls, paint worker and tile picking as the editor. They skip WebGL and use the vector proof to avoid lighting and surface effects. Use `@finish` with `prepareWebGL` for surface checks at the same size. Only tests of the unavailable state explicitly disable WebGL. The expanded editor needs a wider draft so landscape crops meet the minimum height. Export proofs and files always use the normal export pipeline.
 
-For tests that render 3D, call [prepareWebGL](tests/browser/webgl.ts) before loading the design and use `webGLTimeout()` when waiting for a render. On shared desktop CI workers this limits the editor canvas to 1,024 pixels and allows up to 60 seconds per render. Use `@tiled` for the boundary between captures or `@draft` to exercise the 3D controls and links with a cheap preview. Export sizes are independent of the preview.
+For tests that render 3D, call [prepareWebGL](tests/browser/webgl.ts) before loading the design and use `webGLTimeout()` when waiting for a render. On shared desktop CI workers this limits the editor canvas to 1,024 pixels and allows up to 60 seconds per render. Use `@tiled` for the boundary between captures or `@draft` to exercise the 3D controls and links with a cheap preview. Use `@png` in the editor, wall and sign suites for tests that need a real 3D export from a draft preview. Export sizes are independent of the preview.
 
 ### Rendering snapshots
 
@@ -423,7 +430,7 @@ The [station library](src/mosaic/stations.ts) pairs each example with its refere
 
 You can keep editing while the preview updates. When a rendering step finishes, the editor can skip the remaining work for an older design. Closing Export before the render returns skips PNG encoding. If a browser worker stops unexpectedly, the next edit starts a new one.
 
-Signs start with measured lettering and local vector shapes. The Breda front uses those same segment paths to draw the LCD cells, illuminated strokes and their reflection under glass. A browser worker paints the mosaic and applies ambient lighting to fallback signs. The 3D models keep material detail anchored to the artwork as you change the frame. Emissive panels keep their highlights when the ambient light falls.
+Signs start with measured lettering and local vector shapes. The Breda front uses those same segment paths to draw the LCD cells, illuminated strokes and their reflection under glass. The 3D models keep material detail anchored to the artwork as you change the frame. Emissive panels keep their highlights when the ambient light falls.
 
 The front-facing models use the existing sign layouts. Three.js adds physical panels, glazing, mounting hardware and lighting. The Boeing and PCC blinds curve around their rollers. Light passes through the fabric behind each window, with a warmer lamp on the PCC. The chrome trim and reflected street stay separate from the backlight. BART and Siemens train displays share a glow layer drawn from the active LEDs. Six groups of lights illuminate the housing around the lettering. BART’s line color has a separate light so changing the destination leaves the square lit. The vehicles and station surroundings are illustrative. For example, the Richmond and Fremont examples use the suspended frame for lettering photographed on posts. The two California Street cable car examples show separate sections of [car 57’s roof board](https://commons.wikimedia.org/wiki/File:San_Francisco_Cable_Cars_55,_56,_and_57_-_San_Francisco,_CA.jpg). The photos in the library are references and the app draws the artwork locally.
 

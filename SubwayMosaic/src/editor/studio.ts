@@ -1,4 +1,4 @@
-import { sceneMode } from '../rendering/context.ts';
+import { modelSurface } from '../rendering/context.ts';
 import { setupStreetControls } from '../streets/controls.ts';
 import { readStreet, streetEras, streetLink, validateStreet, visibleStreet, type StreetSign } from '../streets/street.ts';
 import { systems, systemFor, allFamilies, bayExample, bayStyle, examplesFor, familyFor, isBay, modelView, renderExample, type Agency, type DesignFamily, type Rendering } from '../signs/agencies.ts';
@@ -30,7 +30,6 @@ const labels = [0, 1].map(i => ({
 }));
 const copy = byId<HTMLButtonElement>('copy-link');
 const notice = byId('notice');
-const simplified = '3D is unavailable here. Showing a simplified preview.';
 const reset = byId<HTMLButtonElement>('reset');
 let recover: (() => void) | undefined;
 
@@ -74,7 +73,7 @@ function currentFamily(): DesignFamily {
 }
 
 function rendering(): Rendering {
-    return flatMode.checked ? 'flat' : sceneMode();
+    return flatMode.checked ? 'flat' : '3d';
 }
 
 function describe(current: Artwork) {
@@ -94,7 +93,7 @@ function describe(current: Artwork) {
     }
     if (current.kind === 'bay') {
         const style = bayStyle(current.style);
-        const camera = !current.view ? '' : current.view === 'led' ? 'LED display, straight on'
+        const camera = current.view === 'led' ? 'LED display, straight on'
             : current.view === '3d' ? '3D close-up' : 'Straight on';
         return [systems[systemFor(style.family)], style.title, camera, current.line, current.name, current.detail, current.option]
             .filter(Boolean).join(', ');
@@ -275,16 +274,18 @@ async function refresh() {
             if (!('kind' in current)) startSamples();
             const image = await frame;
             if (obsolete()) continue;
-            if (!image && current.view) {
-                // A lost context or a failed scene can recover on the next edit.
-                // Keep the draft intact and export the same fallback we display.
-                active = pending = { ...current, view: undefined };
-                notice.textContent = simplified;
-                continue;
-            }
             if (!image) {
-                message.textContent = 'Could not render this design. Edit it to try again.';
+                const unavailable = current.view && !draftPreview && !modelSurface();
+                setZoom(false);
+                pieces = undefined;
                 sign.hidden = true;
+                zoom.disabled = true;
+                exportButton.disabled = copy.disabled = !unavailable;
+                message.textContent = unavailable
+                    ? '3D rendering requires WebGL 2.\n' + (mode.hidden
+                        ? 'You can still copy a link or export an SVG.'
+                        : 'Switch to Flat to preview this sign or export a PNG.')
+                    : 'Could not render this design. Edit it to try again.';
                 break;
             }
             draw(sign, image);
@@ -320,7 +321,7 @@ function lines(enabled: boolean) {
 }
 
 function edit(changes: Partial<Design> = {}) {
-    const next: Design = { ...design, ...changes, view: sceneMode() === '3d' ? 'model' : undefined };
+    const next: Design = { ...design, ...changes, view: 'model' };
     if (backgroundFor(next) !== backgroundFor(design)) next.badge = undefined;
     // Keep unpublished lettering in the controls so Add lettering can restore
     // it. The plain panel's links, initials and exports only use its own name.
@@ -414,7 +415,7 @@ function environment(control: HTMLSelectElement) {
 }
 
 function editBay(sign: BaySign) {
-    const draft = { ...sign, lighting: environment(signLight), view: rendering() === '3d' ? modelView(sign.style) : undefined };
+    const draft = { ...sign, lighting: environment(signLight), view: modelView(sign.style) };
     drafts.set(familyFor(draft), draft);
     const next = visibleBay(draft);
     queue(next, validateBay(next));
@@ -474,7 +475,6 @@ function show(next: Artwork) {
     mode.hidden = mode.disabled = !mtaSign && !street;
     if (isFlat(next)) flatMode.checked = true;
     else modelMode.checked = true;
-    if (!mode.hidden) byId('scene-label').textContent = sceneMode() === '3d' ? '3D' : 'Standard';
     const agency = systemFor(family);
     if (agency !== 'sf') {
         lastFamily[agency] = family;
@@ -810,7 +810,6 @@ function openLink() {
     load(shared ?? princeStreet);
     if (shared) changed.add(currentFamily());
     if (location.hash && !shared) notice.textContent = 'This link could not be read. Showing the original design.';
-    else if (rendering() === '2d') notice.textContent = simplified;
 }
 window.addEventListener('hashchange', openLink);
 setupPickers(() => design);

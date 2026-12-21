@@ -1,10 +1,9 @@
 import { bayStyle } from './agencies.ts';
 import { rect, type BaySign } from './bay/bay-art.ts';
 import { validateBay } from './bay/bay-links.ts';
-import { trainLamps } from './bart/bart-display-surface.ts';
 import { exportFrame, type View } from '../mosaic/layout.ts';
 import { framedPanel } from './muni/lrv-front.ts';
-import type { FinishRequest, PaintRequest, PaintResult } from '../rendering/paint.worker.ts';
+import type { PaintRequest, PaintResult } from '../rendering/paint.worker.ts';
 import { fontFamily, panels, type Measure } from './sign-layout.ts';
 import { validateSign } from './sign-links.ts';
 import { plate, scuffs, setting } from './sign-surface.ts';
@@ -90,13 +89,6 @@ export function signImage(job: SignRequest, measure: Measure) {
     return { svg, aspect, ...size, box, view, boards: image.boards ?? [box], panel: image.panel };
 }
 
-function isDisplay(design: BaySign | TransitSign) {
-    if (design.kind !== 'bay') return false;
-    const family = bayStyle(design.style).family;
-    return family === 'lrv' || family === 'streetcar' || family === 'bartTrain'
-        || family === 'bartArrivals' || design.style === 'bart-lightbox';
-}
-
 export async function drawSvg(context: CanvasRenderingContext2D, svg: string) {
     const image = new Image();
     const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
@@ -146,48 +138,31 @@ async function photographSign(job: SignRequest, measure: Measure) {
     }
 }
 
-export async function paintSign(job: SignRequest): Promise<PaintResult | FinishRequest> {
+export async function paintSign(job: SignRequest): Promise<PaintResult> {
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d')!;
     const measure: Measure = (line, size, weight, family = fontFamily) => {
         context.font = weight + ' ' + size + 'px ' + family;
         return context.measureText(line).width;
     };
-    if (job.design.view && job.format === 'raster' && !job.vectorProof) {
+    if (!isFlat(job.design) && job.format === 'raster' && !job.vectorProof) {
+        if (!job.design.view) return null;
         if (job.design.view !== 'model') return photographSign(job, measure);
         const { renderModel } = await import('./sign-model.ts');
         return job.obsolete?.() ? null : renderModel(job, measure);
     }
     const scene = signImage(job, measure);
     if (!scene) return null;
-    const { svg, aspect, width, height, box, view } = scene;
+    const { svg, aspect, width, height } = scene;
     if (job.format === 'svg') return svg;
     canvas.width = width;
     canvas.height = height;
-    const { design, wall } = job;
-    const vectorProof = job.vectorProof || isFlat(design);
-    const scale = width / view.width;
-    // The standalone streetcar case has a rounded edge. Clip the entire
-    // illustration including the wear overlay, even inside a padded export.
-    if (!vectorProof && !wall && design.kind === 'bay' && design.style === 'pcc') {
-        context.beginPath();
-        context.roundRect(-view.x * scale, -view.y * scale, box.width * scale, box.height * scale, 40 * scale);
-        context.clip();
-    }
-    await drawSvg(context, svg);
-    if (job.obsolete?.()) {
+    try {
+        await drawSvg(context, svg);
+        if (job.obsolete?.()) return null;
+        const pixels = context.getImageData(0, 0, width, height).data;
+        return { pixels, width, height, aspect };
+    } finally {
         canvas.width = 0;
-        return null;
     }
-    if (!vectorProof && design.kind === 'bay' && design.style === 'bart-vehicle') {
-        context.setTransform(scale, 0, 0, scale, -view.x * scale, -view.y * scale);
-        trainLamps(context, design);
-    }
-    // Transfer the buffer to the same worker as the mosaic. Large wallpaper
-    // textures should not block text entry or dismissing the export sheet.
-    const pixels = context.getImageData(0, 0, width, height).data;
-    canvas.width = 0;
-    const image = { pixels, width, height, aspect };
-    if (vectorProof) return image;
-    return { image, view, box, surface: isDisplay(design) ? 'display' : 'paint', lighting: design.lighting ?? 'station' };
 }

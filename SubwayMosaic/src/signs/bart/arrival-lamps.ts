@@ -28,7 +28,7 @@ export function arrivalLamps(scene: THREE.Scene, sign: BaySign) {
     const matrix = bartMatrix(sign);
     const mask = lampCoverage(matrix);
     // One artwork unit equals .01 scene units. Keep coordinates on the
-    // same grid as the 2D export and the editable SVG.
+    // same grid as the editable SVG.
     const pitch = matrix.pitch / 100;
     const left = (matrix.x - 250) / 100, top = (91 - matrix.y) / 100;
     const at = new THREE.Matrix4();

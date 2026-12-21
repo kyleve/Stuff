@@ -1,4 +1,5 @@
 import { isFlat, type Artwork } from '../signs/signs.ts';
+import { modelSurface } from '../rendering/context.ts';
 import type { ExportFrame } from '../mosaic/layout.ts';
 import { byId, draw, progressIndicator, raster, request, type StudioRequest } from '../rendering/painting.ts';
 import { devices, dimensions, validDimensions, validSize, type Size } from '../rendering/size.ts';
@@ -70,7 +71,6 @@ export function setupExport(getDesign: () => Artwork) {
     const sample = new File([], 'station.png', { type: 'image/png' });
     const supportsFiles = typeof navigator.share === 'function' && navigator.canShare?.({ files: [sample] });
     const vectorDetail = byId('vector-detail');
-    const tileDetail = vectorDetail.textContent;
     const printDetail = byId('flat-detail');
     let design: Artwork;
     let aspect: Size | undefined;
@@ -313,18 +313,20 @@ export function setupExport(getDesign: () => Artwork) {
         byId('export-title').textContent = isFlat(design) ? 'Export flat sign' : sign ? 'Export sign' : 'Export mosaic';
         byId('art-frame').textContent = sign ? 'Sign' : 'Mosaic';
         byId('margin-label').textContent = sign ? 'Background margin' : 'Wall margin';
-        if ('kind' in design && design.kind === 'street') {
+        const svgOnly = !!design.view && !modelSurface();
+        if (svgOnly) byId<HTMLInputElement>('svg').checked = true;
+        else if (png.disabled) png.checked = true;
+        png.disabled = svgOnly;
+        if (svgOnly) {
+            vectorDetail.textContent = 'SVG saves the editable artwork. A 3D PNG requires WebGL 2.';
+        } else if ('kind' in design && design.kind === 'street') {
             vectorDetail.textContent = design.flat ? 'Vector plates on a transparent background.'
                 : 'Vector plates on a transparent background. Choose PNG to keep lighting, wear and the street scene.';
         } else if (isFlat(design)) {
             vectorDetail.textContent = 'Scalable artwork cropped to the sign edges. Text uses local fonts. Choose PNG to preserve the exact lettering.';
-        } else if (design.view) {
-            vectorDetail.textContent = 'SVG shows the editable front view. Choose PNG to keep the 3D scene.';
-        } else if ('kind' in design && design.kind === 'bay') {
-            vectorDetail.textContent = 'Editable shapes with local type or drawn segments. Choose PNG for photographic lighting and reflections.';
         } else {
-            vectorDetail.textContent = sign
-                ? 'Editable text and shapes using local fonts. Choose PNG for full lighting and texture.' : tileDetail;
+            vectorDetail.textContent = sign ? 'SVG shows the editable front view. Choose PNG to keep the 3D scene.'
+                : 'Editable vector tiles with simplified shading. Resize freely in a vector editor.';
         }
         error.textContent = '';
         prepared = undefined;

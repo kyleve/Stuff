@@ -3,7 +3,6 @@ import { dimensions, validDimensions, validSize } from '../rendering/size.ts';
 import type { PaintRequest, PaintResult } from '../rendering/paint.worker.ts';
 import { drawSvg, fit } from '../signs/sign-render.ts';
 import { coat } from './enamel.ts';
-import { drawPost, finishBlades } from './hardware.ts';
 import { streetSky } from './sky.ts';
 import type { PlateTexture } from './street-model.ts';
 import { platesFor } from './plates.ts';
@@ -29,7 +28,7 @@ export function streetImage(job: Request) {
     const aspect = frame.exact ?? view;
     // Only shade the screen preview at this cap. PNG proofs and
     // downloads still render at the requested resolution.
-    const edge = preview && !design.flat ? Math.min(job.width, design.view ? 1600 : 2048) : job.width;
+    const edge = preview && !design.flat ? Math.min(job.width, 1600) : job.width;
     if (!validSize(aspect, edge)) return;
     const size = dimensions(aspect, edge);
     const face = plates.map(p => `<g transform="translate(${p.x} ${p.y})">${p.face}</g>`).join('');
@@ -51,19 +50,6 @@ export async function paintStreet(job: Request, obsolete?: () => boolean): Promi
     try {
         if (design.flat || job.vectorProof) {
             await drawSvg(target, image.svg);
-        } else if (!design.view) {
-            if (wall) streetSky(target, view, design.lighting);
-            const sx = width / view.width, sy = height / view.height;
-            target.setTransform(sx, 0, 0, sy, -view.x * sx, -view.y * sy);
-            if (wall) drawPost(target, plates, view, design);
-            // The hardware is positioned in inches. The SVG already uses
-            // the final crop, so draw it once at the requested pixel size.
-            target.save();
-            target.resetTransform();
-            await drawSvg(target, image.svg);
-            target.restore();
-            if (obsolete?.()) return null;
-            finishBlades(target, plates, design);
         } else {
             // Bound GPU textures independently from the tiled export size.
             const scale = Math.min(112, Math.max(width / view.width, 36));

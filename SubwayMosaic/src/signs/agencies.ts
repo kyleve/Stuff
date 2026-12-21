@@ -47,15 +47,14 @@ export function modelView(style: string): BaySign['view'] {
     return 'model';
 }
 
-export type Rendering = '2d' | '3d' | 'flat';
+export type Rendering = '3d' | 'flat';
 
 export function renderExample(design: Artwork, mode: Rendering): Artwork {
     if ('kind' in design && design.kind === 'bay') {
-        return { ...design, view: mode === '3d' ? modelView(design.style) : undefined };
+        return { ...design, view: modelView(design.style) };
     }
-    if (mode === '3d') return { ...design, view: 'model' };
     if (mode === 'flat' && 'kind' in design) return { ...design, flat: true };
-    return design;
+    return { ...design, view: 'model' };
 }
 
 export function bayExample(style: BayStyle, example = style.examples[0]): BaySign {

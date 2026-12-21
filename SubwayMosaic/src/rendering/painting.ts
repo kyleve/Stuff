@@ -1,6 +1,7 @@
 import { paintSign } from '../signs/sign-render.ts';
-import type { Artwork } from '../signs/signs.ts';
-import type { FinishRequest, Painting, PaintRequest, PaintResult } from './paint.worker.ts';
+import { modelSurface } from './context.ts';
+import { isFlat, type Artwork } from '../signs/signs.ts';
+import type { Painting, PaintRequest, PaintResult } from './paint.worker.ts';
 
 export function byId<T extends HTMLElement = HTMLElement>(id: string) {
     const node = document.getElementById(id);
@@ -42,11 +43,11 @@ function startArtist() {
 let artist: ReturnType<typeof startArtist> | undefined;
 export type StudioRequest = Omit<PaintRequest, 'design'> & { design: Artwork };
 
-function submit(job: PaintRequest | FinishRequest) {
+function submit(job: PaintRequest) {
     return new Promise<PaintResult>(resolve => {
         try {
             const { worker, replies } = artist ??= startArtist();
-            worker.postMessage(job, 'image' in job ? [job.image.pixels.buffer] : []);
+            worker.postMessage(job);
             replies.push(resolve);
         } catch (error) {
             console.error(error);
@@ -56,6 +57,8 @@ function submit(job: PaintRequest | FinishRequest) {
 }
 
 export async function request(job: StudioRequest, obsolete?: () => boolean) {
+    // Flat artwork, SVG proofs and picker samples never need a GPU.
+    if (job.format === 'raster' && !job.vectorProof && !isFlat(job.design) && !modelSurface()) return null;
     if ('kind' in job.design) {
         try {
             if (job.design.kind === 'street') {
@@ -63,9 +66,7 @@ export async function request(job: StudioRequest, obsolete?: () => boolean) {
                 if (obsolete?.()) return null;
                 return await paintStreet({ ...job, design: job.design }, obsolete);
             }
-            const result = await paintSign({ ...job, design: job.design, obsolete });
-            if (obsolete?.()) return null;
-            return result && typeof result !== 'string' && 'image' in result ? submit(result) : result;
+            return await paintSign({ ...job, design: job.design, obsolete });
         } catch (error) {
             console.error(error);
             return null;
@@ -103,7 +104,7 @@ type Sample = Omit<StudioRequest, 'format'>;
 const missingSamples = new Map<HTMLCanvasElement, Sample>();
 
 export async function drawSample(canvas: HTMLCanvasElement, job: Sample) {
-    const image = await raster(job);
+    const image = await raster({ ...job, vectorProof: true });
     if (image) draw(canvas, image);
     else missingSamples.set(canvas, job);
 }

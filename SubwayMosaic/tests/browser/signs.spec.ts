@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import type { Family } from '../../src/signs/signs.ts';
+import { requireWebGL, webGLTimeout } from './webgl.ts';
 import { interactionPreview, waitForPreview } from './preview.ts';
 
 async function ready(page: Page) {
@@ -16,7 +17,7 @@ async function choose(page: Page, family: Family) {
 }
 
 async function download(page: Page) {
-    await expect(page.locator('#proof')).toBeVisible();
+    await expect(page.locator('#proof')).toBeVisible({ timeout: webGLTimeout() });
     const pending = page.waitForEvent('download');
     await page.locator('#download').click();
     return readFile(await (await pending).path());
@@ -32,7 +33,8 @@ async function copyLink(page: Page) {
     return (await page.locator('body').getAttribute('data-copy'))!;
 }
 
-test.beforeEach(async ({ page, context }) => {
+test.beforeEach(async ({ page, context }, { tags }) => {
+    if (tags.includes('@png')) await requireWebGL(page, 3);
     await interactionPreview(context);
     await page.goto('./');
     await ready(page);
@@ -107,7 +109,7 @@ test('flat wayfinding ignores the previous wallpaper and supports editable SVG a
     await page.getByLabel('Exact dimensions').check();
     await page.locator('#export-width').fill('800');
     await page.locator('#export-height').fill('800');
-    await expect(page.locator('#download')).toBeEnabled();
+    await expect(page.locator('#download')).toBeEnabled({ timeout: webGLTimeout() });
     const alpha = await page.locator('#proof').evaluate((c: HTMLCanvasElement) =>
         [0, c.height / 2, c.height - 1].map(y => c.getContext('2d')!.getImageData(c.width / 2, y, 1, 1).data[3]));
     expect(alpha).toEqual([0, 255, 0]);
@@ -213,7 +215,7 @@ test('a flat LIRR link keeps the stripe and leaves a transparent gap above the d
     await expect(page.locator('#flat-mode')).toBeChecked();
     await expect(page.locator('#rail-name')).toHaveValue('Mineola');
     await page.locator('#export-button').click();
-    await expect(page.locator('#download')).toBeEnabled();
+    await expect(page.locator('#download')).toBeEnabled({ timeout: webGLTimeout() });
     const samples = await page.locator('#proof').evaluate((c: HTMLCanvasElement) => {
         const pixel = (x: number, y: number) => Array.from(c.getContext('2d')!.getImageData(x, y, 1, 1).data);
         return {
@@ -237,7 +239,7 @@ test('a flat LIRR link keeps the stripe and leaves a transparent gap above the d
     expect(svg).not.toMatch(/<path|<defs|<image/);
 });
 
-test('commuter rail edits survive a library selection on the other railroad and reach the PNG proof', async ({ page }) => {
+test('commuter rail edits survive a library selection on the other railroad and reach the PNG proof', { tag: '@png' }, async ({ page }) => {
     await choose(page, 'lirr');
     await page.locator('#rail-name').fill('Ocean Beach');
     await page.locator('#rail-band').fill('#ff00ff');
@@ -263,7 +265,7 @@ test('commuter rail edits survive a library selection on the other railroad and 
     await page.locator('#wallpaper').check();
     await page.locator('input[name=device][value=desktop]').check();
     await page.locator('input[name=size][value="1024"]').check();
-    await expect(page.locator('#download')).toBeEnabled();
+    await expect(page.locator('#download')).toBeEnabled({ timeout: webGLTimeout() });
     const magenta = await page.locator('#proof').evaluate((canvas: HTMLCanvasElement) => {
         const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
         let count = 0;
@@ -313,7 +315,7 @@ test('hidden entrance instructions stay in the local draft without blocking anot
     await ready(page);
 });
 
-test('rounding the PNG short edge still fills the outermost background pixels', async ({ page }) => {
+test('rounding the PNG short edge still fills the outermost background pixels', { tag: '@png' }, async ({ page }) => {
     await choose(page, 'lirr');
     await page.locator('#rail-name').fill('A');
     await page.locator('#rail-left').clear();

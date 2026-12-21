@@ -31,7 +31,7 @@ export function lampCoverage(matrix: ReturnType<typeof bartMatrix>) {
     return cells.map(area => Math.min(1, Math.max(0, (area - .11) * 1.8)));
 }
 
-export function trainLamps(ctx: CanvasRenderingContext2D, sign: BaySign) {
+function trainLamps(ctx: CanvasRenderingContext2D, sign: BaySign) {
     const matrix = bartMatrix(sign);
     const { x, y, columns, rows, pitch, route } = matrix;
     const width = columns * pitch;
@@ -42,9 +42,6 @@ export function trainLamps(ctx: CanvasRenderingContext2D, sign: BaySign) {
     ctx.save();
     ctx.translate(x, y);
     box(0, 0, width, height, vertical(0, height, '#090d11', '#12151a', '#0c0e13'));
-    // In 3D the route light sits over the lenses. Give the same dot grid
-    // a colored backing when the browser only has the artwork to draw.
-    if (!sign.view) box(0, 0, height, height, route);
     for (let j = 0; j < rows; j++) {
         for (let i = 0; i < columns; i++) {
             const cx = pitch * (i + .5), cy = pitch * (j + .5);

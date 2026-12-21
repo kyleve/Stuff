@@ -33,13 +33,13 @@ void test('street plates retain their proportions with and without the block num
     assert.equal(draw('').plates.length, 1);
 });
 
-void test('every SF era supports 3D, 2D and flat links without changing the vector plates', () => {
+void test('every SF era supports 3D and Flat links without changing the vector plates', () => {
     assert.deepEqual(new Set(streets.map(item => item.design.era)), new Set(Object.keys(streetEras)));
     for (const { design } of streets) {
         const sample = { ...design, wear: .67, lighting: 'sunset' as const };
         const proof = (design: typeof scott) => streetImage({ design, wall: false, format: 'svg', width: 1360 })!;
         const original = proof(sample);
-        for (const view of ['3d', '2d', 'flat'] as const) {
+        for (const view of ['3d', 'flat'] as const) {
             const rendered = renderExample(sample, view);
             assert.ok('kind' in rendered && rendered.kind === 'street');
             assert.equal(rendered.view, view === '3d' ? 'model' : undefined);
