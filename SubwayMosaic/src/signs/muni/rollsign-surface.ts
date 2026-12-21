@@ -1,5 +1,5 @@
 import type { BayPanel, BaySign, View } from '../bay/bay-art.ts';
-import { brushes, reflectGlass, softLayer } from '../bay/cab-glass.ts';
+import { brushes, emissionLayer, reflectGlass, softLayer } from '../bay/cab-glass.ts';
 import { random } from '../../rendering/geometry.ts';
 import type { Lighting } from '../../rendering/lighting.ts';
 import { scatter } from '../panel-finish.ts';
@@ -93,7 +93,7 @@ function pccBody(ctx: CanvasRenderingContext2D, width: number, view: View, light
 
 // The web curves away over a pair of rollers. The weave and creases stay
 // fixed to the lettering even in a crop showing just a sliver of the cab.
-function cloth(ctx: CanvasRenderingContext2D, { x, y, width, height }: View, wear: number) {
+function cloth(ctx: CanvasRenderingContext2D, { x, y, width, height }: View, wear: number, model: boolean) {
     const { box, vertical, horizontal } = brushes(ctx);
     const rand = random(117 + Math.round(x));
     ctx.save();
@@ -101,7 +101,7 @@ function cloth(ctx: CanvasRenderingContext2D, { x, y, width, height }: View, wea
     ctx.beginPath();
     ctx.rect(0, 0, width, height);
     ctx.clip();
-    box(0, 0, width, height, horizontal(0, width, '#08070735', '#fbdfac0f', '#40393306', '#110f1461'));
+    if (!model) box(0, 0, width, height, horizontal(0, width, '#08070735', '#fbdfac0f', '#40393306', '#110f1461'));
     box(0, 0, width, 17, vertical(0, 17, '#050506ed', '#090a09a3', '#16181455', '#dfd09f14', '#ffeacd00'));
     box(0, height - 15, width, 15, vertical(height - 15, 15, '#f9daa800', '#eed9ac0c', '#372a214d', '#050406c7'));
     for (const side of [0, width]) {
@@ -136,6 +136,46 @@ export function rollsignWindows(panel: BayPanel, pcc: boolean): View[] {
         { x: 16, y: 16, width: blindSplit - 21, height: height - 32 },
         { x: blindSplit + 5, y: 16, width: width - blindSplit - 21, height: height - 32 },
     ];
+}
+
+// The letters are translucent, so the same threads and folds interrupt
+// both direct and reflected light. Copy the fabric before adding glass.
+function transmission(ctx: CanvasRenderingContext2D, windows: View[], openings: Path2D, width: number, height: number) {
+    const lamp = emissionLayer(ctx);
+    const { canvas } = lamp;
+    lamp.clip(openings);
+    lamp.drawImage(ctx.canvas, 0, 0, width, height);
+    // The dark coat scatters ambient light but transmits very little.
+    lamp.save();
+    lamp.globalCompositeOperation = 'multiply';
+    lamp.globalAlpha = .74;
+    lamp.drawImage(ctx.canvas, 0, 0, width, height);
+    lamp.restore();
+
+    // Model each blind separately. The light falls off behind the
+    // rollers and between the lamps in the middle of a long blind.
+    softLayer(lamp, width, height, 3, 1, layer => {
+        const { box, halo } = brushes(layer);
+        for (const pane of windows) {
+            const count = Math.ceil(pane.width / (pane.height * 1.7));
+            const step = pane.width / count;
+            layer.save();
+            layer.beginPath();
+            layer.rect(pane.x, pane.y, pane.width, pane.height);
+            layer.clip();
+            box(pane.x, pane.y, pane.width, pane.height, '#a8a8a8');
+            for (let i = 0; i < count; i++) {
+                const x = pane.x + step * (i + .5);
+                halo(x, pane.y + pane.height * .47, step * .86, '#fff', '#ffffff9c', '#ffffff00');
+            }
+            layer.restore();
+        }
+    }, 'multiply');
+    // A little of the transmitted light diffuses into the dark print.
+    const diffuse = (layer: CanvasRenderingContext2D) => layer.drawImage(canvas, 0, 0, width, height);
+    softLayer(lamp, width, height, 4, .27, diffuse, 'screen');
+    softLayer(lamp, width, height, 12, .28, diffuse, 'screen');
+    return canvas;
 }
 
 export function paintRollsign(ctx: CanvasRenderingContext2D, sign: BaySign, panel: BayPanel, view: View, wall: boolean) {
@@ -187,11 +227,16 @@ export function paintRollsign(ctx: CanvasRenderingContext2D, sign: BaySign, pane
     }
     ctx.restore();
     ctx.clip(openings);
-    for (const pane of windows) cloth(ctx, pane, sign.wear);
-    const strength = light === 'night' ? .33 : light === 'daylight' ? .035 : .17;
-    scatter(ctx, { x: 0, y: 0, width, height }, view, strength);
+    const model = sign.view === 'model';
+    for (const pane of windows) cloth(ctx, pane, sign.wear, model);
+    const emission = model ? transmission(ctx, windows, openings, width, height) : undefined;
+    if (!emission) {
+        const strength = light === 'night' ? .33 : light === 'daylight' ? .035 : .17;
+        scatter(ctx, { x: 0, y: 0, width, height }, view, strength);
+    }
     ctx.scale(1, height / 150);
     ctx.globalAlpha = .66;
     reflectGlass(ctx, width, light);
     ctx.restore();
+    return emission;
 }

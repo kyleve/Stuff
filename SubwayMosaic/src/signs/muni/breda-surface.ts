@@ -1,5 +1,5 @@
 import type { BayPanel, BaySign } from '../bay/bay-art.ts';
-import { brushes, reflectGlass, softLayer } from '../bay/cab-glass.ts';
+import { brushes, emissionLayer, reflectGlass, softLayer } from '../bay/cab-glass.ts';
 import { random } from '../../rendering/geometry.ts';
 import type { Lighting } from '../../rendering/lighting.ts';
 import { bredaFront, bredaInterior, type Cell } from './muni-displays.ts';
@@ -39,19 +39,6 @@ function modules(ctx: CanvasRenderingContext2D, cells: Cell[], lighting: 'day' |
 }
 
 const bloom: Record<Lighting, number> = { station: .8, daylight: .065, sunset: .38, night: .98, studio: .25 };
-
-export function emissionLayer(ctx: CanvasRenderingContext2D) {
-    const layer = document.createElement('canvas');
-    layer.width = ctx.canvas.width;
-    layer.height = ctx.canvas.height;
-    const output = layer.getContext('2d')!;
-    // Three.js samples RGB alone for emission. Composite on black so
-    // partially covered pixels retain their brightness at the glass edge.
-    output.fillStyle = '#000';
-    output.fillRect(0, 0, layer.width, layer.height);
-    output.setTransform(ctx.getTransform());
-    return output;
-}
 
 function backlight(ctx: CanvasRenderingContext2D, cells: Cell[], width: number, height: number, light: Lighting) {
     const day = light === 'daylight' && height === 150;

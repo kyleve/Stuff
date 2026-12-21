@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { BaySign } from './bay-art.ts';
 import { cable } from './bay-station-cable.ts';
+import { diffuser } from './diffuser.ts';
 import { finish, tube } from './bay-station-materials.ts';
 import { castro, suspended } from './bay-station-platforms.ts';
 import { bartWall, central, market } from './bay-station-walls.ts';
@@ -59,6 +60,21 @@ function roofStraps(scene: THREE.Scene, width: number, gold: boolean) {
     }
 }
 
+function stationFace(map: THREE.Texture, sign: BaySign) {
+    if (sign.style === 'muni-central') return diffuser(map, 'uniform');
+    if (sign.style === 'bart-classic') {
+        // The low sheen keeps the dark enamel dark under the platform tubes.
+        return new THREE.MeshPhysicalMaterial({
+            map, color: 0xc0c1c3, roughness: .78, metalness: .08, specularIntensity: .36, envMapIntensity: .17,
+        });
+    }
+    if (sign.style === 'muni-castro') {
+        const polished = sign.option === 'Polished';
+        return new THREE.MeshPhysicalMaterial({ map, roughness: polished ? .42 : .61, metalness: .08, specularIntensity: .36 });
+    }
+    return new THREE.MeshStandardMaterial({ map, roughness: .63, metalness: .032 });
+}
+
 export function buildBayStation(scene: THREE.Scene, sign: BaySign, plate: ScenePlate, wall: boolean) {
     lighting(scene, sign, wall);
     const { style } = sign;
@@ -71,17 +87,10 @@ export function buildBayStation(scene: THREE.Scene, sign: BaySign, plate: SceneP
     const metal = finish(column ? 0x666364 : 0x1a1817, .59, polished ? .34 : .47);
     const depth = column ? .43 : panel ? .38 : hanging ? .215 : .062;
     box(scene, metal, [w, h, depth], [0, 0, -depth / 2 - .008], column ? .048 : .016);
-    if (!panel && !column) lacquer(plate.canvas, sign.wear);
+    if (!panel && !column && style !== 'bart-classic') lacquer(plate.canvas, sign.wear);
     const map = texture(plate.canvas);
     map.anisotropy = 4;
-    const face = column
-        ? new THREE.MeshPhysicalMaterial({ map, roughness: polished ? .42 : .61, metalness: .08, specularIntensity: .36 })
-        : new THREE.MeshStandardMaterial({ map, roughness: .63, metalness: .032 });
-    if (panel) {
-        face.emissiveMap = map;
-        face.emissive.set(0xffffff);
-        face.emissiveIntensity = sign.lighting === 'night' ? .58 : .13;
-    }
+    const face = stationFace(map, sign);
     const skin = new THREE.PlaneGeometry(w, h, column ? 40 : 1);
     if (column) {
         // Roll the edges around a vertical radius without bending the

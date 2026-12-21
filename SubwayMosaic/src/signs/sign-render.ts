@@ -106,8 +106,7 @@ export function display(
             return paintElectronic(context, design, box, view, wall);
         case 'pcc':
         case 'boeing':
-            paintRollsign(context, design, panel, view, wall);
-            break;
+            return paintRollsign(context, design, panel, view, wall);
         case 'bart-vehicle':
         case 'bart-arrival':
             paintBartDisplay(context, design, box, view, wall);

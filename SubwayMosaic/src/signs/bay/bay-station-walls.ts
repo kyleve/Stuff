@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { BaySign } from './bay-art.ts';
-import { box } from '../../rendering/scene-parts.ts';
+import { box, place, texture } from '../../rendering/scene-parts.ts';
 import { cladding, finish, lamp, repeat, seam, shadow, tube } from './bay-station-materials.ts';
 
 export function market(scene: THREE.Scene, sign: BaySign, w: number, h: number) {
@@ -24,6 +24,50 @@ export function market(scene: THREE.Scene, sign: BaySign, w: number, h: number) 
     box(scene, steel, [31 * w, 2, 8], [0, -top - 2.38, 2]);
     for (const z of [1.3, 2.8]) tube(scene, steel, 60, .08, [0, -top - 1.35, z]);
     lamp(scene, 0xfff6e3, 3.4, [-2, top + 2.1, 1.5]);
+}
+
+// The sign reads as one long source in the curved steel. A point light
+// array would break the reflection into a string of bright dots.
+function conduitReflection(length: number, w: number, y: number, z: number) {
+    const sheet = document.createElement('canvas');
+    sheet.width = 192;
+    sheet.height = 256;
+    const ctx = sheet.getContext('2d')!;
+    const values = ctx.createImageData(sheet.width, sheet.height);
+    // A horizontal cylinder wraps U around its circumference. Put the
+    // specular highlight halfway between the viewer and the panel.
+    const angle = Math.atan2(-y, -z) / 2;
+    for (let i = 0; i < sheet.width; i++) {
+        const normal = Math.PI * 2 * (i + .5) / sheet.width;
+        const response = Math.max(0, Math.cos(normal - angle));
+        const power = (response ** 18 * .39 + response ** 116 * .61) / (y * y + z * z);
+        for (let j = 0; j < sheet.height; j++) {
+            const x = Math.abs(((j + .5) / sheet.height - .5) * length);
+            const alpha = Math.min(1, Math.max(0, .5 + (w / 2 - x) / .7));
+            const at = 4 * (j * sheet.width + i);
+            values.data[at] = values.data[at + 1] = values.data[at + 2] = 154 * alpha * power;
+            values.data[at + 3] = 255;
+        }
+    }
+    ctx.putImageData(values, 0, 0);
+    return texture(sheet);
+}
+
+// The return light from the edge fades up the wall inside the cutout.
+function wallSpill(scene: THREE.Scene, w: number) {
+    const glow = new THREE.PlaneGeometry(w + 1, .67, 16, 8);
+    const positions = glow.getAttribute('position');
+    const colors = new THREE.BufferAttribute(new Float32Array(positions.count * 4), 4);
+    for (let i = 0; i < positions.count; i++) {
+        const x = Math.abs(positions.getX(i));
+        const y = positions.getY(i) / .67 + .5;
+        colors.setXYZW(i, .52, .75, 1, .21 * (1 - y) ** 2 * Math.min(1, Math.max(0, w / 2 - x + .5)));
+    }
+    glow.setAttribute('color', colors);
+    const haze = new THREE.MeshBasicMaterial({
+        vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+    });
+    place(scene, glow, haze, [0, .75, -.89]);
 }
 
 export function central(scene: THREE.Scene, w: number) {
@@ -53,7 +97,10 @@ export function central(scene: THREE.Scene, w: number) {
     for (const [i, y] of [.965, -.71, -1.13, -1.55].entries()) {
         const radius = i ? .2 : .085;
         const z = i ? -.47 : -.65;
-        tube(scene, conduit, span + .48, radius, [0, y, z]);
+        const pipe = conduit.clone();
+        pipe.emissive.set(0x6f80a2);
+        pipe.emissiveMap = conduitReflection(span + .48, w, y, z);
+        tube(scene, pipe, span + .48, radius, [0, y, z]);
         if (i) tube(scene, finish(0x464641), span + .48, .009, [0, y - .093, z + .18]);
         shadow(scene, span, radius, [0, y - radius, -.83]);
         tube(scene, clasp, .09, radius + .014, [.24 * w + i * .05, y, z]);
@@ -70,6 +117,7 @@ export function central(scene: THREE.Scene, w: number) {
     shadow(scene, span, .39, [0, 1.025, -.28]);
     shadow(scene, w, .29, [0, -.65, -.24]);
     lamp(scene, 0xfff4dd, .77, [-3.1, 1.7, 2]);
+    wallSpill(scene, w);
 }
 
 export function bartWall(scene: THREE.Scene, sign: BaySign, w: number, h: number, wall: boolean) {

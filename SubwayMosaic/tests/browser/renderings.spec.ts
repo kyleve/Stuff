@@ -93,6 +93,8 @@ renderings('Muni stations, streetcars and cable cars', {
     castro: 'column/Castro',
     pcc: 'streetcar/F Market to Castro',
     cable: 'stop/Powell & Hyde',
+    pccNight: { id: "streetcar/F Market to Fisherman's Wharf", lighting: 'night' },
+    centralNight: { id: 'metro/Chinatown - Rose Pak', lighting: 'night' },
 });
 
 renderings('Muni light rail displays', {
@@ -117,6 +119,7 @@ renderings('BART platforms, trains and arrivals', {
     transfer: 'bartWay/Fremont and Richmond',
     train: 'bartTrain/Daly City · Blue Line',
     arrivals: 'bartArrivals/Millbrae · Caltrain',
+    lightboxNight: { id: 'lightbox/Powell · Lightbox', lighting: 'night' },
     trainNight: { id: 'bartTrain/San Bruno · Red Line', lighting: 'night' },
 });
 
