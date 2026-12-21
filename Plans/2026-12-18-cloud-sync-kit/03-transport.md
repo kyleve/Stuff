@@ -100,16 +100,21 @@ Switch from account A to B and back to A while the confirmation is onscreen. Eve
 | Race | Required outcome |
 | --- | --- |
 | An automatic request loses recorder eligibility before dispatch | Recheck before sending. Withhold the automatic request. |
+| The traveler chooses [Wait](04-where.md#when-the-tablet-becomes-eligible-to-record) before an automatic request is sent | Check the saved choice at dispatch. Suppress the request even if a delayed eligibility check says the tablet can record. |
 | The recorder and a confirmed tablet both propose 7 | Accept one transition. The other device verifies the current requirement. |
 | Version 8 wins before a delayed request for 7 | Keep 8 and its reason. A v7 device must update. |
 | The service accepts 7 but loses the reply | Verify the published version and reason before treating the request as successful. Retry cannot advance a second time. |
 | An offline v6 edit reaches the service after 7 takes effect | Reject the [stale write](#what-can-change-without-a-new-batch) without disturbing accepted data. Retain pending work under the usual recovery rules. |
 
+On account A, choose Wait for 6 → 7. Restart with recording permission restored. Check that no automatic request leaves this device. Switch to account B at 6, then return to the same history on A. B is unaffected and A still waits. Let another device publish 7 for A. The waiting tablet can [verify and reopen](#verify-the-upgrade-before-reopening) without publishing anything.
+
 Test an account or generation change in flight. Condition acceptance on the intended history and current requirement. A stale reply cannot open a different history. Keep the accepted minimum and reason after a later rename or removal.
 
 Repeat with a device removed during publication and a recorder losing permission after dispatch. [Earlier probes](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/02-protocol-evidence.md#b-publications-and-disconnected-edits) show why a local eligibility check cannot prove permission at remote acceptance. Establish which changes can invalidate an in-flight request before adoption.
 
-Extend the [publication model](../../Where/Specifications/CompatibilityPublication/README.md#assumptions-properties-and-bounds) for the proposed protocol. It currently assumes fixed eligibility. Witness both authorized paths, including a history with no recorder. Require failures for automatic publication by a viewer, reuse of confirmation across histories and a late downgrade. Replay the schedules against the adapter. This evidence is still needed under [Q-04](README.md#q-04).
+Extend the [publication model](../../Where/Specifications/CompatibilityPublication/README.md#assumptions-properties-and-bounds) for the proposed protocol. It currently assumes fixed eligibility. Vary eligibility across Wait, restart and retry. Run `./tla-check CompatibilityPublication` after extending the model. Witness an eligible recorder upgrading automatically without a Wait choice. Separately, confirm an upgrade after Wait in a history with no recorder.
+
+Require a counterexample when an automatic request relies on an eligibility check that began before the traveler chose Wait and ignores the saved choice at dispatch. Also challenge automatic publication by a viewer, reuse of confirmation across histories and a late downgrade. Replay the schedules against the adapter. This evidence is still needed under [Q-04](README.md#q-04).
 
 ### Verify the upgrade before reopening
 

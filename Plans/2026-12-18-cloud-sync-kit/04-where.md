@@ -38,7 +38,8 @@ A phone records on v6. The tablet updates to v7 overnight. If merely launching t
 
 | Installation | Automatic upgrade | With explicit confirmation |
 | --- | --- | --- |
-| [Eligible recording device](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift#L250-L280) | Yes | Yes |
+| [Eligible recording device](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift#L250-L280) with no Wait choice for this upgrade | Yes | Yes |
+| Eligible recording device after [choosing Wait](#when-the-tablet-becomes-eligible-to-record) | No | Yes |
 | Device without recorder eligibility | No | Yes |
 
 Before explicit confirmation, warn that **older devices will need to update and may stop recording until they do**. A tablet can confirm even while another phone records. No search for an active recorder is required. Cancel, a background launch and Retry cannot substitute for confirmation. Never request location permission or change recording preferences as part of confirming a data upgrade.
@@ -61,7 +62,13 @@ Keep the upgrade choice available. The traveler can change their mind and confir
 
 Test a restart and a background launch while the tablet still has a recent v6 receipt. Apply the [same restrictions as a locked returning device](#returning-to-an-existing-copy) to history, editing, recording, widgets, intents and share writes. Verify that Retry alone cannot authorize an upgrade. Repeat with a new app build that only adds a compatible stay color. Both devices still declare v6 and neither sees an upgrade prompt.
 
-One case remains [open in Q-04](README.md#q-04). Recording is on, but the tablet lacks Always permission when the traveler chooses Wait. They restore permission in Settings before the next background launch. Can the newly eligible recorder now upgrade automatically, or should this tablet still honor Wait?
+### When the tablet becomes eligible to record
+
+The traveler has recording on but lacks Always location permission. They choose **Wait for Another Device** on the tablet, then restore permission in Settings. **The tablet keeps waiting.** Permission to record tells Where nothing about whether the traveler is ready to interrupt the older phone.
+
+Relaunch Where in the background, then bring it to the foreground and tap Retry. Verify that the tablet checks the shared version without requesting an upgrade. It stays locked with GPS stopped while the history requires v6. Repeat without choosing Wait. With all other checks satisfied, the eligible tablet can upgrade automatically.
+
+Try both ways out of the wait. The traveler can confirm **Upgrade Now** on the tablet after the warning, or another device can upgrade independently. In both cases the tablet [verifies the result](03-transport.md#verify-the-upgrade-before-reopening) before reopening. Its recording preference stays on throughout.
 
 ### When two devices choose regions
 

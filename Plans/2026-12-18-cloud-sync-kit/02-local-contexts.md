@@ -69,11 +69,17 @@ Bind root and child contexts to the admitted copy. Recheck on resume and enforce
 
 ### Who authorizes an upgrade?
 
-WhereCore supplies the policy for raising an existing history’s minimum data version. Only an eligible recorder can upgrade automatically. Any authorized device that supports the new version can upgrade with the traveler’s explicit confirmation. Where presents [the warning and confirmation](04-where.md#when-can-a-tablet-upgrade-an-existing-history). Recording consent is independent.
+WhereCore supplies the policy for raising an existing history’s minimum data version. Only an eligible recorder can upgrade automatically. [Where checks](../../Where/WhereUI/Sources/Model/WhereModel.swift#L96-L104) that recording is enabled for this installation and it has Always location permission. GPS stays stopped while the app is locked. An explicit [Wait choice](04-where.md#when-the-tablet-becomes-eligible-to-record) takes precedence.
+
+Any authorized device that supports the new version can upgrade with the traveler’s explicit confirmation. Where presents [the warning and confirmation](04-where.md#when-can-a-tablet-upgrade-an-existing-history). Recording consent is independent.
 
 CloudSyncKit checks the current history, requests the policy decision and [enforces it through publication](03-transport.md#authorize-a-data-version-upgrade). On first sync, finish private verification and catch-up before offering confirmation. Keep the user context closed until all access checks pass. Where supplies the recording status and checks location permission when evaluating its policy. CloudSyncKit needs no GPS types. Confirmation cannot grant an unauthorized device access.
 
 If the traveler [chooses to wait](04-where.md#waiting-for-another-device) on a v7 tablet while the shared history still requires v6, keep the user context closed. Allow private downloads, verification and a later upgrade request. Keep pending edits queued while the versions differ. A successful check that still finds v6 cannot make the tablet ready. Once this installation verifies v7, apply the ordinary access checks again. The traveler need not confirm an upgrade that already happened.
+
+CloudSyncKit remembers Wait locally for this installation, account, history, generation and pending upgrade. Save it before acknowledging the choice so a background restart cannot turn restored location permission into an automatic upgrade. Check it [before dispatch](03-transport.md#authorize-a-data-version-upgrade), including on Retry. It has no effect on another device or account. Simply lacking permission does not record a choice.
+
+A fresh explicit confirmation can authorize that upgrade even while Wait applies. A failed attempt cannot silently enable automatic retries. Once the tablet verifies that the shared version has advanced past the old requirement, the choice has served its purpose. Reevaluate access against the verified version.
 
 ## Who owns a stay?
 
