@@ -6,9 +6,11 @@ import { renderExample } from '../../src/signs/agencies.ts';
 import { bayLink } from '../../src/signs/bay/bay-links.ts';
 import { signLink } from '../../src/signs/sign-links.ts';
 import { streetLink } from '../../src/streets/street.ts';
+import type { Lighting } from '../../src/rendering/lighting.ts';
 import { limitPreview } from './preview.ts';
 
 type Mode = '3d' | 'flat';
+type Example = string | { id: string; lighting: Lighting };
 const renderTimeout = 60_000;
 
 // Actions checks out LFS pointers. Fetch only these references, and only
@@ -21,10 +23,10 @@ test.beforeAll(() => {
     }
 });
 
-function exampleLink(id: string, mode: Mode, base: string) {
+function exampleLink(id: string, mode: Mode, base: string, lighting?: Lighting) {
     const entry = catalog.find(item => item.id === id);
     if (!entry) throw new Error('Missing catalog example ' + id);
-    const design = renderExample(entry.design, mode);
+    const design = renderExample(lighting ? { ...entry.design, lighting } : entry.design, mode);
     if (!('kind' in design)) return editableLink(design, base);
     if (design.kind === 'street') return streetLink(design, base);
     if (design.kind === 'bay') return bayLink(design, base);
@@ -32,14 +34,17 @@ function exampleLink(id: string, mode: Mode, base: string) {
 }
 
 // Keep one WebGL context warm across a group of related designs.
-function renderings(title: string, examples: Record<string, string>, mode: Mode = '3d') {
+// Lighting doesn't change the canvas label. Put a different design
+// between two lighting presets so we can detect the new frame below.
+function renderings(title: string, examples: Record<string, Example>, mode: Mode = '3d') {
     test(title, async ({ page, baseURL }) => {
         test.setTimeout(Object.keys(examples).length * renderTimeout + 30_000);
         await limitPreview(page, 928);
         let previousLabel: string | null = null;
-        for (const [name, id] of Object.entries(examples)) {
-            await test.step(id, async () => {
-                await page.goto(exampleLink(id, mode, baseURL!));
+        for (const [name, example] of Object.entries(examples)) {
+            const { id, lighting } = typeof example === 'string' ? { id: example } : example;
+            await test.step(lighting ? id + ' · ' + lighting : id, async () => {
+                await page.goto(exampleLink(id, mode, baseURL!, lighting));
                 // Fragment navigation can finish before the editor sees hashchange.
                 // The canvas label changes only after the new frame is drawn.
                 await page.waitForFunction(previous => {
@@ -47,6 +52,7 @@ function renderings(title: string, examples: Record<string, string>, mode: Mode 
                     return sign?.ariaLabel && sign.ariaLabel !== previous;
                 }, previousLabel, { timeout: renderTimeout });
                 await expect(page.locator('#notice')).toBeEmpty();
+                if (lighting) await expect(page.locator('#sign-lighting')).toHaveValue(lighting);
                 const { label, width, height, png } = await page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => ({
                     label: canvas.ariaLabel, width: canvas.width, height: canvas.height,
                     png: canvas.toDataURL('image/png').slice('data:image/png;base64,'.length),
@@ -97,6 +103,7 @@ renderings('Muni light rail displays', {
     interior: 'lrv/Inside the N',
     side: 'lrv/N Caltrain',
     testCar: 'lrv/Muni test car',
+    siemensNight: { id: 'lrv/N Ocean Beach', lighting: 'night' },
 });
 
 renderings('BART platforms, trains and arrivals', {
@@ -108,6 +115,7 @@ renderings('BART platforms, trains and arrivals', {
     transfer: 'bartWay/Fremont and Richmond',
     train: 'bartTrain/Daly City · Blue Line',
     arrivals: 'bartArrivals/Millbrae · Caltrain',
+    trainNight: { id: 'bartTrain/San Bruno · Red Line', lighting: 'night' },
 });
 
 renderings('San Francisco street plates', {

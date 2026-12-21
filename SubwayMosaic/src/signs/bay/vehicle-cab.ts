@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { wormPath, type BaySign } from './bay-art.ts';
 import { random } from '../../rendering/geometry.ts';
 import { box, place, texture } from '../../rendering/scene-parts.ts';
+import { windshieldReflection } from '../bart/bart-display-surface.ts';
 import { frontProfile } from '../muni/lrv-front.ts';
 
 function enamel(color: number, metalness = .28, roughness = .46, map?: THREE.Texture) {
@@ -252,6 +253,24 @@ function windscreen(
     return top - depth;
 }
 
+// Reflections on the right-hand D car window run across the display
+// and into the windshield. Project them once, in the sign's coordinates.
+function bartGlass(scene: THREE.Scene, sign: BaySign, w: number, h: number, width: number, bottom: number) {
+    const top = h / 2 + .37;
+    const height = top - bottom;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(width * 100);
+    canvas.height = Math.round(height * 100);
+    const ctx = canvas.getContext('2d')!;
+    ctx.beginPath();
+    ctx.roundRect(0, 0, canvas.width, canvas.height, [30, 30, 6, 6]);
+    ctx.clip();
+    ctx.translate((width - w) * 50, (top - h / 2) * 100);
+    windshieldReflection(ctx, sign.lighting ?? 'station');
+    const coating = new THREE.MeshBasicMaterial({ map: texture(canvas), transparent: true, opacity: .72, depthWrite: false });
+    place(scene, new THREE.PlaneGeometry(width, height), coating, [0, top - height / 2, .39]);
+}
+
 export function cab(scene: THREE.Scene, sign: BaySign, w: number, h: number, skin?: HTMLCanvasElement) {
     if (skin) return front(scene, sign, w, h, skin);
     const brushed = finish();
@@ -283,11 +302,13 @@ export function cab(scene: THREE.Scene, sign: BaySign, w: number, h: number, ski
         box(scene, enamel(0x152633), [w * 1.09, w * 2, .06], [-w * 1.15, -w + top + .57, -.042]);
     }
     const width = w + (siemens ? .78 : pcc ? 1.62 : 1.12);
-    if (siemens) black.envMapIntensity = .06;
+    if (siemens || bart) black.envMapIntensity = .06;
     if (!pcc) crown(scene, black, width, top + (bart ? .48 : .09), -w * 1.21, .27, -.078, .063);
     if (pcc) decal(scene, 0, top + .29, -.44, 2.72, '1051');
     const bottom = windscreen(scene, sign, width - .18, -h / 2 - .18, black, steel);
-    if (!bart) {
+    if (bart) {
+        if (sign.lighting !== 'studio') bartGlass(scene, sign, w, h, width - .3, bottom);
+    } else {
         box(scene, pcc ? stripe : black, [pcc ? span : width, 2, .3], [0, bottom - 1.05, -.027], .075);
         box(scene, stripe, [span, .5, .2], [0, bottom - 2.23, -.3], .067);
         if (!pcc) decal(scene, 0, bottom - .96, .135, 1.22);
@@ -298,6 +319,6 @@ export function cab(scene: THREE.Scene, sign: BaySign, w: number, h: number, ski
             place(scene, new THREE.TorusGeometry(.195, .049, 10, 22), steel, [x, y, .16]);
             place(scene, new THREE.CircleGeometry(.18, 24), lamp, [x, y, .183]);
         }
+        place(scene, new THREE.PlaneGeometry(w - (pcc ? .4 : .02), h - (pcc ? .36 : .02)), pane(sign, true), [0, 0, .08]);
     }
-    place(scene, new THREE.PlaneGeometry(w - (pcc ? .4 : .02), h - (pcc ? .36 : .02)), pane(sign, true), [0, 0, .08]);
 }

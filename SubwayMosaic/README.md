@@ -346,7 +346,7 @@ For tests that render 3D, call [prepareWebGL](tests/browser/webgl.ts) before loa
 
 ### Rendering snapshots
 
-The [renderings suite](tests/browser/renderings.spec.ts) opens real catalog links. It captures the finished 928 × 320 canvas in Chromium using SwiftShader for consistent WebGL output. The snapshots cover mosaics, signs, vehicles and street plates in 3D, plus Flat examples. The full browser command runs these once alongside the desktop and phone tests. To run either group on its own with the preview running, use one of the commands below.
+The [renderings suite](tests/browser/renderings.spec.ts) opens real catalog links. It captures the finished 928 × 320 canvas in Chromium using SwiftShader for consistent WebGL output. The snapshots cover mosaics, signs, vehicles and street plates in 3D, plus Flat examples. The BART train and Siemens front also have Night references to catch changes in LED glow that are hard to see under station lighting. The full browser command runs these once alongside the desktop and phone tests. To run either group on its own with the preview running, use one of the commands below.
 
 ```sh
 mise exec -- npm run test:browser --workspace stuff-subway-mosaic -- --project=desktop --project=phone
@@ -395,6 +395,8 @@ For the Siemens front, compare [car 2006A on the N](https://www.sfmta.com/files/
 - The [Powell platform photograph](https://i.abcnewsfe.com/a/ac750661-432e-4b5a-9727-a0b21bf1ed28/powell-gty-er-240703_1720025545159_hpMain_16x9.jpg?w=1600) informed the hanging hardware, illuminated face and orange band in the 3D scene. The camera, lighting and platform geometry are illustrative.
 - [BART’s design account](https://www.bart.gov/news/articles/2010/news20101117) shows how the color band and stacked lettering work together. See the [Lake Merritt archive](https://www.bart.gov/50years/photos/10) for the early hanging signs and [BART’s train illustrations](https://www.bart.gov/about/projects/cars) for the destination matrix. The in-app reference links include galleries, technical documents and illustrations.
 
+- Compare the [Blue Line at Civic Center](https://commons.wikimedia.org/wiki/File:BART_Blue_Line_train_at_Civic_Center_UN_Plaza_January_2026.jpg) with the [Dublin–Pleasanton open house](https://commons.wikimedia.org/wiki/File:BART_D_car_on_display_at_Dublin-Pleasanton,_October_2016.jpg). The destination and route square sit behind the same pane on the right of the train. The [Richmond side display](https://commons.wikimedia.org/wiki/File:Destination_sign_on_new_BART_car,_March_2018.JPG) shows the pale LED centers and amber fringes up close.
+
 ### Modern New York signs
 
 Try **72 St · Broadway** under **Station** for the column on the 1, 2 and 3. Under **Wayfinding**, **72 St · Local & Express** combines the upper and lower signs from the [same staircase](https://commons.wikimedia.org/wiki/File:72_Street_IRT_staircase_vc.jpg) into one editable board.
@@ -421,7 +423,7 @@ You can keep editing while the preview updates. When a rendering step finishes, 
 
 Signs start with measured lettering and local vector shapes. The Breda front uses those same segment paths to draw the LCD cells, illuminated strokes and their reflection under glass. A browser worker shades the sign or mosaic and keeps surface detail anchored to the artwork as you change the frame. Emissive panels keep their highlights when the ambient light falls.
 
-The front-facing models use the existing sign layouts. Three.js adds physical panels, glazing, mounting hardware and lighting. The Boeing and PCC blinds curve around their rollers. BART and Siemens train displays use raised lenses and approximate the light from many dots with a few lights. The vehicles and station surroundings are illustrative. For example, the Richmond and Fremont examples use the suspended frame for lettering photographed on posts. The two California Street cable car examples show separate sections of [car 57’s roof board](https://commons.wikimedia.org/wiki/File:San_Francisco_Cable_Cars_55,_56,_and_57_-_San_Francisco,_CA.jpg). The photos in the library are references and the app draws the artwork locally.
+The front-facing models use the existing sign layouts. Three.js adds physical panels, glazing, mounting hardware and lighting. The Boeing and PCC blinds curve around their rollers. BART and Siemens train displays share a glow layer drawn from the active LEDs. Six groups of lights illuminate the housing around the lettering. BART’s line color has a separate light so changing the destination leaves the square lit. The vehicles and station surroundings are illustrative. For example, the Richmond and Fremont examples use the suspended frame for lettering photographed on posts. The two California Street cable car examples show separate sections of [car 57’s roof board](https://commons.wikimedia.org/wiki/File:San_Francisco_Cable_Cars_55,_56,_and_57_-_San_Francisco,_CA.jpg). The photos in the library are references and the app draws the artwork locally.
 
 For a mosaic, the worker calculates a relief map from the visible tile edges and grout. That map displaces a mesh and supplies fine surface detail for reflections. An orthographic camera keeps the image aligned with the original tile indices for the paintbrush.
 

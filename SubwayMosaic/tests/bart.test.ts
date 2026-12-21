@@ -78,3 +78,13 @@ void test('BART leaves space for accented capitals inside the lamp mask', () => 
         assert.equal(bartMatrix({ ...sign, name: sign.name.normalize('NFD') }).lines[0].size, lines[0].size);
     }
 });
+
+void test('BART train letters have one LED of tracking in both the matrix and the editable SVG', () => {
+    const sign = bayExample(bayStyle('bart-vehicle'));
+    const { lines, pitch, spacing } = bartMatrix(sign);
+    assert.equal(spacing, pitch);
+    const expected = sign.name.length * lines[0].size * .55 + sign.name.length * spacing;
+    const { face } = panel('bart-vehicle');
+    assert.ok(face.includes(`letter-spacing="${spacing}" textLength="${expected}"`));
+    assert.doesNotMatch(panel('bart-arrival').face, /letter-spacing/);
+});

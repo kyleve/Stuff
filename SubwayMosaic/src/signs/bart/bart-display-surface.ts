@@ -17,6 +17,7 @@ export function lampCoverage(matrix: ReturnType<typeof bartMatrix>) {
     mask.scale(4 / pitch, 4 / pitch);
     mask.translate(-x, -y);
     mask.textAlign = 'center';
+    if (matrix.spacing) mask.letterSpacing = matrix.spacing + 'px';
     for (const line of lines) {
         mask.font = matrix.weight + ' ' + line.size + 'px ' + family;
         mask.fillText(line.value, line.center, line.baseline, line.maxWidth);
@@ -40,13 +41,18 @@ function lamps(ctx: CanvasRenderingContext2D, sign: BaySign, light: Lighting) {
     const { box, disk, vertical, horizontal } = brushes(ctx);
     const cells = lampCoverage(matrix);
     const rand = random(721);
-    const bloom = document.createElement('canvas');
-    bloom.width = columns;
-    bloom.height = rows;
-    const source = bloom.getContext('2d')!;
+    const model = sign.view === 'model';
+    // The 3D train scatters light in front of the lenses, so leave
+    // the extra glow off the texture that sits behind them.
+    const source = model ? null : document.createElement('canvas').getContext('2d');
+    if (source) {
+        source.canvas.width = columns;
+        source.canvas.height = rows;
+    }
     ctx.save();
     ctx.translate(x, y);
-    const colors = route ? ['#11171e', '#252931', '#232829'] : ['#1b090c', '#3e1119', '#260c13'];
+    const colors = model ? ['#090d11', '#12151a', '#0c0e13']
+        : route ? ['#11171e', '#252931', '#232829'] : ['#1b090c', '#3e1119', '#260c13'];
     box(0, 0, width, height, vertical(0, height, ...colors));
     for (let j = 0; j < rows; j++) {
         for (let i = 0; i < columns; i++) {
@@ -54,24 +60,29 @@ function lamps(ctx: CanvasRenderingContext2D, sign: BaySign, light: Lighting) {
             const tile = route && i < rows;
             const amount = tile ? 1 : cells[j * columns + i];
             disk(cx, cy, pitch * .45, '#00000061');
-            disk(cx, cy, pitch * .35, route ? '#424045' : '#511920');
+            disk(cx, cy, pitch * .35, model ? '#211f1e' : route ? '#424045' : '#511920');
             if (!amount) continue;
             const color = tile ? route : route ? '#ff8616' : '#ff101b';
-            ctx.globalAlpha = source.globalAlpha = amount * (.92 + .08 * rand());
-            source.fillStyle = color;
-            source.fillRect(i, j, 1, 1);
+            ctx.globalAlpha = amount * (.92 + .08 * rand());
+            if (source) {
+                source.globalAlpha = ctx.globalAlpha;
+                source.fillStyle = color;
+                source.fillRect(i, j, 1, 1);
+            }
             disk(cx, cy, pitch * .48, color);
             disk(cx, cy, pitch * .34, tile ? '#eeffff30' : route ? '#ffdf87' : '#ffaf91');
             disk(cx, cy - .1 * pitch, pitch * .18, tile ? '#ffffff31' : '#fffad9');
             ctx.globalAlpha = 1;
         }
     }
-    for (const [blur, alpha] of [[pitch, .67], [pitch * 3, .54], [pitch * 8, .41]]) {
-        softLayer(ctx, width, height, blur, alpha * spill[light] * (route ? .64 : 1), layer => {
-            layer.drawImage(bloom, 0, 0, width, height);
-        }, 'lighter');
+    if (source) {
+        for (const [blur, alpha] of [[pitch, .67], [pitch * 3, .54], [pitch * 8, .41]]) {
+            softLayer(ctx, width, height, blur, alpha * spill[light] * (route ? .64 : 1), layer => {
+                layer.drawImage(source.canvas, 0, 0, width, height);
+            }, 'lighter');
+        }
+        source.canvas.width = 0;
     }
-    bloom.width = 0;
     box(0, 0, width, 5, vertical(0, 5, '#00000047', '#00000000'));
     if (!route && light !== 'studio') {
         ctx.globalAlpha = light === 'daylight' ? .5 : light === 'night' ? .08 : .27;
@@ -113,7 +124,7 @@ function cab(ctx: CanvasRenderingContext2D, view: View, light: Lighting, wall: b
     if (light !== 'studio') line(8, 4, 728, 4, '#f8f6ee32', .7);
 }
 
-function windshieldReflection(ctx: CanvasRenderingContext2D, light: Lighting) {
+export function windshieldReflection(ctx: CanvasRenderingContext2D, light: Lighting) {
     const { box, vertical } = brushes(ctx);
     ctx.save();
     ctx.clip(new Path2D(windshieldPath));
@@ -208,6 +219,6 @@ export function paintBartDisplay(
     if (train) cab(ctx, view, light, wall);
     else cabinet(ctx, view, light, wall);
     lamps(ctx, sign, light);
-    if (train && light !== 'studio') windshieldReflection(ctx, light);
+    if (train && sign.view !== 'model' && light !== 'studio') windshieldReflection(ctx, light);
     ctx.restore();
 }
