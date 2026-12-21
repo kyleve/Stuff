@@ -30,6 +30,7 @@ export interface BayPanel {
     width: number;
     height: number;
     face: string;
+    illuminated?: string;
     blindSplit?: number;
     background: (view: View) => string;
 }

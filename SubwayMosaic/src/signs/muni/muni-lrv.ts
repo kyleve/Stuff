@@ -2,7 +2,7 @@ import { rect, text, wormPath, type BayPanel, type BaySign, type BayStyle, type 
 import { gradient, screw } from '../board-material.ts';
 import { frontSkin, surroundings } from './lrv-front.ts';
 import type { Lighting } from '../../rendering/lighting.ts';
-import { bredaFront, lcdFace, lcdGlass, lcdRow } from './muni-displays.ts';
+import { bredaFront, bredaInterior, lcdFace, lcdGlass } from './muni-displays.ts';
 
 const ivory = '#fff6dd';
 const routes: Record<string, string> = {
@@ -137,16 +137,13 @@ function liner(width: number, measure: Measure): BayPanel['background'] {
 }
 
 function breda(sign: BaySign, measure: Measure): BayPanel {
-    const line = sign.line.toUpperCase();
     if (sign.option === 'Inside') {
-        const value = (line ? `-${line}- ` : '') + sign.name.toUpperCase();
-        const columns = Math.max(16, Array.from(value).length);
-        const width = columns * 56 + 20;
+        const { width, cells } = bredaInterior(sign);
         return {
             width, height: 108,
             face: lcdGlass + rect(0, 0, width, 108, '#181411')
                 + rect(6, 14, width - 12, 80, '#382622')
-                + '<g id="inside-row">' + lcdFace(measure, lcdRow(value, 10, 19, 56, columns), true) + '</g>'
+                + '<g id="inside-row">' + lcdFace(measure, cells, true) + '</g>'
                 + rect(6, 14, width - 12, 5, '#0e090689') + rect(6, 94, width - 12, 1, '#c9bda450'),
             background: liner(width, measure),
         };
@@ -213,17 +210,17 @@ function colorBreda(sign: BaySign, measure: Measure): BayPanel {
     const split = rows.length > 1;
     const size = split ? 63 : 82;
     const compression = Math.min(.86, (right - 21) / Math.max(...rows.map(row => measure(row, size, 700))));
-    let face = rect(0, 0, width, 150, '#181615') + (side ? '' : indicators(width))
-        + rect(inset, 7, left - 5, 136, '#29251f') + rect(inset + left, 7, right, 136, '#2a2621')
-        + (line ? `<circle cx="${center}" cy="${y}" r="47" fill="${bredaRoutes[line] ?? '#3575a6'}"/>` : '')
+    const background = rect(0, 0, width, 150, '#181615') + (side ? '' : indicators(width))
+        + rect(inset, 7, left - 5, 136, '#29251f') + rect(inset + left, 7, right, 136, '#2a2621');
+    let illuminated = (line ? `<circle cx="${center}" cy="${y}" r="47" fill="${bredaRoutes[line] ?? '#3575a6'}"/>` : '')
         + text(measure, line, center, y + 27, 74, 68, ivory, 800, 'middle')
         + (side ? text(measure, sign.detail, center + 56, 92, 47, left - 120, ivory)
             : text(measure, sign.detail, center, 136, 26, left - 13, ivory, 700, 'middle'));
     rows.forEach((row, i) => {
-        face += text(measure, row, inset + left + right / 2, split ? 67 + 56 * i : 104,
+        illuminated += text(measure, row, inset + left + right / 2, split ? 67 + 56 * i : 104,
             size, measure(row, size, 700) * compression, ivory, 700, 'middle');
     });
-    return { width, height: 150, face, background: side ? sidePanel(width, 150, false) : cab(width, 150, 'breda', sign.lighting) };
+    return { width, height: 150, face: background + illuminated, illuminated, background: side ? sidePanel(width, 150, false) : cab(width, 150, 'breda', sign.lighting) };
 }
 
 // Both the editable SVG and the raster diode grid need the same boundaries.

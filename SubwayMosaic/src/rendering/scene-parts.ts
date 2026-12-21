@@ -5,6 +5,7 @@ import type { View } from '../mosaic/layout.ts';
 // x/y and sizes stay in artwork units. A hundred units span one world unit.
 export interface ScenePlate extends View {
     canvas: HTMLCanvasElement;
+    emission?: HTMLCanvasElement;
 }
 
 type Point = [number, number, number];

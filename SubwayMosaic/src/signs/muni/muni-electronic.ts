@@ -1,5 +1,5 @@
 import type { BaySign, View } from '../bay/bay-art.ts';
-import { indicator } from './breda-surface.ts';
+import { emissionLayer, indicator } from './breda-surface.ts';
 import { brushes, reflectGlass, softLayer } from '../bay/cab-glass.ts';
 import type { Lighting } from '../../rendering/lighting.ts';
 import { ledSpill } from '../bay/led-spill.ts';
@@ -195,6 +195,34 @@ function siemensDisplay(ctx: CanvasRenderingContext2D, sign: BaySign, panel: Vie
     }
 }
 
+function colorScreen(ctx: CanvasRenderingContext2D, width: number, side: boolean, light: Lighting) {
+    const inset = side ? 16 : 52;
+    const lamp = emissionLayer(ctx);
+    const { box, vertical } = brushes(ctx);
+    const spread = { station: .27, daylight: .065, sunset: .18, night: .4, studio: .11 }[light];
+    // The incoming artwork contains only the route disc and lettering.
+    // Diffuse it before adding the cover glass or the red marker lights.
+    lamp.drawImage(ctx.canvas, 0, 0, width, 150);
+    for (const pitch of [5, 18]) {
+        softLayer(lamp, width, 150, pitch, spread, layer => {
+            layer.drawImage(ctx.canvas, 0, 0, width, 150);
+        }, 'lighter');
+    }
+    lamp.fillStyle = '#04050a49';
+    for (let y = 7; y < 143; y += 2) lamp.fillRect(inset, y, width - inset * 2, .53);
+    lamp.fillStyle = '#06091433';
+    for (let x = inset; x < width - inset; x += 2) lamp.fillRect(x, 7, .39, 136);
+    box(0, 0, width, 150, '#101117');
+    box(inset, 7, width - inset * 2, 136, vertical(7, 136, '#090a0c', '#282427', '#1b1919'), 2);
+    if (!side) {
+        for (const x of [26, width - 26]) {
+            indicator(lamp, x, 36, light);
+            indicator(lamp, x, 114, light);
+        }
+    }
+    return lamp.canvas;
+}
+
 export function paintElectronic(
     ctx: CanvasRenderingContext2D, sign: BaySign, panel: View, view: View, wall: boolean,
 ) {
@@ -202,6 +230,7 @@ export function paintElectronic(
     const siemens = sign.style === 'siemens';
     const side = sign.option === 'Side';
     const light = sign.lighting ?? 'station';
+    if (!siemens && sign.view === 'model') return colorScreen(ctx, width, side, light);
     let crown: Path2D | undefined;
     if (wall && !side && siemens) {
         // The cab is behind the editable face already decoded on this canvas.

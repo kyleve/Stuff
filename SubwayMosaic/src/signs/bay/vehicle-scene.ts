@@ -65,7 +65,7 @@ export function buildVehicle(
             lamp.position.set(end * w * .61, h / 2 + 1.06, 1.94);
             scene.add(lamp);
         }
-        if (sign.option === 'Side' || sign.option === 'Inside') windowCab(scene, sign, w, h, plate.canvas);
+        if (sign.option === 'Side' || sign.option === 'Inside') windowCab(scene, sign, w, h, plate.emission ?? plate.canvas);
         else cab(scene, sign, w, h, skin);
     }
     if (!thumbnail) wear(plate, sign.wear);

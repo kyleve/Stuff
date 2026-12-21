@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lampBanks } from '../src/signs/bay/lamp-banks.ts';
+import { colorBanks, lampBanks } from '../src/signs/bay/lamp-banks.ts';
 
 void test('unlit lamps give no spill and a single lamp emits from its own center', () => {
     const mask = new Float32Array(180 * 50);
@@ -34,4 +34,14 @@ void test('the BART train distributes partial edge lamps across its 178 columns'
     assert.deepEqual(banks[0], { power: .25, x: 29.5, y: .5 });
     assert.deepEqual(banks[1], { power: 1, x: 30.5, y: .5 });
     assert.deepEqual(banks[5], { power: .5, x: 177.5, y: 15.5 });
+});
+
+void test('a color badge and uneven lettering cast distinct light on the housing', () => {
+    const pixels = new Uint8ClampedArray(12 * 4);
+    pixels.set([0, 0, 255, 255], 4);
+    pixels.set([255, 255, 255, 255], 40);
+    const banks = colorBanks(pixels, 12);
+    assert.deepEqual(banks[0], { red: 0, green: 0, blue: .5, x: 1.5 });
+    assert.deepEqual(banks[1], { red: 0, green: 0, blue: 0, x: 0 });
+    assert.deepEqual(banks[5], { red: .5, green: .5, blue: .5, x: 10.5 });
 });

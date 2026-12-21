@@ -64,6 +64,12 @@ export type Cell = ReturnType<typeof lcdRow>[number];
 
 // Count after uppercasing so both the SVG and the backlit display reserve
 // space for letters that expand to more than one cell.
+export function bredaInterior(sign: BaySign) {
+    const value = ((sign.line ? '-' + sign.line + '- ' : '') + sign.name).toUpperCase();
+    const columns = Math.max(16, Array.from(value).length);
+    return { width: columns * 56 + 20, cells: lcdRow(value, 10, 19, 56, columns) };
+}
+
 export function bredaFront(sign: BaySign) {
     const columns = Math.max(12, ...[sign.detail, sign.name].map(label => Array.from(label.toUpperCase()).length));
     const letters = Array.from(sign.line.toUpperCase()).length;
