@@ -212,7 +212,7 @@ Tool Tests runs the offline RegionKit boundary fixtures when a PR changes `Where
 
 CircleCI starts with [`.circleci/config.yml`](../.circleci/config.yml) on Linux.
 [`ci_circleci.py`](ci_circleci.py) passes the decision to [`.circleci/continue.yml`](../.circleci/continue.yml) through the continuation API.
-Documentation-only PRs, Where specification-only PRs, Subway Mosaic PRs and verified merges complete the existing `iOS CI` workflow with a small Linux job.
+Documentation-only PRs, verified documentation updates, Where specification-only PRs, Subway Mosaic PRs and verified merges complete the existing `iOS CI` workflow with a small Linux job.
 Mr Review and WhereCore tests have focused paths below. Other PRs retain the existing macOS build and test graph.
 Installer and Flyover publication retain their event gates, parameters, and signing boundaries.
 If setup fails before publication starts, both controllers stop on the next poll and report failure.
@@ -221,6 +221,12 @@ Setup passes only `validation_scope` to continuation. The original pipeline para
 This flow requires CircleCI's dynamic configuration setting, which new projects enable by default.
 After a setup failure, trigger a new pipeline. CircleCI does not permit continuation twice for the same pipeline.
 See [CircleCI's dynamic configuration requirements](https://circleci.com/docs/guides/orchestrate/dynamic-config/).
+
+### Documentation updates after a successful PR run
+
+When a mixed PR gains a documentation commit, [both selectors](ci_followup.py) still classify the complete PR. They can skip repeated work if GitHub Actions and CircleCI already passed for the same PR, base, earlier head, job selection and named TLA+ models. The branch diff and the diff between the two prospective merge trees must both contain only eligible documentation. A rename on main can make those diffs disagree.
+
+For a series of documentation commits, the selectors try the newest and oldest successful GitHub runs among up to 32 first-parent ancestors. This covers a code run cancelled by a documentation push and later updates that skipped workers. They verify the earlier jobs directly. A previous skip cannot stand in for those jobs. Missing history, a changed base or unavailable evidence leaves the complete PR selection in effect. GitHub still checks guidance on the new tree.
 
 ### WhereCore tests and Where specifications
 
@@ -256,6 +262,7 @@ On a non-forced push to main, the selectors look up the merged PR for the exact 
 - Mr Review, Subway Mosaic, WhereCore test and specification merges require the explicit scope step, the exact skipped workers, the matching CircleCI job and a fresh classification of the entire landed range. For every scope, the names of the models checked must match the landed range.
 - A documentation-only merge needs the successful GitHub guidance check and CircleCI documentation job from the PR. Both selectors also apply the documentation policy to the full change that landed on main.
 - GitHub supplies the previous main SHA in its push event. CircleCI reads it from GitHub's latest main branch activity. GitHub sometimes records the main branch update one second before the PR merge. CircleCI accepts that difference only for a merge into main with the exact landed SHA. It still verifies ancestry, the complete push and both sets of checks.
+- If the final PR update reused an earlier run for a documentation change, the skipped jobs on that head cannot prove a mixed merge. Main runs full validation in that case.
 - Each selector logs both run links when it reuses validation. Direct changes, forced pushes, partial checks, and missing evidence select full CI. Runs predating the GitHub tree marker also take that path.
 
 Manual full runs always execute. Signed archives and publication run from the landed commit; this shortcut reuses test results only.

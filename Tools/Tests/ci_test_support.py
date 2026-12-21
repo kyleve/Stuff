@@ -17,6 +17,7 @@ class GitRepository:
         for name in (
             "ci_actions_evidence",
             "ci_changes",
+            "ci_followup",
             "ci_paths",
             "ci_circleci",
             "ci_merge_validation",

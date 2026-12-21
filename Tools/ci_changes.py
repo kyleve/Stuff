@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 
+from Tools.ci_followup import validated_followup
 from Tools.ci_merge_validation import MissingMergeEvidence, validated_merge
 from Tools.ci_paths import (
     TLA_ROOT,
@@ -359,6 +360,30 @@ def classify_changes(
         return Decision(
             False, "Full CI requested by this event.", tla_specs=decision.tla_specs
         )
+    if decision.can_reuse and repository and re.fullmatch(r"[1-9][0-9]*", pr_number):
+
+        def docs_only(earlier, later):
+            return diff_inputs(raw_diff(root, f"{earlier}..{later}")).skip_validation
+
+        try:
+            evidence = validated_followup(
+                root, repository, int(pr_number), base, head, token, decision, docs_only
+            )
+        except Exception as error:
+            # Preserve the full PR's selection if either provider is unavailable.
+            print(
+                f"Cannot verify earlier checks ({type(error).__name__}).",
+                file=sys.stderr,
+            )
+        else:
+            if evidence:
+                return Decision(
+                    True,
+                    evidence,
+                    run_boundary_tests=False,
+                    run_installer_preflight=False,
+                    run_mosaic_browser=False,
+                )
     return decision
 
 
