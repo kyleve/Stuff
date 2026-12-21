@@ -79,7 +79,7 @@ Use the winning creator’s current [declared data version](02-local-contexts.md
 | Accepted first commit | What the other device does |
 | --- | --- |
 | Tablet’s tree and minimum 7 | The phone must update before opening or editing the history. |
-| Phone’s tree and minimum 6 | The tablet finds an existing v6 history. Raising it to 7 needs [separate authorization](#authorize-a-data-version-upgrade). [Q-04](README.md#q-04) covers access while waiting. |
+| Phone’s tree and minimum 6 | The tablet finds an existing v6 history. Raising it to 7 needs [separate authorization](#authorize-a-data-version-upgrade). The tablet [stays locked while waiting](04-where.md#waiting-for-another-device). |
 
 Repeat the interrupted update from the opening example. If the phone stopped before sending, it can prepare a new proposal under v7 after checking that creation is still allowed. If v6 won and the reply was lost, the v7 app recovers an **existing, complete v6 history**. A retry cannot silently raise its version.
 
@@ -110,6 +110,18 @@ Test an account or generation change in flight. Condition acceptance on the inte
 Repeat with a device removed during publication and a recorder losing permission after dispatch. [Earlier probes](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/02-protocol-evidence.md#b-publications-and-disconnected-edits) show why a local eligibility check cannot prove permission at remote acceptance. Establish which changes can invalidate an in-flight request before adoption.
 
 Extend the [publication model](../../Where/Specifications/CompatibilityPublication/README.md#assumptions-properties-and-bounds) for the proposed protocol. It currently assumes fixed eligibility. Witness both authorized paths, including a history with no recorder. Require failures for automatic publication by a viewer, reuse of confirmation across histories and a late downgrade. Replay the schedules against the adapter. This evidence is still needed under [Q-04](README.md#q-04).
+
+### Verify the upgrade before reopening
+
+Have the v7 tablet [wait for another device](04-where.md#waiting-for-another-device). Keep recording off on the tablet throughout this example. Let the phone upgrade while the tablet is offline. Delay the authoritative response and deliver a notification first. Keep the tablet locked until it verifies the requirement for the current account, history, generation and session.
+
+| Verified requirement | What the v7 tablet can do |
+| --- | --- |
+| 6 | Keep waiting or request an upgrade with fresh confirmation. A successful sync at 6 still leaves the tablet locked. |
+| 7 | Recheck ownership, expiry and a complete compatible local copy, including any required migration and catch-up. Open only if all access checks pass. |
+| 8 | Require an app update. Ignore a delayed success for 7. |
+
+Test a restart offline with [recent approval for 6](../../Where/WhereCore/Tests/DataCompatibilityCoordinatorTests.swift#L164-L189). Repeat with a compatible color addition that keeps the app’s declared version at 6. Only the compatible build can reuse that approval under the ordinary offline rules. Include both paths in the proposed [access checks](04-where.md#returning-to-an-existing-copy).
 
 ## Verify the first download
 

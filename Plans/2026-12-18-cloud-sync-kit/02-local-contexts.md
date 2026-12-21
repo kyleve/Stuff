@@ -59,7 +59,7 @@ Start in `.checking`. Only `.ready` permits consumers to read, observe or edit h
 
 Creating a synced history [requires a connection](03-transport.md#establish-an-empty-history). If the first phone starts offline, report `.needsVerification`. On Retry, join an existing history or [create one with its complete Account tree](03-transport.md#publish-the-first-account-tree) in a single atomic commit. Keep the user context closed during initialization. Verify the complete tree and perform the required catch-up before `.ready`. Local-only stores skip the online step.
 
-For a returning synced store, use [time since the last successful sync](03-transport.md#when-can-a-device-edit-offline) to decide whether it needs to check in. A local save cannot refresh `lastSuccessfulSyncAt`. A failed background attempt leaves the previous timestamp in force.
+For a returning synced store, first check that the app’s declared data version matches the version verified for this copy. A [recent v6 receipt](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityReceipt.swift#L73-L76) cannot admit an app that requires v7. With matching versions, use [time since the last successful sync](03-transport.md#when-can-a-device-edit-offline) to decide whether it needs to check in. A local save cannot refresh `lastSuccessfulSyncAt`. A failed background attempt leaves the previous timestamp in force.
 
 If the check is due and cannot complete, report `.needsVerification` with the queue intact. Retry can restore access to the same copy.
 
@@ -72,6 +72,8 @@ Bind root and child contexts to the admitted copy. Recheck on resume and enforce
 WhereCore supplies the policy for raising an existing history’s minimum data version. Only an eligible recorder can upgrade automatically. Any authorized device that supports the new version can upgrade with the traveler’s explicit confirmation. Where presents [the warning and confirmation](04-where.md#when-can-a-tablet-upgrade-an-existing-history). Recording consent is independent.
 
 CloudSyncKit checks the current history, requests the policy decision and [enforces it through publication](03-transport.md#authorize-a-data-version-upgrade). On first sync, finish private verification and catch-up before offering confirmation. Keep the user context closed until all access checks pass. Where supplies the recording status and checks location permission when evaluating its policy. CloudSyncKit needs no GPS types. Confirmation cannot grant an unauthorized device access.
+
+If the traveler [chooses to wait](04-where.md#waiting-for-another-device) on a v7 tablet while the shared history still requires v6, keep the user context closed. Allow private downloads, verification and a later upgrade request. Keep pending edits queued while the versions differ. A successful check that still finds v6 cannot make the tablet ready. Once this installation verifies v7, apply the ordinary access checks again. The traveler need not confirm an upgrade that already happened.
 
 ## Who owns a stay?
 

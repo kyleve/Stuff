@@ -43,7 +43,7 @@ A phone records on v6. The tablet updates to v7 overnight. If merely launching t
 
 Before explicit confirmation, warn that **older devices will need to update and may stop recording until they do**. A tablet can confirm even while another phone records. No search for an active recorder is required. Cancel, a background launch and Retry cannot substitute for confirmation. Never request location permission or change recording preferences as part of confirming a data upgrade.
 
-Have the traveler cancel on the tablet. The shared version stays at 6. The tablet cannot apply v7 rules. Whether it can keep using v6 rules while it waits is [open in Q-04](README.md#q-04).
+Offer **Upgrade Now** and **Wait for Another Device** on the tablet. These labels are illustrative. Choosing to [wait](#waiting-for-another-device) leaves the shared version alone.
 
 Test with every device’s recording choice off. The tablet can confirm the [shared upgrade](03-transport.md#authorize-a-data-version-upgrade) and open the verified history without enabling GPS.
 
@@ -52,6 +52,16 @@ Repeat on an authorized device where recording is on but [Always location permis
 In a separate run, keep the older recording phone offline while the tablet confirms. It may continue under its existing offline rules until it learns of the higher requirement. Then block incompatible access and recording and show update instructions. Verify the original history and [ordinary recovery of pending work](03-transport.md#test-a-forced-resync) after updating. An upgrade alone cannot expire the queue.
 
 Keep a new installation’s [recording choice](../../Where/WhereUI/Sources/Model/WhereModel.swift#L87-L93) separate. Delay Ontario during first sync. Wait for private verification and catch-up before offering an upgrade choice. Neither an upgrade nor the [onboarding consent exception](../../Where/WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift#L97-L106) can open an incomplete history. A viewer that already declined recording can confirm a data upgrade without reopening that choice.
+
+### Waiting for another device
+
+The traveler wants the phone to keep recording on v6, so they choose **Wait for Another Device** on the v7 tablet. **Only the tablet stays locked.** The phone can keep recording under its usual rules. The tablet cannot run the old counting rules or show a read-only report. For example, if v7 changes how a partial day counts, the tablet could omit March 10 in Ontario while the phone still counts it. Disabling edits would leave those two totals on screen.
+
+Keep the upgrade choice available. The traveler can change their mind and confirm here. Alternatively, let the phone upgrade while the tablet is offline. On reconnect or Retry, [verify the shared version](03-transport.md#verify-the-upgrade-before-reopening). Once the tablet verifies v7 and passes the usual checks, open Where without asking for another confirmation. Waiting preserves pending edits. It never changes recording consent.
+
+Test a restart and a background launch while the tablet still has a recent v6 receipt. Apply the [same restrictions as a locked returning device](#returning-to-an-existing-copy) to history, editing, recording, widgets, intents and share writes. Verify that Retry alone cannot authorize an upgrade. Repeat with a new app build that only adds a compatible stay color. Both devices still declare v6 and neither sees an upgrade prompt.
+
+One case remains [open in Q-04](README.md#q-04). Recording is on, but the tablet lacks Always permission when the traveler chooses Wait. They restore permission in Settings before the next background launch. Can the newly eligible recorder now upgrade automatically, or should this tablet still honor Wait?
 
 ### When two devices choose regions
 
@@ -74,7 +84,7 @@ A traveler starts Where on a tablet that has been offline for months. When Cloud
 
 Feed [CloudSyncKit's access decision](02-local-contexts.md#check-access-before-editing) into the existing [launch gate](../../Where/WhereUI/Sources/Launch/WhereLaunchSteps.swift#L306-L316). It precedes [scope creation](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift#L173-L189) on foreground and headless launch. Keep verification outside the store session so recovery can run while consumers are locked out. Use the [existing outer presentation](../../Where/WhereUI/Sources/RootView.swift#L172-L184).
 
-Retry requests a sync. If unavailable, stay locked with the queue intact. A successful sync with no changes updates `lastSuccessfulSyncAt` and lets the traveler resume. If expiry is confirmed, stay locked until a verified replacement is installed and admitted. Interrupt that download and restart. The traveler must never see the old editor flash onscreen or receive a fresh empty trip list while the check is pending.
+Retry requests a sync. If unavailable, stay locked with the queue intact. A successful sync with no changes updates `lastSuccessfulSyncAt` and lets the traveler resume if all other checks pass, including [data version compatibility](#waiting-for-another-device). If expiry is confirmed, stay locked until a verified replacement is installed and admitted. Interrupt that download and restart. The traveler must never see the old editor flash onscreen or receive a fresh empty trip list while the check is pending.
 
 Test warm resume separately. Today the outer presentation keeps the session mounted during `.checking`. At cold launch there is no history to reveal. On resume the prior calendar may still be mounted. Wake when a check-in is overdue and delay verification. Mask that calendar before the first visible frame and keep recording paused while waiting.
 
