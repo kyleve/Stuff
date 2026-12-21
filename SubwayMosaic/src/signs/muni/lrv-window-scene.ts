@@ -30,7 +30,7 @@ function decal() {
 function interior(scene: THREE.Scene, w: number, h: number, face: HTMLCanvasElement) {
     const top = h / 2;
     const span = 12 * w;
-    const black = finish(0x12100e, .28, .56);
+    const black = finish(0x271e17, .32, .48);
     const chrome = finish(0xf2e7cd, .89, .14);
     box(scene, finish(0x998271), [span, 5 * w, .26], [0, 0, -.51]);
     box(scene, finish(0x897467, .35, .34), [span, .86, .49], [0, top + 1.39, -.46], .17);
@@ -45,7 +45,7 @@ function interior(scene: THREE.Scene, w: number, h: number, face: HTMLCanvasElem
     place(scene, new THREE.PlaneGeometry(6.1, .24), mirrored, [0, top + 1.19, -.21]).scale.y = -1;
 
     // The curved lip reflects the actual display, foreshortened vertically.
-    const reflection = new THREE.MeshBasicMaterial({ map: texture(face), transparent: true, opacity: .22 });
+    const reflection = new THREE.MeshBasicMaterial({ map: texture(face), transparent: true, opacity: .29, color: 0xffc472 });
     place(scene, new THREE.PlaneGeometry(w, .19), reflection, [0, -top - .29, .09]).scale.y = -1;
     const glass = new THREE.MeshStandardMaterial({ metalness: .66, roughness: .21, transparent: true, opacity: .10 });
     place(scene, new THREE.PlaneGeometry(w, h), glass, [0, 0, .084]);

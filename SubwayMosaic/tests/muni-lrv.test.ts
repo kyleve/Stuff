@@ -54,6 +54,10 @@ void test('the Boeing and PCC blinds use capitals while the color Breda keeps mi
     assert.match(panel('breda-color', { name }).face, />Embarcadero<.*>Station</);
     const side = panel('breda-color', { name, option: 'Side' });
     assert.match(side.face, />Church</);
+    assert.ok(side.illuminated && side.face.includes(side.illuminated));
+    assert.match(side.illuminated, />Embarcadero<.*>Station</);
+    assert.match(side.illuminated, /<circle/);
+    assert.doesNotMatch(side.illuminated, /<rect|signal/);
     assert.doesNotMatch(side.face, /url\(#signal\)/);
 });
 

@@ -100,12 +100,10 @@ export function display(
     const box = { x: 0, y: 0, width: panel.width, height: panel.height };
     switch (design.style) {
         case 'breda':
-            if (surfaceFor(design) === 'breda') paintBreda(context, design, panel, design.lighting ?? 'station');
-            break;
+            return paintBreda(context, design, panel, design.lighting ?? 'station');
         case 'breda-color':
         case 'siemens':
-            paintElectronic(context, design, box, view, wall);
-            break;
+            return paintElectronic(context, design, box, view, wall);
         case 'pcc':
         case 'boeing':
             paintRollsign(context, design, panel, view, wall);

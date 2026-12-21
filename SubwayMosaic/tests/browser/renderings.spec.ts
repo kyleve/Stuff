@@ -103,6 +103,8 @@ renderings('Muni light rail displays', {
     interior: 'lrv/Inside the N',
     side: 'lrv/N Caltrain',
     testCar: 'lrv/Muni test car',
+    colorSide: { id: 'lrv/L Taraval', lighting: 'night' },
+    interiorNight: { id: 'lrv/Inside the N', lighting: 'night' },
     siemensNight: { id: 'lrv/N Ocean Beach', lighting: 'night' },
 });
 

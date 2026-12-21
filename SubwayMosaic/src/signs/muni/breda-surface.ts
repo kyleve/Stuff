@@ -2,13 +2,15 @@ import type { BayPanel, BaySign } from '../bay/bay-art.ts';
 import { brushes, reflectGlass, softLayer } from '../bay/cab-glass.ts';
 import { random } from '../../rendering/geometry.ts';
 import type { Lighting } from '../../rendering/lighting.ts';
-import { bredaFront, type Cell } from './muni-displays.ts';
+import { bredaFront, bredaInterior, type Cell } from './muni-displays.ts';
 import { fontFamily } from '../sign-layout.ts';
 
-function modules(ctx: CanvasRenderingContext2D, cells: Cell[], day: boolean) {
-    const { box, vertical } = brushes(ctx);
+function modules(ctx: CanvasRenderingContext2D, cells: Cell[], lighting: 'day' | 'shade' | 'inside') {
+    const { box, vertical, line } = brushes(ctx);
     const rand = random(927);
-    const colors = day ? ['#223332', '#31423e', '#2b3633'] : ['#342924', '#482e24', '#362522'];
+    const day = lighting === 'day';
+    const colors = lighting === 'inside' ? ['#99535a', '#bf626d', '#cc5b70']
+        : day ? ['#233332', '#31423e', '#2b3633'] : ['#392930', '#654543', '#433131'];
     for (const { x, y, unit } of cells) {
         const width = 3 * unit;
         const height = 5 * unit;
@@ -19,8 +21,14 @@ function modules(ctx: CanvasRenderingContext2D, cells: Cell[], day: boolean) {
         box(x, y, width, height, 'rgba(228,174,123,' + rand() * .058 + ')');
         for (let column = 0; column < 3; column++) {
             for (let row = 0; row < 5; row++) {
-                box(x + column * unit + .28, y + row * unit + .28, unit - .56, unit - .56,
-                    rand() > .5 ? '#ffe9980c' : '#1210091a');
+                const left = x + column * unit;
+                const top = y + row * unit;
+                box(left + .28, top + .28, unit - .56, unit - .56, rand() > .5 ? '#ffe99809' : '#1210090b');
+                // Diagonal shutters remain faintly visible behind the polarizer.
+                if (row === 1 || row === 3) {
+                    const reverse = (row === 1) === (column === 2);
+                    line(left, top + (reverse ? unit : 0), left + unit, top + (reverse ? 0 : unit), '#100d141c', .46);
+                }
             }
         }
         for (const edge of [x, x + width - 4]) {
@@ -32,10 +40,23 @@ function modules(ctx: CanvasRenderingContext2D, cells: Cell[], day: boolean) {
 
 const bloom: Record<Lighting, number> = { station: .8, daylight: .065, sunset: .38, night: .98, studio: .25 };
 
-function backlight(ctx: CanvasRenderingContext2D, cells: Cell[], width: number, light: Lighting) {
-    const day = light === 'daylight';
+export function emissionLayer(ctx: CanvasRenderingContext2D) {
+    const layer = document.createElement('canvas');
+    layer.width = ctx.canvas.width;
+    layer.height = ctx.canvas.height;
+    const output = layer.getContext('2d')!;
+    // Three.js samples RGB alone for emission. Composite on black so
+    // partially covered pixels retain their brightness at the glass edge.
+    output.fillStyle = '#000';
+    output.fillRect(0, 0, layer.width, layer.height);
+    output.setTransform(ctx.getTransform());
+    return output;
+}
+
+function backlight(ctx: CanvasRenderingContext2D, cells: Cell[], width: number, height: number, light: Lighting) {
+    const day = light === 'daylight' && height === 150;
     const rand = random(471);
-    const colors = day ? ['#bdaf58', '#f0d477', '#c4b160'] : ['#ffba42', '#ffe895', '#ffce67'];
+    const colors = day ? ['#bdaf58', '#f0d477', '#c4b160'] : ['#ffae33', '#ffec9a', '#ffbe43'];
     const lit = cells.filter(cell => cell.glyph !== ' ').map(cell => ({
         ...cell, shape: cell.path ? new Path2D(cell.path) : undefined,
     }));
@@ -55,7 +76,9 @@ function backlight(ctx: CanvasRenderingContext2D, cells: Cell[], width: number, 
             } else {
                 layer.clip(shape, 'evenodd');
                 box(0, 0, 3, 5, day ? '#817535' : '#ba740e');
-                layer.globalAlpha = .84 + rand() * .15;
+                // Keep a slight falloff at both ends of the fluorescent tube.
+                const distance = Math.abs((x + unit * 1.5) / width - .5);
+                layer.globalAlpha = .93 + rand() * .07 - .45 * distance ** 2;
                 const lamp = vertical(0, 5, ...colors);
                 for (let i = 0; i < 3; i++) {
                     for (let j = 0; j < 5; j++) {
@@ -70,8 +93,9 @@ function backlight(ctx: CanvasRenderingContext2D, cells: Cell[], width: number, 
     letters(ctx, true);
     // Scatter only the illuminated shapes. A tight halo softens individual
     // segments while a second, wider halo lights the neighboring cells.
-    softLayer(ctx, width, 150, 4, bloom[light] * .63, layer => letters(layer, false), 'lighter');
-    softLayer(ctx, width, 150, 16, bloom[light] * .37, layer => letters(layer, false), 'lighter');
+    const spread = height === 108 ? .28 + .46 * bloom[light] : bloom[light];
+    softLayer(ctx, width, height, 5, spread * .45, layer => letters(layer, false), 'lighter');
+    softLayer(ctx, width, height, 17, spread * .39, layer => letters(layer, false), 'lighter');
 }
 
 export function indicator(ctx: CanvasRenderingContext2D, x: number, y: number, light: Lighting) {
@@ -119,6 +143,20 @@ export function paintBreda(
 ) {
     const { box, vertical, screw, disk } = brushes(ctx);
     const { width, height } = panel;
+    const model = sign.view === 'model';
+    const lamp = model ? emissionLayer(ctx) : ctx;
+    if (sign.option === 'Inside') {
+        const { cells } = bredaInterior(sign);
+        box(0, 0, width, height, vertical(0, height, '#292420', '#0b090c', '#19151a', '#110e0e'));
+        box(6, 14, width - 12, 80, '#180f14', 3);
+        modules(ctx, cells, 'inside');
+        for (const y of [12, 95]) {
+            box(3, y, width - 6, 2, vertical(y, 2, '#08070a', '#716655'));
+            for (const x of [8, width - 8]) screw(x, y, 2.1);
+        }
+        backlight(lamp, cells, width, height, light);
+        return model ? lamp.canvas : undefined;
+    }
     const { cells } = bredaFront(sign);
     const day = light === 'daylight';
     ctx.save();
@@ -131,20 +169,22 @@ export function paintBreda(
     box(47, 6, width - 94, 138, '#050708', 4);
     box(48, 7, width - 96, 136, day ? '#202320' : '#1d1917', 4);
     box(49, 8, width - 98, 134, vertical(8, 124, '#000000c7', '#1a17175c', '#00000023', '#2b2b2522'), 3);
-    modules(ctx, cells, day);
-    backlight(ctx, cells, width, light);
+    modules(ctx, cells, day ? 'day' : 'shade');
+    backlight(lamp, cells, width, height, light);
     for (const x of [26, width - 26]) {
-        indicator(ctx, x, 36, light);
-        indicator(ctx, x, 114, light);
+        indicator(lamp, x, 36, light);
+        indicator(lamp, x, 114, light);
     }
     box(0, 2, width, 22, vertical(2, 22, '#0000009f', '#00000026', '#00000000'));
     for (const x of [3, 45, width - 46, width - 3]) {
         for (const y of [6, 145]) screw(x, y, 1.25);
     }
-    reflectGlass(ctx, width, light);
+    // The model already has a continuous windshield above the lamps.
+    if (!model) reflectGlass(ctx, width, light);
     for (const y of [1, 149]) {
         for (let x = 0; x < width; x += 1.5) disk(x, y, .53, '#000000ab');
     }
     box(1, 1.3, width - 3, .47, '#f7eed952');
     ctx.restore();
+    return model ? lamp.canvas : undefined;
 }

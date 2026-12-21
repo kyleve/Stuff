@@ -23,14 +23,18 @@ async function face(panel: Panel | (Panel & BayPanel), design: SignRequest['desi
     const ctx = canvas.getContext('2d')!;
     const pale = design.kind === 'north' || design.kind === 'lirr';
     const base = design.kind === 'bay' ? '' : rect(0, 0, width, height, pale ? '#f8f8f5' : '#0b0c0e');
+    // Color LCDs use the same SVG text and badge twice. Decode them once
+    // on clear glass so the backlight excludes the housing and scuffs.
+    const illuminated = 'illuminated' in panel && panel.illuminated;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas.width}" height="${canvas.height}"
         viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" font-family="${fontFamily}" color="#f9f9f7" xml:space="preserve">
-        ${base}${panel.face}${scuffs(panel, design.wear, pale)}
+        ${base}${illuminated || panel.face + scuffs(panel, design.wear, pale)}
     </svg>`;
     await drawSvg(ctx, svg);
     if (design.kind === 'bay' && 'background' in panel) {
         ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
-        display(ctx, design, panel, panel, false);
+        const emission = display(ctx, design, panel, panel, false);
+        return { canvas, x, y, width, height, emission };
     }
     return { canvas, x, y, width, height };
 }
@@ -90,6 +94,9 @@ export async function renderModel(job: SignRequest, measure: Measure) {
     } finally {
         canvas.width = 0;
         if (skin) skin.width = 0;
-        for (const plate of plates) plate.canvas.width = 0;
+        for (const plate of plates) {
+            plate.canvas.width = 0;
+            if (plate.emission) plate.emission.width = 0;
+        }
     }
 }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { lampCoverage } from '../bart/bart-display-surface.ts';
 import { bartMatrix } from '../bart/bart-displays.ts';
-import { lampBanks } from './lamp-banks.ts';
+import { colorBanks, lampBanks } from './lamp-banks.ts';
 import type { BaySign } from './bay-art.ts';
 import { ledSpill } from './led-spill.ts';
 import { siemensMatrix } from '../muni/siemens-matrix.ts';
@@ -69,6 +69,30 @@ function diodes(scene: THREE.Scene, sign: BaySign, plate: ScenePlate, thumbnail:
     }
 }
 
+// Sample only the illuminated field. Keep the four marker lenses out of
+// the estimate because the red markers have their own point lights.
+function backlitGlass(scene: THREE.Scene, emission: HTMLCanvasElement, w: number, sign: BaySign) {
+    const canvas = document.createElement('canvas');
+    // Average a small grid explicitly. A single draw into six pixels can
+    // sample just the gaps between letters on browsers without mipmaps.
+    const columns = 96, rows = 16;
+    canvas.width = columns;
+    canvas.height = rows;
+    const sample = canvas.getContext('2d')!;
+    const inset = sign.option === 'Front' ? .52 : 0;
+    const crop = emission.width * inset / w;
+    sample.drawImage(emission, crop, 0, emission.width - crop * 2, emission.height, 0, 0, columns, rows);
+    const { data } = sample.getImageData(0, 0, columns, rows);
+    const inside = sign.option === 'Inside';
+    for (const bank of colorBanks(data, columns)) {
+        const color = new THREE.Color().setRGB(bank.red, bank.green, bank.blue);
+        if (sign.style === 'breda') color.multiply(new THREE.Color(0xffab61));
+        const lamp = new THREE.PointLight(color, inside ? .79 : .42, inside ? 3.7 : 2.35);
+        lamp.position.set((w - 2 * inset) * (bank.x / columns - .5), inside ? -.38 : 0, inside ? .68 : .52);
+        scene.add(lamp);
+    }
+}
+
 export function display(scene: THREE.Scene, sign: BaySign, plate: ScenePlate, thumbnail: boolean, wall: boolean) {
     const w = plate.width / 100;
     const h = plate.height / 100;
@@ -116,12 +140,18 @@ export function display(scene: THREE.Scene, sign: BaySign, plate: ScenePlate, th
         face.computeVertexNormals();
     }
     const map = texture(plate.canvas);
-    const material = new THREE.MeshStandardMaterial({
+    const material = plate.emission ? new THREE.MeshLambertMaterial({
+        map, color: 0xe0cec2,
+        emissiveMap: texture(plate.emission),
+        emissive: sign.option === 'Inside' ? 0xffdf69 : sign.style === 'breda' ? 0xffefc3 : 0xfffaf2,
+        emissiveIntensity: 1.07,
+    }) : new THREE.MeshStandardMaterial({
         map, color: cloth ? 0x80817e : 0x302e2a, roughness: cloth ? .86 : .72, metalness: .17,
         emissiveMap: map, emissive: 0xffffff, emissiveIntensity: cloth ? .88 : led ? .95 : 1.11,
         alphaTest: .48,
     });
     place(scene, face, material, [0, 0, 0]);
+    if (plate.emission && !thumbnail) backlitGlass(scene, plate.emission, w, sign);
     if (led) diodes(scene, sign, plate, thumbnail);
     if (sign.style.startsWith('breda') && sign.option === 'Front') {
         const hot = !sign.lighting || sign.lighting === 'station' || sign.lighting === 'night';
