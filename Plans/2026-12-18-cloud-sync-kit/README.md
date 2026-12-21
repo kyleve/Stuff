@@ -14,7 +14,7 @@ WhereCore declares what changes mean and reads current values through a context.
 
 | Decision | Evidence still needed |
 | --- | --- |
-| [Q-06 · What a commit must retain](#q-06) | Verify [all parts of a retained save](03-transport.md#send-one-outer-commit). After retirement verify the surviving effects and the validation inputs they still need. |
+| [Q-06 · What a commit must retain](#q-06) | Verify the [unchanged values carried with a save](02-local-contexts.md#what-travels-with-an-edit) across retries, split delivery and retirement. |
 | [Q-04 · When a device can open history](#q-04) | Verify the [first download](03-transport.md#verify-the-first-download), expiry and account changes across interrupted syncs and mixed app versions. |
 | [Q-03 · Which transport to use](#q-03) | Establish whether the [local store and CloudKit candidate](03-transport.md#which-work-belongs-to-the-library) deliver those guarantees before adoption. |
 
@@ -109,6 +109,7 @@ If the time since that sync exceeds the configured retention interval, [Where sh
 
 ## Review focus
 
+- [Four dates, two edits](02-local-contexts.md#what-travels-with-an-edit) Why can the reader check a move against March 1 while keeping the tablet’s independent March 5 arrival?
 - [One save in several pieces](03-transport.md#send-one-outer-commit) What prevents a duplicated part or an unpublished save from moving the calendar?
 - [One untouched stay](#when-can-a-commit-tree-retire) How can the last stay keep its original author after the entire import tree retires?
 - [The same extension after compaction](01b-equivalence.md#compare-the-same-future) Can both phones show 1–8 now yet disagree about who supplied the arrival after the next save?
@@ -187,6 +188,8 @@ December 21 · the owner chose [whole-tree retention](#when-can-a-commit-tree-re
 
 December 21 · the owner chose the immutable outer commit as the [unit of synchronization](#q-05). Revised outlines 02–04 and the roadmap on [#754](https://github.com/kyleve/Stuff/pull/754). Continue [Q-06](#q-06) with validation inputs. Design only. No further implementation or live sync requested.
 
+December 21 · the owner chose [inline validation inputs](#q-06). Revised outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). Continue design discussion around validation across multiple objects. No new implementation or live sync requested.
+
 ## What crosses the boundary?
 
 WhereCore owns the meaning of a trip, the rules for valid dates and what someone confirmed in a preview. It declares stable identities, field policies, validators and which relationships matter for a result. CloudSyncKit tracks changes, removes duplicates, checks compatibility and runs the rules at each commit. It also owns storage, transfer and observation. The app still chooses the account, store and recording authority through its existing services. Views continue to use [WhereServices](../../Where/WhereCore/Sources/WhereServices.swift).
@@ -216,6 +219,8 @@ struct PlannedStay: Identifiable, Hashable, Codable, Sendable {
 The three fields above form an illustrative first version. Every synced field declares [what an older client can safely do](02-local-contexts.md#adding-a-synced-field). A later change to the meaning of an existing field can still raise the required version.
 
 Here `Dates` holds two complete windows, each of which moves as one value. A static function can check the proposed pair before a `PlannedStay` exists. The proposed macro registers that function for every save. Each validator must name a [failure policy](02-local-contexts.md#when-a-failure-policy-runs). Even simple rejection is explicit. [During a conflict](02-local-contexts.md#which-dates-should-survive), `.mergeIfValid` can ask CloudSyncKit to run the same check on the two field choices. Only a valid [complete result](02-local-contexts.md#when-to-validate) can enter the receiving context.
+
+The same declaration tells CloudSyncKit [which values to carry](02-local-contexts.md#what-travels-with-an-edit). If the traveler edits departure, the commit includes the arrival window used to check it, with its original revision. WhereCore supplies the rule and identifies any linked stays. CloudSyncKit collects those inputs automatically.
 
 Preserve Swift value semantics and the ability to create values without a database. Keep SwiftData types, CloudKit identifiers, storage optionality and revision bookkeeping behind the library boundary. [Local contexts](02-local-contexts.md) shows the proposed caller experience.
 
@@ -274,7 +279,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 | --- | --- | --- | --- |
 | R-01 | Preserve typed identity, Swift values and declarative model policies behind a context API. Compose standard and custom merge rules for fields and groups. Let them reuse validators declared on the type. Require an explicit failure policy for each validator at compile time. | US-04 | [02](02-local-contexts.md), [04](04-where.md) |
 | R-02 | Save only net field edits and explicit decisions. Combine independent edits. Default to the latest scalar edit. A [stay date edit](02-local-contexts.md#when-a-hidden-arrival-can-return) accepts the displayed range for known conflicts. Unseen edits still compete. Explicit deletion beats concurrent edits to the same ID. Preserve revisions, authors and times through selection, consolidation and retries. | US-01 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
-| R-03 | Validate authored changes and the complete result at each commit boundary. Sync each [immutable outer commit](03-transport.md#send-one-outer-commit) as one unit. Keep its tree intact until [verified retirement](#when-can-a-commit-tree-retire). Validate and undo the newest pending commit and its subtree atomically. Publish the surviving outer commit atomically across types, including after partial delivery. Readers can skip displaying superseded states. | US-02 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| R-03 | Validate authored changes and the complete result at each commit boundary. Include unchanged [validation inputs](02-local-contexts.md#what-travels-with-an-edit) with their original revisions. Sync each [immutable outer commit](03-transport.md#send-one-outer-commit) as one unit. Keep its tree intact until [verified retirement](#when-can-a-commit-tree-retire). Validate and undo the newest pending commit and its subtree atomically. Publish the surviving outer commit atomically across types, including after partial delivery. Readers can skip displaying superseded states. | US-02 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-04 | Verify and install the full history through the [catch-up check](03-transport.md#when-to-stop-catching-up) before first use, including setup decisions. Bound any extra wait and resume sync without gaps. Preserve unknown compatible data. Prevent incompatible policy execution, unsafe reads, partial reports and destructive older writes, including through delete, reconnect and recovery. | US-03 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-05 | Keep edits durable and queries fast. Measure revision cost. Recover values and pending work across restart, index repair and ordinary retries. Allow unpublished edits to be lost on verified replacement only after [confirmed expiry](#when-a-device-must-start-fresh) or under the [development exception](04-where.md#replacing-an-experimental-development-build). | US-01, US-03, US-04 | [01](01-replay.md), [01a](01a-compaction.md), [01b](01b-equivalence.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-06 | Use time since the last successful sync for the [offline access check](02-local-contexts.md#check-access-before-editing). Report access at startup and when it changes. Enforce permission through commit. Isolate accounts, generations, recording authority, extension grants and pending work through transfer, retirement and restart. | US-03 | [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
@@ -284,7 +289,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 
 ## Exclusions
 
-- **X-01** Limit the first release to demonstrated Where cases. Merge policies may select or combine existing values. Defer automatic tracking of reads and writes between commits. Retain the [evidence for complete delivery](#q-06). Synthesis of new values is out of scope. No general relationship engine, counter library, universal schema migration or second consumer required.
+- **X-01** Limit the first release to demonstrated Where cases. Merge policies may select or combine existing values. Capture declared validation inputs. Defer general tracking of reads and writes between commits. Retain the [evidence for complete delivery](#q-06). Synthesis of new values is out of scope. No general relationship engine, counter library, universal schema migration or second consumer required.
 - **X-02** Keep production launch, the separate control record, backups and automatic mirroring unchanged during experiments. No personal data, deployment, zone cleanup or retirement of existing protections.
 - **X-03** No implicit deletion from absence or cleanup, silent exclusion of unsupported data, or expiry of deletion evidence based solely on elapsed time.
 - **X-04** No final backend, wire format or Swift API commitment. No permanent event log, second database or general conflict recovery UI required. Do not sync a separate issue record or require Where to prompt for a resolution.
@@ -396,7 +401,9 @@ December 21 · the owner chose to [keep each tree intact](#when-can-a-commit-tre
 
 December 21 · [Q-05](#q-05) fixes the unit of transfer. Batching may share a request. It cannot discard a retained save or give a child a separate publication. A complete payload alone establishes neither its publication nor the completeness of account history.
 
-**Still open.** How will a reader verify [every part of a retained commit](03-transport.md#send-one-outer-commit) and recover the exact inputs used to validate it? Compare including the unchanged endpoint and its revision with referencing a value that may need to be fetched. [After retirement](03-transport.md#retire-a-whole-commit-tree), test whether the checkpoint preserves the surviving effects and any inputs still needed, without fetching discarded parts. [Q-04](#q-04) governs the full history through a revision.
+December 21 · the owner chose to [include unchanged validation values and their original revisions](02-local-contexts.md#what-travels-with-an-edit) in each logical commit. A reference alone might save bytes, but could require fetching an obsolete value before checking a save. The model declares the inputs. CloudSyncKit captures them from the validated view. They gain no independent standing as edits. The [phase 01 replica](../../Where/WhereCore/Tests/CloudSyncReplica.swift#L52-L55) recorded field and commit references. Its results do not verify the new representation.
+
+**Still open.** Verify [all parts of a retained commit](03-transport.md#send-one-outer-commit) and [the original inputs](03-transport.md#verify-the-original-dates) under reordering and retry. After retirement verify the surviving effects and any inputs still needed without fetching discarded parts. [Q-04](#q-04) governs the full history through a revision.
 
 ## Plan review
 
@@ -523,9 +530,11 @@ December 21, 2026 · source `736de1d5c` on #754. Reviewed [whole-tree retention]
 
 December 21, 2026 · source `a0b944852` on #754. Reviewed [commit transfer](03-transport.md#send-one-outer-commit) in 02–04 and the roadmap. An independent reader mistook two queued saves for competing moves. Kept the retry beside Spain and Italy and compared the same calendar under both encodings. Independent technical review caught that requiring every old part after retirement would defeat the large import example. Rechecked [Q-06](#q-06) against retained trees and checkpoint recovery. The earlier models and byte counts do not verify this proposal. No new implementation or trial.
 
+December 21, 2026 · source `b34caf355` on #754. Reviewed [validation inputs](02-local-contexts.md#what-travels-with-an-edit) across 02–04. An independent reader flagged an ambiguous table reference and a missing March 5 outcome. Named the invalid merge and rechecked the linked dates in both calendars. Independent technical review caught a decision that still relied on fetching its selected values. Updated the [explicit choice](03-transport.md#recover-without-syncing-an-issue) and checked incomplete delivery separately from a missing declaration input and a pending scope check. Design only.
+
 ## Review and delivery
 
-[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Subsequent design decisions in 02–04 postdate 01a's checks. The equivalence revision covers 01b and adds the resulting checks to outlines 02 and 03. The whole-tree decision revises those two outlines. The commit transfer decision revises outlines 02–04.
+[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Subsequent design decisions in 02–04 postdate 01a's checks. The equivalence revision covers 01b and adds the resulting checks to outlines 02 and 03. The whole-tree decision revises those two outlines. The commit transfer and validation input revisions cover outlines 02–04.
 
 | Decision | Named revision |
 | --- | --- |
@@ -554,3 +563,4 @@ December 21, 2026 · source `a0b944852` on #754. Reviewed [commit transfer](03-t
 | [Compaction equivalence](01b-equivalence.md) | `c128a8e9-ac8f-4584-814a-5a8ce288d1ff` |
 | [Whole-tree retention](#when-can-a-commit-tree-retire) | `74f40f09-3149-4a6a-989f-e96d439df36a` |
 | [Outer commits as the unit of sync](#q-05) | `d398be69-c21e-4f4d-a724-9a8a4fa00380` |
+| [Validation inputs in the commit](02-local-contexts.md#what-travels-with-an-edit) | `c51fb207-a089-4854-b30b-f8d9ae67ebc3` |

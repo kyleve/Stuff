@@ -65,7 +65,7 @@ Reverse delivery and restart between downloads. A single outer save must never e
 
 Use a durable import context. Test a repeated child, a missing child and a later revision that supersedes just one field. Retain the original commit identities, membership, edit order, authors, timestamps, required values and compatibility requirements. Validate the entire surviving result before one root publication. A complete child alone cannot authorize an acknowledgement for the whole tree.
 
-Suppose the phone moves March **1**–10 and 10–**20** to March **1**–12 and 12–**20**. The unchanged dates in bold let the reader check both stays. Retain enough evidence to identify those dates and their revisions even without automatic read tracking. Test [the case where both later change](experiment-results.md#why-a-valid-save-can-get-stuck).
+For the [March 12 move](02-local-contexts.md#what-travels-with-an-edit), require the commit to contain the original March 1 arrival and March 20 departure with their revisions. The receiver must be able to check the author's two date pairs without fetching either earlier revision. Still require the whole tree, verified publication and any state needed to merge it.
 
 Checking only what appears on screen could let a flat list of edits pass. Save each of the [two matching drafts](02-local-contexts.md#what-the-commit-tree-preserves) as **one outer commit**. While the tree is retained, reopen the sending store and import on a clean reader. Compare the tree with the original in each run, including after combining uploads. The original sheet ID must still own only the dates in the first case and both dates plus Spain in the second. Check the enclosing ID and parent-child link as well. In both cases a normal read returns Spain and 12 / 12.
 
@@ -79,7 +79,7 @@ Deliver the tablet edit and the phone's outer commit to a clean reader in both o
 
 **Each outer save of synced work produces one immutable commit.** If the editor chooses Spain and accepts the sheet’s linked move, the two changes travel as one tree. If the traveler saves them separately, two independent commits can share a request. A sheet never publishes separately. A sender can retry either independent save by its original ID.
 
-Carry the commit identity, author and time, ordered direct changes and children, original field revisions, the scope of the alternatives the author saw, evidence needed to recover the validation inputs, decisions and compatibility requirements. A later save cannot rewrite this content. A receiver still applies the declared policies to the fields and validates the complete result.
+Carry the commit identity, author and time, ordered direct changes and children, original field revisions, the scope of the alternatives the author saw, the unchanged validation values and their original revisions, decisions and compatibility requirements. A later save cannot rewrite this content. A receiver still applies the declared policies to the fields and validates the complete result.
 
 Try these two encodings for the same linked move. Force a split in the test even if the move fits comfortably in one record.
 
@@ -149,6 +149,14 @@ Deliver a later color edit from the phone ahead of A. Its higher sequence alone 
 
 Repeat with A delivered first, duplicate messages and restart. Compare with uncombined delivery. Require the same final dates and provenance without any new authored edit from automatic selection. Record retained bytes and identities as the same writer edits repeatedly and as new writers appear. This comparison tests one conflict group. Repeat the [linked move](#what-must-the-receiver-know) before making a storage decision under [Q-06](README.md#q-06).
 
+### Verify the original dates
+
+Start with the [March 12 move](02-local-contexts.md#what-travels-with-an-edit). The offline tablet saves March 5 as the first arrival at 09:00. At 10:00 the phone, still seeing March 1, moves the shared day to March 12. Deliver both commits in either order. The phone's move must still validate against March 1 and March 20. Both readers must show **5–12 and 12–20** with the tablet’s arrival revision. Treating the carried March 1 as a later write would erase March 5.
+
+Repeat the [four-date case](experiment-results.md#why-a-valid-save-can-get-stuck). The phone moved the shared day to 22 after extending the second departure to 24. It later changed the outer dates to 21 and 25. Inspect the retained move. It must carry the original **1 and 24**, even when the receiver already has **21 and 25**. Check the authored inputs separately from the final **21–22 and 22–25**. After restart and [retirement](#retire-a-whole-commit-tree), check that the same subsequent edits give identical results without retrieving the retired tree.
+
+For a retained move, withhold the part containing its supporting date. Even a local date with the same value cannot fill that gap. If the complete payload omits an input required by its writer’s model, stop that import for recovery. Never fetch an older commit to supply it or substitute the current row. Measure the added bytes for the linked move and a large import.
+
 ### Validation across versions
 
 Compare three imports using the [same validator and failure policy](02-local-contexts.md#when-a-failure-policy-runs). Assume a compatible reader with a safe baseline. None of these imports should queue a local upload.
@@ -156,7 +164,7 @@ Compare three imports using the [same validator and failure policy](02-local-con
 | Evidence on the receiver | Calendar | Failure policy |
 | --- | --- | --- |
 | A single author supplied an invalid March 9–8 | Keep the prior revision and preserve the rejected input for recovery. | Run it. There is no eligible merge. |
-| The required companion date is missing | Keep the prior revision while waiting for evidence. | Wait without invoking it. |
+| A part containing a required validation value is missing | Keep the prior revision and recover the missing part. | Wait without invoking it. |
 | Two valid edits produce March 9–8 and the fallback succeeds | Publish March 1–8. | Leave it unused. |
 
 Repeat the first row with a concurrent, later departure edit from a tablet that saw March 1–10 and saved 1–12. If the importer checks only the final dates, it might accept 9–12. Reject the malformed 9–8 before selection in either order, even though the tablet's departure would hide the error. The malformed edit's March 9 arrival must never appear or be uploaded.
@@ -195,9 +203,9 @@ Leave the issue unattended for months of simulated time. Send independent GPS sa
 
 Then confirm both stays with the shared day on March 12 and the second departure on March 14. The correction must cover both competing edits. Deliver it twice, replay the older inputs and verify that each reader sees 12 / 12 through March 14 with no outstanding issue. Repeat with an ordinary edit that resolves the same conflict without opening an issue. Neither path requires someone to mark the issue closed.
 
-Restart from the unresolved conflict before the correction. The phone shows March 1–12 and 12–20. The tablet shows March 1–10 and 10–11. Compare dismissal and an untouched save with [explicitly keeping the phone’s dates](02-local-contexts.md#when-the-traveler-keeps-the-displayed-dates). Only the decision transfers. Restart before upload, retry after a lost reply and deliver the tablet's old March 11 departure again. With complete evidence, the tablet and a clean reader must recover March 1–12 and 12–20, the original field revisions and one decision covering both edits. The issue must clear on all three readers. Repeat after consolidation.
+Restart from the unresolved conflict before the correction. The phone shows March 1–12 and 12–20. The tablet shows March 1–10 and 10–11. Compare dismissal and an untouched save with [explicitly keeping the phone’s dates](02-local-contexts.md#when-the-traveler-keeps-the-displayed-dates). Only the explicit choice queues a commit. It includes the decision and all four selected date windows with their original revisions. No date gets a new edit. Restart before upload, retry after a lost reply and deliver the tablet's old March 11 departure again. With complete evidence, the tablet and a clean reader must recover March 1–12 and 12–20, the original field revisions and one decision covering both edits. The issue must clear on all three readers. Repeat after consolidation.
 
-If the decision arrives before the values it selects, keep it pending until the whole result can be verified. A receiver cannot close the issue on the strength of a decision ID alone.
+Delay a part carrying one selected window and verify that the decision stays pending. A complete payload missing a required window needs [recovery](#verify-the-original-dates). Separately, deliver a complete decision before the competing edits it names. A reader can check its dates immediately but must wait for any evidence still needed to verify its scope before clearing the issue.
 
 Repeat with a third device that saw only the original stays. It extends the second departure to March 22. Give that edit a UTC time after the original March 20 revision but before the tablet's March 11 edit. Keep it hidden from the phone through the decision.
 
@@ -298,6 +306,8 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 - **On reconnect.** Show that older edits and deletes cannot destroy unseen incompatible data. Delayed required dependencies need recovery or an explicit unavailable result. Empty history and an incomplete download must remain distinguishable.
 
 ## Refinement and resume point
+
+December 21 · [check the original dates](#verify-the-original-dates) for both encodings. Phase 01 exercised the four-date case in memory. Its result does not verify the new transfer format.
 
 December 21 · compare [single-record and split commits](#send-one-outer-commit). Neither layout has been verified. Keep the transport choice under [Q-03](README.md#q-03) open.
 

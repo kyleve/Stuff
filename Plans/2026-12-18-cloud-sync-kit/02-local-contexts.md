@@ -128,7 +128,7 @@ Where.cloudsyncmodel/
 
 In this sketch `Current.json` points to 002. A developer changing the model generates the next snapshot, updates the pointer and adds fixtures. The proposed files can evolve in review. The snapshot and fixtures become immutable on merge to `main`. The pointer can advance. An unrelated change leaves all three untouched.
 
-Include stable model and field IDs, encodings, defaults, relationships, deletion rules, compatibility requirements and the identities and versions of merge policies, validators and failure policies. Record each group's effective [rule for hidden edits](#when-a-hidden-arrival-can-return), even when it uses the default. Retain retired IDs so an old device's field cannot acquire a new meaning. Omit incidental Swift names, declaration order and build metadata when they have no effect on stored data or behavior.
+Include stable model and field IDs, encodings, defaults, relationships, deletion rules, compatibility requirements and the identities and versions of merge policies, validators and failure policies. Include each validator’s [declared inputs](#what-travels-with-an-edit) so a change to the required evidence gets a compatibility review. Record each group's effective [rule for hidden edits](#when-a-hidden-arrival-can-return), even when it uses the default. Retain retired IDs so an old device's field cannot acquire a new meaning. Omit incidental Swift names, declaration order and build metadata when they have no effect on stored data or behavior.
 
 Require an explicit compatibility decision for a changed rule. Compare two models with identical fields but different rules for same-day stays. A descriptor cannot detect every change inside a Swift function. Pair declared rule versions with [historical behavior tests](03-transport.md#replay-past-models).
 
@@ -181,9 +181,26 @@ WhereCore supplies deterministic, side-effect-free rules. A [static validator](R
 
 CloudSyncKit runs the same domain rules for a sheet save, a short transaction, an outer save and a complete import. For a sheet, check the changes and everything needed to validate them in the parent's draft. The outer save rechecks the surviving tree against the current root. A local failure leaves the receiving context unchanged and creates no commit, notification of a successful save or upload. Keep the draft for correction while permitted. An import keeps unresolved evidence staged and never creates a local edit. [Missing inputs and unsupported versions](#observe-a-result-across-types) must be handled before invoking a policy.
 
+### What travels with an edit?
+
+The traveler moves the shared day between two stays from March 10 to March 12. The [date validator](README.md#what-crosses-the-boundary) needs both windows of each stay. For this rule, the commit carries four date windows and changes only two. These illustrative days stand for complete date windows.
+
+| Stay | Authored edit | Unchanged input carried with its original revision |
+| --- | --- | --- |
+| First, March 1–10 | Departure becomes March 12 | Arrival March 1 at revision 17 |
+| Second, March 10–20 | Arrival becomes March 12 | Departure March 20 at revision 42 |
+
+WhereCore declares the fields a validator needs and identifies the two stays in the confirmed move. CloudSyncKit takes the required values from the same view it validated. Include each unchanged input’s actual value, object and field identity, original revision, author and time. The caller supplies no separate list of reads. Reading an unrelated stay while editing adds nothing. If a field was legitimately absent, preserve that absence and the applicable model version. A read fallback creates no field revision.
+
+The receiver can check the authored pairs from the commit alone. Carrying March 1 does not create a new arrival edit, settle a conflict by itself or give March 1 a later timestamp. If the tablet independently moved arrival to March 5, [the two stays can now read 5–12 and 12–20](03-transport.md#verify-the-original-dates).
+
+If the combined dates are invalid, a [pair fallback](#which-dates-should-survive) can select the pair the author validated. Check the complete merged result against the receiver’s state before applying it.
+
+For the [two pending sheets](#rolling-back-a-child), A changes arrival from 9 to 1 and B changes departure from 10 to 8. B validated against A’s March 1 and its revision. Using the root’s March 9 would make B appear invalid. Check both authored pairs on outer save and retry after restart. In a separate run undo B first. No edit or validation evidence from B may enter the export.
+
 ### When a failure policy runs
 
-A validator may run several times while a merge tries different combinations. A failed check inside `.mergeIfValid` lets the merge try its fallback. In the second row, rejecting the entire commit at the first failed check would discard a valid solution.
+A validator may run several times while a merge tries different combinations. A failed check inside `.mergeIfValid` lets the merge try its fallback. In the [March 9–8 merge](#when-to-validate), rejecting the entire commit at the first failed check would discard a valid solution.
 
 Require a failure policy for **every declared validator**. The [model sketch](README.md#what-crosses-the-boundary) puts `onFailure: .reject` beside the rule. Alternatively, generated registration could require one argument per validator. Add a second validator to a model that already has one. Require a compiler diagnostic identifying the missing policy on the new validator. Supply it and check that the same example compiles. A shared policy can serve many validators. There is no implicit default.
 
@@ -352,7 +369,7 @@ The phone still shows March 1–12 and 12–20. The tablet shortened the second 
 | Dismiss the prompt | 1–12 and 12–20 | Nothing. Only local presentation changes. |
 | Explicitly choose “Keep these dates” after reviewing both versions | 1–12 and 12–20 | Apply both stays together and clear this conflict once the decision and its inputs are verified. |
 
-**The choice itself is a change.** On a successful outer save, commit the decision with its own identity, author and time. Identify the revisions reviewed and the selected values. Preserve the original revision, author and edit time of every selected field. A comparison of field values alone would miss this decision. Generating fresh date edits could override a change the traveler never saw.
+**The choice itself is a change.** On a successful outer save, commit the decision with its own identity, author and time. Identify the revisions reviewed and include the selected date windows as [validation inputs](#what-travels-with-an-edit). Preserve the original revision, author and edit time of every selected field. A comparison of field values alone would miss this decision. Generating fresh date edits could override a change the traveler never saw.
 
 Recheck the competing revisions before accepting the choice. Notify issue observers when it takes effect even if the dates stay the same. Neither of the first two actions creates a commit or queues an upload. A retry of the last action must reuse its commit identity.
 
@@ -437,6 +454,8 @@ An [unsupported experimental development copy](04-where.md#replacing-an-experime
 Keep `.resyncRequired` across restart while a fresh download is needed. Stay locked with Retry while offline or while [an upload is uncertain](03-transport.md#test-a-development-replacement). Preserve device-only consent and account and version checks. Install the replacement and retire the old queue together only after [verifying the download](03-transport.md#verify-the-first-download). This local replacement sends no tombstones and never resets the shared history.
 
 ## Refinement and resume point
+
+December 21 · inspect [both roles of a date](#what-travels-with-an-edit) in the queued commit. Verify that the declarations capture the required values without tracking arbitrary reads.
 
 December 21 · verify the [durable queue and indexed values](#save-current-values-and-pending-work-together) through two offline saves. The in-memory replay predates immutable commit transfer.
 
