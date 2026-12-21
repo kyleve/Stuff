@@ -19,9 +19,10 @@ the feature [`Where/AGENTS.md`](../AGENTS.md) and this module's
 Locations shows every configured primary region with recorded days.
 If the selected year includes visits outside those regions, **Elsewhere**
 appears at the bottom of the Locations browse pane. The row stays pinned above
-the tab bar and its location status accessory as the cards scroll. If all visits
-were elsewhere, Locations explains why there are no primary cards and keeps the
-same row.
+the tab bar and its location status accessory. Cards scroll behind the row,
+and the bottom inset lets the last item scroll fully above it. If all visits
+were elsewhere, Locations explains why there are no primary cards and keeps
+the same row.
 
 The row counts distinct days with a visit outside the primary regions. A day
 spent in a primary region and two other regions counts once in the row and
