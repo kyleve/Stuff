@@ -4,6 +4,7 @@ import { bartMatrix } from '../bart/bart-displays.ts';
 import { colorBanks, lampBanks } from './lamp-banks.ts';
 import type { BaySign } from './bay-art.ts';
 import { ledSpill } from './led-spill.ts';
+import { blindMaterial } from '../muni/rollsign-light.ts';
 import { siemensMatrix } from '../muni/siemens-matrix.ts';
 import { box, place, texture, type ScenePlate } from '../../rendering/scene-parts.ts';
 
@@ -140,18 +141,23 @@ export function display(scene: THREE.Scene, sign: BaySign, plate: ScenePlate, th
         face.computeVertexNormals();
     }
     const map = texture(plate.canvas);
-    const material = plate.emission ? new THREE.MeshLambertMaterial({
-        map, color: 0xe0cec2,
-        emissiveMap: texture(plate.emission),
-        emissive: sign.option === 'Inside' ? 0xffdf69 : sign.style === 'breda' ? 0xffefc3 : 0xfffaf2,
-        emissiveIntensity: 1.07,
-    }) : new THREE.MeshStandardMaterial({
-        map, color: cloth ? 0x80817e : 0x302e2a, roughness: cloth ? .86 : .72, metalness: .17,
-        emissiveMap: map, emissive: 0xffffff, emissiveIntensity: cloth ? .88 : led ? .95 : 1.11,
-        alphaTest: .48,
-    });
+    let material: THREE.Material;
+    if (cloth && plate.emission) {
+        material = blindMaterial(sign, map, texture(plate.emission));
+    } else if (plate.emission) {
+        material = new THREE.MeshLambertMaterial({
+            map, color: 0xe0cec2, emissiveMap: texture(plate.emission),
+            emissive: sign.option === 'Inside' ? 0xffdf69 : sign.style === 'breda' ? 0xffefc3 : 0xfffaf2,
+            emissiveIntensity: 1.07,
+        });
+        if (!thumbnail) backlitGlass(scene, plate.emission, w, sign);
+    } else {
+        material = new THREE.MeshStandardMaterial({
+            map, color: 0x302e2a, roughness: .72, metalness: .17, alphaTest: .48,
+            emissiveMap: map, emissive: 0xffffff, emissiveIntensity: .95,
+        });
+    }
     place(scene, face, material, [0, 0, 0]);
-    if (plate.emission && !thumbnail) backlitGlass(scene, plate.emission, w, sign);
     if (led) diodes(scene, sign, plate, thumbnail);
     if (sign.style.startsWith('breda') && sign.option === 'Front') {
         const hot = !sign.lighting || sign.lighting === 'station' || sign.lighting === 'night';

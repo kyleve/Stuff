@@ -1,6 +1,6 @@
 import type { BaySign, View } from '../bay/bay-art.ts';
-import { emissionLayer, indicator } from './breda-surface.ts';
-import { brushes, reflectGlass, softLayer } from '../bay/cab-glass.ts';
+import { indicator } from './breda-surface.ts';
+import { brushes, emissionLayer, reflectGlass, softLayer } from '../bay/cab-glass.ts';
 import type { Lighting } from '../../rendering/lighting.ts';
 import { ledSpill } from '../bay/led-spill.ts';
 import { siemensMatrix } from './siemens-matrix.ts';

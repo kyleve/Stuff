@@ -61,6 +61,19 @@ export function brushes(ctx: CanvasRenderingContext2D) {
     return { box, disk, line, vertical, horizontal, halo, screw };
 }
 
+export function emissionLayer(ctx: CanvasRenderingContext2D) {
+    const layer = document.createElement('canvas');
+    layer.width = ctx.canvas.width;
+    layer.height = ctx.canvas.height;
+    const output = layer.getContext('2d')!;
+    // Three.js samples RGB alone for emission. Composite on black so
+    // partially covered pixels retain their brightness at the glass edge.
+    output.fillStyle = '#000';
+    output.fillRect(0, 0, layer.width, layer.height);
+    output.setTransform(ctx.getTransform());
+    return output;
+}
+
 // Defocus reflections and light spill in sign coordinates. Small, resampled
 // layers avoid a second full-resolution buffer and work without Canvas filters.
 export function softLayer(

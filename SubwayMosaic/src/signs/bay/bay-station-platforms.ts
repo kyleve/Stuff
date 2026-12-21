@@ -27,7 +27,12 @@ export function suspended(scene: THREE.Scene, w: number, h: number, classic: boo
             box(scene, dark, [3.2, .084, .34], [x, ceiling - .042, -5.3]);
             box(scene, diffuser, [3.02, .062, .24], [x, ceiling - .076, -5.3]);
         }
-        lamp(scene, 0xfff2d9, 6.4, [-2, ceiling - .42, -5.3]);
+        // This older sign has painted lettering. A second row of
+        // fluorescents on the platform side lights the face at night.
+        for (const side of [-1, 1]) {
+            lamp(scene, 0xfff2d9, 1.46, [side * 2, ceiling - .51, -5.3]);
+            lamp(scene, 0xfff6e9, 12, [side * w * .24, ceiling - .36, 2.48]);
+        }
     } else {
         // Looking along the island platform, the fluorescent troffers
         // converge behind the sign on either side of the center piers.
