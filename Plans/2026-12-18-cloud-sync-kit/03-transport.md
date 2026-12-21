@@ -91,7 +91,9 @@ For a [confirmed move](02-local-contexts.md#declaring-a-linked-move), preserve e
 
 Preserve enough evidence of [the revision used for the edit](02-local-contexts.md#when-a-later-edit-can-leave-a-gap) to distinguish a concurrent split from a deliberate gap. The receiver’s latest revision, delivery order and edit time cannot establish that the author edited the result of the move. Reverse delivery for separate saves and retry both. Preserve child order within one save. A retry must keep the original basis even after the sender downloads the move.
 
-Split the [three-stay save](02-local-contexts.md#one-save-two-shared-days) between the A–B move to March 16 and the B–C move to March 20. Interrupt delivery. After restart, neither move may appear until the whole save is verified. Complete the transfer in both orders and retry it. Publish the four changed endpoints together. Preserve enough information to distinguish the two links even when they share a commit and the middle stay.
+Start with March 1–10, 10–15 and 15–25 for stays A, B and C. Split the payload of [one `RescheduleStay` action](02-local-contexts.md#when-to-use-one-action) between the A–B move to March 16 and the B–C move to March 20. Interrupt delivery. After restart, neither move may appear until the whole save is verified. Complete the transfer in both orders and retry it.
+
+Recover one action with two independent links. Validate all three stays together using B’s authored March 16–20 and the unchanged outer dates of March 1 and 25. Publish the four changed endpoints together. If the A–B part arrives first, do not reject B as 16–15. If the B–C part arrives first, do not commit 10–20.
 
 Try these two encodings for the same linked move. Force a split in the test even if the move fits comfortably in one record.
 

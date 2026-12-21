@@ -270,9 +270,7 @@ Try the deliberate gap both across saves and as a second child in the same edito
 | Save B with both neighbors | 1–**16** | **16–20** | **20**–25 |
 | Reopen B, deselect moving A and change only B’s arrival | 1–16 | **17**–20 | 20–25 |
 
-The first save changes four endpoints. Link A’s departure to B’s arrival and B’s departure to C’s arrival. Check all three stays together. Undoing the pending edit restores all four endpoints and removes both links. If either move fails, the editor accepts neither.
-
-One possible [nested action](#declaring-a-linked-move) moves B’s departure and C’s arrival first, then A’s departure and B’s arrival. That gives B valid intermediate dates of 10–20. Moving arrival first would give 16–15, which cannot be accepted as a child commit. A single action could also declare both pairs and validate the complete change. Either way the editor accepts one undo step and publishes once.
+The first save uses [one `RescheduleStay` action](#when-to-use-one-action) to change four endpoints. Link A’s departure to B’s arrival and B’s departure to C’s arrival. Undoing the pending action restores all four endpoints and removes both links. If either move fails, the editor accepts neither.
 
 The change from 16 to 17 releases only the first link. Here a gap means the stays no longer share a travel day. March 16 and 17 are consecutive, so the calendar still covers both days.
 
@@ -282,6 +280,27 @@ To check the second link, let the Mac save C’s arrival as March 21 at a later 
 | --- | --- |
 | March 15, before the Mac saw the move | **No.** The edit competes with the B–C move. Keep the split unresolved. |
 | March 20, after the Mac saw the move | **Yes.** The deliberate follow-up releases the B–C link too. |
+
+### When to use one action
+
+**Validate the complete reschedule in one action.** Moving B from March 10–15 to 16–20 works whichever date the traveler enters first. Entering arrival first briefly gives 16–15. Those dates can exist in a draft, but cannot form a [valid stay](../../Where/WhereCore/Sources/Forecasting/PlannedStay.swift#L73-L91) or a child commit. Entering departure first gives a valid 10–20 that the traveler never chose to save.
+
+Illustrative Swift for the preview with both neighbors confirmed. Each declaration defines a separate link. The sketch omits the mutation, validators and failure policies.
+
+```swift
+@SyncAction
+@LinkedFields(\.previous.departure, \.stay.arrival)
+@LinkedFields(\.stay.departure, \.next.arrival)
+struct RescheduleStay {
+    let previous: PlannedStay
+    let stay: PlannedStay
+    let next: PlannedStay
+}
+```
+
+Stage the final values together. Check all three stays and both shared days before accepting one action commit in the editor. Neither 16–15 nor 10–20 gets a revision of its own. The caller never has to sort the changes into a valid sequence.
+
+Use [nested actions](#declaring-a-linked-move) when each step is a complete operation that can pass validation against the parent draft at that point. For example, a traveler can accept a destination change, then reschedule the stay and undo just the reschedule. Every accepted child still passes validation. Only the outer save publishes the result.
 
 ### What if the tablet loses the date?
 
