@@ -1,4 +1,3 @@
-import { sceneMode } from '../rendering/context.ts';
 import { histories } from '../mosaic/history.ts';
 import { previews } from './previews.ts';
 import { byId } from '../rendering/painting.ts';
@@ -182,7 +181,7 @@ export function setupLibrary(
         browse();
     };
     empty.querySelector('button')!.onclick = () => {
-        mode.value = sceneMode();
+        mode.value = '3d';
         reset('all');
         query.focus();
     };
@@ -236,9 +235,6 @@ export function setupLibrary(
         grid.replaceChildren();
     };
     byId('library-button').onclick = () => {
-        const scene = mode.options[0];
-        scene.value = sceneMode();
-        scene.text = scene.value === '3d' ? '3D' : 'Standard';
         mode.value = rendering();
         dialog.showModal();
         reset(currentFamily());

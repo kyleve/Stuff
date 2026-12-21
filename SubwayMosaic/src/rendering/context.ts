@@ -10,7 +10,3 @@ export function modelSurface() {
     canvas.addEventListener('webglcontextlost', () => { surface = undefined; }, { once: true });
     return surface;
 }
-
-export function sceneMode() {
-    return modelSurface() ? '3d' : '2d';
-}

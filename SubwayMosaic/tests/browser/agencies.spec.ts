@@ -3,6 +3,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { examplesFor } from '../../src/signs/agencies.ts';
 import { interactionPreview, waitForPreview } from './preview.ts';
+import { prepareWebGL } from './webgl.ts';
 
 async function ready(page: Page) {
     await waitForPreview(page);
@@ -23,8 +24,11 @@ async function download(page: Page) {
     return readFile(await (await pending).path());
 }
 
-test.beforeEach(async ({ page, context }) => {
-    await interactionPreview(context);
+test.beforeEach(async ({ page, context }, { tags }) => {
+    if (tags.includes('@draft')) {
+        test.slow();
+        await prepareWebGL(page, 4);
+    } else await interactionPreview(context);
     await page.goto('./');
     await ready(page);
 });
@@ -107,53 +111,87 @@ test('vehicle changes preserve the destination and distinguish a line name from 
     expect(svg).not.toContain('Judah');
 });
 
-test('isolated PNGs retain the PCC’s rounded corners and the BART route LEDs', async ({ page }) => {
-    async function isolated(agency: string, family: string) {
-        await choose(page, agency);
-        await choose(page, family);
+test('the isolated PCC casing stays rounded in both fitted and square PNGs', { tag: '@draft' }, async ({ page }) => {
+    await choose(page, 'muni');
+    await choose(page, 'streetcar');
+    for (const square of [false, true]) {
         await page.locator('#export-button').click();
         await page.locator('#include-wall').uncheck();
-        await page.locator('input[name=size][value="2048"]').check();
-        return 'data:image/png;base64,' + (await download(page)).toString('base64');
-    }
-
-    const streetcar = await isolated('muni', 'streetcar');
-    const train = await isolated('bart', 'bartTrain');
-    const samples = await page.evaluate(async ({ streetcar, train }) => {
-        async function pixels(src: string) {
+        if (square) {
+            await page.getByLabel('Custom', { exact: true }).check();
+            await page.getByLabel('Exact dimensions').check();
+            await page.locator('#export-width').fill('640');
+            await page.locator('#export-height').fill('640');
+        } else await page.locator('input[name=size][value="2048"]').check();
+        const png = 'data:image/png;base64,' + (await download(page)).toString('base64');
+        const result = await page.evaluate(async src => {
             const image = new Image();
             image.src = src;
             await image.decode();
+            const { width, height } = image;
             const ctx = document.createElement('canvas').getContext('2d')!;
-            ctx.canvas.width = image.width;
-            ctx.canvas.height = image.height;
+            ctx.canvas.width = width;
+            ctx.canvas.height = height;
             ctx.drawImage(image, 0, 0);
-            return ctx.getImageData(0, 0, image.width, image.height);
+            const { data } = ctx.getImageData(0, 0, width, height);
+            const alpha = (x: number, y: number) => data[(y * width + x) * 4 + 3];
+            // The isolated camera leaves transparent space even in a fitted PNG.
+            // Find the rim on each axis before checking the four curved corners.
+            const midX = Math.floor(width / 2), midY = Math.floor(height / 2);
+            let top = 0, left = 0;
+            while (top < midY && !alpha(midX, top)) top++;
+            while (left < midX && !alpha(left, midY)) left++;
+            const x = left + 2, y = top + 2;
+            const right = width - x - 1, bottom = height - y - 1;
+            return {
+                width, height, top, left,
+                corners: [alpha(x, y), alpha(right, y), alpha(x, bottom), alpha(right, bottom)],
+                rim: alpha(midX, y), side: alpha(x, midY),
+            };
+        }, png);
+        expect(result.width).toBe(square ? 640 : 2048);
+        if (square) {
+            expect(result.height).toBe(640);
+            expect(result.top).toBeGreaterThan(160);
         }
-        const pcc = await pixels(streetcar);
-        const alpha = (x: number, y: number) => pcc.data[4 * (y * pcc.width + x) + 3];
-        const right = pcc.width - 3, bottom = pcc.height - 3;
-        const bart = await pixels(train);
-        // Inside the blue 16×16 route square, white LED cores lift the red
-        // channel and blue light spills into the gaps. Skip the shaded rim.
-        const pixel = (x: number, y: number) =>
-            4 * (Math.floor(y * bart.height / 88) * bart.width + Math.floor(x * bart.width / 736));
+        expect(result.left).toBeLessThan(result.width * .1);
+        expect(result).toMatchObject({ corners: [0, 0, 0, 0], rim: 255, side: 255 });
+    }
+});
+
+test('an isolated BART train PNG keeps the route LEDs and their blue glow', { tag: '@draft' }, async ({ page }) => {
+    await choose(page, 'bart');
+    await choose(page, 'bartTrain');
+    await page.locator('#export-button').click();
+    await page.locator('#include-wall').uncheck();
+    await page.locator('input[name=size][value="2048"]').check();
+    const png = 'data:image/png;base64,' + (await download(page)).toString('base64');
+    const samples = await page.evaluate(async src => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        const { width, height } = image;
+        const ctx = document.createElement('canvas').getContext('2d')!;
+        ctx.canvas.width = width;
+        ctx.canvas.height = height;
+        ctx.drawImage(image, 0, 0);
+        const { data } = ctx.getImageData(0, 0, width, height);
+        // The isolated camera centers the 736 by 88 panel with 10% extra space.
+        // Sample the centers and gaps inside the blue 16 by 16 route square.
+        const scale = Math.min(width / 736, height / 88) / 1.1;
+        const pixel = (x: number, y: number) => 4 * (Math.floor(height / 2 + (y - 44) * scale) * width
+            + Math.floor(width / 2 + (x - 368) * scale));
         let coreLift = 0, blueSpill = 0, count = 0;
         for (let y = 16; y < 72; y += 4) {
             for (let x = 16; x < 72; x += 4) {
                 const gap = pixel(x, y);
-                coreLift += bart.data[pixel(x + 2, y + 2)] - bart.data[gap];
-                blueSpill += bart.data[gap + 2];
+                coreLift += data[pixel(x + 2, y + 2)] - data[gap];
+                blueSpill += data[gap + 2];
                 count++;
             }
         }
-        return {
-            corners: [alpha(2, 2), alpha(right, 2), alpha(2, bottom), alpha(right, bottom)],
-            rim: alpha(pcc.width / 2, 3), coreLift: coreLift / count, blueSpill: blueSpill / count,
-        };
-    }, { streetcar, train });
-    expect(samples.corners).toEqual([0, 0, 0, 0]);
-    expect(samples.rim).toBe(255);
+        return { coreLift: coreLift / count, blueSpill: blueSpill / count };
+    }, png);
     expect(samples.coreLift).toBeGreaterThan(35);
     expect(samples.blueSpill).toBeGreaterThan(170);
 });
@@ -196,7 +234,7 @@ test('the agency library opens a bilingual sign and its editable link restores t
     await expect(other.locator('#notice')).toContainText('could not be read');
 });
 
-test('BART platform variants keep Montgomery and can export a portrait arrivals wallpaper', async ({ page }) => {
+test('BART platform variants keep Montgomery and can export a portrait arrivals wallpaper', { tag: '@draft' }, async ({ page }) => {
     await choose(page, 'bart');
     await page.locator('#library-button').click();
     await expect(page.locator('#library-family optgroup[label=BART] option')).toHaveText(['All BART', 'Platform', 'Lightbox', 'Wayfinding', 'Train', 'Arrivals']);

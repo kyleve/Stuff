@@ -44,17 +44,18 @@ export function previews(root: HTMLElement | null) {
                     continue;
                 }
                 const obsolete = () => !canvas.isConnected;
-                const preview = (sample: Artwork) => raster({
-                    design: sample, width: sample.view ? 400 : 620, wall: true,
+                const image = await raster({
+                    design, width: design.view ? 400 : 620, wall: true,
                     preview: 'wide', vectorProof: draftPreview,
                 }, obsolete);
-                let image = await preview(design);
-                if (!image && design.view && !obsolete()) {
-                    image = await preview({ ...design, view: undefined });
-                }
-                if (image && !obsolete()) {
+                if (obsolete()) continue;
+                if (image) {
                     draw(canvas, image);
                     canvas.dataset.loaded = '';
+                } else {
+                    const empty = document.createElement('small');
+                    empty.textContent = 'Preview unavailable';
+                    canvas.replaceWith(empty);
                 }
             }
         } finally {

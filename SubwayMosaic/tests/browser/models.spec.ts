@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { webGLTimeout, prepareWebGL } from './webgl.ts';
-import { disableWebGL, waitForPreview } from './preview.ts';
+import { interactionPreview, waitForPreview } from './preview.ts';
 
 const boeing = './#v=3&style=boeing&name=Ocean+Beach&line=N&detail=Judah&option=&wear=0.1';
 const stationLink = './#v=2&kind=station&wear=0.1&placement=platform&name=Prospect+Park&detail=&routes=&accessible=0&elevator=';
@@ -28,22 +28,10 @@ async function open(page: Page, id: string) {
     await ready(page);
 }
 
-async function reopenWithoutWebGL(page: Page, url = page.url()) {
-    await disableWebGL(page);
-    // A fragment change alone would keep the previous WebGL context.
-    await page.goto('about:blank');
-    await page.goto(url);
-    await waitForPreview(page, 20_000);
-    await expect(page.locator('#notice')).toContainText('3D is unavailable');
-    await expect(page.locator('#sign')).toBeVisible();
-    await expect(page.locator('#sign')).not.toHaveAttribute('aria-label', /3D scene/);
-}
-
 test.beforeEach(async ({ page }, { tags }) => {
     test.slow();
-    test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), 'WebGL 2 required');
     const mosaic = tags.includes('@mosaic');
-    await prepareWebGL(page);
+    await prepareWebGL(page, tags.includes('@tiled') ? 4 : 3);
     await page.goto(mosaic ? './' : tags.includes('@vehicle') ? boeing : stationLink);
     await ready(page);
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', /^3D scene,/);
@@ -133,32 +121,31 @@ test('changing lighting preserves unfinished mosaic fields and the painted tile 
     await page.locator('#directions-tab').click();
     await expect(page.locator('#direction-0')).toHaveValue('');
     await expect(page.locator('#direction-1')).toHaveValue('EXIT');
-    await reopenWithoutWebGL(page, url);
+    // Start a fresh editor so undo and the encoded paint come from the link.
+    await page.goto('about:blank');
+    await page.goto(url);
+    await ready(page);
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /^3D scene,/);
     await expect(page.locator('#undo')).toBeEnabled();
-    expect(await copyLink(page)).toBe(url.replace('&view=model', ''));
+    expect(await copyLink(page)).toBe(url);
 });
 
-test('the Boeing preview shows both ivory pillars in 3D and in the fallback', { tag: '@vehicle' }, async ({ page }) => {
+test('the Boeing preview shows both ivory pillars in 3D', { tag: '@vehicle' }, async ({ page }) => {
     await expect(page.locator('#sign-mode')).toBeHidden();
-    async function checkPillars() {
-        const sides = await page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => {
-            const { width, height } = canvas;
-            const row = canvas.getContext('2d')!.getImageData(0, height / 2, width, 1).data;
-            return [false, true].map(right => {
-                let ivory = 0;
-                // The rubber gasket is darker than the painted car body.
-                for (let x = 0; x < width * .1; x++) {
-                    const i = 4 * (right ? width - 1 - x : x);
-                    if (Math.min(row[i], row[i + 1], row[i + 2]) > 110) ivory++;
-                }
-                return ivory / width;
-            });
+    const sides = await page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => {
+        const { width, height } = canvas;
+        const row = canvas.getContext('2d')!.getImageData(0, height / 2, width, 1).data;
+        return [false, true].map(right => {
+            let ivory = 0;
+            // The rubber gasket is darker than the painted car body.
+            for (let x = 0; x < width * .1; x++) {
+                const i = 4 * (right ? width - 1 - x : x);
+                if (Math.min(row[i], row[i + 1], row[i + 2]) > 110) ivory++;
+            }
+            return ivory / width;
         });
-        for (const side of sides) expect(side).toBeGreaterThan(.012);
-    }
-    await checkPillars();
-    await reopenWithoutWebGL(page);
-    await checkPillars();
+    });
+    for (const side of sides) expect(side).toBeGreaterThan(.012);
 });
 
 test('vehicle styles stay in 3D and keep their line or car number', { tag: ['@vehicle', '@draft'] }, async ({ page }) => {
@@ -218,7 +205,12 @@ test('Prince St keeps its deep blue field in 3D and responds to station lighting
     expect(night.brightness).toBeGreaterThan(station.brightness * .1);
     expect(night.brightness).toBeLessThan(station.brightness * .95);
 
-    await reopenWithoutWebGL(page);
+    // Compare the same crop against the unlit vector proof to catch
+    // washed-out tiles without depending on exact GPU color values.
+    const width = Number(await page.locator('#sign').getAttribute('width'));
+    await interactionPreview(page, { width });
+    await page.reload();
+    await ready(page);
     const reference = await sample();
     expect(station.cobalt).toBeGreaterThan(reference.cobalt * .8);
     expect(station.brightness).toBeGreaterThan(reference.brightness * .8);

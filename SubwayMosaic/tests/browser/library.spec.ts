@@ -16,7 +16,7 @@ test('compare networks using a custom name, open a sign and keep the original fa
     await expect(cards).toHaveText(['Powell', 'Powell', 'Powell Street Station', 'Powell · Lightbox', 'Powell · 1973']);
     await page.check('#library-try');
     await expect(page.locator('#library-text')).toHaveValue('Sunset');
-    await expect(page.locator('#library-view option')).toHaveText(['Standard', 'Flat']);
+    await expect(page.locator('#library-view option')).toHaveText(['3D', 'Flat']);
     await page.locator('.station-star').nth(1).click();
     await cards.nth(1).click();
     await expect(page.locator('[data-agency="bart"]')).toHaveAttribute('aria-pressed', 'true');
@@ -40,7 +40,7 @@ test('compare networks using a custom name, open a sign and keep the original fa
     await page.selectOption('#library-view', 'flat');
     await page.selectOption('#library-family', 'bart');
     await page.locator('#library-empty button').click();
-    await expect(page.locator('#library-view')).toHaveValue('2d');
+    await expect(page.locator('#library-view')).toHaveValue('3d');
     await expect(page.locator('.station-meta').getByText('Muni').first()).toBeAttached();
 });
 

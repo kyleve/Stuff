@@ -147,6 +147,12 @@
     flex: 1.5;
 }
 
+.export-choices label:has(:disabled) {
+    color: var(--quiet);
+    border-color: var(--line);
+    pointer-events: none;
+}
+
 .export-choices label:hover {
     background: var(--soft);
 }

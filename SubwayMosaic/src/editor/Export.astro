@@ -29,7 +29,7 @@ const icons = {
                         <legend>File format</legend>
                         <div class="export-choices">
                             <label><input id="png" type="radio" name="format" value="png" checked />PNG</label>
-                            <label><input type="radio" name="format" value="svg" />SVG</label>
+                            <label><input id="svg" type="radio" name="format" value="svg" />SVG</label>
                         </div>
                     </fieldset>
                     <fieldset id="frame-options">
@@ -104,7 +104,7 @@ const icons = {
                     </div>
                     <p id="size-error" role="alert"></p>
                 </fieldset>
-                <p id="vector-detail" hidden>Editable vector tiles with simplified shading. Resize freely in a vector editor.</p>
+                <p id="vector-detail" hidden></p>
             </fieldset>
             <div class="export-actions">
                 <button id="share-image" hidden>Share PNG</button>

@@ -17,8 +17,7 @@ export async function limitPreview(target: Target, width: number, draft = false)
 
 // Keep real layout, the paint worker and tile picking. Skip surface effects
 // unless the test samples them. Export proofs and files use their usual paths.
-export async function interactionPreview(target: Target, { finish = false, width = 522, webGL = false } = {}) {
-    if (!webGL) await disableWebGL(target);
+export async function interactionPreview(target: Target, { finish = false, width = 522 } = {}) {
     await limitPreview(target, width, !finish);
 }
 

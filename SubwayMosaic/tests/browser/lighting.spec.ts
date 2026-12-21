@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { interactionPreview, waitForPreview } from './preview.ts';
+import { waitForPreview } from './preview.ts';
+import { prepareWebGL, webGLTimeout } from './webgl.ts';
 
 function pixels(page: Page, selector = '#sign') {
     return page.locator(selector).evaluate((canvas: HTMLCanvasElement) => {
@@ -10,40 +11,38 @@ function pixels(page: Page, selector = '#sign') {
     });
 }
 
-test.beforeEach(async ({ context }) => {
-    await interactionPreview(context, { finish: true });
-});
-
-test('the selected environment follows each draft and SVG previews omit photographic effects', async ({ page }) => {
+test('the selected environment follows each draft and SVG previews omit photographic effects', { tag: '@finish' }, async ({ page }) => {
+    test.slow();
+    await prepareWebGL(page, 12);
     await page.goto('./');
     const light = page.locator('#sign-lighting');
-    await waitForPreview(page);
+    await waitForPreview(page, webGLTimeout());
     await page.locator('#materials-tab').click();
     const station = await pixels(page);
     await page.locator('#tile-lighting').selectOption('night');
-    await waitForPreview(page);
+    await waitForPreview(page, webGLTimeout());
     expect(await pixels(page)).toBeLessThan(station);
     await page.locator('[data-agency=muni]').click();
     await page.locator('[data-family=lrv]').click();
     await page.locator('[data-vehicle=breda]').click();
-    await waitForPreview(page);
+    await waitForPreview(page, webGLTimeout());
     const results = new Set<number>();
     for (const id of ['station', 'sunset', 'night', 'studio', 'daylight']) {
         await light.selectOption(id);
-        await waitForPreview(page);
+        await waitForPreview(page, webGLTimeout());
         results.add(await pixels(page));
     }
     expect(results.size).toBe(5);
     await page.locator('#bay-name').fill('Sunset');
     await page.locator('[data-agency=mta]').click();
-    await waitForPreview(page);
+    await waitForPreview(page, webGLTimeout());
     await expect(page.locator('#tile-lighting')).toHaveValue('night');
     await page.locator('[data-agency=muni]').click();
-    await waitForPreview(page);
+    await waitForPreview(page, webGLTimeout());
     await expect(light).toHaveValue('daylight');
     await page.locator('#export-button').click();
     const proof = async () => {
-        await expect(page.locator('#download')).toBeEnabled();
+        await expect(page.locator('#download')).toBeEnabled({ timeout: webGLTimeout() });
         return pixels(page, '#proof');
     };
     const png = await proof();

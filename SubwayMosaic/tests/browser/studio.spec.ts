@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { webGLTimeout, prepareWebGL } from './webgl.ts';
+import { webGLTimeout, prepareWebGL, requireWebGL } from './webgl.ts';
 import { AxeBuilder } from '@axe-core/playwright';
 import { interactionPreview, waitForPreview } from './preview.ts';
 
@@ -10,8 +10,8 @@ async function ready(page: Page, timeout?: number) {
 }
 
 test.beforeEach(async ({ page }, { tags }) => {
+    if (tags.includes('@png')) await requireWebGL(page, 3);
     if (tags.includes('@mosaic')) {
-        test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), 'WebGL 2 required');
         await prepareWebGL(page, 1);
     } else await interactionPreview(page);
     await page.goto('./');
@@ -38,7 +38,7 @@ test('quick edits, style, palette, weathering, zoom and reset', async ({ page })
     await page.getByLabel('Russet').check();
     await page.getByLabel('Weathering', { exact: true }).fill('98');
     await ready(page);
-    await expect(sign).toHaveAttribute('aria-label', 'WASHINGTON HEIGHTS in the Early IRT style');
+    await expect(sign).toHaveAttribute('aria-label', '3D scene, WASHINGTON HEIGHTS in the Early IRT style');
     // WebKit scrolls to reach Weathering below the IRT frame menu.
     // Compare the preview at the same scroll position as the initial view.
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -56,12 +56,12 @@ test('quick edits, style, palette, weathering, zoom and reset', async ({ page })
     await zoom.press('Escape');
     await page.getByLabel('IND', { exact: true }).check();
     await ready(page);
-    await expect(sign).toHaveAttribute('aria-label', 'WASHINGTON HEIGHTS in the IND style');
+    await expect(sign).toHaveAttribute('aria-label', '3D scene, WASHINGTON HEIGHTS in the IND style');
     await page.getByRole('button', { name: 'Try another station' }).click();
     await expect(name).not.toHaveValue('Washington Heights');
     await page.getByRole('button', { name: 'Reset', exact: true }).click();
     await ready(page);
-    await expect(sign).toHaveAttribute('aria-label', 'PRINCE ST in the Dual Contracts style');
+    await expect(sign).toHaveAttribute('aria-label', '3D scene, PRINCE ST in the Dual Contracts style');
     await expect(page.locator('#palette-name')).toHaveText('Cobalt');
     await expect(page.locator('#wear-value')).toHaveText('40%');
 });
@@ -132,7 +132,7 @@ test('invalid and blank input never exports an older design', async ({ page }) =
     }
     await name.fill('Grand St');
     await ready(page);
-    await expect(page.locator('#sign')).toHaveAttribute('aria-label', 'GRAND ST in the Dual Contracts style');
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', '3D scene, GRAND ST in the Dual Contracts style');
 });
 
 // Hold the next request on the worker so the test controls the edit or
@@ -190,13 +190,13 @@ test('a failed first worker leaves the editor and style samples recoverable on t
     await expect(page.locator('#export-button')).toBeDisabled();
     await page.locator('#name').fill('Grand St');
     await ready(page);
-    await expect(page.locator('#sign')).toHaveAttribute('aria-label', 'GRAND ST in the Dual Contracts style');
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', '3D scene, GRAND ST in the Dual Contracts style');
     await expect(page.locator('canvas[data-style][width="390"]')).toHaveCount(3);
 });
 
-test('closing Export before the worker responds skips PNG encoding', async ({ page }) => {
+test('closing Export before the worker responds skips PNG encoding', { tag: '@png' }, async ({ page }) => {
     await page.locator('#export-button').click();
-    await expect(page.locator('#download')).toBeEnabled();
+    await expect(page.locator('#download')).toBeEnabled({ timeout: webGLTimeout() });
     const render = await holdRender(page);
     await page.evaluate(() => {
         HTMLCanvasElement.prototype.toBlob = callback => {
@@ -225,7 +225,7 @@ test('a pending render preserves the last sign and clears on invalid input or co
     await expect(status).toHaveText('Updating mosaic…');
     await expect(status).toBeVisible();
     await expect(page.locator('#export-button')).toBeDisabled();
-    await expect(sign).toHaveAttribute('aria-label', 'PRINCE ST in the Dual Contracts style');
+    await expect(sign).toHaveAttribute('aria-label', '3D scene, PRINCE ST in the Dual Contracts style');
     expect(await status.evaluate((node) => getComputedStyle(node, '::before').animationName)).toBe('spin');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     expect(await status.evaluate((node) => getComputedStyle(node, '::before').animationName)).toBe('none');
@@ -239,11 +239,11 @@ test('a pending render preserves the last sign and clears on invalid input or co
     await pending.evaluate(r => r.release());
     await ready(page);
     await expect(status).toBeEmpty();
-    await expect(sign).toHaveAttribute('aria-label', 'PRINCE in the Dual Contracts style');
+    await expect(sign).toHaveAttribute('aria-label', '3D scene, PRINCE in the Dual Contracts style');
     expect(await sign.boundingBox()).toEqual(bounds);
 });
 
-test('PNG and SVG downloads reflect the current design and crop', async ({ page }) => {
+test('PNG and SVG downloads reflect the current design and crop', { tag: '@png' }, async ({ page }) => {
     await page.getByLabel('Station name').fill('23rd St.');
     await page.getByLabel('IND', { exact: true }).check();
     await page.getByLabel('Marigold').check();
@@ -270,7 +270,7 @@ test('PNG and SVG downloads reflect the current design and crop', async ({ page 
     }
 });
 
-test('a canceled PNG cannot close a reopened export sheet', async ({ page }) => {
+test('a canceled PNG cannot close a reopened export sheet', { tag: '@png' }, async ({ page }) => {
     // Control when encoding completes. A fast encoder could finish before
     // we reopen the dialog, or a slow one after the assertions have run.
     const encoder = await page.evaluateHandle(() => {
@@ -291,7 +291,7 @@ test('a canceled PNG cannot close a reopened export sheet', async ({ page }) => 
     await page.locator('#export-button').click();
     await page.getByLabel('SVG', { exact: true }).check();
     await encoder.evaluate((pending) => pending.release());
-    await expect(page.locator('#proof')).toBeVisible();
+    await expect(page.locator('#proof')).toBeVisible({ timeout: webGLTimeout() });
     await expect(page.getByRole('button', { name: 'Download SVG' })).toBeEnabled();
 });
 

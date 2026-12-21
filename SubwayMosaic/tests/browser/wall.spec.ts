@@ -2,10 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { AxeBuilder } from '@axe-core/playwright';
 import { stations } from '../../src/mosaic/stations.ts';
 import { readDesign } from '../../src/mosaic/links.ts';
-import { webGLTimeout, prepareWebGL } from './webgl.ts';
+import { webGLTimeout, prepareWebGL, requireWebGL } from './webgl.ts';
 import { interactionPreview, waitForPreview } from './preview.ts';
 
-async function ready(page: Page, timeout?: number) {
+async function ready(page: Page, timeout = test.info().tags.includes('@finish') ? webGLTimeout() : undefined) {
     await waitForPreview(page, timeout);
     await expect(page.locator('#copy-link')).toBeEnabled({ timeout });
 }
@@ -15,7 +15,11 @@ async function panel(page: Page, title: string) {
 }
 
 test.beforeEach(async ({ page }, { tags }) => {
-    await interactionPreview(page, { finish: tags.includes('@finish') });
+    if (tags.includes('@png')) await requireWebGL(page, 3);
+    if (tags.includes('@finish')) {
+        test.slow();
+        await prepareWebGL(page, 4);
+    } else await interactionPreview(page);
 });
 
 test('customize a station and restore the artwork, signs and finish on a second screen', async ({ page }) => {
@@ -73,7 +77,7 @@ test('customize a station and restore the artwork, signs and finish on a second 
     await other.locator('#reset').click();
     await ready(other);
     expect(new URL(other.url()).hash).toBe('');
-    await expect(other.locator('#sign')).toHaveAttribute('aria-label', 'PRINCE ST in the Dual Contracts style');
+    await expect(other.locator('#sign')).toHaveAttribute('aria-label', '3D scene, PRINCE ST in the Dual Contracts style');
     await other.locator('#library-button').click();
     await other.locator('.station-choice').first().click();
     await ready(other);
@@ -133,7 +137,8 @@ test('copy link works from a selected example and after editing without changing
     await page.locator('#copy-link').click();
     await expect(page.locator('#notice')).toContainText('copied');
     const href = await page.locator('body').getAttribute('data-copy');
-    expect(readDesign(new URL(href!).hash)).toEqual(stations.find(station => station.name === 'Coney Island (concept)')!.design);
+    const original = stations.find(station => station.name === 'Coney Island (concept)')!.design;
+    expect(readDesign(new URL(href!).hash)).toEqual({ ...original, view: 'model' });
     await page.locator('#second').fill('Boardwalk');
     await ready(page);
     await page.locator('#copy-link').click();
@@ -164,14 +169,14 @@ test('library and keyboard-operated design panels fit and expose accessible cont
     await expect(page.locator('#design-tab')).toBeFocused();
 });
 
-test('history navigation dismisses an export for the previous wall', async ({ page }) => {
+test('history navigation dismisses an export for the previous wall', { tag: '@png' }, async ({ page }) => {
     const suffix = '&style=dual&palette=0&wear=0.4';
     await page.goto('./#v=1&name=UNION+SQ' + suffix);
     await ready(page);
     await page.evaluate(hash => { location.hash = hash; }, '#v=1&name=GRAND+CENTRAL' + suffix);
     await expect(page.locator('#name')).toHaveValue('GRAND CENTRAL');
     await page.locator('#export-button').click();
-    await expect(page.locator('#proof')).toBeVisible();
+    await expect(page.locator('#proof')).toBeVisible({ timeout: webGLTimeout() });
     await page.goBack();
     await expect(page.locator('#export')).toBeHidden();
     await ready(page);
@@ -259,7 +264,7 @@ test('the 72 St panel can become a named tablet and keep its frame in an editabl
     await expect(page.locator('#tablet')).toBeHidden();
     await expect(page.locator('#tablet')).toHaveValue('');
 
-    // A link copied without WebGL opens in 3D on a capable browser.
+    expect(readDesign(new URL(url!).hash)?.view).toBe('model');
     const other = await page.context().newPage();
     await prepareWebGL(other, 2);
     await other.goto(url!);
@@ -268,16 +273,14 @@ test('the 72 St panel can become a named tablet and keep its frame in an editabl
     await expect(other.locator('#name')).toHaveValue('WEST SIDE');
     await expect(other.locator('#sign-mode')).toBeHidden();
     const sign = other.locator('#sign');
-    const supported = await other.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
-    if (supported) await expect(sign).toHaveAttribute('aria-label', /3D scene, WEST SIDE/);
-    else await expect(other.locator('#notice')).toContainText('3D is unavailable');
+    await expect(sign).toHaveAttribute('aria-label', /3D scene, WEST SIDE/);
     await panel(other, 'Wall');
     await expect(other.getByRole('radio', { name: '72 St · Broadway' })).toBeChecked();
     await other.getByRole('radio', { name: 'Plain tile' }).check();
     await ready(other, webGLTimeout());
     await expect(other.locator('#wall-photo')).toBeHidden();
     await expect(sign).toHaveAttribute('aria-description', 'Station wall, Plain tile');
-    if (supported) await expect(sign).toHaveAttribute('aria-label', /3D scene, WEST SIDE/);
+    await expect(sign).toHaveAttribute('aria-label', /3D scene, WEST SIDE/);
     await other.close();
 });
 

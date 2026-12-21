@@ -3,7 +3,6 @@ import { dimensions, validDimensions, validSize } from '../rendering/size.ts';
 import type { PaintRequest, PaintResult } from '../rendering/paint.worker.ts';
 import { drawSvg, fit } from '../signs/sign-render.ts';
 import { coat } from './enamel.ts';
-import { drawPost, drawScrews } from './hardware.ts';
 import { streetSky } from './sky.ts';
 import type { PlateTexture } from './street-model.ts';
 import { platesFor } from './plates.ts';
@@ -29,7 +28,7 @@ export function streetImage(job: Request) {
     const aspect = frame.exact ?? view;
     // Only shade the screen preview at this cap. PNG proofs and
     // downloads still render at the requested resolution.
-    const edge = preview && !design.flat ? Math.min(job.width, design.view ? 1600 : 2048) : job.width;
+    const edge = preview && !design.flat ? Math.min(job.width, 1600) : job.width;
     if (!validSize(aspect, edge)) return;
     const size = dimensions(aspect, edge);
     const face = plates.map(p => `<g transform="translate(${p.x} ${p.y})">${p.face}</g>`).join('');
@@ -52,31 +51,16 @@ export async function paintStreet(job: Request, obsolete?: () => boolean): Promi
         if (design.flat || job.vectorProof) {
             await drawSvg(target, image.svg);
         } else {
-            const sx = width / view.width, sy = height / view.height;
             // Bound GPU textures independently from the tiled export size.
-            const scale = design.view ? Math.min(112, Math.max(sx, 36)) : sx;
+            const scale = Math.min(112, Math.max(width / view.width, 36));
             for (const plate of plates) {
                 const texture = await coat(plate, design, scale, obsolete);
                 if (!texture) return null;
                 textures.push(texture);
             }
             if (wall) streetSky(target, view, design.lighting);
-            if (design.view) {
-                const { photographStreet } = await import('./street-model.ts');
-                if (obsolete?.() || !photographStreet(target, design, textures, view, wall)) return null;
-            } else {
-                target.setTransform(sx, 0, 0, sy, -view.x * sx, -view.y * sy);
-                if (wall) drawPost(target, plates, view, design);
-                for (const [i, plate] of plates.entries()) {
-                    target.save();
-                    target.beginPath();
-                    target.roundRect(plate.x, plate.y, plate.width, plate.height, plate.radius);
-                    target.clip();
-                    target.drawImage(textures[i].color, plate.x, plate.y, plate.width, plate.height);
-                    drawScrews(target, plate, i === 0, design);
-                    target.restore();
-                }
-            }
+            const { photographStreet } = await import('./street-model.ts');
+            if (obsolete?.() || !photographStreet(target, design, textures, view, wall)) return null;
         }
         if (obsolete?.()) return null;
         return { width, height, aspect, pixels: target.getImageData(0, 0, width, height).data };

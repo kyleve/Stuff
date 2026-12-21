@@ -1,5 +1,5 @@
 import type { BayPanel, BaySign } from '../bay/bay-art.ts';
-import { brushes, emissionLayer, reflectGlass, softLayer } from '../bay/cab-glass.ts';
+import { brushes, emissionLayer, softLayer } from '../bay/cab-glass.ts';
 import { random } from '../../rendering/geometry.ts';
 import type { Lighting } from '../../rendering/lighting.ts';
 import { bredaFront, bredaInterior, type Cell } from './muni-displays.ts';
@@ -125,13 +125,11 @@ export function indicator(ctx: CanvasRenderingContext2D, x: number, y: number, l
     ctx.restore();
 }
 
-export function paintBreda(
-    ctx: CanvasRenderingContext2D, sign: BaySign, panel: BayPanel, light: Lighting,
-) {
+export function paintBreda(ctx: CanvasRenderingContext2D, sign: BaySign, panel: BayPanel) {
     const { box, vertical, screw, disk } = brushes(ctx);
     const { width, height } = panel;
-    const model = sign.view === 'model';
-    const lamp = model ? emissionLayer(ctx) : ctx;
+    const light = sign.lighting ?? 'station';
+    const lamp = emissionLayer(ctx);
     if (sign.option === 'Inside') {
         const { cells } = bredaInterior(sign);
         box(0, 0, width, height, vertical(0, height, '#292420', '#0b090c', '#19151a', '#110e0e'));
@@ -142,13 +140,11 @@ export function paintBreda(
             for (const x of [8, width - 8]) screw(x, y, 2.1);
         }
         backlight(lamp, cells, width, height, light);
-        return model ? lamp.canvas : undefined;
+        return lamp.canvas;
     }
     const { cells } = bredaFront(sign);
     const day = light === 'daylight';
     ctx.save();
-    // Keep the lens flare inside the physical panel, including on a
-    // transparent PNG padded to a custom aspect ratio.
     ctx.beginPath();
     ctx.rect(0, 0, width, height);
     ctx.clip();
@@ -166,12 +162,10 @@ export function paintBreda(
     for (const x of [3, 45, width - 46, width - 3]) {
         for (const y of [6, 145]) screw(x, y, 1.25);
     }
-    // The model already has a continuous windshield above the lamps.
-    if (!model) reflectGlass(ctx, width, light);
     for (const y of [1, 149]) {
         for (let x = 0; x < width; x += 1.5) disk(x, y, .53, '#000000ab');
     }
     box(1, 1.3, width - 3, .47, '#f7eed952');
     ctx.restore();
-    return model ? lamp.canvas : undefined;
+    return lamp.canvas;
 }

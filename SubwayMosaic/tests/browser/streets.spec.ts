@@ -4,7 +4,10 @@ import { interactionPreview, waitForPreview } from './preview.ts';
 import { webGLTimeout, prepareWebGL } from './webgl.ts';
 
 test.beforeEach(async ({ page }, { tags }) => {
-    if (!tags.includes('@model')) await interactionPreview(page, { finish: tags.includes('@finish') });
+    if (tags.includes('@finish')) {
+        test.slow();
+        await prepareWebGL(page, 7);
+    } else if (!tags.includes('@model')) await interactionPreview(page);
 });
 
 test('Streets and Transit keep unfinished drafts and share the full-window selector', async ({ page }) => {
@@ -98,7 +101,7 @@ test('era changes keep the draft, isolate the blue plate, and restore the street
     await light.selectOption('sunset');
     for (const value of ['highway', 'aluminum', 'modern', 'blue']) {
         await era.selectOption(value);
-        await waitForPreview(page);
+        await waitForPreview(page, webGLTimeout());
         await expect(page.locator('#street-name')).toHaveValue('Market');
         await expect(page.locator('#export-button')).toBeEnabled();
     }
@@ -111,7 +114,7 @@ test('era changes keep the draft, isolate the blue plate, and restore the street
     await expect(light).toHaveValue('sunset');
     await era.selectOption('embossed');
     await expect(page.locator('#street-block')).toHaveValue('1952');
-    await waitForPreview(page);
+    await waitForPreview(page, webGLTimeout());
     const pixels = () => page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => {
         const sample = document.createElement('canvas');
         sample.width = 120;
@@ -121,12 +124,12 @@ test('era changes keep the draft, isolate the blue plate, and restore the street
     });
     const golden = await pixels();
     await page.locator('#street-wear').fill('92');
-    await waitForPreview(page);
+    await waitForPreview(page, webGLTimeout());
     expect(await pixels()).not.toBe(golden);
     await page.locator('#flat-mode').check();
     await expect(page.locator('#street-wear')).toBeHidden();
     await expect(light).toBeHidden();
-    await page.getByRole('radio', { name: 'Standard', exact: true }).check();
+    await page.getByRole('radio', { name: '3D', exact: true }).check();
     await expect(page.locator('#street-wear')).toHaveValue('92');
     await expect(light).toHaveValue('sunset');
 });
@@ -137,16 +140,19 @@ test('Scott keeps the block through a 3D failure, retry and return to Flat', { t
     await page.goto('./#v=4&city=sf&era=embossed&name=Scott&block=1400&arrow=right&view=flat');
     await waitForPreview(page);
     await expect(page.locator('#flat-mode')).toBeChecked();
-    test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), 'WebGL 2 required');
     await failNextImage(page);
     await page.getByRole('radio', { name: '3D', exact: true }).check();
     await waitForPreview(page);
-    await expect(page.locator('#notice')).toContainText('3D is unavailable');
-    await expect(page.locator('#sign')).toHaveAttribute('aria-label', /^San Francisco.*Scott.*1400/);
-    await expect(page.locator('#export-button')).toBeEnabled();
+    const message = page.locator('#message');
+    await expect(message).toHaveText('Could not render this design. Edit it to try again.');
+    await expect(page.locator('#sign')).toBeHidden();
+    await expect(page.locator('#export-button')).toBeDisabled();
+    await expect(page.locator('#street-block')).toHaveValue('1400');
     await page.locator('#sign-lighting').selectOption('sunset');
     await waitForPreview(page, webGLTimeout());
-    await expect(page.locator('#notice')).toBeEmpty();
+    await expect(message).toBeEmpty();
+    await expect(page.locator('#sign')).toBeVisible();
+    await expect(page.locator('#export-button')).toBeEnabled();
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', /3D scene.*Scott.*1400/);
     await page.locator('#flat-mode').check();
     await waitForPreview(page);

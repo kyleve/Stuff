@@ -32,13 +32,8 @@ test('a legacy lightbox opens in 3D and exports as a flat SVG or transparent sce
     });
     await page.goto(link);
     await ready(page);
-    const supported = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
     const model = page.locator('#mode-3d');
     await expect(page.locator('#sign-mode')).toBeHidden();
-    if (!supported) {
-        await expect(page.locator('#notice')).toContainText('3D is unavailable');
-        return;
-    }
     expect(files.length).toBeGreaterThan(0);
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', /3D close-up.*Powell/);
     await expect(model).toBeChecked();
@@ -74,10 +69,6 @@ test('a legacy lightbox opens in 3D and exports as a flat SVG or transparent sce
 test('the 3D proof reserves clock space before rounding and fills the widest supported crop', async ({ page }) => {
     await page.goto(link + '&view=3d');
     await ready(page);
-    if (!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))) {
-        await expect(page.locator('#notice')).toContainText('3D is unavailable');
-        return;
-    }
     await expect(page.locator('#mode-3d')).toBeChecked();
     await page.locator('#export-button').click();
     await page.locator('#wallpaper').check();
@@ -112,36 +103,67 @@ test('the 3D proof reserves clock space before rounding and fills the widest sup
     expect(colors).toBeGreaterThan(5);
 });
 
-test('a 3D link without WebGL keeps the text and lighting in a working front view', { tag: '@fallback' }, async ({ page }) => {
+test('without WebGL a 3D link keeps its edits and exports only SVG', { tag: '@fallback' }, async ({ page }) => {
+    await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', { value: undefined });
+    });
     await page.goto(link + '&view=3d&env=sunset');
     await ready(page);
-    await expect(page.locator('#notice')).toContainText('3D is unavailable');
-    await expect(page.locator('#sign-mode')).toBeHidden();
-    const sign = page.locator('#sign');
-    await expect(sign).toHaveAttribute('aria-label', /Powell/);
-    await expect(sign).not.toHaveAttribute('aria-label', /3D/);
+    await expect(page.locator('#message')).toContainText('WebGL 2');
+    await expect(page.locator('#progress')).toBeEmpty();
+    await expect(page.locator('#sign')).toBeHidden();
+    await expect(page.locator('#zoom')).toBeDisabled();
     await expect(page.locator('#sign-lighting')).toHaveValue('sunset');
-    await expect(page.locator('#bay-name')).toHaveValue('Powell');
     await page.locator('#bay-name').fill('Market');
     await ready(page);
-    await expect(sign).toHaveAttribute('aria-label', /Market/);
-    await expect(page.locator('#notice')).toBeEmpty();
+    await page.locator('#copy-link').click();
+    const url = await page.locator('#manual-link').inputValue();
+    expect(url).toContain('name=Market');
+    expect(url).toContain('view=3d');
+    expect(url).toContain('env=sunset');
+    await page.keyboard.press('Escape');
 
-    await page.locator('[data-family=bartArrivals]').click();
-    await page.locator('#bay-name').fill('Fruitvale');
-    await page.locator('#bay-option').selectOption('3');
+    await page.locator('#export-button').click();
+    await expect(page.locator('#png')).toBeDisabled();
+    await expect(page.locator('#svg')).toBeChecked();
+    expect((await download(page)).toString()).toContain('Market');
+    await page.locator('#library-button').click();
+    await expect(page.locator('.station-choice small').first()).toHaveText('Preview unavailable');
+});
+
+test('without WebGL mosaics show an error and Flat signs still export PNG', { tag: '@fallback' }, async ({ page }) => {
+    await page.goto('./');
     await ready(page);
-    await expect(sign).toHaveAttribute('aria-label', /Fruitvale/);
-    await expect(page.locator('#bay-name')).toHaveValue('Fruitvale');
-    await expect(page.locator('#bay-option')).toHaveValue('3');
-    await expect(page.locator('[data-family=bartArrivals]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#message')).toContainText('WebGL 2');
+    await expect(page.locator('#sign')).toBeHidden();
+    await page.locator('#export-button').click();
+    await expect(page.locator('#png')).toBeDisabled();
+    await page.keyboard.press('Escape');
 
-    // A direct sign link leaves the mosaic styles off the shared worker
-    // until the first visit to the tile editor.
+    await page.locator('[data-family=station]').click();
+    await expect(page.locator('#message')).toContainText('Switch to Flat');
+    await page.locator('#flat-mode').check();
+    await ready(page);
+    await expect(page.locator('#sign')).toBeVisible();
+    await expect(page.locator('#message')).toBeEmpty();
+    await page.locator('#export-button').click();
+    await expect(page.locator('#png')).toBeEnabled();
+    await expect(page.locator('#png')).toBeChecked();
+    await page.locator('input[value="1024"]').check();
+    expect((await download(page)).subarray(1, 4).toString()).toBe('PNG');
+    await page.locator('#mode-3d').check();
+    await ready(page);
+    await expect(page.locator('#sign')).toBeHidden();
+    await expect(page.locator('#message')).toContainText('WebGL 2');
+});
+
+test('a direct sign link defers mosaic samples until the tile editor opens', { tag: '@draft' }, async ({ page }) => {
+    await page.goto(link);
+    await ready(page);
     const samples = page.locator('canvas[data-style][width="390"]');
     await expect(samples).toHaveCount(0);
     await page.locator('[data-agency=mta]').click();
-    await expect(page.getByRole('radio', { name: 'Standard', exact: true })).toBeChecked();
+    await expect(page.getByRole('radio', { name: '3D', exact: true })).toBeChecked();
     await page.locator('[data-family=mosaic]').click();
     await ready(page);
     await expect(samples).toHaveCount(3);
@@ -149,7 +171,7 @@ test('a 3D link without WebGL keeps the text and lighting in a working front vie
     const name = await page.locator('#name').inputValue();
     await ready(page);
     await expect(page.locator('#sign-mode')).toBeHidden();
-    await expect(sign).toHaveAttribute('aria-label', name + ' in the Dual Contracts style');
+    await expect(page.locator('#sign')).toHaveAttribute('aria-label', '3D scene, ' + name + ' in the Dual Contracts style');
 });
 
 const arrival = './#v=3&style=bart-arrival&name=Millbrae&line=%2F+Caltrain&detail=8-car%2C+YL+line&option=2&wear=0.1';
@@ -157,7 +179,6 @@ const arrival = './#v=3&style=bart-arrival&name=Millbrae&line=%2F+Caltrain&detai
 test('Lightbox and Arrivals keep their own lighting, wording and camera', { tag: '@draft' }, async ({ page }) => {
     await page.goto(link + '&view=platform&env=night');
     await ready(page);
-    if (!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))) return;
     const name = page.locator('#bay-name');
     const sign = page.locator('#sign');
     await expect(page.locator('[data-family=lightbox]')).toHaveAttribute('aria-pressed', 'true');
@@ -182,7 +203,6 @@ test('Lightbox and Arrivals keep their own lighting, wording and camera', { tag:
 test('a 3D arrival exports the edited wording and stays in 3D when a library example replaces it', { tag: '@draft' }, async ({ page }) => {
     await page.goto(arrival + '&env=daylight');
     await ready(page);
-    test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), 'WebGL 2 required');
     const name = page.locator('#bay-name');
     const model = page.locator('#mode-3d');
     await name.fill('East Bay');
@@ -206,11 +226,6 @@ test('a 3D arrival exports the edited wording and stays in 3D when a library exa
 test('changing lit LEDs alters the red light on the canopy above the board', async ({ page }) => {
     await page.goto(arrival + '&view=led&env=night');
     await ready(page);
-    if (!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))) {
-        await expect(page.locator('#bay-name')).toHaveValue('Millbrae');
-        await expect(page.locator('#notice')).toContainText('3D is unavailable');
-        return;
-    }
     await expect(page.locator('[data-family=bartArrivals]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#mode-3d')).toBeChecked();
     async function reflectedRed() {

@@ -165,6 +165,17 @@
     overflow-wrap: anywhere;
 }
 
+.station-choice small,
+.archive-edit small {
+    display: grid;
+    grid-column: 1 / -1;
+    width: 100%;
+    place-items: center;
+    color: var(--quiet);
+}
+
+.archive-edit small,
+.station-choice small,
 .station-choice canvas {
     aspect-ratio: 2.9;
     object-fit: contain;

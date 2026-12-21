@@ -1,14 +1,9 @@
 import { bayStyle } from './agencies.ts';
-import { rect, type BayPanel, type BaySign } from './bay/bay-art.ts';
+import { rect, type BaySign } from './bay/bay-art.ts';
 import { validateBay } from './bay/bay-links.ts';
-import { paintBartDisplay } from './bart/bart-display-surface.ts';
-import { paintBreda } from './muni/breda-surface.ts';
-import { finishPanel, surfaceFor } from './panel-finish.ts';
 import { exportFrame, type View } from '../mosaic/layout.ts';
 import { framedPanel } from './muni/lrv-front.ts';
-import { paintElectronic } from './muni/muni-electronic.ts';
-import type { FinishRequest, PaintRequest, PaintResult } from '../rendering/paint.worker.ts';
-import { paintRollsign } from './muni/rollsign-surface.ts';
+import type { PaintRequest, PaintResult } from '../rendering/paint.worker.ts';
 import { fontFamily, panels, type Measure } from './sign-layout.ts';
 import { validateSign } from './sign-links.ts';
 import { plate, scuffs, setting } from './sign-surface.ts';
@@ -94,26 +89,6 @@ export function signImage(job: SignRequest, measure: Measure) {
     return { svg, aspect, ...size, box, view, boards: image.boards ?? [box], panel: image.panel };
 }
 
-export function display(
-    context: CanvasRenderingContext2D, design: BaySign, panel: BayPanel, view: View, wall: boolean,
-) {
-    const box = { x: 0, y: 0, width: panel.width, height: panel.height };
-    switch (design.style) {
-        case 'breda':
-            return paintBreda(context, design, panel, design.lighting ?? 'station');
-        case 'breda-color':
-        case 'siemens':
-            return paintElectronic(context, design, box, view, wall);
-        case 'pcc':
-        case 'boeing':
-            return paintRollsign(context, design, panel, view, wall);
-        case 'bart-vehicle':
-        case 'bart-arrival':
-            paintBartDisplay(context, design, box, view, wall);
-            break;
-    }
-}
-
 export async function drawSvg(context: CanvasRenderingContext2D, svg: string) {
     const image = new Image();
     const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
@@ -135,7 +110,7 @@ async function photographSign(job: SignRequest, measure: Measure) {
     const aspect = frame.exact ?? frame.wallpaper ?? { width: ratio, height: 1 };
     if (!validSize(aspect, job.width)) return null;
     // The lightbox uses the editable plate. The arrival board builds its
-    // lamps directly from the same letter layout as the 2D version.
+    // lamps directly from the same letter layout as the editable SVG.
     let face: HTMLCanvasElement | undefined;
     if (design.view !== 'led') {
         const plate = signImage({ design, width: 2624, wall: false, format: 'svg' }, measure);
@@ -163,47 +138,31 @@ async function photographSign(job: SignRequest, measure: Measure) {
     }
 }
 
-export async function paintSign(job: SignRequest): Promise<PaintResult | FinishRequest> {
+export async function paintSign(job: SignRequest): Promise<PaintResult> {
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d')!;
     const measure: Measure = (line, size, weight, family = fontFamily) => {
         context.font = weight + ' ' + size + 'px ' + family;
         return context.measureText(line).width;
     };
-    if (job.design.view && job.format === 'raster' && !job.vectorProof) {
+    if (!isFlat(job.design) && job.format === 'raster' && !job.vectorProof) {
+        if (!job.design.view) return null;
         if (job.design.view !== 'model') return photographSign(job, measure);
         const { renderModel } = await import('./sign-model.ts');
         return job.obsolete?.() ? null : renderModel(job, measure);
     }
     const scene = signImage(job, measure);
     if (!scene) return null;
-    const { svg, aspect, width, height, box, view, panel } = scene;
+    const { svg, aspect, width, height } = scene;
     if (job.format === 'svg') return svg;
     canvas.width = width;
     canvas.height = height;
-    const { design, wall } = job;
-    const vectorProof = job.vectorProof || isFlat(design);
-    const lighting = design.lighting ?? 'station';
-    const surface = surfaceFor(design);
-    if (vectorProof || wall || surface !== 'breda') await drawSvg(context, svg);
-    const scale = width / view.width;
-    if (job.obsolete?.()) {
+    try {
+        await drawSvg(context, svg);
+        if (job.obsolete?.()) return null;
+        const pixels = context.getImageData(0, 0, width, height).data;
+        return { pixels, width, height, aspect };
+    } finally {
         canvas.width = 0;
-        return null;
     }
-    context.setTransform(scale, 0, 0, scale, -view.x * scale, -view.y * scale);
-    if (!vectorProof && panel && design.kind === 'bay') {
-        display(context, design, panel, view, wall);
-    }
-    if (!vectorProof) {
-        // The rail name board and direction plate have an open gap between them.
-        for (const board of scene.boards) finishPanel(context, design, surface, board, view, wall);
-    }
-    // Transfer the buffer to the same worker as the mosaic. Large wallpaper
-    // textures should not block text entry or dismissing the export sheet.
-    const pixels = context.getImageData(0, 0, width, height).data;
-    canvas.width = 0;
-    const image = { pixels, width, height, aspect };
-    if (vectorProof) return image;
-    return { image, view, box, surface, lighting, wear: design.wear };
 }
