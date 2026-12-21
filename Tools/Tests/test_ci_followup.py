@@ -16,9 +16,13 @@ class DocumentationFollowupTests(unittest.TestCase):
         self.repo = GitRepository(temporary.name)
         self.repository = "example/Stuff"
         self.get = self.mock("github_reader").return_value
-        self.actions = self.mock("validated_actions_run")
+        self.actions = self.mock("verified_pr_attempt")
+        self.matches = self.mock("matches_validation")
+        self.matches.side_effect = lambda jobs, config, decision: (
+            (jobs == "skip") == (decision.selection == "reused")
+        )
         self.native = self.mock("validated_native_run")
-        self.actions.return_value = "actions-url"
+        self.actions.return_value = ("actions-url", "ran")
         self.native.return_value = "native-url"
         self.pr = {
             "number": 754,
@@ -34,7 +38,7 @@ class DocumentationFollowupTests(unittest.TestCase):
         return context.start()
 
     def classify(self, **overrides):
-        head = self.repo.git("rev-parse", "HEAD")
+        head = overrides.get("head", self.repo.git("rev-parse", "HEAD"))
         self.pr["head"]["sha"] = head
         self.pr["base"]["sha"] = overrides.get("base", self.repo.base)
         arguments = dict(
@@ -50,6 +54,21 @@ class DocumentationFollowupTests(unittest.TestCase):
     def change(self, path="README.md", content="Updated guide\n"):
         self.repo.write(path, content)
         return self.repo.commit()
+
+    def history(self, *heads, conclusion="success"):
+        self.get.side_effect = [
+            self.pr,
+            {
+                "workflow_runs": [
+                    {
+                        "head_sha": sha,
+                        "status": "completed",
+                        "conclusion": conclusion if index == 0 else "success",
+                    }
+                    for index, sha in enumerate(heads)
+                ]
+            },
+        ]
 
     def test_full_run_must_cover_the_same_base_and_merged_tree(self):
         self.repo.git("switch", "main")
@@ -77,26 +96,54 @@ class DocumentationFollowupTests(unittest.TestCase):
         previous = self.change("Plans/Proposal/chart.svg")
         self.change("Plans/Proposal/cancelled.md")
         self.change("Plans/Proposal/README.md")
-        self.get.side_effect = [
-            self.pr,
-            {"workflow_runs": [{"head_sha": sha} for sha in (previous, middle, ran)]},
-        ]
-        self.actions.side_effect = [None, "ran"]
+        self.history(previous, middle, ran)
+        self.actions.side_effect = [("a", "skip"), ("b", "skip"), ("c", "ran")]
         result = self.classify()
         self.assertTrue(result.skip_validation)
         self.assertFalse(result.run_native or result.tla_specs)
-        expected = self.actions.call_args.kwargs["decision"]
+        expected = self.matches.call_args.args[-1]
         self.assertEqual(expected.tla_specs, ("Sync",))
         self.assertEqual(expected.selection, "native")
         self.assertEqual(
-            [call.args[2] for call in self.actions.call_args_list], [previous, ran]
+            [call.args[2] for call in self.actions.call_args_list],
+            [previous, middle, ran],
         )
-        self.assertIn(
-            "branch=plan%2Fmr-sync&status=success", self.get.call_args.args[0]
+        self.assertIn("branch=plan%2Fmr-sync&per_page=100", self.get.call_args.args[0])
+        self.assertEqual(
+            [call.kwargs["skip_native"] for call in self.native.call_args_list],
+            [True, True, False],
         )
-        self.native.assert_called_once()
         self.assertEqual(self.native.call_args.args[1], ran)
-        self.assertFalse(self.native.call_args.kwargs["skip_native"])
+
+    def test_failed_or_cancelled_newer_attempt_blocks_older_success(self):
+        code = self.change("App.swift")
+        recent = self.change()
+        self.change("Plans/Plan.md")
+        for result in ("failure", "cancelled", None):
+            with self.subTest(result=result):
+                self.history(recent, code, conclusion=result)
+                self.assertFalse(self.classify().skip_validation)
+                self.actions.assert_not_called()
+                self.native.assert_not_called()
+        self.history(recent, code)
+        self.actions.side_effect = [None, ("older", "ran")]
+        self.assertFalse(self.classify().skip_validation)
+        self.actions.assert_called_once()
+        self.native.assert_not_called()
+
+    def test_newer_missing_coverage_or_unconfirmed_skip_stops_reuse(self):
+        code = self.change("App.swift")
+        recent = self.change()
+        self.change("Plans/Plan.md")
+        for status in ("ran", "skip"):
+            with self.subTest(status=status):
+                self.history(recent, code)
+                self.actions.return_value = ("newer", status)
+                self.native.reset_mock()
+                self.native.side_effect = [None, "older-success"]
+                self.assertFalse(self.classify().skip_validation)
+                self.native.assert_called_once()
+                self.assertEqual(self.native.call_args.args[1], recent)
 
     def test_scoped_checks_require_complete_evidence_or_run_again(self):
         write_model(self.repo.root, "Sync")
@@ -106,11 +153,11 @@ class DocumentationFollowupTests(unittest.TestCase):
         result = self.classify()
         self.assertFalse(result.skip_validation or result.run_native)
         self.assertEqual(result.tla_specs, ("Sync",))
-        self.assertEqual(self.actions.call_args.kwargs["decision"], result)
         self.native.assert_not_called()
-        self.actions.return_value = "ran"
+        self.actions.return_value = ("actions-url", "ran")
         self.native.return_value = None
         self.assertEqual(self.classify(), result)
+        self.assertEqual(self.matches.call_args.args[-1], result)
         self.native.assert_called_once()
         self.assertTrue(self.native.call_args.kwargs["skip_native"])
         self.native.return_value = "verified"
@@ -126,6 +173,44 @@ class DocumentationFollowupTests(unittest.TestCase):
         self.change()
         self.assertFalse(self.classify(base=base).skip_validation)
         self.actions.assert_not_called()
+
+    def test_checkout_must_match_the_merge_of_the_event_revisions(self):
+        self.change("Where/WhereUI/Tests/Widget.swift", "// test")
+        head = self.change()
+        self.repo.git("switch", "main")
+        base = self.change("main.py", "# main")
+        self.repo.git("merge", "--no-ff", "-m", "Test merge", "topic")
+        checkout = self.repo.git("rev-parse", "HEAD")
+        self.assertTrue(
+            self.classify(base=base, head=head, checkout=checkout).skip_validation
+        )
+        other = self.change("Package.swift", "// a different graph")
+        self.assertFalse(
+            self.classify(base=base, head=head, checkout=other).skip_validation
+        )
+        self.native.assert_called_once()
+        self.actions.assert_called_once()
+
+    def test_docs_on_both_trees_cannot_change_the_pr_diff_base(self):
+        self.repo.git("switch", "main")
+        base = self.change("Other.md")
+        self.repo.git("switch", "topic")
+        self.change("Where/WhereUI/Tests/Widget.swift", "// test")
+        self.repo.git("merge", "--no-ff", "--no-commit", "main")
+        self.change()
+        self.assertFalse(self.classify(base=base).skip_validation)
+        self.actions.assert_not_called()
+
+    def test_another_bundle_or_policy_change_needs_its_own_validation(self):
+        self.change("Where/WhereUI/Tests/Widget.swift", "// test")
+        self.change()
+        self.assertTrue(self.classify().skip_validation)
+        for path in ("Where/WhereCore/Tests/Store.swift", ".circleci/selection.py"):
+            with self.subTest(path=path):
+                self.change(path, "// new input")
+                self.assertFalse(self.classify().skip_validation)
+        self.native.assert_called_once()
+        self.actions.assert_called_once()
 
     def test_code_unsafe_docs_empty_or_unavailable_diff_cannot_reuse(self):
         self.change("app.py", "code")

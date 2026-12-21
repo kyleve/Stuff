@@ -3,7 +3,7 @@ import json
 import unittest
 from unittest.mock import Mock
 
-from Tools.ci_actions_evidence import validated_actions_run
+from Tools.ci_actions_evidence import matches_validation, validated_actions_run
 from Tools.ci_changes import Decision
 from Tools.repository import repository_root
 
@@ -199,6 +199,15 @@ class ActionsEvidenceTests(unittest.TestCase):
                                 check["conclusion"] = result
                                 self.assertIsNone(self.select(), check["name"])
                         check["conclusion"] = expected
+
+    def test_reused_attempt_explains_a_skip_but_cannot_prove_execution(self):
+        skipped = Decision("reused", "")
+        self.populate(skipped)
+        self.assertTrue(matches_validation(self.jobs, self.config, skipped))
+        self.assertIsNone(self.select())
+        self.assertIsNone(self.select(decision=Decision("native", "")))
+        self.jobs["Tool Tests"]["conclusion"] = "failure"
+        self.assertFalse(matches_validation(self.jobs, self.config, skipped))
 
     def test_missing_or_duplicate_steps_do_not_count_as_successful_checks(self):
         for job in self.jobs.values():

@@ -102,6 +102,17 @@ def validated_actions_run(
     """Match one complete attempt to the exact worker set for its declared scope."""
     if not decision.can_reuse and decision.selection != "documentation":
         return None
+    attempt = verified_pr_attempt(
+        get, pr_number, head_sha, tree_sha, jobs_config, base_sha=base_sha
+    )
+    if not attempt:
+        return None
+    url, by_name = attempt
+    return url if matches_validation(by_name, jobs_config, decision) else None
+
+
+def verified_pr_attempt(get, pr_number, head_sha, tree_sha, jobs_config, *, base_sha):
+    """Identify the latest attempt. Callers must check its selection and workers."""
     runs = get(
         "actions/workflows/ci.yml/runs"
         f"?event=pull_request&head_sha={head_sha}&per_page=1"
@@ -129,8 +140,6 @@ def validated_actions_run(
     by_name = attempt_jobs(get, run, jobs_config)
     if not by_name or not skipped_nightly_jobs(by_name, jobs_config):
         return None
-    if not matches_validation(by_name, jobs_config, decision):
-        return None
     steps = by_name[jobs_config["classifier"]]["steps"]
     markers = {
         "Check agent guidance for PR ": f"Check agent guidance for PR #{pr_number} on tree {tree_sha}",
@@ -140,4 +149,4 @@ def validated_actions_run(
         completed_step(steps, name, prefix=prefix) for prefix, name in markers.items()
     ):
         return None
-    return attempt_url(run)
+    return attempt_url(run), by_name

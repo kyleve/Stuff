@@ -93,6 +93,25 @@ def previous_main_tip(get, revision, merged_at):
     return None
 
 
+def contains_main(root, get, before, head):
+    # When a squash or rebase leaves the PR head out of the checkout, ask
+    # GitHub for the merge base of these exact commits.
+    result = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", before, head],
+        cwd=root,
+        capture_output=True,
+        timeout=10,
+    )
+    if result.returncode != 128:
+        return result.returncode == 0
+    comparison = get(f"compare/{before}...{head}?per_page=1")
+    return (
+        comparison["status"] == "ahead"
+        and comparison["base_commit"]["sha"] == before
+        and comparison["merge_base_commit"]["sha"] == before
+    )
+
+
 def validated_pr(root, repository, revision, tree, get, before, classify_push):
     # An associated PR alone can also describe an older ancestor or a commit
     # pushed directly to main. Require this exact commit to be the PR's merge.
@@ -139,6 +158,10 @@ def validated_pr(root, repository, revision, tree, get, before, classify_push):
     # workflow only runs TLC on the models selected for its own diff.
     landed = classify_push(before)
     if not (landed.can_reuse or landed.skip_validation):
+        return None
+    # The selected three-dot PR diff must start at the actual previous main
+    # tip. Together with the tree check this fixes every input, including modes.
+    if not contains_main(root, get, before, head):
         return None
     actions = validated_actions_run(
         get,

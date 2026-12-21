@@ -4,7 +4,7 @@ import json
 import subprocess
 from urllib.parse import quote
 
-from Tools.ci_actions_evidence import validated_actions_run
+from Tools.ci_actions_evidence import matches_validation, succeeded, verified_pr_attempt
 from Tools.ci_merge_validation import github_reader
 from Tools.ci_native_evidence import validated_native_run
 
@@ -25,25 +25,43 @@ def previous_heads(root, base, head, docs_only):
         yield revision
 
 
-def successful_heads(get, branch, candidates):
-    # The original code run may have been cancelled by a docs push. A later
-    # green run may itself have skipped the workers. Bound provider requests
-    # by checking the newest and oldest green candidates in this series.
+def prior_runs(get, branch, candidates):
+    # One push can contain several commits. Look up the heads GitHub actually
+    # tested, including failures that would be invisible in a green-only list.
     if len(candidates) == 1:
         return candidates
     runs = get(
         "actions/workflows/ci.yml/runs?event=pull_request"
-        f"&branch={quote(branch, safe='')}&status=success&per_page=100"
+        f"&branch={quote(branch, safe='')}&per_page=100"
     )["workflow_runs"]
-    successful = {run["head_sha"] for run in runs}
-    eligible = [sha for sha in candidates if sha in successful]
-    if len(eligible) <= 2:
-        return eligible
-    return [eligible[0], eligible[-1]]
+    latest = {}
+    for run in runs:
+        latest.setdefault(run["head_sha"], run)
+    # Bound calls to both providers. Never jump over a failed or pending
+    # attempt to reach an older success for the same inputs.
+    eligible = []
+    for sha in candidates:
+        if sha in latest:
+            if not succeeded(latest[sha]):
+                break
+            eligible.append(sha)
+            if len(eligible) == 3:
+                break
+    return eligible
 
 
 def validated_followup(
-    root, repository, number, base, head, token, decision, docs_only
+    root,
+    repository,
+    number,
+    base,
+    head,
+    token,
+    decision,
+    docs_only,
+    *,
+    checkout,
+    skipped,
 ):
     candidates = list(previous_heads(root, base, head, docs_only))
     if not candidates:
@@ -65,32 +83,44 @@ def validated_followup(
     # Actions tests a synthetic merge. A rename on main can turn a Markdown
     # edit on the branch into a change to a build input in that merge.
     current_tree = git(root, "merge-tree", "--write-tree", base, head)
-    for prior in successful_heads(get, pr["head"]["ref"], candidates):
+    if checkout and git(root, "rev-parse", f"{checkout}^{{tree}}") != current_tree:
+        return None
+    # The selector uses the three-dot PR diff. Merging main into the branch
+    # can change its starting point even when only documentation changed.
+    start = git(root, "merge-base", "--all", base, head)
+    if len(start.splitlines()) != 1:
+        return None
+    for prior in prior_runs(get, pr["head"]["ref"], candidates):
+        if git(root, "merge-base", "--all", base, prior) != start:
+            return None
         tested_tree = git(root, "merge-tree", "--write-tree", base, prior)
         if not docs_only(tested_tree, current_tree):
-            continue
-        actions = validated_actions_run(
-            get,
-            number,
-            prior,
-            tested_tree,
-            jobs["github_actions"],
-            base_sha=base,
-            decision=decision,
+            return None
+        config = jobs["github_actions"]
+        attempt = verified_pr_attempt(
+            get, number, prior, tested_tree, config, base_sha=base
         )
-        if not actions:
-            continue
+        if not attempt:
+            return None
+        actions, by_name = attempt
+        # A green skip explains why this head has no worker results. Only
+        # cross it when both providers confirm that exact decision.
+        reused = matches_validation(by_name, config, skipped)
+        if not reused and not matches_validation(by_name, config, decision):
+            return None
         native = validated_native_run(
             get,
             prior,
             repository,
             number,
             jobs["circleci"],
-            skip_native=not decision.run_native,
-            mr_review_only=decision.selection == "review",
+            skip_native=reused or not decision.run_native,
+            mr_review_only=not reused and decision.selection == "review",
             base_sha=base,
         )
-        if native:
+        if not native:
+            return None
+        if not reused:
             return (
                 f"Only documentation changed since PR #{number} passed at {prior}. "
                 f"GitHub Actions: {actions} · CircleCI: {native}"

@@ -205,7 +205,7 @@ class MergedValidationTests(unittest.TestCase):
         self.assertEqual(result.selection, "full")
         self.assertEqual(("Compaction",), result.tla_specs)
 
-    def test_tests_and_source_pushes_both_require_every_model_and_full_native(self):
+    def test_tests_and_source_pushes_require_every_model_and_native_coverage(self):
         write_model(self.repo.root, "Compaction")
         write_model(self.repo.root, "Visibility")
         self.squash("tests", "Where/WhereCore/Tests/Replica.swift", "// test")
@@ -213,6 +213,49 @@ class MergedValidationTests(unittest.TestCase):
         self.native.reset_mock()
         self.squash("source", "Where/WhereCore/Sources/Replica.swift", "// code")
         self.assert_requires_landed_specs(("Compaction", "Visibility"))
+
+    def test_same_tree_cannot_reuse_a_selection_with_a_different_merge_base(self):
+        self.squash("tests", "Where/WhereUI/Tests/Widget.swift", "// test")
+        divergent = self.repo.git(
+            "commit-tree", self.tree, "-p", self.old_main, "-m", "Unrelated branch"
+        )
+        self.pr["head"]["sha"] = divergent
+        self.responses[f"git/commits/{divergent}"] = {
+            "sha": divergent,
+            "tree": {"sha": self.tree},
+        }
+        self.assertFalse(self.classify().skip_validation)
+        self.actions.assert_not_called()
+        self.native.assert_not_called()
+
+    def test_squash_outside_local_history_requires_pinned_ancestry(self):
+        self.squash("tests", "Where/WhereUI/Tests/Widget.swift", "// test")
+        head = "e" * 40
+        self.pr["head"]["sha"] = head
+        self.responses[f"git/commits/{head}"] = {
+            "sha": head,
+            "tree": {"sha": self.tree},
+        }
+        path = f"compare/{self.before}...{head}?per_page=1"
+        comparison = {
+            "status": "ahead",
+            "base_commit": {"sha": self.before},
+            "merge_base_commit": {"sha": self.before},
+        }
+        for mismatch in (
+            {"status": "diverged"},
+            {"base_commit": {"sha": self.old_main}},
+            {"merge_base_commit": {"sha": self.old_main}},
+        ):
+            with self.subTest(mismatch=mismatch):
+                self.responses[path] = comparison | mismatch
+                self.assertFalse(self.classify().skip_validation)
+        self.actions.assert_not_called()
+        self.native.assert_not_called()
+        self.responses[path] = comparison
+        self.assertTrue(self.classify().skip_validation)
+        for provider in (self.native, self.actions):
+            self.assertEqual(provider.call_args.kwargs["base_sha"], self.before)
 
     def test_full_proof_cannot_rule_out_affected_models_without_a_valid_diff(self):
         self.responses["activity?ref=refs/heads/main&per_page=1"] = []

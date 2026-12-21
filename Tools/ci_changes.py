@@ -453,7 +453,16 @@ def classify_changes(
 
         try:
             evidence = validated_followup(
-                root, repository, int(pr_number), base, head, token, decision, docs_only
+                root,
+                repository,
+                int(pr_number),
+                base,
+                head,
+                token,
+                decision,
+                docs_only,
+                checkout=checkout,
+                skipped=Decision("reused", ""),
             )
         except Exception as error:
             print(
