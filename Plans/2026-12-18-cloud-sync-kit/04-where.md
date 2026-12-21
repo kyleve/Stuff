@@ -234,6 +234,10 @@ Use a separate synthetic example. An Ontario stay with arrival and departure bot
 
 Run the Ontario save [on either side of the upgrade](03-transport.md#the-same-edit-on-either-side-of-an-upgrade). First let the service accept it under v6 and lose the reply. Then start again and leave it queued until v7. Require one planned Ontario day with the same visit ID, author and references in both runs. Verify the overnight stay survives. Repeat from an earlier supported revision that skips an app release. Verify each required transition in order.
 
+Run the same [local migration](03-transport.md#one-upgrade-independent-local-migrations) independently on a phone and a tablet with different clocks, time zones and input iteration orders. Compare them with a third reader starting from a later checkpoint. Check identities, revisions, links and the planned day count. Reject code that generates a fresh ID per device or uses the current local date. Inspect the export queues. With all source saves already accepted, neither device should have an edit to send.
+
+Queue a departure change on a v6 phone before the other devices migrate. After updating the phone, [extend the March 10 visit to March 11](03-transport.md#one-upgrade-independent-local-migrations) using that queued edit. Require one planned stay covering two days on all three readers, including the reader that started with the converted checkpoint. Check that the visit no longer contributes a separate day.
+
 Include a stay whose arrival and departure windows touch on March 10 but allow other dates. Keep it as a stay. In a separate fixture, [two independent edits](03-transport.md#the-same-edit-on-either-side-of-an-upgrade) narrow March 9–11 to exactly March 10. Require one visit even if only one edit reached a checkpoint before the upgrade. A test that converts only isolated rows would miss this case.
 
 Fail CI for a missing path, a known valid input that cannot migrate, an undeclared removal or different results after retry. A declared failure handler cannot excuse an unsupported case in the fixtures. Separately inject an unexpected conversion error. Verify rollback and retained evidence. Withhold part of a commit and require recovery of that part before conversion. A passing fixture suite cannot prove that every input will convert.
@@ -258,7 +262,7 @@ Require an independently verified restore, a trustworthy first read, a way to pr
 
 ## Refinement and resume point
 
-December 21 · exercise [migration checks](#check-migrations-before-merge) with frozen synthetic inputs after 02 and 03 establish conversion and replay. No change to Where’s actual stay rules is proposed.
+December 21 · exercise [migration checks](#check-migrations-before-merge) on independent copies of frozen synthetic inputs after 02 and 03 establish conversion and replay. No change to Where’s actual stay rules is proposed.
 
 December 21 · after 02 and 03, verify that the [stay workflow](#prove-one-workflow-before-moving-the-rest) gives the same result when one commit spans several records. Keep transfer and replay inside CloudSyncKit.
 

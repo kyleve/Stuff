@@ -91,7 +91,7 @@ Extend the [initial publication model](#publish-the-initial-history-once) with b
 
 ## Authorize a data version upgrade
 
-A v7 tablet can verify the shared v6 requirement while its user context stays closed. An automatic app update alone grants the tablet no authority to change the shared version. A new counting rule can change an existing report even when nobody edits a field. Publish the new minimum for the whole account before relying on that rule. A compatible schema change needs no upgrade.
+A v7 tablet can verify the shared v6 requirement while its user context stays closed. An automatic app update alone grants the tablet no authority to change the shared version. A new counting rule can change an existing report even when nobody edits a field. Publish the new minimum and [identify the transition](#one-upgrade-independent-local-migrations) for the whole account before relying on that rule. A compatible schema change needs no upgrade.
 
 Before sending, including on retry, recheck account identity, authority over this history, support for the target version and [WhereCore’s upgrade policy](02-local-contexts.md#who-authorizes-an-upgrade). A removed device cannot use either path. Test binding a confirmation to the account, history, generation and exact change from 6 to 7. Delay it across an account switch, replacement or removal. Reject the stale request. A confirmation for 7 cannot authorize 8. Automatic eligibility must never count as the user’s explicit choice.
 
@@ -356,7 +356,7 @@ A v6 phone saves an Ontario stay with arrival and departure both on March 10. Un
 | --- | --- |
 | Accepted under v6, reply lost | Recognize the original commit in the history or its checkpoint. Migrate the accepted stay once without resubmitting the queued copy. |
 | Still offline when another device activated v7 | Reject a delayed v6 upload. After updating, verify the account and history, check for prior acceptance and apply the declared transition to the queued change. |
-| Acceptance still unknown | Keep the original queued. Establish coverage before publishing a conversion that could duplicate an accepted stay. |
+| Acceptance still unknown | Keep the original queued until the device can establish whether the service accepted it. Only a previously unaccepted edit can be sent under the new rules. |
 
 In the first two runs, start a fresh reader. Require one visit with the same identity, day, region, references and authorship. Count exactly one planned Ontario day and leave recorded presence unchanged. Retry after a crash and then delete the visit. A late delivery of the v6 save cannot recreate it.
 
@@ -376,9 +376,29 @@ Accept both under v6 and then upgrade. The result is one March 10 visit. Now hol
 
 Force conversion to fail after changing a relationship. Keep the entire affected outer commit pending, including its children. A separate valid GPS commit can proceed if the history is admitted and its dependencies are satisfied. A sample inside the failed commit cannot publish on its own. Block access when the required baseline itself cannot be migrated.
 
-[Q-04](README.md#q-04) still needs a publication design. Compare publishing a shared converted baseline with having each device derive the same result. Race two upgraders, interrupt installation and deliver an old save after compaction. Require consistent identity, coverage and atomic visibility in either design. The earlier compaction and equivalence models do not establish these properties across upgrades.
+### One upgrade, independent local migrations
 
-Before adoption, extend the [retirement checks](#retire-a-whole-commit-tree) in PlusCal with both delivery orders and the two endpoint edits. Run `./tla-check CloudSyncKitCommitVisibility CloudSyncKitCompaction CloudSyncKitEquivalence`. Witness each order and compare a full history with a checkpoint followed by the same edits. Require counterexamples for minting a fresh visit ID on retry, dropping an unconfirmed edit on upgrade, losing a valid endpoint through premature validation and exposing a visit before its references are updated. Replay the traces against the adapter.
+**Sync the transition once. Each device converts its own copy.** The [authorized upgrade](#authorize-a-data-version-upgrade) identifies the rule to apply and where it takes effect in the history. Devices run the matching code shipped with WhereCore. Activating the upgrade requires neither a new checkpoint nor an upload for each converted object.
+
+For example, the shared history contains the March 10 Ontario stay through batch 40. Race two authorized devices upgrading from 6 to 7. Test publishing the minimum, reason and transition identity together against the [exact head revision](#what-can-change-without-a-new-batch). An upgrade at 40 changes that revision even if no new batch appears. Both devices must agree on one accepted transition. Interrupt the winner immediately after acceptance. The other device must still be able to migrate.
+
+| Starting point | How the device obtains the March 10 visit |
+| --- | --- |
+| Phone with the verified v6 history through 40 | Run the [local migration](02-local-contexts.md#migrate-ordinary-domain-objects) and install the validated result. |
+| Tablet joining from a v6 checkpoint through 37 | Recover 38–40 and apply the transition. Then merge subsequent v7 edits under the declared policies. |
+| New installation using a later verified v7 checkpoint | Read the visit from that checkpoint. Skip the transition it already covers. |
+
+A later [ordinary checkpoint](#check-checkpoint-publication) carries migrated state for the accepted history and evidence of which transitions and commits it covers. A phone’s unpublished edits stay out of that checkpoint. Keep the source evidence needed by supported late edits. A batch number alone cannot distinguish a checkpoint made just before the upgrade at 40 from one made just after it.
+
+**Can an offline edit still find the original stay?** Before the upgrade, a phone sees the March 10 Ontario stay and extends departure to March 11 offline. The shared history still ends at 40. A second device converts the stay into a visit and publishes a checkpoint that includes the transition.
+
+After the phone updates, reconcile the queued edit against both checkpoints at 40. Compare with the result if the edit had reached the service before the upgrade. Require one March 10–11 stay, the original arrival and the phone’s departure revision, with no leftover visit. Check its references and repeat the delivery. The converted checkpoint must retain enough evidence to recognize the old stay ID. Now apply the same subsequent v7 edits to both readers and compare authorship, revisions and decisions.
+
+Keep the transition verifiable through compaction. A device missing a required rule or part of the history stays locked until it can verify a supported path. Check that no device uploads a conversion as an ordinary edit.
+
+**Open in [Q-04](README.md#q-04).** Suppose the tablet activates v7 and then discovers that a stay in batch 40 cannot be converted. The phone running v6 must update, and the new app could encounter the same failure on every device. Decide whether the initiating device must validate the shared history before activation. Also establish how to prove coverage for pending commits. The earlier models do not establish either across upgrades.
+
+Before adoption, extend the [retirement checks](#retire-a-whole-commit-tree) in PlusCal with both delivery orders, the two endpoint edits, the offline extension and two checkpoints at batch 40, one before and one after the upgrade. Run `./tla-check CloudSyncKitCommitVisibility CloudSyncKitCompaction CloudSyncKitEquivalence`. Witness each order and compare a full history with a checkpoint followed by the same edits. Require counterexamples for skipping the transition based on the batch number alone, losing the extension after replacing the stay ID, minting a fresh visit ID on retry, dropping an unconfirmed edit on upgrade, losing a valid endpoint through premature validation and exposing a visit before its references are updated. Replay the traces against the adapter.
 
 ## Recover without syncing an issue
 
@@ -512,7 +532,7 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 
 ## Refinement and resume point
 
-December 21 · compare [one stay on either side of an upgrade](#the-same-edit-on-either-side-of-an-upgrade), including a lost receipt, a concurrent edit and a retry after retirement. Use standalone fixtures until the context API is available.
+December 21 · compare [one stay on either side of an upgrade](#the-same-edit-on-either-side-of-an-upgrade), including a lost receipt, a concurrent edit and a retry after retirement. Compare [independent local conversions](#one-upgrade-independent-local-migrations) with a fresh reader using the next checkpoint. Use standalone fixtures until the context API is available.
 
 December 21 · verify the [shared vector and both sheets](#send-one-outer-commit) under split delivery, retries and retirement. Distinguish common history from the exact revisions each edit used.
 

@@ -411,7 +411,7 @@ In this illustration only exact endpoints qualify. An arrival window of March 9�
 
 **WhereCore declares the transition between two model revisions.** For each incompatible change, identify how to read existing data and handle edits still queued on older devices. Use an automatic rule when a declared fallback suffices. A change to how days count may need an upgrade with no stored values to rewrite. For a custom conversion, declare ordered deterministic mutations and a failure policy. Identify destructive steps explicitly. A validation error never authorizes deletion.
 
-CloudSyncKit runs those mutations in a private migration context. Give WhereCore ordinary domain values valid under the source model and the familiar [draft and relationship operations](#proposed-context-api) for the destination model. Keep SwiftData rows, serialized commits and transport details inside CloudSyncKit.
+Each device runs the same declared mutations in its own private CloudSyncKit migration context. Give WhereCore ordinary domain values valid under the source model and the familiar [draft and relationship operations](#proposed-context-api) for the destination model. Keep SwiftData rows, serialized commits and transport details inside CloudSyncKit.
 
 Illustrative Swift for one conversion. `OriginalTrips` and `TripsWithVisits` name source and destination model snapshots. Their minimum data versions are 6 and 7 respectively. The transition carries unchanged stays forward. The sketch omits registration and the mapping of references.
 
@@ -428,6 +428,10 @@ struct ConvertSameDayStays {
 ```
 
 The owner replaces the stay with one visit for the same region and day. Derive the visit’s identity consistently from the original stay and update its references together. A retry or a second device must identify the same visit. Never assign a new edit time based on when a device upgraded.
+
+**A migration is local work.** Once the device verifies the [shared transition](03-transport.md#one-upgrade-independent-local-migrations), it can install the converted values without waiting for another device’s database. Converting an accepted stay preserves the original edit revisions and creates no user commit or upload. A real offline save still needs reconciliation. Keep its authored tree and identity through [recovery](03-transport.md#the-same-edit-on-either-side-of-an-upgrade).
+
+Try installing the validated values and the model revision they now use in one local transaction. Bind both to the verified account, history, generation and covered commits. Crash before and after installation. Retrying from the old state and reopening the installed state must both leave one visit and the same outstanding saves. Never mark a queued v6 commit as converted just because the local database now uses v7.
 
 As with an [action](#declaring-a-linked-move), intermediate drafts can be invalid. Validate the complete destination change before committing. Interrupt the conversion between removing the old membership and adding the visit. After restart require a complete, validated result or the intact source available for recovery. Keep the user context closed until the required baseline is valid. [Handle pending edits](03-transport.md#the-same-edit-on-either-side-of-an-upgrade) as complete outer commits.
 
@@ -727,7 +731,7 @@ Keep `.resyncRequired` across restart while a fresh download is needed. Stay loc
 
 ## Refinement and resume point
 
-December 21 · exercise a [migration context](#migrate-ordinary-domain-objects) on disk with an exact same-day stay. Interrupt the replacement and verify rollback, stable identity and validation before visibility.
+December 21 · exercise a [migration context](#migrate-ordinary-domain-objects) on disk with an exact same-day stay. Interrupt the replacement and verify rollback, stable identity and validation before visibility. Check that conversion alone queues no upload.
 
 December 21 · compare [the two list results](#which-changes-compete) locally and after replay. Check [the two 08:30 additions](#does-france-stay-a-favorite) against the same removal. Only one builds on it.
 
