@@ -63,9 +63,9 @@ class SnapshotInventoryTests(unittest.TestCase):
             output.write("\n")
         self.repo.commit()
 
-    def validate(self, suite=SUITE, status=0, **overrides):
+    def validate(self, suite=SUITE, status=0, query=False, **overrides):
         return subprocess.run(
-            ["bash", GATE],
+            ["bash", GATE, *(["--needed"] if query else [])],
             cwd=self.repo.root,
             env={
                 **os.environ,
@@ -82,6 +82,14 @@ class SnapshotInventoryTests(unittest.TestCase):
             capture_output=True,
             text=True,
         )
+
+    def test_builder_can_query_the_same_gate_without_a_simulator(self):
+        self.change(".circleci/continue.yml")
+        self.assertEqual(self.validate(query=True).stdout, "no\n")
+        self.assertEqual(self.validate(query=True, CI_EVENT="push").stdout, "yes\n")
+        self.change(SOURCE)
+        self.assertEqual(self.validate(query=True).stdout, "yes\n")
+        self.assertFalse((self.workdir / "test-arguments").exists())
 
     def test_unrelated_change_skips_xcode(self):
         self.change(".circleci/continue.yml")
