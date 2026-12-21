@@ -380,6 +380,21 @@ private struct ResolveIssueCountBadge: View {
                 report: PreviewSupport.loadedYearReportModel(),
                 configurations: .fullContentScreenRepresentative,
             )
+            // A full-content capture grows past the cards and hides the overlap with the footer.
+            whereSnapshot(
+                name: "ElsewhereFooter",
+                configurations: [.init(device: .duoOuterPortrait)],
+                settle: .settledAtLeast(minDuration: 0.25),
+                prepareForCapture: {
+                    await PreviewSupport.loadCardArtwork(
+                        for: PreviewSupport.spread.map(\.region),
+                        cache: PreviewSupport.snapshotArtworkCache,
+                    )
+                },
+            ) {
+                LocationsView(report: PreviewSupport
+                    .flightYearReportModel(state: .uncertainArrival))
+            }
             for state in [FlightReviewPreviewState.flightLikely, .stale, .ready, .completed] {
                 artworkSnapshot(
                     name: "Flight-" + state.rawValue,

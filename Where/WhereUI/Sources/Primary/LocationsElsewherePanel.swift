@@ -24,60 +24,62 @@ struct LocationsElsewherePanel: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        VStack(spacing: 0) {
-            content
-                .scaleEffect(1 - (1 - (style.recessionScale ?? 1)) * progress)
-                .opacity(1 - (1 - style.primaryOpacity) * progress)
-                .overlay(alignment: .bottom) {
-                    // An offscreen blend layer can leave an empty accessibility element
-                    // over the tab bar. Mount the fade only while revealing the cards.
-                    if isExpanded || drag < 0 {
-                        ElsewhereFade(progress: progress, panelHeight: panelHeight)
-                            .transition(.opacity)
-                    }
+        content
+            .scaleEffect(1 - (1 - (style.recessionScale ?? 1)) * progress)
+            .opacity(1 - (1 - style.primaryOpacity) * progress)
+            .overlay(alignment: .bottom) {
+                // An offscreen blend layer can leave an empty accessibility element
+                // over the tab bar. Mount the fade only while revealing the cards.
+                if isExpanded || drag < 0 {
+                    ElsewhereFade(progress: progress, panelHeight: panelHeight)
+                        .transition(.opacity)
                 }
-                .compositingGroup()
-                .allowsHitTesting(!isExpanded)
-                .accessibilityHidden(isExpanded)
-                .overlay(alignment: .bottom) {
-                    Color.clear
-                        .contentShape(Rectangle())
-                        .onTapGesture(perform: dismiss)
-                        .allowsHitTesting(isExpanded)
-                        .accessibilityHidden(true)
-                        .overlay(alignment: .bottom) {
-                            if isExpanded || drag < 0 {
-                                ElsewherePanelSurface(
-                                    report: report,
-                                    navigation: navigation,
-                                )
-                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
-                                    panelHeight = $0
-                                }
-                                .offset(y: panelHeight * (1 - progress))
-                                .opacity(isExpanded || panelHeight > 0 ? 1 : 0)
-                                .allowsHitTesting(isExpanded)
-                                .accessibilityHidden(!isExpanded)
-                                .accessibilityAction(.escape, dismiss)
-                                .transition(style.transition)
-                            }
-                        }
-                        .clipped()
-                }
-            if report.hasElsewhere {
-                ElsewhereButton(
-                    days: report.elsewhereDayCount,
-                    isExpanded: isExpanded,
-                    progress: progress,
-                    toggle: toggle,
-                )
-                .highPriorityGesture(dragRow, isEnabled: style.recessionScale != nil)
-                .padding(.horizontal)
-                .padding(.vertical, stylesheet.spacing.medium)
-                .whereContentRoot()
             }
-        }
-        .sensoryFeedback(.impact(weight: .light), trigger: isExpanded) { _, expanded in expanded }
+            .compositingGroup()
+            .allowsHitTesting(!isExpanded)
+            .accessibilityHidden(isExpanded)
+            .overlay(alignment: .bottom) {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: dismiss)
+                    .allowsHitTesting(isExpanded)
+                    .accessibilityHidden(true)
+                    .overlay(alignment: .bottom) {
+                        if isExpanded || drag < 0 {
+                            ElsewherePanelSurface(
+                                report: report,
+                                navigation: navigation,
+                            )
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                                panelHeight = $0
+                            }
+                            .offset(y: panelHeight * (1 - progress))
+                            .opacity(isExpanded || panelHeight > 0 ? 1 : 0)
+                            .allowsHitTesting(isExpanded)
+                            .accessibilityHidden(!isExpanded)
+                            .accessibilityAction(.escape, dismiss)
+                            .transition(style.transition)
+                        }
+                    }
+                    .clipped()
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if report.hasElsewhere {
+                    ElsewhereButton(
+                        days: report.elsewhereDayCount,
+                        isExpanded: isExpanded,
+                        progress: progress,
+                        toggle: toggle,
+                    )
+                    .highPriorityGesture(dragRow, isEnabled: style.recessionScale != nil)
+                    .padding(.horizontal)
+                    .padding(.vertical, stylesheet.spacing.medium)
+                    .whereContentRoot()
+                }
+            }
+            .sensoryFeedback(.impact(weight: .light), trigger: isExpanded) { _, expanded in
+                expanded
+            }
     }
 
     private var dragRow: some Gesture {
