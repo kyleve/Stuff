@@ -363,7 +363,9 @@ def main(arguments: Optional[Iterable[str]] = None) -> int:
             )
         except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
             print(f"error: cannot resolve affected tests: {error}", file=sys.stderr)
-            print("Use an explicit scope: ./test --everything", file=sys.stderr)
+            print(
+                "Run all iOS tests separately with ./test --everything", file=sys.stderr
+            )
             return 2
         architecture_checks = {"architecture", "architecture rules"}
         report["independent_checks"] = [
@@ -377,13 +379,19 @@ def main(arguments: Optional[Iterable[str]] = None) -> int:
             for name in report["host_tests"]:
                 del report["reasons"][name]
             report["host_tests"] = []
-            if not report["selected"] and report["mode"] == "affected":
+            if (
+                not report["selected"]
+                and not report["tla_specs"]
+                and report["mode"] == "affected"
+            ):
                 report["mode"] = "empty"
         if options.format == "json":
             print(json.dumps(report, indent=2, ensure_ascii=True))
         elif options.format == "execution":
             if report["fallback_reason"]:
                 print("warning: " + report["fallback_reason"], file=sys.stderr)
+            for spec in report["tla_specs"]:
+                print("tla:" + spec)
             for check in report["independent_checks"]:
                 print("check:" + check)
             for name in report["host_tests"]:

@@ -388,7 +388,7 @@ Valid existing installations are left alone by `--install`; `--update` explicitl
 ## Testing
 
 `./test` selects affected logical bundles from the complete merge-base diff against `origin/main`, plus staged, unstaged, and untracked files.
-The selection follows package products, target dependencies, test hosts, shared source files, resources, and generated installer-site inputs.
+The selection follows package products, target dependencies, test hosts, shared source files, resources, and generated installer-site inputs. Both icon appearances in the [app registry](../.github/installer-apps.json) also feed ToolsSnapshotTests. A registry change selects the full suite.
 Unknown inputs and unavailable Git history select all bundles and host macro tests.
 Unsupported manifest expressions stop with an error; use `./test --everything` while adding parser support.
 
@@ -400,10 +400,10 @@ Preview the decision before running tests:
 ./test --dry-run --base COMMIT_BEFORE_PR --head MERGED_PR_COMMIT
 ```
 
-The preview lists selected and skipped bundles, reasons, host tests, and independent checks.
+The preview lists selected and skipped bundles, reasons, models, host tests, and independent checks.
 It evaluates the Swift package manifest but runs no checks, project generation, builds, or simulators.
 `--head` requires `--dry-run`. It excludes local edits and uses the **current checkout's graph** for the historical diff.
-JSON reports preserve paths containing spaces and newlines.
+JSON report version 2 preserves paths containing spaces and newlines. Intersect `selected` with `unit_bundles` and `snapshot_bundles` to find the requested tests. Each inventory lists every available bundle. `tla_specs` lists the affected concerns in name order and `tla_reasons` explains each selection. `tests_only` requires that every native input belongs exclusively to test targets.
 Preview supports affected selection only; explicit bundle and test filters remain execution options.
 
 Selection limits test execution. Builds still compile the chosen schemes. Once the reader supplies its host runner and schemes, [Mr Review changes](#mr-review-changes) also select `MrReviewHostTests` and use smaller iOS schemes. Use `--base` with the parent branch when developing on a stack.
@@ -412,7 +412,9 @@ Selection limits test execution. Builds still compile the chosen schemes. Once t
 
 For [Subway Mosaic changes](#subway-mosaic-changes), local affected selection runs the editor’s Astro check and unit tests. Editor-only changes need no simulator. Mixed changes retain the editor checks alongside native validation. CI also verifies publication and runs both browsers.
 
-For [WhereCore tests with companion specifications](#wherecore-tests-and-where-specifications), local affected selection keeps the Swift test owners. Run `./tla-check <Concern> ...` separately for the models. For a specification-only change, use `./tla-check` directly. Local `./test` retains its full fallback for that case.
+Plain `./test` runs [TLA+ models](../Where/Specifications/README.md) alongside the tests selected for the other files. A change to LaunchLifecycle alone runs `./tla-check -- LaunchLifecycle` without a simulator. The first run downloads about 350 MB. A change to the shared checker or missing Git history selects the full model catalog. A pinned preview reads the models at that revision, even when they no longer exist locally.
+
+Explicit bundles, filters, suite scopes including `--everything`, architecture checks alone and artifact commands leave models to `./tla-check`. Run that command with no arguments to check all concerns.
 
 Install the site dependencies before these checks, the retained installer tests or snapshot builds:
 

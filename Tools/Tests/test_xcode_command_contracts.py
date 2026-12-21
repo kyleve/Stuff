@@ -44,10 +44,20 @@ class XcodeCommandFixture:
             "test_runner.py",
             "test_selection.py",
             "ci_paths.py",
+            "tla_selection.py",
+            "tla_check.py",
+            "InstallerKit/installer_apps.py",
             "repository.py",
             "xcode_results.py",
         ):
             self._copy(f"Tools/{module}")
+        self._copy(".github/installer-apps.json")
+        for app in json.loads((self.root / ".github/installer-apps.json").read_text()):
+            for key in ("icon", "darkIcon"):
+                if relative := app.get("site", {}).get(key):
+                    icon = self.root / relative
+                    icon.parent.mkdir(exist_ok=True, parents=True)
+                    icon.write_bytes(b"fixture")
         (self.root / ".git").mkdir()
         (self.root / "Package.swift").write_text("let package = Package()\n")
         (self.root / "Package.resolved").write_text(
