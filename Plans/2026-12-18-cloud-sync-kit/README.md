@@ -110,6 +110,7 @@ If the time since that sync exceeds the configured retention interval, [Where sh
 
 ## Review focus
 
+- [The tablet loses March 13](02-local-contexts.md#what-if-the-tablet-loses-the-date) Why can the same March 14 arrival leave a gap in only one history? Should the same principle apply to [replacing GPS](02-local-contexts.md#what-does-the-decision-apply-to)?
 - [Two sheets, one version vector](02-local-contexts.md#what-each-revision-tells-us) How can the reader tell the second sheet used the first sheet’s March 1 arrival when both traveled in the same save?
 - [Who owns a stay?](02-local-contexts.md#who-owns-a-stay) How can two phones add stays without racing to rewrite the same account or collection?
 - [The same March 12 / 13 dates](02-local-contexts.md#when-a-later-edit-can-leave-a-gap) Why can the second stay change independently in only one of the two histories?
@@ -203,6 +204,8 @@ December 21 · the owner chose [ordinary account lookup and persisted ownership]
 December 21 · the owner chose [automatic supersession based on the edited revision](#q-06). Updated outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). The next check is whether retries and compaction preserve that distinction.
 
 December 21 · the owner agreed to [three levels of revision and a shared vector](#q-06) for the design in 02–04. Next consider which decisions must survive a losing edit. Design only. No further experiment or implementation requested.
+
+December 21 · the owner provisionally accepted [12 / 14 for the linked move](#q-06) and questioned generalizing that decision. Updated outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). Next discuss how declarations describe what a decision applies to. Design only.
 
 ## What crosses the boundary?
 
@@ -430,7 +433,9 @@ December 21 · the owner chose [the revision the traveler edited](02-local-conte
 
 December 21 · the owner agreed to [commit, object and field revisions](02-local-contexts.md#what-each-revision-tells-us). Share a version vector on each outer commit so fields can reuse their common history. Preserve differences in what each edit was based on, including an earlier child in the same save. The [phase 01 measurements](experiment-results.md#revision-cost) used counters on each edit. [Measure the new design](02-local-contexts.md#measure-local-costs) before choosing the storage format.
 
-**Open decision.** The phone moves a shared travel day from March 10 to 12. The tablet sees 12 / 12 and deliberately changes just the arrival to 13. A disconnected Mac still sees 10 / 10 and changes just the arrival to 14. The Mac wins the arrival field by time. Does the tablet’s decision to release the link survive, allowing 12 / 14, or must the merge still protect the pair? [01b](01b-equivalence.md#what-the-comparison-showed) tested a decision within one stay. It did not establish the behavior of linked actions.
+December 21 · the owner provisionally accepted [12 / 14](02-local-contexts.md#what-if-the-tablet-loses-the-date) for the linked stays. The tablet’s decision to release that particular move still matters when the Mac wins arrival. [01b](01b-equivalence.md#what-the-comparison-showed) tested a decision within one stay. [The linked case](03-transport.md#retire-a-whole-commit-tree) needs separate evidence.
+
+**Open decision.** The owner questioned applying this behavior to every model. Can the declaration distinguish [a decision about an earlier action from a property of the selected value](02-local-contexts.md#what-does-the-decision-apply-to) using the existing action and group rules? No universal default or new policy API has been chosen.
 
 **Still open.** Verify [all parts of a retained commit](03-transport.md#send-one-outer-commit) and [the original inputs](03-transport.md#verify-the-original-dates) under reordering and retry. [After compaction](03-transport.md#retire-a-whole-commit-tree), check that a reader can still distinguish the two histories and recover surviving effects without fetching discarded parts. [Q-04](#q-04) governs the full history through a revision.
 
@@ -575,6 +580,8 @@ December 21, 2026 · source `67fcb30d8` on #754. Reviewed [action validation](02
 
 December 21, 2026 · source `e0b0babc8` on #754. Reviewed [the revision levels](02-local-contexts.md#what-each-revision-tells-us) across 02–04. An independent reader flagged the switch between undoing and keeping sheet B. Separated the examples and gave both sheets a concrete vector. Independent technical review identified possible reuse of a [restored writer’s counter](03-transport.md#test-a-forced-resync) and a checkpoint test that could pass on duplicate handling alone. Added both cases, rechecked the fallback and kept the Mac eligible to sync. Checked links and phase dependencies. The proposed representation and storage cost remain unverified.
 
+December 21, 2026 · source `a2f08b116` on #754. Reviewed [the losing date](02-local-contexts.md#what-if-the-tablet-loses-the-date) across 02–04. An independent reader needed the overview to see which choices remained open. Clarified the provisional result beside the comparison and the declaration question beside the manual day. Checked the example against Where’s reporting rules. Independent technical review found no material issues in the revised cases. The linked replay and checkpoint checks remain proposals.
+
 ## Review and delivery
 
 [Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Subsequent design decisions in 02–04 postdate 01a's checks. The equivalence revision covers 01b and adds the resulting checks to outlines 02 and 03. The whole-tree decision revises those two outlines. The commit transfer and validation input revisions cover outlines 02–04. The declaration revision covers outlines 02 and 03. Ownership, validation lifetime and shared revision history apply to outlines 02–04.
@@ -611,3 +618,4 @@ December 21, 2026 · source `e0b0babc8` on #754. Reviewed [the revision levels](
 | [Ownership and validated actions](02-local-contexts.md#who-owns-a-stay) | `9bfea964-0f34-4513-8aa8-576d5b8ab824` |
 | [When an action’s rule stops applying](02-local-contexts.md#when-a-later-edit-can-leave-a-gap) | `b0ccdb86-c8bb-4512-b4ae-0d1bceaa1798` |
 | [Revision levels and shared history](02-local-contexts.md#what-each-revision-tells-us) | `3c0d798f-417c-452f-8c6a-958091baa70a` |
+| [When the tablet loses the date](02-local-contexts.md#what-if-the-tablet-loses-the-date) | `9c73ae43-b5f6-4c34-9125-9cbb36704e4e` |

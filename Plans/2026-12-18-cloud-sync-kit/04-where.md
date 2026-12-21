@@ -50,6 +50,8 @@ Open the second stay after the move to March 12 and set arrival to March 13. Tod
 
 Repeat with a draft edited from March 10 before the move arrives in the background. Keep the draft and refresh the preview. Confirm the same single-stay change against the refreshed March 12 revision. Only that follow-up can leave the deliberate gap.
 
+Repeat the [three-device example](02-local-contexts.md#what-if-the-tablet-loses-the-date) with the previous stay deselected on both the tablet and Mac. Deliver the phone and Mac saves first. The calendar must not display the disputed split. Then deliver the tablet’s saved change to March 13. Verify the calendar and forecast can now show March 12 / 14 and the corresponding issue clears, even though March 13 never wins on this reader.
+
 Use [the same proposed dates](02-local-contexts.md#when-to-validate) in the editor and on import. Preserve [PlannedStay’s checks](../../Where/WhereCore/Sources/Forecasting/PlannedStay.swift) for the region, both windows and their order. Declare a [failure policy](02-local-contexts.md#when-a-failure-policy-runs) for each rule. Reject a direct March 9–8 save. If a phone saves March 9–10 and an offline tablet later saves March 1–8, the proposed March 9–8 must never reach the calendar. Show March 1–8 after merging without presenting a validation error. Verify that the editor keeps the failed draft for correction and that a failed rollback cannot split a linked move.
 
 With both edits known, reopen the March 1–8 stay. The traveler extends departure to March 12. Preview [the range they are editing](02-local-contexts.md#when-a-hidden-arrival-can-return) with March 1 retained. The usual Save confirms the preview without an extra prompt.

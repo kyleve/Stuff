@@ -204,6 +204,23 @@ If the move arrives while the draft is still open, [recheck the preview](04-wher
 
 Try the deliberate gap both across saves and as a second child in the same editor. In the latter case, undo the second child before saving. The linked 12 / 12 and its protection must return together. Verify the distinction [after retirement](03-transport.md#retire-a-whole-commit-tree).
 
+### What if the tablet loses the date?
+
+The proposed result for Where is provisional. Keep the phone’s 09:00 linked move to 12 / 12. At 11:00 UTC a disconnected Mac, still showing 10 / 10, saves just the second arrival as March 14. Compare two histories after all saves arrive. Both stays would be valid with a gap.
+
+| What the tablet saved at 10:00 | Winning arrival | Can Where publish 12 / 14? |
+| --- | --- | --- |
+| Nothing | March 14 from the Mac | No. The Mac never saw the move. The proposed split still needs resolution. |
+| After seeing 12 / 12, changed just the arrival to March 13 | March 14 from the Mac | Yes. The tablet released the phone’s requirement to move both dates together. |
+
+In the second run, the phone still owns the departure revision and the Mac owns the arrival revision. The tablet’s choice applies to **that particular move**. It neither approves the Mac’s date nor exempts a future linked move between the same stays. Keep enough evidence to recover the choice when the tablet’s date loses. Do not create another user action or another save.
+
+### What does the decision apply to?
+
+Consider a manual day. GPS recorded Ontario. The phone says “replace the day with Quebec” and the tablet says “add New York.” Suppose a future merge selects the tablet’s entry alone. Where’s [reporting rules](../../Where/WhereCore/Sources/Days/DayAggregator.swift#L227-L240) would then count **Ontario and New York**. Carrying over the phone’s instruction to replace GPS would count New York alone. Nobody chose that result.
+
+**Can the existing action and group declarations express both cases?** One proposal is to keep the [manual entry’s mode](../../Where/WhereCore/Sources/Days/DayPresence.swift#L15-L19) with the regions it qualifies and to record the release against the specific linked move it ends. CloudSyncKit could then select the entry as a group and retain the release independently of the date winner. [Which manual edit should win](../2026-11-29-region-selection/03-manual-day-edits.md) remains open.
+
 ## Describe the sync model
 
 An older tablet can safely change a stay's departure without understanding its new display color if the edit preserves the color and its revision. Ignoring a new field that excludes the stay from day counts would show incorrect totals. Optionality alone cannot tell these cases apart.
