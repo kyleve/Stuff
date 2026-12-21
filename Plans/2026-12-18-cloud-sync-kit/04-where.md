@@ -48,7 +48,7 @@ Offer **Upgrade Now** and **Wait for Another Device** on the tablet. These label
 
 Test with every device’s recording choice off. The tablet can confirm the [shared upgrade](03-transport.md#authorize-a-data-version-upgrade) and open the verified history without enabling GPS.
 
-Exercise [validation before publication](03-transport.md#validate-the-history-before-publishing) with a v6 phone still recording. After the traveler confirms, make the tablet fail to convert the [illustrative March 10 stay](#check-migrations-before-merge) before publication. Require the phone to keep recording under v6 and the tablet to stay locked without showing a partial report. Repeat on an eligible recorder attempting an automatic upgrade. A successful retry still needs authorization.
+Exercise [validation before publication](03-transport.md#validate-the-history-before-publishing) with a v6 phone still recording. Choose `.reject` for this migration. After the traveler confirms, make the tablet fail to convert the [illustrative March 10 stay](#check-migrations-before-merge) before publication. Require the phone to keep recording under v6 and the tablet to stay locked without showing a partial report. Repeat on an eligible recorder attempting an automatic upgrade. A successful retry still needs authorization.
 
 Repeat with successful validation. Let the service accept v7, then run the tablet out of disk space during installation. The tablet stays locked and retries locally. The phone must update when it learns of v7. Recover the tablet without another shared upgrade or a second March 10 visit.
 
@@ -244,23 +244,26 @@ Queue a departure change on a v6 phone before the other devices migrate. After u
 
 Include a stay whose arrival and departure windows touch on March 10 but allow other dates. Keep it as a stay. In a separate fixture, [two independent edits](03-transport.md#the-same-edit-on-either-side-of-an-upgrade) narrow March 9–11 to exactly March 10. Require one visit even if only one edit reached a checkpoint before the upgrade. A test that converts only isolated rows would miss this case.
 
-Fail CI for a missing path, a known valid input that cannot migrate, an undeclared removal or different results after retry. A declared failure handler cannot excuse an unsupported case in the fixtures. Separately inject an unexpected conversion error. Verify rollback and retained evidence. Withhold part of a commit and require recovery of that part before conversion. A passing fixture suite cannot prove that every input will convert.
+Require every migration to declare its [failure policy](02-local-contexts.md#how-a-migration-handles-failure). Omit the policy in a fixture and require a diagnostic naming the migration. Require a declared fallback for quarantine. Change only the policy and check that CI flags the changed model and reruns the historical fixtures. Quarantine can change what a traveler sees even when the stored fields stay the same.
+
+Fail CI for a missing path, an unhandled supported input, an undeclared removal or different results after retry. Verify the expected outcome of every fixture. If a stay should become a day visit, quarantining it must fail that test. A declared fallback must preserve the original input and pass the same validation as a direct conversion. Withhold part of a commit and require recovery of that part before conversion.
 
 These checks cover upgrades within CloudSyncKit. The [one-time export](#start-one-history-from-one-verified-export) and the development replacement below keep their separate rules.
 
 ### When one record cannot migrate
 
-**Open in [Q-04](README.md#q-04).** A failed conversion does not establish that the traveler wanted to delete anything. Preserve the original input. Until a safe alternative is defined, a migration that cannot produce a complete valid shared result stops before publication.
+WhereCore chooses [rejection or quarantine for each migration](02-local-contexts.md#how-a-migration-handles-failure). CloudSyncKit enforces the choice on every device. Neither path treats a failed conversion as a request to delete data.
 
-Consider *quarantine* as a declared recovery option. Keep the original data, identity, revisions and links available for a later repair, even through compaction. No tombstone results from quarantine. Test whether the model can represent the problem explicitly and still validate the complete result.
+Suppose a new nickname rule rejects a character in an older device name. Today Where uses the [hardware name](../../Where/WhereCore/Sources/Devices/RecordingDeviceProfile.swift#L44-L46) as a fallback when the traveler [clears a nickname](../../Where/WhereCore/Sources/Devices/RecordingDeviceName.swift#L112-L121). Try displaying that same label while keeping the incompatible nickname for repair. Compare both policies on the same input.
 
-| Illustrative failure | What makes it safe or unsafe to continue? |
+| Illustrative migration | Expected result |
 | --- | --- |
-| An optional device nickname contains a character the new model rejects | Could Where display a generic device label while keeping the original nickname for repair? The device identity and GPS samples must still resolve correctly. |
-| The March 10 stay cannot be converted | Omitting it would undercount planned days. A report that silently drops it cannot pass validation. |
-| A record needed for a linked move has yet to arrive | Recover the missing input. Never classify an incomplete download as a conversion failure. |
+| Nickname with `.reject` | Withhold the upgrade. Keep the original nickname intact. |
+| Same nickname with `.quarantine` | Keep the installation ID and GPS links, show the hardware name and preserve the original nickname. Allow the upgrade if the complete result validates. |
+| March 10 stay with an unsafe quarantine fallback | Reject a result that silently omits a planned day, even when quarantine was requested. |
+| Required Account with no valid replacement | Stop the upgrade. No device can open a partial Account tree. |
 
-Before adopting quarantine, require the same outcome on independent devices and from a checkpoint. A corrected migration must be able to recover the input exactly once, including its relationships. Keep linked changes atomic. A local interruption or lack of disk space is a reason to retry locally and cannot change the shared interpretation of a record.
+Restart and repeat the [checkpoint and repair comparison](03-transport.md#quarantine-through-a-checkpoint) with a fresh reader. A deliberately cleared nickname must stay cleared after repair. An unavailable input requires download, and lack of disk space requires local recovery. Neither can change the chosen interpretation of the record.
 
 ### Replacing an experimental development build
 
@@ -280,7 +283,7 @@ Require an independently verified restore, a trustworthy first read, a way to pr
 
 ## Refinement and resume point
 
-December 21 · exercise [migration checks](#check-migrations-before-merge) on independent copies of frozen synthetic inputs after 02 and 03 establish conversion and replay. Check that failed validation before publication leaves the previous shared version in force. No change to Where’s actual stay rules is proposed.
+December 21 · exercise [migration checks](#check-migrations-before-merge) on independent copies of frozen synthetic inputs after 02 and 03 establish conversion and replay. Check [both failure policies](#when-one-record-cannot-migrate) and verify that failed validation prevents activation. No change to Where’s actual stay rules is proposed.
 
 December 21 · after 02 and 03, verify that the [stay workflow](#prove-one-workflow-before-moving-the-rest) gives the same result when one commit spans several records. Keep transfer and replay inside CloudSyncKit.
 

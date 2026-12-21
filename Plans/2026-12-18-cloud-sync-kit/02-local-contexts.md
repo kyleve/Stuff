@@ -409,7 +409,7 @@ Today a [planned stay](../../Where/WhereCore/Sources/Forecasting/PlannedStay.swi
 
 In this illustration only exact endpoints qualify. An arrival window of March 9–10 and a departure window of March 10–11 still describe a stay, even though they touch. This rule is separate from the color and exclusion examples.
 
-**WhereCore declares the transition between two model revisions.** For each incompatible change, identify how to read existing data and handle edits still queued on older devices. Use an automatic rule when a declared fallback suffices. A change to how days count may need an upgrade with no stored values to rewrite. For a custom conversion, declare ordered deterministic mutations and a failure policy. Identify destructive steps explicitly. A validation error never authorizes deletion.
+**WhereCore declares the transition between two model revisions.** For each incompatible change, identify how to read existing data and handle edits still queued on older devices. Use an automatic rule when a declared fallback suffices. A change to how days count may need an upgrade with no stored values to rewrite. Declare a [failure policy for each migration](#how-a-migration-handles-failure). For a custom conversion, declare ordered deterministic mutations. Identify destructive steps explicitly. A validation error never authorizes deletion.
 
 Each device runs the same declared mutations in its own private CloudSyncKit migration context. Give WhereCore ordinary domain values valid under the source model and the familiar [draft and relationship operations](#proposed-context-api) for the destination model. Keep SwiftData rows, serialized commits and transport details inside CloudSyncKit.
 
@@ -437,9 +437,20 @@ After verifying the accepted transition, try installing the validated values and
 
 As with an [action](#declaring-a-linked-move), intermediate drafts can be invalid. Validate the complete destination change before committing. Interrupt the conversion between removing the old membership and adding the visit. After restart require a complete, validated result or the intact source available for recovery. Keep the user context closed until the required baseline is valid. [Handle pending edits](03-transport.md#the-same-edit-on-either-side-of-an-upgrade) as complete outer commits.
 
-**Unexpected failures.** Expect a path for every supported input. If a complete input still cannot be converted safely, roll back the attempted change, preserve the original evidence and invoke the declared failure policy. If the initiating device cannot convert the shared state, it must withhold the upgrade. If installation fails after acceptance, keep that device locked and retry locally. The accepted version stands.
+### How a migration handles failure
 
-[Quarantine](04-where.md#when-one-record-cannot-migrate) remains a design question. Never use a failure handler as a substitute for a [missing migration](04-where.md#check-migrations-before-merge). A delayed part of a commit still needs delivery. It has not failed conversion.
+**WhereCore chooses the policy for each migration.** Omitting a stay could change a report. If an optional nickname cannot be converted, Where can still identify the device by its hardware name. Neither the field’s optionality nor a store setting decides which outcome is safe. Include the policy in the versioned model. The Swift names below are illustrative.
+
+| Declaration | What CloudSyncKit does with a complete input that fails conversion |
+| --- | --- |
+| `onFailure: .reject` | Stop the migration, discard the private changes and retain the original input. A failure preparing the shared history prevents publication. |
+| `onFailure: .quarantine` | Roll back the failed mutation, keep the original input recoverable and apply the migration’s declared fallback. Continue only if the complete result passes validation. Otherwise reject. |
+
+The migration policy handles a failed conversion. The destination [validators](#when-a-failure-policy-runs) still check the whole result. A failed final check cannot be turned into a request to quarantine more records.
+
+Quarantine must be deterministic. Preserve the original value, identity, revisions, authorship, relationships and the migration that failed. Make the condition distinguishable from a missing, cleared or deleted value. A [fallback display name](04-where.md#when-one-record-cannot-migrate) cannot become a new edit or tombstone. Keep linked changes atomic. If a fallback would break a required relationship or omit a day from a report, reject the migration.
+
+Recover a delayed part of a commit before trying conversion. A [missing migration](04-where.md#check-migrations-before-merge), lost authority or a device running out of space cannot select quarantine. If installation fails after acceptance, keep that device locked and retry locally. The accepted version stands.
 
 ## When to validate
 
@@ -735,7 +746,7 @@ Keep `.resyncRequired` across restart while a fresh download is needed. Stay loc
 
 ## Refinement and resume point
 
-December 21 · exercise a [migration context](#migrate-ordinary-domain-objects) on disk with an exact same-day stay. Interrupt the replacement and verify rollback, stable identity and validation before visibility. Check that conversion alone queues no upload. Verify that an interrupted preparation leaves the prior state and pending work intact.
+December 21 · exercise a [migration context](#migrate-ordinary-domain-objects) on disk with an exact same-day stay. Interrupt the replacement and verify rollback, stable identity and validation before visibility. Check that conversion alone queues no upload. Verify that an interrupted preparation leaves the prior state and pending work intact. Compare [both failure policies](#how-a-migration-handles-failure) with the same complete input.
 
 December 21 · compare [the two list results](#which-changes-compete) locally and after replay. Check [the two 08:30 additions](#does-france-stay-a-favorite) against the same removal. Only one builds on it.
 
