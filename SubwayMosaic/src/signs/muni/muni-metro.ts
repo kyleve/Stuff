@@ -49,72 +49,101 @@ function market(sign: BaySign, measure: Measure): BayPanel {
 
 function central(sign: BaySign, measure: Measure): BayPanel {
     const name = [sign.name, sign.detail].filter(Boolean).join(' ');
-    const width = Math.min(1480, Math.max(880, measure(name, 55, 500) + 218));
-    const face = `<defs>${gradient('acrylic', ['#dfded9', '#fffefa', '#f4f5f1', '#d5d4ce'], true)}</defs>`
-        + rect(0, 0, width, 100, '#100f11') + rect(2, 1, width - 4, 1, '#726d68')
-        + rect(7, 7, width - 14, 86, 'url(#acrylic)')
-        + worm(28, 25, 104) + text(measure, name, 171, 69, 55, width - 210, '#18191c', 500);
+    // The condensed lettering on the tunnel wall leaves a clear margin
+    // after the second name. Measure both scripts as a single line.
+    const width = Math.min(1480, Math.max(900, 222 + measure(name, 57, 400) * .89));
+    const face = rect(0, 0, width, 100, '#17161a') + rect(5, 5, width - 10, 90, '#f6f7fb')
+        + worm(23, 28, 90) + text(measure, name, 149, 70, 57, width - 232, '#171620', 400);
     function background(view: View) {
         const { x, y, width: span, height } = view;
-        // One open section of the perforated wall exposes the utility
-        // conduits. Offset the pattern by the recess so the joints line up.
+        const bay = width + 128;
         return `<defs>
-            ${gradient('pipe', ['#100e0c', '#453e36', '#68635a', '#4f483e', '#26231e', '#141311', '#060605'], true)}
-            <pattern id="holes" width="32" height="32" patternUnits="userSpaceOnUse">
-                <circle cx="8" cy="8" r="5" fill="#282726"/><circle cx="24" cy="24" r="5" fill="#282726"/>
+            ${gradient('pipe', ['#151515', '#3a3937', '#272627', '#161618', '#09090a', '#141416'], true)}
+            ${gradient('tunnel', ['#262428', '#55504c', '#282727', '#151315'], true)}
+            <pattern id="holes" width="40" height="40" patternUnits="userSpaceOnUse">
+                <circle cx="10" cy="10" r="7" fill="#242323"/><circle cx="30" cy="30" r="7" fill="#242323"/>
             </pattern>
-            <pattern id="panels" width="${width + 80}" height="324" x="-40" y="-104" patternUnits="userSpaceOnUse">
-                ${rect(7, 7, width + 66, 310, '#eeece6')}${rect(32, 32, width + 16, 256, 'url(#holes)')}
+            <pattern id="panels" width="${bay}" height="296" x="-64" y="-72" patternUnits="userSpaceOnUse">
+                ${rect(6, 7, bay - 12, 282, '#eeece6')}${rect(26, 28, bay - 52, 240, 'url(#holes)')}
             </pattern></defs>`
             + rect(x, y, span, height, '#161412') + rect(x, y, span, height, 'url(#panels)')
-            + rect(-40, -104, width + 80, 324, '#171614')
-            + [-81, -48, 117, 153].map(top => rect(-30, top, width + 60, 33, 'url(#pipe)')).join('')
-            + rect(width * 0.76, -81, 12, 267, '#76756b') + rect(width * 0.76 + 2, -81, 3, 267, '#bdbdb5')
-            + rect(width * 0.66, 122, 27, 8, '#cca442') + rect(width * 0.69, 122, 17, 8, '#cbc6b2')
-            + [6, 13, 22].map(offset => rect(-3, offset, width + 7, 100, '#0000003d')).join('');
+            + rect(-64, -72, bay, 296, 'url(#tunnel)')
+            + [0.16, 0.79].map(at => rect(width * at, -72, 6, 296, '#191a1f')).join('')
+            + [-55, 101, 143, 185].map((top, i) => {
+                const size = i ? 40 : 17;
+                return rect(-64, top, bay, size, 'url(#pipe)')
+                    + rect(width * .74 + i * 5, top, 9, size, '#716d62')
+                    + rect(width * .74 + i * 5, top + 5, 9, 4, '#9a9991');
+            }).join('')
+            + rect(width * .63, 119, 36, 9, '#ccc5a8') + rect(width * .67, 119, 19, 13, '#e7ac2a')
+            + rect(-3, 10, width + 7, 100, '#00000066');
     }
     return { width, height: 100, face, background };
 }
 
+// The polished post reflects the far platform across the letters. Bend
+// the platform edge and tracks up at the rolled sides of the sheet.
+function castroSteel(height: number) {
+    return `<defs>
+        ${gradient('mirror', ['#6c5747', '#a89888', '#695247', '#514d47', '#957965'], true)}
+        ${gradient('track', ['#100f14', '#282728', '#17191b', '#514e48'], true)}
+        ${gradient('rolled', ['#171619', '#c5b199', '#655448', '#ebe7db', '#625248', '#2c2424', '#ffffff65'])}
+    </defs>
+    <g transform="scale(1 ${height / 224})">
+        ${rect(0, 0, 56, 224, 'url(#mirror)')}
+        <path fill="#d2cab9" d="M5 0H50L48 47Q28 24 7 57Z"/>
+        <path fill="#4e4b47" d="M5 40L21 0H24L5 51ZM5 60L48 14V18L6 67Z"/>
+        <path fill="#3b3332" d="M5 69Q24 58 51 42L51 82Q25 77 5 91Z"/>
+        <path fill="#a9a397" d="M4 67L52 40L52 46L4 74Z"/>
+        <path fill="url(#track)" d="M0 75Q6 111 10 110L47 111Q52 111 56 68V224H0Z"/>
+        <path fill="#dabe5c" d="M0 69Q6 104 10 104L47 105Q52 105 56 65V73Q52 112 47 111L10 110Q5 111 0 77Z"/>
+        <path stroke="#8c8b85" stroke-width="1.4" opacity=".55" fill="none"
+            d="M0 106Q5 148 11 149L48 151Q53 149 56 106M0 137Q6 173 10 174L46 175Q52 174 56 137"/>
+        <path fill="#b9ada0" opacity=".18" d="M0 24L19 0H27L0 151ZM44 0H55L49 208Z"/>
+        ${rect(0, 0, 7, 224, 'url(#rolled)')}
+        <g transform="translate(56 0) scale(-1 1)">${rect(0, 0, 7, 224, 'url(#rolled)')}</g>
+    </g>`;
+}
+
 function castro(sign: BaySign, measure: Measure): BayPanel {
     const name = sign.name.toUpperCase();
-    const length = measure(name, 45, 700);
-    const height = Math.max(216, Math.min(334, length + 22));
-    const width = 48;
-    const ink = '#ac401a';
+    const length = measure(name, 50, 700);
+    const height = Math.max(224, Math.min(358, length + 28));
+    const width = 56;
+    const ink = '#bd501e';
     const polished = sign.option !== 'Brushed';
-    const steel = polished ? ['#343338', '#efece3', '#aea89e', '#dedad2', '#7c827e', '#292e31', '#fff9e7', '#484847']
-        : ['#6d6a66', '#c0bfb5', '#eae9df', '#919897'];
-    // Castro has a second, horizontal inscription in the counter of the O.
-    const counter = (height - length + measure('O', 45, 700)) / 2;
-    const inset = name.endsWith('O') && length < height ? rect(13, counter - 3, 22, 6, ink)
-        + text(measure, name, 24, counter + 1.6, 4.5, 21, '#f2bb85', 700, 'middle') : '';
-    const face = `<defs>
-        ${gradient('steel', steel)}
-        ${gradient('reflection', ['#786459', '#f7ead6', '#beb4a5', '#aca48f', '#615d56', '#898986', '#363837'], true)}
-        </defs>` + rect(0, 0, width, height, 'url(#steel)')
-        + (polished ? `<g opacity=".82">${rect(4, 0, 40, height, 'url(#reflection)')}</g>` : '')
-        + `<g transform="translate(0 ${height}) rotate(-90)">
-            ${text(measure, name, height / 2, 40, 45, height - 22, ink, 700, 'middle')}
-        </g>` + inset;
+    const steel = polished ? castroSteel(height)
+        : `<defs>${gradient('steel', ['#6d6a66', '#c0bfb5', '#eae9df', '#919897'])}</defs>`
+            + rect(0, 0, width, height, 'url(#steel)');
+    const available = height - 28;
+    const lettering = `<g transform="translate(0 ${height}) rotate(-90)">
+        ${text(measure, name, height / 2, 46, 50, available, ink, 700, 'middle')}
+    </g>`;
+    // Cut a second horizontal inscription out of the last O so the
+    // reflection continues through the small lettering.
+    const counter = (height - length + measure('O', 50, 700)) / 2;
+    const face = steel + (name.endsWith('O') && length <= available
+        ? `<mask id="inset" maskUnits="userSpaceOnUse" x="0" y="0" width="56" height="${height}">
+            ${rect(0, 0, width, height, 'white')}${text(measure, name, 28, counter + 2.3, 7.4, 30, 'black', 700, 'middle')}
+        </mask><g mask="url(#inset)">${lettering}${rect(12, counter - 3.7, 32, 7.4, ink)}</g>`
+        : lettering);
     function background(view: View) {
         const { x, y, width: span, height: rise } = view;
-        const floor = height * 0.76;
+        const floor = height * .42;
         return `<defs>
             <radialGradient id="lamp" cy="0" r="1"><stop stop-color="#ffdcc0" stop-opacity=".68"/><stop offset=".7" stop-color="#5a2318" stop-opacity="0"/></radialGradient>
-            <pattern id="brick" width="19" height="27" patternUnits="userSpaceOnUse">
-                ${['#894e3b', '#7a4033', '#854433'].map((color, i) => rect(i * 6.33, 0, 6, 26.5, color)).join('')}
+            <pattern id="brick" width="24" height="12" patternUnits="userSpaceOnUse">
+                ${rect(0, 0, 23.6, 5.7, '#894e3b')}${rect(0, 6, 11.6, 5.7, '#7f4637')}${rect(12, 6, 12, 5.7, '#854433')}
             </pattern>
-            <pattern id="lamps" width="178" height="${floor}" patternUnits="userSpaceOnUse">
-                ${rect(0, 0, 178, floor, 'url(#lamp)')}<ellipse cx="89" cy="10" rx="7" ry="2" fill="#fff8e4"/>
+            <pattern id="lamps" width="126" height="${floor}" patternUnits="userSpaceOnUse">
+                ${rect(0, 0, 126, floor, 'url(#lamp)')}<ellipse cx="63" cy="3" rx="6" ry="1.5" fill="#fff8e4"/>
             </pattern></defs>`
-            + rect(x, y, span, rise, '#282526') + rect(x, 0, span, floor, '#58322b')
-            + rect(x, 0, span, floor, 'url(#brick)') + rect(x, 0, span, floor, 'url(#lamps)')
-            + rect(x, -8, span, 6, '#fba421') + rect(x, -8, span, 1, '#ffdc86')
-            + rect(x, floor, span, 15, '#b98d74') + rect(x, floor + 15, span, 7, '#ffcf58')
-            + rect(x, floor + 22, span, 15, '#181819') + rect(x, floor + 50, span, 5, '#494847')
-            + rect(-2, y, width + 4, rise, '#272524') + rect(0, y, width, rise, 'url(#steel)')
-            + (polished ? `<g opacity=".82">${rect(4, y, 40, -y, '#786459')}${rect(4, height, 40, rise, '#363837')}</g>` : '');
+            + rect(x, y, span, rise, '#282526') + rect(x, -4, span, floor + 4, '#58322b')
+            + rect(x, -4, span, floor + 4, 'url(#brick)') + rect(x, 0, span, floor, 'url(#lamps)')
+            + rect(x, floor, span, 20, '#b98d74') + rect(x, floor + 20, span, 5, '#ffdb67')
+            + rect(x, floor + 25, span, height - floor - 25, '#161616')
+            + [57, 81].map(offset => rect(x, floor + offset, span, 3, '#676665')).join('')
+            + rect(x, height, span, rise, '#504e48') + rect(1, height, width - 2, 4, '#252425');
     }
     return { width, height, face, background };
 }

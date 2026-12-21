@@ -26,3 +26,16 @@ export function texture(canvas: HTMLCanvasElement) {
     map.colorSpace = THREE.SRGBColorSpace;
     return map;
 }
+
+export function contactShadow() {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 128;
+    const ctx = canvas.getContext('2d')!;
+    const fade = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    fade.addColorStop(0, '#100a06ea');
+    fade.addColorStop(.34, '#100a069b');
+    fade.addColorStop(1, '#100a0600');
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, 0, 128, 128);
+    return new THREE.MeshBasicMaterial({ map: texture(canvas), transparent: true, depthWrite: false });
+}

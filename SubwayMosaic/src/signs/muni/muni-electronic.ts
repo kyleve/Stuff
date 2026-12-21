@@ -2,6 +2,7 @@ import type { BaySign, View } from '../bay/bay-art.ts';
 import { indicator } from './breda-surface.ts';
 import { brushes, reflectGlass, softLayer } from '../bay/cab-glass.ts';
 import type { Lighting } from '../../rendering/lighting.ts';
+import { siemensMatrix, siemensSpill } from './siemens-matrix.ts';
 import { siemensLayout } from './muni-lrv.ts';
 
 // One reflection crosses the suspended box and the view through the car.
@@ -135,47 +136,41 @@ function marker(ctx: CanvasRenderingContext2D, x: number, red: boolean, light: L
     ctx.restore();
 }
 
-// Sample the SVG in sign coordinates so the lit diodes follow the exact
-// text fit and the Muni emblem. A faint continuous image under the lenses
-// keeps strokes readable when a phone preview is smaller than the grid.
-function matrix(ctx: CanvasRenderingContext2D, view: View, x: number, y: number, width: number, pitch: number) {
+function matrix(ctx: CanvasRenderingContext2D, sign: BaySign) {
     const { box, disk, vertical } = brushes(ctx);
-    const scale = ctx.canvas.width / view.width;
-    const columns = Math.round(width / pitch);
-    const rows = Math.round(96 / pitch);
-    const grid = document.createElement('canvas');
-    grid.width = columns;
-    grid.height = rows;
-    const layer = grid.getContext('2d')!;
-    layer.imageSmoothingQuality = 'high';
-    layer.drawImage(ctx.canvas, (x - view.x) * scale, (y + 9 - view.y) * scale, width * scale, 96 * scale, 0, 0, columns, rows);
-    const dots = layer.getImageData(0, 0, columns, rows).data;
-    grid.width = 0;
-    box(x, 9, width, 96, '#110c0ac2');
+    const grid = siemensMatrix(sign);
+    const { x, pitch, columns, rows, levels } = grid;
+    const width = columns * pitch;
     ctx.save();
+    ctx.translate(x, 9);
+    box(0, 0, width, 96, '#100e0e');
     for (let j = 0; j < rows; j++) {
-        const cy = 9 + (j + .5) * 96 / rows;
+        const cy = (j + .5) * pitch;
         for (let i = 0; i < columns; i++) {
-            const cx = x + (i + .5) * width / columns;
-            const level = Math.min(1, (dots[4 * (j * columns + i)] - 47) / 127);
-            if (level <= 0) {
-                ctx.globalAlpha = 1;
-                disk(cx, cy, pitch * .36, '#28211c');
-            } else {
-                ctx.globalAlpha = level;
-                disk(cx, cy, pitch * .49, '#ff8d11');
-                disk(cx, cy - .14, pitch * .38, '#fff597');
+            const cx = (i + .5) * pitch;
+            if (!levels[j * columns + i]) {
+                disk(cx, cy, pitch * .35, '#1d1917');
+                continue;
             }
+            disk(cx, cy, pitch * .71, '#ff75004a');
+            disk(cx, cy, pitch * .48, '#ff8d11');
+            disk(cx, cy, pitch * .36, '#fff597');
         }
     }
+    // In the model the same light sits in front of the raised lenses.
+    if (sign.view !== 'model') {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.drawImage(siemensSpill(grid, sign.lighting), 0, 0, width, 96);
+        ctx.globalCompositeOperation = 'source-over';
+    }
+    box(0, 0, width, 8, vertical(0, 8, '#0304039c', '#0c0f1300'));
     ctx.restore();
-    box(x, 9, width, 8, vertical(9, 8, '#0304039c', '#0c0f1300'));
 }
 
-function siemensDisplay(ctx: CanvasRenderingContext2D, sign: BaySign, panel: View, view: View) {
+function siemensDisplay(ctx: CanvasRenderingContext2D, sign: BaySign, panel: View) {
     const { box, vertical, horizontal, disk } = brushes(ctx);
     const { width } = panel;
-    const { side, test, inset, amber, header } = siemensLayout(sign);
+    const { side, test, inset, header } = siemensLayout(sign);
     if (header) {
         box(0, 0, width, header, vertical(0, header, '#090b11e0', '#0c0d1221', '#1012174b', '#09091064'));
         box(0, 0, width, header, horizontal(0, width, '#090b11', '#090b1100', '#090b1100', '#090b1100', '#090b11'));
@@ -184,14 +179,13 @@ function siemensDisplay(ctx: CanvasRenderingContext2D, sign: BaySign, panel: Vie
     box(0, 0, width, 9, vertical(0, 9, '#0a0c10', '#070709', '#343533', '#080808'));
     box(0, 105, width, 9, vertical(105, 9, '#080809', '#3a3937', '#09090a', '#0a0c10'));
     if (sign.line) {
-        for (const x of [inset - 6, inset + 90]) box(x, 11, 4, 92, horizontal(x, 4, '#101112', '#424140', '#101112'));
-        for (let i = 0; i <= 23; i++) {
-            box(inset - 2 + i * 4, 11, .8, 92, '#14112a6e');
-            box(inset - 2, 11 + i * 4, 92, .8, '#14112a6e');
+        for (const x of [inset + 3, inset + 82]) box(x, 20, 3, 74, horizontal(x, 3, '#101112', '#424140', '#101112'));
+        for (let i = 1; i < 24; i++) {
+            box(inset + 8 + i * 3, 21, .45, 72, '#120b4059');
+            box(inset + 8, 21 + i * 3, 72, .45, '#120b4059');
         }
     }
-    // The emblem needs a finer grid to leave space between parallel strokes.
-    matrix(ctx, view, amber, header, width - inset - amber, test ? 96 / 36 : 4);
+    matrix(ctx, sign);
     if (!side) {
         for (const x of [34, width - 34]) marker(ctx, x, test, sign.lighting ?? 'station');
         for (const edge of [4, 110]) {
@@ -224,7 +218,7 @@ export function paintElectronic(
     ctx.beginPath();
     ctx.rect(0, 0, width, height);
     ctx.clip();
-    if (siemens) siemensDisplay(ctx, sign, panel, view);
+    if (siemens) siemensDisplay(ctx, sign, panel);
     else {
         const { box, vertical, horizontal } = brushes(ctx);
         if (!side) {

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box } from '../../rendering/scene-parts.ts';
+import { box, contactShadow, place } from '../../rendering/scene-parts.ts';
 import { cladding, finish, lamp, repeat, seam, shadow, tube } from './bay-station-materials.ts';
 
 export function suspended(scene: THREE.Scene, w: number, h: number, classic: boolean) {
@@ -74,49 +74,62 @@ export function suspended(scene: THREE.Scene, w: number, h: number, classic: boo
     for (const side of [-1, 1]) box(scene, finish(0xf4bc3f), [.54, .09, 54], [3.71 * side, -4, -13]);
 }
 
-export function castro(scene: THREE.Scene) {
-    const tile = cladding(['#60332f', '#a56852', '#73382c'], 17, 1, ctx => {
+export function castro(scene: THREE.Scene, w: number, h: number) {
+    const tile = cladding(['#563632', '#a16852', '#64362e'], 30, 2, ctx => {
+        ctx.fillStyle = '#4f271e55';
         for (let i = 0; i < 32; i++) {
-            ctx.fillStyle = ['#35251840', '#3b1b1333', '#ffc08213'][i % 3];
-            ctx.fillRect(i * 16, 0, 16, 512);
-            ctx.fillStyle = '#512d29';
-            ctx.fillRect(i * 16, 0, 1.1, 512);
+            ctx.fillRect(0, i * 16, 512, 1);
+            for (let x = i % 2 * 20; x < 512; x += 40) ctx.fillRect(x, i * 16, 1, 16);
         }
     });
-    const dark = finish(0x282127);
-    const reveal = finish(0xfeac24, .2);
+    const dark = finish(0x0c0a0d);
+    const caution = finish(0xffd655);
+    const concrete = cladding(['#89877f', '#aaa799', '#79756a'], 5, 1, seam);
+    const handrail = finish(0xb8b4ab, .54, .31);
     const bulb = new THREE.MeshBasicMaterial({ color: 0xfffceb });
     box(scene, tile, [96, 7.4, .14], [0, 2.1, -5.8]);
-    box(scene, dark, [96, .32, 15], [0, 2.57, .3]);
-    box(scene, reveal, [96, .062, .1], [0, 1.54, -5.48]);
-    box(scene, dark, [96, .26, 1.19], [0, 1.79, -5.34]);
-    const handrail = finish(0xb89d83, .72, .33);
-    const concrete = finish(0x827669);
-    const angle = Math.atan(2.38 / 5.45);
-    box(scene, concrete, [13, .34, .75], [5.63, .684, -5.2]);
-    box(scene, concrete, [6.04, .324, .21], [-3.55, -.45, -5]).rotation.z = angle;
-    box(scene, reveal, [6.04, .059, .21], [-3.55, .24, -5]).rotation.z = angle;
-    repeat(scene, handrail, [.022, .589, .08], Array.from({ length: 40 }, (_, i) => {
-        const dx = (i - 19.5) * .139;
-        return [-3.55 + dx, dx * Math.tan(angle) - .033, -5];
-    }));
-    repeat(scene, handrail, [.022, .616, .08], Array.from({ length: 94 }, (_, i) => [-.81 + i * .139, 1.144, -5]));
-    box(scene, reveal, [13, .059, .21], [5.63, 1.44, -5]);
-    box(scene, tile, [.62, 2.21, .68], [3.44, -.54, -5.38]);
-    shadow(scene, 12, .46, [5.31, .29, -5.03]);
-    shadow(scene, 96, .92, [0, 1.08, -5.7]);
-    repeat(scene, dark, [96, .12, .06], Array.from({ length: 27 }, (_, i) => [0, 2.23, i * .35 - 5]));
-    box(scene, finish(0x6f493a), [96, .34, 2.4], [0, -1.77, -4.64]);
-    box(scene, dark, [96, .44, .16], [0, -2.04, -3.5]);
-    box(scene, reveal, [96, .061, .3], [0, -1.6, -3.55]);
-    box(scene, dark, [96, .8, 11], [0, -2.83, -.54]);
-    const silver = finish(0x9a9a96, .59);
-    for (const z of [-2.93, -1.55]) box(scene, silver, [96, .116, .1], [0, -2.32, z], .02);
-    repeat(scene, dark, [.26, .13, 2.3], Array.from({ length: 94 }, (_, i) => [i * .62 - 29, -2.41, -2.18]));
-    for (const x of [-5.2, -1.87, 1.46, 4.79]) {
-        tube(scene, bulb, .057, .156, [x, 1.61, -5.3], 'y');
-        lamp(scene, 0xffd3af, 1.63, [x, 1.28, -5.15]);
+    const pier = cladding(['#734539', '#814e3c', '#734539'], 6, 23, seam);
+    box(scene, pier, [.72, 3.1, .72], [-2.9, 1.15, -5.38]);
+    // Leave a well above the escalator so the stair flight clears the ceiling.
+    box(scene, dark, [96, .32, 14], [0, 2.54, 3.15]);
+    repeat(scene, dark, [96, .12, .06], Array.from({ length: 24 }, (_, i) => [0, 2.33, i * .35 - 3.8]));
+    box(scene, dark, [96, .29, .69], [0, 1.95, -5.41]);
+    for (const y of [1.12, 1.21]) tube(scene, dark, 96, .008, [0, y, -1.68]);
+    shadow(scene, 96, .89, [0, 1.37, -5.7]);
+    for (const x of [-6, -3.45, -.9, 1.65, 4.2, 6.75]) {
+        tube(scene, bulb, .047, .123, [x, 1.8, -4.86], 'y');
+        lamp(scene, 0xffd3af, 1.84, [x, 1.46, -5.13]);
     }
-    box(scene, tile, [96, .36, 7], [0, -1.87, 3]);
-    box(scene, reveal, [96, .05, .32], [0, -1.69, -.32]);
+
+    // Opposite platform, with the orange escalator behind the stair rail.
+    const angle = Math.atan(.48);
+    const pitch = .137;
+    const posts = 58;
+    const run = pitch * (posts - 1);
+    const span = run / Math.cos(angle);
+    const x = .34 + run / 2;
+    const y = run / 2 * Math.tan(angle);
+    box(scene, finish(0xe76520), [span, .69, .12], [x, y + .33, -4.91]).rotation.z = angle;
+    box(scene, dark, [span, .046, .14], [x, y + .721, -4.9]).rotation.z = angle;
+    const tread = cladding(['#c39874', '#634b39'], 1, 1, seam);
+    repeat(scene, tread, [.148, .08, .4], Array.from({ length: posts }, (_, i) =>
+        [.34 + i * pitch, i * pitch * Math.tan(angle) + .025, -4.66]));
+    box(scene, concrete, [span, .42, .25], [x, y - .25, -4.39]).rotation.z = angle;
+    box(scene, handrail, [span, .062, .09], [x, y + .52, -4.33], .028).rotation.z = angle;
+    repeat(scene, handrail, [.025, .55, .066], Array.from({ length: posts }, (_, i) =>
+        [.34 + i * pitch, .22 + i * pitch * Math.tan(angle), -4.33]));
+    box(scene, finish(0x9e7761), [96, .085, 2.42], [0, -.302, -4.56]);
+    box(scene, caution, [96, .094, .39], [0, -.307, -3.47]);
+    box(scene, dark, [96, 1.65, .16], [0, -1.18, -3.44]);
+    shadow(scene, 96, .56, [0, -.63, -3.31], .89);
+    box(scene, dark, [96, .36, 3.16], [0, -1.42, -1.77]);
+    repeat(scene, dark, [.19, .13, 2.45], Array.from({ length: 84 }, (_, i) => [i * .41 - 17, -1.19, -1.8]));
+    for (const z of [-2.67, -1.05]) {
+        box(scene, dark, [96, .13, .094], [0, -1.08, z]);
+        box(scene, handrail, [96, .036, .11], [0, -1.01, z], .013);
+    }
+    const floor = cladding(['#373638', '#403d3b', '#373638'], 57, 6, seam);
+    box(scene, floor, [96, .21, 7], [0, -h / 2 - .14, 2.93]);
+    place(scene, new THREE.PlaneGeometry(w * 1.94, .72), contactShadow(), [0, -h / 2 - .034, -.05]).rotation.x = -Math.PI / 2;
+    box(scene, dark, [w - .04, .047, .32], [0, -h / 2 - .02, -.2], .013);
 }

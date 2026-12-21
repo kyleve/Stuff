@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lampBanks } from '../src/signs/bart/arrival-lamps.ts';
+import { lampBanks } from '../src/signs/bay/lamp-banks.ts';
 
 void test('unlit lamps give no spill and a single lamp emits from its own center', () => {
     const mask = new Float32Array(180 * 50);
@@ -20,6 +20,8 @@ void test('changing a message redistributes the lights while preserving total LE
     mask[30] = 1;
     const banks = lampBanks(mask, 180);
     assert.deepEqual(banks.slice(0, 2), [{ power: 1.5, x: 2.5, y: 1.5 }, { power: 1, x: 30.5, y: .5 }]);
+    // The BART train uses a single light at the weighted center of the message.
+    assert.deepEqual(lampBanks(mask, 180, 1), [{ power: 2.5, x: 13.7, y: 1.1 }]);
     const all = lampBanks(mask.fill(1), 180);
     assert.equal(all.length, 6);
     assert.equal(all.reduce((total, bank) => total + bank.power, 0), mask.length);

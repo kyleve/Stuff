@@ -10,18 +10,14 @@ function enamel(plate: ScenePlate, sign: TransitSign, thumbnail: boolean) {
     const { width, height } = canvas;
     const ctx = canvas.getContext('2d')!;
     const indoor = sign.kind === 'wayfinding' || (sign.kind === 'station' && sign.placement !== 'entrance');
-    // The fold catches the fluorescent tube. Keep its reflection on the
-    // enamel as well as the ink, including across multi-row signs.
-    const light = ctx.createLinearGradient(0, 0, height * .032, height);
-    light.addColorStop(0, '#02020895');
-    light.addColorStop(.038, '#02020818');
-    light.addColorStop(.1, '#fffdf00a');
-    light.addColorStop(.17, indoor ? '#fffcf319' : '#b6d5ff12');
-    light.addColorStop(.22, '#fffbf508');
-    light.addColorStop(.68, '#1e1d2000');
-    light.addColorStop(1, '#08070a44');
-    ctx.fillStyle = light;
-    ctx.fillRect(0, 0, width, height);
+    // Limit the fold shadow to the lip. Stretching it over the plate
+    // darkens the bottom row of every sign, even in diffuse light.
+    const lip = height / plate.height;
+    ctx.fillStyle = '#08070a47';
+    ctx.fillRect(0, 0, width, lip);
+    ctx.fillRect(0, height - lip, width, lip);
+    ctx.fillStyle = '#fffdf018';
+    ctx.fillRect(0, lip, width, lip * .45);
     if (!thumbnail) {
         const grain = random(2381);
         for (let i = 0; i < Math.min(75000, width * height * .047); i++) {
@@ -40,10 +36,10 @@ function enamel(plate: ScenePlate, sign: TransitSign, thumbnail: boolean) {
     // Retroreflective lettering returns the fixture light to the observer,
     // while the darker enamel picks up a softer, broader highlight.
     const night = sign.lighting === 'night';
-    const fill = indoor && sign.lighting !== 'studio' ? (night ? .31 : .81) : (night ? .19 : .12);
+    const fill = indoor && sign.lighting !== 'studio' ? (night ? .32 : .70) : (night ? .23 : .055);
     return new THREE.MeshPhysicalMaterial({
-        map, roughness: .49, specularIntensity: .22, envMapIntensity: .15,
-        emissiveMap: map, emissive: sign.lighting === 'sunset' ? 0xffd8b3 : 0xf0f6ff,
+        map, roughness: .66, specularIntensity: .095, envMapIntensity: .12,
+        emissiveMap: map, emissive: sign.lighting === 'sunset' ? 0xffd8b3 : 0xfffefa,
         emissiveIntensity: fill,
     });
 }
@@ -95,7 +91,7 @@ export function buildMta(scene: THREE.Scene, sign: TransitSign, plates: ScenePla
     }
     // The station lamp falls across the upper edge of the enamel.
     if (!studio) {
-        const pool = new THREE.PointLight(night ? 0xffddab : lamp, night ? 9 : 4, 8);
+        const pool = new THREE.PointLight(night ? 0xffddab : lamp, night ? 5 : 1.8, 8);
         pool.position.set(-Math.min(1.3, span * .26), height / 2 + 1, 2.25);
         scene.add(pool);
     }

@@ -70,19 +70,31 @@ export function buildBayStation(scene: THREE.Scene, sign: BaySign, plate: SceneP
     const polished = column && sign.option === 'Polished';
     const metal = finish(column ? 0x666364 : 0x1a1817, .59, polished ? .34 : .47);
     const depth = column ? .43 : panel ? .38 : hanging ? .215 : .062;
-    box(scene, metal, [w, column && wall ? h + 8 : h, depth], [0, 0, -depth / 2 - .008], .016);
-    lacquer(plate.canvas, sign.wear);
+    box(scene, metal, [w, h, depth], [0, 0, -depth / 2 - .008], column ? .048 : .016);
+    if (!panel && !column) lacquer(plate.canvas, sign.wear);
     const map = texture(plate.canvas);
     map.anisotropy = 4;
-    const face = new THREE.MeshStandardMaterial({
-        map, roughness: polished ? .3 : panel ? .37 : .63, metalness: column ? .28 : .032,
-    });
+    const face = column
+        ? new THREE.MeshPhysicalMaterial({ map, roughness: polished ? .42 : .61, metalness: .08, specularIntensity: .36 })
+        : new THREE.MeshStandardMaterial({ map, roughness: .63, metalness: .032 });
     if (panel) {
         face.emissiveMap = map;
         face.emissive.set(0xffffff);
-        face.emissiveIntensity = sign.lighting === 'night' ? .58 : .21;
+        face.emissiveIntensity = sign.lighting === 'night' ? .58 : .13;
     }
-    place(scene, new THREE.PlaneGeometry(w, h), face, [0, 0, 0]);
+    const skin = new THREE.PlaneGeometry(w, h, column ? 40 : 1);
+    if (column) {
+        // Roll the edges around a vertical radius without bending the
+        // printed letters on the center of the stainless steel sheet.
+        const positions = skin.getAttribute('position');
+        const radius = .052;
+        for (let i = 0; i < positions.count; i++) {
+            const intoBend = Math.max(0, Math.abs(positions.getX(i)) - w / 2 + radius);
+            positions.setZ(i, Math.sqrt(Math.max(0, radius ** 2 - intoBend ** 2)) - radius);
+        }
+        skin.computeVertexNormals();
+    }
+    place(scene, skin, face, [0, 0, 0]);
     if (hanging || panel) {
         const steel = finish(0x5f5952, .67, .32);
         for (const side of [-1, 1]) {
@@ -92,8 +104,7 @@ export function buildBayStation(scene: THREE.Scene, sign: BaySign, plate: SceneP
         }
     }
     if (column) {
-        for (const side of [-1, 1]) tube(scene, metal, wall ? h + 8 : h, .022, [side * .228, 0, -.01], 'y');
-        if (wall) castro(scene);
+        if (wall) castro(scene, w, h);
     } else if (style === 'muni-cable') {
         const gold = sign.option === 'Gold';
         roofStraps(scene, w, gold);

@@ -62,23 +62,6 @@ function glass(ctx: CanvasRenderingContext2D, sign: BaySign, panel: View, view: 
     }
 }
 
-function polishedSteel(ctx: CanvasRenderingContext2D, panel: View, light: Lighting) {
-    const { box, horizontal } = brushes(ctx);
-    const { width, height } = panel;
-    ctx.save();
-    ctx.globalCompositeOperation = 'overlay';
-    box(0, 0, width, height, horizontal(0, width, '#0e1017', '#ded6c6', '#454245', '#eeeeeb', '#241710', '#8f8d7c', '#fffced', '#171511'));
-    if (light !== 'studio') {
-        // Reflections of the stairs and safety stripe bend around the post.
-        ctx.scale(width / 48, height / 216);
-        ctx.fillStyle = '#130f17ab';
-        ctx.fill(new Path2D('M0 94Q29 119 48 36V61Q26 142 0 107Z M0 127Q27 145 48 81V86Q25 150 0 130Z'));
-        ctx.fillStyle = '#ffd0707a';
-        ctx.fill(new Path2D('M0 180Q14 163 48 174V177Q15 170 0 186Z'));
-    }
-    ctx.restore();
-}
-
 export function finishPanel(
     ctx: CanvasRenderingContext2D, sign: TransitSign | BaySign, surface: Surface, panel: View, view: View, wall: boolean,
 ) {
@@ -92,7 +75,6 @@ export function finishPanel(
     ctx.rect(x, y, width, height);
     ctx.clip();
     if (surface === 'display' && sign.kind === 'bay') glass(ctx, sign, panel, view, light, wall);
-    if (surface === 'brushed' && sign.kind === 'bay' && sign.option !== 'Brushed') polishedSteel(ctx, panel, light);
     if (surface === 'paint' && light !== 'studio') {
         const gleam = ctx.createLinearGradient(x, y, x + width, y + .28 * height);
         const color = light === 'sunset' ? '#ffce85' : light === 'daylight' ? '#d4eaff' : '#fff7db';
