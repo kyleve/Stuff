@@ -245,6 +245,8 @@ python3 .circleci/compare_selection.py "$sample/selection.json" "$sample/run.jso
     "$sample/jobs.json" "$sample/workers/"*.json
 ```
 
+GitHub can build a prospective merge after main has advanced beyond the PR event base. In that case, read the exact checkout SHA from the classifier job's checkout log for this attempt. Fetch that commit with `git fetch --no-tags origin "$checkout"` and append `--github-checkout "$checkout"` to the comparison command. The first parent must contain the event base, the second must be the PR head, and the merge base and classification must still match. The diagnostic checks the reconstructed tree against both the commit and the job marker. Never substitute today's main tip.
+
 The report separates proposed, actual and omitted coverage and identifies any failures. It checks the GitHub merge tree and required steps. A missing report or failed check invalidates the sample. This diagnostic cannot grant a skip or replace a successful workflow.
 
 ### Independent model checks

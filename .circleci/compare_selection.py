@@ -14,7 +14,36 @@ from Tools.ci_actions_evidence import validated_actions_run
 from Tools.ci_changes import classify_diff
 
 
-def actions(event, models, run, response):
+def merge_tree(event, decision, checkout):
+    base, head = event["base"], event["head"]
+    if checkout is not None:
+        # The event base is immutable, but GitHub may have built a newer
+        # prospective merge. Only accept the checkout from this attempt.
+        if not selection.SHA.fullmatch(checkout):
+            raise ValueError("Expected the full GitHub checkout SHA")
+        parents = selection.git("show", "-s", "--format=%P", checkout).split()
+        if len(parents) != 2 or parents[1] != head:
+            raise ValueError("GitHub checkout is not a merge of the PR head")
+        base = parents[0]
+        if (
+            selection.git("merge-base", event["base"], base) != event["base"]
+            or selection.git("merge-base", base, head) != event["merge_base"]
+            or classify_diff(
+                selection.ROOT, base, head, pull_request=True, checkout=checkout
+            )
+            != decision
+        ):
+            raise ValueError("GitHub checkout changed the comparison inputs")
+    tree = selection.git("merge-tree", "--write-tree", "--no-messages", base, head)
+    if (
+        checkout is not None
+        and selection.git("rev-parse", f"{checkout}^{{tree}}") != tree
+    ):
+        raise ValueError("GitHub checkout differs from the merge of its parents")
+    return tree
+
+
+def actions(event, models, run, response, checkout):
     config = json.loads((selection.ROOT / "Tools/ci-validation-jobs.json").read_text())[
         "github_actions"
     ]
@@ -31,11 +60,7 @@ def actions(event, models, run, response):
     def saved(path):
         return response if "/jobs?" in path else {"workflow_runs": [run]}
 
-    # Actions validates the prospective merge. Recreate its tree from
-    # the pinned commits without changing the index or working checkout.
-    tree = selection.git(
-        "merge-tree", "--write-tree", "--no-messages", event["base"], event["head"]
-    )
+    tree = merge_tree(event, decision, checkout)
     return validated_actions_run(
         saved,
         int(event["pr"]),
@@ -54,7 +79,7 @@ def assignments(data):
     }
 
 
-def summarize(path, run, jobs, workers):
+def summarize(path, run, jobs, workers, checkout=None):
     builder = json.loads(path.read_text())
     event = builder["event"]
     full = selection.full_assignment(selection.ROOT)
@@ -131,7 +156,7 @@ def summarize(path, run, jobs, workers):
 
     # Native filtering never removes GitHub checks. Any failed independent
     # job invalidates this sample even when all proposed native tests passed.
-    url = actions(event, builder["report"]["tla_specs"], run, jobs)
+    url = actions(event, builder["report"]["tla_specs"], run, jobs, checkout)
     if not url:
         failures["github"] = {
             job["name"]: [
@@ -144,6 +169,7 @@ def summarize(path, run, jobs, workers):
         "event": event,
         "builder": builder["url"],
         "github": url or run.get("html_url"),
+        "github_checkout": checkout,
         "coverage": counts,
         "failures": failures,
     }
@@ -151,6 +177,9 @@ def summarize(path, run, jobs, workers):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--github-checkout", help="Merge SHA from this attempt's checkout log"
+    )
     parser.add_argument("selection", type=Path)
     parser.add_argument("run", type=Path, help="GitHub Actions CI run JSON")
     parser.add_argument(
@@ -166,6 +195,7 @@ def main():
             json.loads(args.run.read_text()),
             json.loads(args.jobs.read_text()),
             [json.loads(path.read_text()) for path in args.workers],
+            args.github_checkout,
         )
     except (
         KeyError,

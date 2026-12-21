@@ -146,6 +146,48 @@ class ComparisonTests(unittest.TestCase):
         marker["name"] = "PR base " + "1" * 40
         self.assertIn("github", self.summary()["failures"])
 
+    def test_updated_merge_parent_still_requires_the_same_decision_and_marker(self):
+        base = "6" * 40
+        checkout = "9" * 40
+        tree = "b" * 40
+        head = self.event["head"]
+        selection.git.side_effect = [
+            head,
+            self.event["tree"],
+            self.event["merge_base"],
+            f"{base} {head}",
+            self.event["base"],
+            self.event["merge_base"],
+            tree,
+            tree,
+        ]
+        result = compare.summarize(
+            self.path, self.run, self.jobs, self.workers, checkout
+        )
+        self.assertFalse(result["failures"])
+        self.assertEqual(result["github_checkout"], checkout)
+        compare.classify_diff.assert_called_with(
+            selection.ROOT, base, head, pull_request=True, checkout=checkout
+        )
+        selection.git.assert_any_call(
+            "merge-tree", "--write-tree", "--no-messages", base, head
+        )
+
+    def test_reject_wrong_head_divergent_base_changed_diff_or_tampered_tree(self):
+        parents = f"{'6' * 40} {self.event['head']}"
+        base, common = self.event["base"], self.event["merge_base"]
+        decision = compare.classify_diff.return_value
+        for evidence, expected in (
+            (["wrong head"], decision),
+            ([parents, "older"], decision),
+            ([parents, base, "changed"], decision),
+            ([parents, base, common], None),
+            ([parents, base, common, "real", "different"], decision),
+        ):
+            with self.subTest(evidence=evidence), self.assertRaises(ValueError):
+                selection.git.side_effect = evidence
+                compare.merge_tree(self.event, expected, "9" * 40)
+
     def test_different_prospective_merge_tree(self):
         marker = next(
             s

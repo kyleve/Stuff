@@ -1,6 +1,6 @@
 # 02 — Compare the Mac selection with full CI
 
-- Status: executing
+- Status: complete
 - Depends on: [01 · Shared decision](01-shared-decision.md)
 - Shared context: [Overview](README.md) · [R-01 and R-03 to R-06](README.md#requirements) · [US-01 to US-03](README.md#user-stories)
 
@@ -104,7 +104,7 @@ If the adapter fails, keep full coverage and log a failed comparison. Do not hid
 ## Progress
 
 - [x] Verify provider routing, Mac output and comparison reports locally.
-- [ ] Record full-run evidence, review and publish.
+- [x] Record full-run evidence, review and publish.
 
 ## Execution record
 
@@ -114,14 +114,22 @@ The [#799 delivery](https://github.com/kyleve/Stuff/pull/799) follows proposal `
 
 The Mac adapter reproduced the four pinned [01 replays](01-shared-decision.md#replay-real-changes). Production change #735 kept six unit bundles and all 76 WhereUI snapshot suites across the four workers (29, 21, 22, 4). Each test-only example kept one unit bundle. The real PR diff widens to both schemes and all 13 models. This is local evidence on the current graph. None of the replays drove CI or reuse.
 
-The provider change is `f6d49976a` and the diagnostic is `545cc0fa5`. Local checks passed on December 21. These included 148 CI tests, 42 CircleCI helper tests, the 63 selection, import, ownership and workflow tests and 110 runner, shard, pipeline and artifact tests. The sets overlap. The shard check covered 85 suites. ShellCheck, SwiftFormat lint, npm lint, guidance, plan links and diff checks passed. The earlier [Tool Tests failure](https://github.com/kyleve/Stuff/actions/runs/50891809323/job/157090208975) on `0d62ce1dd` was an older graph constructor missing the new resource argument. `a06f4974b` restored compatibility and the corresponding CircleCI helper test now passes. A local build on that revision bound both schemes and the actual ownership map to the Mac proposal. Hosted comparison is pending.
+The provider change is `f6d49976a` and the diagnostic is `545cc0fa5`. Local checks passed on December 21. These included 148 CI tests, 42 CircleCI helper tests, the 63 selection, import, ownership and workflow tests and 110 runner, shard, pipeline and artifact tests. The sets overlap. The shard check covered 85 suites. ShellCheck, SwiftFormat lint, npm lint, guidance, plan links and diff checks passed. The earlier [Tool Tests failure](https://github.com/kyleve/Stuff/actions/runs/50891809323/job/157090208975) on `0d62ce1dd` was an older graph constructor missing the new resource argument. `a06f4974b` restored compatibility and the corresponding CircleCI helper test now passes. A local build on that revision bound both schemes and the actual ownership map to the Mac proposal. The hosted comparison follows below.
 
 The isolated `./test --everything` on `0d62ce1dd` passed. Its strict snapshot export found 93 cases in all 85 suites. The full unit rerun from `./test --everything --build-artifacts` and `./test --all --test-artifacts` on `a06f4974b` found 3,315 Xcode cases and all 24 logical bundles. Neither export reported missing, skipped-only, duplicate, failed or unexpected assignments. Against those local results the test-only replays each omitted 23 unit bundles and 85 suites. The production replay omitted 18 bundles and nine suites. The shared TestStore helper selected both WhereUI bundles. These diagnostics use two local builds. They cannot replace one complete hosted attempt.
 
+### Hosted comparison on December 21
+
+[GitHub attempt 1](https://github.com/kyleve/Stuff/actions/runs/50898672865/attempts/1) and [iOS CI](https://app.circleci.com/workflow/5ddcacac-aaf2-4af2-bf9e-03d4f001e996) passed for `b8ce6a3af...994d6e0b2` on [#799](https://github.com/kyleve/Stuff/pull/799). The Mac builder's saved preview exactly matched the local preview on that head. The executable change to `test` required full coverage. The five reports accounted for 24 unit bundles (3,315 cases) and all 85 snapshot suites (93 cases across four workers). No omissions, skipped-only assignments, failures, unexpected or duplicate results. All 13 model concerns passed. Both schedule-only jobs skipped.
+
+The [classifier](https://github.com/kyleve/Stuff/actions/runs/50898672865/job/157113210664) actually checked out `28e4571ca`, merging this head with `7abac31f1`. Reconstructing the merge from the earlier event base initially rejected the run. With the pinned checkout, [the diagnostic](../../Tools/README.md#affected-tests-on-the-mac-builder) verified the parent order, unchanged merge base, identical classification, reconstructed tree `aca7ed682`, job marker and entire attempt. This correction applies only to offline comparison. Reuse still requires exact evidence.
+
+The four historical replays and shared helper matched the full hosted inventory and had no omitted failures. These remain diagnostics. The live run covered changes to CI itself. CircleCI Insights recorded 907 seconds and 8,913 credits for native CI plus 17 seconds and two credits for setup. Builder, unit and snapshot elapsed times were 241, 504 and 571 seconds with observed gaps of 39, 42 and 55 seconds before starting. The workers overlapped. This single full run cannot establish savings.
+
 ## Resume point
 
-Inspect the hosted #799 builder and all five worker records with [the comparison procedure](../../Tools/README.md#affected-tests-on-the-mac-builder). Confirm the workflow and independent jobs finished successfully. Record links, identities and failures before accepting 02. Keep native execution full.
+Continue [03](03-verified-rollout.md#resume-point) with the policy set to comparison.
 
 ## Outcome
 
-Comparison is implemented on #799. Acceptance requires a full run with the new workflow. The passing [previous iOS run](https://app.circleci.com/workflow/71607bb3-dff6-4f7f-a651-8e530c883f8d) predates comparison and cannot establish acceptance.
+Full comparison is verified on #799 at `994d6e0b2`. No native filtering was enabled.

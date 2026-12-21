@@ -30,7 +30,7 @@ Detail all three phases. The owners and execution interfaces already exist. The 
 
 - Updated 2026-12-21 against `889850e40` on `ci/narrow-pr-test-selection`. The owner requested a plan on #799, including production changes, macOS selection, automatic model checks and a nightly full run on changed main.
 - The owner reviewed the proposal and requested execution of all three phases on #799. Rechecked the clean branch at `25db91dea`, PR discussions and dependencies on December 21. No pending feedback.
-- [01 shipped to the PR](01-shared-decision.md#resume-point) at `0d62ce1dd`. [02 is awaiting hosted evidence](02-compare-on-ci.md#resume-point). [03’s nightly safeguard](03-verified-rollout.md#resume-point) is implemented through `283f64fbe`. Verify the hosted comparison on #799 before continuing the rollout. Codex coordinates the work on `ci/narrow-pr-test-selection` in `/private/tmp/stuff-ci-selection.LdztYzZB/Stuff`. The graph, models and runner workers for 01 and the routing, Actions, result export and offline comparison workers for 02 return their changes, checks and remaining gaps to Codex for integration, review, publication and reporting. For 03 the controller worker owns CircleCI polling and the Actions worker owns the schedule and history check. Both return evidence to Codex on this branch. Rollout depends on hosted results.
+- [01 shipped to the PR](01-shared-decision.md#resume-point) at `0d62ce1dd`. [02 passed on #799](02-compare-on-ci.md#hosted-comparison-on-december-21) at `994d6e0b2`. [03’s nightly safeguard](03-verified-rollout.md#resume-point) is implemented through `283f64fbe`. Continue with the disabled filters and final coverage check. Codex coordinates the work on `ci/narrow-pr-test-selection` in `/private/tmp/stuff-ci-selection.LdztYzZB/Stuff`. The graph, models and runner workers for 01 and the routing, Actions, result export and offline comparison workers for 02 return their changes, checks and remaining gaps to Codex for integration, review, publication and reporting. For 03 the controller and Actions workers covered the nightly schedule. The evidence worker owns reuse, the workflow worker owns CircleCI wiring and the coverage worker owns the final verifier. They report changes, tests and limits to Codex on this branch for integration and publication. Rollout depends on hosted results.
 
 ## Discovery and evidence
 
@@ -112,4 +112,4 @@ Initial proposal **Shared test selection on macOS** · `5dbfa397-0a07-4bba-9ae7-
 
 ## Outcome
 
-Local selection, the Mac comparison and the nightly full check are implemented on #799. Hosted validation is pending. Filtering remains off.
+Local selection, the Mac comparison and the nightly full check are implemented on #799. The hosted comparison passed. Filtering remains off.
