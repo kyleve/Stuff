@@ -81,9 +81,9 @@ def summarize(path, run, jobs, workers, checkout=None):
         event["event"] != "pull_request"
         or event["scope"] != "candidate"
         or not re.fullmatch(r"[1-9][0-9]*", event["pr"])
-        or event["policy"] != "compare"
         or type(event["version"]) is not int
         or event["version"] not in (1, selection.VERSION)
+        or event["policy"] != ("compare" if event["version"] == 1 else selection.POLICY)
         or (event["version"] != 1 and builder.get("full") != full)
         or event["head"] != event["pr_head"]
         or event["head"] != selection.git("rev-parse", "HEAD")
@@ -101,6 +101,15 @@ def summarize(path, run, jobs, workers, checkout=None):
         or builder["candidate"] != selection.candidate(builder["report"], event, full)
     ):
         raise ValueError("Expected a full comparison on the checked-out PR head")
+
+    # Production edits still run full under test-only filtering. A filtered
+    # request cannot serve as a control, even if it selected every bundle.
+    if event["version"] == selection.VERSION:
+        requested, _ = selection.requested_scope(
+            event, builder["report"], builder["candidate"], full
+        )
+        if requested != "full":
+            raise ValueError("Expected a full comparison under the checked-out policy")
 
     # Legacy comparison runs always assigned the full suite. Only this
     # diagnostic accepts their records without a separate full inventory.
