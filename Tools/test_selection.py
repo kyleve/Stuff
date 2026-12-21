@@ -2,15 +2,32 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import stat
 import subprocess
+import sys
 
-from ci_paths import documentation_path, mr_review_path, subway_mosaic_path
-from repository import PROJECT_MANIFESTS
+if not __package__:
+    # Root commands also invoke these helpers as standalone scripts.
+    from repository import repository_root
+
+    sys.path.insert(0, str(repository_root(__file__)))
+
+from Tools.ci_paths import (
+    TLA_ROOT,
+    documentation_path,
+    mr_review_path,
+    raw_changes,
+    regular_modes,
+    subway_mosaic_path,
+    where_tla_spec,
+)
+from Tools.repository import PROJECT_MANIFESTS
+from Tools.tla_selection import affected_models
 
 
 GLOBAL_PATHS = {
@@ -153,7 +170,7 @@ def _repository_paths(values: list[str]) -> list[str]:
         for value in values
     ):
         raise ValueError("invalid repository-relative path")
-    return values
+    return [PurePosixPath(value).as_posix() for value in values]
 
 
 def target_sources(window: str) -> list[str]:
@@ -161,11 +178,6 @@ def target_sources(window: str) -> list[str]:
     if not sources:
         raise ValueError("empty target sources")
     return sources
-
-
-def _roots(window: str) -> list[str]:
-    resources = _strings(_array(window, "resources"), resources=True)
-    return target_sources(window) + _repository_paths(resources)
 
 
 def _dependencies(array: str) -> set[str]:
@@ -181,14 +193,18 @@ def _dependencies(array: str) -> set[str]:
     }
 
 
-def _owns(pattern: str, path: str) -> bool:
+def _prefix(pattern: str) -> str:
     # Select the enclosing directory for globs. This deliberately includes new
     # fixtures, deleted files, and snapshot references without filesystem globs.
     prefix = re.split(r"[*?\[]", pattern, maxsplit=1)[0]
     if prefix != pattern:
         prefix = prefix.rpartition("/")[0]
-    prefix = prefix.rstrip("/")
-    return path == prefix or path.startswith(prefix + "/")
+    return "" if prefix == "." else prefix.rstrip("/")
+
+
+def _owns(pattern: str, path: str) -> bool:
+    prefix = _prefix(pattern)
+    return not prefix or path == prefix or path.startswith(prefix + "/")
 
 
 def _unit_test_dependencies(project: str) -> set[str]:
@@ -201,19 +217,19 @@ def _unit_test_dependencies(project: str) -> set[str]:
             raise ValueError("unsupported or missing unitTests helper")
         return set()
     signature = helper[0]
-    for field in ("resources", "extraPackageProducts", "scripts"):
-        if re.search(rf"\b{field}:", signature) and not re.search(
-            rf"\b{field}:\s*(?:\[\w+\]|\w+)\s*=\s*\[\s*\]\s*[,)]",
+    for parameter in ("resources", "extraPackageProducts", "scripts"):
+        if re.search(rf"\b{parameter}:", signature) and not re.search(
+            rf"\b{parameter}:\s*(?:\[\w+\]|\w+)\s*=\s*\[\s*\]\s*[,)]",
             signature,
         ):
-            raise ValueError(f"unsupported unitTests helper {field} default")
+            raise ValueError(f"unsupported unitTests helper {parameter} default")
     start = helper.end() - 1
     body = project[start : _end(project, start)]
-    for field in ("dependencies", "sources", "resources", "scripts"):
+    for parameter in ("dependencies", "sources", "resources", "scripts"):
         if (
-            field == "dependencies" or re.search(rf"\b{field}:", signature)
-        ) and not re.search(rf"\b{field}:\s*{field}\s*[,)]", body):
-            raise ValueError(f"unsupported unitTests helper {field} forwarding")
+            parameter == "dependencies" or re.search(rf"\b{parameter}:", signature)
+        ) and not re.search(rf"\b{parameter}:\s*{parameter}\s*[,)]", body):
+            raise ValueError(f"unsupported unitTests helper {parameter} forwarding")
     match = re.search(r"var dependencies: \[TargetDependency\] = (\[[\s\S]*?\])", body)
     if not match:
         raise ValueError("unsupported unitTests helper dependencies")
@@ -239,10 +255,12 @@ class Graph:
     dependencies: dict[str, set[str]]
     bundles: dict[str, str]
     host_tests: dict[str, str]
+    resources: set[str] = field(default_factory=set)
 
     @classmethod
     def read(cls, package: dict, *projects: str) -> "Graph":
         roots, dependencies, bundles, host_tests = {}, {}, {}, {}
+        resources = set()
         targets = package["targets"]
         names = {target["name"] for target in targets}
         for target in targets:
@@ -250,7 +268,15 @@ class Graph:
             path = target.get("path")
             if not path:
                 raise ValueError(f"{node} needs an explicit package path")
+            if PurePosixPath(path).is_absolute() or ".." in PurePosixPath(path).parts:
+                raise ValueError(f"{node} needs a repository-relative package path")
+            path = PurePosixPath(path).as_posix()
             roots[node] = [path]
+            for resource in target.get("resources", []):
+                relative = PurePosixPath(resource["path"])
+                if relative.is_absolute() or ".." in relative.parts:
+                    raise ValueError(f"unsupported package resource in {node}")
+                resources.add(str(PurePosixPath(path) / relative))
             dependencies[node] = set()
             for dependency in target.get("dependencies", []):
                 kind = next(
@@ -289,7 +315,11 @@ class Graph:
                 if node in roots:
                     raise ValueError(f"duplicate target {name} across projects")
                 try:
-                    roots[node] = _roots(window)
+                    inputs = _repository_paths(
+                        _strings(_array(window, "resources"), resources=True)
+                    )
+                    resources.update(inputs)
+                    roots[node] = target_sources(window) + inputs
                     dependencies[node] = _dependencies(_array(window, "dependencies"))
                     if window.startswith("unitTests("):
                         product = re.search(
@@ -320,11 +350,48 @@ class Graph:
         }
         if missing:
             raise ValueError(f"missing target declarations: {sorted(missing)}")
-        return cls(roots, dependencies, bundles, host_tests)
+        return cls(roots, dependencies, bundles, host_tests, resources)
+
+    def validate_shortcuts(self, artwork: set[str]) -> None:
+        # Inspect roots, not just files present today. A new resource under
+        # a broad glob can otherwise start bypassing the Mac on its first PR.
+        patterns = set(SITE_INPUTS) | artwork | self.resources
+        for roots in self.roots.values():
+            patterns.update(roots)
+        for pattern in sorted(patterns):
+            prefix = _prefix(pattern)
+            if (
+                _owns(pattern, TLA_ROOT.rstrip("/"))
+                or prefix.startswith(TLA_ROOT)
+                or _owns(pattern, "SubwayMosaic")
+                or prefix.startswith("SubwayMosaic/")
+                or _owns(pattern, "Plans")
+                or prefix.startswith("Plans/")
+                or documentation_path(pattern)
+                or (
+                    pattern in self.resources
+                    and documentation_path(prefix + "/Future.md")
+                )
+            ):
+                raise ValueError(f"Native input overlaps a CI shortcut: {pattern}")
 
     def select(
-        self, changed: list[str], *, fallback: str = "", review_available: bool = True
+        self,
+        changed: list[str],
+        *,
+        fallback: str = "",
+        review_available: bool = True,
+        artwork: set[str] | None = None,
+        unsafe: set[str] | None = None,
+        models: dict[str, list[str]] | None = None,
     ) -> dict:
+        if models is None:
+            models = {}
+            for path in sorted(set(changed)):
+                if name := where_tla_spec(path):
+                    models.setdefault(name, []).append(path)
+        if unsafe:
+            fallback = fallback or f"Unsafe Git mode: {min(unsafe)}"
         selected: dict[str, list[str]] = {}
         ignored, unowned = [], []
         reverse: dict[str, set[str]] = {}
@@ -332,9 +399,21 @@ class Graph:
             for dependency in dependencies:
                 reverse.setdefault(dependency, set()).add(node)
         all_tests = self.bundles | self.host_tests
-        non_docs = {path for path in changed if not documentation_path(path)}
-        mosaic_only = bool(non_docs) and all(map(subway_mosaic_path, non_docs))
+        non_docs = {
+            path
+            for path in changed
+            if not documentation_path(path)
+            or path in (unsafe or ())
+            or any(_owns(pattern, path) for pattern in self.resources)
+        }
+        ordinary = {path for path in non_docs if not where_tla_spec(path)}
+        mosaic_only = bool(ordinary) and all(map(subway_mosaic_path, ordinary))
+        test_nodes = set(self.bundles.values())
+        tests_only = bool(ordinary)
         for path in sorted(set(changed)):
+            if path not in non_docs:
+                ignored.append(path)
+                continue
             if path in GLOBAL_PATHS or path.startswith(GLOBAL_DIRECTORIES):
                 fallback = fallback or f"global test/build input: {path}"
                 continue
@@ -345,18 +424,20 @@ class Graph:
             }
             if path == "MrReview/App/attribution-sources.json":
                 owners.add("target:MrReview")
-            if any(
+            generated = path in (artwork or ()) or any(
                 path == entry or (entry.endswith("/") and path.startswith(entry))
                 for entry in SITE_INPUTS
-            ):
+            )
+            if generated:
                 if "ToolsSnapshotTests" not in self.bundles:
                     raise ValueError(
                         "generated site inputs have no ToolsSnapshotTests target"
                     )
                 owners.add(self.bundles["ToolsSnapshotTests"])
-            if not owners and documentation_path(path):
-                ignored.append(path)
+            if not owners and where_tla_spec(path):
                 continue
+            if not owners or not owners.issubset(test_nodes) or generated:
+                tests_only = False
             # Only waive the unowned-input fallback for a standalone editor
             # change. Declared native consumers still take precedence.
             if not owners and mosaic_only:
@@ -400,14 +481,13 @@ class Graph:
             selected = {name: [fallback] for name in sorted(all_tests)}
             if review_available:
                 selected[MR_REVIEW_HOST] = [fallback]
-        inputs = set(changed) - set(ignored)
         independent = ["architecture"]
         review_only = (
             review_available
             and any(map(mr_review_path, changed))
-            and all(map(mr_review_path, inputs))
+            and all(map(mr_review_path, ordinary))
         )
-        if mosaic_only and not fallback and not selected:
+        if (mosaic_only or (models and not ordinary)) and not fallback and not selected:
             independent = []
         elif fallback or not review_only:
             independent.extend(
@@ -420,7 +500,7 @@ class Graph:
             )
         elif any(
             path.endswith(("/attribution.json", "/attribution-sources.json"))
-            for path in inputs
+            for path in ordinary
         ):
             independent.append("attribution")
         if any(path.startswith("SubwayMosaic/") for path in non_docs):
@@ -430,8 +510,15 @@ class Graph:
         )
         snapshots = sorted(set(self.bundles) - set(unit))
         return {
-            "format_version": 1,
-            "mode": "full" if fallback else "affected" if selected else "empty",
+            "format_version": 2,
+            "mode": "full"
+            if fallback
+            else "affected"
+            if selected or models
+            else "empty",
+            "tests_only": tests_only and not fallback,
+            "tla_specs": sorted(models),
+            "tla_reasons": dict(sorted(models.items())),
             "fallback_reason": fallback or None,
             "changed_paths": sorted(set(changed)),
             "selected": sorted(self.bundles.keys() & selected.keys()),
@@ -446,7 +533,9 @@ class Graph:
         }
 
 
-def git_changes(root: Path, base: str, head: str | None) -> tuple[list[str], dict, str]:
+def git_changes(
+    root: Path, base: str, head: str | None
+) -> tuple[dict[str, bool], dict, str]:
     def git(*arguments: str) -> bytes:
         return subprocess.run(
             ["git", *arguments], cwd=root, capture_output=True, check=True
@@ -459,11 +548,6 @@ def git_changes(root: Path, base: str, head: str | None) -> tuple[list[str], dic
     }
     try:
         # Resolve refs before using them as diff arguments; never interpret a ref as a flag.
-        base_sha = (
-            git("rev-parse", "--verify", "--end-of-options", base + "^{commit}")
-            .decode()
-            .strip()
-        )
         head_sha = (
             git(
                 "rev-parse",
@@ -474,32 +558,48 @@ def git_changes(root: Path, base: str, head: str | None) -> tuple[list[str], dic
             .decode()
             .strip()
         )
-        merge_base = git("merge-base", base_sha, head_sha).decode().strip()
-        comparison.update(
-            base_commit=base_sha, head_commit=head_sha, merge_base=merge_base
+        # Even if history is shallow, a pinned preview must read the requested
+        # tree's complete model inventory instead of the developer's checkout.
+        comparison["head_commit"] = head_sha
+        base_sha = (
+            git("rev-parse", "--verify", "--end-of-options", base + "^{commit}")
+            .decode()
+            .strip()
         )
+        merge_base = git("merge-base", base_sha, head_sha).decode().strip()
+        comparison.update(base_commit=base_sha, merge_base=merge_base)
         arguments = (
             "diff",
-            "--name-only",
+            "--raw",
             "-z",
             "--no-renames",
             "--no-ext-diff",
             "--no-textconv",
         )
-        raw = git(*arguments, merge_base, head_sha, "--")
+        records = [git(*arguments, merge_base, head_sha, "--")]
+        changes = {}
         if head is None:
-            raw += git(*arguments, "HEAD", "--")
-            raw += git("ls-files", "--others", "--exclude-standard", "-z")
-        if raw and not raw.endswith(b"\0"):
-            raise ValueError("incomplete Git paths")
-        return (
-            sorted({os.fsdecode(path) for path in raw.split(b"\0") if path}),
-            comparison,
-            "",
-        )
+            # A staged executable may have been made regular again on disk.
+            # Preserve the least safe mode across all three comparisons.
+            records.extend(
+                (git(*arguments, "--cached", head_sha, "--"), git(*arguments, "--"))
+            )
+            others = git("ls-files", "--others", "--exclude-standard", "-z").split(
+                b"\0"
+            )
+            if others.pop():
+                raise ValueError("incomplete Git paths")
+            for value in others:
+                path = os.fsdecode(value)
+                mode = (root / path).lstat().st_mode
+                changes[path] = stat.S_ISREG(mode) and not (mode & 0o111)
+        for raw in records:
+            for path, modes in raw_changes(raw):
+                changes[path] = changes.get(path, True) and regular_modes(modes)
+        return changes, comparison, ""
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         return (
-            [],
+            {},
             comparison,
             f"Git comparison unavailable ({type(error).__name__}); run the full suite",
         )
@@ -517,12 +617,89 @@ def read_package(root: Path) -> dict:
     )
 
 
+def registered_artwork(root: Path, head: str | None = None) -> set[str]:
+    from Tools.InstallerKit.installer_apps import registered_presentations
+
+    registry = ".github/installer-apps.json"
+    if head:
+        data = subprocess.check_output(
+            ["git", "cat-file", "blob", f"{head}:{registry}"],
+            cwd=root,
+            stderr=subprocess.PIPE,
+        )
+    else:
+        source = root / registry
+        if source.resolve() != source:
+            raise ValueError("installer registry uses a symbolic link")
+        data = source.read_bytes()
+    sites = registered_presentations(json.loads(data))
+    artwork = set()
+    for site in sites.values():
+        for path in (site.icon, site.dark_icon):
+            if path:
+                if path != PurePosixPath(path).as_posix() or (
+                    not head and (root / path).resolve() != root / path
+                ):
+                    raise ValueError(f"unsafe installer artwork path: {path}")
+                artwork.add(path)
+    if head and artwork:
+        # A link (including a linked parent) can move the real image outside
+        # its registered path. Inspect the pinned objects, even for replays
+        # where the current checkout contains completely different artwork.
+        tree = subprocess.check_output(
+            [
+                "git",
+                "--literal-pathspecs",
+                "ls-tree",
+                "-z",
+                head,
+                "--",
+                *sorted(artwork),
+            ],
+            cwd=root,
+            stderr=subprocess.PIPE,
+        )
+        files = {
+            os.fsdecode(record.split(b"\t", 1)[1])
+            for record in tree.split(b"\0")
+            if record.startswith(b"100644 blob ")
+        }
+        if files != artwork:
+            raise ValueError("missing or unsafe registered artwork")
+    return artwork
+
+
+def validate_shortcuts(root: Path) -> None:
+    graph = Graph.read(read_package(root), *read_projects(root))
+    graph.validate_shortcuts(registered_artwork(root))
+
+
 def repository_selection(root: Path, base: str, head: str | None) -> dict:
     changed, comparison, fallback = git_changes(root, base, head)
+    revision = comparison.get("head_commit") if head else None
+    if head and revision is None:
+        raise ValueError("Cannot resolve requested preview head")
+    models, model_fallback = affected_models(
+        root, revision, changed, full=bool(fallback)
+    )
+    artwork = set()
+    try:
+        artwork = registered_artwork(root, revision)
+    except (
+        OSError,
+        KeyError,
+        TypeError,
+        ValueError,
+        subprocess.SubprocessError,
+    ) as error:
+        fallback = fallback or f"Cannot read installer artwork ({type(error).__name__})"
     graph = Graph.read(read_package(root), *read_projects(root))
     report = graph.select(
-        changed,
-        fallback=fallback,
+        list(changed),
+        fallback=fallback or model_fallback,
+        unsafe={path for path, regular in changed.items() if not regular},
+        artwork=artwork,
+        models=models,
         review_available=(root / "MrReview/Tools/test.rb").is_file(),
     )
     report["comparison"] = comparison
@@ -542,6 +719,9 @@ def describe(report: dict) -> str:
         lines.extend(f"    {reason}" for reason in report["reasons"][name])
     lines.append(f"Skipped {len(report['skipped'])} iOS bundles:")
     lines.extend(f"  {name}" for name in report["skipped"])
+    lines.append("TLA+ models: " + (", ".join(report["tla_specs"]) or "none selected"))
+    for name in report["tla_specs"]:
+        lines.extend(f"  {name}: {reason}" for reason in report["tla_reasons"][name])
     lines.append("Host tests: " + (", ".join(report["host_tests"]) or "none selected"))
     for name in report["host_tests"]:
         lines.extend(f"  {name}: {reason}" for reason in report["reasons"][name])

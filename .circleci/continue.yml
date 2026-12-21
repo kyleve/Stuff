@@ -3,7 +3,7 @@ version: 2.1
 parameters:
   validation_scope:
     type: enum
-    enum: [full, skip, mr_review]
+    enum: [full, skip, mr_review, candidate]
     default: full
   flyover_export:
     type: enum
@@ -86,6 +86,24 @@ commands:
             mkdir -p "$CIRCLE_WORKING_DIRECTORY/<< parameters.test_workdir >>"
             chmod 700 "$CIRCLE_WORKING_DIRECTORY/<< parameters.test_workdir >>"
 
+  pin_validation_event:
+    steps:
+      - run:
+          name: Pin the validation event for the builder and workers
+          environment:
+            CI_PIPELINE_ID: << pipeline.id >>
+            CI_VALIDATION_SCOPE: << pipeline.parameters.validation_scope >>
+            CI_CHECKOUT_SHA: << pipeline.git.revision >>
+            CI_EVENT: << pipeline.event.name >>
+            CI_REPOSITORY: "<< pipeline.event.github.repository.owner.login >>/<< pipeline.event.github.repository.name >>"
+            CI_BASE_SHA: << pipeline.event.github.pull_request.base.sha >>
+            CI_HEAD_SHA: << pipeline.event.github.pull_request.head.sha >>
+            CI_PR_NUMBER: "<< pipeline.event.github.pull_request.number >>"
+          command: |
+            for key in CI_PIPELINE_ID CI_VALIDATION_SCOPE CI_CHECKOUT_SHA CI_EVENT CI_REPOSITORY CI_BASE_SHA CI_HEAD_SHA CI_PR_NUMBER; do
+              printf 'export %s=%q\n' "$key" "${!key}" >> "$BASH_ENV"
+            done
+
   validate_build_environment:
     steps:
       - run:
@@ -118,6 +136,7 @@ commands:
       - run:
           name: Validate simulator environment
           command: |
+            if [[ "${CI_SKIP_SIMULATOR:-}" == true ]]; then exit 0; fi
             echo "Available simulator runtimes:"
             xcrun simctl list runtimes available
             if ! xcrun simctl list runtimes available | grep -Eq '^iOS 27\.2 '; then
@@ -129,10 +148,16 @@ commands:
             echo "Selected simulator: $selected_simulator"
             xcrun simctl list devices available | grep "$selected_simulator"
 
-  validate_runner_environment:
+  # Focused jobs skip Tool Tests and the full iOS builder, which normally
+  # check direct imports, Swift layout and implicit dependencies.
+  check_swift_inputs:
     steps:
-      - validate_build_environment
-      - validate_simulator_environment
+      - run:
+          name: Check Swift imports, layout and implicit project dependencies
+          command: |
+            python3 -m unittest Tools.Tests.test_direct_imports
+            python3 -m Tools.swift_layout_lint
+            mise exec -- tuist inspect dependencies --only implicit
 
   install_mise:
     steps:
@@ -226,6 +251,9 @@ commands:
 
   prepare_worker:
     parameters:
+      worker:
+        type: enum
+        enum: [units, snapshots]
       test_workdir:
         type: string
     steps:
@@ -234,7 +262,28 @@ commands:
           at: ci-test-build
       - configure_test_workdir:
           test_workdir: << parameters.test_workdir >>
-      - validate_runner_environment
+      - validate_build_environment
+      - run:
+          name: Validate the build and select assigned tests
+          command: |
+            python3 .circleci/selection.py assign << parameters.worker >>
+            test -f "$TEST_WORKDIR/assignment.txt"
+            if [[ ! -s "$TEST_WORKDIR/assignment.txt" ]]; then
+              # The builder must explicitly assign zero tests. A missing
+              # report cannot excuse a worker from running.
+              test -s "$TEST_WORKDIR/comparison.json"
+              echo 'export CI_EMPTY_ASSIGNMENT=true' >> "$BASH_ENV"
+              inventory=no
+              if [[ "<< parameters.worker >>" == units ]]; then
+                inventory="$(bash .circleci/validate_snapshot_inventory.sh --needed)"
+              fi
+              case "$inventory" in
+                no) echo 'export CI_SKIP_SIMULATOR=true' >> "$BASH_ENV" ;;
+                yes) echo "The unit worker will still enumerate the snapshot scheme." ;;
+                *) exit 1 ;;
+              esac
+            fi
+      - validate_simulator_environment
 
   run_with_timeout:
     parameters:
@@ -278,18 +327,47 @@ commands:
         type: string
       output_directory:
         type: string
+      scheme:
+        type: string
+        default: ""
     steps:
       - run:
           name: Convert Xcode results to JUnit
           when: always
           command: |
             mkdir -p "<< parameters.output_directory >>"
+            if [[ "${CI_EMPTY_ASSIGNMENT:-}" == true ]]; then exit 0; fi
+            strict=()
+            if [[ -n "<< parameters.scheme >>" ]]; then
+              strict=(--require-scheme "<< parameters.scheme >>")
+            fi
             python3 .circleci/xcresult_to_junit.py \
-              "<< parameters.test_workdir >>" \
+              "<< parameters.test_workdir >>" "${strict[@]}" \
               "<< parameters.output_directory >>/results.xml" \
               --test-artifact-manifest "$CIRCLE_WORKING_DIRECTORY/ci-test-build/manifest.json"
       - store_test_results:
           path: << parameters.output_directory >>
+
+  compare_results:
+    parameters:
+      worker:
+        type: string
+      directory:
+        type: string
+    steps:
+      - run:
+          name: Compare actual coverage with the Mac preview
+          when: always
+          command: |
+            if [[ "${CI_EMPTY_ASSIGNMENT:-}" == true ]]; then exit 0; fi
+            python3 .circleci/selection.py << parameters.worker >> test-results-<< parameters.directory >>/results.xml
+      - store_artifacts:
+          path: test-output-<< parameters.directory >>/comparison.json
+          destination: comparison/<< parameters.worker >>.json
+      - persist_to_workspace:
+          root: ci-results
+          paths:
+            - results
 
   collect_diagnostics:
     parameters:
@@ -423,13 +501,7 @@ jobs:
       - prepare_builder:
           test_workdir: test-output-mr-review
           require_site_dependencies: false
-      # The full gate splits these source checks across Tool Tests and the builder.
-      - run:
-          name: Check Swift imports, layout and implicit project dependencies
-          command: |
-            python3 -m unittest Tools.Tests.test_direct_imports
-            python3 -m Tools.swift_layout_lint
-            mise exec -- tuist inspect dependencies --only implicit
+      - check_swift_inputs
       - run:
           name: Hydrate Mr Review snapshot references
           command: python3 .circleci/mr_review_tests.py hydrate
@@ -458,35 +530,53 @@ jobs:
       - prepare_builder:
           test_workdir: test-output-build
           require_site_dependencies: false
+      - pin_validation_event
+      - check_swift_inputs
       - run:
-          name: Check implicit project dependencies
-          command: mise exec -- tuist inspect dependencies --only implicit
+          name: Preview affected tests against the pinned PR
+          command: python3 .circleci/selection.py prepare
       - run:
           name: Fingerprint installer-site snapshot inputs
-          command: python3 .circleci/installer_snapshot_fixture.py key > "$TEST_WORKDIR/installer-site-fixture.key"
+          command: |
+            needs_snapshots="$(python3 .circleci/selection.py needs-snapshots)"
+            key="$TEST_WORKDIR/installer-site-fixture.key"
+            case "$needs_snapshots" in
+              yes) python3 .circleci/installer_snapshot_fixture.py key > "$key" ;;
+              # An empty cache must never take the immutable key of a real fixture.
+              no) echo "no-snapshots" > "$key" ;;
+              *) exit 1 ;;
+            esac
       - restore_cache:
           keys:
             - installer-site-fixture-v1-{{ checksum "test-output-build/installer-site-fixture.key" }}
       - run:
           name: Prepare installer-site snapshot fixture
-          command: python3 .circleci/installer_snapshot_fixture.py prepare
+          command: |
+            if [[ "$(< "$TEST_WORKDIR/installer-site-fixture.key")" == no-snapshots ]]; then
+              mkdir -p .build/installer-site-fixture
+            else
+              python3 .circleci/installer_snapshot_fixture.py prepare
+            fi
       - save_cache:
           key: installer-site-fixture-v1-{{ checksum "test-output-build/installer-site-fixture.key" }}
           paths:
-            - .build/installer-site-fixture/InstallerSiteSnapshots.json
-            - .build/installer-site-fixture/receipt.json
+            - .build/installer-site-fixture
       # GitHub's required format and macOS jobs own helper and host tests.
       # Start the shared simulator build without waiting for those checks.
       - run_with_timeout:
           seconds: 2700
-          command: >-
-            ./test --everything
-            --build-artifacts "$CIRCLE_WORKING_DIRECTORY/ci-test-build"
-            --no-generate --skip-architecture --skip-host-tests
+          command: python3 .circleci/selection.py build
+      - run:
+          name: Associate the selection with the completed test build
+          command: python3 .circleci/selection.py bind
+      - store_artifacts:
+          path: ci-test-build/selection.json
+          destination: comparison/selection.json
       - persist_to_workspace:
           root: ci-test-build
           paths:
             - manifest.json
+            - selection.json
             - DerivedData/Build/Products
       - collect_diagnostics:
           test_workdir: test-output-build
@@ -495,17 +585,23 @@ jobs:
   test-ios:
     executor: m4-pro-medium
     steps:
+      - pin_validation_event
       - prepare_worker:
+          worker: units
           test_workdir: test-output-ios
       - run_with_timeout:
           seconds: 2700
-          command: >-
-            ./test --all --shared --os 27.2
-            --test-artifacts "$CIRCLE_WORKING_DIRECTORY/ci-test-build"
-            --skip-architecture
+          command: |
+            if [[ "${CI_EMPTY_ASSIGNMENT:-}" != true ]]; then
+              python3 .circleci/selection.py run units
+            fi
       - export_test_results:
           test_workdir: test-output-ios
           output_directory: test-results-ios
+          scheme: Stuff-iOS-FullTests
+      - compare_results:
+          worker: units
+          directory: ios
       - run:
           name: Validate changed snapshot inventory with Xcode
           command: bash .circleci/validate_snapshot_inventory.sh
@@ -557,50 +653,52 @@ jobs:
     environment:
       SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER: "2"
     steps:
-      - checkout_without_lfs
-      - configure_test_workdir:
+      - pin_validation_event
+      - prepare_worker:
+          worker: snapshots
           test_workdir: test-output-snapshots
       - run:
-          name: Select deterministic snapshot shard
+          name: Hydrate assigned snapshot references
           command: |
-            shard="$((CIRCLE_NODE_INDEX + 1))"
-            ./snapshot-shards list "$shard" --total "$CIRCLE_NODE_TOTAL" \
-              > "$TEST_WORKDIR/shard.txt"
-            suite_count="$(wc -l < "$TEST_WORKDIR/shard.txt" | tr -d ' ')"
+            assignment="$TEST_WORKDIR/assignment.txt"
+            suite_count="$(wc -l < "$assignment" | tr -d ' ')"
             printf 'CI_SHARD {"index":%s,"shards":%s,"suites":%s}\n' \
               "$CIRCLE_NODE_INDEX" "$CIRCLE_NODE_TOTAL" "$suite_count"
-            echo "Assigned snapshot suites:"
-            sed 's/^/  /' "$TEST_WORKDIR/shard.txt"
-            if [[ ! -s "$TEST_WORKDIR/shard.txt" ]]; then
-              echo "The snapshot intake shard is empty."
-              circleci-agent step halt
-            fi
-      - run:
-          name: Hydrate snapshot references
-          command: ./snapshot-shards hydrate --assignment "$TEST_WORKDIR/shard.txt"
-      - attach_workspace:
-          at: ci-test-build
-      - validate_runner_environment
+            if [[ "${CI_EMPTY_ASSIGNMENT:-}" == true ]]; then exit 0; fi
+            test -s "$assignment"
+            sed 's/^/  /' "$assignment"
+            ./snapshot-shards hydrate --assignment "$assignment"
+      - store_artifacts:
+          path: test-output-snapshots/assignment.txt
+          destination: comparison/assignment.txt
       - run_with_timeout:
           seconds: 3600
-          command: >-
-            ./test --snapshots --shared --os 27.2 --review --timings
-            --test-artifacts "$CIRCLE_WORKING_DIRECTORY/ci-test-build"
-            --only-file "$TEST_WORKDIR/shard.txt"
-            --skip-architecture
+          command: |
+            if [[ "${CI_EMPTY_ASSIGNMENT:-}" != true ]]; then
+              python3 .circleci/selection.py run snapshots
+            fi
       - export_test_results:
           test_workdir: test-output-snapshots
           output_directory: test-results-snapshots
+          scheme: StuffSnapshotTests
+      - compare_results:
+          worker: snapshots
+          directory: snapshots
       - run:
           name: Validate snapshot shard execution
-          command: >-
-            ./snapshot-shards verify-execution
-            --assignment "$TEST_WORKDIR/shard.txt"
-            --junit test-results-snapshots/results.xml
+          command: |
+            if [[ "${CI_EMPTY_ASSIGNMENT:-}" == true ]]; then
+              circleci-agent step halt
+              exit 0
+            fi
+            ./snapshot-shards verify-execution \
+              --assignment "$TEST_WORKDIR/assignment.txt" \
+              --junit test-results-snapshots/results.xml
       - run:
           name: Stage snapshot suite timings
           when: always
           command: |
+            if [[ "${CI_EMPTY_ASSIGNMENT:-}" == true ]]; then exit 0; fi
             mkdir -p snapshot-timing-artifact
             cp test-results-snapshots/results.xml \
               "snapshot-timing-artifact/results-$CIRCLE_NODE_INDEX.xml"
@@ -611,6 +709,22 @@ jobs:
           test_workdir: test-output-snapshots
           artifact_name: snapshots
           include_snapshot_images: true
+
+  verify-coverage:
+    executor: linux
+    environment:
+      GIT_LFS_SKIP_SMUDGE: "1"
+    steps:
+      - checkout_without_lfs
+      - pin_validation_event
+      - attach_workspace:
+          at: ci-test-build
+      - run:
+          name: Verify the builder and every worker on this workflow
+          command: python3 .circleci/verify_coverage.py
+      - store_artifacts:
+          path: ci-test-build/coverage.json
+          destination: comparison/coverage.json
 
 workflows:
   "Flyover Export":
@@ -639,17 +753,23 @@ workflows:
           filters: pipeline.parameters.manual_full_gate == "false" and pipeline.parameters.validation_scope == "mr_review"
       - build-ios-tests:
           name: Build iOS Tests
-          filters: pipeline.parameters.manual_full_gate == "true" or pipeline.parameters.validation_scope == "full"
+          filters: pipeline.parameters.manual_full_gate == "true" or pipeline.parameters.validation_scope == "full" or pipeline.parameters.validation_scope == "candidate"
       - test-ios:
           name: Build & Test (iOS)
-          filters: pipeline.parameters.manual_full_gate == "true" or pipeline.parameters.validation_scope == "full"
+          filters: pipeline.parameters.manual_full_gate == "true" or pipeline.parameters.validation_scope == "full" or pipeline.parameters.validation_scope == "candidate"
           requires:
             - Build iOS Tests
       - snapshot:
           name: Snapshot Tests (iOS)
-          filters: pipeline.parameters.manual_full_gate == "true" or pipeline.parameters.validation_scope == "full"
+          filters: pipeline.parameters.manual_full_gate == "true" or pipeline.parameters.validation_scope == "full" or pipeline.parameters.validation_scope == "candidate"
           requires:
             - Build iOS Tests
+      - verify-coverage:
+          name: Verify iOS coverage
+          filters: pipeline.parameters.manual_full_gate == "true" or pipeline.parameters.validation_scope == "full" or pipeline.parameters.validation_scope == "candidate"
+          requires:
+            - Build & Test (iOS)
+            - Snapshot Tests (iOS)
 
   "Daily Where Audiences":
     when: >-

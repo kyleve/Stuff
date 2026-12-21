@@ -30,7 +30,21 @@ def validated_merge(root, repository, revision, token, *, before, classify_push)
     ).split()
     if commit != revision:
         return None
+    get = github_reader(repository, token)
+    try:
+        return validated_pr(
+            root, repository, revision, tree, get, before, classify_push
+        )
+    except MissingMergeEvidence as error:
+        # GitHub can cache the association and commit statuses for 60 seconds.
+        print(f"{error}. Checking again in 65 seconds.", file=sys.stderr, flush=True)
+        sleep(65)
+    return validated_pr(root, repository, revision, tree, get, before, classify_push)
 
+
+def github_reader(repository, token):
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", repository, re.ASCII):
+        raise ValueError("Invalid repository")
     headers = {"Accept": "application/vnd.github+json"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
@@ -43,15 +57,7 @@ def validated_merge(root, repository, revision, token, *, before, classify_push)
         with opener.open(request, timeout=10) as response:
             return json.load(response)
 
-    try:
-        return validated_pr(
-            root, repository, revision, tree, get, before, classify_push
-        )
-    except MissingMergeEvidence as error:
-        # GitHub can cache the association and commit statuses for 60 seconds.
-        print(f"{error}. Checking again in 65 seconds.", file=sys.stderr, flush=True)
-        sleep(65)
-    return validated_pr(root, repository, revision, tree, get, before, classify_push)
+    return get
 
 
 def matches_merge_time(timestamp, merged_at):
@@ -85,6 +91,25 @@ def previous_main_tip(get, revision, merged_at):
     ):
         return update["before"]
     return None
+
+
+def contains_main(root, get, before, head):
+    # When a squash or rebase leaves the PR head out of the checkout, ask
+    # GitHub for the merge base of these exact commits.
+    result = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", before, head],
+        cwd=root,
+        capture_output=True,
+        timeout=10,
+    )
+    if result.returncode != 128:
+        return result.returncode == 0
+    comparison = get(f"compare/{before}...{head}?per_page=1")
+    return (
+        comparison["status"] == "ahead"
+        and comparison["base_commit"]["sha"] == before
+        and comparison["merge_base_commit"]["sha"] == before
+    )
 
 
 def validated_pr(root, repository, revision, tree, get, before, classify_push):
@@ -123,46 +148,52 @@ def validated_pr(root, repository, revision, tree, get, before, classify_push):
     if tested_commit["sha"] != head or tested_commit["tree"]["sha"] != tree:
         return None
     jobs = json.loads((root / "Tools/ci-validation-jobs.json").read_text())
-    actions = validated_actions_run(get, number, head, tree, jobs["github_actions"])
+    if not before:
+        before = previous_main_tip(get, revision, pr["merged_at"])
+        if not before:
+            raise MissingMergeEvidence(
+                f"GitHub has no matching main ref update for PR #{number}"
+            )
+    # A push can include earlier commits outside this PR. Even a full
+    # workflow only runs TLC on the models selected for its own diff.
+    landed = classify_push(before)
+    if not (landed.can_reuse or landed.skip_validation):
+        return None
+    # The selected three-dot PR diff must start at the actual previous main
+    # tip. Together with the tree check this fixes every input, including modes.
+    if not contains_main(root, get, before, head):
+        return None
+    actions = validated_actions_run(
+        get,
+        number,
+        head,
+        tree,
+        jobs["github_actions"],
+        base_sha=before,
+        decision=landed,
+    )
     if not actions:
         raise MissingMergeEvidence(
             f"GitHub Actions has no verified run for PR #{number}"
         )
-    detail = ""
-    skip_native = actions.documentation_only or actions.subway_mosaic_only
-    if skip_native or actions.mr_review_only:
-        if not before:
-            before = previous_main_tip(get, revision, pr["merged_at"])
-            if not before:
-                raise MissingMergeEvidence(
-                    f"GitHub has no matching main ref update for PR #{number}"
-                )
-        # A push can include earlier commits outside this PR. The entire
-        # range must still qualify for exactly the scope both providers ran.
-        landed = classify_push(before)
-        if (
-            landed.skip_validation != actions.documentation_only
-            or landed.mr_review_only != actions.mr_review_only
-            or landed.subway_mosaic_only != actions.subway_mosaic_only
-        ):
-            return None
-        if actions.documentation_only:
-            detail = " (documentation-only push)"
-        elif actions.mr_review_only:
-            detail = " (Mr Review push)"
-        else:
-            detail = " (Subway Mosaic push)"
+    detail = {
+        "documentation": " (documentation-only push)",
+        "review": " (Mr Review push)",
+        "mosaic": " (Subway Mosaic push)",
+        "independent": " (TLA+ push)",
+    }.get(landed.selection, "")
     native = validated_native_run(
         get,
         head,
         repository,
         number,
         jobs["circleci"],
-        skip_native=skip_native,
-        mr_review_only=actions.mr_review_only,
+        skip_native=not landed.run_native,
+        mr_review_only=landed.selection == "review",
+        base_sha=before,
     )
     if not native:
         raise MissingMergeEvidence(
             f"CircleCI has no matching verified run for PR #{number}"
         )
-    return f"PR #{number} passed on the landed tree {tree}{detail}. GitHub Actions: {actions.url} · CircleCI: {native}"
+    return f"PR #{number} passed on the landed tree {tree}{detail}. GitHub Actions: {actions} · CircleCI: {native}"

@@ -14,6 +14,28 @@ from grouped_tests import GroupedTestSuites
 
 
 class GroupedTestSuiteTests(unittest.TestCase):
+    def test_grouped_artifacts_require_the_builders_map_without_scanning(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / "manifest.json"
+            with patch.object(GroupedTestSuites, "from_repository") as fallback:
+                for payload in (
+                    None,
+                    {},
+                    {"groupedSuiteOwners": {}},
+                    {"groupedSuiteOwners": {"Example": "GroupedLibraryTests"}},
+                    {"groupedSuiteOwners": {"Example": "Bad/Owner"}},
+                    {"groupedSuiteOwners": {"Example/Other": "CoreTests"}},
+                ):
+                    with self.subTest(payload=payload):
+                        if payload is not None:
+                            manifest.write_text(json.dumps(payload))
+                        with self.assertRaisesRegex(ValueError, "groupedSuiteOwners"):
+                            GroupedTestSuites.from_manifest_or_repository(
+                                root, manifest, require_manifest=True
+                            )
+                fallback.assert_not_called()
+
     def test_artifact_inventory_serves_nested_cases_without_xcode(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

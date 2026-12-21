@@ -3,6 +3,7 @@
 import ast
 import json
 import itertools
+import os
 import re
 from pathlib import Path
 import tempfile
@@ -10,6 +11,8 @@ import subprocess
 import unittest
 
 from Tools.repository import repository_root
+from Tools.Tests.ci_test_support import GitRepository
+from Tools.Tests.model_fixture import write_model
 
 
 class CIWorkflowTests(unittest.TestCase):
@@ -36,13 +39,28 @@ class CIWorkflowTests(unittest.TestCase):
                 text=True,
             )
         )
+        cls.github_workers = cls.github["jobs"].keys() - {
+            "changes",
+            *cls.validation_jobs["github_actions"]["nightly_jobs"],
+        }
         cls.native_workflow = cls.continued["workflows"][
             cls.validation_jobs["circleci"]["workflow"]
         ]
 
     def test_github_keeps_workflow_triggers(self):
         triggers = self.github.get("on", self.github.get("true"))
-        self.assertEqual(set(triggers), {"push", "pull_request", "workflow_dispatch"})
+        self.assertEqual(
+            set(triggers), {"push", "pull_request", "workflow_dispatch", "schedule"}
+        )
+        self.assertEqual(triggers["schedule"], [{"cron": "17 7 * * *"}])
+        concurrency = self.github["concurrency"]
+        self.assertIn(
+            "github.event_name == 'schedule' && 'nightly' || github.ref",
+            concurrency["group"],
+        )
+        self.assertEqual(
+            concurrency["cancel-in-progress"], "${{ github.event_name != 'schedule' }}"
+        )
         self.assertEqual(triggers["pull_request"], {"branches": ["main"]})
         self.assertEqual(triggers["push"], {"branches": ["main"]})
 
@@ -60,9 +78,11 @@ class CIWorkflowTests(unittest.TestCase):
         self.assertEqual(jobs["changes"]["name"], expected["classifier"])
         self.assertEqual(len({job["name"] for job in jobs.values()}), len(jobs))
         self.assertEqual(
-            sorted(job["name"] for key, job in jobs.items() if key != "changes"),
+            sorted(jobs[key]["name"] for key in self.github_workers),
             sorted(expected["workers"]),
         )
+        for key, name in expected["nightly_jobs"].items():
+            self.assertEqual(jobs[key]["name"], name)
 
     def test_manifest_matches_all_native_validation_jobs(self):
         jobs = [
@@ -71,19 +91,16 @@ class CIWorkflowTests(unittest.TestCase):
             for key, options in item.items()
         ]
         self.assertEqual(len({name for _, name in jobs}), len(jobs))
-        skipped_names = [name for key, name in jobs if key == "validation-skipped"]
-        self.assertEqual(
-            skipped_names, [self.validation_jobs["circleci"]["skipped_job"]]
-        )
-        self.assertEqual(
-            [name for key, name in jobs if key == "mr-review-ios"],
-            [self.validation_jobs["circleci"]["mr_review_job"]],
-        )
-        full_names = [
-            name
-            for key, name in jobs
-            if key not in {"validation-skipped", "mr-review-ios"}
-        ]
+        focused = {
+            "validation-skipped": "skipped_job",
+            "mr-review-ios": "mr_review_job",
+        }
+        for job, field in focused.items():
+            self.assertEqual(
+                [name for key, name in jobs if key == job],
+                [self.validation_jobs["circleci"][field]],
+            )
+        full_names = [name for key, name in jobs if key not in focused]
         self.assertEqual(
             sorted(full_names), sorted(self.validation_jobs["circleci"]["jobs"])
         )
@@ -110,15 +127,14 @@ class CIWorkflowTests(unittest.TestCase):
     def test_every_github_worker_uses_the_same_fail_safe_selection(self):
         jobs = self.github["jobs"]
         for key, job in jobs.items():
-            if key == "changes":
+            if key not in self.github_workers:
                 continue
             with self.subTest(job=key):
                 self.assertEqual(job["needs"], "changes")
                 self.assertIn("!cancelled()", job["if"])
                 self.assertIn("needs.changes.result != 'success'", job["if"])
-                self.assertIn(
-                    "needs.changes.outputs.skip_validation != 'true'", job["if"]
-                )
+                flag = self.validation_jobs["github_actions"]["workers"][job["name"]]
+                self.assertIn(f"needs.changes.outputs.{flag} != 'false'", job["if"])
                 self.assertIn(
                     "!contains(github.event.pull_request.title, 'NO-CI')", job["if"]
                 )
@@ -127,6 +143,13 @@ class CIWorkflowTests(unittest.TestCase):
         self.assertEqual(classifier["steps"][0]["with"]["fetch-depth"], 0)
         command = classifier["steps"][1]
         self.assertIn("Tools.ci_changes", command["run"])
+        self.assertIn('--checkout "$GITHUB_SHA"', command["run"])
+        outputs = classifier["outputs"]
+        self.assertEqual(outputs["verified"], "${{ steps.verify.outcome }}")
+        for flag in outputs.keys() - {"verified"}:
+            self.assertEqual(
+                outputs[flag], "${{ steps.classify.outputs." + flag + " }}"
+            )
         self.assertEqual(
             command["env"]["CI_HEAD_SHA"],
             "${{ github.event.pull_request.head.sha || github.sha }}",
@@ -152,29 +175,29 @@ class CIWorkflowTests(unittest.TestCase):
 
     def test_web_job_selects_mosaic_checks_only_after_successful_classification(self):
         job = self.github["jobs"]["test-web"]
-        self.assertEqual(
-            self.github["jobs"]["changes"]["outputs"]["run_mosaic_browser"],
-            "${{ steps.classify.outputs.run_mosaic_browser }}",
-        )
-        for result, mosaic, browser in (
-            ("success", "true", "true"),
-            ("success", "false", "true"),
-            ("success", "false", "false"),
-            ("success", "", ""),
-            ("failure", "true", "false"),
+        for result, mosaic, web, browser in (
+            ("success", "true", "false", "true"),
+            ("success", "false", "true", "true"),
+            ("success", "false", "true", "false"),
+            ("success", "", "", ""),
+            ("failure", "true", "false", "false"),
         ):
             with self.subTest(result=result, mosaic=mosaic, browser=browser):
-                values = {
-                    "needs.changes.result": result,
-                    "needs.changes.outputs.subway_mosaic_only": mosaic,
-                    "needs.changes.outputs.run_mosaic_browser": browser,
-                }
-                focused = self.condition(
-                    job["env"]["SUBWAY_MOSAIC_ONLY"],
-                    values,
+                values = self.worker_values(
+                    {
+                        "run_mosaic_checks": mosaic,
+                        "run_web_checks": str(mosaic == "false").lower()
+                        if mosaic
+                        else "",
+                        "run_mosaic_browser": browser,
+                    },
+                    result=result,
                 )
-                self.assertEqual(focused, result == "success" and mosaic == "true")
-                values["env.SUBWAY_MOSAIC_ONLY"] = str(focused).lower()
+                focused = result == "success" and mosaic == "true"
+                for flag in ("RUN_MOSAIC_CHECKS", "RUN_WEB_CHECKS"):
+                    values[f"env.{flag}"] = str(
+                        self.condition(job["env"][flag], values)
+                    ).lower()
                 commands = "\n".join(
                     step["run"]
                     for step in job["steps"]
@@ -209,20 +232,13 @@ class CIWorkflowTests(unittest.TestCase):
 
     def test_boundary_fixtures_run_in_tool_tests_unless_classified_as_unrelated(self):
         jobs = self.github["jobs"]
-        self.assertEqual(
-            jobs["changes"]["outputs"]["run_boundary_tests"],
-            "${{ steps.classify.outputs.run_boundary_tests }}",
-        )
         step = next(
             step
             for step in jobs["test-tools"]["steps"]
             if "unittest discover -s Where/RegionKit/Tools " in step.get("run", "")
         )
         self.assertIn("Where/RegionKit/Tools/requirements-boundaries.txt", step["run"])
-        self.assertEqual(
-            step["if"],
-            "${{ needs.changes.result != 'success' || needs.changes.outputs.run_boundary_tests != 'false' }}",
-        )
+        self.assertIn("needs.changes.outputs.run_boundary_tests", step["if"])
 
     def test_mac_jobs_require_the_review_runner(self):
         steps = self.github["jobs"]["test-macos"]["steps"]
@@ -236,14 +252,10 @@ class CIWorkflowTests(unittest.TestCase):
 
     def test_installer_preflight_uses_main_controller_and_exact_pr_source(self):
         jobs = self.github["jobs"]
-        self.assertEqual(
-            jobs["changes"]["outputs"]["run_installer_preflight"],
-            "${{ steps.classify.outputs.run_installer_preflight }}",
-        )
         job = jobs["test-macos"]
-        self.assertEqual(
+        self.assertIn(
+            "needs.changes.outputs.run_installer_preflight",
             job["env"]["RUN_INSTALLER_PREFLIGHT"],
-            "${{ needs.changes.result != 'success' || needs.changes.outputs.run_installer_preflight != 'false' }}",
         )
         steps = {step.get("name"): step for step in job["steps"]}
         source = steps["Check out installer source"]
@@ -268,7 +280,9 @@ class CIWorkflowTests(unittest.TestCase):
         for step in (source, controller, generate, verify):
             self.assertEqual(step["if"], "env.RUN_INSTALLER_PREFLIGHT == 'true'")
 
-    def test_github_uses_push_identity_and_reads_evidence_only_on_main_pushes(self):
+    def test_github_reads_evidence_only_on_main_pushes_schedules_and_same_repo_prs(
+        self,
+    ):
         classifier = self.github["jobs"]["changes"]
         command = classifier["steps"][1]
         self.assertEqual(
@@ -283,10 +297,34 @@ class CIWorkflowTests(unittest.TestCase):
                 )
             },
         )
+        for event, source, expected in (
+            ("push", "", "read-token"),
+            ("schedule", "", "read-token"),
+            ("pull_request", "owner/Stuff", "read-token"),
+            ("pull_request", "fork/Stuff", ""),
+            ("workflow_dispatch", "", ""),
+        ):
+            token = self.condition(
+                command["env"]["GH_TOKEN"],
+                {
+                    "github.event_name": event,
+                    "github.event.pull_request.head.repo.full_name": source,
+                    "github.repository": "owner/Stuff",
+                    "github.token": "read-token",
+                },
+            )
+            self.assertEqual(token, expected, (event, source))
         self.assertEqual(
-            command["env"]["GH_TOKEN"],
-            "${{ github.event_name == 'push' && github.token || '' }}",
+            command["env"]["CI_PR_NUMBER"], "${{ github.event.pull_request.number }}"
         )
+        self.assertIn('--pr-number "$CI_PR_NUMBER"', command["run"])
+        base = next(
+            step
+            for step in classifier["steps"]
+            if step.get("name") == "PR base ${{ github.event.pull_request.base.sha }}"
+        )
+        self.assertEqual(base["if"], "github.event_name == 'pull_request'")
+        self.assertNotIn("continue-on-error", base)
         self.assertEqual(
             command["env"]["CI_PUSH_FORCED"], "${{ toJSON(github.event.forced) }}"
         )
@@ -301,14 +339,22 @@ class CIWorkflowTests(unittest.TestCase):
         parameters = dict(self.continued["parameters"])
         self.assertEqual(
             parameters.pop("validation_scope"),
-            {"type": "enum", "enum": ["full", "skip", "mr_review"], "default": "full"},
+            {
+                "type": "enum",
+                "enum": ["full", "skip", "mr_review", "candidate"],
+                "default": "full",
+            },
         )
         self.assertEqual(parameters, self.setup["parameters"])
         job = self.setup["jobs"]["select-workflows"]
         self.assertIn("docker", job)
         self.assertNotIn("context", job)
         self.assertIn("Tools.ci_circleci", job["steps"][-1]["run"]["command"])
-        for key, suffix in (("CI_BASE_SHA", "base.sha"), ("CI_HEAD_SHA", "head.sha")):
+        for key, suffix in (
+            ("CI_BASE_SHA", "base.sha"),
+            ("CI_HEAD_SHA", "head.sha"),
+            ("CI_PR_NUMBER", "number"),
+        ):
             self.assertEqual(
                 job["environment"][key],
                 f"<< pipeline.event.github.pull_request.{suffix} >>",
@@ -381,71 +427,341 @@ class CIWorkflowTests(unittest.TestCase):
             raise AssertionError(expression)
         return eval(compile(tree, "<job condition>", "eval"), {"__builtins__": {}})
 
-    def test_required_workers_only_narrow_after_successful_classification(self):
+    def worker_values(self, decision, *, result="success", verified="success"):
+        values = {
+            "contains(github.event.pull_request.title, 'NO-CI')": False,
+            "cancelled()": False,
+            "github.event_name": "pull_request",
+            "needs.changes.result": result,
+            "needs.changes.outputs.verified": verified,
+        }
+        # Substitute run_web_checks before run_web, and likewise for lint and architecture.
+        outputs = self.github["jobs"]["changes"]["outputs"]
+        for name in sorted(outputs, key=len, reverse=True):
+            if name.startswith("run_"):
+                values[f"needs.changes.outputs.{name}"] = decision.get(name, "")
+        return values
+
+    def selected_workers(self, values):
+        return {
+            key
+            for key, job in self.github["jobs"].items()
+            if key in self.github_workers and self.condition(job["if"], values)
+        }
+
+    def assert_worker_steps_match_evidence(self, workers, decision, values):
+        jobs = {job["name"]: (key, job) for key, job in self.github["jobs"].items()}
+        # GitRepository includes the Mr Review runner in every checkout.
+        values["hashFiles('MrReview/Tools/test.rb')"] = "present"
+        expected = {
+            **decision,
+            "run_review_tests": str("test-macos" in workers).lower(),
+            "run_review_architecture": str(decision["selection"] == "review").lower(),
+        }
+        for name, proof in self.validation_jobs["github_actions"]["steps"].items():
+            key, job = jobs[proof["job"]]
+            step = next(s for s in job["steps"] if s.get("name") == name)
+            for flag, expr in job.get("env", {}).items():
+                if flag.startswith("RUN_"):
+                    values[f"env.{flag}"] = str(self.condition(expr, values)).lower()
+            runs = key in workers and (
+                "if" not in step or self.condition(step["if"], values)
+            )
+            self.assertEqual(runs, expected[proof["flag"]] == "true", name)
+
+    def workflow_decision(self, repo, base, head, event, output):
+        steps = {s.get("id"): s for s in self.github["jobs"]["changes"]["steps"]}
+
+        def run_step(name, *expected, **env):
+            result = subprocess.run(
+                ["bash", "-e", "-c", steps[name]["run"]],
+                cwd=repo.root,
+                env={
+                    "PATH": os.environ["PATH"],
+                    "PYTHONDONTWRITEBYTECODE": "1",
+                    "GITHUB_EVENT_NAME": event,
+                    "GITHUB_REF": "refs/heads/main",
+                    "GITHUB_SHA": head,
+                    "GITHUB_RUN_ATTEMPT": "1",
+                    "CI_DEFAULT_BRANCH": "main",
+                    **env,
+                },
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.splitlines(), list(expected))
+
+        run_step(
+            "classify",
+            CI_EVENT=event,
+            CI_BASE_SHA=base,
+            CI_HEAD_SHA=head,
+            GITHUB_OUTPUT=str(output),
+        )
+        decision = dict(line.split("=", 1) for line in output.read_text().splitlines())
+        self.assertEqual(decision["tree"], repo.git("rev-parse", "HEAD^{tree}"))
+        run_models = self.condition(
+            steps["tla"]["if"],
+            {"steps.classify.outputs.tla_specs": decision["tla_specs"]},
+        )
+        if run_models:
+            specs = decision["tla_specs"]
+            run_step("tla", "--", *specs.split(), TLA_SPECS=specs)
+        run_step(
+            "verify",
+            CI_DECISION=json.dumps(decision),
+            CI_MODEL_RESULT="success" if run_models else "skipped",
+        )
+        return decision
+
+    def test_workflow_selects_workers_and_steps_for_pinned_changes(self):
+        all_workers = self.github_workers
+        review = {"format", "architecture", "test-macos"}
+        editor = "SubwayMosaic/src/sign.ts"
+        model = "Where/Specifications/Lifecycle/Lifecycle.tla"
+        production = "Where/WhereCore/Sources/Core.swift"
+        test = "Where/WhereCore/Tests/Replica.swift"
+        reader = "MrReview/App/Sources/Scene.swift"
+        cases = (
+            ("pull_request", ["README.md"], set(), ""),
+            ("pull_request", [model], set(), "Lifecycle"),
+            ("pull_request", [test, model], all_workers, "Lifecycle"),
+            ("pull_request", [production], all_workers, ""),
+            ("pull_request", [editor], {"test-web"}, ""),
+            ("pull_request", [editor, model], {"test-web"}, "Lifecycle"),
+            ("pull_request", [reader, model], review, "Lifecycle"),
+            ("pull_request", [editor, production], all_workers, ""),
+            ("pull_request", [".github/workflows/ci.yml"], all_workers, ""),
+            ("pull_request", [], all_workers, "Another Lifecycle"),
+            ("workflow_dispatch", ["README.md"], all_workers, "Another Lifecycle"),
+            ("schedule", ["README.md"], all_workers, "Another Lifecycle"),
+        )
+        with tempfile.TemporaryDirectory(prefix="CI workflow ü ") as directory:
+            root = Path(directory) / "checkout"
+            write_model(root, "Lifecycle")
+            write_model(root, "Another")
+            checker = root / "tla-check"
+            checker.write_text('#!/bin/bash\nprintf "%s\\n" "$@"\n')
+            checker.chmod(0o755)
+            repo = GitRepository(root)
+            for index, (event, paths, workers, specs) in enumerate(cases):
+                with self.subTest(event=event, paths=paths):
+                    base = repo.git("rev-parse", "HEAD")
+                    for path in paths:
+                        repo.write(path, f"change {index}")
+                    head = repo.commit() if paths else base
+                    output = Path(directory) / f"output-{index}"
+                    decision = self.workflow_decision(repo, base, head, event, output)
+                    self.assertEqual(decision["tla_specs"], specs)
+                    if event == "schedule":
+                        self.assertEqual(decision["selection"], "nightly")
+                        self.assertTrue(
+                            all(
+                                value == "true"
+                                for flag, value in decision.items()
+                                if flag.startswith("run_")
+                            )
+                        )
+                    values = self.worker_values(decision)
+                    values["github.event_name"] = event
+                    self.assertEqual(self.selected_workers(values), workers)
+                    self.assert_worker_steps_match_evidence(workers, decision, values)
+
+    def test_nightly_credentials_only_reach_the_pinned_native_controller(self):
         jobs = self.github["jobs"]
-        catalog = self.validation_jobs["github_actions"]
-        classifier = jobs["changes"]
-        for scope in ("mr_review", "subway_mosaic"):
-            output = f"{scope}_only"
-            self.assertEqual(
-                classifier["outputs"][output],
-                "${{ steps.classify.outputs." + output + " }}",
-            )
-            marker = next(
-                step
-                for step in classifier["steps"]
-                if step.get("name") == catalog[f"{scope}_step"]
-            )
-            self.assertEqual(marker["if"], f"steps.classify.outputs.{output} == 'true'")
-            self.assertNotIn("continue-on-error", marker)
+        config = self.validation_jobs["github_actions"]
+        native = jobs["nightly-native"]
+        self.assertEqual(native["needs"], "changes")
+        self.assertEqual(native["runs-on"], "ubuntu-latest")
+        self.assertGreater(native["timeout-minutes"], 120)
+        checkout, controller = native["steps"]
         self.assertEqual(
-            set(catalog["mr_review_skipped_workers"]),
-            {"Tool Tests", "Web Checks & Tests"},
+            checkout["with"], {"ref": "${{ github.sha }}", "persist-credentials": False}
         )
         self.assertEqual(
-            set(catalog["subway_mosaic_skipped_workers"]),
-            set(catalog["workers"]) - {"Web Checks & Tests"},
+            jobs["changes"]["steps"][0]["with"]["ref"], "${{ github.sha }}"
         )
-        flags = ("true", "false", "")
-        for result, docs, review, mosaic in itertools.product(
-            ("success", "failure"), flags, flags, flags
-        ):
-            # Each positive marker checks the other outputs before the job can succeed.
-            if result == "success" and (docs, review, mosaic).count("true") > 1:
-                continue
-            values = {
-                "contains(github.event.pull_request.title, 'NO-CI')": False,
-                "cancelled()": False,
-                "github.event_name": "pull_request",
-                "needs.changes.result": result,
-                "needs.changes.outputs.skip_validation": docs,
-                "needs.changes.outputs.mr_review_only": review,
-                "needs.changes.outputs.subway_mosaic_only": mosaic,
+        self.assertEqual(controller["name"], config["nightly_native_step"])
+        self.assertEqual(controller["run"], "python3 -m Tools.ci_nightly_native")
+        self.assertEqual(
+            controller["env"],
+            {
+                "CI_DEFAULT_BRANCH": "${{ github.event.repository.default_branch }}",
+                "CIRCLECI_TOKEN": "${{ secrets.INSTALLER_CIRCLECI_TOKEN }}",
+                "CIRCLECI_PROJECT_SLUG": "${{ vars.INSTALLER_CIRCLECI_PROJECT }}",
+                "CIRCLECI_PIPELINE_DEFINITION_ID": "${{ vars.INSTALLER_CIRCLECI_PIPELINE }}",
+            },
+        )
+        self.assertEqual(
+            json.dumps(self.github).count("secrets.INSTALLER_CIRCLECI_TOKEN"), 1
+        )
+        self.assertNotIn("continue-on-error", controller)
+        self.assertNotIn("continue-on-error", native)
+        marker = jobs["nightly-complete"]
+        self.assertEqual(set(marker["needs"]), jobs.keys() - {"nightly-complete"})
+        self.assertEqual(
+            marker["steps"][0]["name"],
+            config["nightly_complete_step"] + " ${{ github.sha }}",
+        )
+
+    def test_nightly_marker_requires_the_controller_and_every_successful_worker(self):
+        jobs = self.github["jobs"]
+        controller = jobs["nightly-native"]["if"]
+        marker = jobs["nightly-complete"]["if"]
+        values = self.worker_values({"run_native": "true"})
+        values.update(
+            {
+                "github.event_name": "schedule",
+                "github.ref": "refs/heads/main",
+                "github.event.repository.default_branch": "main",
+                "success()": True,
+                "contains(needs.*.result, 'skipped')": False,
             }
-            with self.subTest(result=result, docs=docs, review=review, mosaic=mosaic):
-                skipped = {
-                    job["name"]
-                    for key, job in jobs.items()
-                    if key != "changes" and not self.condition(job["if"], values)
-                }
-                expected = set()
-                if result == "success":
-                    if docs == "true":
-                        expected = set(catalog["workers"])
-                    elif review == "true":
-                        expected = set(catalog["mr_review_skipped_workers"])
-                    elif mosaic == "true":
-                        expected = set(catalog["subway_mosaic_skipped_workers"])
-                self.assertEqual(skipped, expected)
-                for key, name in (
-                    ("test-macos", "Host-side regression tests"),
-                    ("format", "Test lint rules"),
-                ):
-                    step = next(s for s in jobs[key]["steps"] if s.get("name") == name)
-                    self.assertEqual(
-                        self.condition(step["if"], values),
-                        result != "success" or review != "true",
-                    )
+        )
+        for override, run, complete in (
+            ({}, True, True),
+            ({"github.event_name": "pull_request"}, False, False),
+            ({"github.event_name": "workflow_dispatch"}, False, False),
+            ({"github.event_name": "push"}, False, False),
+            ({"github.ref": "refs/heads/topic"}, False, False),
+            ({"github.event.repository.default_branch": "topic"}, False, False),
+            ({"needs.changes.outputs.run_native": "false"}, False, False),
+            ({"needs.changes.outputs.run_native": ""}, True, False),
+            ({"needs.changes.outputs.verified": ""}, True, False),
+            ({"success()": False}, True, False),
+            ({"contains(needs.*.result, 'skipped')": True}, True, False),
+        ):
+            with self.subTest(override=override):
+                self.assertEqual(self.condition(controller, values | override), run)
+                self.assertEqual(self.condition(marker, values | override), complete)
+
+    def test_conditional_checks_only_narrow_after_verified_classification(self):
+        jobs = self.github["jobs"]
+        checks = {
+            ("format", "Test lint rules"): "run_lint_rules",
+            ("test-tools", "RegionKit boundary converter tests"): "run_boundary_tests",
+            ("test-macos", "Host-side regression tests"): "run_host_tests",
+            (
+                "architecture",
+                "Validate and enforce architecture",
+            ): "run_architecture_rules",
+        }
+        for result, verified, flag in itertools.product(
+            ("success", "failure"), ("success", ""), ("true", "false", "")
+        ):
+            with self.subTest(result=result, verified=verified, flag=flag):
+                decision = {name: flag for name in jobs["changes"]["outputs"]}
+                values = self.worker_values(decision, result=result, verified=verified)
+                expected = (
+                    result != "success" or verified != "success" or flag != "false"
+                )
+                for (job, name), output in checks.items():
+                    step = next(s for s in jobs[job]["steps"] if s.get("name") == name)
+                    self.assertIn(f"needs.changes.outputs.{output}", step["if"])
+                    self.assertEqual(self.condition(step["if"], values), expected)
+                installer = jobs["test-macos"]["env"]["RUN_INSTALLER_PREFLIGHT"]
+                self.assertEqual(self.condition(installer, values), expected)
+                architecture = [
+                    s["run"]
+                    for s in jobs["architecture"]["steps"]
+                    if "run" in s and self.condition(s["if"], values)
+                ]
+                command = "./test --architecture-only"
+                self.assertEqual(
+                    architecture,
+                    [command if expected else command + " --skip-rule-tests"],
+                )
+
+    def test_linux_checks_every_affected_spec_even_for_mixed_changes(self):
+        classifier = self.github["jobs"]["changes"]
+        step = next(s for s in classifier["steps"] if s.get("id") == "tla")
+        catalog = self.validation_jobs["github_actions"]
+        self.assertEqual(
+            step["name"],
+            catalog["tla_check_step"] + " ${{ steps.classify.outputs.tla_specs }}",
+        )
+        verify = next(s for s in classifier["steps"] if s.get("id") == "verify")
+        self.assertEqual(
+            verify["name"],
+            catalog["selection_step"] + " ${{ steps.classify.outputs.selection }}",
+        )
+        self.assertEqual(
+            verify["env"],
+            {
+                "CI_DECISION": "${{ toJSON(steps.classify.outputs) }}",
+                "CI_MODEL_RESULT": "${{ steps.tla.outcome }}",
+                "CI_DEFAULT_BRANCH": "${{ github.event.repository.default_branch }}",
+            },
+        )
+        self.assertLess(
+            classifier["steps"].index(step), classifier["steps"].index(verify)
+        )
+        self.assertNotIn("if", verify)
+        self.assertNotIn("continue-on-error", verify)
+        self.assertEqual(step["timeout-minutes"], 30)
+        self.assertNotIn("continue-on-error", step)
+        self.assertLess(step["timeout-minutes"], classifier["timeout-minutes"])
+        # The launcher gets the pinned Java toolchain through mise.
+        self.assertNotIn("TLA_JAVA", step["env"])
+        self.assertIn(
+            "jdx/mise-action@v3",
+            [
+                s.get("uses")
+                for s in classifier["steps"][: classifier["steps"].index(step)]
+            ],
+        )
+        self.assertEqual(
+            step["env"]["TLA_SPECS"], "${{ steps.classify.outputs.tla_specs }}"
+        )
+        specs = "LaunchLifecycle LogRouting"
+        for names in ("", specs):
+            self.assertEqual(
+                self.condition(step["if"], {"steps.classify.outputs.tla_specs": names}),
+                bool(names),
+            )
+        with tempfile.TemporaryDirectory() as directory:
+            checker = Path(directory) / "tla-check"
+            checker.write_text('#!/bin/bash\nprintf "%s\\n" "$@"\nexit 42\n')
+            checker.chmod(0o755)
+            result = subprocess.run(
+                ["bash", "-e", "-c", step["run"]],
+                env={**step["env"], "TLA_SPECS": specs},
+                cwd=directory,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(result.stdout.splitlines(), ["--", *specs.split()])
+            self.assertEqual(result.returncode, 42, result.stderr)
+
+    def test_classifier_timeout_or_missing_verification_fails_required_lint(self):
+        jobs = self.github["jobs"]
+        gate = next(
+            step
+            for step in jobs["format"]["steps"]
+            if step.get("name") == "Require successful TLA+ checks"
+        )
+        self.assertNotIn("continue-on-error", gate)
+        # A whole-job timeout can leave no outputs. A model failure can leave
+        # the decision intact but prevent the verification step from running.
+        no_workers = {key: "false" for key in jobs["changes"]["outputs"]}
+        for result, verified, decision in (
+            ("failure", "", {}),
+            ("cancelled", "", {}),
+            ("success", "", {}),
+            ("failure", "skipped", no_workers),
+            ("failure", "failure", no_workers),
+            ("success", "", no_workers),
+            ("failure", "success", no_workers),
+        ):
+            with self.subTest(result=result, verified=verified, decision=decision):
+                values = self.worker_values(decision, result=result, verified=verified)
+                self.assertEqual(self.selected_workers(values), self.github_workers)
+                self.assertEqual(
+                    self.condition(gate["if"], values), verified != "success"
+                )
+        result = subprocess.run(["bash", "-e", "-c", gate["run"]], capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
 
     def test_full_ci_discovers_the_review_coverage_guards(self):
         steps = self.github["jobs"]["test-tools"]["steps"]
@@ -455,6 +771,18 @@ class CIWorkflowTests(unittest.TestCase):
                 for step in steps
             )
         )
+
+    def test_focused_ios_jobs_keep_swift_checks_from_tool_tests_and_builder(self):
+        checks = self.continued["commands"]["check_swift_inputs"]["steps"]
+        command = "\n".join(step["run"]["command"] for step in checks)
+        for check in (
+            "python3 -m unittest Tools.Tests.test_direct_imports",
+            "python3 -m Tools.swift_layout_lint",
+            "tuist inspect dependencies --only implicit",
+        ):
+            self.assertIn(check, command)
+        for job in ("mr-review-ios", "build-ios-tests"):
+            self.assertIn("check_swift_inputs", self.continued["jobs"][job]["steps"])
 
     def test_review_job_runs_all_and_only_product_bundles(self):
         names = {
@@ -474,25 +802,280 @@ class CIWorkflowTests(unittest.TestCase):
         self.assertEqual(set(command.split(" --", 1)[0].split()[1:]), names)
         self.assertIn("--record never", command)
         self.assertIn("--skip-host-tests", command)
-        for check in (
-            "Tools.Tests.test_direct_imports",
-            "Tools.swift_layout_lint",
-            "tuist inspect dependencies --only implicit",
-            "mr_review_tests.py hydrate",
-            "mr_review_tests.py verify",
-        ):
+        for check in ("mr_review_tests.py hydrate", "mr_review_tests.py verify"):
             self.assertIn(check, json.dumps(steps))
 
-    def test_circleci_skip_completes_without_any_macos_job(self):
+    def test_mac_selection_precedes_the_build_and_binds_the_worker_artifact(self):
+        jobs = self.continued["jobs"]
+        self.assertNotIn("where-core-ios", jobs)
+        steps = jobs["build-ios-tests"]["steps"]
+        commands = [
+            step.get("run", step.get("run_with_timeout", {})).get("command", "")
+            for step in steps
+            if isinstance(step, dict)
+        ]
+        preview = commands.index("python3 .circleci/selection.py prepare")
+        build = commands.index("python3 .circleci/selection.py build")
+        bind = commands.index("python3 .circleci/selection.py bind")
+        self.assertLess(preview, build)
+        self.assertLess(build, bind)
+        paths = next(
+            step["persist_to_workspace"]["paths"]
+            for step in steps
+            if "persist_to_workspace" in step
+        )
+        self.assertIn("selection.json", paths)
+        self.assertIn("manifest.json", paths)
+        for job, worker, scheme in (
+            ("test-ios", "units", "Stuff-iOS-FullTests"),
+            ("snapshot", "snapshots", "StuffSnapshotTests"),
+        ):
+            steps = jobs[job]["steps"]
+            self.assertEqual(steps[0], "pin_validation_event")
+            self.assertEqual(steps[1]["prepare_worker"]["worker"], worker)
+            self.assertIn(f"selection.py run {worker}", json.dumps(steps))
+            export = next(
+                step["export_test_results"]
+                for step in steps
+                if "export_test_results" in step
+            )
+            self.assertEqual(scheme, export["scheme"])
+            comparison = next(
+                s["compare_results"] for s in steps if "compare_results" in s
+            )
+            self.assertEqual(comparison["worker"], worker)
+        self.assertIn(
+            "--require-scheme",
+            json.dumps(self.continued["commands"]["export_test_results"]),
+        )
+        pins = self.continued["commands"]["pin_validation_event"]["steps"][0]["run"][
+            "environment"
+        ]
+        setup = self.setup["jobs"]["select-workflows"]["environment"]
+        for key in (
+            "CI_BASE_SHA",
+            "CI_HEAD_SHA",
+            "CI_CHECKOUT_SHA",
+            "CI_PR_NUMBER",
+            "CI_REPOSITORY",
+        ):
+            self.assertEqual(pins[key], setup[key])
+        self.assertEqual(
+            pins["CI_VALIDATION_SCOPE"], "<< pipeline.parameters.validation_scope >>"
+        )
+
+    def test_build_skips_fixture_only_with_positive_unit_only_evidence(self):
+        steps = self.continued["jobs"]["build-ios-tests"]["steps"]
+        scripts = [
+            step["run"]["command"]
+            for step in steps
+            if "run" in step
+            and "installer_snapshot_fixture.py" in step["run"]["command"]
+        ]
+        self.assertEqual(len(scripts), 2)
+        stub = """
+            python3() {
+                if [[ "$2" == needs-snapshots ]]; then
+                    echo "$NEEDS_SNAPSHOTS"
+                    return "$STATUS"
+                fi
+                echo "$2"
+            }
+        """
+        for decision, status, success in (
+            ("yes", 0, True),
+            ("no", 0, True),
+            ("no", 42, False),
+            ("unknown", 0, False),
+        ):
+            with (
+                self.subTest(decision=decision, status=status),
+                tempfile.TemporaryDirectory() as root,
+            ):
+                result = subprocess.run(
+                    ["bash", "-e", "-c", stub + "\n".join(scripts)],
+                    cwd=root,
+                    env={
+                        "TEST_WORKDIR": root,
+                        "NEEDS_SNAPSHOTS": decision,
+                        "STATUS": str(status),
+                    },
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(result.returncode == 0, success, result.stderr)
+                self.assertEqual(
+                    result.stdout.strip(), "prepare" if decision == "yes" else ""
+                )
+                if success:
+                    key = (Path(root) / "installer-site-fixture.key").read_text()
+                    self.assertEqual(
+                        key.strip(), "key" if decision == "yes" else "no-snapshots"
+                    )
+
+    def test_workers_fail_on_missing_assignments_and_skip_only_verified_empty_work(
+        self,
+    ):
+        commands = self.continued["commands"]
+        prepare = commands["prepare_worker"]["steps"]
+        index = next(i for i, step in enumerate(prepare) if "run" in step)
+        preflight = prepare[index]["run"]["command"]
+        self.assertLess(
+            prepare.index({"attach_workspace": {"at": "ci-test-build"}}),
+            index,
+        )
+        self.assertEqual(prepare[-1], "validate_simulator_environment")
+        simulator = commands["validate_simulator_environment"]["steps"][0]["run"][
+            "command"
+        ]
+        stub = """
+            xcrun() { echo "iOS 27.2 test"; }
+            function ./simulator { echo test; }
+            python3() {
+                case "$2" in
+                    assign)
+                        case "$MODE" in
+                            missing) return 0 ;;
+                            stale) return 42 ;;
+                            no-report) touch "$TEST_WORKDIR/assignment.txt" ;;
+                            empty) touch "$TEST_WORKDIR/assignment.txt"
+                                   echo '{}' > "$TEST_WORKDIR/comparison.json" ;;
+                            assigned) echo "Suite" > "$TEST_WORKDIR/assignment.txt" ;;
+                        esac ;;
+                    run) echo "Executed $3" ;;
+                    *) exit 1 ;;
+                esac
+            }
+        """
+        for job, worker in (("test-ios", "units"), ("snapshot", "snapshots")):
+            steps = self.continued["jobs"][job]["steps"]
+            execute = next(
+                s["run_with_timeout"]["command"]
+                for s in steps
+                if "run_with_timeout" in s
+            )
+            script = "\n".join(
+                (
+                    stub,
+                    preflight.replace("<< parameters.worker >>", worker),
+                    'source "$BASH_ENV"',
+                    f"(\n{simulator}\n)",
+                    execute,
+                )
+            )
+            for mode, inventory in (
+                ("assigned", "no"),
+                ("empty", "no"),
+                ("empty", "yes"),
+                ("stale", "no"),
+                ("missing", "no"),
+                ("no-report", "no"),
+            ):
+                with (
+                    self.subTest(job=job, mode=mode, inventory=inventory),
+                    tempfile.TemporaryDirectory() as root,
+                ):
+                    (Path(root) / ".circleci").mkdir()
+                    (
+                        Path(root) / ".circleci/validate_snapshot_inventory.sh"
+                    ).write_text(f'[[ "$1" == --needed ]] && echo {inventory}\n')
+                    env = Path(root) / "env"
+                    env.touch()
+                    result = subprocess.run(
+                        ["bash", "-e", "-c", script],
+                        env={"TEST_WORKDIR": root, "BASH_ENV": str(env), "MODE": mode},
+                        cwd=root,
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertEqual(
+                        result.returncode == 0,
+                        mode in ("assigned", "empty"),
+                        result.stderr,
+                    )
+                    self.assertEqual(
+                        f"Executed {worker}" in result.stdout, mode == "assigned"
+                    )
+                    self.assertEqual(
+                        "Selected simulator: test" in result.stdout,
+                        mode == "assigned"
+                        or (worker == "units" and inventory == "yes"),
+                    )
+
+    def test_coverage_depends_on_every_native_worker_and_uses_the_shared_workspace(
+        self,
+    ):
+        jobs = self.continued["jobs"]
+        workflow = {
+            key: value
+            for item in self.native_workflow["jobs"]
+            for key, value in item.items()
+        }
+        self.assertEqual(workflow["verify-coverage"]["name"], "Verify iOS coverage")
+        self.assertEqual(
+            set(workflow["verify-coverage"]["requires"]),
+            {workflow[key]["name"] for key in ("test-ios", "snapshot")},
+        )
+        for key in ("test-ios", "snapshot"):
+            self.assertEqual(
+                workflow[key]["requires"], [workflow["build-ios-tests"]["name"]]
+            )
+        comparison = self.continued["commands"]["compare_results"]["steps"]
+        self.assertEqual(
+            comparison[-1],
+            {"persist_to_workspace": {"root": "ci-results", "paths": ["results"]}},
+        )
+        snapshots = jobs["snapshot"]["steps"]
+        self.assertIn(
+            './snapshot-shards hydrate --assignment "$assignment"',
+            str(snapshots),
+        )
+        self.assertIn(
+            '--assignment "$TEST_WORKDIR/assignment.txt"',
+            str(snapshots),
+        )
+        self.assertLess(
+            next(i for i, s in enumerate(snapshots) if "compare_results" in s),
+            next(
+                i
+                for i, s in enumerate(snapshots)
+                if "circleci-agent step halt" in str(s)
+            ),
+        )
+        verifier = jobs["verify-coverage"]
+        self.assertEqual(verifier["executor"], "linux")
+        self.assertEqual(verifier["environment"]["GIT_LFS_SKIP_SMUDGE"], "1")
+        steps = verifier["steps"]
+        self.assertEqual(
+            steps[:3],
+            [
+                "checkout_without_lfs",
+                "pin_validation_event",
+                {"attach_workspace": {"at": "ci-test-build"}},
+            ],
+        )
+        self.assertEqual(
+            steps[3]["run"]["command"], "python3 .circleci/verify_coverage.py"
+        )
+        self.assertEqual(
+            steps[4]["store_artifacts"]["path"], "ci-test-build/coverage.json"
+        )
+
+    def test_circleci_only_allocates_workers_for_the_selected_scope(self):
         workflow = self.native_workflow
         self.assertIn(
             'pipeline.parameters.manual_full_gate == "true"', workflow["when"]
         )
         self.assertIn('pipeline.git.branch == "main"', workflow["when"])
         self.assertIn("NO-CI", workflow["when"])
-        for manual, scope in itertools.product(
-            (False, True), ("full", "skip", "mr_review")
-        ):
+        native = {"build-ios-tests", "test-ios", "snapshot", "verify-coverage"}
+        jobs = {
+            "full": native,
+            "skip": {"validation-skipped"},
+            "mr_review": {"mr-review-ios"},
+            "candidate": native,
+        }
+        for manual, scope in itertools.product((False, True), jobs):
             values = {
                 "pipeline.parameters.manual_full_gate": str(manual).lower(),
                 "pipeline.parameters.validation_scope": scope,
@@ -503,11 +1086,7 @@ class CIWorkflowTests(unittest.TestCase):
                 for key, options in item.items()
                 if self.condition(options["filters"], values)
             }
-            expected = {"build-ios-tests", "test-ios", "snapshot"}
-            if not manual and scope != "full":
-                expected = {
-                    "validation-skipped" if scope == "skip" else "mr-review-ios"
-                }
+            expected = jobs["full" if manual else scope]
             self.assertEqual(selected, expected, values)
         job = self.continued["jobs"]["validation-skipped"]
         self.assertIn("docker", self.continued["executors"][job["executor"]])

@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 
+from Tools.Tests.model_fixture import write_model
 from Tools.Tests.test_xcode_command_contracts import XcodeCommandFixture
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -94,6 +95,21 @@ class SelectionPolicyTests(unittest.TestCase):
         report = self.graph.select(["Shared/UI/Tests/Support/TestStore.swift"])
         self.assertEqual(["UISnapshotTests", "UITests"], report["selected"])
         self.assertEqual(13, len(report["skipped"]))
+
+    def test_nested_guidance_is_ignored_unless_it_is_a_build_input(self):
+        guidance = "Shared/Core/Sources/AGENTS.md"
+        test = "Shared/UI/Tests/Fixture.swift"
+        report = self.graph.select([guidance, test])
+        self.assertEqual(["UITests"], report["selected"])
+        self.assertEqual([guidance], report["ignored_documentation"])
+
+        resource = "Shared/Core/Sources/Resources/AGENTS.md"
+        report = self.graph.select([resource, test])
+        self.assertEqual([], report["ignored_documentation"])
+        self.assertEqual(
+            ["CoreTests", "UISnapshotTests", "UITests"], report["selected"]
+        )
+        self.assertEqual([resource], report["reasons"]["CoreTests"])
 
     def test_literal_resource_directory_and_double_star_extension(self):
         for path in (
@@ -234,6 +250,22 @@ class SelectionPolicyTests(unittest.TestCase):
         report = graph.select(["Shared/Core/Sources/Nested/Value.swift"])
         self.assertEqual(15, len(report["selected"]))
 
+    def test_equivalent_roots_cannot_bypass_native_consumers(self):
+        model = "Where/Specifications/Future/Case.tla"
+        project = self.project.replace(
+            "Shared/UI/Tests/**", "Where/./Specifications//Future/**"
+        )
+        graph = Graph.read(self.package, project)
+        self.assertEqual(["UITests"], graph.select([model])["selected"])
+        with self.assertRaisesRegex(ValueError, "shortcut"):
+            graph.validate_shortcuts(set())
+        for path in ("Where/./Specifications/", "."):
+            self.package["targets"][0]["path"] = path
+            graph = Graph.read(self.package, self.project)
+            self.assertIn("CoreTests", graph.select([model])["selected"])
+            with self.assertRaisesRegex(ValueError, "shortcut"):
+                graph.validate_shortcuts(set())
+
     def test_unsupported_sources_resources_dependencies_and_target_lists_fail(self):
         changes = [
             ('"//Shared/UI/Tests/**"', '"Shared/UI/Tests/**"'),
@@ -284,7 +316,7 @@ class SelectionPolicyTests(unittest.TestCase):
                 Graph.read(self.package, self.project.replace(before, after))
 
 
-class SelectionCommandTests(unittest.TestCase):
+class SelectionCommandFixture(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
@@ -326,12 +358,26 @@ cat package-fixture.json
         self.git("config", "user.name", "Test")
         self.git("config", "user.email", "test@example.invalid")
         (self.root / ".gitignore").write_text(
-            "home/\ncommands.log\n*.xcresult/\ntest work/\ntemporary files/\nTools/__pycache__/\n"
+            "home/\ncommands.log\n*.xcresult/\ntest work/\ntemporary files/\n__pycache__/\n"
         )
         self.write("Shared/UI/Tests/Support/TestStore.swift", "old")
         self.fixture._write_executable(
             self.root / "prototype",
             '#!/bin/bash\nprintf "prototype %s\\n" "$*" >>"$TOOL_LOG"\n',
+        )
+        self.fixture._write_executable(
+            self.root / "tla-check",
+            """#!/bin/bash
+{
+    printf 'tla-check'
+    printf ' [%s]' "$@"
+    printf '\\n'
+} >>"$TOOL_LOG"
+echo 'checker output'
+if [ "${CHECKER_STATUS:-0}" = interrupt ]; then kill -INT "$$"; fi
+if [ "${CHECKER_STATUS:-0}" != 0 ]; then echo 'checker failed' >&2; fi
+exit "${CHECKER_STATUS:-0}"
+""",
         )
         self.git("add", ".")
         self.git("commit", "-qm", "base")
@@ -366,6 +412,26 @@ cat package-fixture.json
         self.assertNotIn("mise ", self.fixture.command_log())
         self.assertNotIn("xcrun", self.fixture.command_log())
         return json.loads(result.stdout)
+
+
+class SelectionCommandTests(SelectionCommandFixture):
+    def test_pinned_registry_cannot_hide_an_unchanged_artwork_link(self):
+        app = json.loads((self.root / ".github/installer-apps.json").read_text())[0]
+        icon = self.root / app["site"]["icon"]
+        icon.unlink()
+        icon.symlink_to("Original.png")
+        original = icon.with_name("Original.png")
+        original.write_bytes(b"old artwork")
+        self.git("add", ".")
+        self.git("commit", "-qm", "Register an indirect icon")
+        original.write_bytes(b"new artwork")
+        self.git("add", ".")
+        self.git("commit", "-qm", "Edit only the underlying image")
+        icon.unlink()
+        icon.write_bytes(b"local checkout")
+        report = self.preview("--base", "HEAD^", "--head", "HEAD")
+        self.assertEqual("full", report["mode"])
+        self.assertIn("artwork", report["fallback_reason"])
 
     def test_preview_and_execution_use_same_bundle_selection(self):
         self.write("Shared/UI/Tests/Support/TestStore.swift", "changed")
@@ -404,6 +470,25 @@ cat package-fixture.json
         self.write("App/Sources/Feature.swift", "new")
         self.write("Shared/Core/Tests/Other.swift", "new")
         self.assertEqual(["AppTests", "CoreTests"], self.preview()["selected"])
+
+    def test_preview_combines_model_and_target_reasons(self):
+        project = self.root / "Tests/Project.swift"
+        project.write_text(
+            project.read_text()
+            .replace("Shared/Core/Tests", "Where/WhereCore/Tests")
+            .replace("CoreTests", "WhereCoreTests")
+        )
+        self.git("add", "Tests/Project.swift")
+        self.git("commit", "-qm", "Where fixture")
+        self.write("Where/WhereCore/Tests/ReplayTests.swift", "test")
+        write_model(self.root, "Replay")
+        self.write("Plans/review/README.md", "notes")
+        report = self.preview("--base", "HEAD")
+        self.assertEqual("affected", report["mode"])
+        self.assertEqual(["WhereCoreTests"], report["selected"])
+        self.assertEqual(["Replay"], report["tla_specs"])
+        self.assertEqual([], report["host_tests"])
+        self.assertIsNone(report["fallback_reason"])
 
     def test_mosaic_changes_run_only_the_previewed_web_checks(self):
         self.write("SubwayMosaic/src/sign.ts", "sign")
@@ -597,8 +682,13 @@ cat package-fixture.json
         self.assertFalse(report["comparison"]["includes_local_changes"])
         self.assertNotIn("unknown.swift", report["changed_paths"])
 
-    def test_missing_history_falls_back_to_all_bundles(self):
+    def test_missing_history_falls_back_to_all_bundles_and_models(self):
+        write_model(self.root, "Replay")
+        self.git("add", "Where")
+        self.git("commit", "-qm", "Add existing model")
+        write_model(self.root, "Capture")
         report = self.preview("--base", "missing-branch")
+        self.assertEqual(["Capture", "Replay"], report["tla_specs"])
         self.assertEqual("full", report["mode"])
         self.assertEqual([], report["skipped"])
         self.assertIn("Git comparison unavailable", report["fallback_reason"])
@@ -611,6 +701,7 @@ cat package-fixture.json
             "--skip-host-tests",
         )
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("tla-check [--] [Capture] [Replay]", self.fixture.command_log())
         self.assertIn("-scheme Stuff-iOS-FullTests", self.fixture.command_log())
         self.assertIn("-scheme StuffSnapshotTests", self.fixture.command_log())
         self.assertNotIn("-only-testing:", self.fixture.command_log())
@@ -642,15 +733,26 @@ cat package-fixture.json
             self.assertNotEqual(0, result.returncode)
             self.assertIn("error:", result.stderr)
             self.assertEqual("", self.fixture.command_log())
-        result = self.fixture.run("test", "--dry-run", PACKAGE_STATUS="3")
+        result = self.fixture.run(
+            "test", "--dry-run", "--base", "base", PACKAGE_STATUS="3"
+        )
         self.assertNotEqual(0, result.returncode)
         self.assertIn("./test --everything", result.stderr)
+        self.assertIn("swift package dump-package", self.fixture.command_log())
         self.assertNotIn("xcodebuild", self.fixture.command_log())
 
     def test_git_failure_is_not_an_empty_selection(self):
         (self.fixture.bin / "git").unlink()
         self.fixture._write_executable(self.fixture.bin / "git", "#!/bin/sh\nexit 2\n")
-        self.assertEqual("full", self.preview()["mode"])
+        missing = self.fixture.run("test", "--dry-run", "--json")
+        self.assertNotEqual(0, missing.returncode)
+        self.assertIn("No models found", missing.stderr)
+        self.assertEqual("", missing.stdout)
+
+        write_model(self.root, "Replay")
+        report = self.preview()
+        self.assertEqual("full", report["mode"])
+        self.assertEqual(["Replay"], report["tla_specs"])
 
     def test_full_fallback_without_the_product_keeps_existing_suites(self):
         (self.root / "MrReview/Tools/test.rb").unlink()

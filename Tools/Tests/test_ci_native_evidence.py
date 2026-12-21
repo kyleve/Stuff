@@ -1,3 +1,4 @@
+from copy import deepcopy
 import unittest
 from unittest.mock import Mock
 
@@ -5,11 +6,12 @@ from Tools.ci_native_evidence import validated_native_run
 
 
 HEAD = "a" * 40
+BASE = "b" * 40
 WORKFLOW = "https://app.circleci.com/workflow/445a225a-8ba2-4e89-8aba-04ae1698d77e"
 PIPELINE = "8883c1e8-657c-4bc6-8562-50510a52b8b6"
 CONFIG = {
     "workflow": "Device validation",
-    "jobs": ["Compile", "Run tests"],
+    "jobs": ["Compile", "Run tests", "Snapshots", "Verify iOS coverage"],
     "skipped_job": "Skip validation",
     "mr_review_job": "Mr Review (iOS)",
 }
@@ -25,6 +27,19 @@ class NativeEvidenceTests(unittest.TestCase):
                 "target_url": f"{WORKFLOW}/job/0992afbb-abdb-459b-b528-{index:012x}",
             }
             for index, job in enumerate(CONFIG["jobs"], 1)
+        ]
+        ids = [status["target_url"].rsplit("/", 1)[1] for status in self.statuses]
+        self.items = [
+            {
+                "id": job_id,
+                "name": name,
+                "status": "success",
+                "dependencies": parents,
+                **({"requires": {p: ["success"] for p in parents}} if parents else {}),
+            }
+            for job_id, name, parents in zip(
+                ids, CONFIG["jobs"], [[], ids[:1], ids[:1], ids[1:3]]
+            )
         ]
         self.workflow = {
             "id": WORKFLOW.rsplit("/", 1)[1],
@@ -42,6 +57,7 @@ class NativeEvidenceTests(unittest.TestCase):
             "pipeline.config.sha": HEAD,
             "pipeline.event.name": "pull_request",
             "pipeline.event.github.pull_request.base.ref": "main",
+            "pipeline.event.github.pull_request.base.sha": BASE,
             "pipeline.event.github.pull_request.head.sha": HEAD,
             "pipeline.event.github.pull_request.number": 542,
         }
@@ -55,6 +71,7 @@ class NativeEvidenceTests(unittest.TestCase):
         values=None,
         skip_native=False,
         mr_review_only=False,
+        base_sha=BASE,
         job_page=None,
     ):
         get = Mock(return_value=statuses)
@@ -64,8 +81,9 @@ class NativeEvidenceTests(unittest.TestCase):
             else workflow,
             f"pipeline/{PIPELINE}/values": self.values if values is None else values,
         }
-        if job_page is not None:
-            circle[f"workflow/{self.workflow['id']}/job"] = job_page
+        if job_page is None:
+            job_page = {"items": self.items}
+        circle[f"workflow/{self.workflow['id']}/job"] = job_page
         result = validated_native_run(
             get,
             HEAD,
@@ -75,13 +93,29 @@ class NativeEvidenceTests(unittest.TestCase):
             circle_get=circle.__getitem__,
             skip_native=skip_native,
             mr_review_only=mr_review_only,
+            base_sha=base_sha,
         )
-        get.assert_called_once_with(f"commits/{HEAD}/statuses?per_page=100")
+        if config["jobs"] and len(set(config["jobs"])) == len(config["jobs"]):
+            get.assert_called_once_with(f"commits/{HEAD}/statuses?per_page=100")
+        else:
+            get.assert_not_called()
         return result
 
     def test_latest_successes_all_belong_to_the_proven_pr_workflow(self):
         older_pending = {**self.statuses[0], "state": "pending"}
         self.assertEqual(self.evidence([*self.statuses, older_pending]), WORKFLOW)
+
+    def test_reusing_an_earlier_commit_requires_the_same_pr_base(self):
+        field = "pipeline.event.github.pull_request.base.sha"
+        values = {**self.values, field: BASE}
+        self.assertEqual(
+            self.evidence(self.statuses, base_sha=BASE, values=values), WORKFLOW
+        )
+        del self.values[field]
+        self.assertIsNone(self.evidence(self.statuses, base_sha=BASE))
+        self.assertIsNone(
+            self.evidence(self.statuses, base_sha="c" * 40, values=values)
+        )
 
     def test_skipped_or_partial_pr_run_has_no_proof(self):
         for missing in range(len(self.statuses)):
@@ -91,7 +125,16 @@ class NativeEvidenceTests(unittest.TestCase):
 
     def test_skipped_status_only_proves_the_matching_pr_validation_mode(self):
         status = {**self.statuses[0], "context": "ci/circleci: Skip validation"}
-        self.assertEqual(self.evidence([status], skip_native=True), WORKFLOW)
+        job = {
+            "id": status["target_url"].rsplit("/", 1)[-1],
+            "name": CONFIG["skipped_job"],
+            "status": "success",
+        }
+        self.assertEqual(
+            self.evidence([status], skip_native=True, job_page={"items": [job]}),
+            WORKFLOW,
+        )
+        self.assertIsNone(self.evidence([status], skip_native=True))
         self.assertIsNone(self.evidence([status]))
         self.assertIsNone(self.evidence(self.statuses, skip_native=True))
         self.assertIsNone(
@@ -115,23 +158,24 @@ class NativeEvidenceTests(unittest.TestCase):
                     self.evidence(self.statuses, config={**CONFIG, "jobs": jobs})
                 )
 
-    def test_scoped_proof_needs_one_matching_native_job_and_the_same_pr(self):
-        status = {**self.statuses[0], "context": "ci/circleci: Mr Review (iOS)"}
+    def test_mr_review_needs_one_matching_native_job_and_the_same_pr(self):
+        self.assert_scoped_proof(CONFIG["mr_review_job"], mr_review_only=True)
+
+    def assert_scoped_proof(self, name, **scope):
+        status = {**self.statuses[0], "context": f"ci/circleci: {name}"}
         job = {
             "id": status["target_url"].rsplit("/", 1)[1],
-            "name": CONFIG["mr_review_job"],
+            "name": name,
             "status": "success",
         }
         # CircleCI omits the token on the last page.
         page = {"items": [job]}
 
         def scoped(statuses, *, jobs=page, values=None):
-            return self.evidence(
-                statuses, mr_review_only=True, job_page=jobs, values=values
-            )
+            return self.evidence(statuses, job_page=jobs, values=values, **scope)
 
         self.assertEqual(scoped([status]), WORKFLOW)
-        self.assertEqual(scoped([status, *self.statuses]), WORKFLOW)
+        self.assertIsNone(scoped([status, *self.statuses]))
         self.assertIsNone(scoped([*self.statuses, status]))
         self.assertIsNone(self.evidence([status, *self.statuses]))
         self.assertIsNone(self.evidence([status], skip_native=True))
@@ -151,6 +195,115 @@ class NativeEvidenceTests(unittest.TestCase):
         ):
             with self.subTest(jobs=jobs):
                 self.assertIsNone(scoped([status], jobs=jobs))
+
+    def test_conflicting_scopes_never_read_provider_evidence(self):
+        get = Mock()
+        self.assertIsNone(
+            validated_native_run(
+                get,
+                HEAD,
+                "kyleve/Stuff",
+                542,
+                CONFIG,
+                skip_native=True,
+                mr_review_only=True,
+                base_sha=BASE,
+            )
+        )
+        get.assert_not_called()
+
+    def test_late_old_success_cannot_clear_a_newer_attempt(self):
+        self.workflow["created_at"] = "2026-12-01T10:01:00.000Z"
+        other = {
+            **self.statuses[0],
+            "state": "failure",
+            "target_url": self.statuses[0]["target_url"].replace(
+                "445a225a", "445a225b"
+            ),
+            "created_at": "2026-12-01T10:01:01Z",
+        }
+        self.assertIsNone(self.evidence([*self.statuses, other]))
+        other["created_at"] = "2026-12-01T10:00:59Z"
+        self.assertEqual(self.evidence([*self.statuses, other]), WORKFLOW)
+
+    def test_newer_setup_cannot_hide_behind_green_workers(self):
+        self.workflow["created_at"] = "2026-12-01T10:01:00.61Z"
+        setup = {
+            **self.statuses[0],
+            "context": "ci/circleci: select-workflows",
+            "target_url": self.statuses[0]["target_url"].replace(
+                "445a225a", "445a225b"
+            ),
+            "created_at": "2026-12-01T10:01:01Z",
+        }
+        start = {**setup, "state": "pending", "created_at": "2026-12-01T10:00:59Z"}
+        original = [*self.statuses, setup, start]
+        self.assertEqual(self.evidence(original), WORKFLOW)
+        ambiguous = {**start, "created_at": "2026-12-01T10:01:00Z"}
+        self.assertIsNone(self.evidence([*original, ambiguous]))
+        for state in ("pending", "failure", "error"):
+            with self.subTest(state=state):
+                self.assertIsNone(self.evidence([{**setup, "state": state}, *original]))
+
+    def test_full_evidence_requires_every_real_successful_job_and_id(self):
+        items = self.items
+        for jobs in (
+            items[:-1],
+            items + [items[0]],
+            [items[0], {**items[1], "status": "failed"}, *items[2:]],
+            [items[0], {**items[1], "name": "WhereCore Tests (iOS)"}, *items[2:]],
+            [
+                {**items[0], "id": items[1]["id"]},
+                {**items[1], "id": items[0]["id"]},
+                *items[2:],
+            ],
+            [*items[:-1], {**items[-1], "status": "failed"}],
+        ):
+            with self.subTest(jobs=jobs):
+                self.assertIsNone(
+                    self.evidence(self.statuses, job_page={"items": jobs})
+                )
+
+    def test_legacy_jobs_do_not_prove_coverage_even_with_the_old_config(self):
+        old = {**CONFIG, "jobs": CONFIG["jobs"][:-1]}
+        self.assertIsNone(
+            self.evidence(
+                self.statuses[:-1], config=old, job_page={"items": self.items[:-1]}
+            )
+        )
+
+    def test_verifier_and_workers_require_success_of_the_exact_parent_ids(self):
+        self.items[-1]["dependencies"].reverse()
+        self.items.reverse()
+        self.assertEqual(self.evidence(self.statuses), WORKFLOW)
+        for index in (0, 1, 2):
+            for field, value in (
+                ("dependencies", [PIPELINE]),
+                ("dependencies", []),
+                ("requires", {PIPELINE: ["success"]}),
+                ("requires", {}),
+                (
+                    "requires",
+                    {
+                        p: ["success", "failed"]
+                        for p in self.items[index]["dependencies"]
+                    },
+                ),
+            ):
+                with self.subTest(job=index, field=field, value=value):
+                    items = deepcopy(self.items)
+                    items[index][field] = value
+                    self.assertIsNone(
+                        self.evidence(self.statuses, job_page={"items": items})
+                    )
+
+    def test_rerun_cannot_hide_a_different_worker_or_failed_verifier(self):
+        for old in (
+            {**self.statuses[1], "target_url": f"{WORKFLOW}/job/{PIPELINE}"},
+            {**self.statuses[-1], "state": "failure"},
+        ):
+            with self.subTest(old=old):
+                self.assertIsNone(self.evidence([*self.statuses, old]))
 
     def test_newer_failure_pending_or_untrusted_status_supersedes_success(self):
         for changed in [

@@ -1,0 +1,131 @@
+# 03 — Enable affected tests behind verified coverage
+
+- Status: blocked
+- Depends on: [02 · Compare on CI](02-compare-on-ci.md)
+- Shared context: [Overview](README.md) · [R-05 to R-07](README.md#requirements) · [US-03](README.md#user-stories)
+
+## Deliverable
+
+Editing a WhereUI demo test can omit all snapshots. Editing TestStore.swift in the same test tree must still run WhereUISnapshotTests because that bundle also compiles the helper. The graph decides this for both tests and production dependencies. Reviewers can tell what actually ran. Uncertain coverage keeps the full gate. Every night with a new main revision gets a full check independent of PR shortcuts.
+
+The new schedule and comparison mode must work on main before ordinary PRs can lose coverage. Deliver the safeguards first, leaving filtering disabled. While #799 is open, keep work there. After a merge, link the follow-up to the planning PR and adopted revision under [the series rules](../AGENTS.md#keep-proposals-reviewable). This plan does not authorize a merge.
+
+## Steps
+
+### Prove the nightly run
+
+As recorded in the [planning horizon](README.md#planning-horizon), the unconditional nightly controller and its fixtures can be prepared alongside the hosted 02 comparison. This uses the existing manual full gate. It cannot enable a filter. The rest of this phase still requires the preceding comparison and its review.
+
+The [current daily CircleCI schedule](../../Tools/README.md#daily-where-audience-builds) compiles two audiences. It cannot establish test coverage. Keep it independent.
+
+1. Add an off-hour daily `schedule` to [GitHub CI](../../.github/workflows/ci.yml), for example `17 7 * * *` UTC. Use a distinct concurrency group so a main push cannot cancel a scheduled run. Pin the scheduled main commit and require the default branch. Before allocating expensive workers, check the last successful full nightly coverage for that SHA. Inspect actual jobs and a successful completion marker. A skipped, failed or partial night cannot count. Missing history means run.
+2. For a due night force every GitHub validation job and conditional suite, including all registered models. Give the full catalog a measured timeout and retain model failures in a required check. Use an isolated, schedule-only job on trusted main to trigger CircleCI's existing `manual_full_gate` with the [shared transport](../../Tools/circleci_pipeline.py). Follow [the existing controller's credential boundary](../../.github/workflows/flyover-daily.yml). Keep the token out of PR jobs, model processes and artifacts. Send no signing, archive or publication parameters.
+3. The existing transport resolves a branch. Compare the returned pipeline's checkout and configuration SHAs with the scheduled SHA. If main moved, fail the comparison visibly and let a fresh run cover the new tip. Use bounded polling and surface setup failure, timeout and an incomplete worker set. Wait for the full iOS workflow and all GitHub jobs before writing a successful nightly marker. Never use a nightly run as a PR attempt.
+4. In [workflow tests](../../Tools/Tests/test_ci_workflows.py) and [job declarations](../../Tools/ci-validation-jobs.json), distinguish schedule-only jobs from the expected PR attempt, including jobs GitHub reports as skipped. Preserve required PR names. Verify an unchanged successful night skips the expensive work and a failed night retries on the same SHA. Keep both manual full entry points unconditional.
+5. After the schedule lands, verify a real changed-main night on both providers. Record links, exact SHA, test and model totals and actual cost. Test unchanged and failed-night decisions with recorded responses if main keeps moving. A missing, delayed or failed run cannot qualify as a success. The next scheduled check uses the latest main tip.
+
+### Decide whether to enable filtering
+
+Collect at least one complete ordinary live PR comparison for a test-only change and one for a production change. Use [02's matched cases](02-compare-on-ci.md#compare-before-skipping) to exercise shared support, generated inputs, grouped units, multi-shard snapshots, model mixtures and global fallback. Keep collecting full results if either live class is missing. Never infer eligibility from a pipeline that only tested its own workflow edits.
+
+For each class require agreement with the same-input local preview, correct assignment of every known consumer, complete full-run results and no unexplained failures outside the selection. Investigate any omitted failure on the same SHA before continuing. Add a regression and repeat affected comparisons if it reveals a missing edge. Record the reviewed sample, omissions, timings and known blind spots here. These proposed minimum checks leave some dependencies untested. Keep the nightly guard active.
+
+### Run exactly the assigned work
+
+Keep three policy settings in reviewed source — compare, filter test-only changes and filter eligible production changes too. Require the explicit `candidate` decision from [02](02-compare-on-ci.md#separate-independent-checks-from-native-selection) as well as an enabled policy. Default an absent or invalid setting to full. Implement both filters behind comparison mode. Manual full runs, nightly runs, main without qualifying reuse, changes to the selector or build graph, unsafe paths and unknown ownership always bypass filtering.
+
+- **Units.** [The builder and workers](../../.circleci/continue.yml) keep their stable responsibilities. Build the existing grouped unit scheme when units are needed. Pass validated logical names as an argument array to `./test` with `--test-artifacts`, `--shared`, the pinned OS and `--skip-architecture`. Let [the runner](../../Tools/test_runner.py) translate grouped names from the manifest. Reject a missing owner. Require [strict result export](02-compare-on-ci.md#compare-before-skipping) and compare non-skipped JUnit bundle names with the assigned set. A zero-test result cannot clear a nonempty assignment.
+- **Snapshots.** Build the snapshot scheme when there is image work or inventory enumeration requires it. Keep installation fixture preparation whenever that scheme builds. Intersect [the existing assignments](../../Tools/snapshot_shards.py) with selected bundle owners, including intake. Run `./snapshot-shards hydrate`, the existing `./test --snapshots --only-file` artifact command and `./snapshot-shards verify-execution` on each nonempty assignment. Preserve recorded references. Perform [inventory validation](../../.circleci/validate_snapshot_inventory.sh) once even when unit execution is empty. Pin its comparison to the same event revisions. Preserve the full inventory for enumeration.
+- **Build scope.** Use `./test --all`, `--snapshots` or `--everything` with the existing build-artifact flags according to the required schemes. Never omit a needed scheme to optimize compilation. If neither scheme appears necessary in an ordinary native job without an explicit non-native decision, run full. Keep the full producer when selection is uncertain.
+- **Empty assignments.** Validate the builder's decision before an early exit. Arrange workspace attachment before filtering, hydration and simulator preparation. Record an explicit empty result for that worker. Never pass an empty filter to `./test` or silently treat a missing file as empty. Distinguish runner startup from avoided execution when reporting savings.
+
+Exercise the filtered path on the Mac with a full build and the known unit, snapshot-only and mixed assignments before enabling it. Compare the same revision, Xcode build, simulator runtime and grouping. Capture actual executed names in addition to counts. A dry run is insufficient.
+
+### Verify before reusing results
+
+A green status with a familiar name used to mean every test ran. After filtering, that inference would let an incomplete run satisfy a larger change.
+
+- Add one generic final coverage check to the native workflow after the unit worker and every snapshot shard. Have each write a distinct result file, including empty assignments. Tie each result to the validated builder record from 02, the pipeline, workflow attempt, policy version, assigned names and shard index. Verify actual coverage, disjoint shards, complete union, grouped identities and model obligations at their respective providers. Fail on missing, malformed, extra, stale, skipped-only or mixed-attempt data. Publish the human-readable decision and result summary. A failed check must fail the workflow.
+- Require this positive check in [native evidence](../../Tools/ci_native_evidence.py) for any workflow capable of filtering. Verify its exact job identity and success alongside the other jobs in one workflow and pipeline. Check config and checkout identity, trigger, PR, repository and base. Never accept an older successful attempt behind contradictory newer evidence. Require the corresponding successful GitHub attempt, guidance tree marker, independent workers and exact model set. Legacy evidence without the new proof cannot attest to selected work.
+- A Linux reader need not recompute Swift dependencies. Accept selected coverage only when the successful verifier attested to the same deterministic inputs. Require the same policy and graph inputs, same base and identical non-documentation changes, including modes. For follow-ups compare the previous and current branch and merge trees and recheck the complete PR, as in [ci_followup.py](../../Tools/ci_followup.py). The classifier still checks guidance. For [main](../../Tools/ci_merge_validation.py), require the actual previous main SHA to equal the verified PR base, the PR to contain that base, the exact landed tree and matching reclassified range. If a necessary identity is unavailable, keep the full run. Never promote a skipped mixed head, a partial result or a manual run to full evidence.
+- Extend [both provider tests](../../Tools/Tests/test_ci_merge_validation.py) with renamed files, changed bases, worker retries, lost artifacts, wrong scope, missing check, provider disagreement and cancelled follow-ups. Prove an identical verified selection can be reused. Prove that changing just one required bundle, model, input mode or configuration invalidates the proof.
+
+### Enable one class at a time
+
+Before switching, require a successful changed-main night, at least one live test-only and one live production comparison, and successful worker and reuse checks. A missed dependency may otherwise go unseen until the next successful night. First enable inputs owned exclusively by ordinary test targets, with optional eligible documentation or validated models. Determine this from actual graph ownership. A helper shared with snapshots cannot take a unit-only path. Keep all other native changes in comparison.
+
+Check the next eligible hosted run against its assignment and a manual full control on that same SHA. For each class, compare the first seven days of enabled runs with the preceding seven days in comparison mode. Separate changes in PR volume and mix. If the preceding week has no example, use the same-revision full control as the baseline and flag the small sample. If there is no enabled example yet, continue observing. Count actual worker minutes or billed credits, including scheduled workers with empty assignments, additional verification, retries, extra main runs and nightly costs. Report the one-time cost of the control and end-to-end latency separately.
+
+Enable production and other eligible changes in a later reviewed commit only after the first stage passes and the production comparison is clean. Repeat the live check for that stage. If no execution is saved or the matched runs increase billed cost even with lower latency, return that class to comparison and bring the tradeoff to the owner before expanding. Inconclusive evidence leaves the previous setting in place.
+
+## Acceptance and verification
+
+Run [02's checks](02-compare-on-ci.md#acceptance-and-verification) and these additional checks from the root.
+
+```sh
+python3 -m unittest Tools.Tests.test_snapshot_shards Tools.Tests.test_snapshot_shard_hydration \
+  Tools.Tests.test_grouped_tests Tools.Tests.test_circleci_pipeline \
+  Tools.Tests.test_test_runner Tools.Tests.test_xcode_command_contracts
+./shellcheck
+./test --everything
+```
+
+Use the [snapshot validation guide](../../.agents/skills/running-tests/references/snapshots.md) for the full run and the [CI procedure](../../.agents/skills/github-workflow/references/ci.md) for hosted evidence. Update the [CI guide](../../Tools/README.md), [environment reference](../../.agents/references/environments.md) and tests with schedule, eligibility, result interpretation and recovery. Keep [X-01 to X-04](README.md#exclusions) intact.
+
+| Contract | Evidence required before completion |
+| --- | --- |
+| R-05 | Reviewed full comparisons, live filtered execution for each enabled class, a matched control, timing and cost limits. |
+| R-06 | Positive and negative provider fixtures plus actual grouped, snapshot, intake and empty-worker results. A broken handoff, partial check or stale retry cannot be reused. |
+| R-07 | Changed-main scheduled success on both providers, unchanged skip and failure retry evidence, forced full runs and a tested return to comparison. |
+
+## Recovery
+
+Before any build, an unusable candidate chooses explicit full coverage. A broken prerequisite of that full run fails validation. Once a partial build exists, fail on invalid handoff or unexpected results. Start a fresh full pipeline with GitHub's manual CI and CircleCI's manual full gate at the same revision. Never infer complete coverage from partial artifacts. On a missed consumer or nightly regression, revert the policy to comparison, reject affected evidence, reproduce the miss and repeat the gate before re-enabling. Do not change audience, signing or publication gates.
+
+## Decisions and progress
+
+[Q-02 and Q-04](README.md#questions-and-resolutions) set the production and nightly requirements on December 21. The rollout order, time of night and comparison minimum are engineering proposals.
+
+- [x] Implement and test the independent full nightly safeguard locally.
+- [ ] Deploy and verify the safety net and collect comparisons.
+- [x] Exercise workers and reuse locally with deployment set to comparison.
+- [ ] Verify the four-job workflow and coverage artifact on CircleCI.
+- [ ] Enable eligible classes separately, measure results, review and publish.
+
+## Execution record
+
+December 21, 2026. For [#799](https://github.com/kyleve/Stuff/pull/799) and proposal `5dbfa397-0a07-4bba-9ae7-6a86c0a492ac`, `d80e4d6c0` shares CircleCI polling and `283f64fbe` adds the [07:17 UTC schedule](../../Tools/README.md#nightly-full-validation-on-changed-main). The controller checks both revisions, setup, final workflow and worker identities. No signing or publication parameters are sent. Only a complete successful GitHub attempt and its marker can skip an unchanged night. Review reproduced two cases now covered by regressions. Verification rejects a partial model list and a retry reruns full even when an older night succeeded. The existing PR workflow supplied a real example of the setup tag and worker names, but no scheduled run has occurred.
+
+A simulated schedule on `283f64fbe` ran the actual classifier without a history token. It selected every worker and conditional suite. `./tla-check` matched all 108 expected outcomes across 13 concerns and `python3 -m Tools.ci_changes --verify` accepted the complete record. This verifies the local invocation and model expectations. It does not establish provider behavior or model the CI protocol.
+
+The CI discovery command passed 171 tests, including unchanged, failed and repeated nights. The combined runner, distribution, shard, import and selection checks passed 197 tests. CircleCI helper discovery passed 42. Shard inventory, ShellCheck, npm lint, guidance and diff checks passed. These test sets overlap. `./test --everything` and [the full artifact checks](02-compare-on-ci.md#execution-record) describe the preceding comparison work.
+
+On `f7fb2956a`, the two-scheme build ran only CreditKitTests and WhereCoreTests through `./test` with the artifact manifest, exporting 1,040 Xcode cases and exactly these two logical owners. Xcode enumeration matched all 85 suites. The intake replay hydrated 16 references and `./snapshot-shards verify-execution` confirmed all four assigned suites. These are manual worker checks with a local simulator. They do not prove the future filter, final coverage job or cost.
+
+### Worker and reuse checks on December 21
+
+On [#799](https://github.com/kyleve/Stuff/pull/799), `d34bf1671` lets the builder ask whether inventory enumeration needs the snapshot scheme. `6e8a95933` pins the merge base and checks prior attempts in order. `03237342e` adds the [worker assignments and final verifier](../../Tools/README.md#affected-tests-on-the-mac-builder) under `POLICY = "compare"`. The proposal remains `5dbfa397-0a07-4bba-9ae7-6a86c0a492ac`. A previous three-job run can inform diagnostics but cannot supply the new proof.
+
+On the working changes over `fa5957782`, the Mac builder prepared and bound both schemes for the actual PR. To exercise each assignment, the local replay supplied test paths to the graph and changed the policy in memory. Each row used iOS 27.2 and the same checkout, Xcode build and grouping. It used the artifact build for the required schemes and ran the assigned tests on an isolated simulator with recording disabled.
+
+| Simulated edit | Schemes built | Executed unit cases | Executed snapshot cases | Explicit empty reports |
+| --- | --- | ---: | ---: | ---: |
+| CreditKit attribution tests | Unit | 11 | 0 | 4 |
+| Inspector snapshots | Snapshot | 0 | 1 | 4 |
+| Both files | Both | 11 | 1 | 3 |
+
+The executed names were `CreditKitTests` and `InspectorSnapshotTests/InspectorSnapshotTests` as applicable. The strict exporter, snapshot execution check and five-report verifier passed. Separately, replaying saved unit and snapshot JUnit through the worker commands and `python3 .circleci/verify_coverage.py` accounted for 3,315 unit cases and 93 snapshot cases. Removing the intake report failed the command and cleared the previous success. This replay combined earlier results with local workflow identities. It cannot prove a hosted attempt.
+
+Independent review reproduced a failed coverage job hidden by an earlier success on a documentation update. Reuse now stops at the first unverified run. It checks up to three previous runs and crosses an intervening skip only when both providers confirm that skip. Regression tests cover failed or cancelled attempts, retries with different job dependencies, changed inputs and bases, malformed records and returning to comparison. The reviewer rechecked the fix. The recorded three-job workflow was rejected. The four-job success case used a simulated verifier.
+
+The [CI discovery command](../../Tools/README.md#reusing-pr-validation-on-main) passed 186 tests. The related runner, distribution, shard, import and selection checks passed 198 tests. `python3 -m unittest discover -s .circleci/Tests` passed 61 tests. These groups overlap. `./snapshot-shards check`, `./shellcheck`, `mise exec -- npm run lint`, `mise exec -- ./sync-agents --check` and `git diff --check` passed.
+
+## Resume point
+
+The [first hosted comparison](02-compare-on-ci.md#hosted-comparison-on-december-21) passed before the verifier existed. First inspect the new #799 run for the four successful jobs, five reports, matching dependencies and `comparison/coverage.json`. Check the corresponding GitHub attempt. Include verifier workspace transfer and startup in the timing and cost record.
+
+**Rollout is blocked on live evidence.** The schedule can run only after deployment to main. Record a successful changed-main night and complete ordinary comparisons on one test-only PR and one production PR. Follow the reviewed rollout order, controls and seven-day measurements before expanding. No merge is authorized.
+
+## Outcome
+
+Nightly validation, both filter settings, verified worker assignments and stricter reuse are implemented on #799. Comparison remains active. No class has been enabled and no cost saving has been established.

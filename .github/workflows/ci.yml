@@ -5,12 +5,14 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: '17 7 * * *'
   # Pair with CircleCI manual_full_gate for a stacked branch tip.
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name == 'schedule' && 'nightly' || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 permissions:
   contents: read
@@ -26,22 +28,32 @@ jobs:
     name: Classify changes
     if: ${{ github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 40
     permissions:
       contents: read
       actions: read
       pull-requests: read
       statuses: read
     outputs:
-      skip_validation: ${{ steps.classify.outputs.skip_validation }}
-      mr_review_only: ${{ steps.classify.outputs.mr_review_only }}
-      subway_mosaic_only: ${{ steps.classify.outputs.subway_mosaic_only }}
-      run_mosaic_browser: ${{ steps.classify.outputs.run_mosaic_browser }}
+      verified: ${{ steps.verify.outcome }}
+      run_native: ${{ steps.classify.outputs.run_native }}
+      run_lint: ${{ steps.classify.outputs.run_lint }}
+      run_tools: ${{ steps.classify.outputs.run_tools }}
+      run_web: ${{ steps.classify.outputs.run_web }}
+      run_architecture: ${{ steps.classify.outputs.run_architecture }}
+      run_macos: ${{ steps.classify.outputs.run_macos }}
+      run_lint_rules: ${{ steps.classify.outputs.run_lint_rules }}
       run_boundary_tests: ${{ steps.classify.outputs.run_boundary_tests }}
       run_installer_preflight: ${{ steps.classify.outputs.run_installer_preflight }}
+      run_mosaic_browser: ${{ steps.classify.outputs.run_mosaic_browser }}
+      run_mosaic_checks: ${{ steps.classify.outputs.run_mosaic_checks }}
+      run_web_checks: ${{ steps.classify.outputs.run_web_checks }}
+      run_host_tests: ${{ steps.classify.outputs.run_host_tests }}
+      run_architecture_rules: ${{ steps.classify.outputs.run_architecture_rules }}
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
           lfs: false
@@ -49,35 +61,47 @@ jobs:
         id: classify
         env:
           CI_EVENT: ${{ github.event_name }}
+          CI_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          CI_PR_NUMBER: ${{ github.event.pull_request.number }}
           CI_PUSH_FORCED: ${{ toJSON(github.event.forced) }}
           # A synchronize event also has a before SHA, pointing to the previous PR head.
           CI_BASE_SHA: ${{ github.event_name == 'push' && github.event.before || github.event.pull_request.base.sha }}
           CI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
+          GH_TOKEN: ${{ (github.event_name == 'schedule' || github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && github.token || '' }}
         run: |
           tree="$(git rev-parse 'HEAD^{tree}')"
           printf 'tree=%s\n' "$tree" >> "$GITHUB_OUTPUT"
+          if [[ "$CI_EVENT" == schedule ]]; then
+            exec python3 -m Tools.ci_nightly >> "$GITHUB_OUTPUT"
+          fi
           python3 -m Tools.ci_changes \
             --event "$CI_EVENT" --base "$CI_BASE_SHA" --head "$CI_HEAD_SHA" \
+            --checkout "$GITHUB_SHA" --pr-number "$CI_PR_NUMBER" \
             --branch "$GITHUB_REF_NAME" --repository "$GITHUB_REPOSITORY" \
             --push-forced "$CI_PUSH_FORCED" >> "$GITHUB_OUTPUT"
-      # Merge validation requires a positive record of why workers skipped.
-      - name: Validate Mr Review scope
-        if: steps.classify.outputs.mr_review_only == 'true'
-        run: |
-          test "${{ github.event_name }}" = pull_request
-          test "${{ steps.classify.outputs.skip_validation }}" = false
-          test "${{ steps.classify.outputs.subway_mosaic_only }}" = false
-      - name: Validate Subway Mosaic scope
-        if: steps.classify.outputs.subway_mosaic_only == 'true'
-        run: |
-          test "${{ github.event_name }}" = pull_request
-          test "${{ steps.classify.outputs.skip_validation }}" = false
-          test "${{ steps.classify.outputs.mr_review_only }}" = false
-          test "${{ steps.classify.outputs.run_mosaic_browser }}" = true
+      - name: PR base ${{ github.event.pull_request.base.sha }}
+        if: github.event_name == 'pull_request'
+        run: git rev-parse --verify "${{ github.event.pull_request.base.sha }}^{commit}"
       - uses: jdx/mise-action@v3
         with:
           install_args: ruby
+      - name: Check affected TLA+ specifications ${{ steps.classify.outputs.tla_specs }}
+        id: tla
+        if: steps.classify.outputs.tla_specs != ''
+        timeout-minutes: 30
+        env:
+          TLA_SPECS: ${{ steps.classify.outputs.tla_specs }}
+        run: |
+          read -r -a specs <<< "$TLA_SPECS"
+          ./tla-check -- "${specs[@]}"
+      # Keep a positive record of the selection and its model checks for lint and reuse.
+      - name: Verify CI selection ${{ steps.classify.outputs.selection }}
+        id: verify
+        env:
+          CI_DECISION: ${{ toJSON(steps.classify.outputs) }}
+          CI_MODEL_RESULT: ${{ steps.tla.outcome }}
+          CI_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: python3 -m Tools.ci_changes --verify
       - name: >-
           ${{ github.event_name == 'pull_request' &&
           format('Check agent guidance for PR #{0} on tree {1}', github.event.number, steps.classify.outputs.tree)
@@ -86,7 +110,10 @@ jobs:
 
   format:
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) && (needs.changes.result != 'success' || (needs.changes.outputs.skip_validation != 'true' && needs.changes.outputs.subway_mosaic_only != 'true')) }}
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) &&
+      (needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' ||
+      needs.changes.outputs.run_lint != 'false') }}
     name: Lint & Formatting
     runs-on: xcode-27
     timeout-minutes: 20
@@ -102,7 +129,7 @@ jobs:
       - name: Python, TypeScript, and CSS lint
         run: mise exec -- npm run lint
       - name: Test lint rules
-        if: needs.changes.result != 'success' || needs.changes.outputs.mr_review_only != 'true'
+        if: needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_lint_rules != 'false'
         run: mise exec -- npm run test:lint
       - run: ./swiftformat --lint
       - name: SF Symbol lint
@@ -120,10 +147,20 @@ jobs:
       # catalog lint does.
       - name: Attribution report check
         run: ./attribution --check
+      # A classifier timeout can leave every output empty. Require positive evidence
+      # that all affected models ran or that none were needed.
+      - name: Require successful TLA+ checks
+        if: ${{ !cancelled() && needs.changes.outputs.verified != 'success' }}
+        run: |
+          echo "::error::Classify changes could not verify the required TLA+ checks."
+          exit 1
 
   test-tools:
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) && (needs.changes.result != 'success' || (needs.changes.outputs.skip_validation != 'true' && needs.changes.outputs.mr_review_only != 'true' && needs.changes.outputs.subway_mosaic_only != 'true')) }}
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) &&
+      (needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' ||
+      needs.changes.outputs.run_tools != 'false') }}
     name: Tool Tests
     runs-on: xcode-27
     timeout-minutes: 20
@@ -140,7 +177,7 @@ jobs:
           python3 -m unittest discover -s Tools/Tests -p 'test_*.py'
           mise exec -- ruby -I Tools/Tests -e 'Dir["Tools/Tests/**/*_test.rb"].sort.each { |file| require File.expand_path(file) }'
       - name: RegionKit boundary converter tests
-        if: ${{ needs.changes.result != 'success' || needs.changes.outputs.run_boundary_tests != 'false' }}
+        if: ${{ needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_boundary_tests != 'false' }}
         run: |
           venv="$RUNNER_TEMP/regionkit-gis"
           mise exec python@3.12 -- python -m venv "$venv"
@@ -153,13 +190,17 @@ jobs:
 
   test-web:
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) && (needs.changes.result != 'success' || (needs.changes.outputs.skip_validation != 'true' && needs.changes.outputs.mr_review_only != 'true')) }}
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) &&
+      (needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' ||
+      needs.changes.outputs.run_web != 'false') }}
     name: Web Checks & Tests
     runs-on: xcode-27
     timeout-minutes: 20
     env:
       MISE_ENABLE_TOOLS: node
-      SUBWAY_MOSAIC_ONLY: ${{ needs.changes.result == 'success' && needs.changes.outputs.subway_mosaic_only == 'true' }}
+      RUN_MOSAIC_CHECKS: ${{ needs.changes.result == 'success' && needs.changes.outputs.verified == 'success' && needs.changes.outputs.run_mosaic_checks == 'true' }}
+      RUN_WEB_CHECKS: ${{ needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_web_checks != 'false' }}
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v3
@@ -168,7 +209,7 @@ jobs:
       - name: Install site dependencies
         run: mise exec -- npm ci
       - name: Subway Mosaic checks and unit tests
-        if: env.SUBWAY_MOSAIC_ONLY == 'true'
+        if: env.RUN_MOSAIC_CHECKS == 'true'
         run: |
           mise exec -- npx eslint SubwayMosaic --max-warnings 0
           mise exec -- npx stylelint 'SubwayMosaic/src/**/*.css' --max-warnings 0
@@ -176,24 +217,24 @@ jobs:
           mise exec -- npm run test:unit --workspace stuff-subway-mosaic
       # Tool Tests normally verifies these two publication layouts.
       - name: Subway Mosaic publication checks
-        if: env.SUBWAY_MOSAIC_ONLY == 'true'
+        if: env.RUN_MOSAIC_CHECKS == 'true'
         run: |
           python3 -m unittest \
             Tools.Tests.test_installer_update_site.InstallerUpdateSiteTests.test_published_catalog_command_builds_an_empty_site_before_first_publication \
             Tools.Tests.test_installer_update_site.InstallerUpdateSiteTests.test_editor_uses_the_feed_directory_on_a_custom_domain
       - name: Astro and TypeScript checks
-        if: env.SUBWAY_MOSAIC_ONLY != 'true'
+        if: env.RUN_WEB_CHECKS == 'true'
         run: mise exec -- npm run check --workspaces --if-present
       - name: Web unit tests
-        if: env.SUBWAY_MOSAIC_ONLY != 'true'
+        if: env.RUN_WEB_CHECKS == 'true'
         run: mise exec -- npm run test:unit --workspaces --if-present
       - name: Install browsers
         run: mise exec -- npx playwright install --only-shell chromium webkit
       - name: Flyover browser regressions
-        if: env.SUBWAY_MOSAIC_ONLY != 'true'
+        if: env.RUN_WEB_CHECKS == 'true'
         run: mise exec -- npm run test:browser --workspace stuff-flyover-site -- --reporter=line
       - name: Subway Mosaic browser regressions
-        if: needs.changes.result != 'success' || needs.changes.outputs.run_mosaic_browser != 'false'
+        if: needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_mosaic_browser != 'false'
         env:
           MOSAIC_URL: http://127.0.0.1:4398/Stuff/subway-tile/
         run: |
@@ -225,7 +266,10 @@ jobs:
 
   architecture:
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) && (needs.changes.result != 'success' || (needs.changes.outputs.skip_validation != 'true' && needs.changes.outputs.subway_mosaic_only != 'true')) }}
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) &&
+      (needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' ||
+      needs.changes.outputs.run_architecture != 'false') }}
     name: Bumper Bowling
     runs-on: xcode-27
     env:
@@ -241,7 +285,11 @@ jobs:
           path: .build
           key: ${{ runner.os }}-${{ runner.arch }}-bumper-${{ env.BUMPER_RUNNER_BUILD_CONFIGURATION }}-${{ hashFiles('Package.swift', 'Package.resolved', 'BumperBowling.swift', '.bumper/Sources/**/*.swift', '.bumper/Tests/**/*.swift') }}
       - name: Validate and enforce architecture
-        run: ./test --architecture-only ${{ needs.changes.result == 'success' && needs.changes.outputs.mr_review_only == 'true' && '--skip-rule-tests' || '' }}
+        if: needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_architecture_rules != 'false'
+        run: ./test --architecture-only
+      - name: Enforce architecture
+        if: needs.changes.result == 'success' && needs.changes.outputs.verified == 'success' && needs.changes.outputs.run_architecture_rules == 'false'
+        run: ./test --architecture-only --skip-rule-tests
       # Lint builds and populates the cached Bumper consumer runner. Save only
       # after the complete architecture pass so a cold run does not cache a
       # half-populated .build directory.
@@ -254,13 +302,16 @@ jobs:
 
   test-macos:
     needs: changes
-    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) && (needs.changes.result != 'success' || (needs.changes.outputs.skip_validation != 'true' && needs.changes.outputs.subway_mosaic_only != 'true')) }}
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) &&
+      (needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' ||
+      needs.changes.outputs.run_macos != 'false') }}
     name: Build & Test (macOS)
     # Host-side Swift tests require GitHub's pinned Xcode image.
     runs-on: xcode-27
     timeout-minutes: 20
     env:
-      RUN_INSTALLER_PREFLIGHT: ${{ needs.changes.result != 'success' || needs.changes.outputs.run_installer_preflight != 'false' }}
+      RUN_INSTALLER_PREFLIGHT: ${{ needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_installer_preflight != 'false' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -271,7 +322,7 @@ jobs:
       # This invocation includes Flyover, attribution, and backup-upgrader checks.
       # Keep all host checks in this required job, alongside the iOS builder.
       - name: Host-side regression tests
-        if: needs.changes.result != 'success' || needs.changes.outputs.mr_review_only != 'true'
+        if: needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_host_tests != 'false'
         env:
           TEST_WORKDIR: ${{ github.workspace }}/test-output-host
         run: ./test --skip-architecture PeriscopeMacrosTests
@@ -333,3 +384,40 @@ jobs:
           path: diagnostics
           if-no-files-found: warn
           retention-days: 7
+
+  nightly-native:
+    name: Nightly iOS validation
+    needs: changes
+    if: >-
+      ${{ !cancelled() && github.event_name == 'schedule' && github.ref == 'refs/heads/main' &&
+      github.event.repository.default_branch == 'main' &&
+      (needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' ||
+      needs.changes.outputs.run_native != 'false') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Run full iOS validation on CircleCI
+        env:
+          CI_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          CIRCLECI_TOKEN: ${{ secrets.INSTALLER_CIRCLECI_TOKEN }}
+          CIRCLECI_PROJECT_SLUG: ${{ vars.INSTALLER_CIRCLECI_PROJECT }}
+          CIRCLECI_PIPELINE_DEFINITION_ID: ${{ vars.INSTALLER_CIRCLECI_PIPELINE }}
+        run: python3 -m Tools.ci_nightly_native
+
+  nightly-complete:
+    name: Nightly coverage
+    needs: [changes, format, test-tools, test-web, architecture, test-macos, nightly-native]
+    if: >-
+      ${{ success() && !contains(needs.*.result, 'skipped') &&
+      github.event_name == 'schedule' && github.ref == 'refs/heads/main' &&
+      github.event.repository.default_branch == 'main' && needs.changes.outputs.verified == 'success' &&
+      needs.changes.outputs.run_native == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Full nightly coverage for ${{ github.sha }}
+        run: printf 'Full GitHub and CircleCI validation passed for %s.\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

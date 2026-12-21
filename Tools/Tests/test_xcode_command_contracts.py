@@ -44,10 +44,20 @@ class XcodeCommandFixture:
             "test_runner.py",
             "test_selection.py",
             "ci_paths.py",
+            "tla_selection.py",
+            "tla_check.py",
+            "InstallerKit/installer_apps.py",
             "repository.py",
             "xcode_results.py",
         ):
             self._copy(f"Tools/{module}")
+        self._copy(".github/installer-apps.json")
+        for app in json.loads((self.root / ".github/installer-apps.json").read_text()):
+            for key in ("icon", "darkIcon"):
+                if relative := app.get("site", {}).get(key):
+                    icon = self.root / relative
+                    icon.parent.mkdir(exist_ok=True, parents=True)
+                    icon.write_bytes(b"fixture")
         (self.root / ".git").mkdir()
         (self.root / "Package.swift").write_text("let package = Package()\n")
         (self.root / "Package.resolved").write_text(
@@ -726,8 +736,7 @@ class XcodeCommandContractTests(unittest.TestCase):
             1, fixture.command_log().count("test-without-building -xctestrun")
         )
 
-        # Older artifacts lack a suite inventory. Resolve their owners from the
-        # checkout even when the caller launched ./test outside the repository.
+        # Never map a filtered artifact using suites from a different build.
         del manifest["groupedSuiteOwners"]
         (artifacts / "manifest.json").write_text(json.dumps(manifest))
         result = fixture.run(
@@ -738,9 +747,11 @@ class XcodeCommandContractTests(unittest.TestCase):
             "--only",
             "UITests/ViewTests",
         )
-        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        self.assertIn(
-            "-only-testing:GroupedLibraryTests/ViewTests", fixture.command_log()
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("groupedSuiteOwners", result.stderr)
+        self.assertNotIn("xcrun --find swift", fixture.command_log())
+        self.assertEqual(
+            1, fixture.command_log().count("test-without-building -xctestrun")
         )
 
     def test_runner_forwards_snapshot_and_flyover_settings_without_resource_paths(self):

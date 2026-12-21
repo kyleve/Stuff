@@ -1,5 +1,6 @@
 """Verify the native jobs CircleCI ran on a pull request's head."""
 
+from datetime import datetime
 import json
 import re
 from urllib.request import build_opener
@@ -21,6 +22,50 @@ def public_circleci_get(path):
         return json.load(response)
 
 
+def status_second(timestamp):
+    # GitHub statuses have whole-second precision. A status in the same
+    # second as CircleCI's fractional start time could be from a later run.
+    fmt = "%Y-%m-%dT%H:%M:%S.%f%z" if "." in timestamp else "%Y-%m-%dT%H:%M:%S%z"
+    return datetime.strptime(timestamp, fmt).replace(microsecond=0)
+
+
+def verified_coverage_jobs(items, names):
+    """Require one builder, both workers and their successful coverage check."""
+    if len(names) != 4 or len(items) != len(names):
+        return False
+    by_name = {item["name"]: item for item in items}
+    if (
+        len(by_name) != len(names)
+        or by_name.keys() != set(names)
+        or len({item["id"] for item in items}) != len(names)
+        or any(
+            item["status"] != "success" or not re.fullmatch(UUID, item["id"])
+            for item in items
+        )
+    ):
+        return False
+
+    # The configured names follow execution order. A retry can leave the
+    # same green job names but dependencies on workers from a different run.
+    builder, units, snapshots, verifier = names
+    for name, parents in (
+        (builder, ()),
+        (units, (builder,)),
+        (snapshots, (builder,)),
+        (verifier, (units, snapshots)),
+    ):
+        job = by_name[name]
+        required = {by_name[parent]["id"]: ["success"] for parent in parents}
+        dependencies = job.get("dependencies")
+        if (
+            not isinstance(dependencies, list)
+            or sorted(dependencies) != sorted(required)
+            or job.get("requires", {}) != required
+        ):
+            return False
+    return True
+
+
 def validated_native_run(
     get,
     head_sha,
@@ -30,10 +75,11 @@ def validated_native_run(
     *,
     skip_native=False,
     mr_review_only=False,
+    base_sha,
     circle_get=public_circleci_get,
 ):
     """Return the successful CircleCI workflow matching this PR's validation."""
-    if not re.fullmatch("[0-9a-f]{40}", head_sha):
+    if not all(re.fullmatch("[0-9a-f]{40}", sha) for sha in (head_sha, base_sha)):
         return None
     if skip_native and mr_review_only:
         return None
@@ -43,7 +89,7 @@ def validated_native_run(
         jobs = [jobs_config["skipped_job"]]
     else:
         jobs = jobs_config["jobs"]
-    if not isinstance(jobs, list):
+    if not isinstance(jobs, list) or not jobs or len(jobs) != len(set(jobs)):
         return None
     contexts = {f"ci/circleci: {name}" for name in jobs}
     other_contexts = {
@@ -53,6 +99,7 @@ def validated_native_run(
             jobs_config["skipped_job"],
             jobs_config["mr_review_job"],
         )
+        if name
     } - contexts
     statuses = get(f"commits/{head_sha}/statuses?per_page=100")
     latest = {}
@@ -66,12 +113,12 @@ def validated_native_run(
             latest.setdefault(context, status)
             if latest.keys() == contexts:
                 break
-    if latest.keys() != contexts:
+    if latest.keys() != contexts or len(statuses) >= 100:
         return None
 
     workflow_urls = set()
-    job_ids = set()
-    for status in latest.values():
+    job_ids = {}
+    for context, status in latest.items():
         if (
             status["state"] != "success"
             or (status.get("creator") or {}).get("id") != CIRCLECI_BOT_ID
@@ -81,7 +128,7 @@ def validated_native_run(
         if not match:
             return None
         workflow_urls.add(match[1])
-        job_ids.add(match[2])
+        job_ids[match[2]] = context.removeprefix("ci/circleci: ")
     if len(workflow_urls) != 1 or len(job_ids) != len(jobs):
         return None
     workflow_url = workflow_urls.pop()
@@ -97,20 +144,40 @@ def validated_native_run(
     ):
         return None
 
-    if mr_review_only:
-        # The same commit can have statuses from several workflows. Verify
-        # that the advertised job alone comprised this successful workflow.
-        page = circle_get(f"workflow/{workflow_id}/job")
-        items = page["items"]
-        if page.get("next_page_token") is not None or len(items) != 1:
+    # A slow workflow can post green results after a newer attempt failed.
+    # Another validation started during this workflow makes reuse ambiguous.
+    for status in statuses:
+        if status["context"] == "ci/circleci: select-workflows":
+            # Setup can finish just after creating this workflow. Check its
+            # start and failures, including retries that never reached a worker.
+            if status["state"] == "success":
+                continue
+        elif status["context"] not in contexts | other_contexts:
+            continue
+        match = JOB_URL.fullmatch(status.get("target_url") or "")
+        if match and match[1] == workflow_url:
+            if job_ids.get(match[2]) != status["context"].removeprefix(
+                "ci/circleci: "
+            ) or status["state"] not in ("pending", "success"):
+                return None
+            continue
+        if not status.get("created_at") or not workflow.get("created_at"):
             return None
-        job = items[0]
-        if (
-            job["id"] not in job_ids
-            or job["name"] != jobs[0]
-            or job["status"] != "success"
-        ):
+        if status_second(status["created_at"]) >= status_second(workflow["created_at"]):
             return None
+
+    # Match each advertised job ID to its actual name and successful outcome.
+    page = circle_get(f"workflow/{workflow_id}/job")
+    items = page["items"]
+    if (
+        page.get("next_page_token") is not None
+        or len(items) != len(jobs)
+        or {job["id"]: job["name"] for job in items} != job_ids
+        or any(job["status"] != "success" for job in items)
+    ):
+        return None
+    if not (skip_native or mr_review_only) and not verified_coverage_jobs(items, jobs):
+        return None
 
     # The app posts the same job contexts for manual and PR workflows. Check
     # the recorded trigger, checkout and configuration before accepting them.
@@ -126,6 +193,7 @@ def validated_native_run(
         "pipeline.config.sha": head_sha,
         "pipeline.event.name": "pull_request",
         "pipeline.event.github.pull_request.base.ref": "main",
+        "pipeline.event.github.pull_request.base.sha": base_sha,
         "pipeline.event.github.pull_request.head.sha": head_sha,
         "pipeline.event.github.pull_request.number": pr_number,
     }

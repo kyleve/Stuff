@@ -79,10 +79,16 @@ class GroupedTestSuites:
 
     @classmethod
     def from_manifest_or_repository(
-        cls, root: Path, manifest_path: Optional[Path] = None
+        cls,
+        root: Path,
+        manifest_path: Optional[Path] = None,
+        *,
+        require_manifest: bool = False,
     ) -> "GroupedTestSuites":
         if manifest_path is not None and manifest_path.is_file():
             manifest = json.loads(manifest_path.read_text())
+            if not isinstance(manifest, dict):
+                raise ValueError(f"invalid artifact manifest {manifest_path}")
             if "groupedSuiteOwners" in manifest:
                 owners = manifest["groupedSuiteOwners"]
                 if (
@@ -91,13 +97,21 @@ class GroupedTestSuites:
                     or not all(
                         isinstance(suite, str)
                         and suite
+                        and "/" not in suite
                         and isinstance(bundle, str)
-                        and bundle
+                        and re.fullmatch(r"\w+Tests", bundle)
+                        and bundle != GROUPED_BUNDLE
                         for suite, bundle in owners.items()
                     )
                 ):
                     raise ValueError(f"invalid groupedSuiteOwners in {manifest_path}")
                 return cls(set(owners.values()), owners)
+        if require_manifest:
+            # The checkout can contain a different set of suites than the
+            # binary. Only its builder can attest to grouped ownership.
+            raise ValueError(
+                "the test artifact manifest must supply groupedSuiteOwners"
+            )
         return cls.from_repository(root)
 
     def logical_bundle(self, identifier: str) -> str:

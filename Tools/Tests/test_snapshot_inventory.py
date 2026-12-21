@@ -63,9 +63,9 @@ class SnapshotInventoryTests(unittest.TestCase):
             output.write("\n")
         self.repo.commit()
 
-    def validate(self, suite=SUITE, status=0):
+    def validate(self, suite=SUITE, status=0, query=False, **overrides):
         return subprocess.run(
-            ["bash", GATE],
+            ["bash", GATE, *(["--needed"] if query else [])],
             cwd=self.repo.root,
             env={
                 **os.environ,
@@ -73,16 +73,43 @@ class SnapshotInventoryTests(unittest.TestCase):
                 "CIRCLE_WORKING_DIRECTORY": str(self.repo.root),
                 "ENUMERATED_SUITE": suite,
                 "ENUMERATION_STATUS": str(status),
+                "CI_EVENT": "pull_request",
+                "CI_VALIDATION_SCOPE": "candidate",
+                "CI_HEAD_SHA": self.repo.git("rev-parse", "HEAD"),
+                "CI_BASE_SHA": self.repo.git("rev-parse", "origin/main"),
+                **overrides,
             },
             capture_output=True,
             text=True,
         )
+
+    def test_builder_can_query_the_same_gate_without_a_simulator(self):
+        self.change(".circleci/continue.yml")
+        self.assertEqual(self.validate(query=True).stdout, "no\n")
+        self.assertEqual(self.validate(query=True, CI_EVENT="push").stdout, "yes\n")
+        self.change(SOURCE)
+        self.assertEqual(self.validate(query=True).stdout, "yes\n")
+        self.assertFalse((self.workdir / "test-arguments").exists())
 
     def test_unrelated_change_skips_xcode(self):
         self.change(".circleci/continue.yml")
         result = self.validate(status=13)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse((self.workdir / "test-arguments").exists())
+
+    def test_moving_main_cannot_hide_a_change_or_a_missing_base(self):
+        base = self.repo.git("rev-parse", "HEAD")
+        self.change(SOURCE)
+        self.repo.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        for overrides in (
+            {"CI_BASE_SHA": base},
+            {"CI_BASE_SHA": "a" * 40},
+            {"CI_HEAD_SHA": base},
+            {"CI_VALIDATION_SCOPE": "full"},
+            {"CI_EVENT": "push"},
+        ):
+            with self.subTest(overrides=overrides):
+                self.assertEqual(self.validate(status=13, **overrides).returncode, 13)
 
     def test_changed_gate_project_and_snapshot_sources_enumerate_the_whole_scheme(self):
         for path in (

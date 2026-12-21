@@ -1,5 +1,6 @@
 import contextlib
 import io
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -8,8 +9,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools import ci_changes
+from Tools import ci_changes, ci_paths
 from Tools.Tests.ci_test_support import GitRepository
+from Tools.Tests.model_fixture import write_model
 
 
 class CIChangesTests(unittest.TestCase):
@@ -48,11 +50,170 @@ class CIChangesTests(unittest.TestCase):
         result = self.decision()
         self.assertTrue(result.subway_mosaic_only)
         self.assertTrue(result.run_mosaic_browser)
-        self.assertFalse(result.skip_validation or result.mr_review_only)
+        self.assertFalse(result.skip_validation or result.run_native)
         self.assertFalse(result.run_boundary_tests or result.run_installer_preflight)
         self.assertFalse(self.decision(force=True).subway_mosaic_only)
         self.assertFalse(self.decision(event="workflow_dispatch").subway_mosaic_only)
         self.assertFalse(self.decision(base="").subway_mosaic_only)
+
+    def test_test_edits_and_specs_have_independent_owners(self):
+        self.repo.write("Where/WhereCore/Tests/Helpers/Replica.swift", "// helper")
+        self.repo.write("Plans/review/figure.svg", "<svg/>")
+        self.repo.write("Shared/CloudSyncKit/ROADMAP.md", "Docs")
+        self.repo.commit()
+        swift = self.decision()
+        self.assertEqual(swift.selection, "native")
+        self.assertEqual((), swift.tla_specs)
+        for name in ("Visibility", "Compaction"):
+            write_model(self.repo.root, name)
+        head = self.repo.commit()
+        command = self.command(head)
+        self.assertIn("tla_specs=Compaction Visibility\n", command.stdout)
+        self.repo.git("sparse-checkout", "set", "Tools", ".circleci")
+        self.assertFalse((self.repo.root / "Where").exists())
+        result = self.decision()
+        self.assertEqual(("Compaction", "Visibility"), result.tla_specs)
+        self.assertEqual(swift.selection, result.selection)
+        self.assertTrue(result.run_native)
+        self.assertFalse(result.run_mosaic_browser or result.run_boundary_tests)
+        self.assertFalse(result.run_installer_preflight)
+
+    def test_model_work_can_accompany_every_product(self):
+        write_model(self.repo.root, "Run")
+        self.repo.commit()
+        result = self.decision()
+        self.assertFalse(result.run_native or result.skip_validation)
+        self.assertEqual(("Run",), result.tla_specs)
+        for path, expected in (
+            ("MrReview/App/Scene.swift", "review"),
+            ("SubwayMosaic/src/app.ts", "mosaic"),
+            ("Where/WhereCore/Sources/Core.swift", "native"),
+        ):
+            with self.subTest(path=path):
+                self.repo.write(path, "input")
+                self.repo.commit()
+                result = self.decision()
+                self.assertEqual(result.selection, expected)
+                self.assertEqual(result.tla_specs, ("Run",))
+                self.assertFalse(result.subway_mosaic_only)
+                self.repo.git("rm", path)
+                self.repo.commit()
+
+    def test_unsafe_names_or_files_fail_without_exposing_github_outputs(self):
+        for path in (
+            "Where/Specifications/Run/test.py",
+            "Where/Specifications/Run/nested/Foo.cfg",
+            "Where/Specifications/Run\nrun_lint=false/Foo.cfg",
+            "Where/Specifications/--list/manifest.json",
+            "Where/Specifications/Run Other/Foo.cfg",
+        ):
+            with self.subTest(path=path):
+                self.repo.write(path, "input")
+                head = self.repo.commit()
+                self.assertTrue(self.decision().model_error)
+                result = self.command(head, status=1)
+                self.assertEqual(result.stdout, "")
+                self.repo.git("rm", path)
+                self.repo.commit()
+
+    def test_deleted_model_widens_coverage_but_keeps_surviving_models(self):
+        directory = write_model(self.repo.root, "Run")
+        base = self.repo.commit()
+        self.repo.git("rm", str(directory / "manifest.json"))
+        self.repo.commit()
+        self.assertTrue(self.decision(base=base).model_error)
+        (directory / "manifest.json").symlink_to("../../../app.py")
+        link = self.repo.commit()
+        self.repo.write("Where/Specifications/Run/Run.tla", "new module")
+        self.repo.commit()
+        self.assertTrue(self.decision(base=link).model_error)
+        self.repo.git("rm", "-r", str(directory))
+        write_model(self.repo.root, "Other")
+        self.repo.commit()
+        removed = self.decision(base=base)
+        self.assertEqual(removed.selection, "full")
+        self.assertIn("Removed model", removed.reason)
+        self.assertEqual(("Other",), removed.tla_specs)
+
+    def test_checker_edits_and_unavailable_ranges_discover_the_whole_checkout(self):
+        write_model(self.repo.root, "Visibility")
+        write_model(self.repo.root, "Compaction")
+        base = self.repo.commit()
+        self.repo.write("tla-check", "checker")
+        head = self.repo.commit()
+        for before in (base, head, "", "1" * 40):
+            with self.subTest(base=before):
+                result = self.command(head, base=before)
+                self.assertIn("tla_specs=Compaction Visibility\n", result.stdout)
+                if before != base:
+                    self.assertIn("selection=full", result.stdout)
+        self.assertIn(
+            "tla_specs=Compaction Visibility", self.command(head, force=True).stdout
+        )
+
+    def test_checker_with_deleted_model_still_discovers_merge_only_additions(self):
+        self.repo.git("switch", "main")
+        write_model(self.repo.root, "Keep")
+        write_model(self.repo.root, "Remove")
+        self.repo.commit()
+        self.repo.git("switch", "-c", "checker")
+        self.repo.git("rm", "-r", "Where/Specifications/Remove")
+        self.repo.write("tla-check", "checker")
+        head = self.repo.commit()
+        self.repo.git("switch", "main")
+        write_model(self.repo.root, "New")
+        base = self.repo.commit()
+        self.repo.git("merge", "checker", "--no-edit")
+        result = self.command(
+            head, base=base, checkout=self.repo.git("rev-parse", "HEAD")
+        )
+        self.assertIn("selection=full", result.stdout)
+        self.assertIn("tla_specs=Keep New", result.stdout)
+
+    def test_branch_deletion_cannot_hide_an_incomplete_concern_in_the_merge(self):
+        self.repo.git("switch", "main")
+        write_model(self.repo.root, "Removed")
+        self.repo.commit()
+        self.repo.git("switch", "-c", "remove")
+        self.repo.git("rm", "-r", "Where/Specifications/Removed")
+        head = self.repo.commit()
+        self.repo.git("switch", "main")
+        self.repo.write("Where/Specifications/Removed/New.cfg", "new case")
+        base = self.repo.commit()
+        self.repo.git("merge", "remove", "--no-edit")
+        checkout = self.repo.git("rev-parse", "HEAD")
+        self.assertEqual(self.decision(head=head, base=base).selection, "full")
+        unsafe = self.command(head, base=base, checkout=checkout, status=1)
+        self.assertEqual(unsafe.stdout, "")
+        self.assertIn(
+            "Missing Where/Specifications/Removed/manifest.json", unsafe.stderr
+        )
+
+    def test_merge_rechecks_unchanged_siblings_and_blocks_unsafe_inputs(self):
+        directory = write_model(self.repo.root, "Run")
+        self.repo.git("switch", "main")
+        self.repo.commit()
+        self.repo.git("switch", "-c", "model")
+        (directory / "Run.tla").write_text("PR content")
+        head = self.repo.commit()
+        self.repo.git("switch", "main")
+        (directory / "Old.cfg").write_text("base")
+        base = self.repo.commit()
+        self.repo.git("merge", "model", "--no-edit")
+        checkout = self.repo.git("rev-parse", "HEAD")
+        result = self.command(head, base=base, checkout=checkout)
+        self.assertIn("selection=full", result.stdout)
+        self.assertIn("tla_specs=Run", result.stdout)
+        self.repo.git("switch", "-c", "unsafe", base)
+        (directory / "Link.cfg").symlink_to("Current.cfg")
+        base = self.repo.commit()
+        self.repo.git("merge", "model", "--no-edit")
+        checkout = self.repo.git("rev-parse", "HEAD")
+        self.assertFalse(self.decision(head=head, base=base).model_error)
+        unsafe = self.command(head, base=base, checkout=checkout, status=1)
+        self.assertIn("Link.cfg", unsafe.stderr)
+        self.assertEqual(unsafe.stdout, "")
+        self.assertIn("checked-out commit", self.command(head, status=1).stderr)
 
     def test_mixed_mosaic_changes_and_cross_product_moves_keep_full_coverage(self):
         self.repo.write("SubwayMosaic/src/sign.ts", "sign")
@@ -74,11 +235,7 @@ class CIChangesTests(unittest.TestCase):
                 self.repo.commit()
                 result = self.decision()
                 self.assertTrue(result.run_mosaic_browser)
-                self.assertFalse(
-                    result.subway_mosaic_only
-                    or result.mr_review_only
-                    or result.skip_validation
-                )
+                self.assertEqual(result.selection, "native")
                 self.repo.git("rm", path)
                 self.repo.commit()
         self.repo.git("mv", "app.py", "SubwayMosaic/src/app.py")
@@ -122,7 +279,7 @@ class CIChangesTests(unittest.TestCase):
         self.repo.git("rm", "MrReview/Tools/test.rb")
         self.repo.commit()
         result = self.decision()
-        self.assertFalse(result.mr_review_only or result.skip_validation)
+        self.assertEqual(result.selection, "full")
         self.assertTrue(result.run_boundary_tests and result.run_installer_preflight)
 
     def test_review_and_plan_edits_keep_product_checks(self):
@@ -137,26 +294,28 @@ class CIChangesTests(unittest.TestCase):
             self.repo.write(path, "change")
         self.repo.commit()
         result = self.decision()
-        self.assertTrue(result.mr_review_only)
+        self.assertEqual(result.selection, "review")
         self.assertFalse(result.skip_validation)
         self.assertFalse(result.run_boundary_tests)
         self.assertFalse(result.run_installer_preflight)
-        self.assertFalse(self.decision(force=True).mr_review_only)
-        self.assertFalse(self.decision(event="workflow_dispatch").mr_review_only)
-        self.assertFalse(self.decision(base="").mr_review_only)
-        self.assertFalse(
-            self.decision(base=self.repo.git("rev-parse", "HEAD")).mr_review_only
-        )
+        for overrides in (
+            {"force": True},
+            {"event": "workflow_dispatch"},
+            {"base": ""},
+            {"base": self.repo.git("rev-parse", "HEAD")},
+        ):
+            with self.subTest(overrides=overrides):
+                self.assertEqual(self.decision(**overrides).selection, "full")
 
     def test_launcher_is_a_product_input_but_review_docs_still_skip(self):
         self.repo.write("MrReview/README.md", "Guide")
         self.repo.commit()
         self.assertTrue(self.decision().skip_validation)
-        self.assertFalse(self.decision().mr_review_only)
+        self.assertNotEqual(self.decision().selection, "review")
         self.repo.write("mr-review", "exit 0")
         (self.repo.root / "mr-review").chmod(0o755)
         self.repo.commit()
-        self.assertTrue(self.decision().mr_review_only)
+        self.assertEqual(self.decision().selection, "review")
 
     def test_shared_input_or_cross_product_rename_restores_full_coverage(self):
         self.repo.write("MrReview/Tools/service.swift", "service")
@@ -175,23 +334,23 @@ class CIChangesTests(unittest.TestCase):
                 self.repo.write(path, "shared")
                 self.repo.commit()
                 result = self.decision()
-                self.assertFalse(result.mr_review_only or result.skip_validation)
+                self.assertEqual(result.selection, "native")
                 self.repo.git("rm", path)
                 self.repo.commit()
         self.repo.git("mv", "app.py", "MrReview/old.py")
         self.repo.commit()
-        self.assertFalse(self.decision().mr_review_only)
+        self.assertNotEqual(self.decision().selection, "review")
 
     def test_review_symlink_or_executable_plan_cannot_narrow_coverage(self):
         self.repo.write("MrReview/Tools/service.swift", "service")
         (self.repo.root / "MrReview/link").symlink_to("../app.py")
         self.repo.commit()
-        self.assertFalse(self.decision().mr_review_only)
+        self.assertNotEqual(self.decision().selection, "review")
         self.repo.git("rm", "MrReview/link")
         self.repo.write("Plans/example/run", "exit 0")
         (self.repo.root / "Plans/example/run").chmod(0o755)
         self.repo.commit()
-        self.assertFalse(self.decision().mr_review_only)
+        self.assertNotEqual(self.decision().selection, "review")
 
     def test_add_edit_delete_and_rename_documentation(self):
         self.repo.git("mv", "README.md", "Renamed.markdown")
@@ -418,15 +577,31 @@ class CIChangesTests(unittest.TestCase):
         self.assertFalse(decision.skip_validation)
         self.assertIn("TimeoutExpired", decision.reason)
 
+    def test_raw_records_keep_both_modes_and_non_utf8_names(self):
+        records = (
+            b":100755 000000 1e4afbd 0000000 D\0old\xff\nname.md\0"
+            b":000000 100644 0000000 18f7bcd A\0new\xff\nname.md\0"
+        )
+        old, new = ci_paths.raw_changes(records)
+        self.assertEqual(os.fsencode(old[0]), b"old\xff\nname.md")
+        self.assertEqual(old[1], (b"100755", b"000000"))
+        self.assertFalse(ci_paths.regular_modes(old[1]))
+        self.assertTrue(ci_paths.regular_modes(new[1]))
+        self.assertFalse(ci_changes.diff_inputs(records).skip_validation)
+
     def test_malformed_diff_cannot_approve_a_skip(self):
-        for raw in (b"record", b"record\0", b"record\0README.md\0"):
+        for raw in (
+            b"record",
+            b"record\0",
+            b"record\0README.md\0",
+            b":100644 100644 1e4afbd 0000000 D\0README.md\0",
+            b":000000 100644 0000000 18f7bcd M\0README.md\0",
+        ):
             with self.subTest(raw=raw):
                 with self.assertRaises(ValueError):
                     ci_changes.diff_inputs(raw)
 
-    def test_command_emits_github_output_and_diagnostic_separately(self):
-        self.repo.write("README.md", "Revised docs\n")
-        head = self.repo.commit()
+    def command(self, head, *, base=None, checkout=None, force=False, status=0):
         result = subprocess.run(
             [
                 sys.executable,
@@ -435,37 +610,80 @@ class CIChangesTests(unittest.TestCase):
                 "--event",
                 "pull_request",
                 "--base",
-                self.repo.base,
+                self.repo.base if base is None else base,
                 "--head",
                 head,
+                "--checkout",
+                head if checkout is None else checkout,
+                *(["--force"] if force else []),
             ],
             cwd=self.repo.root,
             capture_output=True,
             text=True,
             env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
         )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(
-            result.stdout,
-            "skip_validation=true\nrun_boundary_tests=false\nrun_installer_preflight=false\n"
-            "mr_review_only=false\nsubway_mosaic_only=false\nrun_mosaic_browser=false\n",
-        )
+        self.assertEqual(result.returncode, status, result.stderr)
+        return result
+
+    def test_command_emits_github_output_and_diagnostic_separately(self):
+        self.repo.write("README.md", "Revised docs\n")
+        result = self.command(self.repo.commit())
+        outputs = dict(line.split("=", 1) for line in result.stdout.splitlines())
+        self.assertEqual(outputs.pop("selection"), "documentation")
+        self.assertEqual(outputs.pop("tla_specs"), "")
+        self.assertEqual(set(outputs.values()), {"false"})
         self.assertIn("complete PR diff", result.stderr)
 
-    def test_command_reports_full_ci_for_missing_history(self):
-        stdout, stderr = io.StringIO(), io.StringIO()
-        with (
-            patch.object(ci_changes, "repository_root", return_value=self.repo.root),
-            contextlib.redirect_stdout(stdout),
-            contextlib.redirect_stderr(stderr),
+    def test_command_refuses_to_clear_unknown_models_without_safe_discovery(self):
+        result = self.command(self.repo.base, base="", status=1)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("No models found", result.stderr)
+
+    def test_verification_requires_complete_consistent_outputs_and_model_outcome(self):
+        tree = self.repo.git("rev-parse", "HEAD^{tree}")
+
+        def verify(outputs, result):
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with (
+                patch.object(
+                    ci_changes, "repository_root", return_value=self.repo.root
+                ),
+                patch.dict(
+                    os.environ,
+                    CI_DECISION=json.dumps(outputs),
+                    CI_MODEL_RESULT=result,
+                    GITHUB_EVENT_NAME="pull_request",
+                ),
+                contextlib.redirect_stdout(stdout),
+                contextlib.redirect_stderr(stderr),
+            ):
+                status = ci_changes.main(["--verify"])
+            self.assertEqual(stdout.getvalue(), "")
+            self.assertEqual(bool(stderr.getvalue()), bool(status))
+            return status
+
+        for decision in (
+            ci_changes.full(""),
+            ci_changes.Decision("native", "", ("A", "B")),
+            ci_changes.Decision("mosaic", "", run_mosaic_browser=True),
+            ci_changes.Decision("independent", "", ("Run",)),
+            ci_changes.Decision("review", ""),
+            ci_changes.Decision("documentation", ""),
+            ci_changes.Decision("reused", ""),
         ):
-            status = ci_changes.main(
-                ["--event", "pull_request", "--base", "", "--head", ""]
-            )
-        self.assertEqual(status, 0)
-        self.assertEqual(
-            stdout.getvalue(),
-            "skip_validation=false\nrun_boundary_tests=true\nrun_installer_preflight=true\n"
-            "mr_review_only=false\nsubway_mosaic_only=false\nrun_mosaic_browser=true\n",
-        )
-        self.assertIn("Running full CI", stderr.getvalue())
+            with self.subTest(selection=decision.selection):
+                outputs = decision.outputs() | {"tree": tree}
+                result = "success" if decision.tla_specs else "skipped"
+                self.assertEqual(verify(outputs, result), 0)
+                self.assertEqual(verify(outputs | {"run_unknown": "true"}, result), 1)
+                self.assertEqual(verify(outputs | {"tree": "0" * 40}, result), 1)
+                for field in outputs:
+                    missing = outputs.copy()
+                    del missing[field]
+                    self.assertEqual(verify(missing, result), 1)
+                for failure in ("", "failure", "cancelled", "timed_out"):
+                    self.assertEqual(verify(outputs, failure), 1)
+                changed = "true" if outputs["run_lint"] == "false" else "false"
+                self.assertEqual(verify(outputs | {"run_lint": changed}, result), 1)
+        for names in ("A  B", "B A", "A A", "--list", "../A", "A\nB", ""):
+            self.assertEqual(verify(outputs | {"tla_specs": names}, "success"), 1)

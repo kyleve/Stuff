@@ -66,6 +66,7 @@ OS="27.2"
 SCOPE=changed          # changed | all | snapshots | everything | bundles | only
 BUNDLES=()
 ONLY=()
+TLA_SPECS=()
 ONLY_FILE=""
 RECORD=""
 DO_BUILD=true
@@ -98,16 +99,17 @@ usage() {
     cat <<'USAGE'
 Usage: ./test [options] [BundleName ...]
 
-Runs this repo's tests against the simulator this checkout owns, streaming
-progress as it goes. With no arguments it runs only the bundles affected by the
-working tree's changes. Normal invocations validate and enforce the Bumper
-Bowling rules. Mr Review-only changes skip unrelated host and rule tests.
+With no arguments, run affected tests and TLA+ models for this working tree.
+The first model run downloads about 350 MB of tools. Model-only changes need
+no simulator. Explicit scopes and artifact commands leave models to ./tla-check.
+Normal invocations validate and enforce the Bumper Bowling rules.
+Mr Review-only changes skip unrelated host and rule tests.
 Subway Mosaic-only changes run the editor's Astro check and unit tests.
 Use --dry-run to see which independent checks and host tests will run.
 
 Scope:
-  (no arguments)    Bundles affected by the diff against origin/main, including
-                    uncommitted and untracked files
+  (no arguments)    Tests and models affected by the diff against origin/main,
+                    including uncommitted and untracked files
   BundleName ...    Named bundles only (e.g. ./test WhereCoreTests)
                     PeriscopeMacrosTests runs on the host without a simulator
                     MrReviewHostTests runs when this checkout includes Mr Review
@@ -118,7 +120,7 @@ Scope:
                     Bundle, Bundle/Suite, or 'Bundle/Suite/test()'
   --only-file PATH  Read newline-delimited Bundle/Suite identifiers from PATH
   --base REF        Compare against REF instead of origin/main
-  --dry-run         Preview affected bundles and reasons without running checks
+  --dry-run         Preview tests, models and reasons without running checks
   --json            Emit the --dry-run report as JSON
   --head REF        Preview the committed diff to REF using the current graph;
                     requires --dry-run and excludes local edits/untracked files
@@ -128,7 +130,8 @@ Independent checks:
   --skip-architecture  Skip Bumper checks because another CI job owns them
   --skip-rule-tests    Skip Bumper's rule tests, keeping configuration and lint
   --skip-host-tests    Skip host checks including macros and Mr Review packages
-                       because another CI job owns them
+                       because another CI job owns them. Models still run
+                       in the default affected scope
 
 Running:
   --no-build        Reuse the last build (test-without-building)
@@ -359,6 +362,7 @@ if [ "$SCOPE" = changed ] && [ "$ARCHITECTURE_ONLY" = false ]; then
             'check:backup upgrader') RUN_BACKUP=true ;;
             'check:subway mosaic') RUN_SUBWAY_MOSAIC=true ;;
             check:*) echo "error: unknown independent check: $item" >&2; exit 1 ;;
+            tla:*) TLA_SPECS+=("${item#tla:}") ;;
             --everything) SCOPE=everything ;;
             MrReviewHostTests) RUN_MR_REVIEW=true ;;
             PeriscopeMacrosTests) HOST_MACROS=true ;;
@@ -367,6 +371,12 @@ if [ "$SCOPE" = changed ] && [ "$ARCHITECTURE_ONLY" = false ]; then
     done <<EOF
 $selection
 EOF
+    # An empty argument list tells tla-check to run every model. Artifact
+    # commands consume only the native part of the same selection.
+    if [ "${#TLA_SPECS[@]}" -gt 0 ] && [ -z "$BUILD_ARTIFACTS" ] && [ -z "$TEST_ARTIFACTS" ]; then
+        echo "==> Checking TLA+ models: ${TLA_SPECS[*]}"
+        ./tla-check -- "${TLA_SPECS[@]}"
+    fi
 elif { [ "$SCOPE" = bundles ] || [ "$SCOPE" = only ]; } && mr_review_selection; then
     skip_default_checks
 fi
@@ -507,7 +517,7 @@ case "$SCOPE" in
     everything) add_scheme "$UNIT_SCHEME"; add_scheme "$SNAPSHOT_SCHEME"; HOST_MACROS=true ;;
     bundles|changed)
         if [ "${#BUNDLES[@]}" -eq 0 ] && [ "${#ONLY[@]}" -eq 0 ] && [ "$HOST_MACROS" = false ]; then
-            echo "==> No iOS bundles selected. Independent and host checks completed."
+            echo "==> No iOS bundles selected. All requested checks completed."
             exit 0
         fi
         if [ "$SCOPE" = changed ] && [ "${#BUNDLES[@]}" -gt 0 ]; then
