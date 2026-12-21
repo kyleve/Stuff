@@ -1,12 +1,22 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { disableWebGL, waitForPreview } from './preview.ts';
+import { webGLTimeout, prepareWebGL } from './webgl.ts';
 
 const link = './#v=3&style=bart-lightbox&name=Powell&line=&detail=&option=Elevator+left&wear=0.1';
 
+test.beforeEach(async ({ page }, { tags }) => {
+    if (tags.includes('@fallback')) return disableWebGL(page);
+    test.slow();
+    // The LED test alone needs two previews, two proofs with the
+    // surrounding canopy and a third proof of the isolated display.
+    await prepareWebGL(page, tags.includes('@draft') ? 1 : 5);
+});
+
 async function ready(page: Page) {
-    await waitForPreview(page, 20_000);
-    await expect(page.locator('#export-button')).toBeEnabled({ timeout: 20000 });
+    const timeout = test.info().tags.includes('@fallback') ? 20_000 : webGLTimeout(20_000);
+    await waitForPreview(page, timeout);
+    await expect(page.locator('#export-button')).toBeEnabled({ timeout });
 }
 
 async function download(page: Page) {
@@ -16,7 +26,6 @@ async function download(page: Page) {
 }
 
 test('a legacy lightbox opens in 3D and exports as a flat SVG or transparent scene', async ({ page }) => {
-    test.slow();
     const files: string[] = [];
     page.on('request', request => {
         if (/lightbox-camera|\/three[._/]/.test(request.url())) files.push(request.url());
@@ -42,7 +51,7 @@ test('a legacy lightbox opens in 3D and exports as a flat SVG or transparent sce
     await expect(model).toBeChecked();
     await page.locator('#export-button').click();
     await page.locator('#include-wall').uncheck();
-    await expect(page.locator('#download')).toBeEnabled({ timeout: 15000 });
+    await expect(page.locator('#download')).toBeEnabled({ timeout: webGLTimeout(15_000) });
     const alpha = await page.locator('#proof').evaluate((c: HTMLCanvasElement) => {
         const context = c.getContext('2d')!;
         return [0, c.height / 2, c.height - 1].map(y => context.getImageData(c.width / 2, y, 1, 1).data[3]);
@@ -63,7 +72,6 @@ test('a legacy lightbox opens in 3D and exports as a flat SVG or transparent sce
 });
 
 test('the 3D proof reserves clock space before rounding and fills the widest supported crop', async ({ page }) => {
-    test.slow();
     await page.goto(link + '&view=3d');
     await ready(page);
     if (!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))) {
@@ -80,7 +88,7 @@ test('the 3D proof reserves clock space before rounding and fills the widest sup
     const height = page.locator('#export-height');
     await expect(height).toHaveValue('4096');
     await width.fill('4095');
-    await expect(page.locator('#download')).toBeEnabled({ timeout: 15000 });
+    await expect(page.locator('#download')).toBeEnabled({ timeout: webGLTimeout(15_000) });
     // The white diffuser should be centered near 57% even when the proof
     // rounds to a square. The clock would otherwise push it down on export.
     const center = await proof.evaluate((c: HTMLCanvasElement) => {
@@ -96,7 +104,7 @@ test('the 3D proof reserves clock space before rounding and fills the widest sup
     await page.locator('#wall-margin').fill('6');
     await height.fill('256');
     await width.fill('3072');
-    await expect(page.locator('#download')).toBeEnabled({ timeout: 15000 });
+    await expect(page.locator('#download')).toBeEnabled({ timeout: webGLTimeout(15_000) });
     const colors = await proof.evaluate((c: HTMLCanvasElement) => {
         const data = c.getContext('2d')!.getImageData(c.width - 64, c.height - 10, 64, 10).data;
         return new Set(new Uint32Array(data.buffer)).size;
@@ -104,8 +112,7 @@ test('the 3D proof reserves clock space before rounding and fills the widest sup
     expect(colors).toBeGreaterThan(5);
 });
 
-test('a 3D link without WebGL keeps the text and lighting in a working front view', async ({ page }) => {
-    await disableWebGL(page);
+test('a 3D link without WebGL keeps the text and lighting in a working front view', { tag: '@fallback' }, async ({ page }) => {
     await page.goto(link + '&view=3d&env=sunset');
     await ready(page);
     await expect(page.locator('#notice')).toContainText('3D is unavailable');
@@ -147,8 +154,7 @@ test('a 3D link without WebGL keeps the text and lighting in a working front vie
 
 const arrival = './#v=3&style=bart-arrival&name=Millbrae&line=%2F+Caltrain&detail=8-car%2C+YL+line&option=2&wear=0.1';
 
-test('Lightbox and Arrivals keep their own lighting, wording and camera', async ({ page }) => {
-    test.slow();
+test('Lightbox and Arrivals keep their own lighting, wording and camera', { tag: '@draft' }, async ({ page }) => {
     await page.goto(link + '&view=platform&env=night');
     await ready(page);
     if (!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))) return;
@@ -173,8 +179,7 @@ test('Lightbox and Arrivals keep their own lighting, wording and camera', async 
     await expect(name).toHaveValue('East Bay');
 });
 
-test('a 3D arrival exports the edited wording and stays in 3D when a library example replaces it', async ({ page }) => {
-    test.slow();
+test('a 3D arrival exports the edited wording and stays in 3D when a library example replaces it', { tag: '@draft' }, async ({ page }) => {
     await page.goto(arrival + '&env=daylight');
     await ready(page);
     test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), 'WebGL 2 required');
@@ -199,7 +204,6 @@ test('a 3D arrival exports the edited wording and stays in 3D when a library exa
 });
 
 test('changing lit LEDs alters the red light on the canopy above the board', async ({ page }) => {
-    test.slow();
     await page.goto(arrival + '&view=led&env=night');
     await ready(page);
     if (!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))) {
@@ -211,7 +215,7 @@ test('changing lit LEDs alters the red light on the canopy above the board', asy
     await expect(page.locator('#mode-3d')).toBeChecked();
     async function reflectedRed() {
         await page.locator('#export-button').click();
-        await expect(page.locator('#download')).toBeEnabled({ timeout: 15000 });
+        await expect(page.locator('#download')).toBeEnabled({ timeout: webGLTimeout(15_000) });
         return page.locator('#proof').evaluate((canvas: HTMLCanvasElement) => {
             const { width, height } = canvas;
             const pixels = canvas.getContext('2d')!.getImageData(width * .35, 0, width * .3, height * .05).data;

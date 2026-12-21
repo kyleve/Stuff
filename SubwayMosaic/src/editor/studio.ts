@@ -16,6 +16,7 @@ import { byId, draw, drawSample, progressIndicator, raster, retrySamples } from 
 import { setupSignControls } from './sign-controls.ts';
 import { readSign, signLink, validateSign } from '../signs/sign-links.ts';
 import { families, isFlat, placements, type Artwork, type TransitSign } from '../signs/signs.ts';
+import { draftPreview, previewLimit } from './previews.ts';
 import { setupLibrary } from './library.ts';
 import { stations } from '../mosaic/stations.ts';
 import { backgroundFor, backgrounds, plaqueText, type Background } from '../mosaic/walls/catalog.ts';
@@ -265,10 +266,10 @@ async function refresh() {
             const current = pending;
             pending = undefined;
             const obsolete = () => current !== active || !!pending;
-            const width = Math.min(2880, Math.max(1600, Math.ceil(wall.clientWidth * 2.3)));
+            const width = Math.min(previewLimit, Math.max(1600, Math.ceil(wall.clientWidth * 2.3)));
             const frame = raster({
                 design: current, width, frame: fullscreenFrame(width),
-                wall: true,
+                wall: true, vectorProof: draftPreview,
                 preview: compact.matches ? 'compact' : 'wide',
             }, obsolete);
             if (!('kind' in current)) startSamples();

@@ -340,6 +340,27 @@ mise exec -- npm run test:browser --workspace stuff-subway-mosaic
 
 Browser tests use the running server on port 4397, Chromium and WebKit. If the browsers are missing, run `mise exec -- npx playwright install --only-shell chromium webkit`.
 
+Interaction tests use a 522-pixel draft preview with the same layout, editing controls, paint worker and tile picking as the editor. They skip WebGL and use the vector proof to avoid lighting and surface effects. Use `{ finish: true }` for surface checks. The expanded editor needs a wider draft so landscape crops meet the minimum height. Export proofs and files always use the normal export pipeline.
+
+For tests that render 3D, call [prepareWebGL](tests/browser/webgl.ts) before loading the design and use `webGLTimeout()` when waiting for a render. On shared desktop CI workers this limits the editor canvas to 1,024 pixels and allows up to 60 seconds per render. Use `@tiled` for the boundary between captures or `@draft` to exercise the 3D controls and links with a cheap preview. Export sizes are independent of the preview.
+
+### Rendering snapshots
+
+The [renderings suite](tests/browser/renderings.spec.ts) opens real catalog links. It captures the finished 928 × 320 canvas in Chromium using SwiftShader for consistent WebGL output. The snapshots cover mosaics, signs, vehicles and street plates in 3D, plus Flat examples. The full browser command runs these once alongside the desktop and phone tests. To run either group on its own with the preview running, use one of the commands below.
+
+```sh
+mise exec -- npm run test:browser --workspace stuff-subway-mosaic -- --project=desktop --project=phone
+mise exec -- npm run test:browser --workspace stuff-subway-mosaic -- --project=renderings
+```
+
+Git LFS stores the PNGs in `tests/browser/__Snapshots__`. GitHub Actions fetches these images when the rendering suite starts. Local tests stay offline. If your checkout contains pointers, run `git lfs pull --include="SubwayMosaic/tests/browser/__Snapshots__/*.png" --exclude=""` from the repository root.
+
+A missing reference fails the test. For a mismatch, compare the expected, actual and diff PNGs in `SubwayMosaic/test-results/` or the CI artifact `subway-mosaic-browser-failures`. After an intentional visual change, update only the affected group on macOS with the repository’s Playwright Chromium. For example, to refresh the San Francisco street plates, run the following command, inspect the changed PNGs and rerun the comparisons without the update flag.
+
+```sh
+mise exec -- npm run test:browser --workspace stuff-subway-mosaic -- --project=renderings --grep "San Francisco street plates" --update-snapshots=all
+```
+
 ### Where to make changes
 
 The [Astro page](src/pages/index.astro) loads the [editor](src/editor/), where the controls, styles and export dialog live. The [rendering code](src/rendering/) coordinates the paint worker, lighting and 3D capture.

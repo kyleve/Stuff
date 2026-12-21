@@ -1,9 +1,9 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { disableWebGL } from './preview.ts';
+import { interactionPreview } from './preview.ts';
 
 test.beforeEach(async ({ context }) => {
-    await disableWebGL(context);
+    await interactionPreview(context);
 });
 
 test('compare networks using a custom name, open a sign and keep the original favorite', async ({ page }) => {

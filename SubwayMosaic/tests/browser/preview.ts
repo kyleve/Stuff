@@ -1,8 +1,28 @@
 import type { BrowserContext, Page } from '@playwright/test';
 
-// Exercise ordinary editor interactions on the software fallback. The model
-// tests cover real GPU capture, which can take nearly a minute per CI frame.
-export async function disableWebGL(page: Page | BrowserContext) {
+type Target = Page | BrowserContext;
+
+// The editor reads the canvas settings once, after parsing the page. Install
+// them before its module runs, including when a test follows a shared link.
+export async function limitPreview(target: Target, width: number, draft = false) {
+    await target.addInitScript(({ width, draft }) => {
+        document.addEventListener('readystatechange', () => {
+            const sign = document.getElementById('sign');
+            if (!sign) return;
+            sign.dataset.previewLimit = String(width);
+            if (draft) sign.dataset.draft = '';
+        }, { once: true });
+    }, { width, draft });
+}
+
+// Keep real layout, the paint worker and tile picking. Skip surface effects
+// unless the test samples them. Export proofs and files use their usual paths.
+export async function interactionPreview(target: Target, { finish = false, width = 522, webGL = false } = {}) {
+    if (!webGL) await disableWebGL(target);
+    await limitPreview(target, width, !finish);
+}
+
+export async function disableWebGL(page: Target) {
     await page.addInitScript(() => {
         const canvas = HTMLCanvasElement.prototype;
         const original = Object.getOwnPropertyDescriptor(canvas, 'getContext')!.value as typeof canvas.getContext;

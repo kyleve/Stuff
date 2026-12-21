@@ -1,5 +1,10 @@
-import { draw, drawSample, raster } from '../rendering/painting.ts';
+import { byId, draw, drawSample, raster } from '../rendering/painting.ts';
 import type { Artwork } from '../signs/signs.ts';
+
+// Limit the editor and library independently of export proofs and files.
+const sign = byId('sign');
+export const previewLimit = Number(sign.dataset.previewLimit) || 2880;
+export const draftPreview = sign.hasAttribute('data-draft');
 
 export function previews(root: HTMLElement | null) {
     const jobs = new WeakMap<Element, Artwork>();
@@ -40,7 +45,8 @@ export function previews(root: HTMLElement | null) {
                 }
                 const obsolete = () => !canvas.isConnected;
                 const preview = (sample: Artwork) => raster({
-                    design: sample, width: sample.view ? 400 : 620, wall: true, preview: 'wide',
+                    design: sample, width: sample.view ? 400 : 620, wall: true,
+                    preview: 'wide', vectorProof: draftPreview,
                 }, obsolete);
                 let image = await preview(design);
                 if (!image && design.view && !obsolete()) {

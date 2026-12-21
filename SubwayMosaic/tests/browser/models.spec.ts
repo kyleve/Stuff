@@ -1,12 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { mosaic3DTimeout, prepareMosaic3D } from './mosaic-3d.ts';
+import { webGLTimeout, prepareWebGL } from './webgl.ts';
 import { disableWebGL, waitForPreview } from './preview.ts';
 
 const boeing = './#v=3&style=boeing&name=Ocean+Beach&line=N&detail=Judah&option=&wear=0.1';
 const stationLink = './#v=2&kind=station&wear=0.1&placement=platform&name=Prospect+Park&detail=&routes=&accessible=0&elevator=';
 
-async function ready(page: Page, timeout = 20_000) {
+async function ready(page: Page) {
+    const timeout = webGLTimeout(test.info().tags.includes('@mosaic') ? 40_000 : 20_000);
     await waitForPreview(page, timeout);
     await expect(page.locator('#export-button')).toBeEnabled({ timeout });
     await expect(page.locator('#notice')).toBeEmpty();
@@ -42,13 +43,13 @@ test.beforeEach(async ({ page }, { tags }) => {
     test.slow();
     test.skip(!await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2')), 'WebGL 2 required');
     const mosaic = tags.includes('@mosaic');
-    if (mosaic) await prepareMosaic3D(page, 3);
+    await prepareWebGL(page);
     await page.goto(mosaic ? './' : tags.includes('@vehicle') ? boeing : stationLink);
-    await ready(page, mosaic ? mosaic3DTimeout() : 20_000);
+    await ready(page);
     await expect(page.locator('#sign')).toHaveAttribute('aria-label', /^3D scene,/);
 });
 
-test('a legacy MTA sign opens in 3D and keeps its lettering through Flat and copied links', async ({ page }) => {
+test('a legacy MTA sign opens in 3D and keeps its lettering through Flat and copied links', { tag: '@draft' }, async ({ page }) => {
     const name = page.locator('#station-name');
     await expect(page.getByRole('radio', { name: '3D', exact: true })).toBeChecked();
     await expect(page.locator('#sign-mode').getByRole('radio')).toHaveCount(2);
@@ -75,7 +76,7 @@ test('a legacy MTA sign opens in 3D and keeps its lettering through Flat and cop
     await ready(page);
     await page.locator('#export-button').click();
     await page.locator('#include-wall').uncheck();
-    await expect(page.locator('#download')).toBeEnabled({ timeout: 20000 });
+    await expect(page.locator('#download')).toBeEnabled({ timeout: webGLTimeout(20_000) });
     const alpha = await page.locator('#proof').evaluate((canvas: HTMLCanvasElement) => {
         const { width, height } = canvas;
         const pixels = canvas.getContext('2d')!.getImageData(0, 0, width, height).data;
@@ -109,7 +110,7 @@ test('changing lighting preserves unfinished mosaic fields and the painted tile 
     await expect(page.locator('#direction-1')).toHaveValue('A?');
     await expect(page.locator('#export-button')).toBeDisabled();
     await page.locator('#direction-1').fill('EXIT');
-    await ready(page, mosaic3DTimeout());
+    await ready(page);
     if (project.name === 'desktop') {
         // The wall must be opaque on both sides of the WebGL capture boundary.
         const seam = await page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => {
@@ -121,7 +122,7 @@ test('changing lighting preserves unfinished mosaic fields and the painted tile 
     await page.locator('#materials-tab').click();
     await page.locator('#paint').check();
     await page.locator('#sign').click();
-    await ready(page, mosaic3DTimeout());
+    await ready(page);
     const url = await copyLink(page);
     expect(url).toContain('view=model');
     expect(url).toContain('env=daylight');
@@ -160,7 +161,7 @@ test('the Boeing preview shows both ivory pillars in 3D and in the fallback', { 
     await checkPillars();
 });
 
-test('vehicle styles stay in 3D and keep their line or car number', { tag: '@vehicle' }, async ({ page }) => {
+test('vehicle styles stay in 3D and keep their line or car number', { tag: ['@vehicle', '@draft'] }, async ({ page }) => {
     const detail = page.locator('#bay-detail');
     await detail.fill('Custom line');
     await open(page, 'siemens');
@@ -212,7 +213,7 @@ test('Prince St keeps its deep blue field in 3D and responds to station lighting
     const station = await sample();
     await page.locator('#materials-tab').click();
     await page.locator('#tile-lighting').selectOption('night');
-    await ready(page, mosaic3DTimeout());
+    await ready(page);
     const night = await sample();
     expect(night.brightness).toBeGreaterThan(station.brightness * .1);
     expect(night.brightness).toBeLessThan(station.brightness * .95);
@@ -229,7 +230,7 @@ test('the strip reflected in the white wall tiles fades when gloss is turned dow
     // occupies the top of the decorated crop in place of these tiles.
     await page.click('#walls-tab');
     await page.getByRole('radio', { name: 'Plain tile' }).check();
-    await ready(page, mosaic3DTimeout());
+    await ready(page);
     // Count bright reflections without depending on their exact position.
     const highlights = () => page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => {
         const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height * .28);
@@ -242,6 +243,6 @@ test('the strip reflected in the white wall tiles fades when gloss is turned dow
     const glazed = await highlights();
     await page.locator('#materials-tab').click();
     await page.locator('#gloss').fill('0');
-    await ready(page, mosaic3DTimeout());
+    await ready(page);
     expect(glazed).toBeGreaterThan(await highlights() + .005);
 });
