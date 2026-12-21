@@ -63,6 +63,8 @@ Take the [same trip](#what-should-survive-a-save). The phone has published Spain
 
 A newer checkpoint, a timeout or the device's clock cannot establish expiry. [Q-04](#q-04) still needs a trustworthy way to tell which starting states the service supports. [Q-06](#q-06) records the retention decision.
 
+**Development exception.** Returning from an unshipped build can leave Where Dev with a [local model it cannot open](04-where.md#replacing-an-experimental-development-build). Even a recent copy can be replaced from the same verified cloud history, losing its unpublished edits. Anything already published comes back on download and still needs a compatible reader.
+
 ## When a new device can open Where
 
 A traveler replaces a phone. The trips arrive first. Ontario and the other phone's recent recording activity are still downloading. The calendar might look convincing, yet Where could ask the traveler to choose regions again and suggest enabling recording on a second phone.
@@ -83,6 +85,7 @@ If the time since that sync exceeds the configured retention interval, [Where sh
 
 ## Review focus
 
+- [An abandoned development build](04-where.md#replacing-an-experimental-development-build) Why can a fresh download lose a local color change yet still require an update for a published exclusion?
 - [Three changes to a stay](04-where.md#when-to-freeze-the-model) Why does reverting a color field leave two entries in model history without requiring a data upgrade?
 - [Ontario arrives during setup](03-transport.md#when-to-stop-catching-up) Why must Where wait for the region in 41 when the GPS sample in 42 can arrive after opening?
 - [A replacement phone](04-where.md#use-the-existing-launch-gate) Why wait for old GPS samples even if both stays and the region choices have arrived?
@@ -139,6 +142,8 @@ December 20 · the owner chose [a complete first sync](#when-a-new-device-can-op
 December 20 · the owner agreed to [catch up after the initial download](#q-04) and suggested bounded extra passes when that takes a while. Reviewed outlines 02–04 on #754. [03](03-transport.md#when-to-stop-catching-up) owns the comparison and proof of handoff. No implementation requested.
 
 December 20 · the owner proposed a versioned model bundle checked by CI and favored freezing changes on merge to `main`. Reviewed [Q-04](#q-04) and outlines 02–04 on #754. [Pre-merge distribution](04-where.md#when-to-freeze-the-model) still needs a decision. No tooling or release changes requested.
+
+December 20 · the owner chose [a fresh download for unsupported development copies](#q-04). Reviewed outlines 02–04 on #754. The local recovery choice is settled. Handling incompatible experimental writes before they reach shared history remains open. No implementation or data removal requested.
 
 ## What crosses the boundary?
 
@@ -226,7 +231,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 | R-02 | Save only net field edits and explicit decisions. Combine independent edits. Default to the latest scalar edit and let explicit deletion beat concurrent edits to the same ID. Preserve revisions, authors and times through selection, consolidation and retries. | US-01 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-03 | Validate authored changes and the complete result at each commit boundary. Preserve nested identity. Validate and undo the newest pending commit and its subtree atomically. Publish the surviving outer commit atomically across types, including after partial delivery. Superseded intermediate states may be skipped. | US-02 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-04 | Verify and install the full history through the [catch-up check](03-transport.md#when-to-stop-catching-up) before first use, including setup decisions. Bound any extra wait and resume sync without gaps. Preserve unknown compatible data. Prevent incompatible policy execution, unsafe reads, partial reports and destructive older writes, including through delete, reconnect and recovery. | US-03 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
-| R-05 | Keep local edits durable and fast to query. Measure revision cost. Recover current values and pending work across restart, index repair and ordinary retries. Only a [forced resync after expiry](#when-a-device-must-start-fresh) may drop unpublished edits from the expired copy during reconnect. | US-01, US-03, US-04 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| R-05 | Keep edits durable and queries fast. Measure revision cost. Recover values and pending work across restart, index repair and ordinary retries. Allow unpublished edits to be lost on verified replacement only after [confirmed expiry](#when-a-device-must-start-fresh) or under the [development exception](04-where.md#replacing-an-experimental-development-build). | US-01, US-03, US-04 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-06 | Use time since the last successful sync for the [offline access check](02-local-contexts.md#check-access-before-editing). Report access at startup and when it changes. Enforce permission through commit. Isolate accounts, generations, recording authority, extension grants and pending work through transfer, retirement and restart. | US-03 | [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-07 | Demonstrate preservation across real devices, upgrades, backups and recovery before changing production behavior. | US-03 | [03](03-transport.md), [04](04-where.md) |
 | R-08 | Derive observable resolution issues from retained evidence. Apply the required fallback immediately. Preserve unresolved work, continue independent commits and recheck corrections against current evidence. Sync an explicit choice even when displayed values stay the same. | US-02, US-04 | [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
@@ -287,6 +292,8 @@ December 20 · the owner chose [one complete first download](#when-a-new-device-
 December 20 · the owner agreed to [one required catch-up](03-transport.md#when-to-stop-catching-up) after the initially known commits are complete. A long pass may warrant a few more attempts. Compare a bounded extra wait with moving straight to ordinary sync. The limits and how to [resume without gaps](03-transport.md#hand-off-to-ordinary-sync) remain open.
 
 December 20 · the owner proposed [a model bundle](02-local-contexts.md#describe-the-sync-model) and favored [checking every merge](04-where.md#when-to-freeze-the-model). Freeze only changed models. Preserve compatible unknown fields and their revisions. Block older clients when ignoring a field or rule could change results. [03](03-transport.md#replay-past-models) tests both directions. Decide the default for new fields and how to handle models distributed before merge.
+
+December 20 · the owner chose [replacement for unshipped developer models](04-where.md#replacing-an-experimental-development-build) over keeping every PR snapshot to reopen local files. Reuse the [local replacement transaction](02-local-contexts.md#replace-an-expired-copy) without requiring age or expiry. Preserve the published history. [03](03-transport.md#test-a-development-replacement) must verify the handoff while the old starting state is still valid. Decide how to keep incompatible experiments from stranding other Development builds.
 
 ### Q-05
 
@@ -417,9 +424,14 @@ December 20, 2026 · source `43a46121c` on #754. Reviewed model history in 02–
 - An independent reader asked what `Current.json` contains. Clarified the pointer and when fixtures freeze. Compared a reverted merge with a closed PR that had already shipped a build.
 - Independent technical review found that reverting an exclusion could silently change totals even with the bytes preserved. Added that case and a local install followed by a download. Kept 03 independent of 02 by integrating the bundle in 04. Rechecked the example, dependencies and links. No generator, CI or runtime changes.
 
+December 20, 2026 · source `85b2ccd33` on #754. Reviewed development recovery in 02–04.
+
+- An independent reader thought development replacement required expiry. Clarified why a recently synced copy can qualify and when uncertain uploads still block replacement.
+- Independent technical review found a late upload accepted during replacement and a field ID reused across abandoned PRs. Added both cases and rechecked the distinction between published and local data. No runtime or model checks ran.
+
 ## Review and delivery
 
-[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Later decisions on forced resync, startup access, sync timing, undo, first sync, catch-up and model history revise outlines 02–04 and postdate 01a's checks.
+[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Later decisions on forced resync, startup access, sync timing, undo, first sync, catch-up, model history and development recovery revise outlines 02–04 and postdate 01a's checks.
 
 | Decision | Named revision |
 | --- | --- |
@@ -440,3 +452,4 @@ December 20, 2026 · source `43a46121c` on #754. Reviewed model history in 02–
 | [Complete first sync](03-transport.md#verify-the-first-download) | `fbbf78a1-ba0d-4425-af25-25bd17846c97` |
 | [Catching up before launch](03-transport.md#when-to-stop-catching-up) | `abe938fb-9e88-4704-843d-25586d3a5d6b` |
 | [Model history on main](04-where.md#when-to-freeze-the-model) | `8814e01d-98f7-4071-bf3b-47f5b07f1d41` |
+| [Development copy replacement](04-where.md#replacing-an-experimental-development-build) | `e1e8d994-1f64-4e1e-afe4-7abbedd33666` |

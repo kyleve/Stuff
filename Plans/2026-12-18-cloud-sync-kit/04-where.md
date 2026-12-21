@@ -78,9 +78,23 @@ Compare adjacent revisions. A revert that changes the model gets a new entry eve
 
 Have CI regenerate the proposed description, reject stale output, edits to frozen history and reuse of retired IDs, and run [compatibility checks](03-transport.md#replay-past-models). Require review of changed rules and a [version reason](../../Where/WhereCore/README.md#data-compatibility) for incompatible changes. Test two PRs proposing 002. After the first lands, recheck the combined model against 002 before merging the second. Never overwrite 002 or add a duplicate for an unchanged result.
 
-**Open before distribution.** Repeat the color example in an [installable PR](../../Where/DISTRIBUTION.md#L154-L157) that closes without merging. Reinstall `main`. The color can still be present because [Where Dev downloads share local and cloud data](../../Where/DISTRIBUTION.md#L21-L34). This time there is no 002 on `main` to explain it.
+### Replacing an experimental development build
 
-Also test [a local build replaced by a download](../../Where/DISTRIBUTION.md#L31-L34). Turning off sync during development can still leave data for the next build to upload. Compare preserving every distributed model before it can write with isolating experimental writes in separate stores. A draft revision number cannot identify the format safely across branches. [Q-04](README.md#q-04) owns this decision.
+Repeat the color example in an [installable PR](../../Where/DISTRIBUTION.md#L154-L157) that closes without merging. Reinstall Where Dev from `main`. If it cannot open the experimental local model, let CloudSyncKit [replace that development copy](02-local-contexts.md#replace-an-expired-copy) and lose its unpublished edits, even if it synced recently. Keep the merge history on `main`. A disposable local model needs no permanent snapshot or migration merely because someone installed the PR.
+
+[Where Dev downloads share local and cloud data](../../Where/DISTRIBUTION.md#L21-L34). Compare the same blue stay after a verified fresh download.
+
+| What the PR build saved | What the replacement can do |
+| --- | --- |
+| Blue exists only in the discarded local copy | Open the last published stay without the local change. |
+| Blue reached iCloud and the field is safe to ignore | Open the stay. Preserve the color and its revision when editing the dates. |
+| The PR also published an exclusion that this build cannot interpret | Keep the update screen. Another download would return the same incompatible data. |
+
+Also test [a local build replaced by a download](../../Where/DISTRIBUTION.md#L31-L34). Check the store before resuming uploads. A local store with no verified cloud history cannot recover by downloading. Keep that case outside the discard rule. Exercise the same transition on shipped builds and require normal compatibility protections.
+
+Give a second PR the same proposed field ID for a different purpose. The first PR's ID never entered the history on `main`. The second build must never interpret a published color as its new field. Verify that the original data stays intact or that the writes were isolated from the start.
+
+**Open under [Q-04](README.md#q-04).** How should experimental builds test changes that would make shared Development history unreadable on `main`? Compare restricting shared writes to compatible changes with testing incompatible ones in separate local and cloud stores. A draft revision number cannot identify a format safely across branches.
 
 ## Release evidence
 

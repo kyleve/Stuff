@@ -199,9 +199,17 @@ While allowed to edit, the tablet [extends a trip from March 10 to March 12](REA
 
 In the last case, start downloading March 10 **before** the service accepts March 12. Finish after expiry. Even if the service still has March 12, installing the old download would lose it on the tablet. Require the replacement to cover all changes accepted through expiry. Fetch missing changes or restart the download before installing it.
 
-The [01a model](../../Where/Specifications/CloudSyncKitCompaction/README.md#proposed-correspondence) treats every refresh as recoverable. Its verification is stale for this new path. Extend the PlusCal model before relying on expiry. Separate evidence of expiry, an upload already in flight, downloaded data and local replacement. Test a restart during replacement. Keep `PublishedSurvives` unconditional and check installed coverage separately. Require each pending edit to remain queued or covered unless the device installed a verified replacement for that edit's expired copy. A discarded edit cannot subsequently publish.
+The [01a model](../../Where/Specifications/CloudSyncKitCompaction/README.md#proposed-correspondence) treats every refresh as recoverable. Its verification is stale for these paths. Extend the PlusCal model before relying on expiry. Separate evidence of expiry, an upload already in flight, downloaded data and local replacement. Test a restart during replacement. Keep `PublishedSurvives` unconditional and check installed coverage separately. Require each pending edit to remain queued or covered unless the device installed a verified replacement for that edit's copy after confirmed expiry or under the [development exception](#test-a-development-replacement). A discarded edit cannot subsequently publish.
 
 Run `./tla-check CloudSyncKitCompaction CloudSyncKitCommitVisibility`. Require witnesses for all three orders. Keep `ForgetQueue` as a failing ordinary refresh. Require failures for accepting an expired upload and installing an outdated download. Carry the traces into adapter tests. If the transport cannot reject stale uploads, leave [Q-04](README.md#q-04) open and keep the old recovery path.
+
+### Test a development replacement
+
+Model [the development exception](04-where.md#replacing-an-experimental-development-build) separately from expiry. The service can still accept writes from the old starting state. Before dropping the development queue, establish which in-flight uploads succeeded and prevent any abandoned upload from publishing later. If the result is uncertain, stay locked and retry. Test a lost reply and a delayed request on both sides of replacement.
+
+Require [first sync and catch-up](#verify-the-first-download) for the same account and history. Accept an old upload after the required catch-up target was fixed but before installation. Require the replacement to include that accepted change or retry before switching copies. Unrelated later writes can still arrive through ordinary sync.
+
+Simulate a compatible unknown field and an incompatible day-count rule. The latter must block even with a brand-new local store. No replacement can lower the minimum data version. Keep the ordinary queue invariant for shipped builds, unverified origins and compatible upgrades. Check that a discarded local change cannot reach a second device as a deletion.
 
 ## What the local experiment cannot settle
 

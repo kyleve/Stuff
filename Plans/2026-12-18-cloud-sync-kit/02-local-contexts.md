@@ -361,6 +361,10 @@ Now suppose the service [confirms it can no longer merge from the tablet's last 
 
 Interrupt the replacement on either side of the local transaction. After restart, require either the intact old copy with expired uploads blocked or the complete replacement. A stale editor, upload or callback must neither restore abandoned edits nor clear a new save. Never replay work into a different account or reset history.
 
+An [unsupported experimental development copy](04-where.md#replacing-an-experimental-development-build) can use this replacement path even if it synced this morning and the service still supports its starting state. Establish that the store came from an unshipped development model before opening it or draining its queue. A build number change, a failed open or an unknown schema alone cannot grant permission to discard data. A compatible copy keeps its queue. Test two different PR models bearing the same proposed revision number.
+
+Keep `.resyncRequired` across restart while a fresh download is needed. Stay locked with Retry while offline or while [an upload is uncertain](03-transport.md#test-a-development-replacement). Preserve device-only consent and account and version checks. Install the replacement and retire the old queue together only after [verifying the download](03-transport.md#verify-the-first-download). This local replacement sends no tombstones and never resets the shared history.
+
 ## Refinement and resume point
 
 Test [an unanswered issue](#when-nobody-responds) without a UI or an active observer. Omit the fallback in a declaration and require a compiler diagnostic. Restore it and check that reobserving after a restart produces one issue for the same unresolved inputs.
