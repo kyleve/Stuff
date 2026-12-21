@@ -158,6 +158,34 @@ test('isolated PNGs retain the PCC’s rounded corners and the BART route LEDs',
     expect(samples.blueSpill).toBeGreaterThan(170);
 });
 
+test('the PCC fallback clips the rounded rim in a padded square download', async ({ page }) => {
+    await choose(page, 'muni');
+    await choose(page, 'streetcar');
+    await page.locator('#export-button').click();
+    await page.locator('#include-wall').uncheck();
+    await page.getByLabel('Custom', { exact: true }).check();
+    await page.getByLabel('Exact dimensions').check();
+    await page.locator('#export-width').fill('640');
+    await page.locator('#export-height').fill('640');
+    const png = 'data:image/png;base64,' + (await download(page)).toString('base64');
+    const result = await page.evaluate(async src => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        const ctx = document.createElement('canvas').getContext('2d')!;
+        ctx.canvas.width = image.width;
+        ctx.canvas.height = image.height;
+        ctx.drawImage(image, 0, 0);
+        const { data } = ctx.getImageData(0, 0, image.width, image.height);
+        const alpha = (x: number, y: number) => data[(y * image.width + x) * 4 + 3];
+        let top = 0;
+        while (top < image.height && !alpha(320, top)) top++;
+        return { top, corner: alpha(2, top + 2), rim: alpha(320, top + 2), side: alpha(2, 320) };
+    }, png);
+    expect(result.top).toBeGreaterThan(160);
+    expect(result).toMatchObject({ corner: 0, rim: 255, side: 255 });
+});
+
 test('the agency library opens a bilingual sign and its editable link restores the theme', async ({ page, context }) => {
     await choose(page, 'muni');
     await page.locator('#library-button').click();

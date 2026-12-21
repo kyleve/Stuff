@@ -1,5 +1,5 @@
 import { bayStyle } from './agencies.ts';
-import type { BayPanel } from './bay/bay-art.ts';
+import type { BayPanel, BaySign } from './bay/bay-art.ts';
 import { validateBay } from './bay/bay-links.ts';
 import { capture } from '../rendering/capture.ts';
 import { framedPanel, frontProfile, frontSkin, hasFrontSkin } from './muni/lrv-front.ts';
@@ -7,12 +7,27 @@ import { panelCamera } from '../rendering/scene-camera.ts';
 import type { ScenePlate } from '../rendering/scene-parts.ts';
 import { fontFamily, panels, rect, type Measure, type Panel } from './sign-layout.ts';
 import { validateSign } from './sign-links.ts';
-import { display, drawSvg, type SignRequest } from './sign-render.ts';
+import { trainFace } from './bart/bart-display-surface.ts';
+import { paintBreda } from './muni/breda-surface.ts';
+import { paintElectronic } from './muni/muni-electronic.ts';
+import { paintRollsign } from './muni/rollsign-surface.ts';
+import { drawSvg, type SignRequest } from './sign-render.ts';
 import { scuffs } from './sign-surface.ts';
 import { dimensions, validDimensions, validSize } from '../rendering/size.ts';
 import { buildMta } from './mta/mta-scene.ts';
 import { buildBayStation } from './bay/bay-station-scene.ts';
 import { buildVehicle } from './bay/vehicle-scene.ts';
+
+function display(ctx: CanvasRenderingContext2D, design: BaySign, panel: BayPanel) {
+    switch (design.style) {
+        case 'breda': return paintBreda(ctx, design, panel);
+        case 'breda-color':
+        case 'siemens': return paintElectronic(ctx, design, panel);
+        case 'pcc':
+        case 'boeing': return paintRollsign(ctx, design, panel);
+        case 'bart-vehicle': trainFace(ctx, design); break;
+    }
+}
 
 // Keep the lettering in panel coordinates. The renderer supplies the
 // housing, highlights, shadows and background separately in world space.
@@ -33,7 +48,7 @@ async function face(panel: Panel | (Panel & BayPanel), design: SignRequest['desi
     await drawSvg(ctx, svg);
     if (design.kind === 'bay' && 'background' in panel) {
         ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
-        const emission = display(ctx, design, panel, panel, false);
+        const emission = display(ctx, design, panel);
         return { canvas, x, y, width, height, emission };
     }
     return { canvas, x, y, width, height };

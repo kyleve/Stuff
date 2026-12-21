@@ -1,14 +1,10 @@
 import { bayStyle } from './agencies.ts';
-import { rect, type BayPanel, type BaySign } from './bay/bay-art.ts';
+import { rect, type BaySign } from './bay/bay-art.ts';
 import { validateBay } from './bay/bay-links.ts';
-import { paintBartDisplay } from './bart/bart-display-surface.ts';
-import { paintBreda } from './muni/breda-surface.ts';
-import { finishPanel, surfaceFor } from './panel-finish.ts';
+import { trainLamps } from './bart/bart-display-surface.ts';
 import { exportFrame, type View } from '../mosaic/layout.ts';
 import { framedPanel } from './muni/lrv-front.ts';
-import { paintElectronic } from './muni/muni-electronic.ts';
 import type { FinishRequest, PaintRequest, PaintResult } from '../rendering/paint.worker.ts';
-import { paintRollsign } from './muni/rollsign-surface.ts';
 import { fontFamily, panels, type Measure } from './sign-layout.ts';
 import { validateSign } from './sign-links.ts';
 import { plate, scuffs, setting } from './sign-surface.ts';
@@ -94,24 +90,11 @@ export function signImage(job: SignRequest, measure: Measure) {
     return { svg, aspect, ...size, box, view, boards: image.boards ?? [box], panel: image.panel };
 }
 
-export function display(
-    context: CanvasRenderingContext2D, design: BaySign, panel: BayPanel, view: View, wall: boolean,
-) {
-    const box = { x: 0, y: 0, width: panel.width, height: panel.height };
-    switch (design.style) {
-        case 'breda':
-            return paintBreda(context, design, panel, design.lighting ?? 'station');
-        case 'breda-color':
-        case 'siemens':
-            return paintElectronic(context, design, box, view, wall);
-        case 'pcc':
-        case 'boeing':
-            return paintRollsign(context, design, panel, view, wall);
-        case 'bart-vehicle':
-        case 'bart-arrival':
-            paintBartDisplay(context, design, box, view, wall);
-            break;
-    }
+function isDisplay(design: BaySign | TransitSign) {
+    if (design.kind !== 'bay') return false;
+    const family = bayStyle(design.style).family;
+    return family === 'lrv' || family === 'streetcar' || family === 'bartTrain'
+        || family === 'bartArrivals' || design.style === 'bart-lightbox';
 }
 
 export async function drawSvg(context: CanvasRenderingContext2D, svg: string) {
@@ -135,7 +118,7 @@ async function photographSign(job: SignRequest, measure: Measure) {
     const aspect = frame.exact ?? frame.wallpaper ?? { width: ratio, height: 1 };
     if (!validSize(aspect, job.width)) return null;
     // The lightbox uses the editable plate. The arrival board builds its
-    // lamps directly from the same letter layout as the 2D version.
+    // lamps directly from the same letter layout as the editable SVG.
     let face: HTMLCanvasElement | undefined;
     if (design.view !== 'led') {
         const plate = signImage({ design, width: 2624, wall: false, format: 'svg' }, measure);
@@ -177,27 +160,28 @@ export async function paintSign(job: SignRequest): Promise<PaintResult | FinishR
     }
     const scene = signImage(job, measure);
     if (!scene) return null;
-    const { svg, aspect, width, height, box, view, panel } = scene;
+    const { svg, aspect, width, height, box, view } = scene;
     if (job.format === 'svg') return svg;
     canvas.width = width;
     canvas.height = height;
     const { design, wall } = job;
     const vectorProof = job.vectorProof || isFlat(design);
-    const lighting = design.lighting ?? 'station';
-    const surface = surfaceFor(design);
-    if (vectorProof || wall || surface !== 'breda') await drawSvg(context, svg);
     const scale = width / view.width;
+    // The standalone streetcar case has a rounded edge. Clip the entire
+    // illustration including the wear overlay, even inside a padded export.
+    if (!vectorProof && !wall && design.kind === 'bay' && design.style === 'pcc') {
+        context.beginPath();
+        context.roundRect(-view.x * scale, -view.y * scale, box.width * scale, box.height * scale, 40 * scale);
+        context.clip();
+    }
+    await drawSvg(context, svg);
     if (job.obsolete?.()) {
         canvas.width = 0;
         return null;
     }
-    context.setTransform(scale, 0, 0, scale, -view.x * scale, -view.y * scale);
-    if (!vectorProof && panel && design.kind === 'bay') {
-        display(context, design, panel, view, wall);
-    }
-    if (!vectorProof) {
-        // The rail name board and direction plate have an open gap between them.
-        for (const board of scene.boards) finishPanel(context, design, surface, board, view, wall);
+    if (!vectorProof && design.kind === 'bay' && design.style === 'bart-vehicle') {
+        context.setTransform(scale, 0, 0, scale, -view.x * scale, -view.y * scale);
+        trainLamps(context, design);
     }
     // Transfer the buffer to the same worker as the mosaic. Large wallpaper
     // textures should not block text entry or dismissing the export sheet.
@@ -205,5 +189,5 @@ export async function paintSign(job: SignRequest): Promise<PaintResult | FinishR
     canvas.width = 0;
     const image = { pixels, width, height, aspect };
     if (vectorProof) return image;
-    return { image, view, box, surface, lighting, wear: design.wear };
+    return { image, view, box, surface: isDisplay(design) ? 'display' : 'paint', lighting: design.lighting ?? 'station' };
 }

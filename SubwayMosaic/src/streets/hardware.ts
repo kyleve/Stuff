@@ -51,37 +51,34 @@ export function drawPost(ctx: CanvasRenderingContext2D, plates: Plate[], view: V
     ctx.restore();
 }
 
-export function drawScrews(ctx: CanvasRenderingContext2D, plate: Plate, main: boolean, design: StreetSign) {
-    const inset = main ? .32 : .26, radius = inset * .67;
-    const sunset = design.lighting === 'sunset', night = design.lighting === 'night';
-    const z = design.lighting === 'studio' ? 1.6 : sunset || design.lighting === 'daylight' ? .68 : .8;
-    const dx = .105 * (sunset ? -1.6 : .8) / z, dy = .105 * (sunset ? .5 : 1.1) / z;
-    function disk(x: number, y: number, r: number, color: CanvasGradient | string) {
-        const circle = new Path2D();
-        circle.arc(x, y, r, 0, 2 * Math.PI);
-        ctx.fillStyle = color;
-        ctx.fill(circle);
-    }
-    for (const side of [-1, 1]) {
+const tint = {
+    station: '#f6f5f1', daylight: '#f4faff', sunset: '#ffcb92', night: '#7585a4', studio: '#eeedea',
+};
+
+export function finishBlades(ctx: CanvasRenderingContext2D, plates: Plate[], design: StreetSign) {
+    for (const [i, { x, y, width, height, radius }] of plates.entries()) {
         ctx.save();
-        const bounds = new Path2D();
-        bounds.rect(plate.x, plate.y, plate.width, plate.height);
-        ctx.clip(bounds);
-        ctx.translate(plate.x + plate.width / 2 + side * (plate.width / 2 - inset), plate.y + plate.height / 2);
-        const shadow = ctx.createRadialGradient(dx, dy, radius * .6, dx, dy, radius * 1.35);
-        shadow.addColorStop(0, '#0d14268a');
-        shadow.addColorStop(1, '#0d142600');
-        disk(dx, dy, radius * 1.35, shadow);
-        const metal = ctx.createRadialGradient(sunset ? .087 : -.062, sunset ? -.03 : -.087, 0, 0, 0, radius);
-        metal.addColorStop(0, night ? '#aab5cb' : sunset ? '#ffd598' : '#fffae9');
-        metal.addColorStop(.25, night ? '#565e6f' : '#b3aa99');
-        metal.addColorStop(.78, '#403f3a');
-        metal.addColorStop(.82, night ? '#6b7077' : '#aba497');
-        metal.addColorStop(1, '#35332d');
-        disk(0, 0, radius, metal);
-        ctx.rotate(-side * 1.07 - .28);
-        ctx.fillStyle = '#2c2822';
-        ctx.fillRect(-radius * .59, -.016, radius * 1.18, .032);
+        ctx.beginPath();
+        ctx.roundRect(x, y, width, height, radius);
+        ctx.clip();
+        ctx.globalCompositeOperation = 'multiply';
+        ctx.fillStyle = tint[design.lighting ?? 'station'];
+        ctx.fillRect(x, y, width, height);
+        const stain = ctx.createLinearGradient(0, y, 0, y + height);
+        stain.addColorStop(0, '#ad845435');
+        stain.addColorStop(.25, '#ad845420');
+        stain.addColorStop(1, '#6b49287a');
+        ctx.globalAlpha = design.wear;
+        ctx.fillStyle = stain;
+        ctx.fillRect(x, y, width, height);
         ctx.restore();
+
+        const inset = i === 0 ? .32 : .26;
+        for (const end of [x + inset, x + width - inset]) {
+            ctx.beginPath();
+            ctx.arc(end, y + height / 2, inset * .67, 0, 2 * Math.PI);
+            ctx.fillStyle = design.lighting === 'night' ? '#505364' : '#8d877a';
+            ctx.fill();
+        }
     }
 }

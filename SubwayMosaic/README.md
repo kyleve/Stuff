@@ -180,7 +180,7 @@ The editor and library open in **3D**. Under **MTA → Station**, **Wayfinding**
 
 **Copy link** keeps the editor, lettering and finish. Earlier 2D links open in 3D. Flat links still open in Flat. Choose **PNG** for the rendered scene or **SVG** for editable front artwork.
 
-If WebGL 2 is unavailable, the editor automatically uses the 2D renderer and labels the option beside **Flat** as **Standard**. Edits, links and downloads still work. If a single scene fails, the preview and PNG use the fallback for that design and the next edit retries 3D.
+If WebGL 2 is unavailable, the editor labels the option beside **Flat** as **Standard**. This fallback uses the editable sign artwork with a light tint and the mosaic’s shared tile painting. It skips simulated glass, fabric transmission, stamped metal and other 3D finishes. Edits, links and downloads still work. If a single scene fails, the preview and PNG use the fallback for that design and the next edit retries 3D.
 
 <details>
 <summary>See the mosaic and wayfinding controls, the Muni library and phone previews</summary>
@@ -348,7 +348,7 @@ For tests that render 3D, call [prepareWebGL](tests/browser/webgl.ts) before loa
 
 ### Rendering snapshots
 
-The [renderings suite](tests/browser/renderings.spec.ts) opens real catalog links. It captures the finished 928 × 320 canvas in Chromium using SwiftShader for consistent WebGL output. The snapshots cover mosaics, signs, vehicles and street plates in 3D, plus Flat examples. The BART train and Siemens front also have Night references to catch changes in LED glow that are hard to see under station lighting. The full browser command runs these once alongside the desktop and phone tests. To run either group on its own with the preview running, use one of the commands below.
+The [renderings suite](tests/browser/renderings.spec.ts) opens real catalog links. It captures the finished 928 × 320 canvas in Chromium using SwiftShader for consistent WebGL output. The snapshots cover mosaics, signs, vehicles and street plates in 3D, plus Flat examples. Night references include vehicles, station panels, Woodside’s lamps and two generations of San Francisco street signs. These catch changes in glow, reflections and readability that are hard to see under station lighting. The full browser command runs these once alongside the desktop and phone tests. To run either group on its own with the preview running, use one of the commands below.
 
 ```sh
 mise exec -- npm run test:browser --workspace stuff-subway-mosaic -- --project=desktop --project=phone
@@ -385,9 +385,9 @@ The MTA editor’s black header, white rule, Helvetica and colored circles draw 
 
 The [Muni fleet archive](https://www.sfmta.com/blog/muni-light-rail-through-years) shows the tall route letter on the Boeing cars, two rows on a Breda K and the number above the Siemens display. [Photographs of car 1400](https://www.streetcarmike.com/muni_breda_1400-1449.html) show different displays on the same vehicle in 2007 and 2010. The controls distinguish them by appearance because the photos alone do not establish a fleetwide changeover date.
 
-For the Siemens front, compare [car 2006A on the N](https://www.sfmta.com/files/images/2025-04/171117_LRV4_Launch_191.jpg). The route badge sits apart from the amber destination. The 36-row grid approximates the photographed lettering. Both renderers use the same unlit letter mask to decide which lamps turn on. Amber light spreads across the glass from those lamps. The 3D model groups their light into six regions so the surrounding panel picks up the glow where the letters are.
+For the Siemens front, compare [car 2006A on the N](https://www.sfmta.com/files/images/2025-04/171117_LRV4_Launch_191.jpg). The route badge sits apart from the amber destination. The 36-row grid approximates the photographed lettering. The model uses a letter mask to decide which lamps turn on. Amber light spreads across the glass from those lamps. The 3D model groups their light into six regions so the surrounding panel picks up the glow where the letters are.
 
-- Compare the ivory cab and recessed lights on [Boeing 1320](https://commons.wikimedia.org/wiki/File:MUNI_1320.JPG) with the silver pillars and flat roofline on [Breda 1479A](https://www.sfmta.com/files/images/2025-11/220624_Trans_March_12.jpg). The 2D artwork and the curved 3D shells share the same front drawing. The body stretches with longer destinations.
+- Compare the ivory cab and recessed lights on [Boeing 1320](https://commons.wikimedia.org/wiki/File:MUNI_1320.JPG) with the silver pillars and flat roofline on [Breda 1479A](https://www.sfmta.com/files/images/2025-11/220624_Trans_March_12.jpg). The SVG artwork and the curved 3D shells share the same front drawing. The body stretches with longer destinations.
 - The side displays hang behind a passenger window. See the rounded gasket on [Breda 1400](https://www.streetcarmike.com/sf_may152010/full/sf_117_may152010.jpg) and the slimmer trim on [Siemens 2005](https://www.streetcarmike.com/2018feb/full/2018_feb12_sf_064.jpg).
 - The [Trans-Lite drawings and interior photos in Emily Sneddon’s essay](https://emilysneddon.com/fran-sans-essay) informed the segmented alphabet. The exterior approximates twelve small cells per row and adds cells for long names. Letters outside the drawn alphabet use system type. The interior and front LCDs share their segment paths with the SVG. Only the lit segments, color lettering, route disc and marker lamps feed the light map. The bezel, glazing and surrounding metal respond to light separately.
 - [SFMTA’s Siemens specification, page 11](https://www.sfmta.com/sites/default/files/agendaitems/2016/8-16-16%20Item%2012%20Contract%20Modification%20-%20LRV4%20procurement.pdf#page=11) calls for a color route field and amber destination LEDs. Compare the [special test car](https://www.sfmta.com/blog/100-and-counting-more-new-trains-join-sfmta-fleet). The Caltrain example combines a documented destination with the side display layout.
@@ -423,7 +423,7 @@ The [station library](src/mosaic/stations.ts) pairs each example with its refere
 
 You can keep editing while the preview updates. When a rendering step finishes, the editor can skip the remaining work for an older design. Closing Export before the render returns skips PNG encoding. If a browser worker stops unexpectedly, the next edit starts a new one.
 
-Signs start with measured lettering and local vector shapes. The Breda front uses those same segment paths to draw the LCD cells, illuminated strokes and their reflection under glass. A browser worker shades the sign or mosaic and keeps surface detail anchored to the artwork as you change the frame. Emissive panels keep their highlights when the ambient light falls.
+Signs start with measured lettering and local vector shapes. The Breda front uses those same segment paths to draw the LCD cells, illuminated strokes and their reflection under glass. A browser worker paints the mosaic and applies ambient lighting to fallback signs. The 3D models keep material detail anchored to the artwork as you change the frame. Emissive panels keep their highlights when the ambient light falls.
 
 The front-facing models use the existing sign layouts. Three.js adds physical panels, glazing, mounting hardware and lighting. The Boeing and PCC blinds curve around their rollers. Light passes through the fabric behind each window, with a warmer lamp on the PCC. The chrome trim and reflected street stay separate from the backlight. BART and Siemens train displays share a glow layer drawn from the active LEDs. Six groups of lights illuminate the housing around the lettering. BART’s line color has a separate light so changing the destination leaves the square lit. The vehicles and station surroundings are illustrative. For example, the Richmond and Fremont examples use the suspended frame for lettering photographed on posts. The two California Street cable car examples show separate sections of [car 57’s roof board](https://commons.wikimedia.org/wiki/File:San_Francisco_Cable_Cars_55,_56,_and_57_-_San_Francisco,_CA.jpg). The photos in the library are references and the app draws the artwork locally.
 
@@ -431,7 +431,7 @@ For a mosaic, the worker calculates a relief map from the visible tile edges and
 
 The Powell lightbox and Chinatown panels use a translucent diffuser in WebGL 2. The modern BART enclosure shows faint variations along its fluorescent tubes. The earlier dark Powell sign catches the platform lights above it. At Chinatown the panel casts light on the recess and nearby pipes. The camera faces the plate directly so its edges stay parallel while the platform behind it retains depth.
 
-The arrival board shares its 180 × 50 lamp mask with the 2D design. Three.js draws each lens and approximates the reflected red light with six point lights. Each follows the brightness and position of the lit cells in its part of the display. SVG downloads keep the editable front artwork.
+The 180 × 50 arrival board uses the same letter layout as its SVG. Three.js draws each lens and approximates the reflected red light with six point lights. Each follows the brightness and position of the lit cells in its part of the display. SVG downloads keep the editable front artwork.
 
 Large downloads use adjacent sections of the same projection in a buffer of at most 2,048 × 2,048 pixels. The final PNG keeps the full requested dimensions. The plate texture is 2,624 × 432 pixels, so fine lettering has a limit at high magnification.
 

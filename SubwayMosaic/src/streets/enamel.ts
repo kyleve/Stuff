@@ -24,26 +24,6 @@ function noise(x: number, y: number) {
         (grain[bottom + a] * (1 - u) + grain[bottom + b] * u) * v;
 }
 
-// A low-pass copy of the die gives the shoulders a constant physical width.
-// Sample the slopes on each side separately from the sharp painted artwork.
-function shoulders(relief: HTMLCanvasElement, plate: Plate) {
-    const width = Math.round(plate.width * 10), height = Math.round(plate.height * 10);
-    const small = surface(width, height);
-    small.imageSmoothingQuality = 'high';
-    small.drawImage(relief, 0, 0, width, height);
-    const data = small.getImageData(0, 0, width, height).data;
-    small.canvas.width = 0;
-    return (x: number, y: number) => {
-        const u = x * 10 - .5, v = y * 10 - .5;
-        const a = Math.floor(u), b = Math.floor(v);
-        if (a < 0 || b < 0 || a >= width - 1 || b >= height - 1) return 0;
-        const p = (b * width + a) * 4, q = p + width * 4;
-        const dx = u - a, dy = v - b;
-        return ((data[p] * (1 - dx) + data[p + 4] * dx) * (1 - dy) +
-            (data[q] * (1 - dx) + data[q + 4] * dx) * dy) / 255;
-    };
-}
-
 export async function coat(plate: Plate, sign: StreetSign, scale: number, obsolete?: () => boolean): Promise<PlateTexture | null> {
     const width = Math.max(1, Math.round(plate.width * scale));
     const height = Math.max(1, Math.round(plate.height * scale));
@@ -67,12 +47,7 @@ export async function coat(plate: Plate, sign: StreetSign, scale: number, obsole
         }
         relief.putImageData(die, 0, 0);
     }
-    const sample = stamped && !sign.view ? shoulders(relief.canvas, plate) : undefined;
-    const sunset = sign.lighting === 'sunset', night = sign.lighting === 'night';
-    const studio = sign.lighting === 'studio', day = sign.lighting === 'daylight';
     const { wear } = sign;
-    const sun = sunset ? -.14 : .067, drop = sunset ? .05 : .093;
-    const polish = (blue || stamped ? 1 : .4) * (1 - wear * .62);
     for (let row = 0, i = 0; row < height; row++) {
         const y = (row + .5) / scale;
         for (let col = 0; col < width; col++, i += 4) {
@@ -96,27 +71,10 @@ export async function coat(plate: Plate, sign: StreetSign, scale: number, obsole
                 g -= loss * 1.22;
                 b -= loss * 1.48;
             }
-            let glint = (fleck - .5) * 5 + wear * dirt * 6;
-            let light = 1;
-            if (!sign.view) {
-                const u = sunset ? 1 - x / plate.width : x / plate.width;
-                const v = y / plate.height;
-                const band = v - .31 + .21 * u + .016 * dirt;
-                glint += polish * (17 / (1 + 70 * band * band) + (band < 0 ? 9 : 0));
-                light = .938 - .094 * v - .035 * u + (day ? .06 : 0);
-                if (sample) {
-                    const here = sample(x, y);
-                    const facing = sample(x + sun * .6, y + drop * .6) - sample(x - sun * .6, y - drop * .6);
-                    const shade = Math.max(0, sample(x - sun, y - drop) - here);
-                    light -= (studio ? .22 : day || sunset ? .61 : .44) * shade;
-                    glint += Math.max(0, facing) * (39 + 82 * polish) + Math.min(0, facing) * 48;
-                }
-                if (edge < .066) light *= y < .066 || x < .066 ? 1.08 : .55;
-            }
-            const red = light * r + glint, green = light * g + glint, blueLight = light * b + glint;
-            rgb[i] = sign.view ? red : night ? red * .49 : sunset ? red * 1.15 : red * 1.02;
-            rgb[i + 1] = sign.view ? green : night ? green * .59 : sunset ? green * .87 : green * 1.01;
-            rgb[i + 2] = sign.view ? blueLight : night ? blueLight * .76 : sunset ? blueLight * .64 : blueLight * .987;
+            const glint = (fleck - .5) * 5 + wear * dirt * 6;
+            rgb[i] = r + glint;
+            rgb[i + 1] = g + glint;
+            rgb[i + 2] = b + glint;
         }
     }
     color.putImageData(image, 0, 0);

@@ -14,7 +14,7 @@ void test('the lamp changes reflected light while preserving lit dots, transpare
     const original = [80, 80, 80, 255, 255, 235, 95, 255, 90, 90, 90, 155, 0, 0, 0, 0];
     function shade(lighting: Lighting, surface: 'display' | 'mosaic' | 'paint') {
         const pixels = new Uint8ClampedArray(original);
-        illuminate({ ...view, pixels }, view, view, surface, lighting, .2);
+        illuminate({ ...view, pixels }, view, view, surface, lighting);
         assert.deepEqual([...pixels.filter((_, i) => i % 4 === 3)], [255, 255, 155, 0]);
         return [...pixels];
     }

@@ -30,14 +30,13 @@ export interface FinishRequest {
     box: View;
     surface: Surface;
     lighting: Lighting;
-    wear: number;
 }
 
 self.onmessage = ({ data }: MessageEvent<PaintRequest | FinishRequest>) => {
     try {
         if ('image' in data) {
-            const { image, view, box, surface, lighting, wear } = data;
-            illuminate(image, view, box, surface, lighting, wear);
+            const { image, view, box, surface, lighting } = data;
+            illuminate(image, view, box, surface, lighting);
             self.postMessage(image, { transfer: [image.pixels.buffer] });
             return;
         }
@@ -56,7 +55,7 @@ self.onmessage = ({ data }: MessageEvent<PaintRequest | FinishRequest>) => {
             const size = dimensions(aspect, width);
             const relief = design.view && !data.vectorProof ? tileRelief(mosaic, view, size.width, size.height, wall) : undefined;
             const { ids, ...image } = render(mosaic, view, size.width, wall, size.height, relief, data.vectorProof);
-            if (!data.vectorProof && !relief) illuminate(image, view, wall ? mosaic.wallArea : mosaic.bounds, 'mosaic', design.lighting ?? 'station', design.wear);
+            if (!data.vectorProof && !relief) illuminate(image, view, wall ? mosaic.wallArea : mosaic.bounds, 'mosaic', design.lighting ?? 'station');
             // Reuse the rasterizer's topmost tile IDs for accurate picking,
             // including zoomed views and the cuts inside letter shapes.
             const pieces = preview ? { ids, first: mosaic.tiles.findIndex(t => t.material !== 'wall') } : undefined;
