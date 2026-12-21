@@ -58,6 +58,12 @@ The [commit tree](../../Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#wha
 
 For [pending rollback](../../Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#rolling-back-a-child), start with newest-first undo or cancel the entire context. Smaller child commits give finer undo steps. Revisit selective undo only if a real workflow needs to remove an earlier commit while retaining later edits. Compare recomputing and validating the remaining work with tracking reads and writes between commits. Measure rollback latency and bookkeeping cost. Keep the evidence required for complete sync in both runs.
 
+## How should large files sync?
+
+Suppose a traveler attaches a hotel receipt as a PDF and later edits the note. Where already [keeps the file when the note changes](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L1740-L1745). Could a field declaration request external storage? How could CloudSyncKit sync the new note without uploading the same PDF again?
+
+For [Q-07](../../Plans/2026-12-18-cloud-sync-kit/README.md#q-07), delay the file until after its metadata arrives, then restart the receiving device. How can it verify that it has the right file before declaring the download complete? If the traveler replaces the PDF, when can the old bytes be reclaimed safely while another device is offline?
+
 ## What can we safely forget?
 
 [Versioned objects](../../Plans/2026-12-18-cloud-sync-kit/README.md#what-survives-many-saves) allow a receiver to skip displaying intermediate saves. Keep each [commit tree intact until retirement](../../Plans/2026-12-18-cloud-sync-kit/README.md#when-can-a-commit-tree-retire). If large imports make that too costly, compare partial pruning against the same workload. Require evidence that a reader can still tell which changes belong together and resolve later edits identically.

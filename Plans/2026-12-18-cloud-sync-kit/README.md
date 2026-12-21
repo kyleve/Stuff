@@ -17,6 +17,7 @@ WhereCore declares what changes mean and reads current values through a context.
 | [Q-06 · What a commit must retain](#q-06) | Decide how to [declare a change across stays](02-local-contexts.md#declaring-a-linked-move). Verify the [unchanged values carried with a save](02-local-contexts.md#what-travels-with-an-edit) across retries, split delivery and retirement. |
 | [Q-04 · When a device can open history](#q-04) | Verify the [first download](03-transport.md#verify-the-first-download), expiry and account changes across interrupted syncs and mixed app versions. |
 | [Q-03 · Which transport to use](#q-03) | Establish whether the [local store and CloudKit candidate](03-transport.md#which-work-belongs-to-the-library) deliver those guarantees before adoption. |
+| [Q-07 · Object storage for large files](#q-07) | Deferred until we model attachments. How should a commit identify the exact file version it references? |
 
 Use controlled edits for correctness. A [later Where export](04-where.md#what-a-later-export-can-tell-us) can supply realistic starting data for the same comparison. The design work needs no personal data.
 
@@ -191,6 +192,8 @@ December 21 · the owner chose the immutable outer commit as the [unit of synchr
 December 21 · the owner chose [inline validation inputs](#q-06). Revised outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). Continue design discussion around validation across multiple objects. No new implementation or live sync requested.
 
 December 21 · the owner wants the [declaration](02-local-contexts.md#declaring-a-linked-move) to include the required behavior and validation. Revised outlines 02 and 03 on [#754](https://github.com/kyleve/Stuff/pull/754). Paused on the API design.
+
+December 21 · recorded [Q-07](#q-07) for later at the owner’s request. The [declaration API](#q-06) remains open.
 
 ## What crosses the boundary?
 
@@ -408,6 +411,12 @@ December 21 · the owner chose to [include unchanged validation values and their
 December 21 · the owner chose to [declare validation and behavior together](02-local-contexts.md#declaring-a-linked-move). The caller supplies the traveler’s intent. A confirmed move must keep its rules through local save and [remote merge](03-transport.md#recover-without-syncing-an-issue) even when the caller registers no checks. An optional call to `transaction.require(...)` cannot provide that guarantee.
 
 **Still open.** Decide how WhereCore expresses this declaration. Verify [all parts of a retained commit](03-transport.md#send-one-outer-commit) and [the original inputs](03-transport.md#verify-the-original-dates) under reordering and retry. After retirement verify the surviving effects and any inputs still needed without fetching discarded parts. [Q-04](#q-04) governs the full history through a revision.
+
+### Q-07
+
+**Deferred · R-04, R-05, R-07.** How should CloudSyncKit store and sync large files? On December 21 the owner suggested SwiftData and Core Data as models for external storage. Where already marks [evidence bytes](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L2704) with `@Attribute(.externalStorage)`. The stay examples can proceed without choosing a file representation.
+
+Revisit when [measuring attachment storage in 02](02-local-contexts.md#measure-local-costs), before choosing a representation. Use [one synthetic PDF](../../Shared/CloudSyncKit/ROADMAP.md#how-should-large-files-sync) to check that both the [first download in 03](03-transport.md#verify-the-first-download) and [restore in 04](04-where.md#start-one-history-from-one-verified-export) recover the original bytes.
 
 ## Plan review
 
