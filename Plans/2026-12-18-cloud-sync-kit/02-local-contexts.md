@@ -260,9 +260,32 @@ If the move arrives while the draft is still open, [recheck the preview](04-wher
 
 Try the deliberate gap both across saves and as a second child in the same editor. In the latter case, undo the second child before saving. The linked 12 / 12 and its protection must return together. Verify the distinction [after retirement](03-transport.md#retire-a-whole-commit-tree).
 
+### One save, two shared days
+
+**Move both neighbors in one atomic save. Keep the two links independent.** A traveler reschedules the middle stay B and confirms both neighbors in [Where’s preview](../../Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift#L37-L74). These illustrative dates are all in March.
+
+| State | Stay A | Stay B | Stay C |
+| --- | --- | --- | --- |
+| Before editing | 1–10 | 10–15 | 15–25 |
+| Save B with both neighbors | 1–**16** | **16–20** | **20**–25 |
+| Reopen B, deselect moving A and change only B’s arrival | 1–16 | **17**–20 | 20–25 |
+
+The first save changes four endpoints. Link A’s departure to B’s arrival and B’s departure to C’s arrival. Check all three stays together. Undoing the pending edit restores all four endpoints and removes both links. If either move fails, the editor accepts neither.
+
+One possible [nested action](#declaring-a-linked-move) moves B’s departure and C’s arrival first, then A’s departure and B’s arrival. That gives B valid intermediate dates of 10–20. Moving arrival first would give 16–15, which cannot be accepted as a child commit. A single action could also declare both pairs and validate the complete change. Either way the editor accepts one undo step and publishes once.
+
+The change from 16 to 17 releases only the first link. Here a gap means the stays no longer share a travel day. March 16 and 17 are consecutive, so the calendar still covers both days.
+
+To check the second link, let the Mac save C’s arrival as March 21 at a later time with B deselected. Both proposals below leave all three stays individually valid.
+
+| Arrival the Mac edited | Can Where show B ending on March 20 and C starting on March 21? |
+| --- | --- |
+| March 15, before the Mac saw the move | **No.** The edit competes with the B–C move. Keep the split unresolved. |
+| March 20, after the Mac saw the move | **Yes.** The deliberate follow-up releases the B–C link too. |
+
 ### What if the tablet loses the date?
 
-The proposed result for Where is provisional. Keep the phone’s 09:00 linked move to 12 / 12. At 11:00 UTC a disconnected Mac, still showing 10 / 10, saves just the second arrival as March 14. Compare two histories after all saves arrive. Both stays would be valid with a gap.
+The proposed result for Where is provisional. Return to the [two stays](#when-a-later-edit-can-leave-a-gap) that the phone moved to 12 / 12 at 09:00 UTC. At 11:00 UTC a disconnected Mac, still showing 10 / 10, saves just the second arrival as March 14. Compare two histories after all saves arrive. Both stays would be valid with a gap.
 
 | What the tablet saved at 10:00 | Winning arrival | Can Where publish 12 / 14? |
 | --- | --- | --- |

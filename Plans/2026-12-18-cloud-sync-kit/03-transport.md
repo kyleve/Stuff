@@ -91,6 +91,8 @@ For a [confirmed move](02-local-contexts.md#declaring-a-linked-move), preserve e
 
 Preserve enough evidence of [the revision used for the edit](02-local-contexts.md#when-a-later-edit-can-leave-a-gap) to distinguish a concurrent split from a deliberate gap. The receiver’s latest revision, delivery order and edit time cannot establish that the author edited the result of the move. Reverse delivery for separate saves and retry both. Preserve child order within one save. A retry must keep the original basis even after the sender downloads the move.
 
+Split the [three-stay save](02-local-contexts.md#one-save-two-shared-days) between the A–B move to March 16 and the B–C move to March 20. Interrupt delivery. After restart, neither move may appear until the whole save is verified. Complete the transfer in both orders and retry it. Publish the four changed endpoints together. Preserve enough information to distinguish the two links even when they share a commit and the middle stay.
+
 Try these two encodings for the same linked move. Force a split in the test even if the move fits comfortably in one record.
 
 | Candidate encoding | What proves receipt of this commit |
@@ -291,6 +293,8 @@ Add the [three-device comparison](02-local-contexts.md#what-if-the-tablet-loses-
 Recover the specific action, the participating stays and the [declared endpoints](02-local-contexts.md#which-fields-does-the-action-link) under the writer’s model. Repeat with the illustrative action that also writes a note. After the tablet sees the move, let it change only that note. The split must stay unresolved in both delivery orders, including after restart and retirement. Inferring the link from all writes would incorrectly clear the issue.
 
 Return to the run where the tablet changed March 12 to March 13. Checkpoint after the Mac’s March 14 wins. Restart from the checkpoint alone. Compare authors, dates, decisions and unresolved issues with the full history before and after replaying the old move and retrying the tablet save. As a control, drop only the evidence that the tablet released the move and require the comparison to fail before a retry can restore it. Also test a fresh linked move between the same stays. The earlier release cannot authorize a split of that new move.
+
+Checkpoint the [three stays](02-local-contexts.md#one-save-two-shared-days) after B’s arrival changes from March 16 to 17 without A. Keep the offline Mac eligible to sync. It still shows C starting on March 15 and changes that arrival to 21 without B. Both a full reader and one starting from the checkpoint must allow the 16 / 17 split and flag the proposed 20 / 21 split. Repeat from the linked March 20 revision of C. Both readers must now allow both splits. Retry the original move and compare dates, authors and unresolved issues. In the bounded comparison, make a reader that forgets the second link fail the March 15 case.
 
 The earlier [visibility model](../../Where/Specifications/CloudSyncKitCommitVisibility/CloudSyncKitCommitVisibility.tla#L60-L64) can combine two pending moves by dropping the first. Its [acknowledgement](../../Where/Specifications/CloudSyncKitCommitVisibility/CloudSyncKitCommitVisibility.tla#L143-L150) can rely on newer field revisions. Neither check establishes that a reader has an intact tree.
 
