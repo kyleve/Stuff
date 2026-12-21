@@ -9,13 +9,48 @@ A separate problem arises on first sync. A new tablet needs to know the minimum 
 | What the tablet has received | Actual requirement | Can a v6 reader open it? |
 | --- | --- | --- |
 | A v6 publication | v6 is the only requirement | Yes, once completeness and ownership are verified |
-| The same v6 publication | A v7 publication is delayed | No |
+| The same v6 publication | v7 was also published but has yet to reach the tablet | No |
 
 The visible records alone cannot distinguish these histories. A successful download can still leave a reader without enough evidence to proceed.
+
+## One publication point per history
+
+**Decision.** Give each independent history one shared record, the *head*, that tells a reader what to download. A busy recorder can compete with another device for that record. Where expects four or five devices, so start with one place to check for missing saves. Use that workload for testing without imposing a device limit. Local saves still work offline. Only the step that publishes a batch needs to wait its turn.
+
+**Candidate to test.** For the authorized account and generation, let the head identify the history, its checkpoint, the last publication covered by that checkpoint and the latest publication. Each subsequent number names an immutable entry listing one or more [whole outer commits](#send-one-outer-commit). The entries let a reader check for gaps. Publication order never decides which edit wins, what its author saw or how many commits count toward retention.
+
+For example, a head for history H names a checkpoint through 37 and a latest publication of 40. Fetch the checkpoint and entries H/38, H/39 and H/40 in parallel. Verify the checkpoint and [every required part](#what-must-the-receiver-know) of each listed commit. Receiving H/40 cannot fill a gap at H/39. If the checkpoint has been retired, obtain a supported replacement and verify coverage again.
+
+### When two writers want the same number
+
+Stage large immutable parts under their own identities first. Test whether [conditional saves](https://developer.apple.com/documentation/cloudkit/ckmodifyrecordsoperation/savepolicy) and [atomic writes in one supporting zone](https://developer.apple.com/documentation/cloudkit/ckmodifyrecordsoperation/isatomic) can create the next entry and advance the head together. Every writer, including a [compactor](#check-checkpoint-publication), must compare the exact head revision at acceptance. A replacement checkpoint can change that revision while the latest number stays at 40.
+
+Illustrative race in H. Both devices have already saved locally.
+
+| Step | Phone | Tablet |
+| --- | --- | --- |
+| Both read the same head at 40 | Proposes 41 for a region edit. | Proposes 41 for a stay edit. |
+| The phone wins | Publishes 41 and advances the head together. | The stale request fails without changing either record. |
+| The tablet refreshes | The region edit remains in 41. | After verifying eligibility and that the stay edit is still unpublished, proposes 42. |
+| The service accepts 42 but the reply is lost | Publishes a checkpoint covering 42. | Must verify that the checkpoint covers the original stay edit before clearing it from the queue. |
+
+Keep the original commit ID, author, edit time and causal history. Recheck account, generation, compatibility and support for the writer’s starting state before retrying.
+
+A lost reply leaves the tablet uncertain whether 42 succeeded. A newer head alone cannot answer that question. Establish how to verify each commit’s identity and coverage even after [retirement](#retire-a-whole-commit-tree). Keep uncertain work pending under the [recovery rules](#test-a-forced-resync).
+
+Repeat with a different edit winning 42. Lose the reply to the tablet again and replace 42 with a checkpoint. Both runs end at the same number. In the first, confirm the original commit without publishing it again. In the second, prove the original is absent and retry it under the same ID while the writer remains eligible.
+
+### What can change without a new batch?
+
+Test a v6 tablet that prepares a write at 40. Before it arrives, activate a [v7 counting rule](README.md#q-04) without adding a batch. The service must reject the v6 write. Repeat with a writer whose starting state expires in flight. Each change must invalidate the captured head revision or make the service reject the writer in the same atomic operation. A client check before sending cannot protect either case.
+
+Extend the [01a checks](01a-compaction.md#what-the-race-showed) to cover competing batches, a checkpoint change at the same number and a crash after acceptance. Require a failing case for checking only the number. Replay against the adapter with four or five devices, one recording continuously and another reconnecting with queued edits. Vary batch size and measure retries, queue growth and time to publication per writer. Check whether one writer can keep losing while others progress.
 
 ## Verify the first download
 
 Before [Where chooses a setup flow](04-where.md#use-the-existing-launch-gate), verify one complete history for the current account and generation across **all synced types**. Include old GPS samples and their corrections, trips, regions, device records, attachments, deletions and the evidence needed to interpret outstanding commits and conflicts. A [checkpoint](#check-checkpoint-publication) can replace superseded edits if it preserves those facts and decisions. A complete download can still contain a [conflict awaiting a decision](#recover-without-syncing-an-issue).
+
+The [head](#one-publication-point-per-history) describes a target within a history. It cannot establish account access or prove its own freshness. A missing head or a failed read cannot establish an [empty account ready for setup](#publish-the-initial-history-once). Keep [ordinary offline launch](#when-can-a-device-edit-offline) available on eligible returning devices.
 
 ### When to stop catching up
 
@@ -23,13 +58,13 @@ A phone can keep recording while a new tablet downloads years of history. Openin
 
 **Required catch-up.** Load the complete history through the initial verified revision. Then check once more for published commits. Fix that second target and fetch only the changes needed to reach it. If it is unchanged, the tablet is already caught up. Even an initially empty history needs the second check.
 
-Require fresh evidence covering everything published before the second check began. Delay a reply from the initial check until after the phone has saved Ontario. The old reply can still describe a valid history while missing Ontario. Reject it for the second check. Keep Where locked with Retry until the library can establish that fresh target.
+Require fresh evidence covering everything published before the second check began. Delay a reply from the initial check until after the phone has published Ontario. The old reply can still describe a valid history while missing Ontario. Reject it for the second check. Keep Where locked with Retry until the library can establish that fresh target.
 
 Each pass must account for [whole commits](#what-must-the-receiver-know) through its target. Verify the children, required records and dependencies of each retained tree. For a [retired tree](#retire-a-whole-commit-tree), verify that the checkpoint for this target covers its surviving effects. Knowing the commit IDs or the latest field values alone is insufficient. A pass may take many pages and retries. Later compatible saves cannot move its target.
 
 **Optional extra passes.** A slow catch-up can itself leave a backlog. Try letting ordinary sync run a little longer before opening Where. Keep the last verified copy available privately. Advance it only after completing another fixed target. Stop waiting when caught up, when another pass fails or when either the extra time or pass limit runs out. Unfinished changes stay staged for ordinary sync.
 
-Illustrative example. The tablet starts at 40. The phone saves Ontario in 41 before the second check, then records a GPS sample in 42 after it. The numbers illustrate publication order in one history.
+In a separate example, the tablet verifies through 40. The phone publishes Ontario in 41 before the second check. That check sets 41 as the required target. The phone then publishes a GPS sample in 42.
 
 | When waiting ends | What Where can open | What happens next |
 | --- | --- | --- |
@@ -106,7 +141,7 @@ On an authorized returning device, receive part 2 twice before the manifest and 
 
 Repeating an identical commit has no effect. Separately, change the contents of a retained commit under its existing ID. Require recovery before applying that input. Never overwrite the accepted commit.
 
-**Receipt and publication are separate.** A staged commit may still lose a [publication race](#check-checkpoint-publication). For ordinary sync, confirm this exact commit belongs to the authorized history before applying it remotely or clearing its export. If a checkpoint has replaced it, verify coverage through the [retirement checks](#retire-a-whole-commit-tree). Check access, compatibility, dependencies and validation before making it visible. Retry a lost reply with the same commit identity. Partial success in a batch says nothing about the other commits.
+**Receipt and publication are separate.** A staged commit may still lose a [publication race](#check-checkpoint-publication). For ordinary sync, confirm this exact commit belongs to the authorized history before applying it remotely or clearing its export. If a checkpoint has replaced it, verify coverage through the [retirement checks](#retire-a-whole-commit-tree). Check access, compatibility, dependencies and validation before making it visible. Resolve a lost reply by the [original commit identity](#when-two-writers-want-the-same-number). Partial success when uploading parts cannot confirm publication of the batch.
 
 Test [atomic writes within a supported zone](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5/recordzonechangebatch/atomicbyzone) where possible. [Fetched changes have no guaranteed order](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5/event/fetchedrecordzonechanges). Repeat with a save too large for one request, a later edit to one member and a missed notification. Compare record count, transferred bytes, retries and time to a complete result. Keep the last authorized result or report unavailability if recovery fails.
 
