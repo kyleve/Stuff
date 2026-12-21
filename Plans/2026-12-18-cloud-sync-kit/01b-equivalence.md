@@ -1,6 +1,6 @@
 # 01b. Does compacting history change the next edit?
 
-**Status** `executing` · **Depends on** [01 · Versioned objects](01-replay.md) and [01a · Compaction](01a-compaction.md) · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
+**Status** `complete` · **Depends on** [01 · Versioned objects](01-replay.md) and [01a · Compaction](01a-compaction.md) · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
 
 Two phones both show March 1–8. One still has the entire history. The other has only a checkpoint. Now a third device extends the stay to March 12. If the first phone remembers a competing March 9 arrival and the checkpoint forgot it, the phones can show different trips for the first time **after** the extension.
 
@@ -49,6 +49,8 @@ The candidate retained eligible alternatives, original validated pairs, decision
 ## Progress and resume point
 
 December 21 · the owner requested the comparison at `ed711dc5c`. Checked [#754](https://github.com/kyleve/Stuff/pull/754) at 15:17 UTC with no review feedback. Executed [the reviewed plan](https://github.com/kyleve/Stuff/tree/9a30bc979012733dd566bbf687569be686d95af9/Plans/2026-12-18-cloud-sync-kit) under revision `c128a8e9-ac8f-4584-814a-5a8ce288d1ff`. `./tla-check --list` discovered the concern. `./tla-check CloudSyncKitEquivalence` matched all 17 expectations. The small and full searches exhausted 216 and 634,960 distinct states without error or deadlock. Inspected the translation, eight counterexamples and seven reachability traces.
+
+Published [the model and evidence](https://github.com/kyleve/Stuff/blob/33d1b5c96eb1ef6e5b5ba820380f321f4f25e182/Where/Specifications/CloudSyncKitEquivalence/README.md#traces-and-results) at `33d1b5c96` on [#754](https://github.com/kyleve/Stuff/pull/754). Independent review matched the checked source, configurations, results and traces to the report. Verified local links, phase dependencies and `git diff --check`. The bounded experiment is complete.
 
 [02](02-local-contexts.md#what-must-hold-across-retries) and [03](03-transport.md#two-deliveries-of-march-9) carry the traces into future checks. Continue [Q-06](README.md#q-06) with the retention of nested commits. No storage or live work requested.
 

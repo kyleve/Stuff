@@ -169,7 +169,7 @@ December 20 · the owner requested continued design work before any more impleme
 
 December 21 · the earlier [reconsideration proposal](https://github.com/kyleve/Stuff/blob/bbafb6d26df69cfcc04c949d454521fd8178c4df/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#when-a-hidden-arrival-can-return) prompted the owner to revisit the surprise of a departure change moving arrival. The owner chose to [accept the displayed range on a date edit](#q-02). Revised 02–04 on #754. Next compare which evidence survives [checkpoint replacement](03-transport.md#two-deliveries-of-march-9) under [Q-06](#q-06). Design only. Further execution awaits a request.
 
-December 21 · the owner requested [01b](01b-equivalence.md), a bounded PlusCal comparison of compacted and full histories. The primary agent owns the model, verification and report on `plan/mr-sync` in this worktree for [#754](https://github.com/kyleve/Stuff/pull/754). Checked all 17 cases against the reviewed plan at `9a30bc979`. See the [result and next discussion](01b-equivalence.md#progress-and-resume-point). No library, production or live sync work authorized.
+December 21 · the owner requested [01b](01b-equivalence.md), a bounded PlusCal comparison of compacted and full histories. The primary agent published the [verified model](https://github.com/kyleve/Stuff/tree/33d1b5c96eb1ef6e5b5ba820380f321f4f25e182/Where/Specifications/CloudSyncKitEquivalence) at `33d1b5c96` on `plan/mr-sync` for [#754](https://github.com/kyleve/Stuff/pull/754). All 17 cases matched the reviewed plan at `9a30bc979`. 01b is complete. See the [result and next discussion](01b-equivalence.md#progress-and-resume-point). No library, production or live sync work authorized.
 
 ## What crosses the boundary?
 
