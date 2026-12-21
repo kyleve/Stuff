@@ -44,6 +44,20 @@ Replay [the two matching drafts](02-local-contexts.md#what-the-commit-tree-prese
 
 Use [the same proposed dates](02-local-contexts.md#when-to-validate) in the editor and on import. Preserve [PlannedStay’s checks](../../Where/WhereCore/Sources/Forecasting/PlannedStay.swift) for the region, both windows and their order. Declare a [failure policy](02-local-contexts.md#when-a-failure-policy-runs) for each rule. Reject a direct March 9–8 save. If a phone saves March 9–10 and an offline tablet later saves March 1–8, the proposed March 9–8 must never reach the calendar. Show March 1–8 after merging without presenting a validation error. Verify that the editor keeps the failed draft for correction and that a failed rollback cannot split a linked move.
 
+With both edits known, reopen the March 1–8 stay. Extending departure to March 12 makes the phone's [hidden March 9 arrival](02-local-contexts.md#when-a-hidden-arrival-can-return) valid again. Show **March 9–12 in the editor before Save**. The usual Save confirms the preview without an extra prompt.
+
+| Traveler action | Editor | Committed calendar and forecast | New field revision |
+| --- | --- | --- | --- |
+| Change departure to March 12 | **9–12** | 1–8 | None |
+| Cancel from that preview | Closed | **1–8** | None |
+| Or save from that preview | Closed | **9–12** | Departure only |
+
+**Check the previous stay too.** Add a single earlier stay ending March 1 after both original edits. Today's [PlannedStayEdit](../../Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift#L36-L53) can infer a linked move from a change in the displayed arrival. Passing it the entire 9–12 preview could extend the previous stay to March 9. Derive proposed moves from the dates the traveler deliberately changed. Here the previous stay must still end on March 1. A confirmed move of a shared departure still updates both stays together.
+
+Repeat after the traveler explicitly kept March 1 over the phone edit. Preview and save **March 1–12**. Exercise this decision through the context without requiring a new prompt.
+
+In a separate run, preview March 9–12 after automatic fallback. Before Save, deliver a third device's independent edit of March 1–10 to March 10–10. Its 09:30 UTC edit beats the phone's 09:00 arrival but loses to the tablet's 10:00 departure when the dates conflict. The committed dates still show 1–8. Recompute the [confirmed preview](../../Where/WhereCore/Sources/Forecasting/PlannedStayCoordinator.swift#L66-L84) from the latest evidence inside the transaction. Preserve the draft and show **March 10–12** before accepting the save.
+
 Now test [a linked move that stays unresolved](02-local-contexts.md#when-nobody-responds) without any recovery UI. The phone moves both stays’ shared day from March 10 to 12. The tablet shortens the second stay to end on March 11. Restoring March 10–11 on that stay alone would split the move. Where must keep recording authorized visits and saving independent trips. Reports that need the disputed dates must indicate pending work or unavailability. A later correction should refresh them without requiring anyone to dismiss an issue.
 
 In a separate run with the same unresolved move, exercise [“Keep these dates”](02-local-contexts.md#when-the-traveler-keeps-the-displayed-dates) through the context in a test. Verify that the phone keeps its dates, the tablet adopts them and both stop reporting this issue. Where's use of an interactive resolution UI remains optional.
@@ -107,6 +121,8 @@ Compare adjacent revisions. A revert that changes the model gets a new entry eve
 Have CI regenerate the proposed description, reject stale output, edits to frozen history and reuse of retired IDs, and run [compatibility checks](03-transport.md#replay-past-models). Require review of changed rules and a [version reason](../../Where/WhereCore/README.md#data-compatibility) for incompatible changes. Test two PRs proposing 002. After the first lands, recheck the combined model against 002 before merging the second. Never overwrite 002 or add a duplicate for an unchanged result.
 
 Try adding the color field with no [compatibility declaration](02-local-contexts.md#adding-a-synced-field). The build must identify that field. With the declaration present, compare the generated compatibility metadata with the prior frozen model and the historical fixtures. A declaration alone cannot make a reader that drops the color safe. Require the older writer to preserve it through a date edit.
+
+Change only the date group's treatment of hidden edits. Require a new schema revision and [mixed-version replay](03-transport.md#validation-across-versions) through the departure extension. Comparing just the initial March 1–8 result would miss the change. Block incompatible readers before they apply the wrong rule.
 
 ### Replacing an experimental development build
 

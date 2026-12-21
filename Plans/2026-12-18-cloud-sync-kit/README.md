@@ -12,7 +12,7 @@ WhereCore would declare what each change means. **CloudSyncKit** would handle ho
 
 | Decision | Evidence still needed |
 | --- | --- |
-| [Q-06 · What a commit must retain](#q-06) | Can a fresh reader distinguish a rejected edit arriving again from a new edit with the same value? Compare [the two March 9 deliveries](03-transport.md#two-deliveries-of-march-9) before choosing storage. |
+| [Q-06 · What a commit must retain](#q-06) | Can a fresh reader recover a hidden arrival after compaction and distinguish it from an edit the traveler explicitly rejected? Compare [the two March 9 deliveries](03-transport.md#two-deliveries-of-march-9) before choosing storage. |
 | [Q-04 · When a device can open history](#q-04) | Verify the [first download](03-transport.md#verify-the-first-download), expiry and account changes across interrupted syncs and mixed app versions. |
 | [Q-03 · Which transport to use](#q-03) | Establish whether the [local store and CloudKit candidate](03-transport.md#which-work-belongs-to-the-library) deliver those guarantees before adoption. |
 
@@ -55,7 +55,7 @@ Try one local store with three kinds of data.
 
 | Data | How long it matters |
 | --- | --- |
-| Current values and field revisions | Read and update directly. Editing a destination 100,000 times should not require reading 100,000 prior values. |
+| Current values, field revisions and eligible alternatives | Keep the [hidden March 9 arrival](02-local-contexts.md#when-a-hidden-arrival-can-return) while it can still affect the result. Editing a destination 100,000 times should not require reading 100,000 prior values. |
 | Published commit trees, pending exports and partial imports | Preserve published effects and their dependencies. Retain pending work through ordinary refreshes and retries. A late acknowledgement cannot retire newer work. |
 | Tombstones, ownership and compatibility evidence | Keep as long as an old writer or returning installation could still need them. A drained queue alone proves nothing about that. |
 
@@ -97,6 +97,8 @@ If the time since that sync exceeds the configured retention interval, [Where sh
 
 ## Review focus
 
+- [Extending a stay](02-local-contexts.md#when-a-hidden-arrival-can-return) Why can changing only departure bring back March 9, and which action prevents that?
+- [Two deliveries of March 9](03-transport.md#two-deliveries-of-march-9) When can the winning author change even though the displayed dates stay the same?
 - [One verified export](04-where.md#start-one-history-from-one-verified-export) How do we keep a pending March 12 edit on another phone from being left behind when the export is taken?
 - [Adding a synced field](02-local-contexts.md#adding-a-synced-field) What makes a display color safe for older readers to ignore when a day-count exclusion changes the answer they show?
 - [Three changes to a stay](04-where.md#when-to-freeze-the-model) Why does reverting a color field leave two entries in model history without requiring a data upgrade?
@@ -162,6 +164,8 @@ December 20 · the owner confirmed [manual cleanup for Development](04-where.md#
 
 December 20 · the owner requested continued design work before any more implementation. The owner chose [explicit field compatibility](02-local-contexts.md#adding-a-synced-field) and [one verified export](04-where.md#start-one-history-from-one-verified-export) to start the first history. Reviewed 02–04 on #754. [Remaining evidence](#what-remains-to-settle) includes mixed-version behavior, commit coverage and transport checks. No export, live trial or implementation is requested now.
 
+December 21 · the owner chose [reconsideration by default](#q-02) and [previewing the resulting dates before the usual Save](04-where.md#prove-one-workflow-before-moving-the-rest). Reviewed 02–04 on #754. Next compare which evidence survives [checkpoint replacement](03-transport.md#two-deliveries-of-march-9) under [Q-06](#q-06). Design only. Further execution awaits a request.
+
 ## What crosses the boundary?
 
 WhereCore owns the meaning of a trip, the rules for valid dates and what someone confirmed in a preview. It declares stable identities, field policies, validators and which relationships matter for a result. CloudSyncKit tracks changes, removes duplicates, checks compatibility and runs the rules at each commit. It also owns storage, transfer and observation. The app still chooses the account, store and recording authority through its existing services. Views continue to use [WhereServices](../../Where/WhereCore/Sources/WhereServices.swift).
@@ -183,7 +187,7 @@ struct PlannedStay: Identifiable, Hashable, Codable, Sendable {
         }
     }
 
-    @ConflictGroup(\.arrival, \.departure)
+    @ConflictGroup(\.arrival, \.departure, suppressedEdits: .reconsiderWhenValid)
     static let dates: MergePolicy<Dates> = .mergeIfValid(otherwise: .latestEdit)
 }
 ```
@@ -247,7 +251,7 @@ These examples constrain the design. The first experiment uses stays and synthet
 | ID | Behavior | Story | Plans |
 | --- | --- | --- | --- |
 | R-01 | Preserve typed identity, Swift values and declarative model policies behind a context API. Compose standard and custom merge rules for fields and groups. Let them reuse validators declared on the type. Require an explicit failure policy for each validator at compile time. | US-04 | [02](02-local-contexts.md), [04](04-where.md) |
-| R-02 | Save only net field edits and explicit decisions. Combine independent edits. Default to the latest scalar edit and let explicit deletion beat concurrent edits to the same ID. Preserve revisions, authors and times through selection, consolidation and retries. | US-01 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
+| R-02 | Save only net field edits and explicit decisions. Combine independent edits. Default to the latest scalar edit and [reconsider hidden edits](02-local-contexts.md#when-a-hidden-arrival-can-return) per group when valid. Honor explicit choices and let explicit deletion beat concurrent edits to the same ID. Preserve revisions, authors and times through selection, consolidation and retries. | US-01 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-03 | Validate authored changes and the complete result at each commit boundary. Preserve nested identity. Validate and undo the newest pending commit and its subtree atomically. Publish the surviving outer commit atomically across types, including after partial delivery. Superseded intermediate states may be skipped. | US-02 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-04 | Verify and install the full history through the [catch-up check](03-transport.md#when-to-stop-catching-up) before first use, including setup decisions. Bound any extra wait and resume sync without gaps. Preserve unknown compatible data. Prevent incompatible policy execution, unsafe reads, partial reports and destructive older writes, including through delete, reconnect and recovery. | US-03 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
 | R-05 | Keep edits durable and queries fast. Measure revision cost. Recover values and pending work across restart, index repair and ordinary retries. Allow unpublished edits to be lost on verified replacement only after [confirmed expiry](#when-a-device-must-start-fresh) or under the [development exception](04-where.md#replacing-an-experimental-development-build). | US-01, US-03, US-04 | [01](01-replay.md), [01a](01a-compaction.md), [02](02-local-contexts.md), [03](03-transport.md), [04](04-where.md) |
@@ -289,6 +293,10 @@ December 20 · the owner approved [first-class merge policies](02-local-contexts
 For [reversed dates](02-local-contexts.md#which-dates-should-survive), use the independent choices when valid and otherwise select the most recent valid authored date pair. This replaces the experiment's temporary hold for that case when the evidence is available. [01](experiment-results.md#two-unresolved-outcomes) did not test this rule. [02](02-local-contexts.md#what-must-hold-across-retries) must verify convergence and [03](03-transport.md#compare-the-same-outcomes) must verify preservation and mixed-version behavior.
 
 December 20 · the owner confirmed that [explicit deletion](02-local-contexts.md#what-did-the-traveler-delete) wins by default against concurrent edits to the same identity. This settles the other outcome left open in 01. A side effect has only the scope of the action that caused it. For example, removing the last accommodation can leave the trip empty, but a concurrent addition means the trip survives. The [conditional rule](../../Shared/CloudSyncKit/ROADMAP.md#when-the-last-accommodation-disappears) stays on the roadmap.
+
+December 21 · the owner chose a [configurable rule per conflict group](02-local-contexts.md#when-a-hidden-arrival-can-return). By default a successful automatic fallback leaves valid edits eligible. This replaces the [December 20 expectation](https://github.com/kyleve/Stuff/blob/6f737a0031bcb4cf8acbecb97ae34739d1461305/Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#what-must-hold-across-retries) that extending departure alone settled arrival. A deliberate arrival edit or explicit resolution can supersede the reviewed alternatives. Changing the rule after release requires [compatibility review](03-transport.md#validation-across-versions).
+
+The owner chose to [preview March 9–12](04-where.md#prove-one-workflow-before-moving-the-rest) before saving the extension when both inputs are known. The usual Save confirms the preview. It authors only the new departure.
 
 [Review](#plan-review) confirmed the design scope. The [compatibility gate](03-transport.md#compare-the-same-outcomes) still applies before resolving a delete. [Q-04](#q-04) covers retention and [Q-06](#q-06) covers complete delivery. Settle whole-day overrides under [the manual-day plan](../2026-11-29-region-selection/03-manual-day-edits.md) before adopting that model.
 
@@ -332,7 +340,7 @@ December 20 · the owner chose [one verified export](04-where.md#start-one-histo
 
 **Open · R-01–05, R-08, blocks choosing the storage and transfer representation in 02 and 03.** Can each recipient recognize all surviving parts of a save after overlapping writes replace individual records? December 19 · [01](experiment-results.md#why-a-valid-save-can-get-stuck) reached the latest linked pair, but membership alone stalled when dates depended on other fields. Carrying forward the surviving requirements and the opposite endpoints used during validation let all four dates apply together.
 
-December 20 · a [later edit](02-local-contexts.md#what-must-hold-across-retries) must also distinguish the alternatives already resolved from a genuinely unseen change, even when a selected field keeps an earlier revision. Check the cost of longer chains and [what CloudKit actually delivers](03-transport.md#what-must-the-receiver-know). A server accepting a batch cannot establish the receiving UI's state.
+December 20 · a [later edit](02-local-contexts.md#what-must-hold-across-retries) must distinguish a retry from an unseen change, even when a selected field keeps an earlier revision. Check the cost of longer chains and [what CloudKit actually delivers](03-transport.md#what-must-the-receiver-know). A server accepting a batch cannot establish the receiving UI's state.
 
 December 20 · the owner chose [first-class nested commits](02-local-contexts.md#what-the-commit-tree-preserves). A sheet save becomes one reversible commit in the parent. The outer save preserves its children in a tree. This replaces treating child edits as an undifferentiated part of the parent's draft. A temporary read view may flatten the tree. Commits themselves belong to [sync state](03-transport.md#what-must-the-receiver-know). The phase 01 measurements and model predate this decision.
 
@@ -355,6 +363,8 @@ December 20 · the owner accepts losing unpublished edits from an expired instal
 December 20 · the owner accepts that count-triggered compaction can retire a starting state while the device still passes [the local time check](#q-04). This replaces the proposed guaranteed period for merging. [03](03-transport.md#when-can-a-device-edit-offline) must test the resulting forced resync alongside an ordinary retry.
 
 December 20 · the owner chose [newest-first undo](02-local-contexts.md#rolling-back-a-child) or canceling the whole context. Separate valid child commits give finer undo steps within one outer save. This replaces the proposal to remove an earlier child while keeping later edits. Even independent later edits must be undone first. Validate the remaining draft before applying an undo atomically. [03](03-transport.md#what-must-the-receiver-know) checks that a later conflict cannot restore an undone edit.
+
+December 21 · [Q-02](#q-02) separates seeing an edit from superseding it. A tablet can know about March 9, display March 1 and still need the original March 9 edit. Compare [causal history and retained values](03-transport.md#two-deliveries-of-march-9) before choosing how to store them.
 
 **Still open.** How can an importer prove the entire surviving outer commit is present, and what evidence can be compacted without changing future outcomes? The logical tree leaves storage format and retention open. [Q-04](#q-04) also governs evidence needed by returning installations.
 
@@ -465,6 +475,11 @@ December 20, 2026 · source `0a0bd78b9` on #754. Reviewed field compatibility, t
 - An independent reader distinguished schema revision 004 from data version 7 after clarification. Added a March 14 save after the March 12 export and compared reports at the same revision.
 - Independent technical review led to holding the incoming March 9 edit constant, retrying a stale date patch after a color clear and rejecting an older export even if it reaches the service first. Rechecked the two histories, backup snapshot boundaries and approval checks. No code, model runs or personal data were involved.
 
+December 21, 2026 · source `6f737a003` on #754. Reviewed hidden edits and the stay preview across 02–04.
+
+- An independent reader found that comparing the displayed draft could turn the restored arrival into a new edit. Separated deliberate changes from the preview and rechecked [Save and Cancel](04-where.md#prove-one-workflow-before-moving-the-rest).
+- Independent technical review identified a possible move of the previous stay and a wrong companion date that could pass a check of the final dates. Added and rechecked the neighbor, stale preview and [original arrival revision](03-transport.md#two-deliveries-of-march-9) cases against the existing preview and replay. The earlier models do not exercise this policy. No Swift or model checks ran.
+
 ## Review and delivery
 
 [Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. The later decisions in this table revise the design in 02–04 and postdate 01a's checks.
@@ -491,3 +506,4 @@ December 20, 2026 · source `0a0bd78b9` on #754. Reviewed field compatibility, t
 | [Development copy replacement](04-where.md#replacing-an-experimental-development-build) | `e1e8d994-1f64-4e1e-afe4-7abbedd33666` |
 | [Manual Development cleanup](04-where.md#replacing-an-experimental-development-build) | `e2ba91b4-95bf-4332-be1d-4997f67d9188` |
 | [Field compatibility](02-local-contexts.md#adding-a-synced-field) and [first transition](04-where.md#start-one-history-from-one-verified-export) | `4f8e9b3f-b1ea-420c-ba82-3284f4940da6` |
+| [Reconsidering hidden edits](02-local-contexts.md#when-a-hidden-arrival-can-return) | `7eb7eaab-fd6b-4afa-9062-7bc7df89e67f` |

@@ -88,7 +88,9 @@ try await editor.save()               // Publish the remaining tree
 
 This illustrates the left example with a nonempty sheet. The proposed `expecting:` argument checks the identity of the latest pending commit. A delayed retry must never undo a different commit. Accepting or undoing the sheet changes the editor’s observable state in one step. Neither operation changes root readers or queues an upload. An editor-wide rollback discards its own work and accepted children together. Rolling back pending work cannot retract a published commit.
 
-The context remembers the original revision and values. Compare net field edits at each save boundary and account separately for [explicit resolutions](#when-the-traveler-keeps-the-displayed-dates). If the only change is France to Spain and back before the outer save, there is no durable revision, root notification or upload. This holds even if the sheet first committed Spain to the parent. If the dates still change, the outer commit must carry their effects without publishing a region edit for either Spain or France. Saving Spain to the root and then saving France expresses a new choice, even if uploads can be combined. A successful save advances the baseline. A lost reply retries the same operation. A failed save keeps the draft available when its authority is still valid.
+The context remembers the original revision and values. Compare the traveler's deliberate edits with that baseline at each save boundary. A [recomputed preview](#when-a-hidden-arrival-can-return) can change both displayed dates when the traveler edited only one. Account separately for [explicit resolutions](#when-the-traveler-keeps-the-displayed-dates).
+
+If the only change is France to Spain and back before the outer save, there is no durable revision, root notification or upload. This holds even if the sheet first committed Spain to the parent. If the dates still change, the outer commit must carry their effects without publishing a region edit for either Spain or France. Saving Spain to the root and then saving France expresses a new choice, even if uploads can be combined. A successful save advances the baseline. A lost reply retries the same operation. A failed save keeps the draft available when its authority is still valid.
 
 If another writer extends the stay, refresh untouched fields and their baselines. If the same field changed before Save, preserve the draft and recheck the preview with the traveler. Apply the same check when a child saves after its parent changed. A known account switch, history replacement or retirement invalidates stale work, including callbacks still in flight.
 
@@ -124,7 +126,7 @@ Where.cloudsyncmodel/
 
 In this sketch `Current.json` points to 002. A developer changing the model generates the next snapshot, updates the pointer and adds fixtures. The proposed files can evolve in review. The snapshot and fixtures become immutable on merge to `main`. The pointer can advance. An unrelated change leaves all three untouched.
 
-Include stable model and field IDs, encodings, defaults, relationships, deletion rules, compatibility requirements and the identities and versions of merge policies, validators and failure policies. Retain retired IDs so an old device's field cannot acquire a new meaning. Omit incidental Swift names, declaration order and build metadata when they have no effect on stored data or behavior.
+Include stable model and field IDs, encodings, defaults, relationships, deletion rules, compatibility requirements and the identities and versions of merge policies, validators and failure policies. Record each group's effective [rule for hidden edits](#when-a-hidden-arrival-can-return), even when it uses the default. Retain retired IDs so an old device's field cannot acquire a new meaning. Omit incidental Swift names, declaration order and build metadata when they have no effect on stored data or behavior.
 
 Require an explicit compatibility decision for a changed rule. Compare two models with identical fields but different rules for same-day stays. A descriptor cannot detect every change inside a Swift function. Pair declared rule versions with [historical behavior tests](03-transport.md#replay-past-models).
 
@@ -221,13 +223,35 @@ Both devices start with March 1–10. The phone changes arrival at 09:00 UTC. Th
 
 Always choosing a whole range would lose March 5 in the first row. Keeping whichever valid edit arrived first left devices disagreeing in [phase 01](experiment-results.md#two-unresolved-outcomes). The proposed fallback chooses the latest eligible, valid pair the author saw when saving a date. An unrelated region change at 11:00 neither advances that pair's time nor gets rolled back with the dates.
 
+### When a hidden arrival can return
+
+The tablet shows **March 1–8**. The phone's March 9 arrival came from a valid stay, but the tablet's March 8 departure prevents using it. A successful automatic fallback leaves that arrival available. It creates neither an authored decision nor a resolution issue.
+
+Now extend only departure to March 12. Compare three runs from that same March 1–8 display. In each run both original edits are already available. No further download occurs.
+
+| Before extending departure | Preview and ordinary Save | Source of arrival |
+| --- | --- | --- |
+| Automatic fallback only | **March 9–12** | The original phone edit now fits. |
+| The traveler explicitly chose March 1 after reviewing both edits | **March 1–12** | The decision excludes the reviewed March 9 edit. March 1 keeps its original revision. |
+| The traveler saved a new March 5 arrival after seeing both edits | **March 5–12** | The new arrival supersedes the earlier alternatives. |
+
+**Preview the actual result.** Recompute the group from the editor's baseline and deliberate changes. Show March 9–12 in the first run before the usual Save. Moving departure back to March 8 before saving restores March 1–8 and leaves nothing to write.
+
+Saving the March 9–12 preview authors only the departure. Preserve March 9 and its original revision as the arrival used to validate that departure. Recording March 1 from the original display would give a later reader the wrong pair. Showing the phone's arrival again creates no arrival edit or explicit resolution.
+
+Recheck the preview against current evidence through commit. If a new edit changes the result or the affected neighbors, refresh the preview and preserve the draft for review. Never silently publish a different known result. An edit received after the save merges normally.
+
+WhereCore can declare this behavior per [conflict group](README.md#what-crosses-the-boundary). The illustrative default is `.reconsiderWhenValid`. A group could opt to keep a fallback settled instead. A different rule must give the same answer across delivery orders and pass [version checks](03-transport.md#validation-across-versions). Changing the rule cannot restore discarded history.
+
+An [explicit decision](#when-the-traveler-keeps-the-displayed-dates) supersedes only the alternatives reviewed. The second run exercises that operation directly, without requiring Where to prompt after a successful merge. A malformed authored stay, an undone change and a superseded edit are never eligible for reconsideration.
+
 ### One policy interface
 
 In the [model declaration](README.md#what-crosses-the-boundary), `Dates` holds an arrival window and a departure window. Each is an exact day or a range whose bounds move together. A conflict group controls which values can be selected together. A commit controls which effects become visible together and can span several such groups and stays.
 
 CloudSyncKit checks ownership, compatibility and completeness, then validates the authored inputs before invoking a merge policy. It removes superseded edits from contention, keeps relevant concurrent alternatives and prepares a read-only `MergeContext<Value>`. A policy sees the proposed field choices and eligible authored candidates with original times, authors and revisions. A grouped candidate includes the other window validated for publication. [Undoing the newest child](#rolling-back-a-child) must leave no candidate from that child.
 
-In the second row, the proposed pair is March 9–8. The authors validated March 9–10 and March 1–8. The tablet’s 10:00 departure edit wins the pair under `.latestEdit`. March 1 is no longer a contender for arrival on its own, yet remains part of that pair with its original revision and author.
+In the [original conflict](#which-dates-should-survive), the proposed pair is March 9–8. The authors validated March 9–10 and March 1–8. The tablet’s 10:00 departure edit wins the pair under `.latestEdit`. March 1 is no longer a contender for arrival on its own, yet remains part of that pair with its original revision and author.
 
 The proposal may contain reversed dates, so evaluate it as a pair of windows before constructing a validated `PlannedStay`.
 
@@ -270,8 +294,9 @@ If neither pair is exact, both remain eligible. If only one is exact, a later ap
 ### What must hold across retries?
 
 - Give each policy the same ordered set for the same evidence, including the [clock rollback](experiment-results.md#when-a-lost-edit-matters). Folding pairs in delivery order can discard a later winner. Require deterministic, side-effect-free rules independent of local time, device identity and arrival order. Check custom rules with permutations and duplicates.
-- CloudSyncKit checks that every selection came from the offered inputs. Preserve each field's original identity, author and time, including the unchanged March 1. Retain evidence of the competing March 9 edit so a retry cannot revive it. An automatic selection produces no new authored write.
-- After a reader resolves both edits to March 1–8, let the traveler extend only the departure to March 12. Expect **March 1–12**, even after restart and a late copy of the rejected March 9 arrival. March 9–12 would now be valid, but the traveler left March 1 untouched. The new edit must remember which alternatives the editor saw resolved, separately from the original authorship of March 1. Check that a genuinely concurrent edit the reader never saw still competes.
+- Check that every selection came from the offered inputs. Preserve each field's original identity, author and time. Replaying the phone edit alone leaves March 1–8 unchanged and queues no upload.
+- Reopen the store **before** [extending departure](#when-a-hidden-arrival-can-return). Require the same three results without redelivery. In the third run, roll the clock back before saving March 5. It must supersede the observed March 9 even with an earlier timestamp.
+- Retry the original phone arrival after the extension. It cannot change any result or author. A [different edit with the same value](03-transport.md#two-deliveries-of-march-9) must still compete if the decision did not cover it.
 - Validate the complete result with Where's declared constraints, including linked neighbors. If a required value is unavailable, stage the work and request it. If validation still fails with complete evidence after merging, apply the policies for the remaining failures and preserve the conflict for Where to resolve. Keep the last authorized snapshot or report unavailability. Publish a valid group atomically and notify observers only after durable application.
 - Replay both rows in either order, with separate and combined uploads, after restart and on an empty reader. Require identical dates and provenance. Repeat with a later region edit and a custom preference with and without ties. Verify that a policy cannot bypass validation or create a value. [03](03-transport.md#compare-the-same-outcomes) checks mixed app versions and whether the inputs survive transmission.
 
@@ -399,6 +424,8 @@ An [unsupported experimental development copy](04-where.md#replacing-an-experime
 Keep `.resyncRequired` across restart while a fresh download is needed. Stay locked with Retry while offline or while [an upload is uncertain](03-transport.md#test-a-development-replacement). Preserve device-only consent and account and version checks. Install the replacement and retire the old queue together only after [verifying the download](03-transport.md#verify-the-first-download). This local replacement sends no tombstones and never resets the shared history.
 
 ## Refinement and resume point
+
+December 21 · include the [departure-only preview](#when-a-hidden-arrival-can-return) and explicit choice in the on-disk comparison. Inspect the actual changes queued as well as the visible dates. The earlier replay tested neither behavior.
 
 Test [an unanswered issue](#when-nobody-responds) without a UI or an active observer. Omit the fallback in a declaration and require a compiler diagnostic. Restore it and check that reobserving after a restart produces one issue for the same unresolved inputs.
 
