@@ -221,9 +221,33 @@ Run the action in a child context. It may set the first departure to March 12 wh
 
 The [ownership tree](#who-owns-a-stay) says which objects live together. The [commit tree](#what-the-commit-tree-preserves) records what the traveler can undo together. In this example the nesting is `Editor → Sheet → MoveSharedDay → both endpoints`. Applying the action gives the sheet one undo step. Saving that sheet wraps the action in one child of the editor. Undoing the sheet removes its entire subtree. Only the outer save can publish it. Repeat with one action composing two others and fail the second. Neither may reach the caller.
 
+### Which fields does the action link?
+
+**WhereCore declares the endpoints explicitly.** Imagine a version of `MoveSharedDay` that also saves a note explaining the change. The note belongs in the same atomic save. Editing it later must leave the dates linked. Inferring the link from everything the action wrote would let a spelling correction split the trip.
+
+Illustrative Swift with the mutation, optional note, validator and failure policy omitted. The macro spelling is provisional.
+
+```swift
+@SyncAction
+@LinkedFields(\.first.departure, \.second.arrival)
+struct MoveSharedDay {
+    let first: PlannedStay
+    let second: PlannedStay
+    let day: CalendarDay
+}
+```
+
+| In the illustrative move | What CloudSyncKit needs |
+| --- | --- |
+| Validate both stays | All [four date windows](#what-travels-with-an-edit), including the two unchanged windows. |
+| Publish and undo the action together | Both changed dates and the hypothetical note. |
+| Protect the shared day during merge | Only the first departure and second arrival named by the declaration. |
+
+The action validator checks that the two endpoints match. The declaration identifies which edits can later release that requirement. Bind the two participant roles to the specific stays in this action. Neither sharing a commit nor reading a field for validation creates a link.
+
 ### When a later edit can leave a gap
 
-**Use the revision the traveler edited.** If that revision already includes a linked move, a deliberate change to either endpoint automatically releases the requirement to keep the two dates together. Editing just the second stay is enough. The caller need not identify the earlier action or ask the traveler to break the link. Check the original action as authored. Model and owner rules still apply to the result.
+**Use the revision the traveler edited.** If that revision already includes a linked move, a deliberate change to either endpoint automatically releases the requirement to keep the two dates together. Changing only the second stay’s arrival is enough. The caller need not identify the earlier action or ask the traveler to break the link. Check the original action as authored. Model and owner rules still apply to the result.
 
 Start with the first departure and second arrival both on March 10. At 09:00 UTC the phone moves them together to March 12. At 10:00 UTC the tablet saves March 13 as the second arrival, leaving the first departure untouched. Field selection proposes the same dates in both runs.
 
@@ -242,16 +266,18 @@ The proposed result for Where is provisional. Keep the phone’s 09:00 linked mo
 
 | What the tablet saved at 10:00 | Winning arrival | Can Where publish 12 / 14? |
 | --- | --- | --- |
-| Nothing | March 14 from the Mac | No. The Mac never saw the move. The proposed split still needs resolution. |
-| After seeing 12 / 12, changed just the arrival to March 13 | March 14 from the Mac | Yes. The tablet released the phone’s requirement to move both dates together. |
+| Changed just the arrival from March 10 to March 13 | March 14 from the Mac | No. Neither arrival edit was based on the move. The split needs resolution. |
+| Changed just the arrival from the linked March 12 to March 13 | March 14 from the Mac | Yes. The tablet released the phone’s requirement to move both dates together. |
 
 In the second run, the phone still owns the departure revision and the Mac owns the arrival revision. The tablet’s choice applies to **that particular move**. It neither approves the Mac’s date nor exempts a future linked move between the same stays. Keep enough evidence to recover the choice when the tablet’s date loses. Do not create another user action or another save.
+
+Repeat with no tablet save, then with the tablet correcting only the [hypothetical note](#which-fields-does-the-action-link) after seeing March 12. In both cases the split must stay unresolved. A change to the second stay’s departure alone must have the same result, even though the validator needed that date.
 
 ### What does the decision apply to?
 
 Consider a manual day. GPS recorded Ontario. The phone says “replace the day with Quebec” and the tablet says “add New York.” Suppose a future merge selects the tablet’s “add New York” instruction for the regions. Where’s [reporting rules](../../Where/WhereCore/Sources/Days/DayAggregator.swift#L227-L240) would then count **Ontario and New York**. Carrying over the phone’s instruction to replace GPS would count New York alone. Nobody chose that result.
 
-**Can the existing action and group declarations express both cases?** One proposal is to group the [manual entry’s mode](../../Where/WhereCore/Sources/Days/DayPresence.swift#L15-L19) with the regions it qualifies. The note and its author must survive an [independent region edit](../2026-11-29-region-selection/03-manual-day-edits.md#replay-the-offline-cases). Choosing today’s entire manual day as one value could lose that note. Keep compatible additions and leave the choice between competing overrides open.
+The [linked action](#which-fields-does-the-action-link) governs one earlier move. For the manual day, one proposal is to group the [manual entry’s mode](../../Where/WhereCore/Sources/Days/DayPresence.swift#L15-L19) with the regions it qualifies. The note and its author must survive an [independent region edit](../2026-11-29-region-selection/03-manual-day-edits.md#replay-the-offline-cases). Choosing today’s entire manual day as one value could lose that note. Keep compatible additions and leave the choice between competing overrides open.
 
 For the linked stays, record the proposed release against the specific move it ends. It could then survive independently of the winning date.
 
@@ -274,7 +300,7 @@ In this sketch `Current.json` points to 002. A developer changing the model gene
 
 Include stable model and field IDs, encodings, defaults, stable relationship IDs, ownership, cardinality, deletion rules, compatibility requirements and the identities and versions of actions, merge policies, validators and failure policies. Include each validator’s [declared inputs](#what-travels-with-an-edit) so a change to the required evidence gets a compatibility review. Record each group's effective [rule for hidden edits](#when-a-hidden-arrival-can-return), even when it uses the default. Retain retired IDs so an old device's field cannot acquire a new meaning. Omit incidental Swift names, declaration order and build metadata when they have no effect on stored data or behavior.
 
-Version [which changes compete](#which-changes-compete). Record the effective choice of whole object or independent fields, the fields in each group and how each to-many relationship resolves membership. Resolve inherited defaults in the snapshot. A library upgrade can change the winner without changing a single Swift declaration.
+Version [which changes compete](#which-changes-compete). Record the effective choice of whole object or independent fields, the fields in each group and how each to-many relationship resolves membership. For [linked actions](#which-fields-does-the-action-link), record the participant roles and stable field IDs in each declared link separately from the validation inputs. Resolve inherited defaults in the snapshot. A library upgrade can change the winner without changing a single Swift declaration.
 
 Require an explicit compatibility decision for a changed rule. Compare two models with identical fields but different rules for same-day stays. A descriptor cannot detect every change inside a Swift function. Pair declared rule versions with [historical behavior tests](03-transport.md#replay-past-models).
 
