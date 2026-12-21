@@ -1,4 +1,4 @@
-"""Compare the Mac's affected-test preview with the full native run."""
+"""Plan a native build on the Mac and run each worker's verified assignment."""
 
 from __future__ import annotations
 
@@ -15,14 +15,19 @@ import xml.etree.ElementTree as ET
 
 import test_artifacts
 from ci_paths import TLA_SPEC_NAME
+from grouped_tests import GroupedTestSuites
 from repository import repository_root
 from snapshot_shards import execution_partition, load_plan
 from test_selection import declarations, read_projects, validate_shortcuts
 
 ROOT = repository_root(__file__)
 BUILD = ROOT / "ci-test-build"
-VERSION = 1
+VERSION = 2
+# Change only after reviewing the live comparisons and nightly proof.
+# "test-only" allows exclusively test-owned edits. "production" adds the rest.
 POLICY = "compare"
+UNITS = "Stuff-iOS-FullTests"
+SNAPSHOTS = "StuffSnapshotTests"
 NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
 SHA = re.compile(r"[0-9a-f]{40}")
 
@@ -100,7 +105,8 @@ def names_in(report, key):
 def candidate(report, event, full):
     comparison = report["comparison"]
     if (
-        report["format_version"] != 2
+        type(report["format_version"]) is not int
+        or report["format_version"] != 2
         or comparison["includes_local_changes"] is not False
         or comparison["base_commit"] != event["base"]
         or comparison["head_commit"] != event["head"]
@@ -152,18 +158,23 @@ def candidate(report, event, full):
     }
 
 
+def eligible(event):
+    return (
+        event["scope"] == "candidate"
+        and event["event"] == "pull_request"
+        and event["head"] == event["pr_head"]
+        and re.fullmatch("[1-9][0-9]*", event["pr"])
+        and SHA.fullmatch(event["base"])
+    )
+
+
 def preview(event, full):
-    if (
-        event["scope"] != "candidate"
-        or event["event"] != "pull_request"
-        or event["head"] != event["pr_head"]
-        or not event["pr"].isdecimal()
-        or int(event["pr"]) <= 0
-        or not SHA.fullmatch(event["base"])
-    ):
+    if not eligible(event):
         return None, None, "Full validation requested by setup"
     try:
-        event["merge_base"] = git("merge-base", event["base"], event["head"])
+        event["merge_base"] = git("merge-base", "--all", event["base"], event["head"])
+        if not SHA.fullmatch(event["merge_base"]):
+            raise ValueError("Ambiguous merge base")
         output = subprocess.check_output(
             [
                 "./test",
@@ -177,7 +188,7 @@ def preview(event, full):
             cwd=ROOT,
             timeout=180,
         )
-        report = json.loads(output)
+        report = json.loads(output, object_pairs_hook=unique_fields)
         return report, candidate(report, event, full), report["fallback_reason"]
     except (
         ValueError,
@@ -187,11 +198,23 @@ def preview(event, full):
         TypeError,
         AttributeError,
     ) as error:
+        event.pop("merge_base", None)
         print(
             f"Comparison unavailable ({type(error).__name__}). Running full validation.",
             file=sys.stderr,
         )
         return None, None, "Invalid or unavailable Mac comparison"
+
+
+def unique_fields(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("Duplicate field in native selection or worker report")
+    return result
+
+
+def read_record(path):
+    return json.loads(path.read_text(), object_pairs_hook=unique_fields)
 
 
 def save(path, value):
@@ -203,6 +226,37 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def requested_scope(event, report, proposed, full):
+    if (
+        proposed
+        and eligible(event)
+        and report["mode"] == "affected"
+        and (POLICY == "production" or (POLICY == "test-only" and report["tests_only"]))
+        and (proposed["units"] or proposed["snapshots"])
+    ):
+        return "affected", proposed
+    return "full", full
+
+
+def required_schemes(assignment, env):
+    schemes = []
+    if assignment["units"]:
+        schemes.append(UNITS)
+    if (
+        assignment["snapshots"]
+        or subprocess.check_output(
+            ["bash", ".circleci/validate_snapshot_inventory.sh", "--needed"],
+            cwd=ROOT,
+            env=env,
+            text=True,
+            timeout=60,
+        ).strip()
+        != "no"
+    ):
+        schemes.append(SNAPSHOTS)
+    return schemes
+
+
 def prepare(env):
     event = identity(env)
     full = full_assignment(ROOT)
@@ -211,6 +265,7 @@ def prepare(env):
     # graph when introducing or changing policy, even on forced full runs.
     if fallback:
         validate_shortcuts(ROOT)
+    requested, assignment = requested_scope(event, report, proposed, full)
     selection = {
         "event": event,
         "builder": env["CIRCLE_WORKFLOW_JOB_ID"],
@@ -218,11 +273,13 @@ def prepare(env):
         "report": report,
         "candidate": proposed,
         "fallback": fallback,
-        "requested": "full",
-        "assignment": full,
+        "requested": requested,
+        "full": full,
+        "assignment": assignment,
+        "schemes": required_schemes(assignment, env),
     }
     save(BUILD / "selection.json", selection)
-    print("Requested full native validation.")
+    print(f"Requested {requested} native validation.", selection["schemes"])
     if proposed:
         print("Candidate units:", ", ".join(proposed["units"]) or "none")
         print("Candidate snapshot bundles:", ", ".join(proposed["snapshots"]) or "none")
@@ -244,42 +301,152 @@ def prepare(env):
 def validate_event(selection, env):
     expected = identity(env)
     actual = selection["event"]
+    report = selection["report"]
+    if report is not None:
+        if not eligible(expected):
+            raise ValueError(
+                "Stale builder selection. This event cannot use a preview."
+            )
+        expected["merge_base"] = git(
+            "merge-base", "--all", expected["base"], expected["head"]
+        )
     if (
-        any(actual.get(key) != value for key, value in expected.items())
+        actual != expected
+        or type(actual["version"]) is not int
         or not selection["builder"]
     ):
         raise ValueError("Stale builder selection")
-    if selection["requested"] != "full" or selection["assignment"] != full_assignment(
-        ROOT
-    ):
-        raise ValueError("Invalid native assignment")
-    if selection["report"] is not None:
+    full = full_assignment(ROOT)
+    proposed = selection["candidate"]
+    if report is not None:
         if (
-            candidate(selection["report"], actual, selection["assignment"])
-            != selection["candidate"]
+            not SHA.fullmatch(actual["merge_base"])
+            or selection["fallback"] != report["fallback_reason"]
+            or candidate(report, actual, full) != proposed
         ):
             raise ValueError("Builder proposal does not match its preview")
-    elif selection["candidate"] is not None or not selection["fallback"]:
+    elif proposed is not None or not selection["fallback"]:
         raise ValueError("Unexplained missing preview")
+    requested, assignment = requested_scope(actual, report, proposed, full)
+    if (
+        selection["full"] != full
+        or selection["requested"] != requested
+        or selection["assignment"] != assignment
+        or selection["schemes"] != required_schemes(assignment, env)
+    ):
+        raise ValueError("Invalid native assignment")
 
 
-def bind(env):
-    path = BUILD / "selection.json"
-    selection = json.loads(path.read_text())
+def builder_selection(env):
+    selection = read_record(BUILD / "selection.json")
     validate_event(selection, env)
     if selection["builder"] != env["CIRCLE_WORKFLOW_JOB_ID"]:
         raise ValueError("Builder identity changed")
-    manifest = test_artifacts.load_and_validate(BUILD)
-    if set(manifest["schemes"]) != {
-        "Stuff-iOS-FullTests",
-        "StuffSnapshotTests",
-    } or not manifest.get("groupedSuiteOwners"):
-        raise ValueError("Expected both full suites and grouped ownership")
+    return selection
+
+
+def build(env):
+    schemes = builder_selection(env)["schemes"]
+    scope = {
+        (UNITS, SNAPSHOTS): "--everything",
+        (UNITS,): "--all",
+        (SNAPSHOTS,): "--snapshots",
+    }[tuple(schemes)]
+    subprocess.run(
+        [
+            "./test",
+            scope,
+            "--build-artifacts",
+            str(BUILD),
+            "--no-generate",
+            "--skip-architecture",
+            "--skip-host-tests",
+        ],
+        cwd=ROOT,
+        check=True,
+    )
+
+
+def validate_manifest(selection, *, mac):
+    # The Linux verifier shares the build digest, not the Mac's absolute
+    # paths, architecture or Xcode installation.
+    path = BUILD / "manifest.json"
+    manifest = test_artifacts.load_and_validate(BUILD) if mac else read_record(path)
+    if (
+        type(manifest["formatVersion"]) is not int
+        or manifest["formatVersion"] != test_artifacts.FORMAT_VERSION
+        or manifest["commit"] != selection["event"]["head"]
+        or set(manifest["schemes"]) != set(selection["schemes"])
+    ):
+        raise ValueError("Wrong artifact revision or schemes")
+    if UNITS in selection["schemes"]:
+        groups = GroupedTestSuites.from_manifest_or_repository(
+            ROOT, path, require_manifest=True
+        )
+        if not groups.bundles.issubset(selection["full"]["units"]):
+            raise ValueError("Unknown grouped bundle in build")
+
+
+def bind(env):
+    selection = builder_selection(env)
+    validate_manifest(selection, mac=True)
     selection["manifest"] = digest(BUILD / "manifest.json")
-    save(path, selection)
+    save(BUILD / "selection.json", selection)
 
 
-def coverage(xml, expected, proposed, snapshots):
+def load_selection(env, *, mac=True):
+    selection = read_record(BUILD / "selection.json")
+    validate_event(selection, env)
+    if selection["manifest"] != digest(BUILD / "manifest.json"):
+        raise ValueError("Selection belongs to a different build")
+    validate_manifest(selection, mac=mac)
+    return selection
+
+
+def assigned(data, worker, env):
+    if worker == "units":
+        return data["units"]
+    index = int(env["CIRCLE_NODE_INDEX"])
+    if len(data["shards"]) != int(env["CIRCLE_NODE_TOTAL"]) or not 0 <= index < len(
+        data["shards"]
+    ):
+        raise ValueError("Invalid snapshot worker index")
+    return data["shards"][index]
+
+
+def worker_command(env, worker, *, run):
+    selection = load_selection(env, mac=not run)
+    names = assigned(selection["assignment"], worker, env)
+    path = Path(env["TEST_WORKDIR"]) / "assignment.txt"
+    content = "".join(name + "\n" for name in names)
+    if not run:
+        path.write_text(content)
+        print(f"Assigned {len(names)} {worker}: {json.dumps(names)}")
+        if not names:
+            compare(env, worker, None)
+        return
+    # Never give ./test an empty filter. Its default is a separate selection.
+    if not names or path.read_text() != content:
+        raise ValueError("Missing or changed worker assignment")
+    args = ["./test"]
+    if worker == "snapshots":
+        args.extend(["--snapshots", "--only-file", str(path), "--review", "--timings"])
+    else:
+        args.extend(names if selection["requested"] == "affected" else ["--all"])
+    args.extend(
+        [
+            "--shared",
+            "--os",
+            "27.2",
+            "--test-artifacts",
+            str(BUILD),
+            "--skip-architecture",
+        ]
+    )
+    subprocess.run(args, cwd=ROOT, check=True)
+
+
+def coverage(xml, expected, proposed, snapshots, *, full=None):
     executed, skipped, failed = set(), set(), {}
     identifiers = Counter()
     cases = ET.parse(xml).iter("testcase") if xml is not None else ()
@@ -299,7 +466,9 @@ def coverage(xml, expected, proposed, snapshots):
         "candidate": sorted(proposed) if proposed is not None else None,
         "actual": sorted(executed),
         "cases": sum(identifiers.values()),
-        "omitted": sorted(expected - proposed) if proposed is not None else None,
+        "omitted": sorted((full if full is not None else expected) - proposed)
+        if proposed is not None
+        else None,
         "missing": sorted(expected - executed),
         "unexpected": sorted((executed | skipped) - expected),
         "skipped_only": sorted(skipped - executed),
@@ -315,27 +484,19 @@ def coverage(xml, expected, proposed, snapshots):
 
 def compare(env, worker, xml):
     path = BUILD / "selection.json"
-    selection = json.loads(path.read_text())
-    validate_event(selection, env)
-    if selection["manifest"] != digest(BUILD / "manifest.json"):
-        raise ValueError("Selection belongs to a different build")
+    selection = load_selection(env, mac=False)
     snapshots = worker == "snapshots"
     index = int(env["CIRCLE_NODE_INDEX"]) if snapshots else 0
-
-    def assigned(data):
-        if not snapshots:
-            return set(data["units"])
-        if len(data["shards"]) != int(env["CIRCLE_NODE_TOTAL"]) or not 0 <= index < len(
-            data["shards"]
-        ):
-            raise ValueError("Invalid snapshot worker index")
-        return set(data["shards"][index])
-
-    expected = assigned(selection["assignment"])
-    proposed = assigned(selection["candidate"]) if selection["candidate"] else None
+    expected = set(assigned(selection["assignment"], worker, env))
+    proposed = (
+        set(assigned(selection["candidate"], worker, env))
+        if selection["candidate"]
+        else None
+    )
+    full = set(assigned(selection["full"], worker, env))
     if xml is None and expected:
         raise ValueError("Missing results for nonempty assignment")
-    result = coverage(xml, expected, proposed, snapshots)
+    result = coverage(xml, expected, proposed, snapshots, full=full)
     result.update(
         selection=digest(path),
         event=selection["event"],
@@ -346,6 +507,7 @@ def compare(env, worker, xml):
         url=env["CIRCLE_BUILD_URL"],
     )
     save(Path(env["TEST_WORKDIR"]) / "comparison.json", result)
+    save(BUILD.parent / "ci-results" / "results" / f"{worker}-{index}.json", result)
     print(
         "Native coverage:",
         json.dumps(
@@ -378,7 +540,12 @@ def main():
     commands = parser.add_subparsers(required=True, dest="command")
     commands.add_parser("prepare")
     commands.add_parser("bind")
-    commands.add_parser("empty-snapshots")
+    commands.add_parser("build")
+    commands.add_parser("needs-snapshots")
+    for action in ("assign", "run"):
+        commands.add_parser(action).add_argument(
+            "worker", choices=("units", "snapshots")
+        )
     for name in ("units", "snapshots"):
         commands.add_parser(name).add_argument("junit", type=Path)
     args = parser.parse_args()
@@ -386,8 +553,12 @@ def main():
         prepare(os.environ)
     elif args.command == "bind":
         bind(os.environ)
-    elif args.command == "empty-snapshots":
-        compare(os.environ, "snapshots", None)
+    elif args.command == "build":
+        build(os.environ)
+    elif args.command == "needs-snapshots":
+        print("yes" if SNAPSHOTS in builder_selection(os.environ)["schemes"] else "no")
+    elif args.command in ("assign", "run"):
+        worker_command(os.environ, args.worker, run=args.command == "run")
     else:
         compare(os.environ, args.command, args.junit)
 

@@ -46,7 +46,8 @@
     "jobs": [
       "Build iOS Tests",
       "Build & Test (iOS)",
-      "Snapshot Tests (iOS)"
+      "Snapshot Tests (iOS)",
+      "Verify iOS coverage"
     ]
   },
   "daily_where_audiences": {

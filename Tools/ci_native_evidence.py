@@ -22,6 +22,50 @@ def public_circleci_get(path):
         return json.load(response)
 
 
+def status_second(timestamp):
+    # GitHub statuses have whole-second precision. A status in the same
+    # second as CircleCI's fractional start time could be from a later run.
+    fmt = "%Y-%m-%dT%H:%M:%S.%f%z" if "." in timestamp else "%Y-%m-%dT%H:%M:%S%z"
+    return datetime.strptime(timestamp, fmt).replace(microsecond=0)
+
+
+def verified_coverage_jobs(items, names):
+    """Require one builder, both workers and their successful coverage check."""
+    if len(names) != 4 or len(items) != len(names):
+        return False
+    by_name = {item["name"]: item for item in items}
+    if (
+        len(by_name) != len(names)
+        or by_name.keys() != set(names)
+        or len({item["id"] for item in items}) != len(names)
+        or any(
+            item["status"] != "success" or not re.fullmatch(UUID, item["id"])
+            for item in items
+        )
+    ):
+        return False
+
+    # The configured names follow execution order. A retry can leave the
+    # same green job names but dependencies on workers from a different run.
+    builder, units, snapshots, verifier = names
+    for name, parents in (
+        (builder, ()),
+        (units, (builder,)),
+        (snapshots, (builder,)),
+        (verifier, (units, snapshots)),
+    ):
+        job = by_name[name]
+        required = {by_name[parent]["id"]: ["success"] for parent in parents}
+        dependencies = job.get("dependencies")
+        if (
+            not isinstance(dependencies, list)
+            or sorted(dependencies) != sorted(required)
+            or job.get("requires", {}) != required
+        ):
+            return False
+    return True
+
+
 def validated_native_run(
     get,
     head_sha,
@@ -103,16 +147,23 @@ def validated_native_run(
     # A slow workflow can post green results after a newer attempt failed.
     # Another validation started during this workflow makes reuse ambiguous.
     for status in statuses:
-        if status["context"] not in contexts | other_contexts:
+        if status["context"] == "ci/circleci: select-workflows":
+            # Setup can finish just after creating this workflow. Check its
+            # start and failures, including retries that never reached a worker.
+            if status["state"] == "success":
+                continue
+        elif status["context"] not in contexts | other_contexts:
             continue
         match = JOB_URL.fullmatch(status.get("target_url") or "")
         if match and match[1] == workflow_url:
+            if job_ids.get(match[2]) != status["context"].removeprefix(
+                "ci/circleci: "
+            ) or status["state"] not in ("pending", "success"):
+                return None
             continue
         if not status.get("created_at") or not workflow.get("created_at"):
             return None
-        if datetime.fromisoformat(
-            status["created_at"].replace("Z", "+00:00")
-        ) >= datetime.fromisoformat(workflow["created_at"].replace("Z", "+00:00")):
+        if status_second(status["created_at"]) >= status_second(workflow["created_at"]):
             return None
 
     # Match each advertised job ID to its actual name and successful outcome.
@@ -124,6 +175,8 @@ def validated_native_run(
         or {job["id"]: job["name"] for job in items} != job_ids
         or any(job["status"] != "success" for job in items)
     ):
+        return None
+    if not (skip_native or mr_review_only) and not verified_coverage_jobs(items, jobs):
         return None
 
     # The app posts the same job contexts for manual and PR workflows. Check

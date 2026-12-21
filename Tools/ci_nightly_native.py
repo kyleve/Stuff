@@ -9,12 +9,12 @@ import sys
 import time
 from urllib.error import HTTPError
 
+from Tools.ci_native_evidence import verified_coverage_jobs
 from Tools.circleci_pipeline import (
     Pipeline,
     PendingArchive,
     poll_result,
     request_json,
-    uuid,
 )
 from Tools.repository import repository_root
 
@@ -99,11 +99,7 @@ def main(*, transport=request_json, clock=time.monotonic, sleep=time.sleep):
 
         stage = "verify all native workers"
         jobs = client.items(f"workflow/{workflow}/job")
-        if (
-            sorted(job["name"] for job in jobs) != sorted(required)
-            or len({uuid(job["id"]) for job in jobs}) != len(required)
-            or any(job["status"] != "success" for job in jobs)
-        ):
+        if not verified_coverage_jobs(jobs, required):
             raise ValueError
         print(
             f"Full native validation passed for {sha} at https://app.circleci.com/workflow/{workflow}"

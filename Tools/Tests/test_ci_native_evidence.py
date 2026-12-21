@@ -1,3 +1,4 @@
+from copy import deepcopy
 import unittest
 from unittest.mock import Mock
 
@@ -10,7 +11,7 @@ WORKFLOW = "https://app.circleci.com/workflow/445a225a-8ba2-4e89-8aba-04ae1698d7
 PIPELINE = "8883c1e8-657c-4bc6-8562-50510a52b8b6"
 CONFIG = {
     "workflow": "Device validation",
-    "jobs": ["Compile", "Run tests"],
+    "jobs": ["Compile", "Run tests", "Snapshots", "Verify iOS coverage"],
     "skipped_job": "Skip validation",
     "mr_review_job": "Mr Review (iOS)",
 }
@@ -26,6 +27,19 @@ class NativeEvidenceTests(unittest.TestCase):
                 "target_url": f"{WORKFLOW}/job/0992afbb-abdb-459b-b528-{index:012x}",
             }
             for index, job in enumerate(CONFIG["jobs"], 1)
+        ]
+        ids = [status["target_url"].rsplit("/", 1)[1] for status in self.statuses]
+        self.items = [
+            {
+                "id": job_id,
+                "name": name,
+                "status": "success",
+                "dependencies": parents,
+                **({"requires": {p: ["success"] for p in parents}} if parents else {}),
+            }
+            for job_id, name, parents in zip(
+                ids, CONFIG["jobs"], [[], ids[:1], ids[:1], ids[1:3]]
+            )
         ]
         self.workflow = {
             "id": WORKFLOW.rsplit("/", 1)[1],
@@ -68,16 +82,7 @@ class NativeEvidenceTests(unittest.TestCase):
             f"pipeline/{PIPELINE}/values": self.values if values is None else values,
         }
         if job_page is None:
-            job_page = {
-                "items": [
-                    {
-                        "id": status["target_url"].rsplit("/", 1)[-1],
-                        "name": status["context"].removeprefix("ci/circleci: "),
-                        "status": "success",
-                    }
-                    for status in self.statuses
-                ]
-            }
+            job_page = {"items": self.items}
         circle[f"workflow/{self.workflow['id']}/job"] = job_page
         result = validated_native_run(
             get,
@@ -170,7 +175,7 @@ class NativeEvidenceTests(unittest.TestCase):
             return self.evidence(statuses, job_page=jobs, values=values, **scope)
 
         self.assertEqual(scoped([status]), WORKFLOW)
-        self.assertEqual(scoped([status, *self.statuses]), WORKFLOW)
+        self.assertIsNone(scoped([status, *self.statuses]))
         self.assertIsNone(scoped([*self.statuses, status]))
         self.assertIsNone(self.evidence([status, *self.statuses]))
         self.assertIsNone(self.evidence([status], skip_native=True))
@@ -221,26 +226,84 @@ class NativeEvidenceTests(unittest.TestCase):
         other["created_at"] = "2026-12-01T10:00:59Z"
         self.assertEqual(self.evidence([*self.statuses, other]), WORKFLOW)
 
+    def test_newer_setup_cannot_hide_behind_green_workers(self):
+        self.workflow["created_at"] = "2026-12-01T10:01:00.61Z"
+        setup = {
+            **self.statuses[0],
+            "context": "ci/circleci: select-workflows",
+            "target_url": self.statuses[0]["target_url"].replace(
+                "445a225a", "445a225b"
+            ),
+            "created_at": "2026-12-01T10:01:01Z",
+        }
+        start = {**setup, "state": "pending", "created_at": "2026-12-01T10:00:59Z"}
+        original = [*self.statuses, setup, start]
+        self.assertEqual(self.evidence(original), WORKFLOW)
+        ambiguous = {**start, "created_at": "2026-12-01T10:01:00Z"}
+        self.assertIsNone(self.evidence([*original, ambiguous]))
+        for state in ("pending", "failure", "error"):
+            with self.subTest(state=state):
+                self.assertIsNone(self.evidence([{**setup, "state": state}, *original]))
+
     def test_full_evidence_requires_every_real_successful_job_and_id(self):
-        items = [
-            {
-                "id": status["target_url"].rsplit("/", 1)[-1],
-                "name": status["context"].removeprefix("ci/circleci: "),
-                "status": "success",
-            }
-            for status in self.statuses
-        ]
+        items = self.items
         for jobs in (
             items[:-1],
             items + [items[0]],
-            [items[0], {**items[1], "status": "failed"}],
-            [items[0], {**items[1], "name": "WhereCore Tests (iOS)"}],
-            [{**items[0], "id": items[1]["id"]}, {**items[1], "id": items[0]["id"]}],
+            [items[0], {**items[1], "status": "failed"}, *items[2:]],
+            [items[0], {**items[1], "name": "WhereCore Tests (iOS)"}, *items[2:]],
+            [
+                {**items[0], "id": items[1]["id"]},
+                {**items[1], "id": items[0]["id"]},
+                *items[2:],
+            ],
+            [*items[:-1], {**items[-1], "status": "failed"}],
         ):
             with self.subTest(jobs=jobs):
                 self.assertIsNone(
                     self.evidence(self.statuses, job_page={"items": jobs})
                 )
+
+    def test_legacy_jobs_do_not_prove_coverage_even_with_the_old_config(self):
+        old = {**CONFIG, "jobs": CONFIG["jobs"][:-1]}
+        self.assertIsNone(
+            self.evidence(
+                self.statuses[:-1], config=old, job_page={"items": self.items[:-1]}
+            )
+        )
+
+    def test_verifier_and_workers_require_success_of_the_exact_parent_ids(self):
+        self.items[-1]["dependencies"].reverse()
+        self.items.reverse()
+        self.assertEqual(self.evidence(self.statuses), WORKFLOW)
+        for index in (0, 1, 2):
+            for field, value in (
+                ("dependencies", [PIPELINE]),
+                ("dependencies", []),
+                ("requires", {PIPELINE: ["success"]}),
+                ("requires", {}),
+                (
+                    "requires",
+                    {
+                        p: ["success", "failed"]
+                        for p in self.items[index]["dependencies"]
+                    },
+                ),
+            ):
+                with self.subTest(job=index, field=field, value=value):
+                    items = deepcopy(self.items)
+                    items[index][field] = value
+                    self.assertIsNone(
+                        self.evidence(self.statuses, job_page={"items": items})
+                    )
+
+    def test_rerun_cannot_hide_a_different_worker_or_failed_verifier(self):
+        for old in (
+            {**self.statuses[1], "target_url": f"{WORKFLOW}/job/{PIPELINE}"},
+            {**self.statuses[-1], "state": "failure"},
+        ):
+            with self.subTest(old=old):
+                self.assertIsNone(self.evidence([*self.statuses, old]))
 
     def test_newer_failure_pending_or_untrusted_status_supersedes_success(self):
         for changed in [

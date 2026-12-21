@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import selection
 
 
-class SelectionTests(unittest.TestCase):
+class SelectionFixture(unittest.TestCase):
     def setUp(self):
         self.env = {
             "CI_EVENT": "pull_request",
@@ -65,11 +65,18 @@ class SelectionTests(unittest.TestCase):
         }
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.root = Path(temp.name)
-        self.env["TEST_WORKDIR"] = temp.name
+        self.root = Path(temp.name) / "ci-test-build"
+        self.root.mkdir()
+        self.env["TEST_WORKDIR"] = str(self.root)
         self.path = self.root / "selection.json"
         self.manifest = self.root / "manifest.json"
-        self.manifest.write_text("{}")
+        self.record = {
+            "commit": self.env["CI_HEAD_SHA"],
+            "formatVersion": selection.test_artifacts.FORMAT_VERSION,
+            "schemes": {selection.UNITS: "unit", selection.SNAPSHOTS: "snapshots"},
+            "groupedSuiteOwners": {"Suite": "AppTests"},
+        }
+        selection.save(self.manifest, self.record)
         self.xml = self.root / "results.xml"
         for mock in (
             patch.object(selection, "BUILD", self.root),
@@ -86,10 +93,9 @@ class SelectionTests(unittest.TestCase):
             patch.object(
                 selection.test_artifacts,
                 "load_and_validate",
-                return_value={
-                    "schemes": ["Stuff-iOS-FullTests", "StuffSnapshotTests"],
-                    "groupedSuiteOwners": {"Suite": "AppTests"},
-                },
+                side_effect=lambda root: json.loads(
+                    (root / "manifest.json").read_text()
+                ),
             ),
         ):
             mock.start()
@@ -115,6 +121,19 @@ class SelectionTests(unittest.TestCase):
         selection.bind(self.env)
         return json.loads(self.path.read_text())
 
+    def propose(self, *names, tests_only=True):
+        self.report.update(
+            selected=sorted(names),
+            skipped=sorted(
+                set(self.full["units"] + self.full["snapshots"]) - set(names)
+            ),
+            reasons={name: ["A.swift"] for name in names},
+            tests_only=tests_only,
+        )
+        self.preview.return_value = json.dumps(self.report)
+
+
+class SelectionTests(SelectionFixture):
     def test_pinned_preview_runs_once_and_all_suites_still_run(self):
         actual = self.build()
         self.preview.assert_called_once()
@@ -130,6 +149,154 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(actual["report"], self.report)
         self.assertEqual(actual["requested"], "full")
         self.assertEqual(actual["manifest"], selection.digest(self.manifest))
+
+    def test_rollout_settings_filter_only_eligible_scopes(self):
+        for policy, tests_only, expected in (
+            ("compare", True, "full"),
+            ("unknown", True, "full"),
+            (None, True, "full"),
+            ("test-only", False, "full"),
+            ("test-only", True, "affected"),
+            ("production", False, "affected"),
+        ):
+            with (
+                self.subTest(policy=policy, tests_only=tests_only),
+                patch.object(selection, "POLICY", policy),
+            ):
+                self.propose("AppTests", "OneSnapshotTests", tests_only=tests_only)
+                data = self.build()
+                self.assertEqual(data["requested"], expected)
+                self.assertEqual(
+                    data["assignment"],
+                    data["full" if expected == "full" else "candidate"],
+                )
+
+    @patch.object(selection, "POLICY", "production")
+    def test_manual_missing_preview_and_unsafe_fallback_still_build_full(self):
+        with patch.dict(self.env, CI_VALIDATION_SCOPE="full"):
+            self.assertEqual(self.build()["assignment"], self.full)
+        self.preview.return_value = "{}"
+        self.assertEqual(self.build()["requested"], "full")
+        self.propose(*self.full["units"], *self.full["snapshots"], tests_only=False)
+        self.report.update(mode="full", fallback_reason="Unsafe Git mode")
+        self.preview.return_value = json.dumps(self.report)
+        self.assertEqual(self.build()["requested"], "full")
+
+    @patch.object(selection, "POLICY", "test-only")
+    @patch.object(selection.subprocess, "run")
+    def test_filtered_units_use_logical_names_and_empty_snapshots_never_execute(
+        self, run
+    ):
+        self.propose("AppTests")
+        self.preview.side_effect = lambda command, **kw: (
+            "no\n" if command[0] == "bash" else json.dumps(self.report)
+        )
+        self.record["schemes"].pop(selection.SNAPSHOTS)
+        selection.save(self.manifest, self.record)
+        self.build()
+        selection.build(self.env)
+        self.assertEqual(run.call_args.args[0][:2], ["./test", "--all"])
+        selection.worker_command(self.env, "units", run=False)
+        selection.worker_command(self.env, "units", run=True)
+        self.assertEqual(
+            run.call_args.args[0],
+            [
+                "./test",
+                "AppTests",
+                "--shared",
+                "--os",
+                "27.2",
+                "--test-artifacts",
+                str(self.root),
+                "--skip-architecture",
+            ],
+        )
+        run.reset_mock()
+        self.env["CIRCLE_NODE_TOTAL"] = "2"
+        selection.worker_command(self.env, "snapshots", run=False)
+        result = json.loads(
+            (self.root.parent / "ci-results/results/snapshots-0.json").read_text()
+        )
+        self.assertEqual(result["cases"], 0)
+        self.assertEqual(result["omitted"], self.full["shards"][0])
+        with self.assertRaisesRegex(ValueError, "assignment"):
+            selection.worker_command(self.env, "snapshots", run=True)
+        run.assert_not_called()
+
+    @patch.object(selection, "POLICY", "production")
+    def test_inventory_enumeration_keeps_snapshot_scheme_with_unit_only_work(self):
+        self.propose("AppTests")
+        self.preview.side_effect = lambda command, **kw: (
+            "yes\n" if command[0] == "bash" else json.dumps(self.report)
+        )
+        value = self.build()
+        self.assertEqual(value["schemes"], [selection.UNITS, selection.SNAPSHOTS])
+        self.assertFalse(value["assignment"]["snapshots"])
+
+    @patch.object(selection, "POLICY", "production")
+    @patch.object(selection.subprocess, "run")
+    def test_snapshots_only_intersect_intake_and_require_unchanged_assignment(
+        self, run
+    ):
+        self.propose("OneSnapshotTests")
+        self.record["schemes"].pop(selection.UNITS)
+        self.record.pop("groupedSuiteOwners")
+        selection.save(self.manifest, self.record)
+        self.build()
+        selection.build(self.env)
+        self.assertEqual(run.call_args.args[0][:2], ["./test", "--snapshots"])
+        selection.worker_command(self.env, "units", run=False)
+        self.assertEqual((self.root / "assignment.txt").read_text(), "")
+        self.env.update(CIRCLE_NODE_TOTAL="2", CIRCLE_NODE_INDEX="1")
+        selection.worker_command(self.env, "snapshots", run=False)
+        path = self.root / "assignment.txt"
+        self.assertEqual(path.read_text(), "OneSnapshotTests/Intake\n")
+        selection.worker_command(self.env, "snapshots", run=True)
+        self.assertEqual(
+            run.call_args.args[0][:4],
+            ["./test", "--snapshots", "--only-file", str(path)],
+        )
+        path.write_text("TwoSnapshotTests/B\n")
+        with self.assertRaisesRegex(ValueError, "assignment"):
+            selection.worker_command(self.env, "snapshots", run=True)
+
+    @patch.object(selection, "POLICY", "test-only")
+    def test_invalid_build_map_and_tampered_policy_are_rejected(self):
+        data = self.build()
+        self.assertEqual(data["requested"], "affected")
+        for key, value in (
+            ("schemes", [selection.SNAPSHOTS]),
+            ("assignment", self.full),
+            ("requested", "full"),
+        ):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                selection.validate_event({**data, key: value}, self.env)
+        for key, value in (
+            ("groupedSuiteOwners", {}),
+            ("groupedSuiteOwners", {"Suite": "FakeTests"}),
+            ("schemes", {}),
+            ("commit", "0" * 40),
+        ):
+            selection.save(self.manifest, {**self.record, key: value})
+            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                self.build()
+        with (
+            patch.object(selection, "POLICY", "compare"),
+            self.assertRaisesRegex(ValueError, "Stale"),
+        ):
+            selection.validate_event(data, self.env)
+
+    @patch.object(selection, "POLICY", "test-only")
+    def test_full_vs_executed_counts_remain_distinct_after_filtering(self):
+        self.build()
+        self.xml.write_text(
+            '<testsuites><testcase file="AppTests/A" id="a"/></testsuites>'
+        )
+        selection.compare(self.env, "units", self.xml)
+        result = json.loads((self.root / "comparison.json").read_text())
+        self.assertEqual(result["assigned"], ["AppTests"])
+        self.assertEqual(result["omitted"], ["OtherTests"])
+        self.assertFalse(result["missing"])
 
     def test_missing_preflight_or_force_cannot_be_overridden_by_a_valid_preview(self):
         for changes in (
@@ -163,6 +330,7 @@ class SelectionTests(unittest.TestCase):
     def test_corrupt_preview_does_not_reduce_the_assignment(self):
         for changes in (
             {"format_version": 1},
+            {"format_version": 2.0},
             {"comparison": {**self.report["comparison"], "merge_base": "0" * 40}},
             {
                 "comparison": {
@@ -185,6 +353,20 @@ class SelectionTests(unittest.TestCase):
                 self.assertIsNone(actual["candidate"])
                 self.assertEqual(actual["assignment"], self.full)
                 self.assertTrue(actual["fallback"])
+
+    def test_ambiguous_preview_runs_full_but_ambiguous_handoff_fails(self):
+        self.preview.return_value = '{"mode":"full",' + json.dumps(self.report)[1:]
+        data = self.build()
+        self.assertIsNone(data["candidate"])
+        self.assertEqual(data["assignment"], self.full)
+        for edit in ({"version": 2.0}, {"unknown": "value"}):
+            with self.subTest(edit=edit), self.assertRaisesRegex(ValueError, "Stale"):
+                selection.validate_event(
+                    {**data, "event": {**data["event"], **edit}}, self.env
+                )
+        self.path.write_text('{"requested":"affected",' + self.path.read_text()[1:])
+        with self.assertRaisesRegex(ValueError, "Duplicate field"):
+            selection.load_selection(self.env)
 
     def test_wrong_pipeline_worker_or_changed_manifest_cannot_supply_results(self):
         value = self.build()

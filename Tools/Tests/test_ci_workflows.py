@@ -805,7 +805,7 @@ class CIWorkflowTests(unittest.TestCase):
         for check in ("mr_review_tests.py hydrate", "mr_review_tests.py verify"):
             self.assertIn(check, json.dumps(steps))
 
-    def test_comparison_keeps_full_coverage_and_binds_the_builder_artifact(self):
+    def test_mac_selection_precedes_the_build_and_binds_the_worker_artifact(self):
         jobs = self.continued["jobs"]
         self.assertNotIn("where-core-ios", jobs)
         steps = jobs["build-ios-tests"]["steps"]
@@ -815,9 +815,7 @@ class CIWorkflowTests(unittest.TestCase):
             if isinstance(step, dict)
         ]
         preview = commands.index("python3 .circleci/selection.py prepare")
-        build = next(
-            i for i, command in enumerate(commands) if "./test --everything" in command
-        )
+        build = commands.index("python3 .circleci/selection.py build")
         bind = commands.index("python3 .circleci/selection.py bind")
         self.assertLess(preview, build)
         self.assertLess(build, bind)
@@ -828,20 +826,24 @@ class CIWorkflowTests(unittest.TestCase):
         )
         self.assertIn("selection.json", paths)
         self.assertIn("manifest.json", paths)
-        for job, scope, scheme in (
-            ("test-ios", "--all", "Stuff-iOS-FullTests"),
-            ("snapshot", "--snapshots", "StuffSnapshotTests"),
+        for job, worker, scheme in (
+            ("test-ios", "units", "Stuff-iOS-FullTests"),
+            ("snapshot", "snapshots", "StuffSnapshotTests"),
         ):
             steps = jobs[job]["steps"]
-            self.assertIn("pin_validation_event", steps)
-            self.assertIn("./test " + scope, json.dumps(steps))
+            self.assertEqual(steps[0], "pin_validation_event")
+            self.assertEqual(steps[1]["prepare_worker"]["worker"], worker)
+            self.assertIn(f"selection.py run {worker}", json.dumps(steps))
             export = next(
                 step["export_test_results"]
                 for step in steps
                 if "export_test_results" in step
             )
             self.assertEqual(scheme, export["scheme"])
-            self.assertTrue(any("compare_results" in step for step in steps))
+            comparison = next(
+                s["compare_results"] for s in steps if "compare_results" in s
+            )
+            self.assertEqual(comparison["worker"], worker)
         self.assertIn(
             "--require-scheme",
             json.dumps(self.continued["commands"]["export_test_results"]),
@@ -862,6 +864,203 @@ class CIWorkflowTests(unittest.TestCase):
             pins["CI_VALIDATION_SCOPE"], "<< pipeline.parameters.validation_scope >>"
         )
 
+    def test_build_skips_fixture_only_with_positive_unit_only_evidence(self):
+        steps = self.continued["jobs"]["build-ios-tests"]["steps"]
+        scripts = [
+            step["run"]["command"]
+            for step in steps
+            if "run" in step
+            and "installer_snapshot_fixture.py" in step["run"]["command"]
+        ]
+        self.assertEqual(len(scripts), 2)
+        stub = """
+            python3() {
+                if [[ "$2" == needs-snapshots ]]; then
+                    echo "$NEEDS_SNAPSHOTS"
+                    return "$STATUS"
+                fi
+                echo "$2"
+            }
+        """
+        for decision, status, success in (
+            ("yes", 0, True),
+            ("no", 0, True),
+            ("no", 42, False),
+            ("unknown", 0, False),
+        ):
+            with (
+                self.subTest(decision=decision, status=status),
+                tempfile.TemporaryDirectory() as root,
+            ):
+                result = subprocess.run(
+                    ["bash", "-e", "-c", stub + "\n".join(scripts)],
+                    cwd=root,
+                    env={
+                        "TEST_WORKDIR": root,
+                        "NEEDS_SNAPSHOTS": decision,
+                        "STATUS": str(status),
+                    },
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(result.returncode == 0, success, result.stderr)
+                self.assertEqual(
+                    result.stdout.strip(), "prepare" if decision == "yes" else ""
+                )
+                if success:
+                    key = (Path(root) / "installer-site-fixture.key").read_text()
+                    self.assertEqual(
+                        key.strip(), "key" if decision == "yes" else "no-snapshots"
+                    )
+
+    def test_workers_fail_on_missing_assignments_and_skip_only_verified_empty_work(
+        self,
+    ):
+        commands = self.continued["commands"]
+        prepare = commands["prepare_worker"]["steps"]
+        index = next(i for i, step in enumerate(prepare) if "run" in step)
+        preflight = prepare[index]["run"]["command"]
+        self.assertLess(
+            prepare.index({"attach_workspace": {"at": "ci-test-build"}}),
+            index,
+        )
+        self.assertEqual(prepare[-1], "validate_simulator_environment")
+        simulator = commands["validate_simulator_environment"]["steps"][0]["run"][
+            "command"
+        ]
+        stub = """
+            xcrun() { echo "iOS 27.2 test"; }
+            function ./simulator { echo test; }
+            python3() {
+                case "$2" in
+                    assign)
+                        case "$MODE" in
+                            missing) return 0 ;;
+                            stale) return 42 ;;
+                            no-report) touch "$TEST_WORKDIR/assignment.txt" ;;
+                            empty) touch "$TEST_WORKDIR/assignment.txt"
+                                   echo '{}' > "$TEST_WORKDIR/comparison.json" ;;
+                            assigned) echo "Suite" > "$TEST_WORKDIR/assignment.txt" ;;
+                        esac ;;
+                    run) echo "Executed $3" ;;
+                    *) exit 1 ;;
+                esac
+            }
+        """
+        for job, worker in (("test-ios", "units"), ("snapshot", "snapshots")):
+            steps = self.continued["jobs"][job]["steps"]
+            execute = next(
+                s["run_with_timeout"]["command"]
+                for s in steps
+                if "run_with_timeout" in s
+            )
+            script = "\n".join(
+                (
+                    stub,
+                    preflight.replace("<< parameters.worker >>", worker),
+                    'source "$BASH_ENV"',
+                    f"(\n{simulator}\n)",
+                    execute,
+                )
+            )
+            for mode, inventory in (
+                ("assigned", "no"),
+                ("empty", "no"),
+                ("empty", "yes"),
+                ("stale", "no"),
+                ("missing", "no"),
+                ("no-report", "no"),
+            ):
+                with (
+                    self.subTest(job=job, mode=mode, inventory=inventory),
+                    tempfile.TemporaryDirectory() as root,
+                ):
+                    (Path(root) / ".circleci").mkdir()
+                    (
+                        Path(root) / ".circleci/validate_snapshot_inventory.sh"
+                    ).write_text(f'[[ "$1" == --needed ]] && echo {inventory}\n')
+                    env = Path(root) / "env"
+                    env.touch()
+                    result = subprocess.run(
+                        ["bash", "-e", "-c", script],
+                        env={"TEST_WORKDIR": root, "BASH_ENV": str(env), "MODE": mode},
+                        cwd=root,
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertEqual(
+                        result.returncode == 0,
+                        mode in ("assigned", "empty"),
+                        result.stderr,
+                    )
+                    self.assertEqual(
+                        f"Executed {worker}" in result.stdout, mode == "assigned"
+                    )
+                    self.assertEqual(
+                        "Selected simulator: test" in result.stdout,
+                        mode == "assigned"
+                        or (worker == "units" and inventory == "yes"),
+                    )
+
+    def test_coverage_depends_on_every_native_worker_and_uses_the_shared_workspace(
+        self,
+    ):
+        jobs = self.continued["jobs"]
+        workflow = {
+            key: value
+            for item in self.native_workflow["jobs"]
+            for key, value in item.items()
+        }
+        self.assertEqual(workflow["verify-coverage"]["name"], "Verify iOS coverage")
+        self.assertEqual(
+            set(workflow["verify-coverage"]["requires"]),
+            {workflow[key]["name"] for key in ("test-ios", "snapshot")},
+        )
+        for key in ("test-ios", "snapshot"):
+            self.assertEqual(
+                workflow[key]["requires"], [workflow["build-ios-tests"]["name"]]
+            )
+        comparison = self.continued["commands"]["compare_results"]["steps"]
+        self.assertEqual(
+            comparison[-1],
+            {"persist_to_workspace": {"root": "ci-results", "paths": ["results"]}},
+        )
+        snapshots = jobs["snapshot"]["steps"]
+        self.assertIn(
+            './snapshot-shards hydrate --assignment "$assignment"',
+            str(snapshots),
+        )
+        self.assertIn(
+            '--assignment "$TEST_WORKDIR/assignment.txt"',
+            str(snapshots),
+        )
+        self.assertLess(
+            next(i for i, s in enumerate(snapshots) if "compare_results" in s),
+            next(
+                i
+                for i, s in enumerate(snapshots)
+                if "circleci-agent step halt" in str(s)
+            ),
+        )
+        verifier = jobs["verify-coverage"]
+        self.assertEqual(verifier["executor"], "linux")
+        self.assertEqual(verifier["environment"]["GIT_LFS_SKIP_SMUDGE"], "1")
+        steps = verifier["steps"]
+        self.assertEqual(
+            steps[:3],
+            [
+                "checkout_without_lfs",
+                "pin_validation_event",
+                {"attach_workspace": {"at": "ci-test-build"}},
+            ],
+        )
+        self.assertEqual(
+            steps[3]["run"]["command"], "python3 .circleci/verify_coverage.py"
+        )
+        self.assertEqual(
+            steps[4]["store_artifacts"]["path"], "ci-test-build/coverage.json"
+        )
+
     def test_circleci_only_allocates_workers_for_the_selected_scope(self):
         workflow = self.native_workflow
         self.assertIn(
@@ -869,11 +1068,12 @@ class CIWorkflowTests(unittest.TestCase):
         )
         self.assertIn('pipeline.git.branch == "main"', workflow["when"])
         self.assertIn("NO-CI", workflow["when"])
+        native = {"build-ios-tests", "test-ios", "snapshot", "verify-coverage"}
         jobs = {
-            "full": {"build-ios-tests", "test-ios", "snapshot"},
+            "full": native,
             "skip": {"validation-skipped"},
             "mr_review": {"mr-review-ios"},
-            "candidate": {"build-ios-tests", "test-ios", "snapshot"},
+            "candidate": native,
         }
         for manual, scope in itertools.product((False, True), jobs):
             values = {

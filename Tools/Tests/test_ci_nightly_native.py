@@ -43,10 +43,22 @@ class NightlyServer(CircleCIServer):
         }
         self.workflows[0]["name"] = "iOS CI"
         self.workflows.append(setup_workflow("success"))
+        builder, units, snapshots, verifier = [
+            f"0992afbb-abdb-459b-b528-{index:012x}" for index in range(4)
+        ]
         self.jobs = [
-            {"name": name, "status": "success", "id": f"{index:032x}"}
-            for index, name in enumerate(
-                ("Build iOS Tests", "Build & Test (iOS)", "Snapshot Tests (iOS)"), 1
+            {
+                "name": name,
+                "status": "success",
+                "id": job_id,
+                "dependencies": parents,
+                "requires": {parent: ["success"] for parent in parents},
+            }
+            for job_id, name, parents in (
+                (builder, "Build iOS Tests", []),
+                (units, "Build & Test (iOS)", [builder]),
+                (snapshots, "Snapshot Tests (iOS)", [builder]),
+                (verifier, "Verify iOS coverage", [units, snapshots]),
             )
         ]
 
@@ -194,6 +206,9 @@ class NightlyNativeTests(unittest.TestCase):
         first, *rest = self.server.jobs
         for jobs in (
             rest,
+            [first, *rest[:-1]],
+            [first, *rest[:-1], {**rest[-1], "dependencies": [first["id"]]}],
+            [first, *rest[:-1], {**rest[-1], "status": "failed"}],
             [first, first, *rest],
             [{**first, "status": "failed"}, *rest],
             [{**first, "id": rest[0]["id"]}, *rest],

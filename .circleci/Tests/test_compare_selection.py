@@ -1,5 +1,6 @@
 """Exercise the offline comparison on one synthetic full run."""
 
+import json
 from pathlib import Path
 import sys
 import tempfile
@@ -9,6 +10,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import compare_selection as compare
 import selection
+from verify_coverage import assignments
 from Tools.Tests import test_ci_actions_evidence
 
 
@@ -53,6 +55,7 @@ class ComparisonTests(unittest.TestCase):
                 "report": {"tla_specs": []},
                 "candidate": proposal,
                 "assignment": full,
+                "full": full,
                 "requested": "full",
             },
         )
@@ -74,8 +77,8 @@ class ComparisonTests(unittest.TestCase):
             mock.start()
             self.addCleanup(mock.stop)
         self.workers = []
-        for (name, index), assigned in compare.assignments(full).items():
-            selected = compare.assignments(proposal)[name, index]
+        for (name, index), assigned in assignments(full).items():
+            selected = assignments(proposal)[name, index]
             self.workers.append(
                 {
                     "event": self.event,
@@ -117,6 +120,23 @@ class ComparisonTests(unittest.TestCase):
             },
         )
         self.assertEqual(result["coverage"]["snapshots-1"]["omitted"], 1)
+
+    def test_saved_v1_comparison_has_no_separate_full_inventory(self):
+        builder = json.loads(self.path.read_text())
+        builder.pop("full")
+        self.event["version"] = 1
+        builder["event"] = self.event
+        selection.save(self.path, builder)
+        for worker in self.workers:
+            worker["selection"] = selection.digest(self.path)
+        self.assertFalse(self.summary()["failures"])
+
+    def test_current_comparison_requires_the_full_inventory(self):
+        builder = json.loads(self.path.read_text())
+        builder.pop("full")
+        selection.save(self.path, builder)
+        with self.assertRaisesRegex(ValueError, "Expected a full comparison"):
+            self.summary()
 
     def test_failed_host_step_and_omitted_case_are_both_visible(self):
         self.host["conclusion"] = "failure"
