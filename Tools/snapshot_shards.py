@@ -13,7 +13,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 from repository import TEST_PROJECT_MANIFEST, repository_root
-from test_selection import declarations, target_sources
+from test_selection import declarations, git_changes, owns_path, target_sources
 
 
 ROOT = repository_root(__file__)
@@ -41,16 +41,50 @@ def load_plan(path):
     return plan
 
 
-def snapshot_source_roots(repo):
+def snapshot_sources(repo):
     project = (repo / TEST_PROJECT_MANIFEST).read_text()
-    roots = {}
+    sources = {}
     for bundle, target in declarations(project).items():
         if not bundle.endswith("SnapshotTests"):
             continue
         try:
-            sources = target_sources(target)
+            sources[bundle] = target_sources(target)
         except ValueError as error:
             raise ValueError(f"{bundle}: {error}") from error
+    if not sources:
+        raise ValueError(f"{TEST_PROJECT_MANIFEST} has no snapshot test targets")
+    return sources
+
+
+def needs_enumeration(repo, base):
+    changed, _, fallback = git_changes(repo, base, "HEAD")
+    if fallback:
+        return True
+    inputs = [
+        "Apps/Project.swift",
+        TEST_PROJECT_MANIFEST.as_posix(),
+        "Workspace.swift",
+        "Tuist/Package.swift",
+        "Tuist/ProjectDescriptionHelpers",
+        "Tools/test_selection.py",
+        "Tools/snapshot_shards.py",
+        ".circleci/validate_snapshot_inventory.sh",
+    ]
+    # A shared helper can declare tests outside the snapshot suite roots.
+    # Check every Swift input compiled into a snapshot target, even deletions.
+    swift_inputs = inputs + [
+        pattern for paths in snapshot_sources(repo).values() for pattern in paths
+    ]
+    for path in changed:
+        patterns = swift_inputs if path.endswith(".swift") else inputs
+        if any(owns_path(pattern, path) for pattern in patterns):
+            return True
+    return False
+
+
+def snapshot_source_roots(repo):
+    roots = {}
+    for bundle, sources in snapshot_sources(repo).items():
         snapshot_roots = [
             source.removesuffix("/**")
             for source in sources
@@ -64,8 +98,6 @@ def snapshot_source_roots(repo):
                     f"duplicate snapshot source path in {TEST_PROJECT_MANIFEST}: {source}"
                 )
             roots[source] = bundle
-    if not roots:
-        raise ValueError(f"{TEST_PROJECT_MANIFEST} has no snapshot test targets")
     return roots
 
 
@@ -455,6 +487,12 @@ def parse_args():
     check = subparsers.add_parser("check", help="validate the checked-in plan")
     check.add_argument("--repo", type=pathlib.Path, default=ROOT)
 
+    needed = subparsers.add_parser(
+        "needs-enumeration",
+        help="check whether changes through HEAD need Xcode enumeration",
+    )
+    needed.add_argument("--base", required=True)
+
     listing = subparsers.add_parser("list", help="print one shard")
     listing.add_argument("shard", type=int)
     listing.add_argument("--repo", type=pathlib.Path, default=ROOT)
@@ -504,6 +542,8 @@ def main():
                 f"Snapshot shard plan is valid: {len(inventory)} suites "
                 f"in {len(partition) - 1} planned shards plus intake ({counts})."
             )
+        elif args.command == "needs-enumeration":
+            print("yes" if needs_enumeration(ROOT, args.base) else "no")
         elif args.command == "list":
             _, partition = execution_partition(plan, args.repo.resolve())
             selected = selected_shard(partition, args.shard, args.total)

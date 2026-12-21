@@ -345,11 +345,13 @@ Tuist resolves the `//` prefix from the repository root when the array contains 
 Arrays can span lines and include shared support files. Only `SnapshotTests/**`
 paths define suite roots. Unsupported declarations fail before shard selection.
 
-Changes to the manifests, snapshot Swift sources or the inventory check itself
-also trigger unfiltered Xcode discovery. After exporting unit test results,
-the CircleCI unit worker uses its booted simulator and the attached snapshot
-scheme to check the source inventory against every compiled suite. This catches
-a suite missing from every shard’s selection.
+`./snapshot-shards needs-enumeration --base <sha>` checks the committed changes
+through HEAD. Changes to the project manifests, the inventory check itself or
+any Swift source compiled into a snapshot target trigger Xcode discovery.
+This includes shared helpers such as `Where/WhereUI/Tests/Support/TestStore.swift`.
+Even a helper can introduce a test outside the suite roots. The CircleCI unit
+worker checks the source inventory against the entire compiled snapshot scheme,
+including when no unit tests are assigned. Missing history requires enumeration.
 
 `./snapshot-shards hydrate --assignment assignment.txt` fetches the tracked PNGs in
 each assigned suite's `__Snapshots__` directory, including theme and trait

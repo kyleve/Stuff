@@ -6,9 +6,8 @@ needed=yes
 # A missing base, a failed diff or a forced full run needs the complete scheme.
 if [[ ${CI_EVENT:-} == pull_request && ${CI_VALIDATION_SCOPE:-} == candidate &&
       ${CI_BASE_SHA:-} =~ ^[a-f0-9]{40}$ && ${CI_HEAD_SHA:-} == "$(git rev-parse HEAD)" ]] &&
-    git diff --quiet "$CI_BASE_SHA...$CI_HEAD_SHA" -- Apps/Project.swift Tests/Project.swift Workspace.swift \
-        Tuist/Package.swift Tuist/ProjectDescriptionHelpers Tools/test_selection.py Tools/snapshot_shards.py \
-        ':(glob)**/SnapshotTests/**/*.swift' .circleci/validate_snapshot_inventory.sh; then
+    decision="$(./snapshot-shards needs-enumeration --base "$CI_BASE_SHA")" &&
+    [[ "$decision" == no ]]; then
     needed=no
 fi
 
