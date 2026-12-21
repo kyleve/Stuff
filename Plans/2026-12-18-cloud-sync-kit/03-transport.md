@@ -81,6 +81,12 @@ Deliver the tablet edit and the phone's outer commit to a clean reader in both o
 
 Carry the commit identity, author and time, ordered direct changes and children, original field revisions, the scope of the alternatives the author saw, the unchanged validation values and their original revisions, decisions and compatibility requirements. A later save cannot rewrite this content. A receiver still applies the declared policies to the fields and validates the complete result.
 
+Use [one shared version vector](02-local-contexts.md#what-each-revision-tells-us) for the outer commit. Recover the actual starting revision of each edit before comparing it with local changes.
+
+Start a separate run at March 9–10 and keep both sheets. Sheet A changes arrival to March 1 at 09:00 UTC. Sheet B opens after A and changes departure to March 8 at 11:00. Split this outer save, deliver B’s departure first and restart. Once the whole save arrives, B must still identify A’s March 1 arrival even though both children share the same vector. Require March 1–8.
+
+After retirement, start a reader from the checkpoint alone. Keep the Mac’s original March 9–10 state eligible for incremental sync. Now deliver the Mac’s offline 10:00 edit changing arrival to March 10. The independent choices give 10–8. Both this reader and one with the full history must [fall back to B’s valid pair](02-local-contexts.md#which-dates-should-survive), keeping A’s arrival revision and B’s departure revision. Retry the outer save. Neither reader may apply it twice.
+
 For a [confirmed move](02-local-contexts.md#declaring-a-linked-move), preserve enough information to identify the applicable rules, their versions and which stay plays each role. After restart, recover the action inside its sheet commit. Neither the action nor the sheet can publish on its own. Check the merged result against those rules without repeating the user action or guessing the participants from today's neighbors. If the receiver cannot establish the required rules or participants, it cannot publish the dates as independent edits.
 
 Preserve enough evidence of [the revision used for the edit](02-local-contexts.md#when-a-later-edit-can-leave-a-gap) to distinguish a concurrent split from a deliberate gap. The receiver’s latest revision, delivery order and edit time cannot establish that the author edited the result of the move. Reverse delivery for separate saves and retry both. Preserve child order within one save. A retry must keep the original basis even after the sender downloads the move.
@@ -147,7 +153,7 @@ In a fresh run, give the tablet A without an explicit decision. At 10:30, save *
 
 Use each [01b trace](../../Where/Specifications/CloudSyncKitEquivalence/README.md#traces-and-results) as a deterministic adapter test. At each checkpoint give a fresh reader only the proposed replacement. Compare it after every delivery with a reader that kept the entire history. Include a decision arriving ahead of the edits it names, a phone replacing its arrival after clock rollback, and a late edit to a deleted stay with a replacement under a new ID. Verify the exact authors and decisions as well as dates. If the adapter needs more records to interpret a decision, test the wait and recovery before comparing the complete result.
 
-One candidate for [Q-06](README.md#q-06) pairs each outer save's stable writer ID and sequence number with a version vector summarizing what the group had incorporated. Preserve child and field identities, eligible values and the scope of each date edit or explicit decision separately. Compare the incoming edit with the history attached to the save before combining histories.
+For [Q-06](README.md#q-06), try a stable writer ID and sequence number for each outer save. The shared vector can record a continuous prefix of each writer’s history within one account and generation. Keep any gaps explicit. Preserve child and field identities, eligible values and the scope of each date edit or explicit decision separately. Compare the incoming edit with its original history before combining histories. A writer counter alone cannot say which alternatives a traveler settled.
 
 Deliver a later color edit from the phone ahead of A. Its higher sequence alone cannot establish that the reader has received or superseded A. Track gaps until coverage is verified. A vector alone cannot prove that all parts of a linked commit are present.
 
@@ -298,6 +304,8 @@ While allowed to edit, the tablet [extends a trip from March 10 to March 12](REA
 
 In the last case, start downloading March 10 **before** the service accepts March 12. Finish after expiry. Even if the service still has March 12, installing the old download would lose it on the tablet. Require the replacement to cover all changes accepted through expiry. Fetch missing changes or restart the download before installing it.
 
+Also challenge [01’s assumption that a writer never reuses a sequence](experiment-results.md#when-a-lost-edit-matters). Restore local counter 4 after the original tablet already issued save 5. Complete a verified replacement before allowing a new save. Its identity must differ from the old 5, even if 5 never published. Replay the expired upload in the second case and the delayed receipt in the third. Neither can acknowledge, overwrite or establish coverage of the new save. Try a fresh writer identity when a restored copy cannot establish the next safe sequence.
+
 The [01a model](../../Where/Specifications/CloudSyncKitCompaction/README.md#proposed-correspondence) treats every refresh as recoverable. Its verification is stale for these paths. Extend the PlusCal model before relying on expiry. Separate evidence of expiry, an upload already in flight, downloaded data and local replacement. Test a restart during replacement. Keep `PublishedSurvives` unconditional and check installed coverage separately. Require each pending edit to remain queued or covered unless the device installed a verified replacement for that edit's copy after confirmed expiry or under the [development exception](#test-a-development-replacement). A discarded edit cannot subsequently publish.
 
 Run `./tla-check CloudSyncKitCompaction CloudSyncKitCommitVisibility`. Require witnesses for all three orders. Keep `ForgetQueue` as a failing ordinary refresh. Require failures for accepting an expired upload and installing an outdated download. Carry the traces into adapter tests. If the transport cannot reject stale uploads, leave [Q-04](README.md#q-04) open and keep the old recovery path.
@@ -318,6 +326,8 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 - **On reconnect.** Show that older edits and deletes cannot destroy unseen incompatible data. Delayed required dependencies need recovery or an explicit unavailable result. Empty history and an incomplete download must remain distinguishable.
 
 ## Refinement and resume point
+
+December 21 · verify the [shared vector and both sheets](#send-one-outer-commit) under split delivery, retries and retirement. Distinguish common history from the exact revisions each edit used.
 
 December 21 · verify [action commits](#send-one-outer-commit) across restart and [owner deletion](#validation-across-versions) against a delayed child. The earlier experiments predate these rules.
 

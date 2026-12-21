@@ -110,6 +110,7 @@ If the time since that sync exceeds the configured retention interval, [Where sh
 
 ## Review focus
 
+- [Two sheets, one version vector](02-local-contexts.md#what-each-revision-tells-us) How can the reader tell the second sheet used the first sheet’s March 1 arrival when both traveled in the same save?
 - [Who owns a stay?](02-local-contexts.md#who-owns-a-stay) How can two phones add stays without racing to rewrite the same account or collection?
 - [The same March 12 / 13 dates](02-local-contexts.md#when-a-later-edit-can-leave-a-gap) Why can the second stay change independently in only one of the two histories?
 - [Four dates, two edits](02-local-contexts.md#what-travels-with-an-edit) Why can the reader check a move against March 1 while keeping the tablet’s independent March 5 arrival?
@@ -201,6 +202,8 @@ December 21 · the owner chose [ordinary account lookup and persisted ownership]
 
 December 21 · the owner chose [automatic supersession based on the edited revision](#q-06). Updated outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). The next check is whether retries and compaction preserve that distinction.
 
+December 21 · the owner agreed to [three levels of revision and a shared vector](#q-06) for the design in 02–04. Next consider which decisions must survive a losing edit. Design only. No further experiment or implementation requested.
+
 ## What crosses the boundary?
 
 WhereCore owns the meaning of a trip, the rules for valid dates and what someone confirmed in a preview. It declares stable identities, field policies, validators and which relationships matter for a result. CloudSyncKit tracks changes, removes duplicates, checks compatibility and runs the rules at each commit. It also owns storage, transfer and observation. The app still chooses the account, store and recording authority through its existing services. Views continue to use [WhereServices](../../Where/WhereCore/Sources/WhereServices.swift).
@@ -243,7 +246,7 @@ Preserve Swift value semantics and the ability to create values without a databa
 | Validator | A deterministic rule that checks proposed values or their relationships. It can reject a proposal. It cannot change it. |
 | Failure policy | Declares how to respond if a rule still fails after any applicable merge policy finishes. It cannot select another winner or allow invalid data through. |
 | Resolution issue | A typed description of an unresolved failure derived in a context. Each device can reconstruct it from the same evidence and rules. A correction travels as an ordinary commit. |
-| Revision | Opaque evidence of the state the editor observed. Two offline writers can both increment the same counter. |
+| Revision | [Commit, object and field revisions](02-local-contexts.md#what-each-revision-tells-us) identify a save, the state an editor read and the origin of each value. CloudSyncKit manages the underlying history. |
 | Schema revision | A frozen description of the [synced model](02-local-contexts.md#describe-the-sync-model) and its declared rules. Compatible additions can change this without raising the minimum data version. |
 | Data version | The minimum semantics a reader or writer needs. Separate from the app build, the edit revision and the portable archive format. |
 | Change | One deliberate mutation, including a clear or deletion. Retain its identity, original time, author and enough evidence to distinguish supersession from concurrent edits. |
@@ -425,6 +428,10 @@ December 21 · the owner agreed on [model, owner and action validation](02-local
 
 December 21 · the owner chose [the revision the traveler edited](02-local-contexts.md#when-a-later-edit-can-leave-a-gap). A deliberate endpoint edit based on the linked move automatically releases that move’s equality requirement. There is no extra acknowledgment or per-action switch. Background receipt alone cannot turn a concurrent change into a follow-up. Model and owner checks still apply.
 
+December 21 · the owner agreed to [commit, object and field revisions](02-local-contexts.md#what-each-revision-tells-us). Share a version vector on each outer commit so fields can reuse their common history. Preserve differences in what each edit was based on, including an earlier child in the same save. The [phase 01 measurements](experiment-results.md#revision-cost) used counters on each edit. [Measure the new design](02-local-contexts.md#measure-local-costs) before choosing the storage format.
+
+**Open decision.** The phone moves a shared travel day from March 10 to 12. The tablet sees 12 / 12 and deliberately changes just the arrival to 13. A disconnected Mac still sees 10 / 10 and changes just the arrival to 14. The Mac wins the arrival field by time. Does the tablet’s decision to release the link survive, allowing 12 / 14, or must the merge still protect the pair? [01b](01b-equivalence.md#what-the-comparison-showed) tested a decision within one stay. It did not establish the behavior of linked actions.
+
 **Still open.** Verify [all parts of a retained commit](03-transport.md#send-one-outer-commit) and [the original inputs](03-transport.md#verify-the-original-dates) under reordering and retry. [After compaction](03-transport.md#retire-a-whole-commit-tree), check that a reader can still distinguish the two histories and recover surviving effects without fetching discarded parts. [Q-04](#q-04) governs the full history through a revision.
 
 ### Q-07
@@ -566,9 +573,11 @@ December 21, 2026 · source `7cf4fbdcd` on #754. Reviewed [ownership](02-local-c
 
 December 21, 2026 · source `67fcb30d8` on #754. Reviewed [action validation](02-local-contexts.md#when-a-later-edit-can-leave-a-gap) across 02–04. An independent reader flagged ambiguity between an unsaved draft and a retry. Separated those cases and rechecked them. Independent technical review caught that [Where initially selects both stays](04-where.md#prove-one-workflow-before-moving-the-rest). Checked the editor and clarified which endpoint the traveler leaves unchanged. The proposed checkpoint comparison remains unverified.
 
+December 21, 2026 · source `e0b0babc8` on #754. Reviewed [the revision levels](02-local-contexts.md#what-each-revision-tells-us) across 02–04. An independent reader flagged the switch between undoing and keeping sheet B. Separated the examples and gave both sheets a concrete vector. Independent technical review identified possible reuse of a [restored writer’s counter](03-transport.md#test-a-forced-resync) and a checkpoint test that could pass on duplicate handling alone. Added both cases, rechecked the fallback and kept the Mac eligible to sync. Checked links and phase dependencies. The proposed representation and storage cost remain unverified.
+
 ## Review and delivery
 
-[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Subsequent design decisions in 02–04 postdate 01a's checks. The equivalence revision covers 01b and adds the resulting checks to outlines 02 and 03. The whole-tree decision revises those two outlines. The commit transfer and validation input revisions cover outlines 02–04. The declaration revision covers outlines 02 and 03. The ownership and validation lifetime revisions cover outlines 02–04.
+[Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Subsequent design decisions in 02–04 postdate 01a's checks. The equivalence revision covers 01b and adds the resulting checks to outlines 02 and 03. The whole-tree decision revises those two outlines. The commit transfer and validation input revisions cover outlines 02–04. The declaration revision covers outlines 02 and 03. Ownership, validation lifetime and shared revision history apply to outlines 02–04.
 
 | Decision | Named revision |
 | --- | --- |
@@ -601,3 +610,4 @@ December 21, 2026 · source `67fcb30d8` on #754. Reviewed [action validation](02
 | [Declarative validation and behavior](02-local-contexts.md#declaring-a-linked-move) | `e7a33173-399b-4cc0-8938-979a5a851248` |
 | [Ownership and validated actions](02-local-contexts.md#who-owns-a-stay) | `9bfea964-0f34-4513-8aa8-576d5b8ab824` |
 | [When an action’s rule stops applying](02-local-contexts.md#when-a-later-edit-can-leave-a-gap) | `b0ccdb86-c8bb-4512-b4ae-0d1bceaa1798` |
+| [Revision levels and shared history](02-local-contexts.md#what-each-revision-tells-us) | `3c0d798f-417c-452f-8c6a-958091baa70a` |

@@ -145,6 +145,26 @@ If another writer extends the stay, refresh untouched fields and their baselines
 
 When disconnected writers have already saved, apply the [declared merge policies](#which-dates-should-survive). They cannot waive the preview checks for an open editor.
 
+### What each revision tells us
+
+The phone changes France to Spain. The tablet independently extends the same stay to March 12. Both devices should refresh the stay once the edits meet. Choosing either device’s entire object as the winner would lose one change.
+
+CloudSyncKit tracks three levels of revision. WhereCore can compare an opaque object revision with the one an editor opened. It never has to maintain a clock.
+
+| Level | Question it answers | After the two saves meet |
+| --- | --- | --- |
+| Commit | Which changes were saved together, and what prior history did they share? | The phone and tablet each made one independent save. Both keep their identities on retry. |
+| Object | Is this still the version of the stay the editor read? | The combined stay differs from both starting drafts. Recheck affected previews. |
+| Field | Who chose this value and which earlier edits could it replace? | Spain retains the phone’s revision. March 12 retains the tablet’s. Arrival keeps its original revision. |
+
+An [unchanged calendar](04-where.md#prove-one-workflow-before-moving-the-rest) can hide a new conflict that changes the next preview. Make that change detectable when checking the editor’s baseline. Preserve field authorship even if the object revision changes. A retry of the same save with no new evidence must leave the baseline valid.
+
+**Share one version vector on the outer commit.** For each writer, it summarizes the history common to the edits in this save. Keep the original field and child identities. Where an edit used a different starting revision, carry enough extra information to recover that difference. A background download before Save cannot expand what an earlier edit was based on.
+
+Start with a stay on March 9–10. Sheet A moves arrival to March 1. After accepting A, the traveler opens sheet B and changes departure to March 8. The outer save publishes March 1–8.
+
+Suppose both sheets started with all phone saves through 4 and tablet saves through 2. CloudSyncKit can record that common history once as `{phone: 4, tablet: 2}`. B also used A’s March 1 arrival inside this tree. The vector alone cannot identify that revision. Losing it could make B appear to have saved the impossible range March 9–8. Check [what the receiver can recover](03-transport.md#send-one-outer-commit).
+
 ### Declaring a linked move
 
 The traveler can move a shared day or change just one stay. Matching dates alone cannot tell us which they chose. The caller supplies the confirmed change, including [which stays participate](../../Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift#L72-L81).
@@ -514,6 +534,8 @@ Import 10,000 synthetic stays in one outer commit with children. Replace the edi
 
 ### Measure local costs
 
+Encode the same saves twice. Share [one vector per outer commit](#what-each-revision-tells-us) in one run and repeat the writer counters on each edit as in the [phase 01 replica](../../Where/WhereCore/Tests/CloudSyncReplica.swift#L57-L72) in the other. Keep the logical evidence and save boundaries identical. Include one GPS sample per save as well as a large import. Vary writer count, fields per save and how many edits used a different starting revision. Report bytes for shared history and additional evidence separately. Measure reading one object after the original tree retires.
+
 Repeat [01's measurements](01-replay.md#what-grows-with-each-save) using disposable files with explicit URLs and sync disabled, following [TemporaryHistoryStore](../../Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L150-L179). Measure the database and sidecars at the same lifecycle point. Report cold open, linked reads, durable save latency, observation delay, memory and disk growth. Include five years of synthetic hourly GPS samples and repeated corrections. Store immutable samples and attachment bytes once where possible.
 
 ## Replace an expired copy
@@ -529,6 +551,8 @@ An [unsupported experimental development copy](04-where.md#replacing-an-experime
 Keep `.resyncRequired` across restart while a fresh download is needed. Stay locked with Retry while offline or while [an upload is uncertain](03-transport.md#test-a-development-replacement). Preserve device-only consent and account and version checks. Install the replacement and retire the old queue together only after [verifying the download](03-transport.md#verify-the-first-download). This local replacement sends no tombstones and never resets the shared history.
 
 ## Refinement and resume point
+
+December 21 · check [commit, object and field revisions](#what-each-revision-tells-us) against the two sheets and the stale preview. Measure the shared vector and any extra evidence before choosing an encoding.
 
 December 21 · check [independent child identities](#who-owns-a-stay) and [one action inside a sheet](#declaring-a-linked-move). Verify the undo boundary and use the [edited revision](#when-a-later-edit-can-leave-a-gap) to distinguish a concurrent split from a later deliberate edit.
 
