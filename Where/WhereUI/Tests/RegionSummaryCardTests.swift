@@ -2,6 +2,7 @@ import RegionKit
 import SwiftUI
 import TestHostSupport
 import Testing
+import WhereCore
 import WherePresentation
 @testable import WhereUI
 
@@ -71,15 +72,32 @@ struct RegionSummaryCardTests {
     /// A region card's count can change with the card on screen, which runs an
     /// animated morph (`CardStyles.DayCountStyle`) rather than a cut — so
     /// re-render one with a new count and confirm the card survives the update.
-    @Test func hostsAChangingDayCount() throws {
+    @Test(arguments: WhereTheme.allCases)
+    func hostsAChangingDayCount(theme: WhereTheme) throws {
         func card(days: Int) -> RegionSummaryCard {
             RegionSummaryCard(regionDays: RegionDays(region: .california, days: days), year: 2026)
         }
 
-        try show(UIHostingController(rootView: card(days: 148).whereBroadwayRoot())) { hosted in
-            hosted.rootView = card(days: 149).whereBroadwayRoot()
+        let host = UIHostingController(rootView: card(days: 99).whereBroadwayRoot(theme: theme))
+        try show(host) { hosted in
+            hosted.rootView = card(days: 100).whereBroadwayRoot(theme: theme)
             hosted.view.layoutIfNeeded()
             #expect(hosted.view != nil)
         }
+    }
+
+    @Test func progressKeepsPartialTilesAndBothEstimateBounds() {
+        let progress = RegionCardProgress(
+            recordedDays: 1,
+            estimatedDays: DayBounds(lower: 180, upper: 220),
+            yearLength: 366,
+            barHeight: 8,
+            contentTint: .white,
+            securityPrintTint: .white,
+            estimatedProgressOpacity: 0.25,
+        )
+        #expect(progress.recordedFraction == 1.0 / 366)
+        #expect(progress.lowerFraction == 180.0 / 366)
+        #expect(progress.estimatedFraction == 220.0 / 366)
     }
 }

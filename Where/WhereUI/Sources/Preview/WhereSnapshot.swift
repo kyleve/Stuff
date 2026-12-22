@@ -47,6 +47,7 @@
             switch self {
                 case .standard: nil
                 case .alternate: SnapshotReferenceGroup(rawValue: "flat")!
+                case .subway: SnapshotReferenceGroup(rawValue: "subway")!
             }
         }
     }

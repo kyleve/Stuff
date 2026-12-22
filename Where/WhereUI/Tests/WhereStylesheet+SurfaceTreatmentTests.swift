@@ -21,8 +21,14 @@ struct WhereStylesheetSurfaceTreatmentTests {
 
     @Test(arguments: [BMode.light, .dark], RegionColorToken.allCases)
     func matteContentInkContrastsWithEveryRegionFill(mode: BMode, color: RegionColorToken) throws {
+        for theme in [WhereTheme.alternate, .subway] {
+            try checkContrast(theme: theme, mode: mode, color: color)
+        }
+    }
+
+    private func checkContrast(theme: WhereTheme, mode: BMode, color: RegionColorToken) throws {
         var themes = BThemes()
-        themes[WhereTheme.self] = .alternate
+        themes[WhereTheme.self] = theme
         var context = BContext(traits: .system, themes: themes)
         context.traitOverrides.mode = mode
         let sheet = try context.stylesheets.get(WhereStylesheet.self)

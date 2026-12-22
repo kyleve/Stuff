@@ -968,6 +968,7 @@ extension WhereStylesheet {
     /// header/number stacks) still comes from ``Spacing``.
     struct CardStyle: Equatable {
         var surface = SurfaceTreatment.reflective
+        var mosaic: Mosaic?
         var contentTint = TintAdjustment.unchanged
         /// Locations uses `.regular`; inline primary specimens use `.compact`.
         /// Elsewhere uses compact geometry with a separate paper treatment.
@@ -1485,6 +1486,10 @@ extension WhereStylesheet {
                 case .elsewhere:
                     var card = compact
                     card.paper = elsewherePaper
+                    if card.mosaic != nil {
+                        card.mosaic = nil
+                        card.cornerRadius = Self.standard.compact.cornerRadius
+                    }
                     card.glow = .init(opacity: 0, radius: 0)
                     card.lift = .init(opacity: 0, radius: 0)
                     card.surface = .matte(elsewherePaper.surface)
@@ -1496,6 +1501,7 @@ extension WhereStylesheet {
         /// Retains the Locations artwork while fitting a browse column.
         private var column: CardStyle {
             var style = regular
+            style.mosaic = compact.mosaic
             style.padding = compact.padding
             style.contentSpacing = compact.contentSpacing
             style.progressBarHeight = compact.progressBarHeight
@@ -2987,14 +2993,24 @@ extension EnvironmentValues {
 extension WhereStylesheet {
     /// Stationary security print behind the selected year's screens and sheets.
     struct LocationsBackgroundStyle: Equatable {
+        var wall: TileWall?
+
         enum Paper {
+            case locations
             case standard
             case grouped
         }
 
+        func wall(for paper: Paper) -> TileWall? {
+            switch paper {
+                case .locations: wall
+                case .standard, .grouped: nil
+            }
+        }
+
         func color(for paper: Paper) -> Color {
             switch paper {
-                case .standard: Color(uiColor: .systemBackground)
+                case .standard, .locations: Color(uiColor: .systemBackground)
                 case .grouped: Color(uiColor: .systemGroupedBackground)
             }
         }
@@ -3039,8 +3055,11 @@ extension WhereStylesheet {
     struct ThemePickerStyle: Equatable {
         var layout = ContentLayout.inline
         var spacing: CGFloat = 12
-        /// Two 176-point specimens plus their gap keep counts readable in a narrow pane.
-        var minimumInlineWidth: CGFloat = 364
+        /// Reserve enough room for every specimen's number and day unit.
+        var minimumInlineWidth: CGFloat {
+            let count = CGFloat(WhereTheme.allCases.count)
+            return 176 * count + spacing * (count - 1)
+        }
     }
 }
 

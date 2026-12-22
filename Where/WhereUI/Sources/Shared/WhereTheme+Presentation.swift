@@ -5,6 +5,7 @@ extension WhereTheme {
         switch self {
             case .standard: String(localized: .themeStandardDetail)
             case .alternate: String(localized: .themeAlternateDetail)
+            case .subway: String(localized: .themeSubwayDetail)
         }
     }
 }

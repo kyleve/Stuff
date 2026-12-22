@@ -128,14 +128,14 @@ In compact layouts, the region calendar carries its own patterned paper through 
 It retains its estimate card in detail and overview.
 Planned-day markings and summaries remain in every layout. Other calendars retain their estimate card.
 Your Year uses one navigation stack and the bottom calendar/timeline selector at every window size.
-Its calendar and timeline share the same selected-year background as Locations.
+Its calendar and timeline use the selected year's visited-region print on paper.
 Settings uses native list and detail navigation.
 Settings keeps its native search field visible in the navigation drawer across compact and split layouts.
 Settings scrolls to a search result once the form has content and its data is ready.
 Choosing another result on the same detail page scrolls to and highlights the new row.
 Narrow windows and accessibility text sizes use one pane. When both Locations panes are visible,
 the selected card has an outline in its region color, darker in light mode and lighter in dark mode.
-Theme choices stack when the available pane cannot fit two readable card specimens.
+Theme choices stack when the available pane cannot fit all the card specimens at a readable width.
 
 `AdaptivePaneGeometry` reads independent edge insets and the system's reserved regions.
 `AdaptivePaneArrangement` combines that geometry with the stylesheet's pane limits.
@@ -734,6 +734,27 @@ printed edges and neutral drop shadows. It keeps the passport artwork and
 omits sheen, luminous glows, and GPS-dot halos. The welcome, Elsewhere, privacy,
 and estimate surfaces share this finish. System chrome stays native.
 
+**Subway** is available during setup and in **Settings → Appearance**. It uses
+Flat's opaque finishes and turns primary Locations cards into station name
+tablets. A band of larger tiles takes the region color. The map below the
+lettering carries the recorded points, with the selected year underneath.
+The count, estimate and progress use the same live values as Standard and Flat.
+
+The [Swift renderer](Sources/Shared/Subway) ports the
+[Station Type IND lettering](../../SubwayMosaic/src/ind.ts). Each capital is
+15 tiles high, with wedge cuts on bends. The name, recorded day count and
+region silhouette use the same grid. The outline samples the projected map
+at one pixel per tile. Recorded points retain their original positions
+above the tiles. Core Graphics paints the joints and seeded glaze at card size.
+
+When a count changes, the cut numerals crossfade in place so their joints
+stay aligned. Progress can fill part of a tile, including on the first day
+of a visit. The estimate range uses the same year fractions as the other themes.
+Long names can break across two lines at the space closest to the visual midpoint.
+The app uses native text for unsupported names and numerals, names that would
+need unreadably small tiles, and accessibility text sizes. VoiceOver always
+receives the original localized name.
+
 Theme assembly starts with Standard defaults, resolves shared traits, then applies
 `WhereThemeOverrides`. Standard supplies empty overrides. `WhereFlatTheme` owns
 Flat's values and resolves them against the adjusted base. Its `BModeVarying`
@@ -745,7 +766,7 @@ base, while explicit zero values disable effects. Application assigns only the
 specified fields. Views continue to consume complete component styles, and live
 Card Designer drafts compose over those styles.
 
-New custom components support both themes through their resolved styles.
+New custom components support all themes through their resolved styles.
 The [module rules](AGENTS.md) define surface treatments and required snapshot coverage.
 
 Flat adjusts region text colors for contrast against its opaque fills.
@@ -768,8 +789,8 @@ paper in dark mode. Silhouettes, stamps, and borders use the original region col
 with the shared decorative opacities. Text uses a separate contrast adjustment.
 Its cards omit annual progress bars. Compact primary specimens in theme pickers
 and galleries retain the selected Locations theme. Elsewhere uses the shared
-matte renderer in both themes. Flat supplies its outline and shadow and
-preserves the white or neutral-dark fill.
+matte renderer in all themes. Flat and Subway supply its outline and shadow and
+preserve the white or neutral-dark fill.
 Regions without geometry retain the symbol treatment. On primary and Elsewhere cards, recorded
 fixes for the selected year are projected through that same geometry and
 reduced to a clipped, static constellation of glowing pinpricks. Manually logged days add no invented
@@ -838,8 +859,8 @@ as dates pass. Appearance settings can hide estimates without removing plans or 
 The Estimated Time settings page also opens the planner.
 
 On Locations, the collapsible estimate uses soft glass with faint security print, primary-region watermarks, and a translucent black outer stroke.
-Flat appearance and Reduce Transparency use opaque paper. Calendar, Timeline, and discovery panels retain their passport-visa appearance.
-The estimate's outline sits outside the card in both Standard and Flat, blending with the surrounding background.
+Flat, Subway, and Reduce Transparency use opaque paper. Calendar, Timeline, and discovery panels retain their passport-visa appearance.
+The estimate's outline sits outside the card in every theme, blending with the surrounding background.
 `LocationForecastSummary` owns the Locations disclosure and expansion state. It shares
 `LocationForecastContent` (forecast rows and planning controls) with the always-expanded
 `LocationForecastPanel` used by Your Year and discovery. Neither shared content nor the detailed
@@ -964,7 +985,10 @@ rosette rings sit behind staggered region outlines with a half-cell row offset. 
 regions receive a bounded size adjustment to balance their visual weight. The
 monochrome ink uses faint strokes without a shadow or blur. Appearance belongs
 to `WhereStylesheet.locationsBackground`; Reduce Transparency hides the ink.
-Without resolved regions, the background shows only the full-view rosette texture.
+On Subway, Locations places each outline inside a glazed wall tile. The wall
+stays behind the expanded Elsewhere panel. Your Year, the compact calendar
+destination and grouped sheets keep their paper. Without resolved regions,
+Locations shows just the wall or rosette texture.
 The standalone preview keeps its outlines with retained content during same-year refresh failures.
 
 ## Testing
@@ -1045,7 +1069,7 @@ representative state and focused light/dark cases for additional states.
 Use `whereSnapshot` for screen integration. Locations retains per-theme coverage;
 appearance pickers retain selection-state coverage. Avoid repeating entire screens
 for changes confined to a child component. Standard references keep existing paths,
-Flat screen references use `flat/`, and comparison sheets use `themes/`. Special
+Flat and Subway screens use `flat/` and `subway/`, and comparison sheets use `themes/`. Special
 traits nest under the group's `other/` directory. Review sheet PNGs before recording. Their embedded panel maps are part of the
 reference; preserve PNG metadata when copying them.
 

@@ -6,6 +6,7 @@ struct WhereThemeTests {
     @Test func rawValuesAreStable() {
         #expect(WhereTheme.standard.rawValue == "standard")
         #expect(WhereTheme.alternate.rawValue == "alternate")
+        #expect(WhereTheme.subway.rawValue == "subway")
     }
 
     @Test(arguments: WhereTheme.allCases)

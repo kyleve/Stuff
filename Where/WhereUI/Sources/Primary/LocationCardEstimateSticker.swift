@@ -27,6 +27,7 @@ struct LocationCardEstimateSticker: View {
             securityPrintTint: securityPrintTint,
             style: style,
             transition: transition,
+            allowsWrapping: card.mosaic != nil,
         )
 
         ViewThatFits(in: .horizontal) {
@@ -34,6 +35,7 @@ struct LocationCardEstimateSticker: View {
                 recorded
                 Spacer(minLength: 0)
                 sticker
+                    .fixedSize(horizontal: card.mosaic != nil, vertical: false)
             }
             VStack(alignment: .leading, spacing: stylesheet.spacing.medium) {
                 recorded

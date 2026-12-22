@@ -72,6 +72,8 @@
             // and let the active theme own reflections and matte elevation.
             resolved.regular.surface = base.regular.surface
             resolved.compact.surface = base.compact.surface
+            resolved.regular.mosaic = base.regular.mosaic
+            resolved.compact.mosaic = base.compact.mosaic
             resolved.regular.contentTint = base.regular.contentTint
             resolved.compact.contentTint = base.compact.contentTint
             resolved.watermarkOpacity = shared.watermarkOpacity

@@ -18,8 +18,7 @@ struct RegionSummaryCard: View {
     let regionDays: RegionDays
     var caption: String?
     /// An optional reverse-geocoded "where" teaser (e.g. "Paris, France"),
-    /// shown beneath the region name. Used on the Elsewhere cards; `nil` on the
-    /// Locations cards, which intentionally stay a pure passport stamp.
+    /// shown beneath the region name on Elsewhere cards.
     var places: String?
 
     /// The caller selects a presentation; the stylesheet resolves its complete
@@ -190,60 +189,50 @@ struct RegionSummaryCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: card.contentSpacing) {
-            HStack(alignment: .top, spacing: stylesheet.spacing.large) {
-                RegionCardLabels(
-                    name: regionDays.region.localizedName,
-                    caption: caption,
-                    places: places,
-                    card: card,
-                    contentTint: contentTint,
-                    nameOpacity: cardStyles.nameOpacity,
-                )
-
-                Spacer(minLength: 0)
-
-                if renderPurpose == .content {
-                    EntryStamp(
-                        title: regionDays.region.localizedName.uppercased(),
-                        year: year,
-                        symbol: style.symbol,
-                        tint: foregroundPrintTint,
-                        style: card.entryStamp,
-                        regionPath: regionPaths?.stamp ?? Path(),
-                        regionShape: card.regionShape,
-                    )
-                }
-            }
-
-            if let estimatedDays {
-                LocationCardEstimateSticker(
-                    recordedDays: regionDays.days,
-                    estimatedDays: estimatedDays,
-                    regionTint: contentTint,
-                    securityPrintTint: foregroundPrintTint,
-                    card: card,
-                    style: cardStyles.estimateSticker,
-                    transition: dayCount,
+        let header = RegionCardHeader(
+            name: regionDays.region.localizedName,
+            caption: caption,
+            places: places,
+            year: renderPurpose == .content ? year : nil,
+            symbol: style.symbol,
+            paths: regionPaths,
+            showsRecordedPoints: showsRecordedPoints,
+        )
+        let figures = RegionCardFigures(
+            days: regionDays.days,
+            estimatedDays: estimatedDays,
+            contentTint: contentTint,
+            foregroundPrintTint: foregroundPrintTint,
+            card: card,
+            estimateSticker: cardStyles.estimateSticker,
+            dayCount: dayCount,
+        )
+        let progress = RegionCardProgress(
+            recordedDays: regionDays.days,
+            estimatedDays: estimatedDays,
+            yearLength: yearLength,
+            barHeight: card.progressBarHeight,
+            contentTint: contentTint,
+            securityPrintTint: card.mosaic == nil ? securityPrintTint : contentTint,
+            estimatedProgressOpacity: cardStyles.estimatedProgressOpacity,
+        )
+        Group {
+            if let mosaic = card.mosaic {
+                SubwayRegionCard(
+                    header: header,
+                    constellation: cardStyles.constellation,
+                    style: mosaic,
+                    tint: style.tint,
+                    figures: figures,
+                    progress: progress,
                 )
             } else {
-                LocationCardDayCount(
-                    days: regionDays.days,
-                    tint: contentTint,
-                    card: card,
-                    transition: dayCount.transition(days: regionDays.days),
-                )
-            }
-
-            if card.showsProgress {
-                RegionCardProgress(
-                    recordedDays: regionDays.days,
-                    estimatedDays: estimatedDays,
-                    yearLength: yearLength,
-                    barHeight: card.progressBarHeight,
-                    contentTint: contentTint,
+                PassportRegionCard(
+                    header: header,
+                    cardStyles: cardStyles,
                     securityPrintTint: securityPrintTint,
-                    estimatedProgressOpacity: cardStyles.estimatedProgressOpacity,
+                    figures: figures,
+                    progress: progress,
                 )
             }
         }
@@ -252,19 +241,6 @@ struct RegionSummaryCard: View {
         // which reads the same count, in the same beat.
         .animation(dayCount.animation, value: regionDays.days)
         .animation(dayCount.animation, value: estimatedDays)
-        .padding(card.padding)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            RegionCardSecurityPrint(
-                card: card,
-                cardStyles: cardStyles,
-                tint: securityPrintTint,
-                symbol: style.symbol,
-                regionPaths: regionPaths,
-                showsRecordedPoints: showsRecordedPoints,
-            )
-        }
-
         .modifier(RegionCardSurface(
             card: card,
             glassTintOpacity: cardStyles.glassTintOpacity,
@@ -282,6 +258,18 @@ struct RegionSummaryCard: View {
             load: loadRegionOutlines,
         )
     }
+}
+
+/// The same localized region and visit evidence travels to either layout.
+/// Small theme-picker specimens omit the year mark.
+struct RegionCardHeader {
+    let name: String
+    let caption: String?
+    let places: String?
+    let year: Int?
+    let symbol: SFSymbol
+    let paths: RegionArtworkPaths?
+    let showsRecordedPoints: Bool
 }
 
 /// Restarts cached artwork loading when a designer changes the outline treatment
@@ -409,6 +397,21 @@ struct RegionArtworkPaths {
                 .padding()
                 .background(.background)
                 .environment(\.regionOutlinePathCache, cache)
+            }
+            // The longest catalog name needs a second course of lettering on a phone.
+            let newfoundland = Region(rawValue: "ca-NL")!
+            whereSnapshot(
+                name: "TwoLines",
+                configurations: [.init(device: .component)],
+                theme: .subway,
+                measurementReadiness: .immediate,
+                prepareForCapture: {
+                    await PreviewSupport.loadCardArtwork(for: [newfoundland], cache: cache)
+                },
+            ) {
+                RegionSummaryCard(regionDays: .init(region: newfoundland, days: 1), year: 2026)
+                    .padding(24)
+                    .background(.background)
             }
             for variant in [
                 WhereStylesheet.CardStyle.Variant.regular,

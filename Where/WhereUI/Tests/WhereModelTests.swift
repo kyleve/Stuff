@@ -83,9 +83,9 @@ struct WhereModelTests {
         model.completeOnboarding()
         #expect(preferences.theme == .standard)
 
-        model.selectTheme(.alternate)
-        #expect(model.theme == .alternate)
-        #expect(preferences.theme == .alternate)
+        model.selectTheme(.subway)
+        #expect(model.theme == .subway)
+        #expect(preferences.theme == .subway)
 
         try model.resetPreferences()
         #expect(model.theme == .standard)

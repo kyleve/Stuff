@@ -164,6 +164,17 @@
         }
       }
     },
+    "theme.subway.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subway"
+          }
+        }
+      }
+    },
     "widget.today.empty" : {
       "comment" : "Text displayed in the widget when no data is available for the current day.",
       "extractionState" : "manual",

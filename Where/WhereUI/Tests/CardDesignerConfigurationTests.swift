@@ -40,9 +40,10 @@
         }
 
         @MainActor
-        @Test func savedDraftCannotRestoreReflectionsInFlat() throws {
+        @Test(arguments: [WhereTheme.alternate, .subway])
+        func savedDraftKeepsTheSelectedFinish(theme: WhereTheme) throws {
             var themes = BThemes()
-            themes[WhereTheme.self] = .alternate
+            themes[WhereTheme.self] = theme
             let context = BContext(traits: .system, themes: themes)
             let base = try context.stylesheets.get(WhereStylesheet.self).card
             var draft = CardDesignerConfiguration.standard
@@ -50,6 +51,8 @@
             let resolved = draft.resolve(over: base, colorScheme: .light)
             #expect(resolved.regular.cornerRadius == 33)
             #expect(resolved.regular.surface == base.regular.surface)
+            #expect(resolved.regular.mosaic == base.regular.mosaic)
+            #expect(resolved.compact.mosaic == base.compact.mosaic)
             #expect(resolved.compact.surface == base.compact.surface)
             #expect(resolved.regular.contentTint == base.regular.contentTint)
             #expect(resolved.compact.contentTint == base.compact.contentTint)

@@ -7,6 +7,9 @@ struct RegionCardEstimateMark: View {
     let style: WhereStylesheet.CardStyles.EstimateSticker
     let transition: WhereStylesheet.CardStyles.DayCountStyle
 
+    /// A mosaic frame leaves less width for a range at large Dynamic Type sizes.
+    var allowsWrapping = false
+
     @Environment(\.stylesheet) private var stylesheet
 
     var body: some View {
@@ -49,7 +52,7 @@ struct RegionCardEstimateMark: View {
                 }
         }
         .rotationEffect(.degrees(style.rotationDegrees))
-        .fixedSize()
+        .fixedSize(horizontal: !allowsWrapping, vertical: true)
     }
 }
 

@@ -133,7 +133,7 @@ struct LocationsView: View {
                 )
             }
         }
-        .visitedRegionsBackground(report)
+        .visitedRegionsBackground(report, paper: .locations)
         .onChange(of: report.selectedYear) { navigation.closeElsewhere() }
         .onChange(of: report.hasElsewhere) {
             if !report.hasElsewhere {
@@ -526,7 +526,7 @@ private struct ResolveIssueCountBadge: View {
                 navigation: Navigation(report: report),
                 cardVariant: cardVariant,
             )
-            .visitedRegionsBackground(report)
+            .visitedRegionsBackground(report, paper: .locations)
         }
 
         private static func forecastsHiddenReport() -> YearReportModel {

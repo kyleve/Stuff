@@ -4,6 +4,7 @@ import SwiftUI
 /// Draws a repeating grid of region outlines over the caller's paper.
 struct RegionSilhouetteGrid: View {
     let regions: [Region]
+    var wall: WhereStylesheet.TileWall?
 
     @Environment(\.stylesheet.locationsBackground) private var style
     @State private var artworkModel = RegionArtworkModel<[Region], LocationsBackgroundArtwork>()
@@ -13,13 +14,19 @@ struct RegionSilhouetteGrid: View {
         GeometryReader { proxy in
             let items = artworkModel.artwork(for: requestedRegions)?
                 .items(for: requestedRegions) ?? []
+            // Fit the same staggered lattice to two-to-one wall tiles.
+            // Only the centers spread out. The outlines keep their aspect.
+            let stretch: CGFloat = wall == nil ? 1 : 2
             let cells = LocationsBackgroundLayout.cells(
-                count: items.count,
-                in: proxy.size,
-                preferredCellSize: style.preferredCellSize,
+                count: requestedRegions.count,
+                in: CGSize(width: proxy.size.width / stretch, height: proxy.size.height),
+                preferredCellSize: wall?.height ?? style.preferredCellSize,
             )
             ZStack(alignment: .topLeading) {
-                ForEach(cells) { cell in
+                if let wall {
+                    SubwayWall(style: wall, height: cells.first?.frame.height ?? wall.height)
+                }
+                ForEach(items.isEmpty ? [] : cells) { cell in
                     let item = items[cell.artworkIndex]
                     RegionOutlineArtwork(
                         path: item.path,
@@ -27,7 +34,7 @@ struct RegionSilhouetteGrid: View {
                         style: balancedArtwork(for: item.path),
                     )
                     .frame(width: cell.frame.width, height: cell.frame.height)
-                    .position(x: cell.frame.midX, y: cell.frame.midY)
+                    .position(x: cell.frame.midX * stretch, y: cell.frame.midY)
                 }
             }
         }
@@ -48,6 +55,26 @@ struct RegionSilhouetteGrid: View {
             sqrt(max(bounds.width, bounds.height) / shortSide),
         )
         return artwork
+    }
+}
+
+private struct SubwayWall: View {
+    let style: WhereStylesheet.TileWall
+    let height: CGFloat
+
+    var body: some View {
+        Canvas(opaque: true) { context, size in
+            let tile = style.tile.resolve(in: context.environment).cgColor
+            let grout = style.grout.resolve(in: context.environment).cgColor
+            context.withCGContext { graphics in
+                SubwayMosaic(context: graphics).wall(
+                    size: size,
+                    height: height,
+                    color: tile,
+                    grout: grout,
+                )
+            }
+        }
     }
 }
 
