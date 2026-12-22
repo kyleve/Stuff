@@ -147,7 +147,7 @@ let package = Package(
         ),
         .target(
             name: "SnapshotKit",
-            path: "Shared/SnapshotKit/Sources",
+            path: "Apple/Shared/SnapshotKit/Sources",
             resources: [.process("Resources")],
         ),
         .target(
@@ -163,7 +163,7 @@ let package = Package(
                 .product(name: "AccessibilitySnapshotCore", package: "AccessibilitySnapshot"),
                 .product(name: "AccessibilitySnapshotPreviews", package: "AccessibilitySnapshot"),
             ],
-            path: "Shared/SnapshotKitTesting/Sources",
+            path: "Apple/Shared/SnapshotKitTesting/Sources",
         ),
         .target(
             name: "TestHostSupport",

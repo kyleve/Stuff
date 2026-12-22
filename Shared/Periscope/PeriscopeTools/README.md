@@ -98,4 +98,4 @@ Run with `./test PeriscopeToolsTests`.
 How the tools render is pinned by image snapshots in [`SnapshotTests/`](SnapshotTests), with reference images under `SnapshotTests/__Snapshots__/` in Git LFS.
 They build as the module's own `PeriscopeToolsSnapshotTests` bundle, which runs alongside every other module's image suite in the shared `StuffSnapshotTests` scheme.
 Run with `./test --snapshots`.
-To re-record after an intentional UI change, see the [SnapshotKitTesting README](../../SnapshotKitTesting/README.md#recording).
+To re-record after an intentional UI change, see the [SnapshotKitTesting README](../../../Apple/Shared/SnapshotKitTesting/README.md#recording).

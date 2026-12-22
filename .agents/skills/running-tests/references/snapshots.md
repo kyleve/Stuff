@@ -13,7 +13,7 @@ Documentation-only edits and test deletions do not automatically require every i
 - Run captures serially on one Mac. Its simulators share a render server; CI parallelism uses isolated VMs.
 - Use `--review` to inspect differing pixels and `--timings` for capture cost.
 - Fix the render before recording. A stable placeholder still needs the fixture's readiness hook; pixel settling does not prove async completion.
-- Read [SnapshotKitTesting's contract](../../../../Shared/SnapshotKitTesting/AGENTS.md) when changing capture infrastructure or diagnosing settling, hosting, or comparison behavior.
+- Read [SnapshotKitTesting's contract](../../../../Apple/Shared/SnapshotKitTesting/AGENTS.md) when changing capture infrastructure or diagnosing settling, hosting, or comparison behavior.
 
 ## Comparison sheets
 

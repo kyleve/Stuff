@@ -39,7 +39,7 @@ job, deliberately outside `Stuff-iOS-Tests` (root
 [`Sources/Preview/WhereSnapshot.swift`](../Sources/Preview/WhereSnapshot.swift).
 Widget declarations live alongside their views in WhereWidgetUI.
 Follow `building-ui` for authoring and the repo `running-tests` skill for
-recording/reviewing references. Apply [SnapshotKit's coverage policy](../../../Shared/SnapshotKit/AGENTS.md):
+recording/reviewing references. Apply [SnapshotKit's coverage policy](../../../Apple/Shared/SnapshotKit/AGENTS.md):
 Explore Features galleries share layout coverage; retain focused large-type checks
 for dense content. Shared InstallerKitUI owns updater scenario coverage; Where's
 wrapper owns branding and integration. Preserve all updater preview/Flyover states

@@ -192,7 +192,7 @@ let project = Project(
             name: "SnapshotKitTests",
             bundleIdSuffix: "snapshotkit",
             productDependency: "SnapshotKit",
-            sources: .paths(["//Shared/SnapshotKit/Tests/**"]),
+            sources: .paths(["//Apple/Shared/SnapshotKit/Tests/**"]),
         ),
         // Pixel probes need the host window but no reference images, so they run
         // with the ordinary tests.
@@ -200,7 +200,7 @@ let project = Project(
             name: "SnapshotKitTestingTests",
             bundleIdSuffix: "snapshotkittesting",
             productDependency: "SnapshotKitTesting",
-            sources: .paths(["//Shared/SnapshotKitTesting/Tests/**"]),
+            sources: .paths(["//Apple/Shared/SnapshotKitTesting/Tests/**"]),
             extraPackageProducts: ["SFSafeSymbols", "SnapshotKit"],
         ),
         unitTests(

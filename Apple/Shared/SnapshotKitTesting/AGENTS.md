@@ -1,14 +1,14 @@
 # SnapshotKitTesting – Module Shape
 
 SnapshotKitTesting owns hosted capture and comparison. See [README.md](README.md) for its API.
-Read the root [AGENTS.md](../../AGENTS.md) and [SnapshotKit contract](../SnapshotKit/AGENTS.md) for case construction, frame/trait semantics, coverage, and readiness selection.
+Read the root [AGENTS.md](../../../AGENTS.md) and [SnapshotKit contract](../SnapshotKit/AGENTS.md) for case construction, frame/trait semantics, coverage, and readiness selection.
 
 ## Scope & dependencies
 
 - Test bundles only; never link into shipping apps or `StuffTestHost`. Use `extraPackageProducts`, or `productDependency` when this is the bundle's primary dependency.
   Keep SnapshotKit, TestHostSupport, SnapshotTesting, and AccessibilitySnapshot's focused Core + Previews products. Re-export SnapshotKit and SnapshotTesting.
 - Module-global state has one copy per consuming `.xctest`, safe only with separate host processes.
-  Co-loaded copies break safe-area swizzle parity and lock isolation. Re-measure if the toolchain shares a host process; see `Tests/Project.swift`'s snapshot-bundle comment and [target topology](../../.agents/references/targets.md#targets).
+  Co-loaded copies break safe-area swizzle parity and lock isolation. Re-measure if the toolchain shares a host process; see `Tests/Project.swift`'s snapshot-bundle comment and [target topology](../../../.agents/references/targets.md#targets).
 - `SnapshotCaptureFlagProbeTests` checks that a WhereUI view sees the capture flag set by SnapshotKitTesting across the module boundary.
 - Read case subjects through `Capture` SPI and dispatch exhaustively by case, never by panel-array emptiness.
 

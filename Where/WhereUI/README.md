@@ -172,7 +172,7 @@ traits; `DuoPose` supplies fold geometry. Device safe areas and size classes are
 explicit synthetic fixtures. These controls do not change the host device or
 establish native keyboard, system-bar, or folding fidelity.
 
-Synthetic poses come from `SnapshotConfiguration.DuoPose`; see the measurement provenance in [SnapshotKit](../../Shared/SnapshotKit/README.md). Native runtime geometry validation remains pending.
+Synthetic poses come from `SnapshotConfiguration.DuoPose`; see the measurement provenance in [SnapshotKit](../../Apple/Shared/SnapshotKit/README.md). Native runtime geometry validation remains pending.
 Viewport shell captures supplement full-content captures of the shared scrolling panes.
 Views apply their initial position once the corresponding content is ready.
 Synthetic layouts do not validate system bars, camera activation, or physical folding. Those require native-device checks.
@@ -1026,7 +1026,7 @@ invalidate its reference. Individual screen suites and the shared Flyover suite
 provide image coverage.
 
 To re-record after an intentional UI change (see the
-[SnapshotKitTesting README](../../Shared/SnapshotKitTesting/README.md#recording)
+[SnapshotKitTesting README](../../Apple/Shared/SnapshotKitTesting/README.md#recording)
 for the mode values):
 
 ```bash

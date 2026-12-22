@@ -49,7 +49,7 @@ Compare [Bumper coverage](../../../../.bumper/RULES.md) with the [architecture](
 
 ## Rendering and fixtures
 
-- For [snapshot readiness](../../../../Shared/SnapshotKit/AGENTS.md), trace a lazy descriptor through [hosted capture](../../../../Shared/SnapshotKitTesting/AGENTS.md). See [HTML capture](../../../../Shared/SnapshotKitTesting/Sources/AssertHTMLSnapshots.swift) and its [constraint and cancellation tests](../../../../Shared/SnapshotKitTesting/Tests/AssertHTMLSnapshotsTests.swift).
+- For [snapshot readiness](../../../../Apple/Shared/SnapshotKit/AGENTS.md), trace a lazy descriptor through [hosted capture](../../../../Apple/Shared/SnapshotKitTesting/AGENTS.md). See [HTML capture](../../../../Apple/Shared/SnapshotKitTesting/Sources/AssertHTMLSnapshots.swift) and its [constraint and cancellation tests](../../../../Apple/Shared/SnapshotKitTesting/Tests/AssertHTMLSnapshotsTests.swift).
 - Does a [service-backed preview](../../../../Shared/InstallerKitUI/Sources/InstallerPreview.swift) exercise the production path? Raw wire fixtures still suit serialization tests.
 
 ## Classified logging

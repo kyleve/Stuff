@@ -16,7 +16,7 @@
 - **Quiescence cannot replace the pixel digest.**
 - **`SNAPSHOT_SETTLE` selects `pixel` (default), `quiescence`, or `both`.** Quiescence uses a `beforeWaiting` run-loop observer plus a recursive `needsLayout`/`needsDisplay`/`animationKeys` walk.
 - **`both` runs them together and reports disagreements.**
-- **Run in `both` mode (2026-07-28) over 260 references of the time; current inventory is in [`MODULE_AUDIT.md`](../../../MODULE_AUDIT.md).** The counts below are that run's, not current.
+- **Run in `both` mode (2026-07-28) over 260 references of the time; current inventory is in [`MODULE_AUDIT.md`](../../../../MODULE_AUDIT.md).** The counts below are that run's, not current.
 - **That run had 226 settle phases, 134 with some disagreement.**
 - **8 cases had quiescence declare settled *earlier* than the digest.** Every one was a `Loaded_*` case whose content arrives late.
 - **That is the one dangerous direction.** It would capture a frame no reference recorded.
@@ -49,7 +49,7 @@ async work or native material adaptation. The timing gap alone does not identify
 which later work remained. Application-owned content completion can still make
 measurement ready before final pixel settling.
 
-See the [experiment and implementation evidence](../../../Plans/2026-11-17-snapshot-completion-hooks/README.md)
+See the [experiment and implementation evidence](../../../../Plans/2026-11-17-snapshot-completion-hooks/README.md)
 and Apple's [update-phase contract](https://developer.apple.com/documentation/uikit/uiupdateactionphase/afterupdatecomplete).
 
 ## Render cost and synchronous sizing — 2026-11-17
@@ -82,5 +82,5 @@ had not established its final hosted size. Keep that measurement settle;
 passing data-loading checks or observing no changes in later samples is
 insufficient evidence to remove it.
 
-The [controlled experiments](../../../Plans/2026-11-17-snapshot-settling-investigation/03-controlled-experiments.md)
+The [controlled experiments](../../../../Plans/2026-11-17-snapshot-settling-investigation/03-controlled-experiments.md)
 retain the methods, raw-evidence locations, and accepted consumer-specific changes.

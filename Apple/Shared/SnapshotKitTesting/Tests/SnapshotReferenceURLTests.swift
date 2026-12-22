@@ -102,16 +102,24 @@ struct SnapshotReferenceURLTests {
         SnapshotConfiguration(dynamicType: .accessibility5, device: .iPhone),
         SnapshotConfiguration(device: .iPhone, snapshotType: .accessibility),
     ])
-    func derivedPathFindsExistingReferences(configuration: SnapshotConfiguration) {
-        let repository = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
+    func derivedPathFindsExistingReferences(configuration: SnapshotConfiguration) throws {
+        var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        while !FileManager.default
+            .fileExists(atPath: directory.appendingPathComponent("Workspace.swift").path)
+        {
+            let parent = directory.deletingLastPathComponent()
+            try #require(
+                parent.path != directory.path,
+                "Unable to find the workspace for \(#filePath)",
+            )
+            directory = parent
+        }
+        let source = directory.appendingPathComponent(
+            "Where/WhereUI/SnapshotTests/DataSettingsViewSnapshotTests.swift",
+        )
+        try #require(FileManager.default.fileExists(atPath: source.path))
         let url = snapshotReferenceURL(
-            testFilePath: repository.appendingPathComponent(
-                "Where/WhereUI/SnapshotTests/DataSettingsViewSnapshotTests.swift",
-            ).path,
+            testFilePath: source.path,
             testName: "data()",
             identifier: "Default_\(configuration.identifier)",
             configuration: configuration,
