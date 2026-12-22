@@ -59,6 +59,25 @@ def write_record(
         print("Could not save CI decision diagnostics.", file=sys.stderr)
 
 
+def record_actions(path, env, *, stage, scope, reason, examples):
+    write_record(
+        path,
+        provider="github",
+        repository=env.get("GITHUB_REPOSITORY"),
+        pr=env.get("CI_PR_NUMBER"),
+        base=env.get("CI_BASE_SHA"),
+        head=env.get("CI_HEAD_SHA"),
+        checkout=env.get("GITHUB_SHA"),
+        run=env.get("GITHUB_RUN_ID"),
+        attempt=env.get("GITHUB_RUN_ATTEMPT"),
+        job=env.get("GITHUB_JOB"),
+        stage=stage,
+        scope=scope,
+        reason=reason,
+        examples=examples,
+    )
+
+
 def record_classification(decision, env):
     if not env.get("CI_DECISION_PATH"):
         return
@@ -73,17 +92,9 @@ def record_classification(decision, env):
         reason = "intentional_full"
     elif decision.selection == "full" and not reason:
         reason = "unavailable_evidence"
-    write_record(
+    record_actions(
         env["CI_DECISION_PATH"],
-        provider="github",
-        repository=env.get("GITHUB_REPOSITORY"),
-        pr=env.get("CI_PR_NUMBER"),
-        base=env.get("CI_BASE_SHA"),
-        head=env.get("CI_HEAD_SHA"),
-        checkout=env.get("GITHUB_SHA"),
-        run=env.get("GITHUB_RUN_ID"),
-        attempt=env.get("GITHUB_RUN_ATTEMPT"),
-        job=env.get("GITHUB_JOB"),
+        env,
         stage="classification",
         scope=decision.selection if decision else "full",
         reason=reason or decision.selection,

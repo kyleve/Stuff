@@ -92,6 +92,9 @@ jobs:
       - name: PR base ${{ github.event.pull_request.base.sha }}
         if: github.event_name == 'pull_request'
         run: git rev-parse --verify "${{ github.event.pull_request.base.sha }}^{commit}"
+      - name: PR checkout ${{ github.sha }}
+        if: github.event_name == 'pull_request'
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: jdx/mise-action@v3
         with:
           install_args: ruby
@@ -392,9 +395,21 @@ jobs:
         continue-on-error: true
         env:
           CI_SELECTION: ${{ toJSON(needs.changes) }}
+          CI_OWNERSHIP_DIR: ${{ runner.temp }}/ownership-${{ github.run_id }}-${{ github.run_attempt }}
+          CI_PR_NUMBER: ${{ github.event.pull_request.number }}
           CI_BASE_SHA: ${{ github.event_name == 'push' && github.event.before || github.event.pull_request.base.sha }}
           CI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: python3 -m Tools.CI.ci_actions_ownership
+      - name: Preserve ownership diagnostics
+        if: ${{ always() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: ownership-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/ownership-${{ github.run_id }}-${{ github.run_attempt }}/preview.json
+            ${{ runner.temp }}/ownership-${{ github.run_id }}-${{ github.run_attempt }}/inventory.json
+          if-no-files-found: warn
       - name: Install site dependencies
         run: mise exec -- npm ci
       # This invocation includes Flyover, attribution, and backup-upgrader checks.

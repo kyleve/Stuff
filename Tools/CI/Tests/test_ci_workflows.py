@@ -503,14 +503,32 @@ class CIWorkflowTests(unittest.TestCase):
                 json.loads(path.read_text())["reason"], "unavailable_evidence"
             )
 
-    def test_mac_compares_actual_merge_and_retains_policy_failure_through_full_audit(
-        self,
-    ):
-        job = self.github["jobs"]["test-macos"]
-        steps = job["steps"]
+    def test_mac_uploads_both_records_even_on_failure_before_host_tests(self):
+        steps = self.github["jobs"]["test-macos"]["steps"]
         self.assertEqual(steps[0]["with"]["fetch-depth"], 0)
         preview = next(step for step in steps if step.get("id") == "ownership")
         self.assertTrue(preview["continue-on-error"])
+        self.assertEqual(
+            preview["env"]["CI_PR_NUMBER"], "${{ github.event.pull_request.number }}"
+        )
+        directory = preview["env"]["CI_OWNERSHIP_DIR"]
+        self.assertTrue(directory.startswith("${{ runner.temp }}/"))
+        upload = steps[steps.index(preview) + 1]
+        self.assertEqual(upload["uses"], "actions/upload-artifact@v4")
+        self.assertEqual(upload["if"], "${{ always() }}")
+        self.assertTrue(upload["continue-on-error"])
+        self.assertEqual(upload["with"]["name"], "ownership-${{ github.run_attempt }}")
+        self.assertEqual(
+            upload["with"]["path"].splitlines(),
+            [f"{directory}/preview.json", f"{directory}/inventory.json"],
+        )
+
+    def test_mac_keeps_the_merge_preview_and_inventory_verdicts_separate(self):
+        step = next(
+            step
+            for step in self.github["jobs"]["test-macos"]["steps"]
+            if step.get("id") == "ownership"
+        )
         with tempfile.TemporaryDirectory() as directory:
             repo = GitRepository(directory)
             repo.write(
@@ -524,14 +542,23 @@ class CIWorkflowTests(unittest.TestCase):
                 """#!/bin/bash
 echo "$@" >> calls
 if [[ "$1" = --dry-run ]]; then
-    if [[ "$RESULT" = unavailable ]]; then exit 2; fi
-    if [[ "$RESULT" = omission ]]; then
-        echo '{"mode":"empty","selected":[],"unit_bundles":[],"snapshot_bundles":["ToolsSnapshotTests"],"changed_paths":["site"],"explanation":{"version":1,"violation":false,"paths":{"site":{"chains":{"ToolsSnapshotTests":["site","HTML"]}}},"baseline":"full","proposed":[],"effective":[],"warnings":[],"reason":"test"}}'
-        exit 0
-    fi
+    case "$RESULT" in
+      unavailable*) exit 2 ;;
+      omission|empty)
+        chains='{}'
+        if [[ "$RESULT" = omission ]]; then
+            chains='{"ToolsSnapshotTests":["site","HTML"]}'
+        fi
+        echo '{"mode":"empty","selected":[],"unit_bundles":[],"snapshot_bundles":["ToolsSnapshotTests"],"changed_paths":["site"],"explanation":{"version":1,"violation":false,"paths":{"site":{"chains":'"$chains"'}},"baseline":"full","proposed":[],"effective":[],"warnings":[],"reason":"empty"}}'
+        exit 0 ;;
+    esac
     echo '{"explanation":{"version":1,"violation":true,"errors":["missing ToolsSnapshotTests"]}}'
+elif [[ "$RESULT" = unavailable-both ]]; then
+    echo 'not JSON'
+elif [[ "$RESULT" = unavailable-invalid ]]; then
+    echo '{"version":1,"violation":true,"errors":["missing ToolsSnapshotTests"]}'
 else
-    echo '{"version":1,"violation":false,"errors":[],"warnings":[],"reason":"full"}'
+    echo '{"version":1,"violation":false,"gaps":["unknown.py"],"warnings":[],"reason":"inventory"}'
 fi
 """,
             )
@@ -540,13 +567,25 @@ fi
             repo.git("switch", "main")
             repo.git("merge", "--no-ff", "--no-edit", "topic")
             checkout = repo.git("rev-parse", "HEAD")
-            for outcome, status in (
-                ("violation", 1),
-                ("omission", 1),
-                ("unavailable", 0),
-            ):
+            identity = {
+                "version": 1,
+                "provider": "github",
+                "repository": "owner/Stuff",
+                "run": "10",
+                "attempt": "2",
+                "job": "test-macos",
+                "pr": "77",
+                "checkout": checkout,
+                "policy_revision": checkout,
+                "head": head,
+                "base": repo.base,
+            }
+
+            def compare(outcome, selection, output):
+                calls = repo.root / "calls"
+                calls.write_text("")
                 result = subprocess.run(
-                    ["bash", "-e", "-c", preview["run"]],
+                    ["bash", "-e", "-c", step["run"]],
                     cwd=repo.root,
                     capture_output=True,
                     text=True,
@@ -555,26 +594,66 @@ fi
                         "GITHUB_SHA": checkout,
                         "CI_HEAD_SHA": head,
                         "CI_BASE_SHA": repo.base,
+                        "GITHUB_REPOSITORY": "owner/Stuff",
+                        "GITHUB_RUN_ID": "10",
+                        "GITHUB_RUN_ATTEMPT": "2",
+                        "GITHUB_JOB": "test-macos",
+                        "CI_PR_NUMBER": "77",
+                        "CI_OWNERSHIP_DIR": str(output),
                         "RESULT": outcome,
                         "CI_SELECTION": json.dumps(
                             {
                                 "result": "success",
-                                "outputs": {"selection": "full", "verified": "success"},
+                                "outputs": {
+                                    "selection": selection,
+                                    "verified": "success",
+                                },
                             }
                         ),
                     },
                 )
+                expected = [f"--dry-run --json --base {repo.base} --head {checkout}"]
+                if selection == "full" or outcome.startswith("unavailable"):
+                    expected.append("--audit-ownership --json")
+                self.assertEqual(calls.read_text().splitlines(), expected)
+                return result
+
+            missing = "unavailable_evidence"
+            for outcome, selection, status, preview, audit in (
+                ("violation", "full", 1, "invalid_policy", "inventory"),
+                ("omission", "full", 1, "unsafe_omission", "inventory"),
+                ("unavailable", "native", 0, missing, "inventory"),
+                ("unavailable-invalid", "native", 1, missing, "invalid_policy"),
+                ("unavailable-both", "native", 1, missing, missing),
+                ("empty", "native", 0, "empty", None),
+            ):
+                output = repo.root / outcome
+                result = compare(outcome, selection, output)
                 self.assertEqual(result.returncode, status, result.stderr)
-                if status:
+                if status and audit != missing:
                     self.assertIn("ToolsSnapshotTests", result.stderr)
-            self.assertEqual(
-                (repo.root / "calls").read_text().splitlines(),
-                [
-                    f"--dry-run --json --base {repo.base} --head {checkout}",
-                    "--audit-ownership --json",
-                ]
-                * 3,
-            )
+                for stage, reason in (("preview", preview), ("inventory", audit)):
+                    path = output / f"{stage}.json"
+                    if reason is None:
+                        self.assertFalse(path.exists())
+                        continue
+                    record = json.loads(path.read_text())
+                    self.assertEqual(record.pop("stage"), stage)
+                    self.assertEqual(record.pop("reason"), reason)
+                    scope = "empty" if reason == "empty" else "full"
+                    self.assertEqual(record.pop("requested_scope"), scope)
+                    examples = record.pop("examples")
+                    if reason in {"empty", "unsafe_omission"}:
+                        self.assertEqual(examples, ["site"])
+                    if reason == "inventory":
+                        self.assertEqual(examples, ["unknown.py"])
+                    self.assertEqual(record, identity)
+
+            # A file in place of the destination directory prevents writes.
+            for outcome, status in (("empty", 0), ("omission", 1)):
+                result = compare(outcome, "native", repo.root / "test")
+                self.assertEqual(result.returncode, status, result.stderr)
+                self.assertIn("Could not save CI decision diagnostics", result.stderr)
 
     def test_manifest_matches_all_native_validation_jobs(self):
         jobs = [
@@ -850,6 +929,22 @@ fi
         )
         self.assertEqual(base["if"], "github.event_name == 'pull_request'")
         self.assertNotIn("continue-on-error", base)
+        checkout = next(
+            step
+            for step in classifier["steps"]
+            if step.get("name") == "PR checkout ${{ github.sha }}"
+        )
+        self.assertEqual(checkout["if"], "github.event_name == 'pull_request'")
+        self.assertNotIn("continue-on-error", checkout)
+        with tempfile.TemporaryDirectory() as directory:
+            repo = GitRepository(directory)
+            for sha, status in ((repo.base, 0), ("0" * 40, 1)):
+                result = subprocess.run(
+                    ["bash", "-e", "-c", checkout["run"]],
+                    cwd=repo.root,
+                    env={"PATH": os.environ["PATH"], "GITHUB_SHA": sha},
+                )
+                self.assertEqual(result.returncode, status)
         self.assertEqual(
             command["env"]["CI_PUSH_FORCED"], "${{ toJSON(github.event.forced) }}"
         )

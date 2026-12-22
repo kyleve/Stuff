@@ -1,41 +1,90 @@
 """Read-only ownership checks on the existing GitHub macOS worker."""
 
+from __future__ import annotations
+
+from dataclasses import dataclass
 import json
 import os
+from pathlib import Path
 import subprocess
 import sys
 
 from Tools.repository import repository_root
+from Tools.CI.ci_decision import record_actions
 from Tools.CI.ci_suites import native_omissions
 
 
-def check(root, args):
-    """Return a proven violation, a completed comparison, or unavailable evidence."""
-    result = subprocess.run(
-        ["./test", *args], cwd=root, stdout=subprocess.PIPE, text=True
+@dataclass(frozen=True)
+class Comparison:
+    # None means no verdict. A preview without a verdict needs a full audit.
+    violation: bool | None = None
+    reason: str = "unavailable_evidence"
+    scope: str = "full"
+
+
+def assess(report, preview, returncode):
+    info = report["explanation"] if preview else report
+    if info["version"] != 1 or not isinstance(info["violation"], bool):
+        return Comparison()
+    if info["violation"]:
+        details = json.dumps(info.get("errors", []))
+        print(f"Ownership violation: {details}", file=sys.stderr)
+        return Comparison(True, "invalid_policy")
+    if returncode:
+        return Comparison()
+    scope = report["mode"] if preview else "full"
+    if scope in {"affected", "empty"}:
+        failures = native_omissions(report)
+        if failures:
+            print(f"Ownership violation: {json.dumps(failures)}", file=sys.stderr)
+            return Comparison(True, "unsafe_omission")
+    elif scope != "full":
+        return Comparison()
+    for warning in info["warnings"]:
+        print(f"Ownership warning: {json.dumps(warning)}", file=sys.stderr)
+    return Comparison(False, info["reason"], scope)
+
+
+def record_comparison(env, preview, report, comparison):
+    directory = env.get("CI_OWNERSHIP_DIR")
+    if not directory:
+        return
+    # Only record short reason codes and path examples. The command may
+    # have printed malformed output or errors containing arbitrary text.
+    if not isinstance(comparison.reason, str) or len(comparison.reason) > 64:
+        return
+    stage = "preview" if preview else "inventory"
+    paths = ()
+    if isinstance(report, dict):
+        candidates = report.get("gaps")
+        if preview:
+            candidates = report.get("unowned_paths") or report.get("changed_paths")
+        if isinstance(candidates, list):
+            paths = (p for p in candidates if isinstance(p, str))
+    record_actions(
+        Path(directory) / f"{stage}.json",
+        env,
+        stage=stage,
+        scope=comparison.scope,
+        reason=comparison.reason,
+        examples=paths,
     )
+
+
+def check(root, env, args):
+    preview = "--dry-run" in args
+    report = {}
+    comparison = Comparison()
     try:
+        result = subprocess.run(["./test", *args], cwd=root, stdout=subprocess.PIPE)
         report = json.loads(result.stdout)
-        info = report["explanation"] if "--dry-run" in args else report
-        if info["version"] != 1 or not isinstance(info["violation"], bool):
-            return None
-        if info["violation"]:
-            details = json.dumps(info.get("errors", []))
-            print(f"Ownership violation: {details}", file=sys.stderr)
-            return True
-        if result.returncode:
-            return None
-        if "--dry-run" in args and report["mode"] in {"affected", "empty"}:
-            failures = native_omissions(report)
-            if failures:
-                print(f"Ownership violation: {json.dumps(failures)}", file=sys.stderr)
-                return True
-        print(f"{args[0]}: {info['reason']}")
-        for warning in info["warnings"]:
-            print(f"Ownership warning: {json.dumps(warning)}", file=sys.stderr)
-        return False
+        comparison = assess(report, preview, result.returncode)
     except (KeyError, TypeError, ValueError):
-        return None
+        print(f"Cannot read {args[0]} result.", file=sys.stderr)
+    finally:
+        record_comparison(env, preview, report, comparison)
+    print(f"{args[0]}: {comparison.reason}")
+    return comparison.violation
 
 
 def compare(root, env):
@@ -68,7 +117,7 @@ def compare(root, env):
                 )
         print(f"Comparing {base} to checkout {checkout} for head {head}")
         preview = check(
-            root, ["--dry-run", "--json", "--base", base, "--head", checkout]
+            root, env, ["--dry-run", "--json", "--base", base, "--head", checkout]
         )
         if preview is None:
             print("Preview unavailable. Checking the full inventory.", file=sys.stderr)
@@ -76,7 +125,7 @@ def compare(root, env):
         else:
             violation = preview
     if inventory or not base:
-        audit = check(root, ["--audit-ownership", "--json"])
+        audit = check(root, env, ["--audit-ownership", "--json"])
         if audit is None:
             print("Cannot check the ownership inventory.", file=sys.stderr)
             return 1
