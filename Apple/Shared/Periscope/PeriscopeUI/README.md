@@ -6,8 +6,8 @@ Any view can log with its full context — model and UI — inherited automatica
 
 ## Installation
 
-`PeriscopeUI` is a local SPM library in this repo (`Shared/Periscope/PeriscopeUI`).
-Add it to a target's dependencies in [`Package.swift`](../../../Package.swift):
+`PeriscopeUI` is a local SPM library in this repo (`Apple/Shared/Periscope/PeriscopeUI`).
+Add it to a target's dependencies in [`Package.swift`](../../../../Package.swift):
 
 ```swift
 .target(name: "YourModule", dependencies: [.target(name: "PeriscopeUI")])

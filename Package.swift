@@ -59,7 +59,7 @@ let package = Package(
                 .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
                 .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
             ],
-            path: "Shared/Periscope/PeriscopeMacros/Sources",
+            path: "Apple/Shared/Periscope/PeriscopeMacros/Sources",
         ),
         .target(
             name: "InstallerKit",
@@ -107,14 +107,14 @@ let package = Package(
                 .target(name: "JournalKit"),
                 .target(name: "PeriscopeMacros"),
             ],
-            path: "Shared/Periscope/PeriscopeCore/Sources",
+            path: "Apple/Shared/Periscope/PeriscopeCore/Sources",
         ),
         .target(
             name: "PeriscopeUI",
             dependencies: [
                 .target(name: "PeriscopeCore"),
             ],
-            path: "Shared/Periscope/PeriscopeUI/Sources",
+            path: "Apple/Shared/Periscope/PeriscopeUI/Sources",
         ),
         .target(
             name: "PeriscopeTools",
@@ -125,7 +125,7 @@ let package = Package(
                 .target(name: "BroadwayUI"),
                 .product(name: "SFSafeSymbols", package: "SFSafeSymbols"),
             ],
-            path: "Shared/Periscope/PeriscopeTools/Sources",
+            path: "Apple/Shared/Periscope/PeriscopeTools/Sources",
         ),
         .target(
             name: "Inspector",
@@ -315,7 +315,7 @@ let package = Package(
                     condition: .when(platforms: [.macOS]),
                 ),
             ],
-            path: "Shared/Periscope/PeriscopeMacros/Tests",
+            path: "Apple/Shared/Periscope/PeriscopeMacros/Tests",
         ),
     ],
 )

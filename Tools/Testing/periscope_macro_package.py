@@ -11,7 +11,7 @@ import tempfile
 from Tools.repository import repository_root
 
 
-MACROS = Path("Shared/Periscope/PeriscopeMacros")
+MACROS = Path("Apple/Shared/Periscope/PeriscopeMacros")
 
 # Filter the evaluated package so the root manifest still owns both targets,
 # including their SwiftSyntax products, platform conditions and settings.

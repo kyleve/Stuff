@@ -1,6 +1,6 @@
 # PeriscopeCore – Module Shape
 
-PeriscopeCore owns event processing and persistence. See [README.md](README.md), the [group contract](../AGENTS.md), and the [root contract](../../../AGENTS.md).
+PeriscopeCore owns event processing and persistence. See [README.md](README.md), the [group contract](../AGENTS.md), and the [root contract](../../../../AGENTS.md).
 
 ## Scope & dependencies
 

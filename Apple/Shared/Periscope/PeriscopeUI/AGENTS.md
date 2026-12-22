@@ -2,7 +2,7 @@
 
 PeriscopeUI is the SwiftUI integration for [`PeriscopeCore`](../PeriscopeCore). It provides the `logContext` modifier and environment accessors that flow log scopes through a view hierarchy. See [`README.md`](README.md) for the narrative and API.
 
-Read the root [`AGENTS.md`](../../../AGENTS.md) first. That file owns the build system, formatting, and global conventions.
+Read the root [`AGENTS.md`](../../../../AGENTS.md) first. That file owns the build system, formatting, and global conventions.
 
 ## Scope & dependencies
 

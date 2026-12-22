@@ -14,7 +14,7 @@ This file is the map.
 - **PeriscopeUI** ([PeriscopeUI/](PeriscopeUI)) — the SwiftUI integration: the `logContext` modifier and environment accessors that flow log scopes down a view hierarchy. Depends on PeriscopeCore.
 - **PeriscopeTools** ([PeriscopeTools/](PeriscopeTools)) — the on-device developer surfaces: the latest-logs viewer, tracer, span views, scope-tree browser, debug toast, and inspect mode. Depends on PeriscopeCore, PeriscopeUI, and Broadway for styling.
 
-Durability underneath the store comes from [`JournalKit`](../../Apple/Shared/JournalKit), the generic append-only crash-durable journal.
+Durability underneath the store comes from [`JournalKit`](../JournalKit), the generic append-only crash-durable journal.
 It is deliberately payload-agnostic, so it knows nothing about log semantics.
 
 [`Prototypes/JournalBenchmark`](Prototypes/JournalBenchmark) is a standalone macOS benchmark harness that informed the journal design.
@@ -22,8 +22,8 @@ It ships in no target and no CI job.
 
 ## Build & test
 
-Libraries are declared in the root [`Package.swift`](../../Package.swift).
-Their hosted test bundles are in [`Tests/Project.swift`](../../Tests/Project.swift).
+Libraries are declared in the root [`Package.swift`](../../../Package.swift).
+Their hosted test bundles are in [`Tests/Project.swift`](../../../Tests/Project.swift).
 Run `./test PeriscopeMacrosTests` for the host macro suite.
 Run `./test PeriscopeCoreTests`, `./test PeriscopeUITests`, or `./test PeriscopeToolsTests` for the hosted suites.
 

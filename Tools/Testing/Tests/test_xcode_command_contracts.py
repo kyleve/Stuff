@@ -78,7 +78,7 @@ class XcodeCommandFixture:
             '{"pins": [{"identity": "swift-syntax"}]}'
         )
         for directory in ("Sources", "Tests"):
-            (self.root / "Shared/Periscope/PeriscopeMacros" / directory).mkdir(
+            (self.root / "Apple/Shared/Periscope/PeriscopeMacros" / directory).mkdir(
                 parents=True
             )
         (self.root / "MrReview/Tools").mkdir(parents=True)

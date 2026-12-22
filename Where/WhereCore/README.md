@@ -6,7 +6,7 @@ worth resolving, and drives the side effects that follow a change (reminders,
 widget snapshots, backups). It is pure Swift + Foundation + SwiftData +
 CoreLocation — **no SwiftUI or UIKit** — so all of it is unit-testable off-screen. It builds on
 [`RegionKit`](../RegionKit) for coordinate→region lookup and logs through
-[`Periscope`](../../Shared/Periscope) via the `WhereLog` facade.
+[`Periscope`](../../Apple/Shared/Periscope) via the `WhereLog` facade.
 
 Services are reached through one `Sendable` container, **`WhereServices`**,
 which the presentation layer (`WhereUI`) and App Intents use. The widget
@@ -467,7 +467,7 @@ The snapshot preserves typed diagnostics without a duplicate error attachment.
 Local messages use the snapshot's description. Severities remain unchanged.
 Events converted from error strings use payload version 2 and an `error` field.
 Baseline export excludes their errors. Diagnostic export filters each structured snapshot using its field controls.
-See [PeriscopeCore's error contract](../../Shared/Periscope/PeriscopeCore/README.md#structured-errors).
+See [PeriscopeCore's error contract](../../Apple/Shared/Periscope/PeriscopeCore/README.md#structured-errors).
 
 ## Installation
 

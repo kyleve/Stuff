@@ -27,8 +27,8 @@ inspect mode live in [`PeriscopeTools`](../PeriscopeTools).
 ## Installation
 
 `PeriscopeCore` is a local SPM library in this repo
-(`Shared/Periscope/PeriscopeCore`). Add it to a target's dependencies in
-[`Package.swift`](../../../Package.swift):
+(`Apple/Shared/Periscope/PeriscopeCore`). Add it to a target's dependencies in
+[`Package.swift`](../../../../Package.swift):
 
 ```swift
 .target(name: "YourModule", dependencies: [.target(name: "PeriscopeCore")])
@@ -343,7 +343,7 @@ The Where app uses this for its in-memory demo mode: entering swaps the durable
 on-disk store sink for an in-memory one, and exiting swaps back.
 
 **Crash durability**: on-disk stores also open a per-session journal
-([JournalKit](../../../Apple/Shared/JournalKit)) beside the database, and once the store is
+([JournalKit](../../JournalKit)) beside the database, and once the store is
 added as a sink, every record appends to it *synchronously* at emit
 (microseconds — a page-cache write that survives the process dying by any
 means. fault-level records `F_FULLFSYNC` for kernel-panic coverage). The

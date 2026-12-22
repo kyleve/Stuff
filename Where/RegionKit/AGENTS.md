@@ -11,7 +11,7 @@ This file complements the root [`AGENTS.md`](../../AGENTS.md) and the feature
 ## Scope & dependencies
 
 - **Pure Swift + Foundation**, plus
-  [`PeriscopeCore`](../../Shared/Periscope/PeriscopeCore) for logging. It must
+  [`PeriscopeCore`](../../Apple/Shared/Periscope/PeriscopeCore) for logging. It must
   **not** import SwiftUI, UIKit, SwiftData, CoreLocation, or `WhereCore`. It is
   the lowest layer of the feature. `WhereCore` depends on *it*, never the
   reverse.

@@ -9,7 +9,7 @@ unit-tested in isolation.
 RegionKit is the lowest layer of the Where feature: `WhereCore` (and, through
 it, `WhereUI`, the widgets, and the RegionViewer) depend on RegionKit and call
 into it for lookup. RegionKit depends only on
-[`PeriscopeCore`](../../Shared/Periscope/PeriscopeCore) for logging.
+[`PeriscopeCore`](../../Apple/Shared/Periscope/PeriscopeCore) for logging.
 
 ## What you get
 

@@ -1,6 +1,6 @@
 # Periscope – Module Group Shape
 
-Periscope owns observability. See [README.md](README.md), the [root contract](../../AGENTS.md), and each module's instructions.
+Periscope owns observability. See [README.md](README.md), the [root contract](../../../AGENTS.md), and each module's instructions.
 
 ## Modules & dependencies
 

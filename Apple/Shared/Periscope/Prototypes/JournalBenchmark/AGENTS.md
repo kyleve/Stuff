@@ -8,4 +8,4 @@ Build and run it directly with SwiftPM (`swift build -c release`).
 
 Results and caveats live in the README. If the harness changes, update them.
 
-Repo-wide rules live in the root [`AGENTS.md`](../../../../AGENTS.md).
+Repo-wide rules live in the root [`AGENTS.md`](../../../../../AGENTS.md).

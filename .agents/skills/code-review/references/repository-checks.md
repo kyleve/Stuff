@@ -35,7 +35,7 @@ Challenge a [flight cutoff](../../../../Where/WhereCore/Sources/DataResolution/F
 ## Dates and persisted data
 
 - Check [logical days](../../../../Where/Guidance/dates.md#dates) across [time zones](../../../../Where/WhereCore/Tests/CalendarDayTests.swift) and with a non-Gregorian device calendar. [Calendar lint](../../../../.bumper/RULES.md#gregorian-calendar) misses implicit `.current` arguments.
-- When a [wire format](../../../../.agents/references/swift-conventions.md#persistence-and-wire-formats) changes, who reads old data? [Where transforms backups externally](../../../../Where/WhereCore/AGENTS.md#persistence-and-generations). [Periscope keeps historical records raw](../../../../Shared/Periscope/PeriscopeCore/AGENTS.md#durability-and-recovery).
+- When a [wire format](../../../../.agents/references/swift-conventions.md#persistence-and-wire-formats) changes, who reads old data? [Where transforms backups externally](../../../../Where/WhereCore/AGENTS.md#persistence-and-generations). [Periscope keeps historical records raw](../../../../Apple/Shared/Periscope/PeriscopeCore/AGENTS.md#durability-and-recovery).
 
 ## UI structure and Broadway
 
@@ -54,7 +54,7 @@ Compare [Bumper coverage](../../../../.bumper/RULES.md) with the [architecture](
 
 ## Classified logging
 
-[Macro checks](../../../../.bumper/RULES.md#classified-periscope-events) cannot verify actual content or sink filtering. Withhold one required grant and follow [nested values](../../../../Shared/Periscope/PeriscopeCore/Tests/LogExportableTests.swift) and [errors](../../../../Shared/Periscope/PeriscopeCore/Tests/LogErrorTests.swift) through [export](../../../../Shared/Periscope/PeriscopeCore/AGENTS.md#classification-and-export). [Personal data approval](../../../../Shared/Periscope/PeriscopeCore/Tests/LogExportPolicyTests.swift) is not a wildcard.
+[Macro checks](../../../../.bumper/RULES.md#classified-periscope-events) cannot verify actual content or sink filtering. Withhold one required grant and follow [nested values](../../../../Apple/Shared/Periscope/PeriscopeCore/Tests/LogExportableTests.swift) and [errors](../../../../Apple/Shared/Periscope/PeriscopeCore/Tests/LogErrorTests.swift) through [export](../../../../Apple/Shared/Periscope/PeriscopeCore/AGENTS.md#classification-and-export). [Personal data approval](../../../../Apple/Shared/Periscope/PeriscopeCore/Tests/LogExportPolicyTests.swift) is not a wildcard.
 
 ## Tools and publication
 

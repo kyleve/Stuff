@@ -19,14 +19,14 @@ enum WhereComponent: String, ComponentKey {
 
 let bumper = BumperProject {
     Included {
-        "Shared/Periscope/PeriscopeCore/Sources"
-        "Shared/Periscope/PeriscopeMacros/Sources"
-        "Shared/Periscope/PeriscopeTools/Sources"
-        "Shared/Periscope/PeriscopeUI/Sources"
-        "Shared/Periscope/PeriscopeCore/Tests"
-        "Shared/Periscope/PeriscopeMacros/Tests"
-        "Shared/Periscope/PeriscopeTools/Tests"
-        "Shared/Periscope/PeriscopeUI/Tests"
+        "Apple/Shared/Periscope/PeriscopeCore/Sources"
+        "Apple/Shared/Periscope/PeriscopeMacros/Sources"
+        "Apple/Shared/Periscope/PeriscopeTools/Sources"
+        "Apple/Shared/Periscope/PeriscopeUI/Sources"
+        "Apple/Shared/Periscope/PeriscopeCore/Tests"
+        "Apple/Shared/Periscope/PeriscopeMacros/Tests"
+        "Apple/Shared/Periscope/PeriscopeTools/Tests"
+        "Apple/Shared/Periscope/PeriscopeUI/Tests"
         "Apple/Shared/InstallerKit/Sources"
         "Apple/Shared/InstallerKit/Tests"
         "Apple/Shared/InstallerKitUI/Sources"
@@ -58,10 +58,10 @@ let bumper = BumperProject {
 
     Architecture(WhereComponent.self) {
         Component(.periscope) {
-            Owns("Shared/Periscope/PeriscopeCore/Sources")
-            Owns("Shared/Periscope/PeriscopeMacros/Sources")
-            Owns("Shared/Periscope/PeriscopeTools/Sources")
-            Owns("Shared/Periscope/PeriscopeUI/Sources")
+            Owns("Apple/Shared/Periscope/PeriscopeCore/Sources")
+            Owns("Apple/Shared/Periscope/PeriscopeMacros/Sources")
+            Owns("Apple/Shared/Periscope/PeriscopeTools/Sources")
+            Owns("Apple/Shared/Periscope/PeriscopeUI/Sources")
             Modules("PeriscopeCore", "PeriscopeMacros", "PeriscopeTools", "PeriscopeUI")
         }
 
@@ -80,10 +80,10 @@ let bumper = BumperProject {
         }
 
         Component(.loggingTests) {
-            Owns("Shared/Periscope/PeriscopeCore/Tests")
-            Owns("Shared/Periscope/PeriscopeMacros/Tests")
-            Owns("Shared/Periscope/PeriscopeTools/Tests")
-            Owns("Shared/Periscope/PeriscopeUI/Tests")
+            Owns("Apple/Shared/Periscope/PeriscopeCore/Tests")
+            Owns("Apple/Shared/Periscope/PeriscopeMacros/Tests")
+            Owns("Apple/Shared/Periscope/PeriscopeTools/Tests")
+            Owns("Apple/Shared/Periscope/PeriscopeUI/Tests")
             Owns("Apple/Shared/InstallerKit/Tests")
             Owns("Apple/Shared/InstallerKitUI/Tests")
             Owns("Where/RegionKit/Tests")

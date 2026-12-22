@@ -1,6 +1,6 @@
 # PeriscopeTools — Tool contracts
 
-Read the [group contract](../AGENTS.md) and [repository contract](../../../AGENTS.md).
+Read the [group contract](../AGENTS.md) and [repository contract](../../../../AGENTS.md).
 The [README](README.md) owns the API.
 
 Consumers gate entry points behind `#if DEBUG`; developer strings are plain literals.
@@ -8,7 +8,7 @@ Keep app wiring in configuration and app imports out of the module.
 
 ## Design system — `PeriscopeStylesheet`
 
-Use [building-ui](../../../.agents/skills/building-ui/SKILL.md).
+Use [building-ui](../../../../.agents/skills/building-ui/SKILL.md).
 Seed every public tool view through `periscopeBroadwayRoot()`, including inside a host Broadway root.
 
 Keep severity colors in `Palette`, with bands that also cover custom log levels.

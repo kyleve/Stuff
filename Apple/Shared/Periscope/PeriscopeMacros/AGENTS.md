@@ -2,7 +2,7 @@
 
 PeriscopeMacros implements the classified logging macros.
 See [`README.md`](README.md) for the public behavior.
-Read the root [`AGENTS.md`](../../../AGENTS.md) and the Periscope [`AGENTS.md`](../AGENTS.md) first.
+Read the root [`AGENTS.md`](../../../../AGENTS.md) and the Periscope [`AGENTS.md`](../AGENTS.md) first.
 
 ## Scope and dependencies
 
