@@ -292,11 +292,19 @@ Start with **local-only SwiftData and [CKSyncEngine](https://developer.apple.com
 
 ## Simulate sync across devices
 
-[Q-08](README.md#q-08) asks how CloudSyncKit and its consumers can write a test that controls several installations. In [Mr. Review #742](https://github.com/kyleve/Stuff/blob/ea837fa68f857428102e0198d7bbe3ba17829980/MrReview/Tools/Tests/MrReviewServiceCoreTests/ReviewTestWorldTests.swift#L8-L89), a phone sends a comment offline. Once it reconnects, the test can lose the request or lose the reply. Both leave the phone waiting. Only one leaves a saved comment on the mini.
+**Start with two independent edits.** A consumer should be able to [test a merge](04-where.md#test-a-merge-from-where) by saving on two devices, bringing them back online and checking the expected result on each. A normal merge test needs no knowledge of CloudKit records. [Q-08](README.md#q-08) also covers tests that deliberately interrupt sync.
 
 **Both suites need to exercise the production sync implementation.** Try one test support module, `CloudSyncKitTesting`, with a shared world for CloudSyncKit and its consumers. Each run creates isolated devices and one simulated CloudKit service, then cleans up the stores and pending tasks on success or failure. Each device runs CloudSyncKit’s actual save, queue, import, validation and merge paths against its own store.
 
 The test controls request delivery, failures and the order of responses, records and notifications. The simulated service enforces the [publication conditions](#when-two-writers-want-the-same-number) and records what it accepted. It must never compute the expected merge or write directly into another device’s store.
+
+### What consumers can control
+
+**Decision.** Expose every supported way of causing a failure through the shared test API. Consumers can control connectivity, clocks, account changes, restarts and delivery down to an individual record. Keep inspection of encoded requests, conditions and private queues inside CloudSyncKit’s tests. A consumer can check that an interruption fired and whether a device still has pending work without reading its queue entries.
+
+For ordinary merges, try a convenience operation such as `sync(reconnectingFirst:)`. In the [two-device example](04-where.md#test-a-merge-from-where), reconnect one writer, wait for its save to publish, then reconnect the other. Use the normal sync paths. Finish once both saves are published and both devices have processed them. Fail within a bound and report missing progress if delivery stalls. Never pick winners, change edit times or wait for the expected app values to appear.
+
+Keep [`settle()`](#lose-a-request-or-its-reply) for tests that need to pause with work still pending. It drains only work that can run now.
 
 ### Inject the connection into each device
 
@@ -310,7 +318,7 @@ Wrap each device’s normal scheduling and publication dependencies in the world
 
 CloudSyncKit’s tests can use the same world with a small fixture independent of Where. Add helpers in the library test suite to inspect outgoing conditions, encoded parts and incoming results before the production code handles them.
 
-For example, let [Where’s test](04-where.md#test-a-linked-move-from-where) hold the second part of one large save on its way to the tablet. Select the part by its position in the manifest for the intended publication. A [conversion](#the-same-edit-on-either-side-of-an-upgrade) can share the original commit ID. The world must resolve the selection to one record or fail on ambiguity. There is no separate stay record to address. Require the hold to trigger so an unexpected single-record save fails the test. CloudSyncKit’s own tests could additionally inspect the exact encoded record. The interface to [the live adapter](#which-work-belongs-to-the-library) and which request details to expose remain open under [Q-08](README.md#q-08).
+For example, let [Where’s test](04-where.md#test-a-linked-move-from-where) hold the second part of one large save on its way to the tablet. Select the part by its position in the manifest for the intended publication. A [conversion](#the-same-edit-on-either-side-of-an-upgrade) can share the original commit ID. The world must resolve the selection to one record or fail on ambiguity. There is no separate stay record to address. Require the hold to trigger so an unexpected single-record save fails the test. Only CloudSyncKit’s tests need to inspect the exact encoded record. [Q-03](README.md#q-03) still governs the live adapter.
 
 ### A race the library must catch
 
@@ -319,6 +327,8 @@ Both devices have verified the same history through batch 40. Hold the tablet’
 Check the condition the tablet actually sent. The service must evaluate that condition against its current records. A fake that always returns a conflict here would hide a missing condition. Require rejection without publishing 41, then let the tablet verify the new checkpoint and retry the same commit ID while eligible. With no competing checkpoint, the original request should succeed. Compare both outcomes with the live adapter before relying on this simulation.
 
 ### Lose a request or its reply
+
+In [Mr. Review #742](https://github.com/kyleve/Stuff/blob/ea837fa68f857428102e0198d7bbe3ba17829980/MrReview/Tools/Tests/MrReviewServiceCoreTests/ReviewTestWorldTests.swift#L8-L89), a phone sends a comment offline. Once it reconnects, the test can lose the request or lose the reply. Both leave the phone waiting. Only one leaves a saved comment on the mini.
 
 Start with two devices sharing a verified history and one offline save on the phone. Bring it online and disconnect it at the indicated point. Leave the tablet online and deliver all available changes to it. Compare the same save before the phone can check for acceptance.
 
@@ -369,6 +379,8 @@ Deliver a later color edit from the phone ahead of A. Its higher sequence alone 
 Repeat with A delivered first, duplicate messages and restart. Compare with uncombined delivery. Require the same final dates and provenance without any new authored edit from automatic selection. Record retained bytes and identities as the same writer edits repeatedly and as new writers appear. This comparison tests one conflict group. Repeat the [linked move](#what-must-the-receiver-know) before making a storage decision under [Q-06](README.md#q-06).
 
 ### Verify the original dates
+
+Replay [the refreshed preview](04-where.md#prove-one-workflow-before-moving-the-rest) in CloudSyncKit’s tests with an equivalent date fixture. After the editor confirms March 10–12, inspect the queued save’s [validation inputs](02-local-contexts.md#what-travels-with-an-edit). Only departure gets a new revision. Arrival must retain March 10 with the 09:30 author’s revision. Carrying March 1 from the stale preview fails the check.
 
 Start with the [March 12 move](02-local-contexts.md#what-travels-with-an-edit). The offline tablet saves March 5 as the first arrival at 09:00. At 10:00 the phone, still seeing March 1, moves the shared day to March 12. Deliver both commits in either order. The phone's move must still validate against March 1 and March 20. Both readers must show **5–12 and 12–20** with the tablet’s arrival revision. Treating the carried March 1 as a later write would erase March 5.
 
@@ -507,7 +519,7 @@ A later [ordinary checkpoint](#check-checkpoint-publication) carries migrated st
 
 After the phone updates, reconcile the queued edit against both checkpoints at 40. Compare with the result if the edit had reached the service before the upgrade. Require one March 10–11 stay, the original arrival and the phone’s departure revision, with no leftover visit. Check its references and repeat the delivery. The converted checkpoint must retain enough evidence to recognize the old stay ID. Now apply the same subsequent v7 edits to both readers and compare authorship, revisions and decisions.
 
-Keep the transition verifiable through compaction. A device missing a required rule or part of the history stays locked until it can verify a supported path. Check that no device uploads a conversion as an ordinary edit.
+Keep the transition verifiable through compaction. A device missing a required rule or part of the history stays locked until it can verify a supported path. In CloudSyncKit’s tests, inspect the export queues and outbound requests. A conversion of already accepted data must never enqueue or upload an ordinary edit.
 
 [Q-04](README.md#q-04) still needs evidence for [validation before activation](#validate-the-history-before-publishing), progress under continuous writes and coverage of pending commits. No claim about another device’s unpublished edits follows from a successful upgrade.
 
@@ -686,9 +698,11 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 
 ## Refinement and resume point
 
-December 21 · [inject dependencies per device](#inject-the-connection-into-each-device). Decide how much of the request interface to expose to consumer tests. Check the [checkpoint race](#a-race-the-library-must-catch) against the live adapter before adoption.
+December 21 · exercise [the shared controls](#what-consumers-can-control) through ordinary merge tests and interrupted delivery. Keep request inspection inside the library’s tests.
 
-December 21 · discuss [the test world](#simulate-sync-across-devices) before settling the simulation boundary and the controls consumers can use.
+December 21 · [inject dependencies per device](#inject-the-connection-into-each-device). The [consumer decision](#what-consumers-can-control) keeps request details private. Check the [checkpoint race](#a-race-the-library-must-catch) against the live adapter before adoption.
+
+December 21 · use [the test world](#simulate-sync-across-devices) to compare simulated and live results while evaluating [the transport](README.md#q-03).
 
 December 21 · use [one document per outer commit](#send-one-outer-commit). Verify that both layouts recover the same tree on retry and that a checkpoint preserves its observable effects after retirement.
 

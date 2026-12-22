@@ -190,7 +190,7 @@ Only departure gets a new field revision. Check that the previous stay ending Ma
 
 The preview covered only the March 9 conflict. With departure on the 12th, the unseen March 10 arrival now fits and beats the original March 1. The [object revision](02-local-contexts.md#what-each-revision-tells-us) must let the editor detect the stale preview even though the displayed dates stayed the same. Recheck the [confirmed change](../../Where/WhereCore/Sources/Forecasting/PlannedStayCoordinator.swift#L66-L84) inside the transaction. Keep the draft and show **10–12** for review before accepting a save. Never silently include that new arrival in the set the traveler settled.
 
-Confirm the refreshed preview. Only departure gets a new revision. Inspect the [validation inputs](02-local-contexts.md#what-travels-with-an-edit) in the queued commit. It must carry March 10 with the 09:30 author’s revision. The original March 1 preview is stale. Today's [neighbor lookup](../../Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift#L36-L53) can infer a linked move from the difference between 1–8 and 10–12. Derive proposed moves from deliberate edits so that a previous stay ending March 1 still ends on March 1.
+Confirm the refreshed preview and check that the calendar and forecast show **10–12**. The [library test](03-transport.md#verify-the-original-dates) checks which revision the save used. Today's [neighbor lookup](../../Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift#L36-L53) can infer a linked move from the difference between 1–8 and 10–12. Derive proposed moves from deliberate edits so that a previous stay ending March 1 still ends on March 1.
 
 Now test [a linked move that stays unresolved](02-local-contexts.md#when-nobody-responds) without any recovery UI. The phone moves both stays’ shared day from March 10 to 12. The tablet shortens the second stay to end on March 11. Restoring March 10–11 on that stay alone would split the move. Where must keep recording authorized visits and saving independent trips. Reports that need the disputed dates must indicate pending work or unavailability. A later correction should refresh them without requiring anyone to dismiss an issue.
 
@@ -210,9 +210,43 @@ Use the same outer commit boundary for synced changes across families. Keep devi
 | [Device attribution](../2026-11-20-where-device-attribution/README.md) | Preserve recorder and correction author independently, global removals and [each installation’s recording choice](#should-recording-preferences-sync). Show late GPS work cannot cross accounts or reset generations. |
 | [Access and launch](../../Where/Guidance/launch.md) | Check foreground and headless operation, stale share writes, widget reads, intent access and late publications after retirement. Reconcile reports and notifications after valid commits. |
 
+## Test a merge from Where
+
+If the phone changes the destination and the tablet extends the trip, will both changes survive? Start [consumer tests](README.md#q-08) here. Both devices could agree on France through March 12 and still lose the phone’s edit.
+
+Illustrative Swift. Each run starts with the same verified stay in France, March 1–10. Where supplies the fixture, ordinary editing actions and a summary of destination and departure for each committed stay. Reading `stays` uses the current local snapshot without triggering a sync. The [test world](03-transport.md#simulate-sync-across-devices) supplies the devices and delivery order.
+
+```swift
+@Test(arguments: [DeviceID.phone, .tablet])
+func keepBothEdits(first: DeviceID) async throws {
+    try await SyncTestWorld.run(.franceThroughMarch10) { world in
+        try await world.goOffline()
+        try await world.phone.changeDestination(to: .spain)
+        try await world.tablet.extendStay(to: .march12)
+
+        #expect(world.phone.stays == [.stay(.spain, through: .march10)])
+        #expect(world.tablet.stays == [.stay(.france, through: .march12)])
+
+        try await world.sync(reconnectingFirst: first)
+        for device in world.devices {
+            #expect(device.stays == [.stay(.spain, through: .march12)])
+        }
+    }
+}
+```
+
+The offline checks establish that each device saved against the original stay. Run each order in a fresh world. The proposed [sync helper](03-transport.md#what-consumers-can-control) changes which device publishes first and waits for both devices to process both saves. Both edits keep their original authors and times. The expected trip comes from the test. Switching off `PlannedStay`’s field merging should make this example fail whichever whole stay wins.
+
+Next, exercise [Where’s date policy](02-local-contexts.md#which-dates-should-survive) in both orders. On the same March 1–10 stay, the tablet changes departure to March 8 at 10:00 UTC. Vary only the phone’s 09:00 UTC arrival edit.
+
+| Phone sets arrival to | Expected on both devices | Why |
+| --- | --- | --- |
+| March 5 | March 5–8 | Both edits fit. |
+| March 9 | March 1–8 | March 9–8 is invalid. The later editor saved a valid March 1–8 pair. |
+
 ## Test a linked move from Where
 
-Use the [proposed test world](03-transport.md#simulate-sync-across-devices) from Where’s own tests. Where supplies two stays sharing March 10, the usual action that moves their shared day and its normal calendar calculation. CloudSyncKit supplies the devices and simulated delivery. The test should need no private CloudSyncKit imports or knowledge of record names.
+Add a [lost reply](03-transport.md#lose-a-request-or-its-reply) when testing recovery. Where supplies two stays sharing March 10, the usual action that moves their shared day and its normal calendar calculation. CloudSyncKit supplies the devices and simulated delivery. The test should need no private CloudSyncKit imports or knowledge of record names.
 
 Build Where’s usual services with [each device’s store and clock](03-transport.md#inject-the-connection-into-each-device). The `.linkedStays` fixture and `moveSharedDay` helper belong to Where’s tests. The helper uses the same preview, confirmation and save as the app. Only the world can interrupt delivery. The editor and domain objects never receive a test flag or a reference to the world.
 
@@ -314,7 +348,7 @@ Use a separate synthetic example. An Ontario stay with arrival and departure bot
 
 Run the Ontario save [on either side of the upgrade](03-transport.md#the-same-edit-on-either-side-of-an-upgrade). First let the service accept it under v6 and lose the reply. Then start again and leave it queued until v7. Require one planned Ontario day with the same visit ID, author and references in both runs. Verify the overnight stay survives. Repeat from an earlier supported revision that skips an app release. Verify each required transition in order.
 
-Run the same [local migration](03-transport.md#one-upgrade-independent-local-migrations) independently on a phone and a tablet with different clocks, time zones and input iteration orders. Compare them with a third reader starting from a later checkpoint. Check identities, revisions, links and the planned day count. Reject code that generates a fresh ID per device or uses the current local date. Inspect the export queues. With all source saves already accepted, neither device should have an edit to send.
+Run the same [local migration](03-transport.md#one-upgrade-independent-local-migrations) independently on a phone and a tablet with different clocks, time zones and input iteration orders. Compare them with a third reader starting from a later checkpoint. Check identities, revisions, links and the planned day count. Reject code that generates a fresh ID per device or uses the current local date. With every source save already confirmed, check that `hasPendingChanges` remains false on both devices. CloudSyncKit’s tests verify that the conversion itself queues no edit.
 
 Queue a departure change on a v6 phone before the other devices migrate. After updating the phone, [extend the March 10 visit to March 11](03-transport.md#one-upgrade-independent-local-migrations) using that queued edit. Require one planned stay covering two days on all three readers, including the reader that started with the converted checkpoint. Check that the visit no longer contributes a separate day.
 
@@ -373,9 +407,11 @@ Require an independently verified restore, a trustworthy first read, a way to pr
 
 ## Refinement and resume point
 
+December 21 · start with [independent edits and date validation](#test-a-merge-from-where) in the consumer suite. Add the interrupted delivery case separately.
+
 December 21 · verify that the [Where fixture](#test-a-linked-move-from-where) can use ordinary service construction with the world’s injected dependencies.
 
-December 21 · use [one linked move](#test-a-linked-move-from-where) to judge how much a consumer needs to know about simulated delivery. The test API is open.
+December 21 · use [one linked move](#test-a-linked-move-from-where) to verify that a consumer can interrupt delivery without knowing private request details.
 
 December 21 · [exercise a busy upgrade](#when-an-upgrade-keeps-losing-the-race) with uninterrupted recording on v6 while publication is pending.
 
