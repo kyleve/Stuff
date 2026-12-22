@@ -17,6 +17,19 @@ A contributor should be able to create a conventional module, register it with i
 | [05 · Retire redundant rules](05-weekly-audit.md) | Select web suites by consumer and run them on CircleCI macOS. Retire proven duplicates and track avoidance, fallbacks and fixes. |
 | [06 · Simplify CI and distribution](06-ci-and-distribution.md) | Skip idle publication work, retire rollout machinery, shorten Tool Tests and build affected apps from their dependencies. |
 | [07 · Request builds by app](07-app-requests.md) | Keep only the requested PR installs live. Then [share ownership](07a-app-ownership.md), [simplify registration](07b-app-registration.md) and [generalize focused execution](07c-focused-native.md). |
+| [08 · Add a website](08-website-conventions.md) | Register a fourth site with npm and get lint, unit and browser coverage without editing shared CI. |
+| [09 · Organize tools](09-tool-sources.md) | Add a sixteenth group with `Tools/<Group>/Sources/` beside `Tests/`. Find private helpers and downstream tests without a new path rule. |
+| [10 · Separate RegionKit generators](10-region-generators.md) | Check GIS conversion, reproduce shipped assets offline and select native consumers when their inputs change. |
+| [11 · Select suites before jobs](11-suite-selection.md) | Explain the union of checks for a mixed diff and assign each once per required environment. |
+| [12 · Simplify CI configuration](12-ci-configuration.md) | Remove duplicate routing and command lists while independently checking the results of each attempt. |
+
+## Adding a project after Phase 07
+
+The fourth app exercised a useful constraint. Could a contributor add a conventional project without learning the internals of both CI providers? Apply the same test to sites and tools. A site still needs npm registration and a lockfile update. A conventional tool needs only its own files. A generator that crosses languages may need one local explanation of who consumes its inputs.
+
+The [five example edits](#what-still-causes-unexpected-work) give the starting point for comparing selections.
+
+**How much evidence is enough?** Add a short before-and-after note to each phase's execution record. Use the same edit on both sides. Name the shared files a contributor would touch, an exception or duplicate removed, and any change in selected suites or relevant ownership gaps. Include the approximate production line delta excluding tests and documentation from the ordinary diff. Explain meaningful growth. No line budget, new dashboard or CI gate. Run the two addition fixtures again in 12.
 
 ## What the layout tells us
 
@@ -60,6 +73,11 @@ The classifier on #807 looked for a single category covering both edits. The pro
 
 ## Review focus
 
+- [Fourth site](08-website-conventions.md#when-can-tool-tests-be-empty) — Can a web test lose a real tool consumer just because no import was recognized?
+- [Tool entry points](09-tool-sources.md#what-stays-callable) — When the layouts differ, which checkout supplies signing code?
+- [Mixed edits](11-suite-selection.md#how-it-works) — Could an empty contribution from a website cancel a required tool group?
+- [RegionKit](10-region-generators.md#what-does-each-check-prove) — Can a passing offline build hide a broken converter?
+- [Removing flags](12-ci-configuration.md#what-must-remain-independent) — Would a lost assignment or a previous attempt still turn a required check green?
 - [Scoped installation](07-app-requests.md#what-happens-as-labels-change) — Does removing one request leave every other requested page available?
 - [Distribution and CI](06-ci-and-distribution.md#steps) — Can a skipped archive strand an unpublished change or an old retry reactivate an ineligible channel?
 - [Named and discovered tests](03-developer-tools.md#why-compare-individual-cases) — Can either route lose one publication case while the other stays green?
@@ -71,7 +89,7 @@ The classifier on #807 looked for a single category covering both edits. The pro
 
 ## Planning checkpoint
 
-**Paused after Phase 07.** The owner deferred [Q-13](#q-13) for a future review. All seven phases remain complete.
+**Planning 08–12 complete** — On 2026-12-22 the owner requested five follow-up plans on the existing series, including consistent tool source directories, simple declarations for expensive inference and lightweight checks for simplification. All five plans are ready under the [current revision](#review-and-delivery) in [#814](https://github.com/kyleve/Stuff/pull/814). [Q-14](#q-14) and [Q-15](#q-15) are resolved. Execution awaits a separate request. Start at the [08 resume point](08-website-conventions.md#resume-point) after reconciling the checkout with the PR. Phases 01–04 and 06–07 are complete. The [05 cutover](05-weekly-audit.md#cutover) shipped, with [live follow-up](05-weekly-audit.md#resume-point) still open independently. The app-specific [Q-13](#q-13) stays deferred.
 
 **Phase 07a–c complete** — On December 22 the owner requested execution through the end of Phase 07 in [#814](https://github.com/kyleve/Stuff/pull/814). Starting at `9ecbb93ff`, the lead integrated the work on `codex/apple-app-ownership` in `8a1a/Stuff`. `graph7` returned the shared graph, `registry7` returned the signing and registration checks, and `trial7` returned the [paired measurements](07c-focused-native.md#outcome) from an isolated branch. The lead integrated [#813](https://github.com/kyleve/Stuff/pull/813), fixed the issues identified by independent reviewer `review7`, and published the results in #814. The current implementation ends at `610594682`. See the [07a](07a-app-ownership.md#resume-point), [07b](07b-app-registration.md#resume-point) and [07c](07c-focused-native.md#resume-point) handoffs. [STU-407](https://linear.app/kve/issue/STU-407) remains in review pending merge and acceptance.
 
@@ -99,6 +117,7 @@ The classifier on #807 looked for a single category covering both edits. The pro
 | US-03 | As a reviewer I can distinguish an honest gap from an unsafe omission and trust a passing check after a retry or merge. |
 | US-04 | As the person paying for CI I can see why a check was expensive, how much work actually ran and whether there is a reproducible fix. |
 | US-05 | As a reviewer I can request one or more apps on a PR and withdraw any of them without losing another app’s install page. |
+| US-06 | As a maintainer I can add a site, tool or generator without repeating the same ownership decision across scripts, workflows and verifiers. |
 
 ## Requirements
 
@@ -120,6 +139,11 @@ The classifier on #807 looked for a single category covering both edits. The pro
 | R-14 | Adopt a common app host layout and use one graph for tests, archives, discovery and explanations. | US-01–03 | [07a](07a-app-ownership.md) |
 | R-15 | Register a conventional fourth product with no shared code edits. Infer defaults while retaining explicit trusted signing policy. | US-01–03, US-05 | [07b](07b-app-registration.md) |
 | R-16 | Choose focused execution by measured workload and verified coverage. Evaluate product-local Tuist declarations only after discovery is reliable. | US-01–04 | [07c](07c-focused-native.md) |
+| R-17 | Discover site checks and browser projects from the npm workspaces. Preserve special preparation and real cross-site readers. | US-01, US-06 | [08](08-website-conventions.md) |
+| R-18 | Standardize tool implementation under `Sources/`, keep tests beside it and preserve commands, test identities and trusted execution. | US-02, US-06 | [09](09-tool-sources.md) |
+| R-19 | Distinguish generator inputs, shared sources and shipped outputs. Allow small additive declarations where inference would be fragile or disproportionate. | US-01–03, US-06 | [10](10-region-generators.md) |
+| R-20 | Select required suites from the whole diff before choosing jobs. Explain local and hosted differences and distinguish proven empty work from missing proof. | US-01, US-03, US-04 | [11](11-suite-selection.md) |
+| R-21 | Remove duplicate policy from workflows and tooling. Preserve independently checked execution, diagnostics, publication boundaries and audit readers. | US-03, US-04, US-06 | [12](12-ci-configuration.md) |
 
 ## Not required and explicitly avoided
 
@@ -130,8 +154,25 @@ The classifier on #807 looked for a single category covering both edits. The pro
 | X-03 | No blanket exemption for a directory, executable, mixed change or missing evidence. Preserve named models and both sides of moves. |
 | X-04 | No spending threshold, speculative dollar savings, new paid controls for the weekly report, automatic merge or fixes bundled into the report PR. |
 | X-05 | No iOS execution on GitHub or substitute provider, even if CircleCI is unavailable. Avoid a dedicated job per suite and keep required check names stable. |
+| X-06 | No generic workflow generator, mandatory per-project CI file, new performance audit or refactor of app signing and discovery under [Q-13](#q-13). |
 
 ## Discovery and research
+
+### What still causes unexpected work?
+
+At `cc19035e3`, `./test --audit-ownership --json` found 186 gaps among 4,540 paths and zero violations. Of 82 gaps under Tools, 79 already had a chain to a tool group. All three sites had owners. Knowing one owner does not prove the absence of others.
+
+These are single-file previews from `./test --explain PATH --json` on that checkout. Counts describe predicted assignments, not hosted timings. The last column shows the distinction each phase must establish before narrowing.
+
+| Input | Tool groups | iOS bundles | Sites | What to establish |
+| --- | ---: | ---: | ---: | --- |
+| `Web/Flyover/tests/geometry.test.ts` | 15 | 0 | 1 | Which tool tests actually consume this file? |
+| `Web/InstallerKit/tests/site-data.test.ts` | 15 | 1 | 1 | Can a unit test change generated HTML? |
+| `Tools/Flyover/Tests/test_flyover_png.py` | 1 | 0 | 0 | Keep this scope for a private helper. |
+| `Tools/Flyover/Tests/flyover_test_support.py` | 1 | 30 | 3 | Prove every caller is a test. |
+| `Apple/Apps/Where/RegionKit/Tools/Tests/test_europe.py` | 15 | 30 | 3 | Separate GIS validation from shipping data. |
+
+The [web selector](../../Tools/CI/web_selection.py) parses two Playwright source shapes. The [worker](../../Tools/CI/web_worker.py) separately names both browser sites. The [tool graph](../../Tools/CI/tool_consumers.py) can follow a comment in a shell script as a command reference. Prefer existing machine-readable data, then a narrow validated declaration when a parser would be harder to understand and maintain. A missing edge alone never grants a skip.
 
 ### Where is app identity repeated?
 
@@ -159,7 +200,7 @@ The first total was 697.1 ms. These are independent medians. A combined selectio
 
 ### Existing boundaries
 
-[CircleCI setup](../../.circleci/config.yml) checks out only `Tools` and `.circleci`. Linux can inspect pinned Git objects but cannot depend on a complete working tree or SwiftPM. The Mac owns native selection. [The verifier](../../.circleci/verify_coverage.py) proves what ran. [The report reader](../../Tools/Reports/ci_cost_selection.py) currently reduces that proof to a scope label.
+Early setup used a sparse checkout. At `cc19035e3`, [CircleCI setup](../../.circleci/config.yml) checks out the pinned tree without LFS downloads. The [skip job](../../.circleci/continue.yml) still fetches just two policy files. Linux selection must support pinned Git objects and cannot depend on SwiftPM. The Mac owns native selection. [The verifier](../../.circleci/verify_coverage.py) proves what ran. [The report reader](../../Tools/Reports/ci_cost_selection.py) currently reduces that proof to a scope label.
 
 These are repository contracts. No external product claims or external research are required. Use the pins in [mise](../../.mise.toml), [Xcode](../../.xcode-version) and the lockfiles at execution time. Deterministic comparisons and identity checks cover the proposed read-only decisions. No new coordination protocol is planned. Reassess with the protocol skill before introducing mutable shared state or changing a modeled guarantee.
 
@@ -216,11 +257,19 @@ How often would both browser suites run? Among the 24 most recent successful PR 
 
 ## Planning horizon
 
-[Phase 07](07-app-requests.md) delivered scoped requests followed by [shared discovery](07a-app-ownership.md#outcome), [one registration](07b-app-registration.md#outcome) and [measured focused execution](07c-focused-native.md#outcome). The authorized series ends here. Further Python and Ruby performance work stays outside this phase.
+The December 22 request extends the planning horizon through 12. All five changes have concrete examples in today's repository. Detail them together so the website and tool conventions can be checked against the eventual job simplification. Execute in order only after a new request. At each handoff recheck the next phase against actual paths, inventories and evidence. Revise affected steps before continuing if the implementation changes a premise.
+
+[Phase 07](07-app-requests.md) delivered scoped requests followed by [shared discovery](07a-app-ownership.md#outcome), [one registration](07b-app-registration.md#outcome) and [measured focused execution](07c-focused-native.md#outcome). Further Python and Ruby performance work stays outside this phase.
 
 Phase 06 landed in #812. The five original phases have implementation detail. On December 22 the owner authorized the switch immediately after merging #808. Check the first ordinary PR, changed-main nightly and scheduled report on the new model as they arrive. The [phase 05 resume point](05-weekly-audit.md#resume-point) owns this follow-up.
 
 ## Shared decisions
+
+For 08–12 follow [Tools guidance](../../Tools/AGENTS.md#ci-selection), the [testing skill](../../.agents/skills/running-tests/SKILL.md) and the [CI contract](../../.agents/references/environments.md). Paths in the plans describe the starting checkout. Update live callers and links as owners move. Run checks from the repository root. Make each step a verified commit, review the complete diff and record actual results and remaining limits before publication.
+
+Keep the Linux preflight conservative. Derive SwiftPM ownership on a Mac. A Linux shortcut needs a validated boundary that cannot overlap a native input. Preserve evidence from both trees, actual merge content and the current provider attempt. Missing selection information widens coverage. Invalid policy, a demonstrated omission or missing results fail verification. A full run cannot excuse a proven violation.
+
+The [existing specifications](../../Specifications/Where) concern product behavior. These phases preserve release locking, cancellation, retry identity and provider handoffs. Use deterministic failure fixtures for those existing contracts. If a step needs a new ordering guarantee, pause that change and [assess protocol verification](../../.agents/skills/planning/references/develop-plan.md#assess-protocol-verification) before changing it.
 
 The owner selected the five-phase order and inference-first ownership on December 22. Grouping sites helps discovery. Keeping only a central list would repeat the problem when a new site appears. Putting a declaration in every directory would duplicate build metadata. Prefer inferred edges, a small number of additive exceptions and one shared policy that decides how to run checks.
 
@@ -284,7 +333,18 @@ On 2026-12-22 the owner expanded the earlier focus on existing worker flags to i
 
 Revisit when the next app needs a change to shared tooling. Trace one change from [native dependency discovery](07a-app-ownership.md#outcome) through [CI verification](07c-focused-native.md#outcome) and [installer registration](07b-app-registration.md#outcome). Look for rules maintained in multiple places. Use the fourth-app fixture to check that any simplification preserves full coverage on uncertainty, evidence for skipped checks and signing authority on main.
 
+### Q-14
+
+**Where should tool implementations live?** Status is `closed` for R-18 after [review](#plan-review). On December 22 the owner chose consistent `Sources/` directories even for small tools, replacing the initial suggestion to leave implementations in group roots. [09](09-tool-sources.md) preserves public entry points and [10](10-region-generators.md) applies this to product tooling.
+
+### Q-15
+
+**When is an exception simpler?** Status is `closed` for R-01 and R-19 after [review](#plan-review). On December 22 the owner allowed small local declarations when inference is possible but complex. [10](10-region-generators.md) limits them to additional verified consumers. The decision preserves the prohibition on disabling checks.
+
 ## Plan review
+
+- December 22, 08–12 at `cc19035e3` — Independent reader `reader_812` asked for the InstallerKit test and production comparison, concrete paths and a mixed edit mapped to jobs. The reader rechecked all five plans and the overview after clarification. The RegionKit diagram now reads left to right at 390 and 1,100 pixels.
+- Independent technical reviewer `technical_812` checked the same scope against the source. Corrections cover the sparse skip job, the 05 cutover dependency, empty-language evidence, cache invalidation, runner verification and declarations surviving release replacement. The reviewer rechecked the revisions. Local links, anchors and plan dependencies passed. These are planning checks. No implementation or hosted results are claimed for 08–12.
 
 - December 22, 07a–c through `610594682` — Reviewed against `0303266cd`. Fixed missing script and standalone host edges, a mixed host command, and focused assignment verification. The [timing result](07c-focused-native.md#outcome) resolves Q-12. `python3 -m Tools.Testing.tool_tests --group Testing --group CI --group Icons --group Shared` passed 556 Python and 25 Ruby tests. The same runner with `--group InstallerKit --group Where` passed 225 Python and 40 Ruby tests. A final archive check on a built checkout caught ignored SwiftPM repositories in the Git query. The targeted graph and archive rerun passed 20 cases after the fix. All 83 CircleCI helper tests passed. The continuation compiled with a simulated focused selection. The snapshot plan, SwiftFormat, ShellCheck, web and Python lint, formatting and guidance checks passed. The full PR preview selected all 30 bundles. No production credentials were used for signing.
 - December 22, 07a–c at `9ecbb93ff` — Independent reader `read7abc` prompted concrete build and registration cases and an explicit separation between the trial and the fourth app. Technical reviewer `tech7abc` verified the four bundles, focused and aggregate schemes on `b54af9877`, the symbol check flag and the optional reader boundary. The revised plans use the actual host and both trusted preflights. Rechecked the comparisons and references. This review preceded the trial.
@@ -309,7 +369,9 @@ A separate technical reviewer reproduced the recent job counts and found that a 
 
 ## Review and delivery
 
-Current proposal **Discover apps and verify focused execution** · `c7599829-926d-461e-b376-f47d582db0b3` · [#814](https://github.com/kyleve/Stuff/pull/814) expands the first Phase 07 proposal for 07a–c.
+Current proposal **Add websites and tools without changing shared CI** · `e18ee4ab-a695-4be5-b671-033b3ab2f093` · [planning PR #814](https://github.com/kyleve/Stuff/pull/814) · phases 08–12. Planning only.
+
+Previous proposal **Discover apps and verify focused execution** · `c7599829-926d-461e-b376-f47d582db0b3` · [#814](https://github.com/kyleve/Stuff/pull/814) expands the first Phase 07 proposal for 07a–c.
 
 Previous proposal **Add an app without changing shared CI** · `d006eb4d-2134-451a-87d3-4684e319627e` · phase 07 and its 07a–c outlines. [Planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) delivers [the scoped requests](07-app-requests.md#outcome). Follows [#812](https://github.com/kyleve/Stuff/pull/812).
 
