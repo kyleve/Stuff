@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import unittest
 
-from Tools import tla_capture, tla_check, tla_trace
+from Tools.TLA import tla_capture, tla_check, tla_trace
 
 
 class ProtocolCaptureTests(unittest.TestCase):

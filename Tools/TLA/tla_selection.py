@@ -10,15 +10,11 @@ import re
 import stat
 import subprocess
 
-if __package__:
-    from .ci_paths import TLA_ROOT, TLA_SPEC_NAME, documentation_path, where_tla_spec
-    from .tla_check import TlaCheckError, parse_manifest
-else:
-    from ci_paths import TLA_ROOT, TLA_SPEC_NAME, documentation_path, where_tla_spec
-    from tla_check import TlaCheckError, parse_manifest
+from Tools.ci_paths import TLA_ROOT, TLA_SPEC_NAME, documentation_path, where_tla_spec
+from Tools.TLA.tla_check import TlaCheckError, parse_manifest
 
 
-CHECKER_INPUTS = {"tla-check", "Tools/tla_check.py", "Tools/tla_selection.py"}
+CHECKER_INPUTS = {"tla-check", "Tools/TLA/tla_check.py", "Tools/TLA/tla_selection.py"}
 
 
 def _git(root: Path, *args: str) -> bytes:

@@ -33,8 +33,8 @@ class GitRepository:
             "repository",
             "Testing/tool_tests",
             "test_selection",
-            "tla_check",
-            "tla_selection",
+            "TLA/tla_check",
+            "TLA/tla_selection",
         ):
             target = self.root / f"Tools/{name}.py"
             target.parent.mkdir(exist_ok=True, parents=True)

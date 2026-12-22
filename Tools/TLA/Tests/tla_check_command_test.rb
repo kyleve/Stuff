@@ -1,5 +1,5 @@
 # frozen_string_literal: true
-require_relative '../repository'
+require_relative '../../repository'
 
 require "fileutils"
 require "json"
@@ -110,8 +110,8 @@ class TlaCheckCommandTest < Minitest::Test
       FileUtils.mkdir_p([bin, outside, root / "home", root / "temporary files"])
       FileUtils.cp(File.join(REPOSITORY, "tla-check"), root / "tla-check")
       FileUtils.chmod(0o755, root / "tla-check")
-      FileUtils.mkdir_p(root / "Tools")
-      FileUtils.cp(File.join(REPOSITORY, "Tools", "tla_check.py"), root / "Tools" / "tla_check.py")
+      FileUtils.mkdir_p(root / "Tools/TLA")
+      FileUtils.cp(File.join(REPOSITORY, "Tools/TLA", "tla_check.py"), root / "Tools/TLA" / "tla_check.py")
       write_spec(root)
       log = root / "commands.log"
       write_fake_tools(bin)

@@ -25,7 +25,7 @@ from Tools.ci_paths import (
     where_tla_spec,
 )
 from Tools.repository import repository_root
-from Tools.tla_selection import CHECKER_INPUTS, affected_models, validate_models
+from Tools.TLA.tla_selection import CHECKER_INPUTS, affected_models, validate_models
 
 
 # Each of these selections includes the same lint and tool checks. The other

@@ -38,7 +38,7 @@ from Tools.ci_declarations import (
     ownership_input,
 )
 from Tools.repository import PROJECT_MANIFESTS
-from Tools.tla_selection import affected_models
+from Tools.TLA.tla_selection import affected_models
 
 
 GLOBAL_PATHS = {

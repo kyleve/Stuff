@@ -518,7 +518,7 @@ class SelectionCommandTests(SelectionCommandFixture):
         write_model(self.root, "Capture")
         for path, expected in (
             ("tla-check", ["Capture", "Replay"]),
-            ("Tools/tla_selection.py", ["Capture", "Replay"]),
+            ("Tools/TLA/tla_selection.py", ["Capture", "Replay"]),
             ("Where/Specifications/NoSuchModel/Model.tla", []),
         ):
             with self.subTest(path=path):

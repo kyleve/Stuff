@@ -46,7 +46,7 @@ def ownership_input(path: str) -> bool:
             "Tools/test_runner.py",
             "Tools/Testing/tool_tests.py",
             "Tools/Testing/tool_tests.rb",
-            "Tools/tla_selection.py",
+            "Tools/TLA/tla_selection.py",
             "Tools/InstallerKit/installer_apps.py",
         }
         or path.rpartition("/")[2] in {CONFIG, "package.json"}

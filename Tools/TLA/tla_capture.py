@@ -13,7 +13,7 @@ import uuid
 from zipfile import ZipFile
 from pathlib import Path
 
-from Tools import tla_check, tla_trace
+from Tools.TLA import tla_check, tla_trace
 
 SAFE_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}")
 MAX_BYTES = 2 * 1024 * 1024

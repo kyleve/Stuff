@@ -8,7 +8,7 @@ import unittest
 
 from Tools.Tests.ci_test_support import GitRepository
 from Tools.Tests.model_fixture import write_model
-from Tools.tla_selection import affected_models, validate_models
+from Tools.TLA.tla_selection import affected_models, validate_models
 
 
 class ModelSelectionTests(unittest.TestCase):
@@ -37,7 +37,11 @@ class ModelSelectionTests(unittest.TestCase):
 
     def test_shared_checker_and_unknown_range_require_the_complete_inventory(self):
         write_model(self.root, "Another")
-        for path in ("Tools/tla_check.py", "tla-check", "Tools/tla_selection.py"):
+        for path in (
+            "Tools/TLA/tla_check.py",
+            "tla-check",
+            "Tools/TLA/tla_selection.py",
+        ):
             with self.subTest(path=path):
                 self.assertEqual(
                     ({"Another": [path], "Lifecycle": [path]}, ""),
