@@ -1,6 +1,6 @@
 # 02 — Show which stay moves with a travel day
 
-- Status: ready
+- Status: executing
 - Depends on: None
 - Shared context: [Overview](README.md) · [STU-385](https://linear.app/kve/issue/STU-385/show-which-neighboring-stay-moves-with-an-edited-travel-day) · Audit idea 3
 
@@ -52,18 +52,29 @@ The owner selected idea 3 on December 18, 2026. [Q-01](README.md#questions-and-r
 
 ## Progress
 
-- [ ] Derive feedback at the edit boundary.
-- [ ] Connect duration, neighbor and travel-day feedback.
-- [ ] Verify acceptance, record evidence, review and publish.
+- [x] Derive feedback at the edit boundary.
+- [x] Connect duration, neighbor and travel-day feedback.
+- [x] Record simulator evidence, review and publish.
+- [ ] Finish the hands-on acceptance checks below.
 
 ## Execution record
 
-No implementation or runtime checks yet.
+December 18, 2026 · implementing on `codex/motion-02-linked-stays` from [the reviewed plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63).
+
+- `./test --only WhereUITests/PlannedStayEditorModelTests --only WhereUITests/PlannedStayDateRowTests --only WhereUITests/PlannedStayEditorTests --only WhereCoreTests/PlannedStayEditTests --only WhereUITests/WhereStylesheetTests --skip-architecture --skip-host-tests` — 38 tests passed on iPhone 17 with iOS 27.2, including linked edits, reversal, relinking, rollback, mounted controls and motion policy.
+- `./test --snapshots --only WhereUISnapshotTests/RegionCustomizeViewSnapshotTests --only WhereUISnapshotTests/OnboardingViewSnapshotTests --only WhereUISnapshotTests/RegionSummaryCardSnapshotTests --only WhereUISnapshotTests/RegionWelcomeCardSnapshotTests --only WhereUISnapshotTests/PlannedStayEditorSnapshotTests --review --timings --record never --skip-architecture --skip-host-tests --no-generate` — The shared run passed all 151 images, including the planned stay editor. It preceded the Broadway-only Reduce Motion override.
+- `./swiftformat --lint (changed Swift files) and ./sf-symbols --lint` — Passed on the phase 02 changes.
+
+The same edit proposal drives the switch, the exact shared travel day and the saved itinerary. An unlinked, ambiguous or invalid neighbor gets no emphasis. Review extended the static path to the Broadway override. The underline remains while the airplane and duration update immediately.
+
+The simulator covered proposal changes and mounted controls. Matched motion recordings and a VoiceOver walkthrough of the picker and stepper remain to be checked by hand.
+
+Reviewed the changes against `codex/motion-01-region-ink` and published [`221b48039`](https://github.com/kyleve/Stuff/commit/221b48039e0fb5240975151b58b54f55df3d2e92) in [PR #748](https://github.com/kyleve/Stuff/pull/748). The linked issue remains in review.
 
 ## Resume point
 
-After authorization, reproduce the table with the existing editor fixture.
+Use [PR #748](https://github.com/kyleve/Stuff/pull/748) for the remaining hands-on checks above. Record the result here before marking the phase complete.
 
 ## Outcome
 
-Pending implementation.
+Moving one end of a planned stay can also move a neighbor. Highlight the affected switch and travel day as the draft changes so the person editing the trip can see what saving will do. Keep an unlinked neighbor still and show the existing overlap warnings.

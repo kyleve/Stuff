@@ -799,11 +799,14 @@ The latest arrival cannot follow the earliest last day. Deletion requires confir
 Completed stays remain in the Past section.
 
 When one stay ends on the exact day another begins, editing either date moves both.
-The switch under each changed date names the affected destination. Turn it off to
-leave that neighbor unchanged for this edit. For future dates, a shared arrival and
+The switch under each changed date names the affected destination. When an edit
+moves that stay, its label is briefly underlined and the matching travel-day
+airplane nudges earlier or later. Reduce Motion keeps the underline and updates
+the duration immediately. Turn the switch off to leave that neighbor unchanged
+for this edit. For future dates, a shared arrival and
 last day between different destinations appears as a travel day. Other possible and
 definite overlaps show warnings without blocking a save.
-Flexible boundaries, multiple matches and changes that would reverse the other
+Multi-day windows, multiple matches and changes that would reverse the other
 stay's dates leave that stay untouched.
 
 Long-press **Add a stay** to start a draft on **Today** or **End of last stay**.

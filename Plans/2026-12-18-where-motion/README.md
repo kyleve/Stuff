@@ -1,6 +1,7 @@
 # Motion in Where
 
 - [01 · Linked stays](01-region-ink.md#execution-record) · [PR #746](https://github.com/kyleve/Stuff/pull/746) · [`7afcb3766`](https://github.com/kyleve/Stuff/commit/7afcb376616dfc9fb7cde13b7e7aca673d0eed5f) from [the revised plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63).
+- [02 · Day inspection](02-linked-stays.md#execution-record) · [PR #748](https://github.com/kyleve/Stuff/pull/748) · [`221b48039`](https://github.com/kyleve/Stuff/commit/221b48039e0fb5240975151b58b54f55df3d2e92) from [the revised plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63).
 
 ## Outcome and scope
 
@@ -43,7 +44,7 @@ These six proposals extend the care already given to the flight banner, arrivals
 ## Planning checkpoint
 
 - December 18, 2026 · the owner requested all six ready app phases, one PR per step. [Phase 00](00-motion-principles.md#execution-record) is complete. This delivery order replaces the original single-PR plan.
-- Published through [01](01-region-ink.md#execution-record). Next, integrate phase 02 on top of [PR #746](https://github.com/kyleve/Stuff/pull/746).
+- Published through [02](02-linked-stays.md#execution-record). Next, integrate phase 03 on top of [PR #748](https://github.com/kyleve/Stuff/pull/748).
 - Codex owns integration, checks and publication in the original checkout. Parallel helpers prepare isolated changes for linked stays, inspection, Resolve and Timeline. Their work enters its own phase after review and local checks. See the [delivery record](#review-and-delivery).
 
 ## Planning horizon

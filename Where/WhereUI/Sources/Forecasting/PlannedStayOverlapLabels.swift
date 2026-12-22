@@ -8,10 +8,22 @@ import WhereCore
 struct PlannedStayOverlapLabels: View {
     let overlaps: [PlannedStayOverlap]
     let calendar: Calendar
+    var move: PlannedStayEditorModel.Feedback.Move?
 
     var body: some View {
+        let nudge = move.flatMap { move in
+            overlaps.forStay(move.neighbor).travelDays.contains(move.day) ? move : nil
+        }
         ForEach(overlaps.travelDays, id: \.self) { day in
-            Label(WhereFormat.travelDay(day, calendar: calendar), systemSymbol: .airplane)
+            Label {
+                Text(WhereFormat.travelDay(day, calendar: calendar))
+            } icon: {
+                if let nudge, nudge.day == day {
+                    MovingTravelDayAirplane(move: nudge)
+                } else {
+                    Image(systemSymbol: .airplane)
+                }
+            }
         }
         if overlaps.hasDefiniteOverlap {
             Label(
@@ -21,6 +33,25 @@ struct PlannedStayOverlapLabels: View {
         }
         if overlaps.hasPossibleOverlap {
             Label(String(localized: .plannedStaysPossibleOverlap), systemSymbol: .rectangleDashed)
+        }
+    }
+}
+
+private struct MovingTravelDayAirplane: View {
+    let move: PlannedStayEditorModel.Feedback.Move
+    @Environment(\.stylesheet.plannedStayMotion) private var motion
+
+    var body: some View {
+        // The row is keyed by date. If it mounts late, pick up this edit's motion
+        // where it is, without replaying the whole nudge.
+        TimelineView(.animation) { _ in
+            let progress = min(1, move.started.duration(to: .now) / motion.nudge)
+            let distance = motion.distance * sin(.pi * progress)
+            let shift = move.direction == .later ? distance : -distance
+            // Equal and opposite insets follow reading order and keep the same icon slot.
+            Image(systemSymbol: .airplane)
+                .padding(.leading, shift)
+                .padding(.trailing, -shift)
         }
     }
 }

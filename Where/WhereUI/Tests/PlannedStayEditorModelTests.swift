@@ -123,13 +123,24 @@ struct PlannedStayEditorModelTests {
         let model = PlannedStayEditorModel(report: report, mode: .edit(middle))
         let arrival = today.adding(days: 3)
         let departure = today.adding(days: 8)
-        model.arrival.earliest = arrival.startOfDay(in: report.calendar)
+        model[boundary: .arrival].earliest = arrival.startOfDay(in: report.calendar)
+        #expect(model.feedback?.move?.side == .arrival)
+        #expect(model.feedback?.move?.neighbor == previous.id)
+        #expect(model.feedback?.move?.direction == .earlier)
+        #expect(model.feedback?.countsDown == false)
         #expect(model.departure.earliest == middle.departure.earliest
             .startOfDay(in: report.calendar))
-        model.departure.earliest = departure.startOfDay(in: report.calendar)
+        model[boundary: .departure].earliest = departure.startOfDay(in: report.calendar)
+        #expect(model.feedback?.move?.side == .departure)
+        #expect(model.feedback?.move?.neighbor == next.id)
+        #expect(model.feedback?.move?.direction == .earlier)
+        #expect(model.feedback?.countsDown == true)
         #expect(model.movesPrevious && model.movesNext)
-        model.movesPrevious = movesPrevious
-        model.movesNext = movesNext
+        model[movesNeighbor: .arrival] = movesPrevious
+        model[movesNeighbor: .departure] = movesNext
+        if !movesPrevious || !movesNext {
+            #expect(model.feedback == nil)
+        }
 
         let edit = try #require(model.preview?.edit)
         #expect(edit.previous?.departure == .init(exact: arrival))
@@ -139,6 +150,7 @@ struct PlannedStayEditorModelTests {
         #expect(model.overlaps.hasDefiniteOverlap == !movesPrevious)
         #expect(try await report.services.plannedStays.snapshot() == before)
         #expect(await model.save(model.preview))
+        #expect(model.feedback == nil)
 
         let saved = try await report.services.plannedStays.snapshot()
         #expect(saved.stays.map(\.id) == [previous.id, middle.id, next.id])
@@ -148,6 +160,88 @@ struct PlannedStayEditorModelTests {
             arrival ... departure,
             (movesNext ? departure : next.arrival.earliest) ... next.departure.latest,
         ])
+    }
+
+    @Test func reversingThroughTheOriginalDateAndRelinkingUseTheVisibleProposal() async throws {
+        let model = try await PlanningTestSupport.sharedDayEditor()
+        let report = model.report
+        let original = report.forecasts.planning
+        let shared = CalendarDay(year: 2026, month: 8, day: 15)
+        #expect(model.feedback == nil)
+        #expect(model.duration == DayBounds(exact: 32))
+
+        func step(_ days: Int) {
+            model[boundary: .departure].earliest = shared.adding(days: days)
+                .startOfDay(in: report.calendar)
+        }
+        step(1)
+        let first = try #require(model.feedback)
+        step(2)
+        model.finishFeedback(first)
+        #expect(model.duration == DayBounds(exact: 34))
+        #expect(model.feedback?.move?.direction == .later)
+        #expect(model.feedback?.move?.day == shared.adding(days: 2))
+        #expect(model.overlaps.travelDays == [shared.adding(days: 2)])
+
+        model[movesNeighbor: .departure] = false
+        #expect(model.preview?.edit?.next != nil)
+        #expect(model.feedback == nil)
+        #expect(model.overlaps.hasDefiniteOverlap)
+        step(1)
+        #expect(model.feedback?.countsDown == true)
+        #expect(model.feedback?.move == nil)
+        model[movesNeighbor: .departure] = true
+        #expect(model.feedback?.move?.direction == .later)
+        #expect(model.feedback?.countsDown == nil)
+        step(2)
+        step(1)
+        #expect(model.feedback?.move?.direction == .earlier)
+        step(0)
+        #expect(model.feedback?.move == nil)
+        #expect(model.preview?.edit?.next == nil)
+        step(-1)
+        #expect(model.feedback?.move?.direction == .earlier)
+        #expect(try await report.services.plannedStays.snapshot() == original)
+        let preview = try #require(model.preview)
+        let proposed = try #require(preview.edit).applying(to: original)
+        #expect(await model.save(preview))
+        #expect(model.feedback == nil)
+        #expect(try await report.services.plannedStays.snapshot() == proposed)
+    }
+
+    @Test func onlyAnExactValidUnambiguousChangeEmphasizesTheNeighbor() async throws {
+        let model = try await PlanningTestSupport.sharedDayEditor()
+        let report = model.report
+        let shared = CalendarDay(year: 2026, month: 8, day: 15)
+        let later = shared.adding(days: 2).startOfDay(in: report.calendar)
+        model[boundary: .departure].isFlexible = true
+        model[boundary: .departure].earliest = later
+        #expect(model.feedback?.move?.day == shared.adding(days: 2))
+        model[boundary: .departure].latest = shared.adding(days: 3).startOfDay(in: report.calendar)
+        #expect(model.feedback?.move == nil)
+        #expect(model.overlaps.hasDefiniteOverlap)
+        model[boundary: .departure].isFlexible = false
+        #expect(model.feedback?.move?.day == shared.adding(days: 2))
+        model[boundary: .departure].earliest = shared.adding(days: -32)
+            .startOfDay(in: report.calendar)
+        #expect(!model.canSave)
+        #expect(model.feedback == nil)
+        model[boundary: .departure].earliest = later
+        #expect(model.feedback?.move != nil)
+
+        let other = try PlanningTestSupport.stay(
+            region: .ontario,
+            from: shared,
+            through: shared.adding(days: 10),
+        )
+        try await report.forecasts.create(stay: other)
+        await report.forecasts.refresh()
+        #expect(model.feedback == nil)
+        model[boundary: .departure].earliest = shared.adding(days: 1)
+            .startOfDay(in: report.calendar)
+        #expect(model.preview?.edit?.next == nil)
+        #expect(model.feedback?.move == nil)
+        #expect(model.overlaps.hasDefiniteOverlap)
     }
 
     @Test func saveCannotMoveANeighborThatWasNotInThePreview() async throws {
@@ -195,10 +289,12 @@ struct PlannedStayEditorModelTests {
         try await report.forecasts.create(stay: next)
         await report.forecasts.refresh()
         let model = PlannedStayEditorModel(report: report, mode: .edit(first))
-        model.departure.earliest = today.adding(days: 7).startOfDay(in: report.calendar)
+        model[boundary: .departure].earliest = today.adding(days: 7).startOfDay(in: report.calendar)
+        #expect(model.feedback?.move?.neighbor == next.id)
         await store.failPlannedStayWrite(for: next.id)
 
         #expect(await model.save(model.preview) == false)
+        #expect(model.feedback == nil)
         #expect(model.canSave)
         #expect(try await report.services.plannedStays.snapshot().stays == [first, next])
     }

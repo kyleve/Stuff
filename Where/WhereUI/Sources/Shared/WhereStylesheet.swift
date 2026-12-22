@@ -34,6 +34,7 @@ struct WhereStylesheet: BStylesheet {
     var regionPicker = RegionPickerStyle.standard
     var evidence = EvidenceStyle.standard
     var locationForecast = LocationForecastStyle.standard
+    var plannedStayMotion = PlannedStayMotion.standard
     var palette = Palette.standard
     var motion = Motion.standard
     var launch = LaunchStyle.standard
@@ -170,6 +171,7 @@ struct WhereStylesheet: BStylesheet {
         // Reduce Motion stops the cards' day count rolling its digits; it
         // crossfades to the new number instead.
         if traits.accessibility.isReduceMotionEnabled {
+            plannedStayMotion.usesSpatialMotion = false
             flightStatus.motion = .reduced
             regionPicker.selectionAnimation = nil
             regionPicker.preview.usesSpatialMotion = false
