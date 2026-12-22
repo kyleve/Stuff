@@ -719,9 +719,9 @@ fi
         commands = [
             s["run"]
             for s in steps
-            if s.get("if") == "hashFiles('MrReview/Tools/test.rb') != ''"
+            if s.get("if") == "hashFiles('Apple/Apps/MrReview/Tools/test.rb') != ''"
         ]
-        self.assertIn("mise exec -- ruby MrReview/Tools/test.rb", commands)
+        self.assertIn("mise exec -- ruby Apple/Apps/MrReview/Tools/test.rb", commands)
         self.assertIn("-scheme MrReview", "\n".join(commands))
 
     def test_installer_preflight_uses_main_controller_and_exact_pr_source(self):
@@ -959,7 +959,7 @@ fi
     def assert_worker_steps_match_evidence(self, workers, decision, values):
         jobs = {job["name"]: (key, job) for key, job in self.github["jobs"].items()}
         # GitRepository includes the Mr Review runner in every checkout.
-        values["hashFiles('MrReview/Tools/test.rb')"] = "present"
+        values["hashFiles('Apple/Apps/MrReview/Tools/test.rb')"] = "present"
         expected = {
             **decision,
             "run_web": "true",
@@ -1151,7 +1151,7 @@ fi
         model = "Specifications/Where/Lifecycle/Lifecycle.tla"
         production = "Apple/Apps/Where/WhereCore/Sources/Core.swift"
         test = "Apple/Apps/Where/WhereCore/Tests/Replica.swift"
-        reader = "MrReview/App/Sources/Scene.swift"
+        reader = "Apple/Apps/MrReview/App/Sources/Scene.swift"
 
         def check_workers(decision, event, workers, specs):
             self.assertEqual(decision["tla_specs"], specs)

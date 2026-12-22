@@ -23,6 +23,8 @@ DOCUMENTATION_SUFFIXES = {".md", ".markdown"}
 INPUT_DIRECTORIES = {"resources", "fixtures", "__snapshots__", "src", "public"}
 INSTALLER_SITE = INSTALLER_WORKSPACE.as_posix() + "/"
 MOSAIC_SITE = MOSAIC_WORKSPACE.as_posix() + "/"
+MR_REVIEW_ROOT = "Apple/Apps/MrReview"
+MR_REVIEW_RUNNER = MR_REVIEW_ROOT + "/Tools/test.rb"
 TLA_ROOT = "Specifications/Where/"
 # A comparison can include the same concern under both old and new names.
 TLA_ROOTS = (TLA_ROOT, "Where/Specifications/")
@@ -182,7 +184,7 @@ def independent_input(path: str) -> IndependentInput | None:
 
 
 def mr_review_path(path: str) -> bool:
-    return path == "mr-review" or path.startswith("MrReview/")
+    return path == "mr-review" or path.startswith(MR_REVIEW_ROOT + "/")
 
 
 def where_tla_spec(path: str) -> str | None:

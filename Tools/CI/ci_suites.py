@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from Tools.CI.ci_paths import MR_REVIEW_RUNNER
 from Tools.CI.web_selection import (
     playwright_projects as playwright_projects,
     workspaces as workspaces,
@@ -46,7 +47,7 @@ def _command(suite: str) -> str:
         "architecture:lint": "swift run bumper lint . --timings",
         "installer:deployed": "ruby Tools/InstallerKit/signing_preflight.rb installer-controller installer-source",
         "installer:proposed": "ruby Tools/InstallerKit/signing_preflight.rb installer-source installer-source",
-        "MrReviewHostTests": "ruby MrReview/Tools/test.rb",
+        "MrReviewHostTests": f"ruby {MR_REVIEW_RUNNER}",
         "MrReviewCatalyst": "tuist xcodebuild build -scheme MrReview (Mac Catalyst)",
     }[suite]
 
@@ -56,7 +57,7 @@ def _github(root, decision, steps):
 
     flags = decision.outputs()
     flags["run_review_tests"] = str(
-        decision.run_native and (root / "MrReview/Tools/test.rb").is_file()
+        decision.run_native and (root / MR_REVIEW_RUNNER).is_file()
     ).lower()
     for step, children in by_step(root, flags).items():
         for suite in children:
@@ -130,10 +131,7 @@ def assignments(root, report, trace, unsafe, *, audit):
         for path, data in trace.items()
     ):
         baseline = full("Inventory or policy", nightly=audit)
-    if (
-        baseline.selection == "review"
-        and not (root / "MrReview/Tools/test.rb").is_file()
-    ):
+    if baseline.selection == "review" and not (root / MR_REVIEW_RUNNER).is_file():
         baseline = full("Unavailable focused runner")
     if report["mode"] == "full" and not baseline.run_native:
         baseline = full("Widened selection")

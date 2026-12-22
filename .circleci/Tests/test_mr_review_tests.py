@@ -13,13 +13,13 @@ SPEC.loader.exec_module(MODULE)
 class FocusedCoverageTests(unittest.TestCase):
     def test_new_consumers_or_unclassified_inputs_require_wider_validation(self):
         graph = MODULE.Graph(
-            roots={"API": ["MrReview/API"]},
+            roots={"API": ["Apple/Apps/MrReview/API"]},
             dependencies={"AppTests": {"API"}},
             bundles={"MrReviewTests": "AppTests", "OtherTests": "OtherTests"},
             host_tests={"HostTests": "HostTests"},
         )
         allowed = {"MrReviewTests"}
-        paths = ["MrReview/API/Shared.swift"]
+        paths = ["Apple/Apps/MrReview/API/Shared.swift"]
         MODULE.validate_selection(graph.select(paths), allowed)
         for dependent in ("OtherTests", "HostTests"):
             graph.dependencies[dependent] = {"API"}

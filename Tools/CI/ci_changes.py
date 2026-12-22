@@ -18,6 +18,7 @@ from Tools.CI.ci_declarations import (
 from Tools.CI.ci_followup import validated_followup
 from Tools.CI.ci_merge_validation import MissingMergeEvidence, validated_merge
 from Tools.CI.ci_paths import (
+    MR_REVIEW_RUNNER,
     TLA_ROOTS,
     TLA_SPEC_NAME,
     documentation_path,
@@ -316,7 +317,7 @@ def raw_diff(root, revisions, *paths):
 def review_runner(root, head):
     # Check the pinned revision even when the working copy is sparse.
     runner = subprocess.check_output(
-        ["git", "ls-tree", head, "--", "MrReview/Tools/test.rb"],
+        ["git", "ls-tree", head, "--", MR_REVIEW_RUNNER],
         cwd=root,
         stderr=subprocess.PIPE,
         timeout=10,
