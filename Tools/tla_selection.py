@@ -67,6 +67,19 @@ def _tree_files(root: Path, head: str) -> Iterator[tuple[str, bool]]:
             yield os.fsdecode(path), metadata.startswith(b"100644 blob ")
 
 
+def _non_model_input(path: str, regular: bool) -> bool:
+    # Ownership declarations are validated separately on both revisions.
+    # A symlink or executable in the model directory is still an unsafe sibling.
+    if not regular:
+        return False
+    relative = path.removeprefix(TLA_ROOT)
+    return documentation_path(path) or (
+        path.startswith(TLA_ROOT)
+        and relative.count("/") <= 1
+        and relative.rpartition("/")[2] == ".ciconfig"
+    )
+
+
 def _inventory(root: Path, head: str | None) -> dict[str, dict[str, bool]]:
     files = _tree_files(root, head) if head else _checkout_files(root)
     inventory: dict[str, dict[str, bool]] = {}
@@ -74,7 +87,7 @@ def _inventory(root: Path, head: str | None) -> dict[str, dict[str, bool]]:
         if not path.startswith(TLA_ROOT):
             raise ValueError(f"Unsafe model directory {path!r}")
         name, _, filename = path.removeprefix(TLA_ROOT).partition("/")
-        if regular and documentation_path(path):
+        if _non_model_input(path, regular):
             continue
         inventory.setdefault(name, {})[filename] = regular
     return inventory
@@ -126,7 +139,7 @@ def affected_models(
     affected: dict[str, list[str]] = {}
     fallback = ""
     for path, regular in sorted(changed.items()):
-        if regular and documentation_path(path):
+        if _non_model_input(path, regular):
             continue
         if path.startswith(TLA_ROOT):
             name = path.removeprefix(TLA_ROOT).partition("/")[0]

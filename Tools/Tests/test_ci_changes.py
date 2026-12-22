@@ -337,6 +337,32 @@ class CIChangesTests(unittest.TestCase):
                 self.repo.git("rm", path)
                 self.repo.commit()
 
+    def test_declarations_inside_models_preserve_the_model_and_the_native_consumer(
+        self,
+    ):
+        self.repo.write(
+            "Tests/Project.swift",
+            'unitTests(name: "ToolsSnapshotTests", sources: .paths(["//Tools/**"]))',
+        )
+        write_model(self.repo.root, "Model")
+        base = self.repo.commit()
+        directory = "Where/Specifications/Model"
+        config = f"{directory}/.ciconfig"
+        self.repo.write(config, '{"version":1,"alsoTests":["ToolsSnapshotTests"]}')
+        head = self.repo.commit()
+        result = self.decision(base=base)
+        self.assertEqual(result.selection, "full")
+        self.assertFalse(result.model_error or result.violation)
+        self.repo.write(f"{directory}/Current.cfg", "CONSTANT changed")
+        self.repo.commit()
+        result = self.decision(base=head)
+        self.assertEqual(result.tla_specs, ("Model",))
+        self.assertEqual(result.reason_code, "declared_consumer")
+        (self.repo.root / config).chmod(0o755)
+        self.repo.commit()
+        with self.assertRaises(ValueError):
+            ci_changes.validate_models(self.repo.root, ["Model"])
+
     def test_deleted_model_widens_coverage_but_keeps_surviving_models(self):
         directory = write_model(self.repo.root, "Run")
         base = self.repo.commit()

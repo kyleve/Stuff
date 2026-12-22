@@ -492,7 +492,7 @@ class Graph:
                     key: sorted(names) for key, names in related.items()
                 }
                 tests_only = False
-            if name := where_tla_spec(path):
+            if (name := where_tla_spec(path)) and name in models:
                 entry["model"] = name
                 if not owners and not related:
                     entry["kind"] = "model"
@@ -780,7 +780,7 @@ def _select(
         if not comparison.get("includes_local_changes")
         else None
     )
-    if audit or hypothetical:
+    if audit:
         models, model_fallback = None, ""
     else:
         models, model_fallback = affected_models(
@@ -791,8 +791,8 @@ def _select(
     errors = []
     warnings = []
     if revision:
-        # A pinned diff does not pin swift package dump-package. A worktree
-        # containing another graph cannot provide exact selection evidence.
+        # The Swift graph, npm scripts and browser projects come from this
+        # checkout. A different graph cannot provide exact selection evidence.
         if subprocess.run(
             [
                 "git",
@@ -804,6 +804,10 @@ def _select(
                 "Package.swift",
                 "Package.resolved",
                 "Workspace.swift",
+                ".xcode-version",
+                "Tools/ci-validation-jobs.json",
+                ":(glob)**/package.json",
+                ":(glob)**/playwright.config.ts",
                 *PROJECT_MANIFESTS,
             ],
             cwd=root,

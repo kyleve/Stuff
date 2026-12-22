@@ -367,6 +367,30 @@ class OwnershipPreviewTests(SelectionCommandFixture):
         self.assertIn("checkout manifests", report["fallback_reason"])
         self.assertFalse(report["explanation"]["violation"])
 
+    def test_pinned_preview_widens_for_checkout_only_web_graph_changes(self):
+        self.write("Web/Flyover/src/main.ts", "feature")
+        self.git("add", "Web")
+        self.git("commit", "-qm", "Web feature")
+        original = self.preview("--head", "HEAD")
+        self.assertEqual(original["mode"], "empty")
+        for path in (
+            "package.json",
+            "Web/Flyover/package.json",
+            "Web/Flyover/playwright.config.ts",
+        ):
+            with self.subTest(path=path):
+                data = (self.root / path).read_text()
+                if path == "Web/Flyover/package.json":
+                    package = json.loads(data)
+                    package["scripts"].pop("test:browser")
+                    data = json.dumps(package)
+                self.write(path, data + "\n")
+                report = self.preview("--head", "HEAD")
+                self.assertEqual(report["mode"], "full")
+                self.assertIn("checkout manifests", report["fallback_reason"])
+                self.assertFalse(report["explanation"]["violation"])
+                self.git("restore", path)
+
     def test_invalid_assignment_is_detected_before_combining_with_full_results(self):
         from Tools.ci_suites import assignment_errors
 

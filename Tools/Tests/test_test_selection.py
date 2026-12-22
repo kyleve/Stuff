@@ -511,6 +511,26 @@ class SelectionCommandTests(SelectionCommandFixture):
         self.write(".circleci/selection.py", "policy")
         self.assertEqual("full", self.preview()["mode"])
 
+    def test_hypothetical_model_selection_uses_the_same_manifest_inventory_as_a_diff(
+        self,
+    ):
+        write_model(self.root, "Replay")
+        write_model(self.root, "Capture")
+        for path, expected in (
+            ("tla-check", ["Capture", "Replay"]),
+            ("Tools/tla_selection.py", ["Capture", "Replay"]),
+            ("Where/Specifications/NoSuchModel/Model.tla", []),
+        ):
+            with self.subTest(path=path):
+                result = self.fixture.run("test", "--explain", path, "--json")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                report = json.loads(result.stdout)
+                self.assertEqual(expected, report["tla_specs"])
+                if not expected:
+                    self.assertEqual(report["mode"], "full")
+                    self.assertNotIn("model", report["explanation"]["paths"][path])
+        self.assertFalse(self.fixture.test_work.exists())
+
     def test_preview_combines_model_and_target_reasons(self):
         project = self.root / "Tests/Project.swift"
         project.write_text(
