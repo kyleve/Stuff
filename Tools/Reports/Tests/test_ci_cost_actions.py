@@ -235,13 +235,17 @@ class AttemptDiagnosticsTests(unittest.TestCase):
             conclusion="failure",
         )
         self.classifier["steps"].append(selection)
-        self.assertIn(
-            "unavailable_models", [item.reason for item in self.observe().decisions]
-        )
-        selection["conclusion"] = "success"
-        self.assertNotIn(
-            "unavailable_models", [item.reason for item in self.observe().decisions]
-        )
+        for reason in ("unavailable_models", "invalid_policy"):
+            with self.subTest(reason=reason):
+                self.classification["reason"] = reason
+                selection["conclusion"] = "failure"
+                self.assertIn(
+                    reason, [item.reason for item in self.observe().decisions]
+                )
+                selection["conclusion"] = "success"
+                self.assertNotIn(
+                    reason, [item.reason for item in self.observe().decisions]
+                )
 
     def test_a_failed_host_job_does_not_imply_a_violation(self):
         self.host["conclusion"] = "failure"

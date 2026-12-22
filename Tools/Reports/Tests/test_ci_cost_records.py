@@ -129,6 +129,13 @@ class ArtifactTests(unittest.TestCase):
             reason="invalid_policy",
             examples=["file"],
         )
+        for provider, stage in (("circleci", "setup"), ("github", "classification")):
+            entry = dict(record, provider=provider, stage=stage, reason="unsafe_mode")
+            result = records.decision(
+                entry, dict(identity, provider=provider), {stage}, "example"
+            )
+            self.assertTrue(result.fallback)
+
         for changes in (
             {"version": True},
             {"requested_scope": "skip"},

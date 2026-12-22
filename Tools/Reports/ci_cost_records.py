@@ -161,6 +161,7 @@ FALLBACKS = VIOLATIONS | {
     "unsafe_mode",
 }
 FULL_REASONS = VIOLATIONS | {
+    "unsafe_mode",
     "global_input",
     "declared_consumer",
     "unavailable_evidence",

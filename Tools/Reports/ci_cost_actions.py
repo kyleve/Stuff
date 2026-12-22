@@ -10,7 +10,12 @@ from typing import Optional
 from urllib.parse import urlencode
 
 from Tools.CI.ci_actions_evidence import attempt_jobs, attempt_url, succeeded
-from Tools.Reports.ci_cost_records import REPOSITORY, decision, github_records
+from Tools.Reports.ci_cost_records import (
+    REPOSITORY,
+    VIOLATIONS,
+    decision,
+    github_records,
+)
 from Tools.Reports.ci_cost_selection import jobs_config
 
 
@@ -240,7 +245,7 @@ def _observe(day, seconds, run, artifacts):
             ]
             # An unsafe model fails classification before any outputs are
             # emitted. Its skipped verification label has no scope suffix.
-            if classification.reason == "unavailable_models":
+            if [name.rstrip() for name in labels] == [config["selection_step"]]:
                 selectors = [
                     step["conclusion"]
                     for step in steps
@@ -249,7 +254,7 @@ def _observe(day, seconds, run, artifacts):
                 if (
                     classifier["conclusion"] != "failure"
                     or selectors != ["failure"]
-                    or [name.rstrip() for name in labels] != [config["selection_step"]]
+                    or classification.reason not in VIOLATIONS | {"unavailable_models"}
                 ):
                     classification = None
             elif labels != [f"{config['selection_step']} {classification.scope}"]:
