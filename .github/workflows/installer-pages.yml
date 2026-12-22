@@ -31,11 +31,11 @@ jobs:
       artifact-name: ${{ env.PAGES_ARTIFACT }}
       flyover-release: ${{ steps.flyover.outputs.release }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
           persist-credentials: false
-      - uses: jdx/mise-action@v3
+      - uses: jdx/mise-action@v5
         with:
           install_args: node
       - name: Install site dependencies
@@ -118,7 +118,7 @@ jobs:
       contents: write
     steps:
       - *check-build
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.freshness.outputs.current == 'true'
         with:
           ref: main

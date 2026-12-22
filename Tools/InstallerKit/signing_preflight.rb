@@ -4,25 +4,20 @@ require 'json'
 require 'open3'
 
 module InstallerSigningPreflight
-  def self.source_available?(app_id, directory, source)
+  def self.source_available?(source, directory)
     return true if directory.nil?
 
-    # CI probes the deployed signing workflow too. Its old registration would
-    # otherwise skip a present reader and miss invalid build settings.
-    directory = 'Apple/Apps/MrReview/App' if app_id == 'mrreview' && directory == 'MrReview'
     unless directory.is_a?(String) && %r{\A[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*\z}.match?(directory)
-      raise ArgumentError, "#{app_id}: invalid source directory"
+      raise ArgumentError, 'Invalid registered source directory'
     end
 
-    # Match Git's exact names even on a case-insensitive Mac. Symlinks cannot
-    # supply any of the directory trees checked by the publication workflow.
-    path = source
-    directory.split('/').all? do |part|
-      next false unless Dir.children(path).include?(part)
-
-      path = File.join(path, part)
-      !File.symlink?(path) && File.directory?(path)
+    directory.split('/').each do |part|
+      source = File.join(source, part)
+      raise ArgumentError, 'Linked app source directory' if File.symlink?(source)
+      return false unless File.exist?(source)
+      raise ArgumentError, 'Expected an app source directory' unless File.directory?(source)
     end
+    true
   end
 
   def self.check(controller, source)
@@ -32,7 +27,11 @@ module InstallerSigningPreflight
 
     apps.each do |app|
       app_id = app.fetch('id')
-      next unless source_available?(app_id, app['sourceDirectory'], source)
+      directory = app['sourceDirectory']
+      # CI also probes the deployed signing workflow. Its old registration
+      # would skip the moved reader and miss invalid build settings.
+      directory = 'Apple/Apps/MrReview/App' if app_id == 'mrreview' && directory == 'MrReview'
+      next unless source_available?(source, directory)
 
       workflow = InstallerSigning::Workflow.new(nil, app: app_id, source: source)
       descriptor = descriptors.fetch(app_id)

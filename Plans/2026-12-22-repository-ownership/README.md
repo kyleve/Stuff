@@ -15,6 +15,7 @@ A contributor should be able to create a conventional module, register it with i
 | [03 · Group developer tools](03-developer-tools.md) | Make tool suites individually selectable. Measure candidates for Linux and narrower executable rules. |
 | [04 · Organize Apple code and specifications](04-apple-and-specifications.md) | Keep the same test graph and model inventory through the Apple move. Verify hosted iOS work stays on CircleCI. |
 | [05 · Retire redundant rules](05-weekly-audit.md) | Select web suites by consumer and run them on CircleCI macOS. Retire proven duplicates and track avoidance, fallbacks and fixes. |
+| [06 · Simplify CI and distribution](06-ci-and-distribution.md) | Skip idle publication work, retire rollout machinery, shorten Tool Tests and build affected apps from their dependencies. |
 
 ## What the layout tells us
 
@@ -58,6 +59,7 @@ The classifier on #807 looked for a single category covering both edits. The pro
 
 ## Review focus
 
+- [Distribution and CI](06-ci-and-distribution.md#steps) — Can a skipped archive strand an unpublished change or an old retry reactivate an ineligible channel?
 - [Named and discovered tests](03-developer-tools.md#why-compare-individual-cases) — Can either route lose one publication case while the other stays green?
 - [Moving Where](04-apple-and-specifications.md#4-move-the-rest-of-where-together) — Which callers would still look under the removed directory and miss a build or signing input?
 - [Proof for a Reports edit](05-weekly-audit.md#2-map-required-work-to-existing-jobs) — Can CI omit an unrelated group and still catch a new consumer outside Reports?
@@ -66,6 +68,8 @@ The classifier on #807 looked for a single category covering both edits. The pro
 - [Weekly reporting](05-weekly-audit.md#5-add-weekly-evidence-to-the-existing-tables) — Can retries, previews or a lost report inflate the apparent savings?
 
 ## Planning checkpoint
+
+**Phase 06** — On December 22 the owner requested a short follow-up and immediate execution after [#810](https://github.com/kyleve/Stuff/pull/810) fixed the main handoff and [#811](https://github.com/kyleve/Stuff/pull/811) cleaned up diagnostics. The lead owns review, integration, evidence and publication on `codex/ci-phase-6` in `8a1a/Stuff`, starting at `63f7d273f`. The lead integrates the [four steps](06-ci-and-distribution.md#steps) in order. Workers `retire06`, `speed06` and `graph06` return the CI cleanup, faster fixtures and native graph with focused results in that worktree. Leave the weekly audit unchanged.
 
 - On 2026-12-22 the owner authorized execution and a final correctness and architecture review for [03](03-developer-tools.md#resume-point), [04](04-apple-and-specifications.md#resume-point) and [05](05-weekly-audit.md#resume-point).
 - [01](01-explain-ownership.md#outcome) and [02](02-web-workspaces.md#outcome) are implemented and reviewed on [#808](https://github.com/kyleve/Stuff/pull/808). Planning baseline `29170c11c`, main `f1138923d`. [STU-407](https://linear.app/kve/issue/STU-407) remains in review.
@@ -101,6 +105,8 @@ The classifier on #807 looked for a single category covering both edits. The pro
 | R-08 | Retire only proven duplicates. Extend weekly PR economics with measured avoidance, recurring causes and separate reproducible fix PRs. | US-03, US-04 | [05](05-weekly-audit.md) |
 | R-09 | Discover logical suites and map each to a command, required environment, assigned job and result. Detect missing and duplicate executions. | US-01, US-03 | [01](01-explain-ownership.md) through [05](05-weekly-audit.md) |
 | R-10 | Keep all hosted iOS execution on CircleCI. In 05 use one CircleCI Mac per selected web run under the existing required check. Verify coverage, elapsed time and cost. | US-02, US-03, US-04 | [01](01-explain-ownership.md), [02](02-web-workspaces.md), [03](03-developer-tools.md), [04](04-apple-and-specifications.md), [05](05-weekly-audit.md) |
+| R-11 | Plan distribution once, skip empty retirements and use the native dependency graph to select automatic archives without losing unpublished changes. | US-02, US-03 | [06](06-ci-and-distribution.md) |
+| R-12 | Reduce setup and repeated tool test work while proving the same test obligations. | US-01, US-04 | [06](06-ci-and-distribution.md) |
 
 ## Not required and explicitly avoided
 
@@ -193,7 +199,7 @@ How often would both browser suites run? Among the 24 most recent successful PR 
 
 ## Planning horizon
 
-The five phases have implementation detail. On December 22 the owner authorized the switch immediately after merging #808. Check the first ordinary PR, changed-main nightly and scheduled report on the new model as they arrive. The [phase 05 resume point](05-weekly-audit.md#resume-point) owns this follow-up.
+Phase 06 is the current horizon. The five original phases have implementation detail. On December 22 the owner authorized the switch immediately after merging #808. Check the first ordinary PR, changed-main nightly and scheduled report on the new model as they arrive. The [phase 05 resume point](05-weekly-audit.md#resume-point) owns this follow-up.
 
 ## Shared decisions
 
@@ -241,7 +247,13 @@ On 2026-12-22 the owner expanded the earlier focus on existing worker flags to i
 
 **When should web validation move to CircleCI macOS?** On 2026-12-22 the owner chose phase 05 alongside per-site selection, after 03 and 04. The [measured full runs](#why-move-the-selected-web-work) informed the choice. Replace the assumed GitHub Mac placement in [05](05-weekly-audit.md#3-run-selected-web-suites-on-one-circleci-mac). Skip web for proven unrelated edits, include every affected site and downstream consumer, and keep full coverage for shared or uncertain inputs. Status is `closed` for R-01, R-03, R-09 and R-10 after [review](#plan-review) on the same date. This request changes the plan on #808 only.
 
+### Q-10
+
+**How should we decide which apps to sign?** On December 22 the owner requested the dependency graph and actual changes for automatic archives, replacing the Subway Mosaic exception. Explicit requests, publication gates and the weekly audit retain their existing scope. Integrated in R-11 and [06](06-ci-and-distribution.md). Status is `closed` after [review](#plan-review).
+
 ## Plan review
+
+- Phase 06, December 22 at `63f7d273f` — An independent reader asked for concrete before and after cases. A separate technical review identified status-only retirements, dropped queued events, setup evidence and trusted graph inputs. The [phase](06-ci-and-distribution.md) now covers each case.
 
 - Readability, 2026-12-22 at `427dd0db6` — A fresh reader reviewed each of the five pages independently before the overview. They found ambiguity in the blocking rule, executable cutover, project layout and retry accounting. New installer, Where and retry examples and a clearer phase boundary resolved these issues on a second read of all six pages.
 - Technical review, 2026-12-22 at `427dd0db6` with #807 at `3df6e794e` — A separate reviewer checked the five-phase dependency chain, scope and execution detail in 01 and 02. A generic full fallback could hide a Mac-only violation. Documentation reuse could overlook an inherited declaration. The editor move missed a publishing dependency. The revised plans specify the required failure paths, both merge trees, publication root and regression checks. The reader and technical reviewer rechecked 01 and 02. Clarified the Node pin and separated scheduled follow-up from pre-merge checks.
@@ -259,7 +271,9 @@ A separate technical reviewer reproduced the recent job counts and found that a 
 
 ## Review and delivery
 
-Current proposal **Select affected sites and run web checks on CircleCI macOS** · `af856041-013f-45b4-9067-2c58c75fd623` · [planning PR #808](https://github.com/kyleve/Stuff/pull/808) · phases 03, 04 and 05. [Implementation PR #808](https://github.com/kyleve/Stuff/pull/808) adopts this revision for 03, 04 and the independent work in 05. The 02 record links the later web decision.
+Current proposal **Simplify CI and distribution** · `094468a9-7141-49c7-9aa7-b15c7eb42d66` · phase 06. [PR #812](https://github.com/kyleve/Stuff/pull/812) owns planning and implementation. The [outcome](06-ci-and-distribution.md#outcome) records local verification and the rollout boundary.
+
+Previous proposal **Select affected sites and run web checks on CircleCI macOS** · `af856041-013f-45b4-9067-2c58c75fd623` · [planning PR #808](https://github.com/kyleve/Stuff/pull/808) · phases 03, 04 and 05. [Implementation PR #808](https://github.com/kyleve/Stuff/pull/808) adopts this revision for 03, 04 and the independent work in 05. The 02 record links the later web decision.
 
 Previous proposal **Move tools and Apple families, then verify narrower selection** · `2a79bf81-2a4d-4b92-92f1-758fa0d3d9c5` · [planning PR #808](https://github.com/kyleve/Stuff/pull/808) · phases 03, 04 and 05. This revision resolved the layout and weekly investigation decisions and proposed the now retired split comparison.
 

@@ -93,9 +93,8 @@ class ActionsEvidenceTests(unittest.TestCase):
             "run_lint": ordinary or reader or tools,
             "run_web": True,
             "run_architecture": ordinary or architecture or reader,
-            "run_macos": ordinary or reader,
+            "run_native": ordinary or reader,
             "run_tools": ordinary or tools,
-            "run_lint_rules": ordinary or tools,
             "run_architecture_rules": ordinary or architecture,
             "run_host_tests": ordinary,
             "run_review_tests": decision.review_available,
@@ -294,7 +293,7 @@ class ActionsEvidenceTests(unittest.TestCase):
         self.populate(Decision("documentation", ""))
         self.jobs["Tool Tests"]["steps"] = [
             {
-                "name": "Python tool tests",
+                "name": "Python and Ruby tool tests",
                 "status": "completed",
                 "conclusion": "success",
             }

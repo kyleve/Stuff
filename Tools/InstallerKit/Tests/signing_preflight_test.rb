@@ -6,6 +6,7 @@ require 'minitest/autorun'
 require 'open3'
 require 'tmpdir'
 require_relative '../../repository'
+require_relative '../signing_preflight'
 
 class SigningPreflightTest < Minitest::Test
   ROOT = Repository.root(__FILE__)
@@ -46,44 +47,24 @@ class SigningPreflightTest < Minitest::Test
     FileUtils.remove_entry(@directory)
   end
 
+  def test_nested_sources_must_be_real_directories
+    path = 'Apple/Apps/Example'
+    FileUtils.mkdir_p(File.join(@source, 'Apple'))
+    refute InstallerSigningPreflight.source_available?(@source, path)
+    FileUtils.mkdir_p(File.join(@source, path))
+    assert InstallerSigningPreflight.source_available?(@source, path)
+    File.symlink(File.join(@source, 'Apple'), File.join(@source, 'Linked'))
+    ['Linked/Apps/Example', '../other', 'Apple//Example', '/absolute'].each do |invalid|
+      assert_raises(ArgumentError) { InstallerSigningPreflight.source_available?(@source, invalid) }
+    end
+  end
+
   def test_probes_the_generated_project_and_workspace_without_signing
     stdout, stderr, status = preflight
 
     assert status.success?, stderr
     assert_match(/where: .*WhereShareExtension.*StuffApps\.xcworkspace \(Where Development\)/, stdout)
     refute_includes stdout, 'throw:'
-  end
-
-  def test_mr_review_preflight_requires_the_reader_directory
-    app_root = File.join(@source, 'Apple', 'Apps', 'MrReview')
-    %w[API Portable Tools].each { |name| FileUtils.mkdir_p(File.join(app_root, name)) }
-    stdout, stderr, status = preflight
-    assert status.success?, stderr
-    refute_includes stdout, 'mrreview:'
-
-    app = File.join(app_root, 'App')
-    File.symlink('API', app)
-    stdout, stderr, status = preflight
-    assert status.success?, stderr
-    refute_includes stdout, 'mrreview:'
-    File.unlink(app)
-
-    FileUtils.mkdir_p(File.join(app_root, 'app'))
-    stdout, stderr, status = preflight
-    assert status.success?, stderr
-    refute_includes stdout, 'mrreview:'
-    Dir.rmdir(File.join(app_root, 'app'))
-
-    FileUtils.mkdir_p(app)
-    _stdout, stderr, status = preflight
-    refute status.success?
-    assert_includes stderr, 'mrreview: scheme MrReview is missing'
-
-    FileUtils.mv(app_root, File.join(@source, 'Reader'))
-    File.symlink(File.join(@source, 'Reader'), app_root)
-    stdout, stderr, status = preflight
-    assert status.success?, stderr
-    refute_includes stdout, 'mrreview:'
   end
 
   def test_deployed_and_proposed_controllers_both_reject_invalid_reader_settings
@@ -96,18 +77,20 @@ class SigningPreflightTest < Minitest::Test
     reader['sourceDirectory'] = 'MrReview'
     File.write(registry, JSON.generate(apps))
 
-    FileUtils.mkdir_p(File.join(@source, 'Apple', 'Apps', 'MrReview', 'App'))
+    root = File.join(@source, 'Apple', 'Apps', 'MrReview')
+    FileUtils.mkdir_p(File.join(root, 'Tools'))
+    [ROOT, legacy].each do |controller|
+      stdout, stderr, status = preflight(controller: controller)
+      assert status.success?, stderr
+      refute_includes stdout, 'mrreview:'
+    end
+
+    FileUtils.mkdir_p(File.join(root, 'App'))
     [ROOT, legacy].each do |controller|
       _stdout, stderr, status = preflight({ 'READER_ID' => 'invalid' }, controller: controller)
       refute status.success?
       assert_includes stderr, 'mrreview/MrReview: expected an explicit bundle identifier'
     end
-
-    reader['sourceDirectory'] = 'Apple/Apps/../Reader'
-    File.write(registry, JSON.generate(apps))
-    _stdout, stderr, status = preflight(controller: legacy)
-    refute status.success?
-    assert_includes stderr, 'mrreview: invalid source directory'
   end
 
   def test_rejects_an_unresolved_project_or_archive_scheme

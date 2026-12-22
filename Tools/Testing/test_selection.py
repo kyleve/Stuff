@@ -634,11 +634,15 @@ class Graph:
 
 
 def git_changes(
-    root: Path, base: str, head: str | None
+    root: Path, base: str, head: str | None, *, timeout: float | None = None
 ) -> tuple[dict[str, bool], dict, str]:
     def git(*arguments: str) -> bytes:
         return subprocess.run(
-            ["git", *arguments], cwd=root, capture_output=True, check=True
+            ["git", *arguments],
+            cwd=root,
+            capture_output=True,
+            check=True,
+            timeout=timeout,
         ).stdout
 
     comparison = {
@@ -714,10 +718,11 @@ def git_changes(
         )
 
 
-def read_package(root: Path) -> dict:
+def read_package(root: Path, *, timeout: float | None = None) -> dict:
     return json.loads(
         subprocess.run(
             ["swift", "package", "dump-package"],
+            timeout=timeout,
             cwd=root,
             capture_output=True,
             text=True,

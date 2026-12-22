@@ -231,7 +231,8 @@ def _tool_rows(rows, tools):
 
 def project_consumers(root, suites, trace, *, revision, full):
     """Validate the union before presenting the jobs that will actually run."""
-    from Tools.CI.ci_controls import web_controls
+    from Tools.CI.ci_controls import select_tool_setup, web_controls
+    from Tools.CI.ci_routing import group_names
     from Tools.CI.ci_observation import FLYOVER, PUBLICATION
     from Tools.CI.tool_consumers import projected_groups
     from Tools.CI.web_selection import web_comparison
@@ -280,6 +281,10 @@ def project_consumers(root, suites, trace, *, revision, full):
             for project in projects.get(site, ()):
                 required.add(f"npm:{site}:test:browser:{project}")
     errors.extend(assignment_errors(proposed, required, set(), {}))
+    if not full:
+        suites["controls"] = select_tool_setup(
+            root, suites["controls"], group_names(tools), revision=revision
+        )
     suites["controls"].extend(web_controls(web["worker"]))
     suites.update(
         web=web,

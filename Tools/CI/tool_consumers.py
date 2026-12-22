@@ -611,6 +611,37 @@ def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
     }
 
 
+def tool_setup(root, selection, *, revision=None):
+    """Trace test groups back to the shared Astro launcher and locked gems."""
+    inputs = {"npm": "Tools/Web/astro_site.py", "bundler": "Gemfile"}
+    full = dict.fromkeys(inputs, True)
+    if not selection or selection == "all":
+        return full
+    groups = set(selection.split(" "))
+    problems = set()
+    try:
+        snapshot = _read(
+            root.resolve(), revision or ":worktree", set(inputs.values()), {}, problems
+        )
+        graph = _Consumers([snapshot])
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return full
+    if problems or graph.problems or not groups <= graph.inventory.keys():
+        return full
+    setup = {}
+    for key, path in inputs.items():
+        endpoints = graph.chains(path)
+        consumers = {
+            name.removeprefix("group:")
+            for name in endpoints
+            if name.startswith("group:")
+        }
+        if not consumers or snapshot[0].get(path) != "100644":
+            return full
+        setup[key] = not groups.isdisjoint(consumers)
+    return setup
+
+
 def assignment_errors(preview, groups):
     """Detect mistakes projecting a comparison onto the existing tool job."""
     counts = Counter(groups)

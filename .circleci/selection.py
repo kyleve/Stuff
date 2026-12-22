@@ -26,7 +26,7 @@ from Tools.CI.ci_controls import RUNTIME
 ROOT = repository_root(__file__)
 BUILD = ROOT / "ci-test-build"
 VERSION = 3
-# "test-only" restores full production runs. "compare" restores all full runs.
+# Set to "compare" to record affected suites while running the full inventory.
 POLICY = "production"
 UNITS = "Stuff-iOS-FullTests"
 SNAPSHOTS = "StuffSnapshotTests"
@@ -309,7 +309,7 @@ def requested_scope(event, report, proposed, full):
         and report["mode"] == "affected"
         and report.get("explanation", {}).get("baseline")
         not in ("full", "nightly", "review")
-        and (POLICY == "production" or (POLICY == "test-only" and report["tests_only"]))
+        and POLICY == "production"
         and (proposed["units"] or proposed["snapshots"])
     ):
         return "affected", proposed
