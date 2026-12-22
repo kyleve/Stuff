@@ -6,7 +6,7 @@ import { rectangle } from '../src/rendering/geometry.ts';
 import { compose, framing } from '../src/mosaic/layout.ts';
 import { editableLink, readDesign } from '../src/mosaic/links.ts';
 import { panelCamera } from '../src/rendering/scene-camera.ts';
-import { render, tileRelief } from '../src/mosaic/render.ts';
+import { render, renderProof } from '../src/mosaic/render.ts';
 import { readSign, signLink } from '../src/signs/sign-links.ts';
 import { signImage } from '../src/signs/sign-render.ts';
 
@@ -43,18 +43,17 @@ void test('MTA 3D and Flat links open in the same editor and retain the editable
     }
 });
 
-void test('tile relief uses the original paint indices and leaves open grout at the base', () => {
+void test('the proof and 3D surface share tile IDs and preserve transparency outside the mosaic', () => {
     const design = examplesFor('mosaic')[0].design;
     assert.ok(!('kind' in design));
     const mosaic = compose({ ...design, view: 'model' });
     const view = framing(mosaic, false, 'wide');
-    const relief = tileRelief(mosaic, view, 1160, 400);
-    const model = render(mosaic, view, 1160, false, 400, relief);
-    const original = render(mosaic, view, 1160, false, 400);
-    assert.deepEqual(model.ids, original.ids);
-    assert.deepEqual(model.pixels, original.pixels);
-    assert.ok(relief.data.some((value, i) => i % 2 === 0 && value > 200));
-    assert.equal(relief.data[0], 0);
+    const model = render(mosaic, view, 1160, false, 400);
+    const proof = renderProof(mosaic, view, 1160, false, 400);
+    assert.deepEqual(model.ids, proof.ids);
+    assert.ok(model.relief.data.some((value, i) => i % 2 === 0 && value > 200));
+    assert.equal(model.relief.data[0], 0);
+    assert.equal(proof.pixels[3], 0);
     assert.equal(model.pixels[3], 0);
 });
 
@@ -67,8 +66,7 @@ void test('raised ceramic has individual glaze and a recessed, rough joint that 
     const scan = (gloss: number) => {
         const surface = { ...mosaic, design: { ...initial, gloss } };
         const view = { x: 0, y: 0, width: 2, height: 1 };
-        const relief = tileRelief(surface, view, 128, 64);
-        render(surface, view, 128, false, 64, relief);
+        const { relief } = render(surface, view, 128, false, 64);
         return (x: number) => {
             const offset = (32 * 128 + x) * 2;
             return { height: relief.data[offset], roughness: relief.data[offset + 1] };
