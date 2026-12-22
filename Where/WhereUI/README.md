@@ -179,8 +179,8 @@ Synthetic layouts do not validate system bars, camera activation, or physical fo
 The reusable panes also support iPad layouts. There is no HomeView target.
 
 - **`RootView`** — the app root: the typed launch plan (via
-  [`LifecycleKit`](../../Shared/LifecycleKit), rendered by
-  [`LifecycleKitUI`](../../Shared/LifecycleKitUI)'s container) gated in front of
+  [`LifecycleKit`](../../Apple/Shared/LifecycleKit), rendered by
+  [`LifecycleKitUI`](../../Apple/Shared/LifecycleKitUI)'s container) gated in front of
   `MainTabs`, the Liquid Glass tab bar with Locations, Your Year, and Settings. Resolve is
   a Locations toolbar button, and the data screens (attachments, logged days, regions) sit in the
   Settings list. **Alerts** holds notification choices. **Data resolution** follows Alerts and contains the drift threshold and manual issue scan.

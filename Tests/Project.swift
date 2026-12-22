@@ -131,13 +131,13 @@ let project = Project(
             name: "LifecycleKitTests",
             bundleIdSuffix: "lifecyclekit",
             productDependency: "LifecycleKit",
-            sources: .paths(["//Shared/LifecycleKit/Tests/**"]),
+            sources: .paths(["//Apple/Shared/LifecycleKit/Tests/**"]),
         ),
         unitTests(
             name: "LifecycleKitUITests",
             bundleIdSuffix: "lifecyclekitui",
             productDependency: "LifecycleKitUI",
-            sources: .paths(["//Shared/LifecycleKitUI/Tests/**"]),
+            sources: .paths(["//Apple/Shared/LifecycleKitUI/Tests/**"]),
             extraPackageProducts: ["AccessibilitySnapshotParser", "LifecycleKit"],
         ),
         unitTests(

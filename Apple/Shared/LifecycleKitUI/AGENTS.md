@@ -1,6 +1,6 @@
 # LifecycleKitUI — Presentation contracts
 
-Read the [repository contract](../../AGENTS.md). The [README](README.md) owns the API.
+Read the [repository contract](../../../AGENTS.md). The [README](README.md) owns the API.
 
 Use SwiftUI, LifecycleKit, and SFSafeSymbols only. App-specific launch UI belongs to consumers.
 Keep view construction here and renderable engine state in LifecycleKit.

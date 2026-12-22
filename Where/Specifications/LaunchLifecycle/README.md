@@ -2,8 +2,8 @@
 
 Can scene activation interrupt cleanup, retry a failed node, or publish a teardown
 value as the result of launch? The [PlusCal model](LaunchLifecycle.tla) checks
-these races in [LifecycleRunner](../../../Shared/LifecycleKit/Sources/LifecycleRunner.swift).
-It compares the runner at [`76a45f13e`](https://github.com/kyleve/Stuff/blob/76a45f13e48596744e4b9e444030de4cf37c3bc4/Shared/LifecycleKit/Sources/LifecycleRunner.swift)
+these races in [LifecycleRunner](../../../Apple/Shared/LifecycleKit/Sources/LifecycleRunner.swift).
+It compares the runner at [`76a45f13e`](https://github.com/kyleve/Stuff/blob/76a45f13e48596744e4b9e444030de4cf37c3bc4/Apple/Shared/LifecycleKit/Sources/LifecycleRunner.swift)
 with the design where the launch attempt owns its memo and teardown keeps its task
 through activation. Recheck the mapping and results if these boundaries change.
 
@@ -53,7 +53,7 @@ The model does not check every possible Swift task interleaving.
 ## Controls and results
 
 **Falsified at `76a45f13e`.** Three controls isolate the original failures in
-`Shared/LifecycleKit/Sources/LifecycleRunner.swift`.
+`Apple/Shared/LifecycleKit/Sources/LifecycleRunner.swift`.
 
 - A headless step throws (lines 308–310). Activation (166–169) starts another
   launch (227–237), replacing the terminal failure.
@@ -83,9 +83,9 @@ apply to the model. Swift regression tests check the corresponding runner paths.
 | `Current.cfg` | 1 | Pass | 149 / 92 | 18 |
 | `Repeated.cfg` | 2 | Pass | 261 / 161 | 27 |
 
-[LifecycleRunnerTests](../../../Shared/LifecycleKit/Tests/LifecycleRunnerTests.swift)
+[LifecycleRunnerTests](../../../Apple/Shared/LifecycleKit/Tests/LifecycleRunnerTests.swift)
 checks the original error identity, run counts, late throws and detached readiness.
-[LifecycleRunnerResetTests](../../../Shared/LifecycleKit/Tests/LifecycleRunnerResetTests.swift)
+[LifecycleRunnerResetTests](../../../Apple/Shared/LifecycleKit/Tests/LifecycleRunnerResetTests.swift)
 pauses a shared-ID erase and a gate across promotion, then checks cleanup,
 result ownership, terminal teardown failure and a promotable fresh launch.
 [WhereLaunchTests](../../WhereUI/Tests/WhereLaunchTests.swift) checks the foreground work.

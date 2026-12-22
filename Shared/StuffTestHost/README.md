@@ -24,5 +24,5 @@ Tuist generates resource accessors for the libraries linked by each test bundle.
 
 ## Testing the host
 
-Host invariants (key window + root view controller) are asserted by [`StuffTestHostSmokeTests`](../LifecycleKit/Tests/StuffTestHostSmokeTests.swift) in `LifecycleKitTests`.
+Host invariants (key window + root view controller) are asserted by [`StuffTestHostSmokeTests`](../../Apple/Shared/LifecycleKit/Tests/StuffTestHostSmokeTests.swift) in `LifecycleKitTests`.
 Individual feature bundles rely on `TestHostSupport.show` for deeper lifecycle coverage.

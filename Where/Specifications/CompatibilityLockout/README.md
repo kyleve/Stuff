@@ -63,7 +63,7 @@ read the same pre-state.
 | `BeginGPS`, `AuthorizeGPS` | Recording request and post-authorization/outbox/output check before commanding monitoring. |
 | `PhysicalStart`, `StartReturns`, `StopLateStart` | Location source start effect, return to the ingestor, and compensating stop when retirement crossed that await. A submitted start can take effect after the first stop. |
 | `StopBeforeDrain`, `StopHardware` | Controller closes admission and retires the ingestor before joining recording/launch work. The hardware stop is a separate await. |
-| `FinishCaller`, `InvalidateScope` | [LifecycleRunner.teardownErased](../../../Shared/LifecycleKit/Sources/LifecycleRunner.swift) joins the launch drive; `shutdownForCompatibility` cancels onboarding and replaces startup ownership with a retirement task, invalidating any prior opening identity. |
+| `FinishCaller`, `InvalidateScope` | [LifecycleRunner.teardownErased](../../../Apple/Shared/LifecycleKit/Sources/LifecycleRunner.swift) joins the launch drive; `shutdownForCompatibility` cancels onboarding and replaces startup ownership with a retirement task, invalidating any prior opening identity. |
 | `StopAfterInvalidation`, `ReleaseScope` | Shutdown also covers a scope assembled during the initial launch drain, joins onboarding/recording work and the scope-owned log-opening task, then publishes locked or fresh preparation. Release itself does **not** stop hardware. |
 | `FinishRetirementTask` | Return from teardown's recovery launch, or a canceled predecessor returning late. Only the current task may clear the handle. |
 | `LateCanceledTask` | Negative control only: removing the task-entry cancellation check lets an obsolete queued task retire the current replacement scope. |
@@ -114,7 +114,7 @@ The recovery counterexample retains a task in `relaunch`, opens a new scope,
 then observes another block. The old `retirement == nil` guard suppresses a
 new retirement, violating `BlockedScopeHasRetirement` with an active scope.
 In source, [the callback](../../WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift#L46)
-held its task until `launcher.teardown` returned; [the runner](../../../Shared/LifecycleKit/Sources/LifecycleRunner.swift#L189)
+held its task until `launcher.teardown` returned; [the runner](../../../Apple/Shared/LifecycleKit/Sources/LifecycleRunner.swift#L189)
 awaited the entire recovery launch. The fix cancels/supersedes that task on
 every allowed-to-blocked transition. Cancellation checks at task entry, before
 teardown, and before clearing the handle reject late predecessors. Checking at

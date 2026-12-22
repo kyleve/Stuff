@@ -43,8 +43,8 @@ The trunk value at any point is the launch's *dependency scope so far* — the p
 
 ## Installation
 
-`LifecycleKit` is a local SPM library in this repo (`Shared/LifecycleKit`).
-Add it to a target's dependencies in [`Package.swift`](../../Package.swift):
+`LifecycleKit` is a local SPM library in this repo (`Apple/Shared/LifecycleKit`).
+Add it to a target's dependencies in [`Package.swift`](../../../Package.swift):
 
 ```swift
 .target(name: "YourCore", dependencies: [.target(name: "LifecycleKit")])
@@ -252,4 +252,4 @@ The engine is exercised with Swift Testing.
 Targeted suites cover ordering, value threading, mode gating, gates, detached isolation, promotion (memo run-once), terminal failure, and teardown (including reusing launch node IDs).
 A seeded fuzz suite drives randomized plans against an independent model (200 seeds).
 Because a real gate suspends, drive the runner from a `Task` and poll `runner.phase` until it parks, then resolve the handle.
-The [launch lifecycle model](../../Where/Specifications/LaunchLifecycle/README.md) checks scene activation racing with launch failure, cleanup and relaunch.
+The [launch lifecycle model](../../../Where/Specifications/LaunchLifecycle/README.md) checks scene activation racing with launch failure, cleanup and relaunch.

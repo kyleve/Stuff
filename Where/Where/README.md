@@ -38,7 +38,7 @@ Before that selection, DEBUG boot completes any store-family recovery Inspector 
 A failed cleanup forces the Inspector runtime and keeps the request visible instead of starting regular systems against the store.
 
 In the regular runtime, `didFinishLaunching` does the wiring — not a SwiftUI `.task` — because CoreLocation can relaunch the app with no UI at all, and only the delegate callback is guaranteed to run.
-It registers the App Intents dependency, starts logging, and builds a [`LifecycleKit`](../../Shared/LifecycleKit) runner with the reason `.undetermined`, since the UIScene lifecycle cannot yet distinguish a user tap from a headless wake.
+It registers the App Intents dependency, starts logging, and builds a [`LifecycleKit`](../../Apple/Shared/LifecycleKit) runner with the reason `.undetermined`, since the UIScene lifecycle cannot yet distinguish a user tap from a headless wake.
 The runner drives the background-safe launch steps immediately and builds no view tree.
 When any scene activates, `WhereApp` forwards its aggregate scene phase to the runtime. The runtime promotes the launch to `.userForeground` and verifies access before activating the session. Promotion can reuse the check that just admitted the launch. Returning from an inactive or background state requests a fresh check. Duplicate activity values coalesce. Inactive and background transitions stop polling and cancel the remaining activation work.
 

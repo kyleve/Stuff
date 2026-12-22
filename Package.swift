@@ -84,7 +84,7 @@ let package = Package(
         ),
         .target(
             name: "LifecycleKit",
-            path: "Shared/LifecycleKit/Sources",
+            path: "Apple/Shared/LifecycleKit/Sources",
         ),
         .target(
             name: "LifecycleKitUI",
@@ -92,7 +92,7 @@ let package = Package(
                 .target(name: "LifecycleKit"),
                 .product(name: "SFSafeSymbols", package: "SFSafeSymbols"),
             ],
-            path: "Shared/LifecycleKitUI/Sources",
+            path: "Apple/Shared/LifecycleKitUI/Sources",
             resources: [
                 .process("Resources"),
             ],

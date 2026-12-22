@@ -1,7 +1,7 @@
 # LifecycleKit – Module Shape
 
 LifecycleKit owns typed startup/teardown execution. Rendering belongs in [LifecycleKitUI](../LifecycleKitUI/AGENTS.md).
-See [README.md](README.md) and the [root contract](../../AGENTS.md).
+See [README.md](README.md) and the [root contract](../../../AGENTS.md).
 
 ## Scope & dependencies
 

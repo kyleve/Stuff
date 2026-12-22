@@ -139,7 +139,7 @@ configurations without an invariant, temporal-property, or deadlock error:
 | `CurrentRepeated.cfg` | 2 | 170 / 87 | 15 |
 
 The deterministic software guard is
-[`LifecycleContainerTests.promotedBackgroundReadyForcesTheFirstRevealSplash`](../../../Shared/LifecycleKitUI/Tests/LifecycleContainerTests.swift).
+[`LifecycleContainerTests.promotedBackgroundReadyForcesTheFirstRevealSplash`](../../../Apple/Shared/LifecycleKitUI/Tests/LifecycleContainerTests.swift).
 It mounts a ready runner headlessly, changes only its observed reason, then
 asserts that content warms beneath a splash which eventually releases. Its
 mutation control fails when the production task identity is reduced to
