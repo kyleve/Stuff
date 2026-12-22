@@ -126,9 +126,13 @@ The retry had 13 seconds of headroom. Both attempts used 40m15s of runner time c
 
 An illustrative split holds retry workloads fixed and assumes each Mac queues three seconds and repeats setup and cleanup. Checks plus Flyover take 5m34s and the editor takes 15m54s. Web elapsed drops by 3m53s to 15m57s while runner time rises by 1m41s to 21m28s. Minimum timeout headroom rises to 4m06s. An extra 3m53s in the editor queue cancels the elapsed gain. No workers changed. Compare real runs in 05 before deciding.
 
+### Combined web timeout on #808
+
+On 2026-12-22 the [combined web job at 29170c11c](https://github.com/kyleve/Stuff/actions/runs/51113209978/job/157841459052) exceeded 20 minutes during Subway Mosaic. Flyover's browser step had passed. The editor reported connection errors after the time limit and the final suite verification never ran. The owner requested 30 minutes for this job while retaining its tests and placement. A parsed workflow comparison against `5660a6b88` confirmed the timeout was the only workflow change across eight jobs and all 19 web steps. Workflow, Actions evidence and nightly tests passed (67). The [one matched comparison](05-weekly-audit.md#3-try-the-web-split-once) remains in 05 and must use the same current timeout for both arms.
+
 ## Resume point
 
-Inspect the final hosted checks on #808 before merging. The phase 01 post-merge comparisons remain open. Use the suite and caller inventory when refining 03.
+Check the final hosted run with the longer timeout before merging #808. The phase 01 post-merge comparisons remain open. Phase 03 has an executable plan.
 
 ## Outcome
 

@@ -221,7 +221,7 @@ jobs:
       needs.changes.outputs.run_web != 'false') }}
     name: Web Checks & Tests
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       MISE_ENABLE_TOOLS: node
       npm_config_script_shell: ${{ github.workspace }}/Tools/ci_npm_shell.sh
