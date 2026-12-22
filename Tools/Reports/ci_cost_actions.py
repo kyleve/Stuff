@@ -238,7 +238,21 @@ def _observe(day, seconds, run, artifacts):
                 for step in steps
                 if step["name"].startswith(config["selection_step"])
             ]
-            if labels != [f"{config['selection_step']} {classification.scope}"]:
+            # An unsafe model fails classification before any outputs are
+            # emitted. Its skipped verification label has no scope suffix.
+            if classification.reason == "unavailable_models":
+                selectors = [
+                    step["conclusion"]
+                    for step in steps
+                    if step["name"] == "Select validation for this checkout"
+                ]
+                if (
+                    classifier["conclusion"] != "failure"
+                    or selectors != ["failure"]
+                    or [name.rstrip() for name in labels] != [config["selection_step"]]
+                ):
+                    classification = None
+            elif labels != [f"{config['selection_step']} {classification.scope}"]:
                 classification = None
         records = [classification]
         host = jobs[config["job_names"]["test-macos"]]

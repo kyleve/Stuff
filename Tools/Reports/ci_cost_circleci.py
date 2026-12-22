@@ -349,9 +349,20 @@ def _diagnostics(workflows, pipeline, revision, number, read):
                 setup = job
                 assignment = records.get("web-assignment.json")
     modern = bool(assignment or any(data for _, _, data, _ in diagnostics))
+    # Once setup requests the shared builder, a missing job listing cannot
+    # turn that attempt into a shortcut with complete diagnostics.
+    requires_builder = any(
+        isinstance(record, dict)
+        and record.get("requested_scope") in ("full", "candidate")
+        for _, _, record, _ in diagnostics
+    )
     for workflow, _, status in workflows[NATIVE]:
         job = _job(workflow, builder)
-        if _job(workflow, verifier) or (job and (modern or status != "success")):
+        if (
+            requires_builder
+            or _job(workflow, verifier)
+            or (job and (modern or status != "success"))
+        ):
             modern = True
             records = read(job, ("builder-decision.json",)) if job else {}
             diagnostics.append(

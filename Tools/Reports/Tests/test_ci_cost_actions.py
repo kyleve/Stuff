@@ -223,6 +223,26 @@ class AttemptDiagnosticsTests(unittest.TestCase):
         self.classifier["head_sha"] = "d" * 40
         self.assertFalse(self.observe().complete)
 
+    def test_invalid_model_records_a_failure_without_emitting_selection_outputs(self):
+        self.classification.update(reason="unavailable_models", requested_scope="full")
+        self.classifier["conclusion"] = "failure"
+        self.classifier["steps"][-1].update(
+            name="Verify CI selection ", conclusion="skipped"
+        )
+        selection = dict(
+            name="Select validation for this checkout",
+            status="completed",
+            conclusion="failure",
+        )
+        self.classifier["steps"].append(selection)
+        self.assertIn(
+            "unavailable_models", [item.reason for item in self.observe().decisions]
+        )
+        selection["conclusion"] = "success"
+        self.assertNotIn(
+            "unavailable_models", [item.reason for item in self.observe().decisions]
+        )
+
     def test_a_failed_host_job_does_not_imply_a_violation(self):
         self.host["conclusion"] = "failure"
         self.assertFalse(any(d.fallback for d in self.observe().decisions))

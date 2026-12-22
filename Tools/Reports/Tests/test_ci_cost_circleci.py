@@ -561,6 +561,27 @@ class PullRequestCostTests(unittest.TestCase):
             self.proofs.append(dict(proof, run="5", attempt="1"))
         return run, values
 
+    def test_no_work_is_not_an_affected_selection(self):
+        run, values = self.modern(web=None)
+        report = next(
+            data["coverage.json"]
+            for data in self.artifacts.values()
+            if "coverage.json" in data
+        )
+        report["units"] = []
+        report["coverage"]["units-0"].update(actual=0, cases=0)
+        [check], _ = self.read({"data": [run]}, values, {"data": []})
+        self.assertIsNone(check.native)
+        self.assertEqual(check.credits, 18)
+
+    def test_missing_native_jobs_leave_builder_evidence_incomplete(self):
+        run, values = self.modern(selection="Full")
+        run["attributes"]["workflows"]["items"][1].pop("jobs")
+        [check], _ = self.read({"data": [run]}, values, {"data": []})
+        self.assertFalse(check.complete)
+        self.assertIsNone(check.native)
+        self.assertEqual(check.credits, 28)
+
     def test_verifier_totals_must_match_the_actual_worker_reports(self):
         run, values = self.modern(web=None)
         report = next(

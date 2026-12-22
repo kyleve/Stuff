@@ -102,7 +102,10 @@ def _consistent_coverage(record):
             return False
     bundles = {name.partition("/")[0] for name in record["snapshot_suites"]}
     return (
-        sorted(bundles) == record["snapshots"]
+        # One worker can legitimately be empty. A completely empty affected
+        # assignment is rejected by the builder and cannot prove avoidance.
+        (full or bool(record["units"] or record["snapshots"]))
+        and sorted(bundles) == record["snapshots"]
         and record["inventory"]["snapshots"] <= record["inventory"]["snapshot_suites"]
         and _worker_counts_match(record)
     )
