@@ -294,11 +294,35 @@ Start with **local-only SwiftData and [CKSyncEngine](https://developer.apple.com
 
 [Q-08](README.md#q-08) asks how CloudSyncKit and its consumers can write a test that controls several installations. In [Mr. Review #742](https://github.com/kyleve/Stuff/blob/ea837fa68f857428102e0198d7bbe3ba17829980/MrReview/Tools/Tests/MrReviewServiceCoreTests/ReviewTestWorldTests.swift#L8-L89), a phone sends a comment offline. Once it reconnects, the test can lose the request or lose the reply. Both leave the phone waiting. Only one leaves a saved comment on the mini.
 
-**Proposed starting point.** Try one test support module, `CloudSyncKitTesting`, for both suites. Each run creates isolated devices and one simulated CloudKit service, then cleans up the stores and pending tasks on success or failure. Each device runs CloudSyncKit’s actual save, queue, import, validation and merge paths against its own store.
+**Both suites need to exercise the production sync implementation.** Try one test support module, `CloudSyncKitTesting`, with a shared world for CloudSyncKit and its consumers. Each run creates isolated devices and one simulated CloudKit service, then cleans up the stores and pending tasks on success or failure. Each device runs CloudSyncKit’s actual save, queue, import, validation and merge paths against its own store.
 
-The test controls request delivery, failures and the order of responses, records and notifications. The simulated service enforces the [publication conditions](#when-two-writers-want-the-same-number) and records what it accepted. It must never compute the expected merge or write directly into another device’s store. The simulation boundary with [the eventual adapter](#which-work-belongs-to-the-library) is open.
+The test controls request delivery, failures and the order of responses, records and notifications. The simulated service enforces the [publication conditions](#when-two-writers-want-the-same-number) and records what it accepted. It must never compute the expected merge or write directly into another device’s store.
+
+### Inject the connection into each device
+
+In Mr. Review, [each device](https://github.com/kyleve/Stuff/blob/ea837fa68f857428102e0198d7bbe3ba17829980/MrReview/Tools/Tests/MrReviewServiceCoreTests/WorldDevice.swift#L144-L196) constructs a real store, session and transport. The [injected connection](https://github.com/kyleve/Stuff/blob/ea837fa68f857428102e0198d7bbe3ba17829980/MrReview/Tools/Tests/MrReviewServiceCoreTests/WorldConnection.swift#L66-L106) passes the prepared request through the service router in memory. It can [lose the successful reply](https://github.com/kyleve/Stuff/blob/ea837fa68f857428102e0198d7bbe3ba17829980/MrReview/Tools/Tests/MrReviewServiceCoreTests/WorldDevice.swift#L340-L366) before the client decodes it. The session handles a connection failure without knowing a test caused it.
+
+**Decision.** Supply dependencies when building each installation. Neither CloudSyncKit nor Where checks whether it is running in a test. Keep the fakes, fault controls and test assertions in test support. The dependency goes from test support to CloudSyncKit. Avoid test flags, global overrides and alternate paths through save or import.
+
+**Proposed boundary.** Keep CloudSyncKit’s record encoding, conditional write construction, result handling, queue recovery and publication checks on the device. Have CloudSyncKit define the connection it needs to send those requests and receive record results, changes and account events. Supply its clock and wakeups the same way. Normal startup supplies live dependencies. A test world supplies a separate connection per device backed by its shared simulated service. On a simulated restart, reconnect that installation to the same world and reopen its own durable store.
+
+Wrap each device’s normal scheduling and publication dependencies in the world. As in [Mr. Review’s scheduler](https://github.com/kyleve/Stuff/blob/ea837fa68f857428102e0198d7bbe3ba17829980/MrReview/Tools/Tests/MrReviewServiceCoreTests/WorldDevice.swift#L192-L222), count work when it is scheduled. A network reply can finish before an import runs. Track the work through its resulting publication, including any follow-up work it schedules. Record the committed snapshot at the ordinary point of publication, before observers can skip an update. Only the wrappers know about the trace.
+
+CloudSyncKit’s tests can use the same world with a small fixture independent of Where. Add helpers in the library test suite to inspect outgoing conditions, encoded parts and incoming results before the production code handles them.
+
+For example, let [Where’s test](04-where.md#test-a-linked-move-from-where) hold the second part of one large save on its way to the tablet. Select the part by its position in the manifest for the intended publication. A [conversion](#the-same-edit-on-either-side-of-an-upgrade) can share the original commit ID. The world must resolve the selection to one record or fail on ambiguity. There is no separate stay record to address. Require the hold to trigger so an unexpected single-record save fails the test. CloudSyncKit’s own tests could additionally inspect the exact encoded record. The interface to [the live adapter](#which-work-belongs-to-the-library) and which request details to expose remain open under [Q-08](README.md#q-08).
+
+### A race the library must catch
+
+Both devices have verified the same history through batch 40. Hold the tablet’s prepared request for batch 41 just before the simulated service receives it. The phone [replaces the checkpoint at 40](#when-two-writers-want-the-same-number). Release the tablet’s unchanged request. The head now points to a different checkpoint and has a new revision, even though the latest batch is still 40.
+
+Check the condition the tablet actually sent. The service must evaluate that condition against its current records. A fake that always returns a conflict here would hide a missing condition. Require rejection without publishing 41, then let the tablet verify the new checkpoint and retry the same commit ID while eligible. With no competing checkpoint, the original request should succeed. Compare both outcomes with the live adapter before relying on this simulation.
+
+### Lose a request or its reply
 
 Start with two devices sharing a verified history and one offline save on the phone. Bring it online and disconnect it at the indicated point. Leave the tablet online and deliver all available changes to it. Compare the same save before the phone can check for acceptance.
+
+Both suites trigger `.loseReply` on the same connection used to send the request. Match the intended publication, allow the simulated service to accept it and drop its response before the sender handles it. Losing a request interrupts delivery before the service processes it. Neither operation changes the device’s queue directly.
 
 | Interruption | Phone | Service publications for this save | Tablet |
 | --- | --- | ---: | --- |
@@ -307,9 +331,9 @@ Start with two devices sharing a verified history and one offline save on the ph
 
 Require evidence that the interruption actually happened. On reconnect, withhold evidence of acceptance from the phone and check that the save remains queued. Resume delivery and require the phone to [verify publication of the original ID](#which-commits-were-published) before clearing the entry. In both runs require one publication of that commit, eventual removal of the entry and one visible change on the tablet. Count publications separately from attempts and staged parts.
 
-Borrow [Mr. Review’s control over time](https://github.com/kyleve/Stuff/blob/ea837fa68f857428102e0198d7bbe3ba17829980/MrReview/Tools/README.md#run-a-review-on-two-devices). Let `settle()` drain runnable work without advancing clocks, reconnecting a device or forcing a fetch. A settled device may still be out of date. Advance one device’s clock explicitly to exercise a retry. Bound the wait. If it stalls, report outstanding work and the sequence of actions, clock advances and deliveries so a developer can replay the failure. Read saved state and recorded changes in assertions. A check that triggers its own fetch can hide a missed notification.
+Borrow [Mr. Review’s control over time](https://github.com/kyleve/Stuff/blob/ea837fa68f857428102e0198d7bbe3ba17829980/MrReview/Tools/README.md#run-a-review-on-two-devices). Let `settle()` drain runnable work without advancing clocks, reconnecting a device or forcing a fetch. A device waiting on a future timer or explicitly held delivery can settle while still out of date. Advance one device’s clock explicitly to exercise a retry. Bound the wait. If it stalls, report outstanding work and the sequence of actions, clock advances and deliveries so a developer can replay the failure. Read saved state and recorded changes in assertions. A check that triggers its own fetch can hide a missed notification.
 
-Use the same controls to delay, duplicate or reorder [parts of one save](#send-one-outer-commit) and restart a receiver. Decide which controls to offer [consumer tests](04-where.md#test-a-linked-move-from-where). Keep the live adapter checks below. A simulated service exercises our handling of a schedule and cannot establish which schedules CloudKit will actually produce.
+Use the same controls to delay, duplicate or reorder [parts of one save](#send-one-outer-commit) and restart a receiver. Keep the live adapter checks below. These runs exercise CloudSyncKit’s response to each schedule. They cannot verify CKSyncEngine scheduling, the adapter’s translation of Apple events or CloudKit’s actual acceptance rules.
 
 ## Compare the same outcomes
 
@@ -661,6 +685,8 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 - **On reconnect.** Show that older edits and deletes cannot destroy unseen incompatible data. Delayed required dependencies need recovery or an explicit unavailable result. Empty history and an incomplete download must remain distinguishable.
 
 ## Refinement and resume point
+
+December 21 · [inject dependencies per device](#inject-the-connection-into-each-device). Decide how much of the request interface to expose to consumer tests. Check the [checkpoint race](#a-race-the-library-must-catch) against the live adapter before adoption.
 
 December 21 · discuss [the test world](#simulate-sync-across-devices) before settling the simulation boundary and the controls consumers can use.
 

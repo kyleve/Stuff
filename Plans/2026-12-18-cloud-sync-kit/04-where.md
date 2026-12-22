@@ -214,9 +214,11 @@ Use the same outer commit boundary for synced changes across families. Keep devi
 
 Use the [proposed test world](03-transport.md#simulate-sync-across-devices) from Where’s own tests. Where supplies two stays sharing March 10, the usual action that moves their shared day and its normal calendar calculation. CloudSyncKit supplies the devices and simulated delivery. The test should need no private CloudSyncKit imports or knowledge of record names.
 
+Build Where’s usual services with [each device’s store and clock](03-transport.md#inject-the-connection-into-each-device). The `.linkedStays` fixture and `moveSharedDay` helper belong to Where’s tests. The helper uses the same preview, confirmation and save as the app. Only the world can interrupt delivery. The editor and domain objects never receive a test flag or a reference to the world.
+
 Illustrative Swift for [Q-08](README.md#q-08). Both devices start with the same verified history. In this scenario reconnecting starts a sync attempt and the service delivers notifications to online devices. The interruption loses the reply after acceptance and disconnects the phone again. The tablet stays online. `settle()` lets that work finish without advancing time or initiating a fetch.
 
-A [slow observer can skip snapshots](02-local-contexts.md#observe-a-result-across-types). A tablet could publish 12 / 10 and then 12 / 12 before the observer runs. For this test, have the world capture each committed root snapshot before observers can skip it. Where records the initial calendar pair and each change to that pair from those snapshots. Here `.shared(.march10)` means the first departure and next arrival both fall on March 10.
+A [slow observer can skip snapshots](02-local-contexts.md#observe-a-result-across-types). A tablet could publish 12 / 10 and then 12 / 12 before the observer runs. For this test, use the [world’s publication wrapper](03-transport.md#inject-the-connection-into-each-device) to capture each committed root snapshot before observers can skip it. Where records the initial calendar pair and each change to that pair from those snapshots. Here `.shared(.march10)` means the first departure and next arrival both fall on March 10.
 
 ```swift
 try await SyncTestWorld.run(.linkedStays) { world in
@@ -370,6 +372,8 @@ Keep the [two-phone trial](../2026-11-29-where-sync-rollout/01-two-phone-trial.m
 Require an independently verified restore, a trustworthy first read, a way to prevent obsolete writes and recovery after interruption. Rehearse with disposable data on supported builds. Compare stored facts, authors and derived results on two devices and a clean reader. For example, if the replacement writes a correction whose region the prior build would discard, restoring that binary could destroy the correction. Establish the last safe rollback point and rehearse recovery with a compatible reader beyond that point. Keep the old authority in force pending an approved transition.
 
 ## Refinement and resume point
+
+December 21 · verify that the [Where fixture](#test-a-linked-move-from-where) can use ordinary service construction with the world’s injected dependencies.
 
 December 21 · use [one linked move](#test-a-linked-move-from-where) to judge how much a consumer needs to know about simulated delivery. The test API is open.
 
