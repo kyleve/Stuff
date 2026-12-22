@@ -97,6 +97,8 @@ class SiteSelectionTests(unittest.TestCase):
                 self.assertEqual(result["sites"], [])
                 self.assertEqual(result["assigned"], [])
                 self.assertEqual(result["elsewhere"], [])
+                self.assertEqual(result["inventory"], result["omitted"])
+                self.assertTrue(set(PUBLICATION).isdisjoint(result["omitted"]))
                 self.assertIn("no web worker", "\n".join(web_lines(result)))
 
     def test_real_browser_projects_on_one_worker_with_no_duplicate_children(self):
@@ -128,6 +130,9 @@ class SiteSelectionTests(unittest.TestCase):
         covered = {*FLYOVER, *PUBLICATION, "mosaic:eslint", "mosaic:stylelint"}
         self.assertEqual(set(result["elsewhere"]), covered)
         self.assertTrue(covered.isdisjoint(result["assigned"]))
+        self.assertEqual(
+            sorted(result["assigned"] + result["omitted"]), result["inventory"]
+        )
 
     def test_cross_root_inputs_include_each_consuming_site(self):
         for path, site in (

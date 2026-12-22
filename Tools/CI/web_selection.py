@@ -246,11 +246,14 @@ def web_comparison(
     if lint:
         elsewhere.update(("mosaic:eslint", "mosaic:stylelint"))
     selected = {suite for site in sites for suite in required[site]}
-    inventory = {suite for suites in required.values() for suite in suites}
+    # A worker can omit only suites in its own inventory. A publication test
+    # running under Tool Tests must not also appear as saved web work.
+    inventory = {suite for suites in required.values() for suite in suites} - elsewhere
+    assigned = selected & inventory
     rows = []
     for site in sites:
         for suite in required[site]:
-            if suite not in elsewhere:
+            if suite in assigned:
                 rows.append(
                     {
                         "provider": "circleci",
@@ -265,10 +268,10 @@ def web_comparison(
         "version": 1,
         "sites": sites,
         "full": full or bool(fallback),
-        "inventory": sorted(inventory - elsewhere),
-        "assigned": sorted(selected - elsewhere),
+        "inventory": sorted(inventory),
+        "assigned": sorted(assigned),
         "elsewhere": sorted(selected & elsewhere),
-        "omitted": sorted(inventory - selected),
+        "omitted": sorted(inventory - assigned),
         "proposed": rows,
         "chains": chains,
         "fallback": fallback,
