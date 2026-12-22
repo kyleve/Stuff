@@ -13,6 +13,7 @@ Read [Tools ownership](../../Tools/AGENTS.md) before changing a command or its i
 
 ### Managing app icons
 
+Use `./icons --catalog <id>` to locate an app’s icon catalog from its target resources.
 After adding an icon with `./icons`, regenerate the project. Icon-set names are independent of audience selection.
 Each audience selects its primary icon in `Apps/Project.swift`; every other set remains an alternate.
 Change an audience's primary before removing that asset. `./icons --dry-run` previews its transaction.
@@ -52,7 +53,7 @@ over a build setting Xcode didn't export.
 
 ## Attribution
 
-The root contract defines when to regenerate attribution. `./attribution --check` detects drift offline.
+The root contract defines when to regenerate attribution. `./attribution --list` discovers configurations from Git, including non-ignored additions. Keep each output under its configuration’s directory. `./attribution --check` detects drift offline.
 
 - [`Apple/Shared/CreditKit`](../../Apple/Shared/CreditKit/AGENTS.md) owns the types and the
   reporting tool and holds **no credits of its own**. Each app declares its

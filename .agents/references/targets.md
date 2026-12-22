@@ -42,7 +42,8 @@ checks that the stylesheet follows the root's traits across the module boundary.
 
 [`ProjectSettings.swift`](../../Tuist/ProjectDescriptionHelpers/ProjectSettings.swift) sets the default destinations, minimum iOS version, and signing team for both projects.
 [`Apps/Project.swift`](../../Apps/Project.swift) declares app-specific destinations such as Mac Catalyst for RegionViewer.
-The package also supports macOS for host-side tools and tests. To get the app onto a connected iPhone without the Xcode UI, use
+The package also supports macOS for host-side tools and tests. Put a shipping host in `Apple/Apps/<Product>/App` with literal paths in `Apps/Project.swift`. Register its identity and signed targets in [the app registry](../../.github/installer-apps.json). Only a trusted registration on main can authorize publication.
+Use [`./install --app <id>`](../../install) for development installs. Where also has
 [`./Apple/Apps/Where/install`](../../Apple/Apps/Where/install). That command is macOS-only. It needs a signing team
 configured once via `./ide --team-id` (see
 [Where installation guidance](../../Apple/Apps/Where/Guidance/installation.md#installing-to-a-device)). Its `--dry-run`
@@ -51,7 +52,7 @@ or launching.
 For remote installs, [`./Apple/Apps/Where/archive`](../../Apple/Apps/Where/archive) exports a signed Where
 Development IPA. The opt-in [GitHub distribution workflow](../../.github/workflows/installer-distribution.yml)
 publishes enabled registered apps on `main` and PRs labeled `installable:<id>` or `installable` through a controller from `main`.
-The app registry selects identities; the signing registry selects schemes, products, and targets.
+The same trusted registration supplies the identity, scheme, product and explicit list of signed targets.
 [`InstallerKit`](../../Apple/Shared/InstallerKit/README.md) owns the reusable update engine.
 [`InstallerKitUI`](../../Apple/Shared/InstallerKitUI/README.md) owns its native update page.
 Apps inject their model, branding, and optional section modifiers for host search.

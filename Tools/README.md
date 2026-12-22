@@ -146,6 +146,7 @@ with rollback to the icon catalogs. The icon and physical-device selection
 policies are likewise tested with temporary catalogs and captured command
 output rather than tracked assets or devices.
 
+`./icons --catalog <id>` lists asset catalogs with app icon sets and Icon Composer packages in the registered target’s resources. Where’s picker edits require a single asset catalog.
 On macOS, `./icons --add` makes 840 × 840 PNGs for Where’s in-app icon picker
 from the 1024 × 1024 system icon artwork. Run `./icons --refresh-previews`
 to regenerate the tracked picker images from the app catalog.
@@ -161,6 +162,8 @@ the host-only architecture tooling. Update the shared dependency pins together.
 `InstallerKit/signing_profiles.py` validates registered apps' ad hoc profiles and generates export settings.
 `repository.repository_root` (Python) and `Repository.root` in `repository.rb` (Ruby) find a tool's checkout through its nearest `.git` directory or worktree file.
 Use it for checkout-relative resources instead of fixed parent-directory counts.
+`./install --app <id> --dry-run` previews the registered scheme, device, build product and launch identity. Omit `--dry-run` to build and install. Where’s launcher also supports its Beta and Release audiences and CloudKit validation.
+Use `./signing archive --app <id>` for an archive.
 `./signing` calls the shared Fastlane workflow for local maintenance and read-only archives.
 `./signing setup --app <id>` checks merged registrations, refreshes profiles, and enables the app's distribution variable.
 Add `--pr <number>` to prepare a temporary PR checkout and request publication after setup.

@@ -14,6 +14,7 @@ class PublicCommandContractTest < Minitest::Test
     flaky
     simulator
     icons
+    install
     Apple/Apps/Where/install
     Apple/Apps/Where/archive
     tla-check
