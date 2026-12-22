@@ -624,6 +624,23 @@ If checkpoint C needs the exact bytes of S1 again, give the new copy a fresh ide
 
 [01a](01a-compaction.md#verification-and-limits) models [private checkpoint images](../../Where/Specifications/CloudSyncKitCompaction/README.md#proposed-correspondence). Its result does not verify shared parts. Extend the PlusCal model and run `./tla-check CloudSyncKitCompaction`. Witness successful reuse after retiring A. Require failures for deleting all of A’s parts, deleting borrowed parts after losing a race and linking a dropped identity again before delayed cleanup. Also require a failure for treating S2 as abandoned after B’s lost reply. Replay the traces in the [test world](#simulate-sync-across-devices) and restore C after cleanup.
 
+### How to group checkpoint data
+
+**Candidate to measure.** Keep placement internal to CloudSyncKit. A traveler can query January from the local indexes, and a [new tablet](#verify-the-first-download) needs all months. Where already keeps [GPS corrections separate from raw samples](../../Where/WhereCore/Tests/LocationHistoryReaderTests.swift#L7-L63).
+
+Start with the verified checkpoint’s existing groups. Separate models by [stable type ID](02-local-contexts.md#describe-the-sync-model) and keep publication evidence separate. Within each type, pack new objects into parts up to a byte target in roughly the order their inserts were [published](#one-publication-point-per-history). Use stable object IDs to break ties in placement. Preserve the sample time for queries. Use the usual revisions and merge rules to decide which edit wins, regardless of storage order.
+
+If the last part has spare room, write a replacement that includes the new objects. An edit to an existing object replaces its affected part. Split an overflowing part locally so later ones stay reusable. Keep positions in the manifest so renumbering a later part leaves its bytes unchanged. Follow the [fresh identity rule](#reuse-unchanged-checkpoint-parts). A layout change cannot split a commit’s visibility, alter validation or require keeping retired insertion history.
+
+**Illustration.** Start with three equal-sized GPS samples from each of January, February and March, published in month order. Allow four samples per part. A phone reconnects and publishes one more from each month before the next checkpoint. Compare the raw GPS parts only.
+
+| Layout | Samples per part before | Samples per part after | Parts replaced |
+| --- | --- | --- | --- |
+| One part per month | 3, 3, 3 | 4, 4, 4 | 3 |
+| Fill in publication order | 4, 4, 1 | 4, 4, 4 | 1 |
+
+A hint could help if records of the same type are created far apart but usually edited together. For example, grouping stays by trip could avoid rewriting several parts if the stays fit in one part and the traveler often moves the entire trip. Compare that workload too. Measure bytes uploaded, requests, manifest size and unused space with late arrivals and repeated edits. Check that a correction alone leaves raw GPS parts unchanged and that opposite delivery orders yield the same restored history. Revisit public hints only if a consumer can supply information that materially improves measured results. Part sizes and grouping remain open.
+
 ### When a download outlives its commit
 
 A returning tablet has the [manifest and two of three parts](#verify-the-published-manifest) of a move to March 12. It goes offline. A phone publishes a verified checkpoint that covers the move and retires the original tree. When the tablet resumes, it cannot fetch part 3.
@@ -750,6 +767,8 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 - **On reconnect.** Show that older edits and deletes cannot destroy unseen incompatible data. Delayed required dependencies need recovery or an explicit unavailable result. Empty history and an incomplete download must remain distinguishable.
 
 ## Refinement and resume point
+
+December 21 · compare [internal grouping by publication order](#how-to-group-checkpoint-data) with monthly grouping for the same late samples.
 
 December 21 · [share unchanged checkpoint parts](#reuse-unchanged-checkpoint-parts). Verify a fresh restore after retiring the prior manifest and challenge cleanup racing a later publication.
 

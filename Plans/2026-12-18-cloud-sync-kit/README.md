@@ -160,6 +160,7 @@ If the time since that sync exceeds the configured retention interval, [Where sh
 
 ## Review focus
 
+- [Late GPS samples](03-transport.md#how-to-group-checkpoint-data) Why might adding one sample from each of three months replace just one part? What could a consumer tell the library that would improve placement?
 - [Two checkpoints sharing GPS history](03-transport.md#reuse-unchanged-checkpoint-parts) Can a new tablet restore B after cleanup removes A’s manifest? Which parts must survive a lost publication reply?
 - [Discarded saves](03-transport.md#test-a-forced-resync) How can the callback exclude a published stay edit when its receipt is missing and the calendar has returned to March 10?
 - [Two of three parts](03-transport.md#when-a-download-outlives-its-commit) How does a returning tablet distinguish a delayed part from a retired commit without losing a local edit?
@@ -352,6 +353,8 @@ December 21 · the owner favors the simplest safe recovery for this edge case. U
 December 21 · added the [optional callback for discarded saves](#q-06) to outlines 02–04 on [#754](https://github.com/kyleve/Stuff/pull/754). The summary and delivery details are proposals. Next discuss how a checkpoint could reuse [manifest and part verification](03-transport.md#verify-the-published-manifest). Design only.
 
 December 21 · recorded [independent checkpoint manifests with shared parts](#q-06) in outline 03 on [#754](https://github.com/kyleve/Stuff/pull/754). The cleanup rule needs new model checks. Next discuss how to group data so a small change can leave most parts untouched. Design only.
+
+December 21 · the owner prefers [internal checkpoint grouping](03-transport.md#how-to-group-checkpoint-data) if practical. Recorded the comparison in outline 03 on [#754](https://github.com/kyleve/Stuff/pull/754). The example is illustrative. Keep the choice open pending measurements. Design only.
 
 ## What crosses the boundary?
 
@@ -647,6 +650,8 @@ December 21 · the owner wants an [optional notification callback](02-local-cont
 
 December 21 · the owner chose [one complete manifest per checkpoint](03-transport.md#reuse-unchanged-checkpoint-parts) with direct references to immutable parts. Reuse unchanged parts across checkpoints without a chain of older manifests. The proposed cleanup rule permits carrying a part forward only while it remains continuously referenced. [01a](01a-compaction.md#what-the-race-showed) did not test shared parts.
 
+December 21 · the owner suggested rough commit or insertion order and asked what a developer hint would buy. Try [stable groups within each model](03-transport.md#how-to-group-checkpoint-data) in publication order, preserving earlier placement. Compare late arrivals and edits to records often changed together before exposing a layout API. This affects only checkpoint storage.
+
 **Still open.** Verify [all parts of a retained commit](03-transport.md#send-one-outer-commit) and [the original inputs](03-transport.md#verify-the-original-dates) under reordering and retry. [After compaction](03-transport.md#retire-a-whole-commit-tree), verify [shared parts survive cleanup](03-transport.md#reuse-unchanged-checkpoint-parts) and check that a reader can still distinguish the two histories and recover surviving effects without fetching discarded parts. [Q-04](#q-04) governs the full history through a revision.
 
 ### Q-07
@@ -870,6 +875,8 @@ December 21, 2026 · source `f79ce85f2` on #754. Reviewed the [discard callback]
 
 December 21, 2026 · source `bb114499e` on #754. Reviewed [checkpoint reuse](03-transport.md#reuse-unchanged-checkpoint-parts) in 03. An independent reader followed B without A and identified which parts survive. Technical review found two cleanup races. A later checkpoint could restore a dropped identity or inherit a part from a publisher that lost its reply. Rechecked the fresh identity rule and added the second case to the proposed PlusCal and adapter checks. The existing model assumes private copies. Design only.
 
+December 21, 2026 · source `66292e50f` on #754. Reviewed [checkpoint placement](03-transport.md#how-to-group-checkpoint-data) against full first sync, local reads and Where’s GPS correction tests. Independent review checked the example and suggested a trip whose stays change together. Clarified the reconnect and kept part positions in the manifest. Recomputed the three replacements versus one for the same twelve samples. This is an illustration, with no measured performance result or new public API.
+
 ## Review and delivery
 
 [Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Subsequent design decisions in 02–04 postdate 01a's checks. The equivalence revision covers 01b and adds the resulting checks to outlines 02 and 03. The whole-tree decision revises those two outlines. The commit transfer and validation input revisions cover outlines 02–04. The declaration revision covers outlines 02 and 03. Ownership, validation lifetime and shared revision history apply to outlines 02–04. The merge granularity decision covers outlines 02–04 and the roadmap. The decision about concurrent edits to one membership updates outlines 02 and 03. The explicit field declarations, two independent links and single reschedule action cover outlines 02–04. The shared publication point covers outlines 03 and 04. Online creation, the shared Account tree with independent region choices, initialization without recording, the starting data version, atomic initialization, upgrade authorization, waiting for an upgrade, honoring Wait after a permission change, model migrations, independent local conversion, validation before activation, migration failure policies and quarantine recovery cover outlines 02–04.
@@ -941,3 +948,4 @@ December 21, 2026 · source `bb114499e` on #754. Reviewed [checkpoint reuse](03-
 | [Ordinary refresh for interrupted downloads in 03](03-transport.md#when-a-download-outlives-its-commit) | `113f3550-89da-418c-bccd-e277aacd7779` |
 | [Discarded save notifications in 02–04](02-local-contexts.md#notify-the-app-about-discarded-saves) | `375d0e71-01e2-4e93-bf7a-7fc8623ab619` |
 | [Complete checkpoint manifests and shared parts in 03](03-transport.md#reuse-unchanged-checkpoint-parts) | `4b7b4028-80b4-4c05-a7ef-fddc64819938` |
+| [Internal checkpoint grouping proposal in 03](03-transport.md#how-to-group-checkpoint-data) | `e0b908f2-4d1a-4483-9d8a-bfa8218fdc87` |
