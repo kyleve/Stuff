@@ -140,6 +140,8 @@ Feed [CloudSyncKit's access decision](02-local-contexts.md#check-access-before-e
 
 Retry requests a sync. If unavailable, stay locked with the queue intact. A successful sync with no changes updates `lastSuccessfulSyncAt` and lets the traveler resume if all other checks pass, including [data version compatibility](#waiting-for-another-device). If expiry is confirmed, stay locked until a verified replacement is installed and admitted. Interrupt that download and restart. The traveler must never see the old editor flash onscreen or receive a fresh empty trip list while the check is pending.
 
+Start with the [two offline stay edits](#test-a-merge-from-where). Publish Spain from the phone. Let the tablet’s check-in become due while the March 12 extension remains eligible. On reconnect, hold that upload before publication and [settle runnable work](03-transport.md#lose-a-request-or-its-reply). After the tablet verifies Spain and reconciles the extension, require Where to open on Spain through March 12 with an upload pending. The phone still shows Spain through March 10. Release the upload and require March 12 on both devices. Repeat with a required part of the phone’s edit missing at check-in. Keep the tablet locked until it can verify the complete result.
+
 Test warm resume separately. Today the outer presentation keeps the session mounted during `.checking`. At cold launch there is no history to reveal. On resume the prior calendar may still be mounted. Wake when a check-in is overdue and delay verification. Mask that calendar before the first visible frame and keep recording paused while waiting.
 
 Exercise a background launch and a lock while an editor is open. Adapt [Where's retirement path](../../Where/WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift#L43-L106) to stop recording, block [intents](../../Where/Where/Sources/RegularApplicationRuntime.swift#L207-L215) and retire the old session. Preserve recording consent during an ordinary lock on the same account. Keep track of the old session through a pending check. Today retirement on a block depends on whether the previous decision allowed access, which an intervening check could obscure.
@@ -408,6 +410,8 @@ Keep the [two-phone trial](../2026-11-29-where-sync-rollout/01-two-phone-trial.m
 Require an independently verified restore, a trustworthy first read, a way to prevent obsolete writes and recovery after interruption. Rehearse with disposable data on supported builds. Compare stored facts, authors and derived results on two devices and a clean reader. For example, if the replacement writes a correction whose region the prior build would discard, restoring that binary could destroy the correction. Establish the last safe rollback point and rehearse recovery with a compatible reader beyond that point. Keep the old authority in force pending an approved transition.
 
 ## Refinement and resume point
+
+December 21 · [open with an eligible upload pending](#returning-to-an-existing-copy) and compare with an incomplete download.
 
 December 21 · check [the March 12 extension](#prove-one-workflow-before-moving-the-rest) with and without a discard listener.
 

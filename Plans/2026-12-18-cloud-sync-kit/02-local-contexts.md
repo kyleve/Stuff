@@ -59,9 +59,11 @@ Start in `.checking`. Only `.ready` permits consumers to read, observe or edit h
 
 Creating a synced history [requires a connection](03-transport.md#establish-an-empty-history). If the first phone starts offline, report `.needsVerification`. On Retry, join an existing history or [create one with its complete Account tree](03-transport.md#publish-the-first-account-tree) in a single atomic commit. Keep the user context closed during initialization. Verify the complete tree and perform the required catch-up before `.ready`. Local-only stores skip the online step.
 
-For a returning synced store, first check that the app’s declared data version matches the version verified for this copy. A [recent v6 receipt](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityReceipt.swift#L73-L76) cannot admit an app that requires v7. With matching versions, use [time since the last successful sync](03-transport.md#when-can-a-device-edit-offline) to decide whether it needs to check in. A local save cannot refresh `lastSuccessfulSyncAt`. A failed background attempt leaves the previous timestamp in force.
+For a returning synced store, first check that the app’s declared data version matches the version verified for this copy. A [recent v6 receipt](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityReceipt.swift#L73-L76) cannot admit an app that requires v7. With matching versions, use [time since the last successful sync](03-transport.md#when-can-a-device-edit-offline) to decide whether it needs to check in. A local save cannot refresh `lastSuccessfulSyncAt`. A failed check-in leaves the previous timestamp in force.
 
 If the check is due and cannot complete, report `.needsVerification` with the queue intact. Retry can restore access to the same copy.
+
+A verified check-in can leave the store `.ready` with uploads pending if all other access checks pass. Interrupt the local write that records the check-in. On restart, require the old timestamp and prior state or the new timestamp with the complete reconciled state. The unpublished save must remain queued with its original identity in both cases.
 
 Another device can cross the commit limit and trigger compaction just after this tablet synced. Confirmed expiry takes precedence over a recent timestamp. Keep `.resyncRequired` until [replacement](#replace-an-expired-copy) succeeds, even across restart. Delay an old successful response until after withdrawal and verify it cannot reopen access.
 
@@ -789,6 +791,8 @@ Let the consumer register an optional callback on the [store](#check-access-befo
 **Proposed delivery.** Prepare the summary before retiring the queue. After installation, check that the replacement session still has access and dispatch outside the transaction. Drop a delayed callback on a switch, even if the original account returns. A crash before installation must produce no callback. If the process exits after installation, the consumer can miss the callback. Keep no durable notification queue or copies of the edits for this purpose.
 
 ## Refinement and resume point
+
+December 21 · [restart during check-in](#check-access-before-editing) with a reconciled save still queued.
 
 December 21 · test the [discard callback](#notify-the-app-about-discarded-saves) with a nested save, a restart and a session change.
 

@@ -711,9 +711,15 @@ Extend [CompatibilityLockout](../../Where/Specifications/CompatibilityLockout/RE
 
 For a returning installation, require a check-in when the time since `lastSuccessfulSyncAt` exceeds the configured retention interval. Check at launch and on resume. Enforce the same limit through commit. Keep the usual account, compatibility and recording checks. Only the service can confirm that the starting state has expired.
 
-Record when this installation completes a successful sync for the current account, history and local copy. A verified result of **no changes** counts. A local commit, app launch, identity check, single upload receipt or failed or partial sync cannot advance the timestamp on its own. Require evidence of completion for the exact synced state before persisting the new time.
+**A verified check-in can finish with uploads pending.** For the current account, generation, history and local copy, obtain a fresh [target revision](#one-publication-point-per-history). Verify and apply everything through that target. Recheck that this session still owns the copy and its starting state remains supported. Reconcile local saves against [publication evidence](#which-commits-were-published) and verify that any remaining saves can still publish from their original starting state. A verified result of **no changes** counts too.
 
-Restart between receiving and applying changes. An incomplete sync must leave the previous timestamp intact. Separately, replay a successful no-change callback after the deadline with the same account, copy and data. Keep the original completion time. Only a new successful sync can renew access.
+Reuse the [durable handoff](#hand-off-to-ordinary-sync). Record `lastSuccessfulSyncAt` with the reconciled state and resume position. Keep eligible unpublished saves and [their exact bytes](02-local-contexts.md#save-current-values-and-pending-work-together) queued for normal retry. Derive pending upload status from that queue. A check-in cannot acknowledge unpublished saves or extend their eligibility. Recheck support at publication.
+
+A local save, launch, identity check or upload receipt alone cannot renew access. If the ordinary check-in cannot establish coverage and eligibility, keep the prior timestamp and queue. Revisit this choice before adding a separate verification request. Test a complete download with the evidence for an older queued save still missing.
+
+Restart between receiving and applying changes. An incomplete check-in must leave the previous timestamp intact. Separately, replay a successful no-change callback after the deadline with the same account, copy and data. Keep the original completion time. Only a new successful sync can renew access.
+
+**Open check for [Q-04](README.md#q-04).** Queue March 12 at revision 40, renew through 41 and save another change. Delay both uploads. Can support for 40 lapse while 41 is still supported? A fresh timestamp cannot authorize an expired upload. Loss of support for 40 alone cannot justify discarding the newer save. Before adopting renewal, show how ordinary retry and [expiry](#test-a-forced-resync) handle this order or exclude it. Preserve both saves while the outcome is uncertain.
 
 Exercise the [access hook](02-local-contexts.md#check-access-before-editing) on otherwise authorized devices. These examples assume an illustrative six-month interval.
 
@@ -721,13 +727,14 @@ Exercise the [access hook](02-local-contexts.md#check-access-before-editing) on 
 | --- | --- |
 | No edits for a year. Yesterday's sync completed with no changes. | Allow offline editing. |
 | Last successful sync seven months ago. The traveler made local edits during the first five months. | Require a check-in. The edits did not restart the clock. Keep them queued while waiting. |
+| The tablet has verified the phone’s edits and reconciled its own March 12 extension. Only the eligible upload is delayed. | Renew offline access. Keep March 12 pending until publication is confirmed. |
 | Yesterday's sync succeeded. The service now confirms expiry after another device triggered compaction. | Require a [full resync](#test-a-forced-resync) despite the recent timestamp. |
 
 Require verification if the timestamp is missing or unreliable. Reopen an older file with evidence from a newer sync. It must stay locked until checked. Test clock rollback, a session left open past the deadline and a suspended app waking after it. A successful sync can reopen the same copy. A local deadline alone can never authorize discarding queued work.
 
 Repeat yesterday's sync with the tablet offline today. In one run the phone leaves the starting state usable. In another the phone crosses the commit limit and compaction retires that state. The tablet initially permits the same edit in both runs. On reconnect, require an ordinary retry in the first and verified replacement in the second. The owner accepts losing that unpublished edit in the second run.
 
-Extend the [compaction model](../../Where/Specifications/CloudSyncKitCompaction/README.md) alongside the resync checks below. Track local sync age, actual remote expiry and durable save separately. Witness both runs and a successful check with no changes. Require failures if local edits or replayed callbacks renew access, or a startup-only check permits a save past the deadline. Repeat these schedules against the adapter.
+Extend the [compaction model](../../Where/Specifications/CloudSyncKitCompaction/README.md) alongside the resync checks below. Track local sync age, actual remote expiry and durable save separately. Witness both runs, a verified no-change result and renewal with an eligible upload still pending. Require failures for renewing on a partial download, local edit or replayed callback, clearing an unpublished save on renewal, or permitting a save past the deadline after a startup-only check. Repeat these schedules against the adapter.
 
 ## Test a forced resync
 
@@ -769,6 +776,8 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 - **On reconnect.** Show that older edits and deletes cannot destroy unseen incompatible data. Delayed required dependencies need recovery or an explicit unavailable result. Empty history and an incomplete download must remain distinguishable.
 
 ## Refinement and resume point
+
+December 21 · verify [renewal with a pending upload](#when-can-a-device-edit-offline) using the ordinary check-in and retry paths.
 
 December 21 · keep [checkpoint grouping internal](#how-to-group-checkpoint-data). Compare publication order with monthly grouping and restore the same history under two byte targets.
 
