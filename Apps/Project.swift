@@ -406,8 +406,8 @@ let project = Project(
                 "UILaunchScreen": .dictionary([:]),
                 "UIApplicationSupportsIndirectInputEvents": .boolean(true),
             ]),
-            sources: .paths(["//Shared/Broadway/BroadwayCatalog/Sources/**"]),
-            resources: [.glob(pattern: "//Shared/Broadway/BroadwayCatalog/Resources/**")],
+            sources: .paths(["//Apple/Shared/Broadway/BroadwayCatalog/Sources/**"]),
+            resources: [.glob(pattern: "//Apple/Shared/Broadway/BroadwayCatalog/Resources/**")],
             dependencies: [
                 .external(name: "BroadwayUI"),
                 .external(name: "SFSafeSymbols"),
@@ -419,7 +419,7 @@ let project = Project(
             product: .unitTests,
             bundleId: "com.stuff.broadway.catalog.tests",
             deploymentTargets: deployment,
-            sources: .paths(["//Shared/Broadway/BroadwayCatalog/Tests/**"]),
+            sources: .paths(["//Apple/Shared/Broadway/BroadwayCatalog/Tests/**"]),
             dependencies: [
                 .target(name: "BroadwayCatalog"),
                 .external(name: "TestHostSupport"),

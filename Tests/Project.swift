@@ -347,13 +347,13 @@ let project = Project(
             name: "BroadwayCoreTests",
             bundleIdSuffix: "broadway.core",
             productDependency: "BroadwayCore",
-            sources: .paths(["//Shared/Broadway/BroadwayCore/Tests/**"]),
+            sources: .paths(["//Apple/Shared/Broadway/BroadwayCore/Tests/**"]),
         ),
         unitTests(
             name: "BroadwayUITests",
             bundleIdSuffix: "broadway.ui",
             productDependency: "BroadwayUI",
-            sources: .paths(["//Shared/Broadway/BroadwayUI/Tests/**"]),
+            sources: .paths(["//Apple/Shared/Broadway/BroadwayUI/Tests/**"]),
             extraPackageProducts: [
                 "BroadwayCore",
             ],

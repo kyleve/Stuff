@@ -51,7 +51,7 @@ Trait and theme values travel with the context, so `BTraitsValue` and `BTheme` r
 
 ## Install
 
-Local SPM library declared in the root [`Package.swift`](../../../Package.swift).
+Local SPM library declared in the root [`Package.swift`](../../../../Package.swift).
 Depend on it with `.package(product: "BroadwayCore")`.
 Run tests with `./test BroadwayCoreTests`.
 

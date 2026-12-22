@@ -2,7 +2,7 @@
 
 See [README.md](README.md) for the foundation API. Keep BroadwayCore free of app and sibling-module imports.
 
-Read the root [`AGENTS.md`](../../../AGENTS.md) and the group [`../AGENTS.md`](../AGENTS.md) first.
+Read the root [`AGENTS.md`](../../../../AGENTS.md) and the group [`../AGENTS.md`](../AGENTS.md) first.
 
 ## Scope & invariants
 

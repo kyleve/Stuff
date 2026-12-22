@@ -276,14 +276,14 @@ let package = Package(
         ),
         .target(
             name: "BroadwayCore",
-            path: "Shared/Broadway/BroadwayCore/Sources",
+            path: "Apple/Shared/Broadway/BroadwayCore/Sources",
         ),
         .target(
             name: "BroadwayUI",
             dependencies: [
                 .target(name: "BroadwayCore"),
             ],
-            path: "Shared/Broadway/BroadwayUI/Sources",
+            path: "Apple/Shared/Broadway/BroadwayUI/Sources",
         ),
         .testTarget(
             name: "PeriscopeMacrosTests",

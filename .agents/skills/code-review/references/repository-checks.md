@@ -10,7 +10,7 @@ Choose only the examples that could expose a mistake in this diff. Linked owners
 
 ## Domain types and state
 
-- **[Value semantics](../../../../.agents/references/swift-conventions.md#types-state-and-api-design).** Mutate a copy with reference-backed storage. Does the original still read the old value? See [BTraits copy independence](../../../../Shared/Broadway/BroadwayCore/Tests/BTraitsTests.swift).
+- **[Value semantics](../../../../.agents/references/swift-conventions.md#types-state-and-api-design).** Mutate a copy with reference-backed storage. Does the original still read the old value? See [BTraits copy independence](../../../../Apple/Shared/Broadway/BroadwayCore/Tests/BTraitsTests.swift).
 - **[State transitions](../../../../.agents/references/swift-conventions.md#modeling-state).** Can a superseded request replace newer data for the same entity? Can a failed refresh lose the last result or original error? [UpdateModelTests](../../../../Shared/InstallerKit/Tests/UpdateModelTests.swift) exercises both orderings.
 
 ## Mounted views and interrupted transitions

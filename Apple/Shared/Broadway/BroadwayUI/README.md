@@ -117,5 +117,5 @@ cross-layout restoration contract. Guards: `BScrollPositionTests`.
 
 ## Install
 
-Local SPM library declared in the root [`Package.swift`](../../../Package.swift) (depends on BroadwayCore): `.package(product: "BroadwayUI")`.
+Local SPM library declared in the root [`Package.swift`](../../../../Package.swift) (depends on BroadwayCore): `.package(product: "BroadwayUI")`.
 Run tests with `./test BroadwayUITests`.

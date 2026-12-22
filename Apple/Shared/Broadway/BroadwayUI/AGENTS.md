@@ -2,7 +2,7 @@
 
 See [README.md](README.md) for the UIKit/SwiftUI components and BroadwayCore dependency.
 
-Read the root [`AGENTS.md`](../../../AGENTS.md) and the group [`../AGENTS.md`](../AGENTS.md) first.
+Read the root [`AGENTS.md`](../../../../AGENTS.md) and the group [`../AGENTS.md`](../AGENTS.md) first.
 
 ## Scope & invariants
 
