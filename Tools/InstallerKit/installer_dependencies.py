@@ -10,15 +10,17 @@ from Tools.CI.ci_declarations import ownership_input
 from Tools.CI.ci_paths import documentation_path, independent_input, where_tla_spec
 from Tools.InstallerKit.installer_apps import load_app
 from Tools.repository import PROJECT_MANIFESTS
+from Tools.Testing.native_graph import (
+    NativeGraph,
+    attribution_configs,
+    read_package,
+    read_projects,
+)
 from Tools.Testing.test_selection import (
     GLOBAL_DIRECTORIES,
     GLOBAL_PATHS,
-    Graph,
     git_changes,
     installer_input,
-    owns_path,
-    read_package,
-    read_projects,
 )
 
 
@@ -51,11 +53,7 @@ def _unrelated(graph, dependencies, path):
         or path.startswith(GLOBAL_DIRECTORIES)
     ):
         return False
-    owners = {
-        node
-        for node, patterns in graph.roots.items()
-        if any(owns_path(pattern, path) for pattern in patterns)
-    }
+    owners = graph.owners(path)
     if owners:
         return dependencies.isdisjoint(owners)
     # Only another known consumer or a documentation path can justify a skip.
@@ -93,25 +91,26 @@ class ArchiveDependencies:
                 (self.root / path).resolve(strict=True) != self.root / path
                 for path in inputs
             )
-            or git("status", "--porcelain", "--ignored", "-uall", "--", *inputs)
+            or git(
+                "status",
+                "--porcelain",
+                "--ignored",
+                "-uall",
+                "--",
+                *inputs,
+                ":(glob)**/attribution-sources.json",
+            )
         ):
             raise ValueError("Unverified checkout")
         package = read_package(self.root, timeout=45)
-        graph = Graph.read(package, *read_projects(self.root))
+        graph = NativeGraph.read(package, *read_projects(self.root))
+        graph.add_attribution(attribution_configs(self.root))
         return graph, _remote_products(package)
 
     def _dependencies(self, app_id, graph, remote):
         app = load_app(app_id, self.root / APPS)
         targets = [item["name"] for item in app.signing["targets"]]
-        pending = {"target:" + name for name in targets}
-        visited = set()
-        while pending:
-            node = pending.pop()
-            visited.add(node)
-            if node in remote and node not in graph.dependencies:
-                continue
-            pending.update(graph.dependencies[node] - visited)
-        return visited
+        return graph.dependency_closure(targets, remote)
 
     def unaffected(self, app_id: str, before: str, released: str) -> bool:
         try:
@@ -123,19 +122,27 @@ class ArchiveDependencies:
             # A newer push may have superseded an earlier, still unpublished
             # native edit. Both the push and the actual release must be safe.
             paths = set()
+            executable_edits = set()
             for base in dict.fromkeys((before, released)):
                 changes, comparison, failure = git_changes(
                     self.root, base, self.sha, timeout=5
                 )
+                scripts = set(comparison.get("executable_edits", ()))
                 if (
                     failure
                     or comparison["merge_base"] != base
                     or not changes
-                    or not all(changes.values())
+                    or any(
+                        not regular and path not in scripts
+                        for path, regular in changes.items()
+                    )
                 ):
                     return False
+                executable_edits.update(scripts)
                 paths.update(changes)
             graph, remote = self._graph
+            if not executable_edits.issubset(graph.scripts):
+                return False
             dependencies = self._dependencies(app_id, graph, remote)
             return all(_unrelated(graph, dependencies, path) for path in paths)
         except (

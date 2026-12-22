@@ -78,6 +78,7 @@ def needs_enumeration(repo, base):
         "Workspace.swift",
         "Tuist/Package.swift",
         "Tuist/ProjectDescriptionHelpers",
+        "Tools/Testing/native_graph.py",
         "Tools/Testing/test_selection.py",
         "Tools/Testing/snapshot_shards.py",
         ".circleci/validate_snapshot_inventory.sh",

@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path, PurePosixPath
-import re
 import stat
 import subprocess
 import time
@@ -33,6 +31,16 @@ from Tools.CI.ci_declarations import (
     ownership_input,
 )
 from Tools.repository import PROJECT_MANIFESTS
+from Tools.Testing.native_graph import (
+    NativeGraph,
+    _prefix,
+    attribution_configs,
+    declarations as declarations,
+    owns_path,
+    read_package,
+    read_projects,
+    target_sources as target_sources,
+)
 from Tools.TLA.tla_selection import affected_models
 
 
@@ -66,10 +74,6 @@ SITE_INPUTS = (
     "package.json",
     "package-lock.json",
 )
-SWIFT_TOKEN = re.compile(
-    r'"""[\s\S]*?"""|"(?:\\.|[^"\\])*"|//[^\n]*|/\*[\s\S]*?\*/|[()\[\]{}]'
-)
-STRING = r'"(?:\\.|[^"\\])*"'
 
 
 def installer_input(path: str, artwork) -> bool:
@@ -80,298 +84,11 @@ def installer_input(path: str, artwork) -> bool:
     )
 
 
-def _without_comments(text: str) -> str:
-    return SWIFT_TOKEN.sub(
-        lambda match: " " if match[0].startswith(("//", "/*")) else match[0], text
-    )
-
-
-def _end(text: str, start: int) -> int:
-    stack = []
-    pairs = {")": "(", "]": "[", "}": "{"}
-    for match in SWIFT_TOKEN.finditer(text, start):
-        token = match[0]
-        if token in ("(", "[", "{"):
-            stack.append(token)
-        elif token in pairs:
-            if not stack or stack.pop() != pairs[token]:
-                raise ValueError("unbalanced Project.swift declaration")
-            if not stack:
-                return match.end()
-    raise ValueError("unterminated Project.swift declaration")
-
-
-def declarations(project: str) -> dict[str, str]:
-    """Read whole literal target calls, without consuming the next declaration."""
-    project = _without_comments(project)
-    manifest = re.search(r"\blet project = Project\(", project)
-    if manifest:
-        project = project[manifest.end() :]
-        array = re.search(
-            r"\btargets:\s*(addingGroupedLibraryTests\(to:\s*)?\[", project
-        )
-        if not array:
-            raise ValueError("unsupported Project.swift target list")
-        start = array.end() - 1
-        end = _end(project, start)
-        suffix = r"\s*\)\s*," if array[1] else r"\s*,"
-        if not re.match(suffix, project[end:]):
-            raise ValueError("unsupported Project.swift target list expression")
-        project = project[start + 1 : end - 1]
-    result = {}
-    call = re.compile(r'(?:\bunitTests|\.target)\(\s*name:\s*"(\w+)"\s*,')
-    # Advance past each whole declaration. Its dependencies may contain nested
-    # .target calls with platform conditions that also start with a literal name.
-    offset = 0
-    while match := call.search(project, offset):
-        if manifest and project[offset : match.start()].strip(" \t\r\n,"):
-            raise ValueError("target list must contain literal unitTests/.target calls")
-        offset = _end(project, project.index("(", match.start()))
-        window = project[match.start() : offset]
-        if "sources:" not in window and "product:" not in window:
-            raise ValueError(f"{match[1]} has no literal target sources")
-        if match[1] in result:
-            raise ValueError(f"duplicate target {match[1]}")
-        result[match[1]] = window
-    if manifest and project[offset:].strip(" \t\r\n,"):
-        raise ValueError("target list must contain literal unitTests/.target calls")
-    return result
-
-
-def _array(window: str, field: str) -> str:
-    match = re.search(rf"\b{field}:\s*", window)
-    if not match:
-        if field == "sources":
-            raise ValueError(f"missing {field}")
-        return ""
-    start = match.end()
-    suffix = r"\s*[,)]"
-    if field == "sources":
-        paths = re.match(r"\.paths\(\s*", window[start:])
-        if not paths:
-            raise ValueError("sources must be a literal array passed to .paths")
-        start += paths.end()
-        suffix = r"\s*,?\s*\)\s*[,)]"
-    if window[start : start + 1] != "[":
-        raise ValueError(f"{field} must be a literal array")
-    end = _end(window, start)
-    if not re.match(suffix, window[end:]):
-        raise ValueError(f"unsupported {field} expression")
-    return window[start + 1 : end - 1]
-
-
-def _strings(array: str, *, resources: bool = False) -> list[str]:
-    # Only explicit Path arguments interpret // relative to the checkout.
-    # Tuist treats a bare source or resource glob as a manifest-relative string.
-    element = (
-        rf"\.(?:folderReference\(\s*path|glob\(\s*pattern):\s*({STRING})\s*,?\s*\)"
-        if resources
-        else rf"({STRING})"
-    )
-    if re.sub(element, "", array).strip(" \t\r\n,"):
-        raise ValueError("unsupported literal string array")
-    values = [json.loads(match[1]) for match in re.finditer(element, array)]
-    if any("\\" in value for value in values):
-        raise ValueError("unsupported interpolated string")
-    return values
-
-
-def _repository_paths(values: list[str]) -> list[str]:
-    if any(not value.startswith("//") for value in values):
-        raise ValueError("expected a repository-relative // path")
-    values = [value.removeprefix("//") for value in values]
-    if any(
-        not value or ".." in PurePosixPath(value).parts or value.startswith("/")
-        for value in values
-    ):
-        raise ValueError("invalid repository-relative path")
-    return [PurePosixPath(value).as_posix() for value in values]
-
-
-def target_sources(window: str) -> list[str]:
-    sources = _repository_paths(_strings(_array(window, "sources")))
-    if not sources:
-        raise ValueError("empty target sources")
-    return sources
-
-
-def _dependencies(array: str) -> set[str]:
-    # A platform-specific updater still has a host. Include its tests regardless
-    # of which destination is running the selection command.
-    condition = r"\s*,\s*condition:\s*\.when\(\s*\[\s*\.(?:catalyst|ios)\s*\]\s*\)"
-    pattern = rf'\.(external|target)\(\s*name:\s*"(\w+)"(?:{condition})?\s*\)'
-    if re.sub(pattern, "", array).strip(" \t\r\n,"):
-        raise ValueError("unsupported target dependency expression")
-    return {
-        ("product:" if match[1] == "external" else "target:") + match[2]
-        for match in re.finditer(pattern, array)
-    }
-
-
-def _prefix(pattern: str) -> str:
-    # Select the enclosing directory for globs. This deliberately includes new
-    # fixtures, deleted files, and snapshot references without filesystem globs.
-    prefix = re.split(r"[*?\[]", pattern, maxsplit=1)[0]
-    if prefix != pattern:
-        prefix = prefix.rpartition("/")[0]
-    return "" if prefix == "." else prefix.rstrip("/")
-
-
-def owns_path(pattern: str, path: str) -> bool:
-    """Include the entire fixed prefix of a glob so a new source cannot be missed."""
-    prefix = _prefix(pattern)
-    return not prefix or path == prefix or path.startswith(prefix + "/")
-
-
-def _unit_test_dependencies(project: str) -> set[str]:
-    helper = re.search(
-        r"func unitTests\([\s\S]*?\) -> (?:ProjectDescription\.)?Target\s*\{",
-        project,
-    )
-    if not helper:
-        if re.search(r"\bunitTests\(\s*name:", project):
-            raise ValueError("unsupported or missing unitTests helper")
-        return set()
-    signature = helper[0]
-    for parameter in ("resources", "extraPackageProducts", "scripts"):
-        if re.search(rf"\b{parameter}:", signature) and not re.search(
-            rf"\b{parameter}:\s*(?:\[\w+\]|\w+)\s*=\s*\[\s*\]\s*[,)]",
-            signature,
-        ):
-            raise ValueError(f"unsupported unitTests helper {parameter} default")
-    start = helper.end() - 1
-    body = project[start : _end(project, start)]
-    for parameter in ("dependencies", "sources", "resources", "scripts"):
-        if (
-            parameter == "dependencies" or re.search(rf"\b{parameter}:", signature)
-        ) and not re.search(rf"\b{parameter}:\s*{parameter}\s*[,)]", body):
-            raise ValueError(f"unsupported unitTests helper {parameter} forwarding")
-    match = re.search(r"var dependencies: \[TargetDependency\] = (\[[\s\S]*?\])", body)
-    if not match:
-        raise ValueError("unsupported unitTests helper dependencies")
-    dependency_section = body[1 : body.index("return .target(")]
-    known = re.compile(
-        r"\s*var dependencies: \[TargetDependency\] = \[[\s\S]*?\]"
-        r"\s*for product in extraPackageProducts\s*\{"
-        r"\s*dependencies.append\(\.external\(name: product\)\)\s*\}\s*"
-    )
-    if not known.fullmatch(dependency_section):
-        raise ValueError("unsupported unitTests helper dependency construction")
-    array = match[1][1:-1].replace(".external(name: productDependency),", "")
-    return _dependencies(array)
-
-
-def read_projects(root: Path) -> list[str]:
-    return [(root / manifest).read_text() for manifest in PROJECT_MANIFESTS]
-
-
 class UnsafeShortcut(ValueError):
     """An established shortcut conflicts with a native build input."""
 
 
-@dataclass
-class Graph:
-    roots: dict[str, list[str]]
-    dependencies: dict[str, set[str]]
-    bundles: dict[str, str]
-    host_tests: dict[str, str]
-    resources: set[str] = field(default_factory=set)
-
-    @classmethod
-    def read(cls, package: dict, *projects: str) -> "Graph":
-        roots, dependencies, bundles, host_tests = {}, {}, {}, {}
-        resources = set()
-        targets = package["targets"]
-        names = {target["name"] for target in targets}
-        for target in targets:
-            node = "package:" + target["name"]
-            path = target.get("path")
-            if not path:
-                raise ValueError(f"{node} needs an explicit package path")
-            if PurePosixPath(path).is_absolute() or ".." in PurePosixPath(path).parts:
-                raise ValueError(f"{node} needs a repository-relative package path")
-            path = PurePosixPath(path).as_posix()
-            roots[node] = [path]
-            for resource in target.get("resources", []):
-                relative = PurePosixPath(resource["path"])
-                if relative.is_absolute() or ".." in relative.parts:
-                    raise ValueError(f"unsupported package resource in {node}")
-                resources.add(str(PurePosixPath(path) / relative))
-            dependencies[node] = set()
-            for dependency in target.get("dependencies", []):
-                kind = next(
-                    (
-                        key
-                        for key in ("target", "byName", "product")
-                        if key in dependency
-                    ),
-                    None,
-                )
-                if kind is None:
-                    raise ValueError(f"unsupported package dependency in {node}")
-                name = dependency[kind][0]
-                prefix = (
-                    "package:" if kind != "product" and name in names else "product:"
-                )
-                dependencies[node].add(prefix + name)
-            if target.get("type") == "test":
-                host_tests[target["name"]] = node
-        for product in package.get("products", []):
-            dependencies["product:" + product["name"]] = {
-                "package:" + name for name in product["targets"]
-            }
-        # Some test fixtures omit products. The real dump always supplies them.
-        if "products" not in package:
-            for name in names:
-                dependencies["product:" + name] = {"package:" + name}
-
-        for project in projects:
-            helper_dependencies = _unit_test_dependencies(_without_comments(project))
-            targets = declarations(project)
-            if not targets:
-                raise ValueError("Project.swift has no target declarations")
-            for name, window in targets.items():
-                node = "target:" + name
-                if node in roots:
-                    raise ValueError(f"duplicate target {name} across projects")
-                try:
-                    inputs = _repository_paths(
-                        _strings(_array(window, "resources"), resources=True)
-                    )
-                    resources.update(inputs)
-                    roots[node] = target_sources(window) + inputs
-                    dependencies[node] = _dependencies(_array(window, "dependencies"))
-                    if window.startswith("unitTests("):
-                        product = re.search(
-                            r'productDependency:\s*"(\w+)"\s*[,)]', window
-                        )
-                        if not product:
-                            raise ValueError("missing literal productDependency")
-                        dependencies[node] |= helper_dependencies | {
-                            "product:" + product[1]
-                        }
-                        dependencies[node] |= {
-                            "product:" + product
-                            for product in _strings(
-                                _array(window, "extraPackageProducts")
-                            )
-                        }
-                    if name.endswith("Tests"):
-                        bundles[name] = node
-                except ValueError as error:
-                    raise ValueError(f"{name}: {error}") from error
-        if len(bundles) < 15:
-            raise ValueError(f"only found {len(bundles)} test bundles")
-        missing = {
-            dependency
-            for items in dependencies.values()
-            for dependency in items
-            if dependency.startswith("target:") and dependency not in dependencies
-        }
-        if missing:
-            raise ValueError(f"missing target declarations: {sorted(missing)}")
-        return cls(roots, dependencies, bundles, host_tests, resources)
-
+class Graph(NativeGraph):
     def validate_shortcuts(self, artwork: set[str]) -> None:
         # Inspect roots, not just files present today. A new resource under
         # a broad glob can otherwise start bypassing the Mac on its first PR.
@@ -426,10 +143,7 @@ class Graph:
             fallback = fallback or f"Unsafe Git mode: {min(unsafe)}"
         selected: dict[str, list[str]] = {}
         ignored, unowned = [], []
-        reverse: dict[str, set[str]] = {}
-        for node, dependencies in self.dependencies.items():
-            for dependency in dependencies:
-                reverse.setdefault(dependency, set()).add(node)
+        reverse = self.reverse_dependencies()
         snapshots = sorted(
             name for name in self.bundles if name.endswith("SnapshotTests")
         )
@@ -449,7 +163,7 @@ class Graph:
         test_nodes = set(self.bundles.values())
         tests_only = bool(ordinary)
         for path in sorted(set(changed)):
-            entry = {"owners": [], "chains": {}, "checks": []}
+            entry = {"owners": [], "chains": {}, "products": {}, "checks": []}
             if trace is not None:
                 trace[path] = entry
             if path in (unsafe or ()):
@@ -473,18 +187,14 @@ class Graph:
                 fallback = fallback or f"global test/build input: {path}"
                 entry["kind"] = "global"
                 continue
-            owners = {
-                node
-                for node, patterns in self.roots.items()
-                if any(owns_path(pattern, path) for pattern in patterns)
-            }
+            owners = self.owners(path)
             if path == SNAPSHOT_PLAN:
                 # Moving one suite can change the assignment on any snapshot
                 # worker. Unit bundles never read the shard plan.
                 owners.update(self.bundles[name] for name in snapshots)
                 tests_only = False
-            if path == f"{MR_REVIEW_ROOT}/App/attribution-sources.json":
-                owners.add("target:MrReview")
+            if path in self.attribution:
+                entry["generated"] = self.attribution[path]
             generated = installer_input(path, artwork)
             if generated:
                 if "ToolsSnapshotTests" not in self.bundles:
@@ -510,29 +220,33 @@ class Graph:
             if not owners and rule and not related:
                 entry["kind"] = "independent"
                 continue
+            standalone = path == "mr-review" or path.startswith(
+                (
+                    f"{MR_REVIEW_ROOT}/API/",
+                    f"{MR_REVIEW_ROOT}/Portable/",
+                    f"{MR_REVIEW_ROOT}/Tools/",
+                )
+            )
             if review_available and (
                 mr_review_path(path) or path in {"package.json", "package-lock.json"}
             ):
                 selected.setdefault(MR_REVIEW_HOST, []).append(path)
                 entry["chains"][MR_REVIEW_HOST] = [MR_REVIEW_RUNNER]
-                if not owners:
-                    if path == "mr-review" or path.startswith(
-                        (
-                            f"{MR_REVIEW_ROOT}/API/",
-                            f"{MR_REVIEW_ROOT}/Portable/",
-                            f"{MR_REVIEW_ROOT}/Tools/",
-                        )
-                    ):
+                if not owners and not path.endswith("/attribution-sources.json"):
+                    if standalone:
                         if not related:
                             entry["kind"] = "host"
                             continue
-                    # An app input outside a declared source or resource glob
-                    # can affect generation. Keep every Mr Review bundle.
-                    owners.update(
-                        node
-                        for name, node in self.bundles.items()
-                        if name.startswith("MrReview")
-                    )
+                    elif PurePosixPath(path).name in (
+                        "Package.swift",
+                        "Package.resolved",
+                    ):
+                        # A second manifest can package the same sources for
+                        # host tools. Its edges are outside the workspace dump.
+                        owners.update(
+                            self.bundles[name]
+                            for name in self.family_bundles("MrReview")
+                        )
             if not owners and not related:
                 if ownership_input(path):
                     entry["kind"] = "global"
@@ -551,15 +265,22 @@ class Graph:
                 unowned.append(path)
                 fallback = fallback or f"unowned input: {path}"
             entry["owners"] = sorted(owners)
-            # Keep one deterministic witness per reached consumer. Never
-            # reconstruct ownership from the widened all-tests result.
-            chains = {node: [node] for node in sorted(owners)}
-            frontier = list(chains)
-            for node in frontier:
-                for dependent in sorted(reverse.get(node, ())):
-                    if dependent not in chains:
-                        chains[dependent] = [*chains[node], dependent]
-                        frontier.append(dependent)
+            chains = self.consumers(owners, reverse)
+            entry["products"] = {
+                product: chains[node]
+                for product, node in sorted(self.products.items())
+                if node in chains
+            }
+            if (
+                review_available
+                and "MrReview" in entry["products"]
+                and MR_REVIEW_HOST not in entry["chains"]
+            ):
+                selected.setdefault(MR_REVIEW_HOST, []).append(path)
+                entry["chains"][MR_REVIEW_HOST] = [
+                    *entry["products"]["MrReview"],
+                    MR_REVIEW_RUNNER,
+                ]
             for source, names in related.items():
                 for name in sorted(names):
                     node = self.bundles[name]
@@ -567,7 +288,14 @@ class Graph:
                         entry.setdefault("redundant", []).append([source, name])
                     else:
                         chains[node] = [source, node]
-            reached = False
+            # Standalone Mac tools may also be literal Tuist targets. Keep
+            # looking for shared consumers, but their host tests count even
+            # when a server-only target has no iOS reverse dependencies.
+            reached = (
+                standalone
+                and MR_REVIEW_HOST in entry["chains"]
+                and not entry["products"]
+            )
             for name, node in all_tests.items():
                 if node in chains:
                     chain = chains[node]
@@ -718,19 +446,6 @@ def git_changes(
         )
 
 
-def read_package(root: Path, *, timeout: float | None = None) -> dict:
-    return json.loads(
-        subprocess.run(
-            ["swift", "package", "dump-package"],
-            timeout=timeout,
-            cwd=root,
-            capture_output=True,
-            text=True,
-            check=True,
-        ).stdout
-    )
-
-
 def registered_artwork(root: Path, head: str | None = None) -> set[str]:
     from Tools.InstallerKit.installer_apps import registered_presentations
 
@@ -785,7 +500,37 @@ def registered_artwork(root: Path, head: str | None = None) -> set[str]:
 
 def validate_shortcuts(root: Path) -> None:
     graph = Graph.read(read_package(root), *read_projects(root))
+    graph.add_attribution(attribution_configs(root))
     graph.validate_shortcuts(registered_artwork(root))
+
+
+def registration_warnings(root: Path, graph: NativeGraph, tracked: dict) -> list[str]:
+    """A conventional directory can suggest registration but never authorize it."""
+    from Tools.InstallerKit.installer_apps import load_apps
+
+    registry = root / ".github/installer-apps.json"
+    if registry.resolve() != registry:
+        raise ValueError("Installer registry uses a symbolic link")
+    apps = load_apps(registry)
+    hosts = set()
+    for path in tracked:
+        parts = path.split("/")
+        if len(parts) > 4 and parts[:2] == ["Apple", "Apps"] and parts[3] == "App":
+            hosts.add("/".join(parts[:4]))
+    for app in apps.values():
+        directory = app.source_directory
+        source = root / directory
+        if source.resolve() != source:
+            raise ValueError(f"Linked app host: {directory}")
+        if not source.exists() and app.optional_source:
+            continue
+        if not source.is_dir() or not any(
+            path.startswith(directory + "/")
+            for path in graph.app_sources.get(app.product, ())
+        ):
+            raise ValueError(f"Missing {app.product} host target in {directory}")
+        hosts.discard(directory)
+    return [f"Unregistered app host: {directory}" for directory in sorted(hosts)]
 
 
 def _select(
@@ -817,9 +562,22 @@ def _select(
             full=bool(fallback),
         )
     graph = Graph.read(read_package(root), *read_projects(root))
+    try:
+        # A pinned deletion may have been recreated as an untracked local
+        # file. The manifest diff below cannot see those local additions.
+        graph.add_attribution(attribution_configs(root, tracked_only=bool(revision)))
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        fallback = (
+            fallback or f"Cannot verify attribution outputs ({type(error).__name__})"
+        )
     graph_time = time.monotonic()
     errors = []
     warnings = []
+    if audit:
+        try:
+            warnings.extend(registration_warnings(root, graph, changed))
+        except (OSError, KeyError, TypeError, ValueError) as error:
+            errors.append(f"Invalid app registration: {error}")
     if revision:
         # The Swift graph, npm scripts and browser projects come from this
         # checkout. A different graph cannot provide exact selection evidence.
@@ -836,6 +594,7 @@ def _select(
                 "Workspace.swift",
                 ".xcode-version",
                 "Tools/CI/ci-validation-jobs.json",
+                ":(glob)**/attribution-sources.json",
                 ":(glob)**/package.json",
                 ":(glob)**/playwright.config.ts",
                 *PROJECT_MANIFESTS,
@@ -899,8 +658,17 @@ def _select(
             if set(history) - {"000000", "100644"}:
                 unsafe.add(path)
         for path in comparison.get("executable_edits", ()):
-            if ci_routing.proven_executable(path, tools, len(revisions)):
+            if ci_routing.proven_executable(path, tools, len(revisions)) or (
+                path in graph.scripts
+                and tools["modes"].get(path) == ["100755"] * len(revisions)
+            ):
                 unsafe.discard(path)
+        if hypothetical:
+            # --explain models a content edit to the current file. A real
+            # comparison also checks the mode in each revision above.
+            for path in graph.scripts & unsafe:
+                if tools["modes"].get(path) == ["100755"]:
+                    unsafe.discard(path)
     trace = {}
     report = graph.select(
         list(changed),
@@ -987,6 +755,7 @@ def _select(
         "violation": bool(errors),
         "errors": errors,
         "warnings": warnings,
+        "products": sorted(graph.products),
         "paths": trace,
         **suites,
     }
@@ -1069,6 +838,18 @@ def ownership_lines(info: dict) -> list[str]:
     lines = [f"Ownership: {info['reason']}"]
     for path, entry in info["paths"].items():
         lines.append(f"{path} [{entry['kind']}]")
+        if path_output := entry.get("generated"):
+            lines.append(f"  generates: {path_output}")
+        for name, chain in entry.get("products", {}).items():
+            lines.append(f"  affected app: {name} via {' -> '.join(chain)}")
+        if (
+            entry["kind"] in {"global", "policy"}
+            or entry.get("unsafe_mode")
+            or (entry["kind"] == "gap" and not entry["owners"])
+        ):
+            lines.append("  app impact uncertain")
+        elif info.get("products") and not entry["products"]:
+            lines.append("  no shipping app reached")
         for name, chain in entry["chains"].items():
             lines.append(f"  {' -> '.join(chain)} -> {name}")
         for check in entry["checks"]:

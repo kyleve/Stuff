@@ -352,8 +352,10 @@ class SelectionCommandFixture(unittest.TestCase):
 let appScheme = Scheme(buildAction: .buildAction(targets: ["App"]))
 let project = Project(
     targets: [
+        .target(name: "Where", product: .app, sources: .paths(["//Apple/Apps/Where/App/Sources/**"])),
         .target(name: "Plugin", product: .bundle, sources: .paths(["//Plugin/Sources/**"])),
         .target(name: "App", product: .app, sources: .paths(["//App/Sources/**"]),
+                resources: [.glob(pattern: "//App/Resources/**")],
                 dependencies: [
                     .target(name: "Plugin", condition: .when([.catalyst])),
                     .external(name: "UI", condition: .when([.ios])),
@@ -693,8 +695,18 @@ class SelectionCommandTests(SelectionCommandFixture):
 
     def test_mr_review_app_execution_preserves_both_consumers(self):
         app = self.root / "Apps/Project.swift"
+        # Match the generated unit and snapshot schemes in XcodeCommandFixture.
+        siblings = "".join(
+            f'.target(name: "{name}", product: .unitTests, sources: .paths(["//Apple/Apps/MrReview/{name}/Tests/**"])),\n'
+            for name in (
+                "MrReviewCoreTests",
+                "MrReviewUITests",
+                "MrReviewUISnapshotTests",
+            )
+        )
         app.write_text(
             app.read_text()
+            .replace("targets: [\n", "targets: [\n" + siblings)
             .replace('"App"', '"MrReview"')
             .replace('"AppTests"', '"MrReviewTests"')
             .replace("//App/", "//Apple/Apps/MrReview/App/")
@@ -705,7 +717,10 @@ class SelectionCommandTests(SelectionCommandFixture):
         report = self.preview("--base", "HEAD")
         self.assertEqual(["MrReviewTests"], report["selected"])
         self.assertEqual(["MrReviewHostTests"], report["host_tests"])
-        self.write("Apple/Apps/MrReview/App/attribution-sources.json", "{}")
+        self.write(
+            "Apple/Apps/MrReview/App/attribution-sources.json",
+            '{"output":"Apple/Apps/MrReview/App/Resources/attribution.json"}',
+        )
         report = self.preview("--base", "HEAD")
         self.assertEqual(["architecture", "attribution"], report["independent_checks"])
         self.assertEqual(["MrReviewTests"], report["selected"])

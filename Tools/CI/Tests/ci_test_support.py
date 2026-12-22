@@ -41,6 +41,7 @@ class GitRepository:
             "repository",
             "Testing/tool_tests",
             "Testing/test_selection",
+            "Testing/native_graph",
             "TLA/tla_check",
             "TLA/tla_selection",
         ):

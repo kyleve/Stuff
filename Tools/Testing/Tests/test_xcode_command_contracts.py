@@ -38,6 +38,7 @@ class XcodeCommandFixture:
         for module in (
             "Testing/flaky_results.py",
             "Testing/grouped_tests.py",
+            "Testing/native_graph.py",
             "Testing/periscope_macro_package.py",
             "Testing/profile_results.py",
             "Testing/snapshot_reports.py",

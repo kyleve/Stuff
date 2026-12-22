@@ -48,6 +48,7 @@ def ownership_input(path: str) -> bool:
             "Tools/CI/web_worker.py",
             "Tools/CI/ci_npm_shell.sh",
             "Tools/repository.py",
+            "Tools/Testing/native_graph.py",
             "Tools/Testing/test_runner.py",
             "Tools/Testing/tool_tests.py",
             "Tools/Testing/tool_tests.rb",
