@@ -1,58 +1,126 @@
 # 04 — Organize Apple products and specifications
 
-A developer should find an app’s libraries and extensions together, know which libraries are shared and still run the same test by name. A path move must not drop a widget, a generated resource, a model or a shared test helper.
+A developer looking for Where will find the app, extensions, RegionViewer and product-specific libraries under `Apple/Apps/Where`. They will still run `./test WhereCoreTests` from the root. They will need to change two commands in any private scripts. The new paths are `./Apple/Apps/Where/install` and `./Apple/Apps/Where/archive`. Remove the old directory after updating all repository callers.
 
-- Status: outline
+- Status: ready
 - Depends on: [03 · Developer tools](03-developer-tools.md)
 - Shared context: [Overview](README.md)
 
-## Intended outcome
+## Deliverable
 
-Place shared modules in `Apple/Shared/` and product groups in `Apple/Apps/`. Keep each module’s sources, resources, tests and snapshot references adjacent. Put Where’s protocol specifications under `Specifications/Where/`, retaining concern names and automatic checks. Include MrReview only if present on main at migration time. Its pending PR is not a prerequisite.
+Move related code, tests, resources and snapshot references together. Keep build identities, generated inputs, distribution, protocol behavior and selection intact. A test can disappear silently if its source glob no longer matches. A signing check can also succeed while overlooking an app whose path changed. Compare actual membership and exercise the negative cases before accepting each move.
 
 ### One family after the move
 
-Illustrative paths for Where. Translate the source roots inside the project file and keep the manifest at its existing location.
+| Existing entry | Destination | What stays together |
+| --- | --- | --- |
+| `Apps/Project.swift` | Unchanged | App, extension and app-hosted test definitions |
+| `./Where/install` | `./Apple/Apps/Where/install` | Family command, no forwarder |
+| `./Where/archive` | `./Apple/Apps/Where/archive` | Family command, no forwarder |
+| `Where/Where` | `Apple/Apps/Where/Where` | App sources, build scripts, resources and tests |
+| `Where/WhereCore`, `Where/RegionViewer` | `Apple/Apps/Where/{WhereCore,RegionViewer}` | Where libraries and their developer apps |
+| `Shared/Broadway/BroadwayCatalog` | `Apple/Shared/Broadway/BroadwayCatalog` | The catalog and the libraries it exercises |
+| `Where/Specifications/<concern>` | `Specifications/Where/<concern>` | Each manifest, model, config and expected result |
 
-| Current path | Proposed path |
-| --- | --- |
-| `Apps/Project.swift` | `Apps/Project.swift` |
-| `Where/Where/Sources/` | `Apple/Apps/Where/Where/Sources/` |
-| `Where/Where/Tests/` | `Apple/Apps/Where/Where/Tests/` |
-| `Where/WhereCore/Tests/` | `Apple/Apps/Where/WhereCore/Tests/` |
+Keep [Package.swift](../../Package.swift), [Apps](../../Apps/Project.swift), [Tests](../../Tests/Project.swift), [Workspace](../../Workspace.swift) and [test schemes](../../Tuist/ProjectDescriptionHelpers/TestSuites.swift) at their current entry points. `Apple/Apps/Where/Where` preserves the distinction between the product family and the app target inside it. Keep the manifests authoritative.
 
-## Known design and assumptions
+## Steps
 
-1. Export a reference inventory from [SwiftPM](../../Package.swift), [apps](../../Apps/Project.swift), [test targets](../../Tests/Project.swift) and [schemes](../../Workspace.swift). These manifests remain authoritative. Prefer keeping their entry paths stable. Distinguish the repository’s `Apps/` project from the new product source directory.
-2. Move one independently buildable family at a time. Update repository-relative Tuist paths, scheme and test-host references, Bumper boundaries, signing and audience inputs, registered artwork, generated resources, backup and region tooling, localization, icons, attribution, LFS rules, instructions and CI consumers in the same slice. Allow expected path translations only. Track any dependency on a branch that has not landed.
-3. Move specifications as a separate coherent slice. Inspect the shared TLA root, pinned Git tree readers, `./tla-check`, concern manifests, [review visualization paths](../../.mrreview/review.toml), capture tools, guidance and tests. Compare the entire old and new concern catalogs. A root change or ambiguous deletion requires full discovery. An empty result cannot stand in for missing models.
+### 1. Capture a reference checkout on a Mac
+
+At the accepted 03 revision, read the [target rules](../../.agents/references/targets.md), [build guidance](../../.agents/references/build-system.md), [testing procedure](../../.agents/skills/running-tests/SKILL.md) and each family's local guidance. Refresh the toolchain and simulator pins from the checkout. Keep separate clean baseline and candidate directories and save machine-readable output outside both.
+
+1. Run `./ide --no-open`. Save `swift package dump-package`. From the moved `test_selection` module use `Graph.read(read_package(root), *read_projects(root))`, artwork and `./test --audit-ownership --json` to enumerate roots, patterns, dependencies and bundles. Compare the generated projects' resolved source, resource, script and embedding memberships as well as their manifest patterns. Include schemes, hosts, bundle IDs, entitlements, audience settings, deployment targets and extension relationships.
+2. Record `suite_source_paths` from the shard tool, `./snapshot-shards check`, grouped suite memberships, macro tests, `./icons --list`, `git ls-files -s` and `git lfs ls-files --long`. Capture `./tla-check --list` and every manifest's case names and expectations. Reconcile any drift from the [planning snapshot](README.md#what-will-move) before proceeding.
+3. Save text and JSON explanations for the cases below. Make a temporary old-to-new path map per slice. Normalize only those prefixes in comparisons. Keep actual Git objects, case names and target identities visible. The map is test evidence, never a second selector.
+
+### Product command tests
+
+Five product-specific files still live in `Tools/Tests` after 03. Extend its discovery to the convention `Apple/**/Tools/Tests/Commands/` before moving the first one. Use the same qualified Python and explicit Ruby loading, including during local development. Keep these cases on the ordinary Tool Tests route. Pulling in every file under a product's `Tools/Tests` would also collect platform-specific suites.
+
+| Move with | Files from `Tools/Tests` | Destination relative to the family |
+| --- | --- | --- |
+| CreditKit | `generate_attribution_test.rb` | `Tools/Tests/Commands/attribution_graph_test.rb` |
+| Where | `generate_regions_test.rb` and `region_release_test.rb` | `RegionKit/Tools/Tests/Commands/` |
+| Where | `where_install_command_test.rb` and `test_where_archive.py` | `Tools/Tests/Commands/` |
+
+CreditKit already has a `Tools/Tests/generate_attribution_test.rb` with the same class name and different methods. Keep it in the host suite and load it separately. Compare both method sets, the ordinary tool run without host or GIS work, and full discovery. Preserve RegionKit's conditional converter checks, the backup host check and the shared public-command contracts. Update caller fixtures, inventory, explanations and expected results with each move.
+
+### 2. Move shared families first
+
+Use one verified commit for each independently buildable family. Work from `Shared/<family>` to `Apple/Shared/<family>`. Start with JournalKit to check path translation. Follow with LifecycleKit and LifecycleKitUI, Inspector, SnapshotKit and SnapshotKitTesting, StuffTestHost and TestHostSupport, Broadway including its catalog, InstallerKit and InstallerKitUI, Periscope, CreditKit and Flyover. Keep related modules together where one move depends on the other. Check the graph and run the affected bundles before starting the next family.
+
+Update SwiftPM paths and literal Tuist `//` paths, dependency scanners, source patterns, schemes, grouped helpers, scripts, compiler inputs and narrow checkouts. Update Bumper's rule, catalog and mutation tests together. In `SnapshotReferenceURLTests.swift` replace the fixed four-parent walk from `#filePath`. Test that it still reads the actual WhereUI source file before and after step 4.
+
+Keep Periscope's isolated macro package and benchmark builds working. Repair CreditKit's generator requires and attribution inputs. Update Flyover's exporter, shell test, capture and site links while leaving `Web/Flyover` in place. Verify CI cache invalidation, LFS pattern coverage and affected guidance after each family. Update `profile_results` so locations printed by `./profile` retain the new `Apple/Shared` and `Apple/Apps` prefixes. Compare fixture logs from old and new paths. Remove the empty original `Shared/` root.
+
+### 3. Move specifications in a separate commit
+
+Move `Where/Specifications` to `Specifications/Where`. Update `TLA_ROOT` in the shared CI paths module, `tla_selection`, `./tla-check`, the capture tools, [review matching](../../.mrreview/review.toml), protocol skill, Where testing guidance, live source references and tests. Keep the concern names and automatic local behavior. Update `Tools/Reports/pr_change_counts.py` so `.cfg` and `manifest.json` remain TLA+ inputs at the new depth. Compare category fixtures from both layouts and preserve historical Git URLs.
+
+A pinned comparison may span both layouts. Resolve the root in the requested Git tree, including sparse checkouts. Validate parent directories and file modes before traversing either layout. Read old commits with the old root. Never substitute the working tree. For a move, deletion or ambiguous layout require complete discovery and compare both sides. Fail clearly on missing required inventory or an unsafe tree. Reject empty success.
+
+Compare the complete case catalog and run it. Test one concern change with plain `./test` in an isolated diff, then a checker edit, deletion, symlink and a mixed Swift edit. Set `capture_home="$(mktemp -d)"` and exercise `HOME="$capture_home" ./tla-check --review-at COMMIT SPEC_OR_FOLDER` against old and new commits with the pinned tools available. Even an incomplete capture can write under the user's home directory. Inspect only the temporary receipts and the review matcher, then discard the isolated outputs. If protocol logic or coordination changes, stop the mechanical slice and reassess with the [protocol skill](../../.agents/skills/tla-verify-protocol/SKILL.md).
+
+### 4. Move the rest of Where together
+
+Move the remaining `Where/` tree to `Apple/Apps/Where/` in one coherent commit. Include both extensions, app-specific modules, RegionViewer, RegionKit tooling, backup scripts, commands, distribution docs and guidance. Correct the WhereUI fixture reference in SnapshotKitTesting. Update the repository root resolution in both moved commands, process fixtures, help, workflows, installer registry artwork, Bumper predicates, model links, generated regions, strings, app metadata, audiences, signing, caches, archive paths and selection. Use the owning generators for any regenerated files.
+
+Search tracked scripts, skills, docs and workflow inputs for old roots and inspect strings constructed from path components. Include `Tools` test fixtures, [the registry](../../.github/installer-apps.json), CI controllers on main and scheduled callers. Update active plan links. Pin historical evidence to its original revision. Verify executability and behavior with fake child tools from another directory. Announce both new paths in the PR. Leave no `Where/` forwarding scripts or links.
+
+### Which other apps are in scope?
+
+Check main again at execution. At planning time Throw and MrReview have registry entries but no source trees. Leave absent apps alone. Include a newly landed app under `Apple/Apps/<family>` only after checking its host, Catalyst, iOS and distribution routes.
+
+The registry currently accepts a single top-level `sourceDirectory`. Suppose `Apple/Apps/MrReview` exists with an invalid bundle ID. A deployed checker looking for `MrReview` could treat the app as absent and pass. Require both controllers to fail that fixture before the move. Using `Apple` instead would match unrelated apps. First support exact safe nested paths in the registry reader, Git tree checks, deployed and proposed signing preflight, selection, sparse checkouts and release consumers. Reject traversal and links. Verify an unrelated Apple edit, an absent optional app and an invalid signing input for a present one. If main must learn the format first, land that compatibility change before moving the affected app. Keep that slice pending until both controllers can see it. Continue independent work.
 
 ### Verify the hosted iOS boundary
 
-Reconcile [the inventory](01-explain-ownership.md#the-ios-provider-is-mandatory) after translating roots. Keep hosted iOS builds, tests, simulator inventory and captures on CircleCI. Preserve named gates for audience builds and archives. Verify each ordinary and focused route still points to the correct CircleCI job and each suite reaches the right worker exactly once. Keep Mac Catalyst and host checks separate. A GitHub controller can request iOS work but cannot attest to execution on its own.
+Reconcile [each required environment](01-explain-ownership.md#the-ios-provider-is-mandatory) with the new paths. Keep all hosted iOS builds, tests, simulator work and captures on CircleCI, including full, focused, manual, audience and nightly routes. Keep Mac Catalyst and host tests distinct. Exercise a wrong revision and missing runtime in handoff fixtures. Neither a passing GitHub controller nor another attempt can establish CircleCI coverage.
 
-## Evidence of success
+## Acceptance and verification
 
-Compare the normalized before and after graph by product, target, dependencies, host, resources, bundle identity, ordinary and snapshot inventories, shard suites and model concerns. Replay test, production, shared fixture, icon and model edits using translated paths. Require the same consumers and explanations apart from path labels. Check both sides of cross-root moves.
+Run from the repository root. Check each applicable row at the first affected commit and repeat the complete comparison at the final revision.
 
-Regenerate with `./ide --no-open`. Exercise `./test --architecture-only`, `./snapshot-shards check`, ordinary and snapshot coverage through `./test`, and the whole model catalog through `./tla-check`. Check installer preflight without distribution. Verify LFS object identity and reviewed images. Exercise the nightly and manual handoffs with a mismatched CircleCI revision and a missing runtime. Both must fail to establish iOS coverage. Keep UI and protocol behavior unchanged. Revert a failing family together with its manifest changes and regenerate. Do not legitimize a changed inventory by resetting baselines.
+| Requirement | Procedure | Expected result |
+| --- | --- | --- |
+| R-07, R-09 | Repeat step 1 and compare translated inventories. Run `./test --architecture-only`, `./snapshot-shards check` and `./test --everything --review --record never`. Inspect differences using the same simulator and pinned OS. | Same products, members, dependency edges, test identities, resources, shard assignments and LFS object IDs. No re-recorded images. |
+| R-01–04 | Replay both sides of moves and `./test --explain <path> --json` for CreditKit's `SoftwareCredit.swift`, `FlyoverView.swift`, WhereUI's `Tests/Support/TestStore.swift`, both app icons and installer fixtures. | Same chains after translation. TestStore reaches unit and snapshot tests. App artwork reaches Where and tool snapshots. Uncertain moves retain full coverage. |
+| R-07, X-02 | Run `./tla-check --list` and `./tla-check`. Replay step 3 and the TLA tool tests. | Same concerns, passing cases and expected counterexamples. A model edit runs its concern automatically. |
+| R-07, X-02 | Run `./icons --refresh-previews --dry-run`, `./attribution --check`, `./sf-symbols --lint`, `./xcstrings --lint`, `./swiftformat --lint`, `./shellcheck` and `mise exec -- ./sync-agents --check`. Repeat affected 03 tool suites, the old and new profile and change-count fixtures and the Flyover workspace checks. | Same generated inputs, links and command contracts except the two announced paths. No former root needed by a live caller. |
+| R-07, R-10, X-05 | In a disposable candidate checkout put clean `installer-controller` (deployed main) and `installer-source` (candidate) checkouts at the root. Run `./ide --no-open` inside `installer-source`. From the outer checkout run `mise exec -- ruby Tools/InstallerKit/signing_preflight.rb installer-controller installer-source`. Repeat with `installer-source installer-source`. Inspect hosted proof and negative handoffs. | Both preflights check Where, WhereWidgets and WhereShareExtension. Invalid fixtures fail. Correct jobs attest to the intended revision. No release or deployment. |
 
-## Questions and refinement trigger
+## Recovery
 
-After 03, inspect the actual app roster, residual product tools, supported build pins and affected deployment rules. Obtain a complete current inventory and identify any hidden build or signing inputs before sequencing moves. Reassess protocol verification if an implementation would change modeled behavior. [Q-02](README.md#q-02) applies to unsafe omissions.
+On any unexplained mismatch stop the family, restore it and its consumers together and regenerate with `./ide --no-open`. Recompare against the untouched baseline. Restore the whole concern tree and reader together on model drift. Keep compatible readers on main while a deployed consumer still needs them. Keep selection broad and block known omissions. Never reset a baseline to accept missing coverage.
 
-## Requirement references
+## User stories and requirements
 
-[US-02 and US-03](README.md#user-stories) require [R-07](README.md#requirements), with R-01 through R-04 guarding consumers and uncertainty. R-09, R-10 and X-05 constrain execution.
+[US-02 and US-03](README.md#user-stories) require [R-07](README.md#requirements). R-01 through R-04 protect ownership and pinned evidence. R-09, R-10 and X-05 constrain job placement.
 
 ## Not required and explicitly avoided
 
-[All exclusions](README.md#not-required-and-explicitly-avoided) apply. No changes to products, protocols or release behavior. No dependency on a future app merge.
+[All exclusions](README.md#not-required-and-explicitly-avoided) apply. No app redesign, new project layout for manifests, new signing policy, shard rebalance or protocol change. No dependency on an unmerged app.
 
 ## Decisions and revisions
 
-2026-12-22 — The owner chose to move Apple code after establishing the Web and Tools migration patterns. Exact family order depends on the current graph.
+2026-12-22 — The owner put Apple after Tools. [Q-05](README.md#q-05) removes the original Where commands and directory. [Q-08](README.md#q-08) keeps developer apps with their families. [Q-02](README.md#q-02) applies to unsafe omissions.
+
+## Progress
+
+- [ ] Capture the full reference, move and verify shared families.
+- [ ] Move and replay specifications, then migrate the Where product and commands.
+- [ ] Verify app presence, distribution, hosted routes and full test parity.
+- [ ] Review and publish with migration instructions and evidence.
+
+## Execution record
+
+No implementation yet. Record the source revision, path translations, app roster, toolchain, cases and verification links here.
 
 ## Resume point
 
-After 03, capture the reference graph and model catalog. Refine this outline before moving any paths. Implementation has not started.
+After authorization and acceptance of 03, capture the baseline on a Mac and confirm which apps exist on main.
+
+## Outcome
+
+Pending implementation.
