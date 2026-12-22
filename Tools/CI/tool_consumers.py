@@ -182,6 +182,19 @@ def _python(path, source, files):
         elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
             paths.add(_path(node))
         elif isinstance(node, (ast.Tuple, ast.List)):
+            if node.elts and (
+                _literal(node.elts[0]).startswith("python")
+                or isinstance(node.elts[0], ast.Attribute)
+                and node.elts[0].attr == "executable"
+            ):
+                for arg in node.elts[1:]:
+                    value = (
+                        constants.get(arg.id, "")
+                        if isinstance(arg, ast.Name)
+                        else _path(arg)
+                    )
+                    if value.endswith(".py"):
+                        paths.add(value)
             for i, arg in enumerate(node.elts[:-1]):
                 if _literal(arg) == "-m" and any(
                     _literal(a).startswith("python")
@@ -199,6 +212,26 @@ def _python(path, source, files):
         elif isinstance(node, ast.Call):
             name = getattr(node.func, "attr", "") or getattr(node.func, "id", "")
             name = aliases.get(name, name)
+            if name in ("glob", "rglob") and isinstance(node.func, ast.Attribute):
+                base = node.func.value
+                if isinstance(base, ast.Call) and base.args:
+                    base = base.args[0]
+                directory = (
+                    constants.get(base.id, "")
+                    if isinstance(base, ast.Name)
+                    else _path(base)
+                )
+                pattern = _literal(node.args[0]) if node.args else ""
+                # Treat the whole subtree as a consumer input. A new file can
+                # match a glob even if no current test imports it directly.
+                if directory == "Tools" or directory.startswith("Tools/"):
+                    paths.update(
+                        file
+                        for file in files
+                        if file.startswith(directory.rstrip("/") + "/")
+                    )
+                elif pattern.startswith("Tools/"):
+                    paths.update(file for file in files if file.startswith("Tools/"))
             if name in ("__import__", "import_module", "run_module"):
                 if (
                     node.args

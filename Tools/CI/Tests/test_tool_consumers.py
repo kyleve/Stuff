@@ -50,6 +50,20 @@ class ToolComparisonTests(unittest.TestCase):
         self.git("add", "--all")
         return self.git("write-tree")
 
+    def test_python_script_and_directory_reads_add_the_consumer(self):
+        for body in (
+            'subprocess.run([sys.executable, "Tools/Reports/amount.py"], check=True)',
+            'list(Path("Tools/Reports").glob("*.py"))',
+            'directory = root / "Tools" / "Reports"\nlist(directory.rglob("*.py"))',
+        ):
+            with self.subTest(body=body):
+                self.write(READER, body)
+                result = tool_comparison(self.root, [REPORT])
+                self.assertEqual(["Reader", "Reports"], result["groups"])
+                self.assertEqual(
+                    [REPORT, READER], result["chains"][REPORT]["group:Reader"]
+                )
+
     def test_qualified_import_adds_only_real_consumer_and_both_groups_run(self):
         self.assertEqual(["Reports"], tool_comparison(self.root, [REPORT])["groups"])
         self.write(READER, CASE)
