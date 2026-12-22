@@ -156,8 +156,14 @@ class SigningWorkflowTest < Minitest::Test
   end
 
   def test_mismatched_resolved_profile_prevents_archive
-    @settings[1]['buildSettings']['PROVISIONING_PROFILE_SPECIFIER'] = 'wrong'
-    assert_raises(SystemExit) { @workflow.archive }
+    setting = @settings.fetch(1)
+    setting['buildSettings']['PROVISIONING_PROFILE_SPECIFIER'] = 'wrong'
+    stdout, stderr = capture_subprocess_io do
+      error = assert_raises(SystemExit) { @workflow.archive }
+      assert_equal 1, error.status
+    end
+    assert_empty stdout
+    assert_equal "error: #{setting.fetch('target')}: PROVISIONING_PROFILE_SPECIFIER does not match the ad hoc signing plan\n", stderr
     assert_equal [:match], @actions.calls.map(&:first)
     refute File.exist?(@output)
   end

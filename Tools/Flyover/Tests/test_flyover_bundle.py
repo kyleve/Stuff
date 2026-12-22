@@ -68,7 +68,10 @@ class FlyoverBundleTests(unittest.TestCase):
                         info.external_attr = (stat.S_IFLNK | 0o777) << 16
                     output.writestr(info, b"123")
                     if name == "duplicate":
-                        output.writestr(name, b"123")
+                        with self.assertWarnsRegex(
+                            UserWarning, "^Duplicate name: 'duplicate'$"
+                        ):
+                            output.writestr(name, b"123")
                 destination = root / "destination"
                 destination.mkdir()
                 with patch(

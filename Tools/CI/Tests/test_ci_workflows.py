@@ -1,6 +1,8 @@
 """Guard required checks and the boundary before expensive runner allocation."""
 
 import ast
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 import json
 import itertools
 import os
@@ -320,9 +322,13 @@ class CIWorkflowTests(unittest.TestCase):
             patch.object(ownership.subprocess, "run") as command,
             patch.object(ownership, "assess", return_value=ownership.Comparison(False)),
             patch.object(ownership, "missing_consumers", side_effect=ValueError),
+            redirect_stderr(StringIO()) as errors,
+            redirect_stdout(StringIO()) as output,
         ):
             command.return_value.stdout = '{"explanation":{}}'
             self.assertIsNone(ownership.check(None, {}, ["--dry-run"]))
+        self.assertIn("Cannot read --dry-run result", errors.getvalue())
+        self.assertIn("--dry-run: unavailable_evidence", output.getvalue())
 
     def test_mac_rejects_a_missing_site_or_tool_consumer(self):
         from unittest.mock import patch
