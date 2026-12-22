@@ -31,15 +31,18 @@ export function streetImage(job: Request) {
     const edge = preview && !design.flat ? Math.min(job.width, 1600) : job.width;
     if (!validSize(aspect, edge)) return;
     const size = dimensions(aspect, edge);
-    const face = plates.map(p => `<g transform="translate(${p.x} ${p.y})">${p.face}</g>`).join('');
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${size.height}" viewBox="${view.x} ${view.y} ${view.width} ${view.height}" preserveAspectRatio="none">${face}</svg>`;
-    return { ...size, svg, aspect, view, plates };
+    // The 3D scene textures each plate separately and never needs a combined SVG.
+    function toSvg() {
+        const face = plates.map(p => `<g transform="translate(${p.x} ${p.y})">${p.face}</g>`).join('');
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${size.height}" viewBox="${view.x} ${view.y} ${view.width} ${view.height}" preserveAspectRatio="none">${face}</svg>`;
+    }
+    return { ...size, aspect, view, plates, toSvg };
 }
 
 export async function paintStreet(job: Request, obsolete?: () => boolean): Promise<PaintResult> {
     const image = streetImage(job);
     if (!image) return null;
-    if (job.format === 'svg') return image.svg;
+    if (job.format === 'svg') return image.toSvg();
     const { width, height, aspect, plates, view } = image;
     const { design, wall } = job;
     const textures: PlateTexture[] = [];
@@ -49,7 +52,7 @@ export async function paintStreet(job: Request, obsolete?: () => boolean): Promi
     const target = canvas.getContext('2d')!;
     try {
         if (design.flat || job.vectorProof) {
-            await drawSvg(target, image.svg);
+            await drawSvg(target, image.toSvg());
         } else {
             // Bound GPU textures independently from the tiled export size.
             const scale = Math.min(112, Math.max(width / view.width, 36));

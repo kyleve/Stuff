@@ -36,7 +36,7 @@ export function reflectsTube(mosaic: Mosaic) {
 // The same upright polygons that describe ceramic cuts can also describe
 // paint on a steel plate. Keep their IDs for repainting, but light the
 // inscription and the enamel beneath it as one uninterrupted surface.
-export function periodFinish(mosaic: Mosaic, pixels: Uint8ClampedArray, relief?: TileRelief) {
+export function periodFinish(mosaic: Mosaic, pixels: Uint8ClampedArray, relief: TileRelief) {
     const { design, width, height, inset } = mosaic;
     const { wear, tablet, lighting = 'station' } = design;
     const background = backgroundFor(design);
@@ -168,10 +168,8 @@ export function periodFinish(mosaic: Mosaic, pixels: Uint8ClampedArray, relief?:
             matte = distant ? .95 : .72 - .16 * gloss;
         } else return false;
         pixels[4 * i + 3] = 255;
-        if (relief) {
-            relief.data[2 * i] = level;
-            relief.data[2 * i + 1] = 255 * matte;
-        }
+        relief.data[2 * i] = level;
+        relief.data[2 * i + 1] = 255 * matte;
         return true;
     };
 }

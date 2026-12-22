@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { compose, framing } from '../src/mosaic/layout.ts';
-import { render, tileRelief } from '../src/mosaic/render.ts';
+import { render, renderProof, tileRelief } from '../src/mosaic/render.ts';
 import { svg } from '../src/mosaic/svg.ts';
 import { vintageExamples } from '../src/mosaic/vintage-stations.ts';
 import { softenDistance } from '../src/mosaic/walls/platform-depth.ts';
@@ -14,7 +14,8 @@ void test('West End casts shadows across the windscreen and keeps the enamel ind
     const scene = compose(end);
     const view = framing(scene, true, 'wide');
     const lit = render(scene, view, 870);
-    const diffuse = render(compose({ ...end, lighting: 'studio' }), view, 870);
+    const studio = compose({ ...end, lighting: 'studio' });
+    const diffuse = render(studio, view, 870);
     const { tiles } = scene;
     let shadow = 0, sunlight = 0;
     for (let i = 0; i < lit.ids.length; i++) {
@@ -26,9 +27,8 @@ void test('West End casts shadows across the windscreen and keeps the enamel ind
     }
     assert.ok(shadow > 1000 && sunlight > 1000);
     assert.deepEqual(lit.ids, diffuse.ids);
-    const proof = render(scene, view, 435, true, 150, undefined, true);
-    const studio = compose({ ...end, lighting: 'studio' });
-    assert.deepEqual(proof.pixels, render(studio, view, 435, true, 150, undefined, true).pixels);
+    const proof = renderProof(scene, view, 435, true, 150);
+    assert.deepEqual(proof.pixels, renderProof(studio, view, 435, true, 150).pixels);
     assert.notDeepEqual(proof.pixels, render(scene, view, 435).pixels);
 });
 
@@ -50,16 +50,12 @@ void test('enamel lettering shares its plate height and can still be individuall
     for (const tile of strokes) assert.deepEqual(tile.rgb, [255, 247, 229]);
     const mosaic = compose({ ...end, paint: [{ tile: ink, color: '#ff0044' }] });
     const view = framing(mosaic, false);
-    const width = 900, height = Math.round(width * view.height / view.width);
-    const surface = tileRelief(mosaic, view, width, height);
-    const model = render(mosaic, view, width, false, height, surface);
-    const photo = render(mosaic, view, width, false, height);
-    assert.deepEqual(model.ids, photo.ids);
+    const model = render(mosaic, view, 900, false);
     const first = mosaic.tiles.findIndex(tile => tile.material !== 'wall');
     let red = 0;
     for (let i = 0; i < model.ids.length; i++) {
         if (model.ids[i] !== first + ink) continue;
-        assert.ok(surface.data[2 * i] > 210);
+        assert.ok(model.relief.data[2 * i] > 210);
         if (model.pixels[4 * i] - model.pixels[4 * i + 1] > 130) red++;
     }
     assert.ok(red > 100);
@@ -76,23 +72,20 @@ void test('the Woodside lamps stay on the post across crops and disappear withou
     assert.equal(tileRelief(compose(initial), view, 870, 300).post, undefined);
 });
 
-void test('the outdoor sky has no fluorescent reflection or tile joints in either renderer', () => {
+void test('the outdoor sky has no fluorescent reflection or tile joints', () => {
     const mosaic = compose(woodside);
     const view = framing(mosaic, true, 'wide');
-    const surface = tileRelief(mosaic, view, 870, 300);
-    assert.equal(surface.reflectStrip, false);
+    const { pixels, relief } = render(mosaic, view, 870, true, 300);
+    assert.equal(relief.reflectStrip, false);
     assert.equal(tileRelief(compose(initial), view, 870, 300).reflectStrip, true);
-    const model = render(mosaic, view, 870, true, 300, surface);
-    const photo = render(mosaic, view, 870, true, 300);
-    assert.deepEqual(model.pixels, photo.pixels);
     const pink = compose({ ...woodside, colors: { ...woodside.colors, wall: '#ff7799' } });
     const tinted = render(pink, view, 870, true, 300);
     // Sample the uninterrupted sky to the left of the lamp post.
-    const row = Math.round((-1.54 - view.y) * surface.pitch);
+    const row = Math.round((-1.54 - view.y) * relief.pitch);
     for (let offset = -8; offset <= 8; offset++) {
         const i = (row + offset) * 870 + 65;
-        assert.equal(surface.data[i * 2 + 1], 255);
-        assert.ok(photo.pixels[i * 4 + 2] > photo.pixels[i * 4] + 20);
+        assert.equal(relief.data[i * 2 + 1], 255);
+        assert.ok(pixels[i * 4 + 2] > pixels[i * 4] + 20);
         assert.ok(tinted.pixels[i * 4] > tinted.pixels[i * 4 + 2] + 20);
     }
 });

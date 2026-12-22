@@ -28,7 +28,7 @@ void test('street plates retain their proportions with and without the block num
     assert.equal(pair.height, 1170);
     assert.equal(pair.plates[1].width, 12);
     assert.equal(pair.plates[1].x, 10.5);
-    assert.doesNotMatch(pair.svg, /<text|<image/);
+    assert.doesNotMatch(pair.toSvg(), /<text|<image/);
     assert.equal(draw('').height, 700);
     assert.equal(draw('').plates.length, 1);
 });
@@ -37,7 +37,7 @@ void test('every SF era supports 3D and Flat links without changing the vector p
     assert.deepEqual(new Set(streets.map(item => item.design.era)), new Set(Object.keys(streetEras)));
     for (const { design } of streets) {
         const sample = { ...design, wear: .67, lighting: 'sunset' as const };
-        const proof = (design: typeof scott) => streetImage({ design, wall: false, format: 'svg', width: 1360 })!;
+        const proof = (design: typeof scott) => streetImage({ design, wall: false, format: 'svg', width: 1360 })!.toSvg();
         const original = proof(sample);
         for (const view of ['3d', 'flat'] as const) {
             const rendered = renderExample(sample, view);
@@ -46,7 +46,7 @@ void test('every SF era supports 3D and Flat links without changing the vector p
             assert.equal(rendered.flat, view === 'flat' ? true : undefined);
             const hash = new URL(streetLink(rendered, base)).hash;
             assert.deepEqual(readStreet(hash), rendered);
-            assert.equal(proof(rendered).svg, original.svg);
+            assert.equal(proof(rendered), original);
         }
     }
     assert.deepEqual(readStreet('#v=4&city=sf&era=embossed&name=Scott&block=1400&arrow=right&view=flat'), { ...scott, flat: true });
@@ -65,7 +65,7 @@ void test('blue plates omit hidden block data and reject ambiguous links or inva
     const plate = streetImage({ design: blue, wall: false, format: 'svg', width: 2200 })!;
     assert.equal(plate.plates.length, 1);
     assert.equal(plate.height, 500);
-    assert.doesNotMatch(plate.svg, /<text|Q/);
+    assert.doesNotMatch(plate.toSvg(), /<text|Q/);
 });
 
 void test('wallpaper and exact street crops preserve the die and match the requested size', () => {

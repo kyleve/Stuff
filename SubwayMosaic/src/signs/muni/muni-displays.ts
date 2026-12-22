@@ -50,7 +50,7 @@ export const lcdGlass = `<defs>
     </pattern>
 </defs>`;
 
-export function lcdRow(value: string, x: number, y: number, pitch: number, cells: number) {
+function lcdRow(value: string, x: number, y: number, pitch: number, cells: number) {
     const letters = Array.from(value.toUpperCase());
     const offset = Math.floor((cells - letters.length) / 2);
     return Array.from({ length: cells }, (_, i) => {
@@ -64,13 +64,12 @@ export type Cell = ReturnType<typeof lcdRow>[number];
 
 // Count after uppercasing so both the SVG and the backlit display reserve
 // space for letters that expand to more than one cell.
-export function bredaInterior(sign: BaySign) {
-    const value = ((sign.line ? '-' + sign.line + '- ' : '') + sign.name).toUpperCase();
-    const columns = Math.max(16, Array.from(value).length);
-    return { width: columns * 56 + 20, cells: lcdRow(value, 10, 19, 56, columns) };
-}
-
-export function bredaFront(sign: BaySign) {
+export function bredaLayout(sign: BaySign) {
+    if (sign.option === 'Inside') {
+        const value = ((sign.line ? '-' + sign.line + '- ' : '') + sign.name).toUpperCase();
+        const columns = Math.max(16, Array.from(value).length);
+        return { width: columns * 56 + 20, height: 108, inside: true, cells: lcdRow(value, 10, 19, 56, columns) };
+    }
     const columns = Math.max(12, ...[sign.detail, sign.name].map(label => Array.from(label.toUpperCase()).length));
     const letters = Array.from(sign.line.toUpperCase()).length;
     const start = 50 + letters * 68;
@@ -79,8 +78,10 @@ export function bredaFront(sign: BaySign) {
         ...lcdRow(sign.detail, start, 16, 40, columns),
         ...lcdRow(sign.name, start, 84, 40, columns),
     ];
-    return { width: start + columns * 40 + 50, cells };
+    return { width: start + columns * 40 + 50, height: 150, inside: false, cells };
 }
+
+export type BredaLayout = ReturnType<typeof bredaLayout>;
 
 export function lcdFace(measure: Measure, cells: Cell[], interior = false) {
     let row = '';

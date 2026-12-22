@@ -2,7 +2,7 @@ import { rect, text, wormPath, type BayPanel, type BaySign, type BayStyle, type 
 import { gradient, screw } from '../board-material.ts';
 import { frontSkin, surroundings } from './lrv-front.ts';
 import type { Lighting } from '../../rendering/lighting.ts';
-import { bredaFront, bredaInterior, lcdFace, lcdGlass } from './muni-displays.ts';
+import { bredaLayout, lcdFace, lcdGlass } from './muni-displays.ts';
 
 const ivory = '#fff6dd';
 const routes: Record<string, string> = {
@@ -137,20 +137,19 @@ function liner(width: number, measure: Measure): BayPanel['background'] {
 }
 
 function breda(sign: BaySign, measure: Measure): BayPanel {
-    if (sign.option === 'Inside') {
-        const { width, cells } = bredaInterior(sign);
+    const { width, height, inside, cells } = bredaLayout(sign);
+    if (inside) {
         return {
-            width, height: 108,
-            face: lcdGlass + rect(0, 0, width, 108, '#181411')
+            width, height,
+            face: lcdGlass + rect(0, 0, width, height, '#181411')
                 + rect(6, 14, width - 12, 80, '#382622')
                 + '<g id="inside-row">' + lcdFace(measure, cells, true) + '</g>'
                 + rect(6, 14, width - 12, 5, '#0e090689') + rect(6, 94, width - 12, 1, '#c9bda450'),
             background: liner(width, measure),
         };
     }
-    const { width, cells } = bredaFront(sign);
-    const face = lcdGlass + rect(0, 0, width, 150, '#171414') + indicators(width) + lcdFace(measure, cells);
-    return { width, height: 150, face, background: cab(width, 150, 'breda', sign.lighting) };
+    const face = lcdGlass + rect(0, 0, width, height, '#171414') + indicators(width) + lcdFace(measure, cells);
+    return { width, height, face, background: cab(width, height, 'breda', sign.lighting) };
 }
 
 // Some blinds put "Station" on a second row. Break a long destination

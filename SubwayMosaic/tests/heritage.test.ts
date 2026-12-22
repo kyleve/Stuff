@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { initial, tablets, type Design } from '../src/mosaic/design.ts';
 import { compose, framing } from '../src/mosaic/layout.ts';
 import { editableLink, readDesign } from '../src/mosaic/links.ts';
-import { render, tileRelief } from '../src/mosaic/render.ts';
+import { render } from '../src/mosaic/render.ts';
 import { stations } from '../src/mosaic/stations.ts';
 import { svg } from '../src/mosaic/svg.ts';
 
@@ -44,9 +44,7 @@ void test('raised letters and plaques keep the same painted pieces in a new crop
         const view = framing(painted, false);
         const vector = svg(painted, view, false);
         assert.equal(vector.match(/<polygon /g)?.length, tiles.length);
-        const height = Math.round(384 * view.height / view.width);
-        const relief = tileRelief(painted, view, 384, height);
-        render(painted, view, 384, false, height, relief);
+        const { relief } = render(painted, view, 384, false);
         assert.ok(relief.data.some((v, i) => i % 2 === 0 && v > 200));
     }
 });

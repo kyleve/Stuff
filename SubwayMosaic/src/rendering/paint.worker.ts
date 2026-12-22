@@ -1,6 +1,6 @@
 import type { Design } from '../mosaic/design.ts';
 import { compose, framing, type ExportFrame, type Preview } from '../mosaic/layout.ts';
-import { render, tileRelief, type TileRelief } from '../mosaic/render.ts';
+import { render, renderProof, type TileRelief } from '../mosaic/render.ts';
 import { svg } from '../mosaic/svg.ts';
 import { dimensions, validDimensions, validSize, type Size } from './size.ts';
 
@@ -14,7 +14,7 @@ export interface PaintRequest {
     format: 'raster' | 'svg';
 }
 
-export type Painting = Omit<ReturnType<typeof render>, 'ids'> & {
+export type Painting = Omit<ReturnType<typeof renderProof>, 'ids'> & {
     aspect: Size;
     relief?: TileRelief;
     pieces?: { ids: Uint32Array; first: number };
@@ -36,15 +36,16 @@ self.onmessage = ({ data }: MessageEvent<PaintRequest>) => {
             const aspect = exact ?? frame?.wallpaper ?? view;
             if (!validSize(aspect, width)) throw new Error('Invalid image size');
             const size = dimensions(aspect, width);
-            const relief = !data.vectorProof ? tileRelief(mosaic, view, size.width, size.height, wall) : undefined;
-            const { ids, ...image } = render(mosaic, view, size.width, wall, size.height, relief, data.vectorProof);
+            const paint = data.vectorProof ? renderProof : render;
+            const { ids, ...image } = paint(mosaic, view, size.width, wall, size.height);
             // Reuse the rasterizer's topmost tile IDs for accurate picking,
             // including zoomed views and the cuts inside letter shapes.
             const pieces = preview ? { ids, first: mosaic.tiles.findIndex(t => t.material !== 'wall') } : undefined;
+            const painting: Painting = { ...image, aspect, pieces };
             const transfer = [image.pixels.buffer];
             if (pieces) transfer.push(ids.buffer);
-            if (relief) transfer.push(relief.data.buffer);
-            self.postMessage({ ...image, aspect, pieces, relief }, { transfer });
+            if (painting.relief) transfer.push(painting.relief.data.buffer);
+            self.postMessage(painting, { transfer });
         }
     } catch (error) {
         console.error(error);
