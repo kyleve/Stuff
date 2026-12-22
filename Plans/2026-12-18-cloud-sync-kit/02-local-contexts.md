@@ -185,7 +185,7 @@ if undoMove, let move {
 try await editor.save()               // Publish the remaining tree
 ```
 
-In [WhereModel.swift](WhereModel.swift), `context.preview` captures the proposed values and their basis without keeping a storage transaction open while the traveler decides. `apply(_:checking:)` rechecks the proposal against the view immediately before the action at each enclosing save. Check the participants’ revisions too. A [new conflict](04-where.md#prove-one-workflow-before-moving-the-rest) can leave the displayed dates unchanged. Undoing the action removes its check. A receiver validates the authored move and merged result without rerunning the preview.
+In [WhereModel.swift](WhereModel.swift), `sheet.preview` captures the proposed values and their basis without keeping a storage transaction open while the traveler decides. `apply(_:checking:)` rechecks the proposal against the view immediately before the action at each enclosing save. Check the participants’ revisions too. A [new conflict](04-where.md#prove-one-workflow-before-moving-the-rest) can leave the displayed dates unchanged. Undoing the action removes its check. A receiver validates the authored move and merged result without rerunning the preview.
 
 A nonempty sheet returns the commit it added to the editor. A no-op returns `nil`. The proposed `expecting:` argument checks the identity of the latest pending commit. A delayed retry must never undo a different commit. Accepting or undoing the sheet changes the editor’s observable state in one step. Neither operation changes root readers or queues an upload. An editor-wide rollback discards its own work and accepted children together. Rolling back pending work cannot retract a published commit.
 
@@ -196,6 +196,22 @@ If the only change is France to Spain and back before the outer save, there is n
 If another writer extends the stay, refresh untouched fields and their baselines. If the same field changed before Save, preserve the draft and recheck the preview with the traveler. Apply the same check when a child saves after its parent changed. A known account switch, history replacement or retirement invalidates stale work, including callbacks still in flight.
 
 When disconnected writers have already saved, apply the [declared merge policies](#which-dates-should-survive). They cannot waive the preview checks for an open editor.
+
+### Which context does a model method use?
+
+In [WhereModel.swift](WhereModel.swift) the coordinator chooses the sheet. CloudSyncKit binds a read-only view while the preview runs. The model can read `SyncContext.current` without taking a context argument. Return the values and their revision evidence before asking the traveler to decide.
+
+```swift
+let preview = try await sheet.preview {
+    try await plan.previewMove(for: stayID, movingTo: newDeparture)
+}
+```
+
+When the traveler confirms, `sheet.apply` binds the private action child. A nested action gets its own child. A short write such as `try await root.transaction { try await plan.add(stay) }` uses the same convention. Reading the binding has no save side effect. Keep explicit handles for editing, saving, undo and observation. Validators and merge policies have only their declared inputs.
+
+Try a task-local binding to a short-lived identifier, following the [existing store’s scoped transaction IDs](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L721-L731). Keep the mutable state isolated. Check the operation, admitted copy and permitted access at the point of use. Expire the binding when the operation returns, throws or is cancelled. Restore the enclosing binding on exit. A missing or expired binding must fail without falling back to a parent or root.
+
+Test two sheets in parallel. Read a different destination in each. Try a write from a preview, a detached call with no binding and an inherited [task-local value](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0311-task-locals.md) used after the scope ends. Reject all three even if another sheet is now open. Verify a nested failure restores the parent and an account switch invalidates both.
 
 ### What each revision tells us
 
@@ -237,6 +253,8 @@ try await root.transaction { context in
 }
 ```
 
+Require explicit `SyncAction` conformance. The protocol requires `func apply() async throws`. The `@SyncAction` macro describes the participating models and the `@LinkedFields` declarations identify the protected endpoints. The coordinator calls `sheet.apply(move, checking: preview)`. Calling `move.apply()` directly has no matching action child, so `SyncContext.current(for: self)` must fail before either edit. Require a diagnostic for an incomplete declaration when registering the model.
+
 Run the action in a child context. It may set the first departure to March 12 while the second arrival is still March 10. Validate the complete change before accepting one nonempty child commit. A thrown error or failed check leaves the caller’s draft unchanged. Neither caller registers rules. Recheck the preview at save time. A missing rule must never turn a confirmed move into two independent edits.
 
 The [ownership tree](#who-owns-a-stay) says which objects live together. The [commit tree](#what-the-commit-tree-preserves) records what the traveler can undo together. In this example the nesting is `Editor → Sheet → MoveSharedDay → both endpoints`. Applying the action gives the sheet one undo step. Saving that sheet wraps the action in one child of the editor. Undoing the sheet removes its entire subtree. Only the outer save can publish it. Repeat with one action composing two others and fail the second. Neither may reach the caller.
@@ -250,7 +268,7 @@ The [ownership tree](#who-owns-a-stay) says which objects live together. The [co
 ```swift
 @SyncAction(owner: \.plan)
 @LinkedFields(\.first.departure, \.second.arrival)
-struct MoveSharedDay {
+struct MoveSharedDay: SyncAction {
     let plan: PlannedStays
     let first: PlannedStay
     let second: PlannedStay
@@ -312,7 +330,7 @@ Illustrative Swift for the preview with both neighbors confirmed. Each declarati
 @SyncAction
 @LinkedFields(\.previous.departure, \.stay.arrival)
 @LinkedFields(\.stay.departure, \.next.arrival)
-struct RescheduleStay {
+struct RescheduleStay: SyncAction {
     let previous: PlannedStay
     let stay: PlannedStay
     let next: PlannedStay

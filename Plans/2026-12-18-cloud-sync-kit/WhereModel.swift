@@ -34,8 +34,8 @@ struct PlannedStays {
     /// and membership. Removing the last stay leaves this owner in place.
     @Owned(compatibility: .requiresVersion(1)) let stays: Members<PlannedStay>
 
-    func add(_ stay: PlannedStay, in context: EditContext) throws {
-        try context.insert(stay, into: stays)
+    func add(_ stay: PlannedStay) async throws {
+        try await SyncContext.current.insert(stay, into: stays)
     }
 
     /// This rule belongs to the collection. Only these two membership checks
@@ -103,7 +103,7 @@ enum MoveError: Error {
 /// in the same commit does not become part of the link.
 @SyncAction(owner: \.plan)
 @LinkedFields(\.first.departure, \.second.arrival)
-struct MoveSharedDay {
+struct MoveSharedDay: SyncAction {
     let plan: PlannedStays
     let first: PlannedStay
     let second: PlannedStay
@@ -111,9 +111,11 @@ struct MoveSharedDay {
 
     /// CloudSyncKit provides a private child context. Both changes must be in place
     /// before it checks both stays, their membership and the shared day.
-    func apply(in context: ActionContext) throws {
-        try context.edit(first) { $0.departure = .init(exact: day) }
-        try context.edit(second) { $0.arrival = .init(exact: day) }
+    func apply() async throws {
+        // Require the child opened for this action, even if called inside another edit.
+        let context = try SyncContext.current(for: self)
+        try await context.edit(first) { $0.departure = .init(exact: day) }
+        try await context.edit(second) { $0.arrival = .init(exact: day) }
     }
 
     /// Check the resulting endpoints. An import runs the rules without replaying
@@ -146,28 +148,25 @@ extension PlannedStays {
     func previewMove(
         for id: PlannedStay.ID,
         movingTo day: CalendarDay,
-        in context: EditContext,
-    ) async throws -> Preview<SharedDayPreview> {
-        try await context.preview { snapshot in
-            let current = try snapshot.fetch(stays)
-            guard let first = current.first(where: { $0.id == id }) else {
-                throw PlannedStayCoordinator.PlanningError.stayNotFound
-            }
-            let updated = try PlannedStay(
-                id: id,
-                region: first.region,
-                arrival: first.arrival,
-                departure: .init(exact: day),
-            )
-            // Where already finds a unique, exact neighbor and checks its other endpoint.
-            let edit = try PlannedStayEdit(replacing: first, with: updated, in: current)
-            // Even a deselected next value contains the proposed arrival. Keep
-            // the original participant from this same snapshot for the action.
-            guard edit.movesNext, let next = edit.next,
-                  let neighbor = current.first(where: { $0.id == next.id })
-            else { throw MoveError.invalidParticipants }
-            return SharedDayPreview(edit: edit, originalNeighbor: neighbor)
+    ) async throws -> SharedDayPreview {
+        let current = try await SyncContext.current.fetch(stays)
+        guard let first = current.first(where: { $0.id == id }) else {
+            throw PlannedStayCoordinator.PlanningError.stayNotFound
         }
+        let updated = try PlannedStay(
+            id: id,
+            region: first.region,
+            arrival: first.arrival,
+            departure: .init(exact: day),
+        )
+        // Where already finds a unique, exact neighbor and checks its other endpoint.
+        let edit = try PlannedStayEdit(replacing: first, with: updated, in: current)
+        // Even a deselected next value contains the proposed arrival. Keep
+        // the original participant from this same snapshot for the action.
+        guard edit.movesNext, let next = edit.next,
+              let neighbor = current.first(where: { $0.id == next.id })
+        else { throw MoveError.invalidParticipants }
+        return SharedDayPreview(edit: edit, originalNeighbor: neighbor)
     }
 }
 
@@ -189,7 +188,10 @@ func editTrip(
     let sheet = editor.edit()
     let account = try await sheet.fetch(Account.self, id: .primary)
     let plan = account.plannedStays
-    let preview = try await plan.previewMove(for: stayID, movingTo: newDeparture, in: sheet)
+    // Bind a read-only view just for this call. No current sheet during the UI prompt.
+    let preview = try await sheet.preview {
+        try await plan.previewMove(for: stayID, movingTo: newDeparture)
+    }
     guard await confirmBoth(preview.value.edit) else { return }
 
     let move = MoveSharedDay(
