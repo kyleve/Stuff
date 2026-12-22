@@ -128,6 +128,8 @@ Each owner controls creation of its children. Changes go through a context. The 
 
 Try storing the owner ID on each member. Query membership through the context. Observers must still see the new members. Test [explicit deletion of an owner](#what-did-the-traveler-delete) separately.
 
+In the [GPS example](WhereModel.swift), `@Owned(.appendOnly)` allows inserts and reads through the same `Members` API. A sample and a [correction](../../Where/WhereCore/Sources/DataResolution/SampleAttributionRevision.swift) have separate identities. Retry an identical insertion and require no change. Reject a different value under the same ID, even via a direct draft or import. Resetting a correction adds a new revision. Where computes the effective attribution when the sample and corrections are available. This rule concerns ordinary edits within a history. It does not prescribe physical retention or override account erasure.
+
 ## Which changes compete?
 
 **By default, choose one authored version of the object and merge to-many membership separately.** A plain `@SyncedModel` gives an ordinary mutable object one conflict group. After removing superseded versions, `.latestEdit` selects the remaining version with the latest original edit time and a [stable tie-break](README.md#q-02). This keeps together values the author saw together. Opt into fields and groups with `@SyncedModel(.mergeable)` when a combination would better reflect the edits.

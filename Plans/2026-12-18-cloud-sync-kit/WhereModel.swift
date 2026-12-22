@@ -260,10 +260,19 @@ struct Device {
 
 @SyncedModel
 struct GPSRecording {
-    // Facts are immutable members queried on demand. A correction can arrive first.
-    // Its sampleID links by identity. A nil replacement restores GPS, an empty set excludes it.
-    @Owned(compatibility: .requiresVersion(1)) let samples: Facts<LocationSample>
-    @Owned(compatibility: .requiresVersion(1)) let corrections: Facts<SampleAttributionRevision>
+    /// Same collection API as stays. Each ID admits a single immutable value.
+    /// A retry with the same value is a no-op. A different value needs a new ID.
+    @Owned(.appendOnly, compatibility: .requiresVersion(1))
+    let samples: Members<LocationSample>
+
+    @Owned(.appendOnly, compatibility: .requiresVersion(1))
+    let corrections: Members<SampleAttributionRevision>
+
+    /// A correction may arrive before its sample. Its own ID identifies the edit.
+    /// sampleID identifies the observation. nil restores GPS and an empty set excludes it.
+    func record(_ correction: SampleAttributionRevision) async throws {
+        try await SyncContext.current.insert(correction, into: corrections)
+    }
 }
 
 @SyncedModel
