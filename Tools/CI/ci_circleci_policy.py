@@ -7,14 +7,28 @@ from uuid import UUID
 from Tools.CI.ci_decision import write_record
 
 
+def pull_request_fields(env):
+    # CircleCI setup can render absent PR values as "<nil>", while the
+    # continuation supplies empty strings. Only those missing values are
+    # equivalent. Keep actual PRs and every nonempty identity bound exactly.
+    fields = {}
+    for key in ("CI_PR_NUMBER", "CI_BASE_SHA", "CI_HEAD_SHA"):
+        value = env.get(key, "")
+        if value == "<nil>" and env.get("CI_EVENT") in ("push", "api", "schedule"):
+            value = ""
+        fields[key] = value
+    return fields
+
+
 def record(path, env, stage, scope, reason, examples=()):
+    pr = pull_request_fields(env)
     write_record(
         path,
         provider="circleci",
         repository=env.get("CI_REPOSITORY", ""),
-        pr=env.get("CI_PR_NUMBER", ""),
-        base=env.get("CI_BASE_SHA", ""),
-        head=env.get("CI_HEAD_SHA") or env.get("CI_CHECKOUT_SHA", ""),
+        pr=pr["CI_PR_NUMBER"],
+        base=pr["CI_BASE_SHA"],
+        head=pr["CI_HEAD_SHA"] or env.get("CI_CHECKOUT_SHA", ""),
         checkout=env.get("CI_CHECKOUT_SHA", ""),
         run=env.get("CI_PIPELINE_ID", ""),
         attempt=env.get("CIRCLE_WORKFLOW_ID", ""),
@@ -37,12 +51,10 @@ def handoff(env, scope, result, setup_job):
             "CI_EVENT",
             "CI_REPOSITORY",
             "CI_CHECKOUT_SHA",
-            "CI_BASE_SHA",
-            "CI_HEAD_SHA",
-            "CI_PR_NUMBER",
             "CI_MANUAL_FULL_GATE",
         )
     }
+    identity.update(pull_request_fields(env))
     fields = ["v1", setup_job, result, scope, identity]
     digest = hashlib.sha256(json.dumps(fields, sort_keys=True).encode()).hexdigest()
     return f"v1.{setup_job}.{result}.{digest}"

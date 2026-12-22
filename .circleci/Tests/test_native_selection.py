@@ -153,6 +153,26 @@ class SelectionFixture(unittest.TestCase):
 
 
 class SelectionTests(SelectionFixture):
+    def test_manual_and_push_coverage_use_empty_pr_identity(self):
+        for trigger in ("api", "push"):
+            with self.subTest(trigger=trigger):
+                env = dict(
+                    self.env,
+                    CI_EVENT=trigger,
+                    CI_PR_NUMBER="<nil>",
+                    CI_HEAD_SHA="<nil>",
+                    CI_BASE_SHA="<nil>",
+                    CI_VALIDATION_SCOPE="full",
+                )
+                env["CI_OWNERSHIP_RESULT"] = handoff(
+                    env, "full", "checked", "9cb81189-d501-4293-9d52-8e8452e586b1"
+                )
+                event = selection.identity(env)
+                self.assertEqual(
+                    (event["pr"], event["base"], event["pr_head"]), ("", "", "")
+                )
+                self.assertEqual(event["head"], self.env["CI_CHECKOUT_SHA"])
+
     @patch.object(selection, "POLICY", "test-only")
     def test_test_only_policy_previews_production_once_and_runs_all_suites(self):
         actual = self.build()

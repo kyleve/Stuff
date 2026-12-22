@@ -195,6 +195,35 @@ class CICircleCITests(unittest.TestCase):
         self.assertEqual(self.diagnostic["reason"], "unavailable_evidence")
         self.assertNotIn("secret", json.dumps(self.diagnostic))
 
+    def test_non_pr_handoff_survives_circleci_missing_pr_fields(self):
+        fields = ("CI_PR_NUMBER", "CI_BASE_SHA", "CI_HEAD_SHA")
+        for event in ("push", "api", "schedule"):
+            with self.subTest(event=event):
+                self.request(
+                    CI_EVENT=event,
+                    CI_MANUAL_FULL_GATE="true" if event == "api" else "false",
+                    CI_CHECKOUT_SHA=self.environment["CI_CHECKOUT_SHA"],
+                    **dict.fromkeys(fields, "<nil>"),
+                )
+                worker = {**self.continuation, **dict.fromkeys(fields, "")}
+                self.assertEqual(ci_circleci_policy.setup_result(worker), self.setup)
+                self.assertEqual(self.diagnostic["pr"], "")
+                self.assertEqual(self.diagnostic["base"], "")
+                self.assertEqual(self.diagnostic["head"], worker["CI_CHECKOUT_SHA"])
+                for key in (*fields, "CI_CHECKOUT_SHA", "CI_EVENT", "CI_PIPELINE_ID"):
+                    with self.subTest(key=key), self.assertRaises(ValueError):
+                        ci_circleci_policy.setup_result({**worker, key: "changed"})
+
+    def test_pr_handoff_never_normalizes_a_missing_pr_identity(self):
+        self.request()
+        for key in ("CI_BASE_SHA", "CI_HEAD_SHA", "CI_PR_NUMBER"):
+            malformed = {**self.continuation, key: "<nil>"}
+            malformed["CI_OWNERSHIP_RESULT"] = ci_circleci_policy.handoff(
+                malformed, "skip", "checked", malformed["CIRCLE_WORKFLOW_JOB_ID"]
+            )
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                ci_circleci_policy.setup_result({**malformed, key: ""})
+
     def test_manual_gate_is_an_intentional_control(self):
         self.assertEqual(self.request(CI_MANUAL_FULL_GATE="true")["parameters"], FULL)
         self.assertEqual(self.setup["result"], "control")

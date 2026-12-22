@@ -185,7 +185,8 @@ If a site exclusion loses coverage, restore all sites. If provider verification 
 - [x] Review the integrated change and publish the preparation on [#808](https://github.com/kyleve/Stuff/pull/808).
 - [x] Connect the selectors, one CircleCI Mac and the required GitHub verifier. Exercise mixed edits, retries, reuse and the nightly controller offline.
 - [x] Verify the merged collector, update the existing Tuesday audit and confirm its saved settings.
-- [ ] Inspect the combined provider check on the cutover PR and the first focused PRs, including an empty web assignment.
+- [x] Verify the combined provider check on [#809](https://github.com/kyleve/Stuff/pull/809) and reconcile the completed pipeline with the collector.
+- [ ] Check the next main push after the handoff fix and the first focused PRs, including an empty web assignment.
 - [ ] Check the next changed-main nightly and the first scheduled report against provider records.
 
 ## Execution record
@@ -221,7 +222,7 @@ The [earlier full sample](README.md#why-did-808-run-full) verifies 24 of 24 unit
 
 [#808](https://github.com/kyleve/Stuff/pull/808) merged on December 22 as `9e3c60df3` after the [final GitHub run](https://github.com/kyleve/Stuff/actions/runs/51145397307) and [CircleCI iOS workflow](https://app.circleci.com/workflow/07401ce4-80fd-4576-a8dd-955addfa35e0) passed. The follow-up activates the [reviewed revision](README.md#web-runner-revision) on that base. The worker, catalog and both providers’ evidence readers change together so neither provider can authorize a skip under the previous contract.
 
-Commit `3207c9040` adds the missing reader edges. Commit `163405e54` activates the [cutover](https://github.com/kyleve/Stuff/pulls?q=is%3Apr+head%3Acodex%2Fci-ownership-cutover). Verification included 82 CircleCI helper tests, 107 workflow, controller and verifier tests, 40 reuse tests and 36 site and ownership checks. The setup and continuation fixtures parse the rendered configuration and exercise its checkout commands. The separate CircleCI CLI validation request returned HTTP 403. The live setup is the remaining provider check.
+Commit `3207c9040` adds the missing reader edges. Commit `163405e54` activates the [cutover](https://github.com/kyleve/Stuff/pull/809). Verification included 82 CircleCI helper tests, 107 workflow, controller and verifier tests, 40 reuse tests and 36 site and ownership checks. The setup and continuation fixtures parse the rendered configuration and exercise its checkout commands. The separate CircleCI CLI validation request returned HTTP 403. The live setup is the remaining provider check.
 
 The Mac preview selected Reports alone for `Tools/Reports/ci_cost_selection.py`. A separate fixture required Reports and its downstream reader and excluded an unrelated group. Neither the report nor WhereCore’s `BuildInfo.swift` selected web execution. Isolated Flyover, Mosaic and InstallerKit edits selected their respective sites. The ownership audit found 181 gaps and no violations.
 
@@ -229,9 +230,15 @@ Review reproduced missed consumers in computed directory reads, shell module lau
 
 An authenticated, read-only preview on the merged revision reproduced the five complete weeks ending December 20. The latest week still averaged $2.80 per check and $8.26 per active PR. On December 22 the existing **Weekly CI cost audit** was saved and updated in place. Readback confirmed the revised procedure, active status, project, model, permissions and Tuesday 07:00 New York schedule. The report remains separate from any verified fixes. No additional controls were dispatched.
 
+[Cutover PR #809](https://github.com/kyleve/Stuff/pull/809) landed as `749eee226`. The [web worker](https://app.circleci.com/workflow/c9c0f4e2-b69f-4d4b-b733-e11ad85d00bb/job/d15f5dca-e50d-4418-bfa9-456fdbd87159) ran all three sites in 5m 50s. [GitHub verification](https://github.com/kyleve/Stuff/actions/runs/51152813336/job/157977980772) matched all 17 suites to the tested tree. The nine browser projects passed 199 Flyover cases with five expected skips and 160 Mosaic cases. [Native coverage](https://app.circleci.com/workflow/f71304d5-231a-4624-9093-c92106b07b08) confirmed 24 unit bundles, six snapshot bundles and 85 snapshot suites. The collector recognized one full check with 9,847 credits including 1,166 for web and one for setup.
+
+### Main push handoff
+
+The first [main push](https://github.com/kyleve/Stuff/actions/runs/51156819160) after #809 failed before testing. [Setup](https://app.circleci.com/workflow/1ffeae41-38af-4356-aef4-11f4d28e450a) saw `<nil>` in the three absent PR fields. [The builder](https://app.circleci.com/workflow/1708fa9a-b7db-4f30-97c2-c8343f240b36) received empty strings. Both workers correctly rejected the different handoff. The [previous main build](https://app.circleci.com/workflow/9ebf3a6b-0f6f-4c59-9d2d-be4efd2e2f9c) had the same failure. Replaying those field values reproduced it. The fix gives absent PR values one representation on pushes, API runs and schedules. Real PR identities still require exact matches. The 83 CircleCI helper and 138 setup, worker, evidence and workflow tests passed.
+
 ## Resume point
 
-Inspect the first cutover run for matching setup, web results and GitHub verification. Check an ordinary PR with no web work for a verified empty assignment, then check a selected site and the next changed-main nightly. Compare the first scheduled audit with the provider records and link any separate fixes. Keep [STU-407](https://linear.app/kve/issue/STU-407) in review until the outstanding evidence is recorded.
+Confirm both workers accept the next main push. Check an ordinary PR with no web work for a verified empty assignment, then check a selected site and the next changed-main nightly. Compare the first scheduled audit with the provider records and link any separate fixes. Keep [STU-407](https://linear.app/kve/issue/STU-407) in review until the outstanding evidence is recorded.
 
 ## Outcome
 
