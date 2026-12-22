@@ -16,6 +16,10 @@ from Tools.Tests import test_ci_actions_evidence
 
 class ComparisonTests(unittest.TestCase):
     def setUp(self):
+        # This fixture assigned every bundle despite a narrower proposal.
+        policy = patch.object(selection, "POLICY", "compare")
+        policy.start()
+        self.addCleanup(policy.stop)
         # Use the actual workflow fixture, including required and skipped steps.
         actions = test_ci_actions_evidence.ActionsEvidenceTests()
         actions.setUp()
@@ -149,6 +153,12 @@ class ComparisonTests(unittest.TestCase):
     @patch.object(selection, "POLICY", "test-only")
     def test_filtered_run_cannot_masquerade_as_full(self):
         self.apply_policy("test-only", tests_only=True)
+        with self.assertRaisesRegex(ValueError, "full comparison"):
+            self.summary()
+
+    @patch.object(selection, "POLICY", "production")
+    def test_filtered_production_change_cannot_supply_a_full_comparison(self):
+        self.apply_policy("production")
         with self.assertRaisesRegex(ValueError, "full comparison"):
             self.summary()
 

@@ -93,7 +93,7 @@ Before any build, an unusable candidate chooses explicit full coverage. A broken
 - [x] Exercise workers and reuse locally with deployment set to comparison.
 - [x] Verify the four-job workflow and coverage artifact on CircleCI.
 - [x] Prepare the test-only switch in #801.
-- [ ] Publish both switches for review.
+- [x] Prepare the production switch for review above #801.
 - [ ] Verify each class on an ordinary PR with a full control and measure the first week.
 
 ## Execution record
@@ -156,9 +156,26 @@ The [scheduled GitHub run](https://github.com/kyleve/Stuff/actions/runs/50999057
 
 On [#801](https://github.com/kyleve/Stuff/pull/801), [GitHub](https://github.com/kyleve/Stuff/actions/runs/50926399778/attempts/1) and [CircleCI](https://app.circleci.com/workflow/70a3325f-2af1-4add-b1d9-3cdab62bc7c4) passed on `89bb45690` with the same full native totals. Changes to CI itself forced full coverage. Neither run establishes an ordinary filtered result. The owner chose to proceed with two ready PRs and use the full controls and nightly runs to detect misses.
 
+### Production switch on December 22
+
+`codex/ci-production-filtering` builds on [#801](https://github.com/kyleve/Stuff/pull/801) at `ed84c7d02` and adopts phase 03 of [#799](https://github.com/kyleve/Stuff/pull/799), revision `5dbfa397-0a07-4bba-9ae7-6a86c0a492ac`. Only the policy changes execution. The Mac still needs an eligible event, a valid preview and a nonempty assignment.
+
+The local Mac replay repeated the nine isolated edits above and added a production edit with a test and model, an unowned file and an unsafe mode. For each preview from `./test --dry-run --json --base <base> --head <edit>`, the builder evaluated all three settings on the same input. The table counts logical unit bundles and snapshot suites. Comparison mode requested all 24 and 85 in every case.
+
+| Illustrative changes | Test-only policy | Production policy |
+| --- | ---: | ---: |
+| Four test-owned examples above | Affected | Same assignments |
+| CreditKit source, alone or with its test and optionally LaunchLifecycle | 24 and 85 | 7 and 76 |
+| Each registered Where icon | 24 and 85 | 1 and 1 |
+| CI policy, unowned tooling or executable Swift file | 24 and 85 | 24 and 85 |
+
+CreditKit reached its own bundle and six downstream unit bundles. WhereUI snapshots covered 30, 20, 26 and zero suites across the four shards. The model stayed selected. Either icon reached WhereTests and ToolsSnapshotTests. Separately, replaying [#735](https://github.com/kyleve/Stuff/commit/7da7dcbc8b9e626a40710d8ddd3cf3f9020ae7a8) against its first parent with today’s graph selected six unit bundles and 76 suites. These are assignment checks. They do not measure live coverage or savings.
+
+Local verification passed 186 CI tests and 202 related tests with overlap. The 66 CircleCI helper tests passed with the production setting and again with each rollback setting in memory. Full comparison fixtures now set their policy explicitly. The verifier rejected a missing selected suite, extra unit results and production evidence after a policy change. Shard inventory, ShellCheck, npm lint, guidance, plan links and diff checks passed. This switch did not repeat the simulator run.
+
 ## Resume point
 
-Publish #801 and its production follow-up for review. No merge is authorized. After each switch lands, record the first eligible PR, exact revisions, local preview, verified execution, full control and costs here. Follow [the measurement procedure](#enable-one-class-at-a-time) for each class. A policy rollback affects future runs. Always rerun the affected revision in full.
+Check the full stack tip on both providers while the production PR targets #801. No merge is authorized. After each switch lands, record the first eligible PR, exact revisions, local preview, verified execution, full control and costs here. Follow [the measurement procedure](#enable-one-class-at-a-time) for each class. A policy rollback affects future runs. Always rerun the affected revision in full.
 
 ## Outcome
 

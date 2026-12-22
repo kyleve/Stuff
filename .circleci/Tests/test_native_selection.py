@@ -134,7 +134,8 @@ class SelectionFixture(unittest.TestCase):
 
 
 class SelectionTests(SelectionFixture):
-    def test_production_preview_runs_once_and_all_suites_still_run(self):
+    @patch.object(selection, "POLICY", "test-only")
+    def test_test_only_policy_previews_production_once_and_runs_all_suites(self):
         actual = self.build()
         self.preview.assert_called_once()
         self.assertEqual(
@@ -158,6 +159,7 @@ class SelectionTests(SelectionFixture):
             ("test-only", False, "full"),
             ("test-only", True, "affected"),
             ("production", False, "affected"),
+            ("production", True, "affected"),
         ):
             with (
                 self.subTest(policy=policy, tests_only=tests_only),
@@ -394,6 +396,7 @@ class SelectionTests(SelectionFixture):
         with self.assertRaisesRegex(ValueError, "different build"):
             selection.compare(self.env, "units", self.xml)
 
+    @patch.object(selection, "POLICY", "compare")
     def test_failed_omission_is_published_before_failure_and_holes_fail(self):
         self.build()
         with self.assertRaises(FileNotFoundError):
