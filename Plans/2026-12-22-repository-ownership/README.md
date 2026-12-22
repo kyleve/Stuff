@@ -16,6 +16,7 @@ A contributor should be able to create a conventional module, register it with i
 | [04 · Organize Apple code and specifications](04-apple-and-specifications.md) | Keep the same test graph and model inventory through the Apple move. Verify hosted iOS work stays on CircleCI. |
 | [05 · Retire redundant rules](05-weekly-audit.md) | Select web suites by consumer and run them on CircleCI macOS. Retire proven duplicates and track avoidance, fallbacks and fixes. |
 | [06 · Simplify CI and distribution](06-ci-and-distribution.md) | Skip idle publication work, retire rollout machinery, shorten Tool Tests and build affected apps from their dependencies. |
+| [07 · Request builds by app](07-app-requests.md) | Keep only the requested PR installs live. Then [share ownership](07a-app-ownership.md), [simplify registration](07b-app-registration.md) and [generalize focused execution](07c-focused-native.md). |
 
 ## What the layout tells us
 
@@ -59,6 +60,7 @@ The classifier on #807 looked for a single category covering both edits. The pro
 
 ## Review focus
 
+- [Scoped installation](07-app-requests.md#what-happens-as-labels-change) — Does removing one request leave every other requested page available?
 - [Distribution and CI](06-ci-and-distribution.md#steps) — Can a skipped archive strand an unpublished change or an old retry reactivate an ineligible channel?
 - [Named and discovered tests](03-developer-tools.md#why-compare-individual-cases) — Can either route lose one publication case while the other stays green?
 - [Moving Where](04-apple-and-specifications.md#4-move-the-rest-of-where-together) — Which callers would still look under the removed directory and miss a build or signing input?
@@ -68,6 +70,8 @@ The classifier on #807 looked for a single category covering both edits. The pro
 - [Weekly reporting](05-weekly-audit.md#5-add-weekly-evidence-to-the-existing-tables) — Can retries, previews or a lost report inflate the apparent savings?
 
 ## Planning checkpoint
+
+**Phase 07** — On December 22, after [#812](https://github.com/kyleve/Stuff/pull/812) landed at `8557e1bc2`, the owner requested a plan and a start on execution. A fourth conventional app should need no shared CI or publishing code changes. The lead owns planning, integration, verification and publication on `codex/apple-app-ownership` in `8a1a/Stuff`. Discovery found separate checks at setup, signing, publication and retirement. The first delivery is executing after review. The lead owns the planner, workflow and checks. In this worktree, `setup07` owns setup and `feed07` owns the feed. Each reports local changes and verification to the lead for review and publication. See the [resume point](07-app-requests.md#resume-point). The Mr Review agent owns [#813](https://github.com/kyleve/Stuff/pull/813) and its branch layout.
 
 **Phase 06** — On December 22 the owner requested a short follow-up and immediate execution after [#810](https://github.com/kyleve/Stuff/pull/810) fixed the main handoff and [#811](https://github.com/kyleve/Stuff/pull/811) cleaned up diagnostics. The lead owns review, integration, evidence and publication on `codex/ci-phase-6` in `8a1a/Stuff`, starting at `63f7d273f`. The lead integrates the [four steps](06-ci-and-distribution.md#steps) in order. Workers `retire06`, `speed06` and `graph06` return the CI cleanup, faster fixtures and native graph with focused results in that worktree. Leave the weekly audit unchanged.
 
@@ -90,6 +94,7 @@ The classifier on #807 looked for a single category covering both edits. The pro
 | US-02 | As a maintainer I can reorganize a product without losing an indirect test, a command or a deployment input. |
 | US-03 | As a reviewer I can distinguish an honest gap from an unsafe omission and trust a passing check after a retry or merge. |
 | US-04 | As the person paying for CI I can see why a check was expensive, how much work actually ran and whether there is a reproducible fix. |
+| US-05 | As a reviewer I can request one or more apps on a PR and withdraw any of them without losing another app’s install page. |
 
 ## Requirements
 
@@ -107,6 +112,10 @@ The classifier on #807 looked for a single category covering both edits. The pro
 | R-10 | Keep all hosted iOS execution on CircleCI. In 05 use one CircleCI Mac per selected web run under the existing required check. Verify coverage, elapsed time and cost. | US-02, US-03, US-04 | [01](01-explain-ownership.md), [02](02-web-workspaces.md), [03](03-developer-tools.md), [04](04-apple-and-specifications.md), [05](05-weekly-audit.md) |
 | R-11 | Plan distribution once, skip empty retirements and use the native dependency graph to select automatic archives without losing unpublished changes. | US-02, US-03 | [06](06-ci-and-distribution.md) |
 | R-12 | Reduce setup and repeated tool test work while proving the same test obligations. | US-01, US-04 | [06](06-ci-and-distribution.md) |
+| R-13 | Keep broad requests working, support exact app labels and enforce eligibility independently throughout setup, signing and retirement. | US-05 | [07](07-app-requests.md) |
+| R-14 | Adopt a common app host layout and use one graph for tests, archives, discovery and explanations. | US-01–03 | [07a](07a-app-ownership.md) |
+| R-15 | Register a conventional fourth product with no shared code edits. Infer defaults while retaining explicit trusted signing policy. | US-01–03, US-05 | [07b](07b-app-registration.md) |
+| R-16 | Choose focused execution by measured workload and verified coverage. Evaluate product-local Tuist declarations only after discovery is reliable. | US-01–04 | [07c](07c-focused-native.md) |
 
 ## Not required and explicitly avoided
 
@@ -119,6 +128,10 @@ The classifier on #807 looked for a single category covering both edits. The pro
 | X-05 | No iOS execution on GitHub or substitute provider, even if CircleCI is unavailable. Avoid a dedicated job per suite and keep required check names stable. |
 
 ## Discovery and research
+
+### Where is app identity repeated?
+
+At `8557e1bc2`, the [planner](../../Tools/InstallerKit/installer_distribution.py) asks for all enabled apps on labeled PRs. [Setup](../../Tools/InstallerKit/installer_setup_pr.py) stores a single boolean. The [registry](../../.github/installer-apps.json) and [signing descriptors](../../.github/installer-signing-apps.json) repeat bundle information. [Focused iOS validation](../../.circleci/mr_review_tests.py) recognizes a product by test name. [#813](https://github.com/kyleve/Stuff/pull/813) separates the reader from its server. These are independent concerns even when they share one directory.
 
 ### Why start with evidence?
 
@@ -199,7 +212,9 @@ How often would both browser suites run? Among the 24 most recent successful PR 
 
 ## Planning horizon
 
-Phase 06 is the current horizon. The five original phases have implementation detail. On December 22 the owner authorized the switch immediately after merging #808. Check the first ordinary PR, changed-main nightly and scheduled report on the new model as they arrive. The [phase 05 resume point](05-weekly-audit.md#resume-point) owns this follow-up.
+[Phase 07](07-app-requests.md) starts with scoped labels because a single-app request works independently of the ongoing Mr Review move. Parts 07a–c preserve the rest of the December 22 proposal in order. Their refinement triggers identify which evidence to gather before implementation. The owner asked to begin execution. Further Python and Ruby performance work stays outside this phase.
+
+Phase 06 landed in #812. The five original phases have implementation detail. On December 22 the owner authorized the switch immediately after merging #808. Check the first ordinary PR, changed-main nightly and scheduled report on the new model as they arrive. The [phase 05 resume point](05-weekly-audit.md#resume-point) owns this follow-up.
 
 ## Shared decisions
 
@@ -251,7 +266,17 @@ On 2026-12-22 the owner expanded the earlier focus on existing worker flags to i
 
 **How should we decide which apps to sign?** On December 22 the owner requested the dependency graph and actual changes for automatic archives, replacing the Subway Mosaic exception. Explicit requests, publication gates and the weekly audit retain their existing scope. Integrated in R-11 and [06](06-ci-and-distribution.md). Status is `closed` after [review](#plan-review).
 
+### Q-11
+
+**How should a reviewer request a single install?** On December 22 the owner endorsed `installable:mrreview` alongside the existing broad label. [07](07-app-requests.md#what-happens-as-labels-change) makes each label additive, preserving existing broad requests. This extends Q-10 for explicit PRs and leaves automatic main selection unchanged. Status is `closed` after [review](#plan-review).
+
+### Q-12
+
+**When is one Mac preferable?** Status is `deferred` to [07c](07c-focused-native.md#refinement-trigger-and-resume-point). On December 22 the owner endorsed measuring focused execution. Representative schemes and coverage evidence are needed to choose a cutoff. This blocks changing the execution route only.
+
 ## Plan review
+
+- Phase 07, December 22 at `8557e1bc2` — Independent reader `reader07` rechecked the label transition example, path changes and experiment boundaries. Technical reviewer `tech07` checked the delivery and outlines against the controller and workflow, then rechecked independent retirement on failure, setup prerequisites and retained pages. Both passes covered the overview. No implementation or live behavior was verified during plan review.
 
 - Phase 06, December 22 at `63f7d273f` — An independent reader asked for concrete before and after cases. A separate technical review identified status-only retirements, dropped queued events, setup evidence and trusted graph inputs. The [phase](06-ci-and-distribution.md) now covers each case.
 
@@ -271,7 +296,9 @@ A separate technical reviewer reproduced the recent job counts and found that a 
 
 ## Review and delivery
 
-Current proposal **Simplify CI and distribution** · `094468a9-7141-49c7-9aa7-b15c7eb42d66` · phase 06. [PR #812](https://github.com/kyleve/Stuff/pull/812) owns planning and implementation. The [outcome](06-ci-and-distribution.md#outcome) records local verification and the rollout boundary.
+Current proposal **Add an app without changing shared CI** · `d006eb4d-2134-451a-87d3-4684e319627e` · phase 07 and its 07a–c outlines. Follows [#812](https://github.com/kyleve/Stuff/pull/812).
+
+Previous proposal **Simplify CI and distribution** · `094468a9-7141-49c7-9aa7-b15c7eb42d66` · phase 06. [PR #812](https://github.com/kyleve/Stuff/pull/812) owns planning and implementation. The [outcome](06-ci-and-distribution.md#outcome) records local verification and the rollout boundary.
 
 Previous proposal **Select affected sites and run web checks on CircleCI macOS** · `af856041-013f-45b4-9067-2c58c75fd623` · [planning PR #808](https://github.com/kyleve/Stuff/pull/808) · phases 03, 04 and 05. [Implementation PR #808](https://github.com/kyleve/Stuff/pull/808) adopts this revision for 03, 04 and the independent work in 05. The 02 record links the later web decision.
 
