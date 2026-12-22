@@ -2,7 +2,7 @@
 
 A developer looking for Where will find the app, extensions, RegionViewer and product-specific libraries under `Apple/Apps/Where`. They will still run `./test WhereCoreTests` from the root. They will need to change two commands in any private scripts. The new paths are `./Apple/Apps/Where/install` and `./Apple/Apps/Where/archive`. Remove the old directory after updating all repository callers.
 
-- Status: ready
+- Status: executing
 - Depends on: [03 · Developer tools](03-developer-tools.md)
 - Shared context: [Overview](README.md)
 
@@ -115,11 +115,11 @@ On any unexplained mismatch stop the family, restore it and its consumers togeth
 
 ## Execution record
 
-No implementation yet. Record the source revision, path translations, app roster, toolchain, cases and verification links here.
+Execution on [#808](https://github.com/kyleve/Stuff/pull/808) follows revision `af856041-013f-45b4-9067-2c58c75fd623`. Main at `f1138923d` still has no MrReview or Throw sources. At the grouped tools boundary, `./ide --no-open` generated the workspace. The reference contains 84 nodes, 30 test bundles, 153 grouped suite entries, 85 snapshot suites and 1,138 LFS objects by path. The comparison uses SwiftPM, both Tuist manifests, the shard reader and the generated Xcode project phases, settings and dependencies.
 
 ## Resume point
 
-After authorization and acceptance of 03, capture the baseline on a Mac and confirm which apps exist on main.
+Compare each shared family against the frozen graph, then verify the pinned model reader before moving Where.
 
 ## Outcome
 

@@ -107,18 +107,24 @@ Stop at the first inventory difference. Compare the recorded files and result ID
 
 ## Progress
 
-- [ ] Capture cases and callers, then prove discovery in both layouts.
-- [ ] Migrate each group and verify its public and sparse callers.
-- [ ] Compare assignments, portability and executable candidates.
+- [x] Capture cases and callers, then prove discovery in both layouts.
+- [x] Migrate each group and verify its public and sparse callers.
+- [x] Compare assignments, portability and executable candidates.
 - [ ] Verify the whole change, review and publish with evidence.
 
 ## Execution record
 
 Execution on [#808](https://github.com/kyleve/Stuff/pull/808) follows planning revision `af856041-013f-45b4-9067-2c58c75fd623`. The baseline at `888f8a35b` has 885 Python tool cases, 82 CircleCI cases and 153 Minitest cases. The pre-move inventory includes source paths, method identities, tracked modes and caller references.
 
+Qualified discovery in `8687a7cc2` precedes the group commits from `0e5421bd7` through `1d1e3a34d`. Each group ran with `python3 -m Tools.Testing.tool_tests --group GROUP`. Comparing `--list` after every move preserved all 1,038 original (source file, class, method) identities. The 17 GIS cases passed on Python 3.12. The first baseline run hit a mise shim on a minimal PATH and overlapped fixture edits. Isolated reruns using the OS Python passed all affected cases.
+
+The named installer pair and both discovery guards passed. CircleCI discovery passed 82 cases. A fresh process loaded the sparse setup and the two-file skip checkout and rejected a stale head. The Flyover shell passed including its 15 web units. Snapshot shard validation found the original 85 suites. ShellCheck, lint, all eight lint-rule tests and agent sync passed. No Linux parity was established. Direct imports and Swift layout need Xcode, so keep the original workers.
+
+Review caught a stale Flyover copy glob, standalone script imports, a lint input and a shortcut that could cover excluded fixtures. Corrected each and added regressions. In `887c7b3f3` and `42287325b`, the Reports calculation proposes Reports only. Adding a consumer through an import, Python script argument or directory scan includes its group. Removing a required group fails the projection fixture. Both the shard test and Flyover shell have mode `100755`. Command, policy, mode-transition and incomplete comparisons still widen. The projection is advisory through the [05 gate](05-weekly-audit.md#1-establish-the-coverage-floor).
+
 ## Resume point
 
-Compare qualified discovery with the frozen inventories, then move one group at a time. Keep the rollout comparisons for 05 separate.
+Reconcile full repeat runs with the isolated inventory and inspect hosted evidence. Keep the profile and command checks through 04. Keep the rollout comparisons for 05 separate.
 
 ## Outcome
 
