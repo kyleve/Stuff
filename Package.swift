@@ -133,7 +133,7 @@ let package = Package(
                 .target(name: "BroadwayCore"),
                 .product(name: "SFSafeSymbols", package: "SFSafeSymbols"),
             ],
-            path: "Shared/Inspector/Sources",
+            path: "Apple/Shared/Inspector/Sources",
         ),
         .target(
             name: "Flyover",

@@ -2,7 +2,7 @@
 
 Inspector is an app-agnostic developer runtime for inspecting and deleting configured filesystem, persistent UserDefaults, and SwiftData state. See [`README.md`](README.md) for the public API and behavior.
 
-Read the root [`AGENTS.md`](../../AGENTS.md) first. That file owns build, formatting, and repository-wide conventions.
+Read the root [`AGENTS.md`](../../../AGENTS.md) first. That file owns build, formatting, and repository-wide conventions.
 
 ## Scope and dependencies
 

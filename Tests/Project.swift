@@ -177,7 +177,7 @@ let project = Project(
             name: "InspectorTests",
             bundleIdSuffix: "inspector",
             productDependency: "Inspector",
-            sources: .paths(["//Shared/Inspector/Tests/**"]),
+            sources: .paths(["//Apple/Shared/Inspector/Tests/**"]),
             extraPackageProducts: ["AccessibilitySnapshotParser"],
         ),
         unitTests(
@@ -339,7 +339,7 @@ let project = Project(
             name: "InspectorSnapshotTests",
             bundleIdSuffix: "inspector.snapshot",
             productDependency: "Inspector",
-            sources: .paths(["//Shared/Inspector/SnapshotTests/**"]),
+            sources: .paths(["//Apple/Shared/Inspector/SnapshotTests/**"]),
             extraPackageProducts: ["SnapshotKitTesting"],
             environmentVariables: snapshotEnvironment,
         ),
