@@ -1,0 +1,100 @@
+# 02 — Move the three npm workspaces under Web
+
+The sites are currently under a Swift library, a Python tool and the repository root. After the move a developer should find all three in `Web/`, run the same workspace scripts and see the same test consumers. A customer following an existing install link should see no change.
+
+- Status: ready
+- Depends on: [01 · Explain ownership](01-explain-ownership.md)
+- Shared context: [Overview](README.md)
+
+## Deliverable
+
+Move one site at a time with its callers, tests and documentation. Each commit must work from a clean checkout. Use the first move to verify the migration method before moving the site that feeds native snapshots.
+
+| Order | Source | Destination | Distinct dependency |
+| --- | --- | --- | --- |
+| 1 | `SubwayMosaic/` | `Web/SubwayMosaic/` | Editor screenshots use Git LFS and the Pages build uses a subpath |
+| 2 | `Shared/Flyover/Web/` | `Web/Flyover/` | The Flyover command builds the shell and browser tests use its assets |
+| 3 | `Tools/InstallerKit/Site/` | `Web/InstallerKit/` | Production HTML feeds `ToolsSnapshotTests` and the builder cache |
+
+## How it works
+
+The [root npm workspace](../../package.json) already knows which directories are sites. Derive the workspace identity and declared scripts from metadata. Keep the existing public workspace names. Resolve build and fixture inputs through the same registration wherever possible. A common parent cannot justify an iOS skip.
+
+### Why the cache needs a regression test
+
+[The cache key](../../.circleci/installer_snapshot_fixture.py) includes all of `Tools/InstallerKit` today. Moving only the site outside it could return old HTML while ordinary site tests pass. Use a committed fixture repository to compare the same edit before and after the move. A change to a rendered style must alter the key and regenerate the affected fixture. A change to an unrelated editor stylesheet must not alter the installer key. Keep both icon appearances and workspace dependency inputs in the key.
+
+## Context and constraints
+
+Read the [tooling](../../Tools/AGENTS.md), [installer](../../Tools/InstallerKit/AGENTS.md), [site](../../Tools/InstallerKit/Site/AGENTS.md), [Flyover](../../Shared/Flyover/AGENTS.md), [shell](../../Shared/Flyover/Web/AGENTS.md) and [editor](../../SubwayMosaic/AGENTS.md) contracts before moving them. Preserve applicable inherited rules with the new site guides. Follow [guidance maintenance](../../.agents/references/agent-maintenance.md) and [running tests](../../.agents/skills/running-tests/SKILL.md). Reconfirm actual baseline routes and the [warning and blocking rules](README.md#q-02) before editing.
+
+## Steps
+
+### 1. Establish matching before and after cases
+
+At the accepted phase 01 revision, record the workspace names, lockfile dependency versions, scripts, test counts and production output for fixed local fixtures. Use the same data and URL bases on both sides. Save the explanation JSON for a source, browser test, manifest, rendered Markdown and docs-only edit in each applicable site. Include a mixed native edit. Verify the current publication and cache tests, then add the cache mutation guard at the existing owner.
+
+### 2. Move the editor and its callers
+
+Use Git moves. In each slice update the workspace path and lockfile using npm bundled with the pinned Node version, ESLint and Stylelint scope, readmes, selectors, cost and change-count fixtures, CI working paths and artifact uploads. Review the lockfile for unintended dependency changes. Preserve the public scripts, launchers and command flags. Update repository-relative path arguments such as `./prototype check Web/SubwayMosaic` everywhere they are documented or called.
+
+Update `MOSAIC_ROOT` in [the installer publisher](../../Tools/InstallerKit/installer_update_site.py) **with the editor move**. Pages builds the editor through this code even while the installer website lives in its original location.
+
+Move [the LFS rule](../../.gitattributes) with the editor screenshots. Check attributes and object IDs before and after. Preserve focused checks, both browser engines, empty-catalog and custom-domain publication cases. A mixed PR must still cover editor and native consumers. A move itself uses broad coverage.
+
+### 3. Move Flyover and InstallerKit
+
+Update [the shell builder](../../Tools/flyover_site.py), the Flyover shell command fixture, production staging, relative npm launch scripts, Playwright configuration and failure artifact paths. Keep the Swift exporter and capture tools separate. Verify the command regression runs exactly once in both a website-only and a normal host run.
+
+For the installer, update [site generation](../../Tools/InstallerKit/installer_update_site.py), preview, fixture cache, native input mapping and artifact staging together. Keep trust and URL validation in Python. Retain web and native obligations through the phase 01 resolver. Add a local declaration only if an existing authoritative source cannot supply an edge.
+
+### 4. Check each boundary before proceeding
+
+From the root, compare tracked path references with `git grep` for all former roots, including path components joined in code. Classify remaining matches as historical evidence, an old-path test or a missed caller. Update relative links and instructions. Rebuild on a case-sensitive checkout in CI. Confirm workspace routes and generated assets with synthetic data. Keep live credentials and deployment out of the exercise.
+
+## Acceptance and verification
+
+Run applicable rows after each move and all rows on the final tree. Use the same repository pins and compare with step 1.
+
+| Requirement | Command or procedure from the root | Pass condition |
+| --- | --- | --- |
+| R-05 | `mise exec -- npm ci`, `mise exec -- npm run lint`, `mise exec -- npm run test:lint`, `mise exec -- npm run check --workspaces --if-present` and `mise exec -- npm run test:unit --workspaces --if-present` | Three workspaces resolve, checks cover moved sources and no dependencies drift. |
+| R-01, R-03 | `./test --audit-ownership --json`, `./test --explain Web/InstallerKit/src/data.ts --json` and `python3 -m unittest discover -s Tools/Tests -p 'test_ci_*.py'` | Normalized pre/post decisions agree. Both rename sides are covered. Manifest edits stay broad. Installer HTML still reaches native tests. |
+| R-05, X-02 | `./prototype check Web/SubwayMosaic` and `bash Shared/Flyover/Tools/Tests/flyover_test.sh`. Run both production browser steps in [CI](../../.github/workflows/ci.yml). | Command fixtures, downloads, relative assets, screenshots, custom domain and Pages subpaths match. No live publish. |
+| R-05, X-03 | `python3 -m unittest discover -s Tools/Tests -p 'test_installer*.py'`, `python3 -m unittest discover -s .circleci/Tests -p 'test_installer_snapshot_fixture.py'` and `./test ToolsSnapshotTests --review` | Both cache mutations behave as specified. Production fixtures and reviewed snapshots match without rerecording. |
+| R-01, R-05 | After `mise exec -- npm ci`, run `python3 -m unittest discover -s Tools/Tests -p 'test_*.py'` and `./shellcheck` on the final tree | Retained Flyover, prototype, test selection, change-count and publication cases pass, with no lost tests or broken launcher references. |
+| R-03, R-05 | `mise exec -- ./sync-agents --check` and `git diff --check`. Compare the before/after path fixture outputs and inspect the hosted artifact layout. | Links, applicable guidance, checks and published path contracts survive. |
+
+## Recovery
+
+Revert a failed move and its caller updates together. Keep earlier passing moves. Invalidate the affected fixture cache if its inputs were incomplete, regenerate offline and repeat the key mutation and snapshot checks. Preserve the last published site. Restore broad selection until both sides agree.
+
+## User stories and requirements
+
+[US-01, US-02 and US-03](README.md#user-stories) map to [R-01, R-03 and R-05](README.md#requirements). The site migration is the first consumer of phase 01.
+
+## Not required and explicitly avoided
+
+[All exclusions](README.md#not-required-and-explicitly-avoided) apply. No visual redesign, new workspaces, second lockfile or new deployment.
+
+## Decisions and revisions
+
+2026-12-22 — The owner chose Web first after inference. The proposed order leaves the native fixture producer until the migration method has been exercised twice.
+
+## Progress
+
+- [ ] Capture baseline and cache mutation evidence.
+- [ ] Move each workspace with its consumers and verify it.
+- [ ] Review and publish the migration with acceptance evidence.
+
+## Execution record
+
+No moves or validation runs for this phase yet.
+
+## Resume point
+
+After 01 is accepted, recheck the three workspace roots, the shell runner and the installer cache inventory. Start step 1.
+
+## Outcome
+
+Pending migration and verification.
