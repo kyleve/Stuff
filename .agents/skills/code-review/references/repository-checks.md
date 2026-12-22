@@ -5,8 +5,8 @@ Choose only the examples that could expose a mistake in this diff. Linked owners
 ## Ordinary path
 
 - **Enum decisions.** Add a hypothetical case, including to a nested failure reason. Does the compiler flag each [decision](../../../../.agents/references/swift-conventions.md#types-state-and-api-design), such as whether to show Retry? Equality checks and `if case` or `guard case` fallbacks can silently exclude new cases. Distinguish these decisions from extracting one event's payload.
-- **Where labels.** Follow app-authored text from the helper, even in Core, to its [module catalog](../../../../Where/Guidance/presentation.md#localization). User-entered names and unknown hardware identifiers display verbatim. `./xcstrings --lint` checks serialization only.
-- **Tests that fail on call N.** Trigger the failure at the event N represents and assert the outcome. In [share tests](../../../../Where/WhereCore/Tests/SharedEvidenceWriterTests.swift), losing access before opening the store and after staging an attachment exercise different guarantees. Keep counts when they are the requirement, as with retry limits.
+- **Where labels.** Follow app-authored text from the helper, even in Core, to its [module catalog](../../../../Apple/Apps/Where/Guidance/presentation.md#localization). User-entered names and unknown hardware identifiers display verbatim. `./xcstrings --lint` checks serialization only.
+- **Tests that fail on call N.** Trigger the failure at the event N represents and assert the outcome. In [share tests](../../../../Apple/Apps/Where/WhereCore/Tests/SharedEvidenceWriterTests.swift), losing access before opening the store and after staging an attachment exercise different guarantees. Keep counts when they are the requirement, as with retry limits.
 
 ## Domain types and state
 
@@ -17,30 +17,30 @@ Choose only the examples that could expose a mistake in this diff. Linked owners
 
 For [UI state ownership](../../../../.agents/skills/building-ui/SKILL.md#state-ownership-and-interrupted-transitions), change the input at the point where the view could lose track of its owner.
 
-- **Before mounting**, construct the view, select or clear an item, then mount. Does the [detail](../../../../Where/WhereUI/README.md#locations-composition) show the latest selection?
+- **Before mounting**, construct the view, select or clear an item, then mount. Does the [detail](../../../../Apple/Apps/Where/WhereUI/README.md#locations-composition) show the latest selection?
 - **While mounted**, replace the input without changing view identity. Check the rendered value and who receives the next edit.
-- **During removal**, reopen the same item, deliver the old completion and try scrolling. [Locations tests](../../../../Where/WhereUI/Tests/LocationsViewTests.swift) cover all three timings.
-- **On dismissal**, leave immediately after an edit. Check that it persists without another render, as in the [Devices binding test](../../../../Where/WhereUI/Tests/DevicesSettingsModelTests.swift).
-- **While input is blocked**, can the parent start the animation? [January zoom](../../../../Where/WhereUI/Tests/CalendarZoomTransitionStateTests.swift) could wait for alignment beyond the scroll limit. Slow the animation or hold the load open to catch premature completion. After an [interruption](../../../../Where/WhereUI/Tests/OnboardingWelcomePresentationTests.swift), check accessibility and perform another action.
+- **During removal**, reopen the same item, deliver the old completion and try scrolling. [Locations tests](../../../../Apple/Apps/Where/WhereUI/Tests/LocationsViewTests.swift) cover all three timings.
+- **On dismissal**, leave immediately after an edit. Check that it persists without another render, as in the [Devices binding test](../../../../Apple/Apps/Where/WhereUI/Tests/DevicesSettingsModelTests.swift).
+- **While input is blocked**, can the parent start the animation? [January zoom](../../../../Apple/Apps/Where/WhereUI/Tests/CalendarZoomTransitionStateTests.swift) could wait for alignment beyond the scroll limit. Slow the animation or hold the load open to catch premature completion. After an [interruption](../../../../Apple/Apps/Where/WhereUI/Tests/OnboardingWelcomePresentationTests.swift), check accessibility and perform another action.
 
 ## Composition and transactions
 
-- **[Launch and reset](../../../../Where/Guidance/launch.md#scopes-and-the-launch).** Request [intent services](../../../../Where/WhereIntents/AGENTS.md#invariants) before installation and [cancel a waiting caller](../../../../Where/WhereIntents/Tests/IntentServicesTests.swift). After [logout](../../../../Where/WhereUI/Tests/WhereResetTests.swift), does the old scope disappear before the next one opens?
-- **[Store changes](../../../../Where/WhereCore/AGENTS.md#persistence-and-generations).** Commit between snapshot acquisition and notification ([store tests](../../../../Where/WhereCore/Tests/SwiftDataStoreTests.swift)). Follow a successful write through widgets, reminders, reports, intents and [scan publication](../../../../Where/WhereCore/Sources/DataResolution/AGENTS.md). Transaction lint cannot establish that readers caught up.
+- **[Launch and reset](../../../../Apple/Apps/Where/Guidance/launch.md#scopes-and-the-launch).** Request [intent services](../../../../Apple/Apps/Where/WhereIntents/AGENTS.md#invariants) before installation and [cancel a waiting caller](../../../../Apple/Apps/Where/WhereIntents/Tests/IntentServicesTests.swift). After [logout](../../../../Apple/Apps/Where/WhereUI/Tests/WhereResetTests.swift), does the old scope disappear before the next one opens?
+- **[Store changes](../../../../Apple/Apps/Where/WhereCore/AGENTS.md#persistence-and-generations).** Commit between snapshot acquisition and notification ([store tests](../../../../Apple/Apps/Where/WhereCore/Tests/SwiftDataStoreTests.swift)). Follow a successful write through widgets, reminders, reports, intents and [scan publication](../../../../Apple/Apps/Where/WhereCore/Sources/DataResolution/AGENTS.md). Transaction lint cannot establish that readers caught up.
 
 ## Inference and thresholds
 
-Challenge a [flight cutoff](../../../../Where/WhereCore/Sources/DataResolution/Flights/AGENTS.md) with a [shorter, sparser event](../../../../Where/WhereCore/Tests/FlightTrajectoryAnalyzerTests.swift) retaining independent evidence, then [contradictory observations](../../../../Where/WhereCore/Tests/FlightDisplacementInferenceTests.swift) that should keep the result unknown.
+Challenge a [flight cutoff](../../../../Apple/Apps/Where/WhereCore/Sources/DataResolution/Flights/AGENTS.md) with a [shorter, sparser event](../../../../Apple/Apps/Where/WhereCore/Tests/FlightTrajectoryAnalyzerTests.swift) retaining independent evidence, then [contradictory observations](../../../../Apple/Apps/Where/WhereCore/Tests/FlightDisplacementInferenceTests.swift) that should keep the result unknown.
 
 ## Dates and persisted data
 
-- Check [logical days](../../../../Where/Guidance/dates.md#dates) across [time zones](../../../../Where/WhereCore/Tests/CalendarDayTests.swift) and with a non-Gregorian device calendar. [Calendar lint](../../../../.bumper/RULES.md#gregorian-calendar) misses implicit `.current` arguments.
-- When a [wire format](../../../../.agents/references/swift-conventions.md#persistence-and-wire-formats) changes, who reads old data? [Where transforms backups externally](../../../../Where/WhereCore/AGENTS.md#persistence-and-generations). [Periscope keeps historical records raw](../../../../Apple/Shared/Periscope/PeriscopeCore/AGENTS.md#durability-and-recovery).
+- Check [logical days](../../../../Apple/Apps/Where/Guidance/dates.md#dates) across [time zones](../../../../Apple/Apps/Where/WhereCore/Tests/CalendarDayTests.swift) and with a non-Gregorian device calendar. [Calendar lint](../../../../.bumper/RULES.md#gregorian-calendar) misses implicit `.current` arguments.
+- When a [wire format](../../../../.agents/references/swift-conventions.md#persistence-and-wire-formats) changes, who reads old data? [Where transforms backups externally](../../../../Apple/Apps/Where/WhereCore/AGENTS.md#persistence-and-generations). [Periscope keeps historical records raw](../../../../Apple/Shared/Periscope/PeriscopeCore/AGENTS.md#durability-and-recovery).
 
 ## UI structure and Broadway
 
-- For a large Form or wrapped row, a computed `some View` helper leaves the enclosing generic value intact. Check [named child views](../../building-ui/SKILL.md#swiftui-view-extraction) and the local size guards in [Feature Guide](../../../../Where/WhereUI/Tests/FeatureGuidePageTests.swift) and [Locations](../../../../Where/WhereUI/Tests/LocationsViewTests.swift).
-- Change a trait at the root and check the [resolved style](../../../../Where/WhereUI/Tests/WhereStylesheetTests.swift) against [Where's stylesheet](../../../../Where/WhereUI/Sources/Shared/AGENTS.md#design-system--wherestylesheet).
+- For a large Form or wrapped row, a computed `some View` helper leaves the enclosing generic value intact. Check [named child views](../../building-ui/SKILL.md#swiftui-view-extraction) and the local size guards in [Feature Guide](../../../../Apple/Apps/Where/WhereUI/Tests/FeatureGuidePageTests.swift) and [Locations](../../../../Apple/Apps/Where/WhereUI/Tests/LocationsViewTests.swift).
+- Change a trait at the root and check the [resolved style](../../../../Apple/Apps/Where/WhereUI/Tests/WhereStylesheetTests.swift) against [Where's stylesheet](../../../../Apple/Apps/Where/WhereUI/Sources/Shared/AGENTS.md#design-system--wherestylesheet).
 
 ## Target graph and guards
 

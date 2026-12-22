@@ -102,8 +102,8 @@ runs. Do not add TLA+ to root tool configuration, repository-wide policy, or CI
 unless the user explicitly requests that adoption.
 
 When repository mutation is authorized, follow the nearest existing placement
-convention. In this repository, prefer a feature-level
-`Specifications/<Concern>/` folder containing:
+convention. For Where, use a
+`Specifications/Where/<Concern>/` folder containing:
 
 - a `.tla` module containing source-only embedded PlusCal, or an explicitly
   justified raw-TLA model;

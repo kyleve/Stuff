@@ -1,6 +1,6 @@
 # Store perform serialization
 
-Confirmatory model for [`SwiftDataStore.perform`](../../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift):
+Confirmatory model for [`SwiftDataStore.perform`](../../../Apple/Apps/Where/WhereCore/Sources/Persistence/SwiftDataStore.swift):
 at most one outermost transaction, nested same-task reuse, FIFO waiters.
 
 ## Correspondence
@@ -22,6 +22,6 @@ at most one outermost transaction, nested same-task reuse, FIFO waiters.
 **Verified for these model bounds and assumptions** on `Current.cfg`.
 `Broken.cfg` (concurrent outermost without waiting) falsifies `AtMostOneOutermost`.
 
-Swift guard: [`SwiftDataStoreTests.concurrentOutermostPerformsSerializeAndAllCommit`](../../../Where/WhereCore/Tests/SwiftDataStoreTests.swift).
+Swift guard: [`SwiftDataStoreTests.concurrentOutermostPerformsSerializeAndAllCommit`](../../../Apple/Apps/Where/WhereCore/Tests/SwiftDataStoreTests.swift).
 
 Run: `./tla-check StorePerformSerialization`

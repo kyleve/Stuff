@@ -125,7 +125,7 @@ let project = Project(
             name: "WhereCrashReportingTests",
             bundleIdSuffix: "wherecrashreporting",
             productDependency: "WhereCrashReporting",
-            sources: .paths(["//Where/WhereCrashReporting/Tests/**"]),
+            sources: .paths(["//Apple/Apps/Where/WhereCrashReporting/Tests/**"]),
         ),
         unitTests(
             name: "LifecycleKitTests",
@@ -207,7 +207,7 @@ let project = Project(
             name: "RegionKitTests",
             bundleIdSuffix: "regionkit",
             productDependency: "RegionKit",
-            sources: .paths(["//Where/RegionKit/Tests/**"]),
+            sources: .paths(["//Apple/Apps/Where/RegionKit/Tests/**"]),
             extraPackageProducts: ["PeriscopeCore"],
         ),
         unitTests(
@@ -227,29 +227,31 @@ let project = Project(
             name: "WhereCoreTests",
             bundleIdSuffix: "wherecore",
             productDependency: "WhereCore",
-            sources: .paths(["//Where/WhereCore/Tests/**/*.swift"]),
-            resources: [.folderReference(path: "//Where/WhereCore/Tests/Fixtures/Flights")],
+            sources: .paths(["//Apple/Apps/Where/WhereCore/Tests/**/*.swift"]),
+            resources: [
+                .folderReference(path: "//Apple/Apps/Where/WhereCore/Tests/Fixtures/Flights"),
+            ],
             extraPackageProducts: ["InstallerKit", "PeriscopeCore", "RegionKit"],
         ),
         unitTests(
             name: "WherePresentationTests",
             bundleIdSuffix: "wherepresentation",
             productDependency: "WherePresentation",
-            sources: .paths(["//Where/WherePresentation/Tests/**"]),
+            sources: .paths(["//Apple/Apps/Where/WherePresentation/Tests/**"]),
             extraPackageProducts: ["RegionKit", "SFSafeSymbols", "WhereCore"],
         ),
         unitTests(
             name: "WhereWidgetUITests",
             bundleIdSuffix: "wherewidgetui",
             productDependency: "WhereWidgetUI",
-            sources: .paths(["//Where/WhereWidgetUI/Tests/**"]),
+            sources: .paths(["//Apple/Apps/Where/WhereWidgetUI/Tests/**"]),
             extraPackageProducts: ["BroadwayUI", "RegionKit", "WhereCore", "WherePresentation"],
         ),
         unitTests(
             name: "WhereUITests",
             bundleIdSuffix: "whereui",
             productDependency: "WhereUI",
-            sources: .paths(["//Where/WhereUI/Tests/**"]),
+            sources: .paths(["//Apple/Apps/Where/WhereUI/Tests/**"]),
             // The parser initializes SwiftUI accessibility for hosted interaction tests,
             // including on fresh CI simulators with no accessibility tooling attached.
             extraPackageProducts: [
@@ -274,7 +276,7 @@ let project = Project(
             name: "WhereIntentsTests",
             bundleIdSuffix: "whereintents",
             productDependency: "WhereIntents",
-            sources: .paths(["//Where/WhereIntents/Tests/**"]),
+            sources: .paths(["//Apple/Apps/Where/WhereIntents/Tests/**"]),
             extraPackageProducts: ["PeriscopeCore", "RegionKit", "WhereCore"],
         ),
         // Xcode runs each snapshot bundle in a separate host process. That keeps
@@ -285,10 +287,10 @@ let project = Project(
             bundleIdSuffix: "whereui.snapshot",
             productDependency: "WhereUI",
             sources: .paths([
-                "//Where/WhereUI/SnapshotTests/**",
-                "//Where/WhereUI/Tests/Support/AdaptivePaneLoadFixture.swift",
-                "//Where/WhereUI/Tests/Support/SnapshotWorldFixture.swift",
-                "//Where/WhereUI/Tests/Support/TestStore.swift",
+                "//Apple/Apps/Where/WhereUI/SnapshotTests/**",
+                "//Apple/Apps/Where/WhereUI/Tests/Support/AdaptivePaneLoadFixture.swift",
+                "//Apple/Apps/Where/WhereUI/Tests/Support/SnapshotWorldFixture.swift",
+                "//Apple/Apps/Where/WhereUI/Tests/Support/TestStore.swift",
             ]),
             extraPackageProducts: [
                 "Flyover",

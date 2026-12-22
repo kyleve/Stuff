@@ -166,14 +166,14 @@ Use it for checkout-relative resources instead of fixed parent-directory counts.
 Add `--pr <number>` to prepare a temporary PR checkout and request publication after setup.
 Setup uses the conventional local API-key JSON path and prompts privately for a missing Match password.
 Use `--dry-run` to check registration and PR eligibility without changing signing assets or GitHub state.
-`Where/archive` is its Where-specific convenience wrapper.
+`Apple/Apps/Where/archive` is its Where-specific convenience wrapper.
 `Gemfile.lock` pins Fastlane and its transitive dependencies, isolated in ignored `vendor/bundle/`. Run `./ide --install --no-open` to install them.
 [`InstallerKit/`](InstallerKit/README.md) owns shared app registration, publication, build stamping, and install-site generation.
 Its private Python modules use qualified imports under `Tools.InstallerKit`.
 Run their commands from the repository root with `python3 -m Tools.InstallerKit.<module>`.
 Tests use the same module imports without changing Python's search path.
 The [Astro project](../Web/InstallerKit/README.md) owns routes, components, and styles.
-[Where's distribution guide](../Where/DISTRIBUTION.md) owns its signing setup and device validation.
+[Where's distribution guide](../Apple/Apps/Where/DISTRIBUTION.md) owns its signing setup and device validation.
 
 ## PR change counts
 
@@ -189,7 +189,7 @@ Each file appears in one category. Snapshot references under `__Snapshots__/` ha
 
 For files under the top-level `Plans/` directory, **Plan revision history** counts everything saved under `Plans/<plan>/review/versions/`, including copies, inventories and change notes. **Plans** counts the remaining plan material, including pages, illustrations and discussion. Snapshot references keep their existing categories.
 
-**TLA+** groups `.tla` models (including embedded PlusCal) with the TLC `.cfg` files and `manifest.json` directly inside each `Specifications/<Concern>/` directory. Model READMEs count as Markdown. Snapshots, plans and test fixtures keep their usual categories.
+**TLA+** groups `.tla` models (including embedded PlusCal) with the TLC `.cfg` files and `manifest.json` directly inside each `Specifications/Where/<Concern>/` directory. Model READMEs count as Markdown. Snapshots, plans and test fixtures keep their usual categories.
 
 ## Documentation-only CI
 
@@ -214,7 +214,7 @@ The workflow retains its triggers and required job names.
 Workflow-level path filters can leave required checks pending, so selection uses job conditions.
 See [GitHub's conditional-job behavior](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions).
 
-Tool Tests runs the offline RegionKit boundary fixtures when a PR changes `Where/RegionKit/Tools/`, the CI workflow, the classifier, or the mise configuration. Manual and fallback full runs also exercise the fixtures.
+Tool Tests runs the offline RegionKit boundary fixtures when a PR changes `Apple/Apps/Where/RegionKit/Tools/`, the CI workflow, the classifier, or the mise configuration. Manual and fallback full runs also exercise the fixtures.
 
 CircleCI starts with [`.circleci/config.yml`](../.circleci/config.yml) on Linux.
 [`ci_circleci.py`](CI/ci_circleci.py) passes the decision to [`.circleci/continue.yml`](../.circleci/continue.yml) through the continuation API.
@@ -405,7 +405,7 @@ paths define suite roots. Unsupported declarations fail before shard selection.
 `./snapshot-shards needs-enumeration --base <sha>` checks the committed changes
 through HEAD. Changes to the project manifests, the inventory check itself or
 any Swift source compiled into a snapshot target trigger Xcode discovery.
-This includes shared helpers such as `Where/WhereUI/Tests/Support/TestStore.swift`.
+This includes shared helpers such as `Apple/Apps/Where/WhereUI/Tests/Support/TestStore.swift`.
 Even a helper can introduce a test outside the suite roots. The CircleCI unit
 worker checks the source inventory against the entire compiled snapshot scheme,
 including when no unit tests are assigned. Missing history requires enumeration.

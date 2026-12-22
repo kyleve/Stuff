@@ -115,7 +115,7 @@ struct SnapshotReferenceURLTests {
             directory = parent
         }
         let source = directory.appendingPathComponent(
-            "Where/WhereUI/SnapshotTests/DataSettingsViewSnapshotTests.swift",
+            "Apple/Apps/Where/WhereUI/SnapshotTests/DataSettingsViewSnapshotTests.swift",
         )
         try #require(FileManager.default.fileExists(atPath: source.path))
         let url = snapshotReferenceURL(

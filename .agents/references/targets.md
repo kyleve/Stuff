@@ -4,7 +4,7 @@
 
 - Declare libraries in [`Package.swift`](../../Package.swift). A new module also ships a `README.md` and `AGENTS.md` as described in [Per-module docs](repository-docs.md#per-module-docs).
 - Keep each iOS test bundle with its host. [`Apps/Project.swift`](../../Apps/Project.swift) declares apps, extensions, and tests that run inside a product app, such as `WhereTests`. [`Tests/Project.swift`](../../Tests/Project.swift) declares `StuffTestHost` and the library and snapshot bundles that use it through `unitTests`.
-- Pass repository paths through Tuist’s `Path` API, for example `sources: .paths(["//Where/WhereCore/Tests/**"])` and `resources: [.glob(pattern: "//Where/Where/Resources/**")]`. The typed arguments resolve `//` from the checkout root. Bare glob strings bypass that lookup. Test selection reads the same literal paths to match Git changes to bundles.
+- Pass repository paths through Tuist’s `Path` API, for example `sources: .paths(["//Apple/Apps/Where/WhereCore/Tests/**"])` and `resources: [.glob(pattern: "//Apple/Apps/Where/Where/Resources/**")]`. The typed arguments resolve `//` from the checkout root. Bare glob strings bypass that lookup. Test selection reads the same literal paths to match Git changes to bundles.
 - [`Workspace.swift`](../../Workspace.swift) combines the projects and defines the aggregate test schemes. [`TestSuites.swift`](../../Tuist/ProjectDescriptionHelpers/TestSuites.swift) shares test settings and group membership across manifests.
 - **Ordinary iOS tests** run through two shared schemes. Register each new ordinary bundle in `ordinaryTests` in `TestSuites.swift` with the project that owns it. This also creates its individual scheme. `Stuff-iOS-Tests` keeps individual bundles for focused runs. `Stuff-iOS-FullTests` runs the complete suite and compiles selected libraries' tests into a single serial bundle. Group a library only after verifying shared-state cleanup, resource lookup and module-level reporting. GitHub runs host-side tests through `./test --skip-architecture PeriscopeMacrosTests`.
 - **Documentation-only PRs**: Both CI providers use [`Tools/CI/ci_changes.py`](../../Tools/CI/ci_changes.py) to classify the complete PR diff. Eligible changes to Markdown and files under the top-level `Plans/` directory skip expensive jobs while preserving required check names. A non-forced merge can reuse verified PR results when the base, landed tree and reclassified inputs match. A mixed head that skipped work for a documentation update cannot prove the merge. Manual full runs execute all checks. See [the CI selection contract](../../Tools/AGENTS.md#ci-selection) and [tooling overview](../../Tools/README.md#documentation-only-ci).
@@ -35,7 +35,7 @@ set a stylesheet under one environment key and Broadway read the default
 through another copy of the key.
 
 Run `./test --all` when changing how these modules link. Running `WhereUITests`
-alone missed the original regression. [`WhereStylesheetEnvironmentTests.updatesResolvedStylesWithEnvironmentChanges`](../../Where/WhereUI/Tests/WhereStylesheetTests.swift)
+alone missed the original regression. [`WhereStylesheetEnvironmentTests.updatesResolvedStylesWithEnvironmentChanges`](../../Apple/Apps/Where/WhereUI/Tests/WhereStylesheetTests.swift)
 checks that the stylesheet follows the root's traits across the module boundary.
 
 ## Deployment
@@ -43,12 +43,12 @@ checks that the stylesheet follows the root's traits across the module boundary.
 [`ProjectSettings.swift`](../../Tuist/ProjectDescriptionHelpers/ProjectSettings.swift) sets the default destinations, minimum iOS version, and signing team for both projects.
 [`Apps/Project.swift`](../../Apps/Project.swift) declares app-specific destinations such as Mac Catalyst for RegionViewer.
 The package also supports macOS for host-side tools and tests. To get the app onto a connected iPhone without the Xcode UI, use
-[`./Where/install`](../../Where/install). That command is macOS-only. It needs a signing team
+[`./Apple/Apps/Where/install`](../../Apple/Apps/Where/install). That command is macOS-only. It needs a signing team
 configured once via `./ide --team-id` (see
-[`Where/AGENTS.md`](../../Where/Guidance/installation.md#installing-to-a-device)). Its `--dry-run`
+[Where installation guidance](../../Apple/Apps/Where/Guidance/installation.md#installing-to-a-device)). Its `--dry-run`
 resolves the exact physical device without generating, building, installing,
 or launching.
-For remote installs, [`./Where/archive`](../../Where/archive) exports a signed Where
+For remote installs, [`./Apple/Apps/Where/archive`](../../Apple/Apps/Where/archive) exports a signed Where
 Development IPA. The opt-in [GitHub distribution workflow](../../.github/workflows/installer-distribution.yml)
 publishes enabled registered apps on `main` and PRs labeled `installable` through a controller from `main`.
 The app registry selects identities; the signing registry selects schemes, products, and targets.
@@ -63,5 +63,5 @@ when adding an app. `./signing setup --app <id>` prepares signing and enables a 
 Add `--pr <number>` to prepare its PR source and request publication. Use `--dry-run` to preview setup.
 `InstallerKitTests` and `InstallerKitUITests` run in `Stuff-iOS-Tests`.
 `InstallerKitUISnapshotTests` runs in `StuffSnapshotTests`. Read
-[`Where/DISTRIBUTION.md`](../../Where/DISTRIBUTION.md) for signing and account setup;
-[`Where/AGENTS.md`](../../Where/Guidance/installation.md#installing-to-a-device) owns its invariants.
+[`Apple/Apps/Where/DISTRIBUTION.md`](../../Apple/Apps/Where/DISTRIBUTION.md) for signing and account setup;
+[Where installation guidance](../../Apple/Apps/Where/Guidance/installation.md#installing-to-a-device) owns its invariants.

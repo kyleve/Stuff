@@ -15,9 +15,9 @@ verification of CloudKit's implementation or notification delivery.
 ## Boundary and source correspondence
 
 Source correspondence rechecked for the 2026-11-17 unified-access revision following `a0f844ec9`. The model now includes a local domain and transitions between local and cloud operation. Fixed recording eligibility remains a model assumption.
-[DataCompatibilityCoordinator](../../../Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift)
-owns the local decision; [CloudKitDataCompatibilityTransport](../../../Where/WhereCore/Sources/Compatibility/CloudKitDataCompatibilityTransport.swift)
-owns conditional metadata saves; [DataCompatibilityReceipt](../../../Where/WhereCore/Sources/Compatibility/DataCompatibilityReceipt.swift)
+[DataCompatibilityCoordinator](../../../Apple/Apps/Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift)
+owns the local decision; [CloudKitDataCompatibilityTransport](../../../Apple/Apps/Where/WhereCore/Sources/Compatibility/CloudKitDataCompatibilityTransport.swift)
+owns conditional metadata saves; [DataCompatibilityReceipt](../../../Apple/Apps/Where/WhereCore/Sources/Compatibility/DataCompatibilityReceipt.swift)
 owns the atomic device-local receipt. Scope teardown is in
 [CompatibilityLockout](../CompatibilityLockout/README.md).
 
@@ -129,7 +129,7 @@ All negative traces were inspected, including their final values:
 - `broken-local-publication`: local eligibility takes the save lane and commits into the ghost local target.
 - `broken-local-cloud-admission`: local version-2 evidence survives a switch to cloud version 1, and the broken cache shortcut admits the viewer without cloud publication. The first trace switches before the local receipt save, showing that even an observed local floor cannot substitute for cloud evidence.
 
-Relevant [DataCompatibilityCoordinatorTests](../../../Where/WhereCore/Tests/DataCompatibilityCoordinatorTests.swift)
+Relevant [DataCompatibilityCoordinatorTests](../../../Apple/Apps/Where/WhereCore/Tests/DataCompatibilityCoordinatorTests.swift)
 include `onlyRecorderCanAdvanceAndWaitingViewerRecovers`,
 `missingPermissionCannotAdvance`, `removedInstallationCannotPublishOnRelaunch`,
 `uncertainUpgradeRequiresReadback`, `conflictWithNewerWriterBlocksInsteadOfDowngrading`,

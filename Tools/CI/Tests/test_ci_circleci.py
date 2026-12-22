@@ -257,7 +257,9 @@ class CICircleCITests(unittest.TestCase):
         )
 
     def test_native_edits_with_or_without_models_select_a_candidate(self):
-        self.repo.write("Where/WhereCore/Tests/ReconcileTests.swift", "// test\n")
+        self.repo.write(
+            "Apple/Apps/Where/WhereCore/Tests/ReconcileTests.swift", "// test\n"
+        )
         self.assertEqual(
             self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], CANDIDATE
         )
@@ -268,7 +270,9 @@ class CICircleCITests(unittest.TestCase):
             self.request(CI_HEAD_SHA=head, CI_MANUAL_FULL_GATE="true")["parameters"],
             FULL,
         )
-        self.repo.write("Where/WhereCore/Sources/Reconcile.swift", "// code\n")
+        self.repo.write(
+            "Apple/Apps/Where/WhereCore/Sources/Reconcile.swift", "// code\n"
+        )
         self.assertEqual(
             self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], CANDIDATE
         )
@@ -300,7 +304,7 @@ class CICircleCITests(unittest.TestCase):
     def test_incomplete_event_empty_diff_or_broken_preflight_prohibits_a_candidate(
         self,
     ):
-        self.repo.write("Where/WhereUI/Tests/Example.swift", "Test")
+        self.repo.write("Apple/Apps/Where/WhereUI/Tests/Example.swift", "Test")
         head = self.repo.commit()
         self.assertEqual(self.request(CI_HEAD_SHA=head)["parameters"], CANDIDATE)
         for override in (

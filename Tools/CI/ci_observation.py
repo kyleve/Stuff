@@ -75,7 +75,9 @@ def by_step(root, flags):
         "Ruby tool tests": ["ruby:Tools/Tests"],
         "CircleCI helper tests": ["python:.circleci/Tests"],
         "Snapshot shard plan": ["snapshot-shards:check"],
-        "RegionKit boundary converter tests": ["python:Where/RegionKit/Tools"],
+        "RegionKit boundary converter tests": [
+            "python:Apple/Apps/Where/RegionKit/Tools"
+        ],
         "Subway Mosaic lint": ["mosaic:eslint", "mosaic:stylelint"],
         "Subway Mosaic publication checks": list(PUBLICATION),
         "Additional workspace checks": [

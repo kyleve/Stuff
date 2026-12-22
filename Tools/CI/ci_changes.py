@@ -281,7 +281,7 @@ def _inputs(changes, scope):
         f"Running native validation for the {scope}.",
         specs,
         run_boundary_tests=any(
-            path.startswith("Where/RegionKit/Tools/")
+            path.startswith("Apple/Apps/Where/RegionKit/Tools/")
             or path
             in {
                 ".github/workflows/ci.yml",

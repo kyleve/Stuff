@@ -26,7 +26,7 @@ When a module separates theme definitions from its base stylesheet:
 - Keep theme values and theme-specific trait decisions in the definition. Keep application limited to assigning resolved fields.
 - Use `BModeVarying` for paired light/dark values, selected with the slice's explicit mode.
 - Test inheritance, explicit zero overrides, and preservation of unrelated component state.
-- For Where's concrete contract, follow the [module theme rules](../../../../Where/WhereUI/AGENTS.md).
+- For Where's concrete contract, follow the [module theme rules](../../../../Apple/Apps/Where/WhereUI/AGENTS.md).
 
 Organize tokens by ownership:
 
@@ -97,7 +97,7 @@ Before finishing a UI change:
 These repository rules override generic SwiftUI skill advice about direct
 trait reads and `@ScaledMetric`. Do not modify downloaded external skills.
 
-See the WhereUI [design-system guide](../../../../Where/WhereUI/README.md#design-system)
+See the WhereUI [design-system guide](../../../../Apple/Apps/Where/WhereUI/README.md#design-system)
 for the fullest production example and PeriscopeTools/Flyover for smaller
 module-owned stylesheets.
 

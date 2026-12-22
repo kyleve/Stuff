@@ -112,7 +112,7 @@ class SubwayArchiveTests(unittest.TestCase):
         self.assertEqual(self.plan(), "action=skip\nsha=\nchannel=\n")
 
     def test_superseded_app_change_still_needs_a_build(self):
-        self.repo.write("Where/Where/App.swift", "new app code")
+        self.repo.write("Apple/Apps/Where/Where/App.swift", "new app code")
         self.before = self.repo.commit()
         self.repo.write("Web/SubwayMosaic/src/sign.ts", "third edit")
         self.head = self.repo.commit()

@@ -149,7 +149,7 @@ composition root.
 
 Repair either violation by accepting the existing dependency through an
 initializer or the established launch hook. Change the allowed scope only when
-the corresponding composition design changes in `Where/AGENTS.md`. Delete the
+the corresponding composition design changes in `Apple/Apps/Where/AGENTS.md`. Delete the
 rules if every guarded construction path becomes inaccessible outside its owner at compile time.
 
 The live location source uses Bumper's standard `constructionOwnership` shaper. TheButtonHeist's

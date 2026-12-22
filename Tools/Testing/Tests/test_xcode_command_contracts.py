@@ -409,7 +409,8 @@ class XcodeCommandContractTests(unittest.TestCase):
             fixture.command_log(),
         )
         self.assertIn(
-            "ruby Where/Tools/Tests/upgrade_backup_test.rb", fixture.command_log()
+            "ruby Apple/Apps/Where/Tools/Tests/upgrade_backup_test.rb",
+            fixture.command_log(),
         )
 
     def test_host_regression_failure_fails_the_command(self):
@@ -673,7 +674,9 @@ class XcodeCommandContractTests(unittest.TestCase):
     def test_artifact_consumer_skips_host_checks_owned_by_a_separate_invocation(self):
         fixture = self.fixture()
         artifacts = fixture.test_artifacts("Stuff-iOS-Tests")
-        flyover_fixture = fixture.root / "Apple/Shared/Flyover/Tools/Tests/flyover_test.sh"
+        flyover_fixture = (
+            fixture.root / "Apple/Shared/Flyover/Tools/Tests/flyover_test.sh"
+        )
         flyover_fixture.parent.mkdir(parents=True)
         fixture._write_executable(flyover_fixture, "#!/bin/bash\nexit 99\n")
 

@@ -757,9 +757,12 @@ fi
         step = next(
             step
             for step in jobs["test-tools"]["steps"]
-            if "unittest discover -s Where/RegionKit/Tools " in step.get("run", "")
+            if "unittest discover -s Apple/Apps/Where/RegionKit/Tools "
+            in step.get("run", "")
         )
-        self.assertIn("Where/RegionKit/Tools/requirements-boundaries.txt", step["run"])
+        self.assertIn(
+            "Apple/Apps/Where/RegionKit/Tools/requirements-boundaries.txt", step["run"]
+        )
         self.assertIn("needs.changes.outputs.run_boundary_tests", step["if"])
 
     def test_mac_jobs_require_the_review_runner(self):
@@ -1080,8 +1083,8 @@ fi
         ]
         editor = "Web/SubwayMosaic/src/sign.ts"
         model = "Specifications/Where/Lifecycle/Lifecycle.tla"
-        production = "Where/WhereCore/Sources/Core.swift"
-        test = "Where/WhereCore/Tests/Replica.swift"
+        production = "Apple/Apps/Where/WhereCore/Sources/Core.swift"
+        test = "Apple/Apps/Where/WhereCore/Tests/Replica.swift"
         reader = "MrReview/App/Sources/Scene.swift"
         cases = (
             ("pull_request", ["README.md"], set(), ""),

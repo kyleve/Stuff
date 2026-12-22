@@ -14,7 +14,7 @@ The archive command supplies `iCloudContainerEnvironment` to Xcode at export.
 Before CircleCI stages the IPA for upload, it checks the host executable’s signed iCloud environment.
 A provisioning profile can authorize both databases, so inspecting the profile alone would miss a wrong export.
 Apps without this setting keep Xcode’s default export behavior.
-See [Where setup](../../Where/DISTRIBUTION.md#one-time-setup) for the shared signing repository and Apple account checklist.
+See [Where setup](../../Apple/Apps/Where/DISTRIBUTION.md#one-time-setup) for the shared signing repository and Apple account checklist.
 
 The [app library](https://kyleve.github.io/Stuff/apps/) at `/apps/` shows only the latest successful `main` build for each app.
 `/apps/<app-id>/` lists that app's PR builds.
@@ -94,7 +94,7 @@ Each app has a separate GitHub artifact and concurrency group.
 
 ### Automated signing setup
 
-Use the shared [Apple account and signing setup](../../Where/DISTRIBUTION.md#one-time-setup) first.
+Use the shared [Apple account and signing setup](../../Apple/Apps/Where/DISTRIBUTION.md#one-time-setup) first.
 Complete phase 1 for each new app, even when the team already distributes other apps.
 `./signing setup` creates or refreshes certificates and profiles through Match. It does not create Apple App IDs or configure capabilities.
 Match fails if a required bundle identifier does not exist on the selected team.
@@ -183,7 +183,7 @@ The installer uses the shared CircleCI transport, which preserves HTTP errors fo
 Pipeline and workflow discovery retry HTTP 404 responses within the polling deadline.
 The selected source supplies build code, but never the signing descriptor, Fastfile, Gemfile, or controller.
 
-[Where's setup guide](../../Where/DISTRIBUTION.md) lists its signing secrets and device checks.
+[Where's setup guide](../../Apple/Apps/Where/DISTRIBUTION.md) lists its signing secrets and device checks.
 New apps reuse publication and update logic. They do not need another site or a copy of the Swift engine.
 
 ## Website development

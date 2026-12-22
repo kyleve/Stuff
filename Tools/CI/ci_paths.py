@@ -142,15 +142,42 @@ INDEPENDENT_INPUTS = (
 )
 
 
-def shared_test_path(path: str) -> str:
-    """Apply the same test policy to adjacent groups and shared tests."""
-    if path.startswith("Tools/SnapshotTests/") or not test_group(path):
-        return path
-    return re.sub(r"^Tools/[A-Za-z]\w*/Tests/", "Tools/Tests/", path, flags=re.ASCII)
+# Shortcuts are narrower than discovery. Only direct cases in a group, an
+# Apple family or a module of that family can stand in for Tools/Tests.
+# Use the same shapes to reject native globs covering future command tests.
+GROUP_TEST_ROOTS = (
+    "Tools/*/Tests",
+    "Apple/Apps/*/Tools/Tests/Commands",
+    "Apple/Apps/*/*/Tools/Tests/Commands",
+    "Apple/Shared/*/Tools/Tests/Commands",
+    "Apple/Shared/*/*/Tools/Tests/Commands",
+)
+
+
+def group_test_root(directory: str, *, include_parents: bool = False) -> bool:
+    parts = directory.split("/")
+
+    def matches(part, expected):
+        if expected != "*":
+            return part == expected
+        if part == "SnapshotTests" or (
+            parts[0] == "Apple" and part in {"Sources", "Resources", "Tests", "Tools"}
+        ):
+            return False
+        return re.fullmatch(r"[A-Za-z]\w*", part, re.ASCII) is not None
+
+    for pattern in GROUP_TEST_ROOTS:
+        root = pattern.split("/")
+        if len(parts) == len(root) or (include_parents and len(parts) < len(root)):
+            if all(matches(part, token) for part, token in zip(parts, root)):
+                return True
+    return False
 
 
 def independent_input(path: str) -> IndependentInput | None:
-    path = shared_test_path(path)
+    directory, _, name = path.rpartition("/")
+    if test_group(path) and group_test_root(directory):
+        path = f"Tools/Tests/{name}"
     return next((rule for rule in INDEPENDENT_INPUTS if rule.matches(path)), None)
 
 

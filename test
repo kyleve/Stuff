@@ -534,7 +534,7 @@ backup_upgrader_is_needed() {
 
 if backup_upgrader_is_needed; then
     echo "==> Testing backup upgrader"
-    run_observed_suite backup:upgrader mise exec -- ruby Where/Tools/Tests/upgrade_backup_test.rb
+    run_observed_suite backup:upgrader mise exec -- ruby Apple/Apps/Where/Tools/Tests/upgrade_backup_test.rb
 fi
 
 # The importable progress filter reads xcodebuild output from stdin. Keeping it

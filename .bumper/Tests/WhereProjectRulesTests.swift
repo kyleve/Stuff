@@ -7,12 +7,12 @@ struct WhereProjectRulesTests {
     func `compatibility transport belongs to the regular runtime`() throws {
         let source = "func assemble() { _ = CloudKitDataCompatibilityTransport(containerIdentifier: \"test\") }"
         let allowed = try evaluate(
-            path: "Where/Where/Sources/RegularApplicationRuntime.swift",
+            path: "Apple/Apps/Where/Where/Sources/RegularApplicationRuntime.swift",
             component: .app,
             source: source,
         )
         let rejected = try evaluate(
-            path: "Where/WhereUI/Sources/Model/CompetingCompatibilityOwner.swift",
+            path: "Apple/Apps/Where/WhereUI/Sources/Model/CompetingCompatibilityOwner.swift",
             component: .whereUI,
             source: source,
         )
@@ -27,12 +27,12 @@ struct WhereProjectRulesTests {
     func `system reserved regions use one geometry adapter`() throws {
         let source = "let regions = proxy.reservedRegions(kind: .division, options: .includeInactive, layoutDirectionBehavior: .fixed)"
         let allowed = try evaluate(
-            path: "Where/WhereUI/Sources/Shared/AdaptivePaneGeometry.swift",
+            path: "Apple/Apps/Where/WhereUI/Sources/Shared/AdaptivePaneGeometry.swift",
             component: .whereUI,
             source: source,
         )
         let rejected = try evaluate(
-            path: "Where/WhereUI/Sources/Primary/LocationsView.swift",
+            path: "Apple/Apps/Where/WhereUI/Sources/Primary/LocationsView.swift",
             component: .whereUI,
             source: source,
         )
@@ -43,12 +43,12 @@ struct WhereProjectRulesTests {
     @Test
     func `production store opens at process composition roots`() throws {
         let allowed = try evaluate(
-            path: "Where/WhereUI/Sources/Launch/WhereLaunch.swift",
+            path: "Apple/Apps/Where/WhereUI/Sources/Launch/WhereLaunch.swift",
             component: .whereUI,
             source: "func open() throws { _ = try SwiftDataStore.make() }",
         )
         let rejectedPath: RelativeFilePath =
-            "Where/WhereUI/Sources/Model/CompetingStoreOwner.swift"
+            "Apple/Apps/Where/WhereUI/Sources/Model/CompetingStoreOwner.swift"
         let rejected = try evaluate(
             path: rejectedPath,
             component: .whereUI,
@@ -72,12 +72,12 @@ struct WhereProjectRulesTests {
     @Test
     func `unsafe isolation stays in documented lifecycle owners`() throws {
         let allowed = try evaluate(
-            path: "Where/WhereUI/Sources/Model/WhereSession.swift",
+            path: "Apple/Apps/Where/WhereUI/Sources/Model/WhereSession.swift",
             component: .whereUI,
             source: "final class Session { nonisolated(unsafe) var task: Task<Void, Never>? }",
         )
         let rejectedPath: RelativeFilePath =
-            "Where/WhereUI/Sources/Model/CompetingSession.swift"
+            "Apple/Apps/Where/WhereUI/Sources/Model/CompetingSession.swift"
         let rejected = try evaluate(
             path: rejectedPath,
             component: .whereUI,
@@ -95,7 +95,7 @@ struct WhereProjectRulesTests {
     @Test
     func `preconcurrency is not a production escape hatch`() throws {
         let path: RelativeFilePath =
-            "Where/WhereCore/Sources/LegacyDependency.swift"
+            "Apple/Apps/Where/WhereCore/Sources/LegacyDependency.swift"
         let report = try evaluate(
             path: path,
             component: .whereCore,
@@ -119,17 +119,17 @@ struct WhereProjectRulesTests {
     func `WhereServices assembly stays in Core and preview support`(_ expression: String) throws {
         let source = "func assemble() -> WhereServices { \(expression) }"
         let core = try evaluate(
-            path: "Where/WhereCore/Sources/WhereServices.swift",
+            path: "Apple/Apps/Where/WhereCore/Sources/WhereServices.swift",
             component: .whereCore,
             source: source,
         )
         let preview = try evaluate(
-            path: "Where/WhereUI/Sources/Preview/PreviewSupport.swift",
+            path: "Apple/Apps/Where/WhereUI/Sources/Preview/PreviewSupport.swift",
             component: .whereUI,
             source: source,
         )
         let test = try evaluate(
-            path: "Where/WhereIntents/Tests/IntentFixture.swift",
+            path: "Apple/Apps/Where/WhereIntents/Tests/IntentFixture.swift",
             component: .loggingTests,
             source: source,
         )
@@ -139,7 +139,7 @@ struct WhereProjectRulesTests {
             source: source,
         )
         let rejectedPath: RelativeFilePath =
-            "Where/WhereIntents/Sources/CompetingServices.swift"
+            "Apple/Apps/Where/WhereIntents/Sources/CompetingServices.swift"
         let rejected = try evaluate(
             path: rejectedPath,
             component: .whereIntents,
@@ -164,7 +164,7 @@ struct WhereProjectRulesTests {
         "Self.forTesting(store: store, locationSource: source)",
     ])
     func `Self factories belong to their enclosing extension`(_ expression: String) throws {
-        let path: RelativeFilePath = "Where/WhereIntents/Sources/CompetingServices.swift"
+        let path: RelativeFilePath = "Apple/Apps/Where/WhereIntents/Sources/CompetingServices.swift"
         let method = "static func assemble(store: Store, source: Source) -> Self { \(expression) }"
         for owner in ["WhereServices", "WhereCore.WhereServices"] {
             let report = try evaluate(
@@ -192,7 +192,7 @@ struct WhereProjectRulesTests {
     @Test
     func `injection and unrelated factories are outside the services ownership rule`() throws {
         let report = try evaluate(
-            path: "Where/WhereUI/Sources/Model/InjectedServices.swift",
+            path: "Apple/Apps/Where/WhereUI/Sources/Model/InjectedServices.swift",
             component: .whereUI,
             source: """
             func use(_ services: WhereServices) {
@@ -215,12 +215,12 @@ struct WhereProjectRulesTests {
     @Test
     func `only InstallationLocation constructs the live location source`() throws {
         let allowed = try evaluate(
-            path: "Where/WhereUI/Sources/Launch/InstallationLocation.swift",
+            path: "Apple/Apps/Where/WhereUI/Sources/Launch/InstallationLocation.swift",
             component: .whereUI,
             source: "func assemble() { _ = InstallationLocation(makeSource: { CoreLocationSource() }) }",
         )
         let rejectedPath: RelativeFilePath =
-            "Where/WhereIntents/Sources/CompetingLocationSource.swift"
+            "Apple/Apps/Where/WhereIntents/Sources/CompetingLocationSource.swift"
         let rejected = try evaluate(
             path: rejectedPath,
             component: .whereIntents,
@@ -228,7 +228,7 @@ struct WhereProjectRulesTests {
         )
 
         let formerOwner = try evaluate(
-            path: "Where/WhereUI/Sources/Launch/WhereLaunch.swift",
+            path: "Apple/Apps/Where/WhereUI/Sources/Launch/WhereLaunch.swift",
             component: .whereUI,
             source: "func assemble() { _ = InstallationLocation(makeSource: { CoreLocationSource() }) }",
         )
@@ -245,17 +245,17 @@ struct WhereProjectRulesTests {
     @Test
     func `Log event types stay in logging directories`() throws {
         let appAllowed = try evaluate(
-            path: "Where/Where/Sources/Logging/WhereAppLog.swift",
+            path: "Apple/Apps/Where/Where/Sources/Logging/WhereAppLog.swift",
             component: .app,
             source: "enum WhereAppLog {}",
         )
         let allowed = try evaluate(
-            path: "Where/WhereUI/Sources/Logging/ScreenLog.swift",
+            path: "Apple/Apps/Where/WhereUI/Sources/Logging/ScreenLog.swift",
             component: .whereUI,
             source: "enum ScreenLog {}",
         )
         let rejectedPath: RelativeFilePath =
-            "Where/WhereUI/Sources/Model/ScreenLog.swift"
+            "Apple/Apps/Where/WhereUI/Sources/Model/ScreenLog.swift"
         let rejected = try evaluate(
             path: rejectedPath,
             component: .whereUI,
@@ -273,24 +273,24 @@ struct WhereProjectRulesTests {
     @Test
     func `Where uses explicit Gregorian calendars`() throws {
         let intentsAllowed = try evaluate(
-            path: "Where/WhereIntents/Sources/CalendarUse.swift",
+            path: "Apple/Apps/Where/WhereIntents/Sources/CalendarUse.swift",
             component: .whereIntents,
             source: "let calendar = Calendar.whereIntents",
         )
         let uiAllowed = try evaluate(
-            path: "Where/WhereUI/Sources/CalendarUse.swift",
+            path: "Apple/Apps/Where/WhereUI/Sources/CalendarUse.swift",
             component: .whereUI,
             source: "let calendar = Calendar(identifier: .gregorian)",
         )
         let intentsRejectedPath: RelativeFilePath =
-            "Where/WhereIntents/Sources/DriftingCalendar.swift"
+            "Apple/Apps/Where/WhereIntents/Sources/DriftingCalendar.swift"
         let intentsRejected = try evaluate(
             path: intentsRejectedPath,
             component: .whereIntents,
             source: "let calendar = Calendar.current",
         )
         let uiRejectedPath: RelativeFilePath =
-            "Where/WhereUI/Sources/DriftingCalendar.swift"
+            "Apple/Apps/Where/WhereUI/Sources/DriftingCalendar.swift"
         let uiRejected = try evaluate(
             path: uiRejectedPath,
             component: .whereUI,
@@ -318,17 +318,17 @@ struct WhereProjectRulesTests {
     @Test
     func `WhereStore mutations stay inside perform transactions`() throws {
         let allowed = try evaluate(
-            path: "Where/WhereCore/Sources/Journal.swift",
+            path: "Apple/Apps/Where/WhereCore/Sources/Journal.swift",
             component: .whereCore,
             source: "func save() async throws { try await store.perform { try await store.add(sample: sample) } }",
         )
         let currentGenerationAllowed = try evaluate(
-            path: "Where/WhereCore/Sources/CurrentGenerationJournal.swift",
+            path: "Apple/Apps/Where/WhereCore/Sources/CurrentGenerationJournal.swift",
             component: .whereCore,
             source: "func save() async throws { try await store.performInCurrentGeneration { try await store.add(sample: sample) } }",
         )
         let rejectedPath: RelativeFilePath =
-            "Where/WhereCore/Sources/CompetingWriter.swift"
+            "Apple/Apps/Where/WhereCore/Sources/CompetingWriter.swift"
         let rejected = try evaluate(
             path: rejectedPath,
             component: .whereCore,
@@ -346,12 +346,12 @@ struct WhereProjectRulesTests {
     @Test
     func `sample attribution revisions require a guarded transaction`() throws {
         let allowed = try evaluate(
-            path: "Where/WhereCore/Sources/Corrections.swift",
+            path: "Apple/Apps/Where/WhereCore/Sources/Corrections.swift",
             component: .whereCore,
             source: "func apply() async throws { try await store.perform(expectedDataGenerationID: generation) { try await store.addSampleAttributionRevision(revision) } }",
         )
         let rejected = try evaluate(
-            path: "Where/WhereCore/Sources/UnguardedCorrections.swift",
+            path: "Apple/Apps/Where/WhereCore/Sources/UnguardedCorrections.swift",
             component: .whereCore,
             source: "func apply() async throws { try await store.addSampleAttributionRevision(revision) }",
         )
@@ -362,12 +362,12 @@ struct WhereProjectRulesTests {
     @Test
     func `AppShortcutsProvider stays in the app target`() throws {
         let allowed = try evaluate(
-            path: "Where/Where/Sources/WhereShortcuts.swift",
+            path: "Apple/Apps/Where/Where/Sources/WhereShortcuts.swift",
             component: .app,
             source: "struct WhereShortcuts: AppShortcutsProvider {}",
         )
         let rejectedPath: RelativeFilePath =
-            "Where/WhereIntents/Sources/WhereShortcuts.swift"
+            "Apple/Apps/Where/WhereIntents/Sources/WhereShortcuts.swift"
         let rejected = try evaluate(
             path: rejectedPath,
             component: .whereIntents,
@@ -384,17 +384,17 @@ struct WhereProjectRulesTests {
     @Test
     func `production logging uses typed facades`() throws {
         let allowed = try evaluate(
-            path: "Where/WhereCore/Sources/Worker.swift",
+            path: "Apple/Apps/Where/WhereCore/Sources/Worker.swift",
             component: .whereCore,
             source: "func run() { WhereLog.root(WorkerLog.self) { .completed } }",
         )
         let printRejected = try evaluate(
-            path: "Where/WhereCore/Sources/PrintingWorker.swift",
+            path: "Apple/Apps/Where/WhereCore/Sources/PrintingWorker.swift",
             component: .whereCore,
             source: "func run() { print(\"done\") }",
         )
         let osLogRejected = try evaluate(
-            path: "Where/WhereUI/Sources/LoggingScreen.swift",
+            path: "Apple/Apps/Where/WhereUI/Sources/LoggingScreen.swift",
             component: .whereUI,
             source: "import OSLog\nstruct LoggingScreen {}",
         )
@@ -407,19 +407,19 @@ struct WhereProjectRulesTests {
     @Test(arguments: [WhereComponent.whereUI, .whereWidgetUI, .widgets])
     func `previewable components include an in-file preview`(component: WhereComponent) throws {
         let allowed = try evaluate(
-            path: "Where/WhereUI/Sources/PreviewedView.swift",
+            path: "Apple/Apps/Where/WhereUI/Sources/PreviewedView.swift",
             component: component,
             source: "struct PreviewedView: View {}\n#Preview { PreviewedView() }",
         )
         let rejectedPath: RelativeFilePath =
-            "Where/WhereUI/Sources/UnpreviewedView.swift"
+            "Apple/Apps/Where/WhereUI/Sources/UnpreviewedView.swift"
         let rejected = try evaluate(
             path: rejectedPath,
             component: component,
             source: "struct UnpreviewedView: View {}",
         )
         let coreView = try evaluate(
-            path: "Where/WhereCore/Sources/DomainView.swift",
+            path: "Apple/Apps/Where/WhereCore/Sources/DomainView.swift",
             component: .whereCore,
             source: "struct DomainView: View {}",
         )

@@ -139,7 +139,7 @@ class DocumentationFollowupTests(unittest.TestCase):
 
     def test_repeated_docs_need_the_original_where_tests_and_models(self):
         write_model(self.repo.root, "Sync")
-        self.change("Where/WhereCore/Tests/Sync.swift", "// cancelled")
+        self.change("Apple/Apps/Where/WhereCore/Tests/Sync.swift", "// cancelled")
         ran = self.change()
         middle = self.change("Plans/Proposal/figures.md")
         previous = self.change("Plans/Proposal/chart.svg")
@@ -235,7 +235,7 @@ class DocumentationFollowupTests(unittest.TestCase):
         self.actions.assert_not_called()
 
     def test_checkout_must_match_the_merge_of_the_event_revisions(self):
-        self.change("Where/WhereUI/Tests/Widget.swift", "// test")
+        self.change("Apple/Apps/Where/WhereUI/Tests/Widget.swift", "// test")
         head = self.change()
         self.repo.git("switch", "main")
         base = self.change("main.py", "# main")
@@ -255,17 +255,20 @@ class DocumentationFollowupTests(unittest.TestCase):
         self.repo.git("switch", "main")
         base = self.change("Other.md")
         self.repo.git("switch", "topic")
-        self.change("Where/WhereUI/Tests/Widget.swift", "// test")
+        self.change("Apple/Apps/Where/WhereUI/Tests/Widget.swift", "// test")
         self.repo.git("merge", "--no-ff", "--no-commit", "main")
         self.change()
         self.assertFalse(self.classify(base=base).skip_validation)
         self.actions.assert_not_called()
 
     def test_another_bundle_or_policy_change_needs_its_own_validation(self):
-        self.change("Where/WhereUI/Tests/Widget.swift", "// test")
+        self.change("Apple/Apps/Where/WhereUI/Tests/Widget.swift", "// test")
         self.change()
         self.assertTrue(self.classify().skip_validation)
-        for path in ("Where/WhereCore/Tests/Store.swift", ".circleci/selection.py"):
+        for path in (
+            "Apple/Apps/Where/WhereCore/Tests/Store.swift",
+            ".circleci/selection.py",
+        ):
             with self.subTest(path=path):
                 self.change(path, "// new input")
                 self.assertFalse(self.classify().skip_validation)
@@ -296,7 +299,7 @@ class DocumentationFollowupTests(unittest.TestCase):
         self.get.assert_not_called()
 
     def test_fork_stale_event_and_api_errors_preserve_normal_selection(self):
-        code = self.change("Where/WhereCore/Tests/Test.swift", "// test")
+        code = self.change("Apple/Apps/Where/WhereCore/Tests/Test.swift", "// test")
         self.change()
         self.pr["head"]["repo"]["full_name"] = "fork/Stuff"
         self.assertEqual(self.classify().selection, "native")

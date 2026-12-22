@@ -1,6 +1,6 @@
 # Ingestor quiesce
 
-Models [`LocationIngestor.quiesce()`](../../../Where/WhereCore/Sources/Location/LocationIngestor.swift)
+Models [`LocationIngestor.quiesce()`](../../../Apple/Apps/Where/WhereCore/Sources/Location/LocationIngestor.swift)
 during reset: once quiesce completes, no sample persist may land after teardown.
 
 ## Correspondence
@@ -23,7 +23,7 @@ during reset: once quiesce completes, no sample persist may land after teardown.
 **Verified for these model bounds and assumptions** on `Current.cfg`.
 `Broken.cfg` (accepts samples through quiesce) falsifies `NoPersistAfterQuiesceDone`.
 
-Swift guard: [`LocationIngestorTests.quiesceStopsPersistingFurtherSamples`](../../../Where/WhereCore/Tests/LocationIngestorTests.swift).
+Swift guard: [`LocationIngestorTests.quiesceStopsPersistingFurtherSamples`](../../../Apple/Apps/Where/WhereCore/Tests/LocationIngestorTests.swift).
 
 Outbox save failure is covered by
 `LocationIngestorTests.failedOutboxWriteStopsRecordingWithTheSampleStillInMemory`. Retry eviction

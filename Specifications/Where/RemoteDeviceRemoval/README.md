@@ -16,14 +16,14 @@ filtering, or rejoin identity rotation invalidate the result until this correspo
 
 | Model state or action | Production counterpart |
 | --- | --- |
-| `publishedRemovals` | Immutable [`RecordingDeviceRemoval`](../../../Where/WhereCore/Sources/Devices/RecordingDeviceRemoval.swift) tombstones available to CloudKit |
+| `publishedRemovals` | Immutable [`RecordingDeviceRemoval`](../../../Apple/Apps/Where/WhereCore/Sources/Devices/RecordingDeviceRemoval.swift) tombstones available to CloudKit |
 | `readerRemovals` / `targetRemovals` | Independently imported tombstones at a history-reading replica and the removed installation |
 | `publishedAdvisories` / `readerAdvisories` | Profile creation or a nickname edit on `RecordingDeviceProfile`, and a target-owned `RecordingDeviceCheckIn` |
 | `readerLastOldEvent` | A deliberately broken whole-device/LWW design used only by the negative control. current production never derives removal from arrival order |
 | `readerSamples` | Old-identity GPS samples that may sync before or after any device row |
-| `VisibleOldSamples` | [`LocationHistoryReader`](../../../Where/WhereCore/Sources/Devices/LocationHistoryReader.swift) applying `RecordingDeviceRemovalFilter.visibleSamples` on every user-facing read |
+| `VisibleOldSamples` | [`LocationHistoryReader`](../../../Apple/Apps/Where/WhereCore/Sources/Devices/LocationHistoryReader.swift) applying `RecordingDeviceRemovalFilter.visibleSamples` on every user-facing read |
 | `targetNotification` | The `WhereStore.changes()` ping forwarded after a CloudKit remote import |
-| `reading` | [`DeviceRecordingController.applyObservedChange()`](../../../Where/WhereCore/Sources/Devices/DeviceRecordingController.swift) entering its exclusive lane and taking a generation-pinned policy snapshot |
+| `reading` | [`DeviceRecordingController.applyObservedChange()`](../../../Apple/Apps/Where/WhereCore/Sources/Devices/DeviceRecordingController.swift) entering its exclusive lane and taking a generation-pinned policy snapshot |
 | `revoking` | `reconcileLocked` has resolved a removal and is about to call `LocationIngestor.revokeRecordingAuthorization()` |
 | `clearing` | Physical recording is stopped while `discardRetryBacklog()` durably removes queued old-identity samples |
 | `retired` | The controller has published `.removed` and rejects the old identity as terminal |
@@ -116,12 +116,12 @@ deadlock error.
 
 The production obligations are guarded deterministically by:
 
-- [`DeviceRecordingControllerTests.removalStopsCurrentIdentityAndPublishesTerminalState`](../../../Where/WhereCore/Tests/DeviceRecordingControllerTests.swift)
-- [`WhereSessionTrackingTests.remoteRemovalStopsThisDevice`](../../../Where/WhereUI/Tests/WhereSessionTrackingTests.swift)
-- [`RecordingDeviceRemovalFilterTests.hidesTargetSamplesAtAndAfterTheEarliestRemoval`](../../../Where/WhereCore/Tests/RecordingDeviceRemovalFilterTests.swift)
-- [`ReportReaderTests.yearReportDetailsAppliesDeviceRecordingCutoffs`](../../../Where/WhereCore/Tests/ReportReaderTests.swift)
-- [`SwiftDataStoreTests.removalTombstonesSurviveDataGenerationRotation`](../../../Where/WhereCore/Tests/SwiftDataStoreTests.swift)
-- [`InstallationRecordingContextStoreTests.rejoinPersistsANewIdentityWithRecordingDefaultedOff`](../../../Where/WhereUI/Tests/InstallationRecordingContextStoreTests.swift)
+- [`DeviceRecordingControllerTests.removalStopsCurrentIdentityAndPublishesTerminalState`](../../../Apple/Apps/Where/WhereCore/Tests/DeviceRecordingControllerTests.swift)
+- [`WhereSessionTrackingTests.remoteRemovalStopsThisDevice`](../../../Apple/Apps/Where/WhereUI/Tests/WhereSessionTrackingTests.swift)
+- [`RecordingDeviceRemovalFilterTests.hidesTargetSamplesAtAndAfterTheEarliestRemoval`](../../../Apple/Apps/Where/WhereCore/Tests/RecordingDeviceRemovalFilterTests.swift)
+- [`ReportReaderTests.yearReportDetailsAppliesDeviceRecordingCutoffs`](../../../Apple/Apps/Where/WhereCore/Tests/ReportReaderTests.swift)
+- [`SwiftDataStoreTests.removalTombstonesSurviveDataGenerationRotation`](../../../Apple/Apps/Where/WhereCore/Tests/SwiftDataStoreTests.swift)
+- [`InstallationRecordingContextStoreTests.rejoinPersistsANewIdentityWithRecordingDefaultedOff`](../../../Apple/Apps/Where/WhereUI/Tests/InstallationRecordingContextStoreTests.swift)
 
 ## Run it
 

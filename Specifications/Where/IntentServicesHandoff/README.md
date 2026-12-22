@@ -1,6 +1,6 @@
 # IntentServices handoff
 
-Models [`IntentServices`](../../../Where/WhereIntents/Sources/IntentServices.swift): the App Intents
+Models [`IntentServices`](../../../Apple/Apps/Where/WhereIntents/Sources/IntentServices.swift): the App Intents
 stack must never self-open a store. at most one installed stack is authoritative. 
 parked intents resume exactly once. `clear()` forces later callers to park until
 the next `install(_:)`.
@@ -27,6 +27,6 @@ the next `install(_:)`.
 **Verified for these model bounds and assumptions** on `Current.cfg`.
 `Broken.cfg` (fallback `make()`) falsifies `NoSelfCreate`.
 
-Swift guard: [`IntentServicesTests.clearWhileParkedResumesOnTheNextInstall`](../../../Where/WhereIntents/Tests/IntentServicesTests.swift).
+Swift guard: [`IntentServicesTests.clearWhileParkedResumesOnTheNextInstall`](../../../Apple/Apps/Where/WhereIntents/Tests/IntentServicesTests.swift).
 
 Run: `./tla-check IntentServicesHandoff`

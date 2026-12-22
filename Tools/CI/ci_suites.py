@@ -89,7 +89,7 @@ def _command(suite: str) -> str:
         "flyover:command": "bash Apple/Shared/Flyover/Tools/Tests/flyover_test.sh",
         "flyover:load-atlas": "bash Apple/Shared/Flyover/Tools/Tests/flyover_test.sh",
         "attribution:generator": "ruby Apple/Shared/CreditKit/Tools/Tests/generate_attribution_test.rb",
-        "backup:upgrader": "ruby Where/Tools/Tests/upgrade_backup_test.rb",
+        "backup:upgrader": "ruby Apple/Apps/Where/Tools/Tests/upgrade_backup_test.rb",
         "PeriscopeMacrosTests": "./test --skip-architecture PeriscopeMacrosTests",
         "architecture:config": "swift run bumper config .",
         "architecture:rules": "swift run bumper test .",

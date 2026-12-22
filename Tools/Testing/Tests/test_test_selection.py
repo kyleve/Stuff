@@ -535,12 +535,12 @@ class SelectionCommandTests(SelectionCommandFixture):
         project = self.root / "Tests/Project.swift"
         project.write_text(
             project.read_text()
-            .replace("Shared/Core/Tests", "Where/WhereCore/Tests")
+            .replace("Shared/Core/Tests", "Apple/Apps/Where/WhereCore/Tests")
             .replace("CoreTests", "WhereCoreTests")
         )
         self.git("add", "Tests/Project.swift")
         self.git("commit", "-qm", "Where fixture")
-        self.write("Where/WhereCore/Tests/ReplayTests.swift", "test")
+        self.write("Apple/Apps/Where/WhereCore/Tests/ReplayTests.swift", "test")
         write_model(self.root, "Replay")
         self.write("Plans/review/README.md", "notes")
         report = self.preview("--base", "HEAD")

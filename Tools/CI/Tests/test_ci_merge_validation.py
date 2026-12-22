@@ -241,14 +241,18 @@ class MergedValidationTests(unittest.TestCase):
     def test_tests_and_source_pushes_require_every_model_and_native_coverage(self):
         write_model(self.repo.root, "Compaction")
         write_model(self.repo.root, "Visibility")
-        self.squash("tests", "Where/WhereCore/Tests/Replica.swift", "// test")
+        self.squash(
+            "tests", "Apple/Apps/Where/WhereCore/Tests/Replica.swift", "// test"
+        )
         self.assert_requires_landed_specs(("Compaction", "Visibility"))
         self.native.reset_mock()
-        self.squash("source", "Where/WhereCore/Sources/Replica.swift", "// code")
+        self.squash(
+            "source", "Apple/Apps/Where/WhereCore/Sources/Replica.swift", "// code"
+        )
         self.assert_requires_landed_specs(("Compaction", "Visibility"))
 
     def test_same_tree_cannot_reuse_a_selection_with_a_different_merge_base(self):
-        self.squash("tests", "Where/WhereUI/Tests/Widget.swift", "// test")
+        self.squash("tests", "Apple/Apps/Where/WhereUI/Tests/Widget.swift", "// test")
         divergent = self.repo.git(
             "commit-tree", self.tree, "-p", self.old_main, "-m", "Unrelated branch"
         )
@@ -262,7 +266,7 @@ class MergedValidationTests(unittest.TestCase):
         self.native.assert_not_called()
 
     def test_squash_outside_local_history_requires_pinned_ancestry(self):
-        self.squash("tests", "Where/WhereUI/Tests/Widget.swift", "// test")
+        self.squash("tests", "Apple/Apps/Where/WhereUI/Tests/Widget.swift", "// test")
         head = "e" * 40
         self.pr["head"]["sha"] = head
         self.responses[f"git/commits/{head}"] = {
@@ -299,7 +303,9 @@ class MergedValidationTests(unittest.TestCase):
 
     def test_circleci_full_push_checks_affected_models_even_without_a_base_sha(self):
         write_model(self.repo.root, "Compaction")
-        self.squash("source", "Where/WhereCore/Sources/Replica.swift", "// code")
+        self.squash(
+            "source", "Apple/Apps/Where/WhereCore/Sources/Replica.swift", "// code"
+        )
         self.responses["activity?ref=refs/heads/main&per_page=1"] = [self.main_update()]
         self.require_proof("native")
         self.assertFalse(self.classify(base="").skip_validation)

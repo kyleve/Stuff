@@ -174,7 +174,7 @@ let package = Package(
             dependencies: [
                 .target(name: "PeriscopeCore"),
             ],
-            path: "Where/RegionKit/Sources",
+            path: "Apple/Apps/Where/RegionKit/Sources",
             resources: [
                 .process("Resources/Localizable.xcstrings"),
                 .process("Resources/regions.json"),
@@ -186,7 +186,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Capture", package: "capture-ios"),
             ],
-            path: "Where/WhereCrashReporting/Sources",
+            path: "Apple/Apps/Where/WhereCrashReporting/Sources",
         ),
         .target(
             name: "WhereCore",
@@ -198,7 +198,7 @@ let package = Package(
                 .target(name: "RegionKit"),
                 .product(name: "ZIPFoundation", package: "ZIPFoundation"),
             ],
-            path: "Where/WhereCore/Sources",
+            path: "Apple/Apps/Where/WhereCore/Sources",
             exclude: [
                 "DataResolution/AGENTS.md",
                 "DataResolution/CLAUDE.md",
@@ -216,7 +216,7 @@ let package = Package(
                 .target(name: "WhereCore"),
                 .product(name: "SFSafeSymbols", package: "SFSafeSymbols"),
             ],
-            path: "Where/WherePresentation/Sources",
+            path: "Apple/Apps/Where/WherePresentation/Sources",
             resources: [.process("Resources")],
         ),
         .target(
@@ -230,7 +230,7 @@ let package = Package(
                 .target(name: "WherePresentation"),
                 .product(name: "SFSafeSymbols", package: "SFSafeSymbols"),
             ],
-            path: "Where/WhereWidgetUI/Sources",
+            path: "Apple/Apps/Where/WhereWidgetUI/Sources",
             resources: [.process("Resources")],
         ),
         .target(
@@ -255,7 +255,7 @@ let package = Package(
                 .target(name: "Inspector"),
                 .product(name: "SFSafeSymbols", package: "SFSafeSymbols"),
             ],
-            path: "Where/WhereUI/Sources",
+            path: "Apple/Apps/Where/WhereUI/Sources",
             resources: [
                 .process("Resources"),
             ],
@@ -269,7 +269,7 @@ let package = Package(
                 .target(name: "WherePresentation"),
                 .target(name: "WhereUI"),
             ],
-            path: "Where/WhereIntents/Sources",
+            path: "Apple/Apps/Where/WhereIntents/Sources",
             resources: [
                 .process("Resources"),
             ],

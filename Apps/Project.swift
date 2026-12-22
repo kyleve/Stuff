@@ -226,8 +226,8 @@ let project = Project(
                     "Where checks your location in the background so it can log which region you're in each day.",
                 ),
             ]),
-            sources: .paths(["//Where/Where/Sources/**"]),
-            resources: [.glob(pattern: "//Where/Where/Resources/**")],
+            sources: .paths(["//Apple/Apps/Where/Where/Sources/**"]),
+            resources: [.glob(pattern: "//Apple/Apps/Where/Where/Resources/**")],
             // Tuist links Capture statically and leaves its privacy manifest behind.
             // Embedding the XCFramework lets Xcode select the platform slice and keep
             // the manifest in Capture.framework without copying the static library.
@@ -247,7 +247,7 @@ let project = Project(
             // false` so an unchanged source tree still re-stamps a new commit.
             scripts: [
                 .post(
-                    path: "//Where/Where/Scripts/stamp-build-info.sh",
+                    path: "//Apple/Apps/Where/Where/Scripts/stamp-build-info.sh",
                     name: "Stamp Build Info",
                     basedOnDependencyAnalysis: false,
                 ),
@@ -296,8 +296,8 @@ let project = Project(
                     "NSExtensionPointIdentifier": .string("com.apple.widgetkit-extension"),
                 ]),
             ]),
-            sources: .paths(["//Where/WhereWidgets/Sources/**"]),
-            resources: [.glob(pattern: "//Where/WhereWidgets/Resources/**")],
+            sources: .paths(["//Apple/Apps/Where/WhereWidgets/Sources/**"]),
+            resources: [.glob(pattern: "//Apple/Apps/Where/WhereWidgets/Resources/**")],
             entitlements: whereAppGroupEntitlements,
             dependencies: [
                 .external(name: "PeriscopeCore"),
@@ -335,8 +335,8 @@ let project = Project(
                     ]),
                 ]),
             ]),
-            sources: .paths(["//Where/WhereShareExtension/Sources/**"]),
-            resources: [.glob(pattern: "//Where/WhereShareExtension/Resources/**")],
+            sources: .paths(["//Apple/Apps/Where/WhereShareExtension/Sources/**"]),
+            resources: [.glob(pattern: "//Apple/Apps/Where/WhereShareExtension/Resources/**")],
             entitlements: whereAppGroupEntitlements,
             dependencies: [
                 .external(name: "PeriscopeCore"),
@@ -360,8 +360,8 @@ let project = Project(
                 "UILaunchScreen": .dictionary([:]),
                 "UIApplicationSupportsIndirectInputEvents": .boolean(true),
             ]),
-            sources: .paths(["//Where/RegionViewer/Sources/**"]),
-            resources: [.glob(pattern: "//Where/RegionViewer/Resources/**")],
+            sources: .paths(["//Apple/Apps/Where/RegionViewer/Sources/**"]),
+            resources: [.glob(pattern: "//Apple/Apps/Where/RegionViewer/Resources/**")],
             // No App Group entitlement — the viewer only reads bundled GeoJSON
             // (embedded via the RegionKit dependency), never the app's store.
             dependencies: [
@@ -383,7 +383,7 @@ let project = Project(
             product: .unitTests,
             bundleId: "com.stuff.where.tests",
             deploymentTargets: deployment,
-            sources: .paths(["//Where/Where/Tests/**"]),
+            sources: .paths(["//Apple/Apps/Where/Where/Tests/**"]),
             dependencies: [
                 .target(name: "Where"),
                 .external(name: "CreditKit"),

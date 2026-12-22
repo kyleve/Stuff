@@ -5,7 +5,8 @@ let whereProjectRules = RuleSet {
     whereServicesCompositionOwnershipRule
     Rules.constructionOwnership(
         "CoreLocationSource",
-        allowed: RuleScope.files(["Where/WhereUI/Sources/Launch/InstallationLocation.swift"])
+        allowed: RuleScope
+            .files(["Apple/Apps/Where/WhereUI/Sources/Launch/InstallationLocation.swift"])
             .union(nonWhereProductionScope),
         id: "where.live_location_source_ownership",
     )
@@ -16,7 +17,7 @@ let whereProjectRules = RuleSet {
     )
     Rules.constructionOwnership(
         "CloudKitDataCompatibilityTransport",
-        allowed: RuleScope.files(["Where/Where/Sources/RegularApplicationRuntime.swift"])
+        allowed: RuleScope.files(["Apple/Apps/Where/Where/Sources/RegularApplicationRuntime.swift"])
             .union(nonWhereProductionScope),
         id: "where.compatibility_transport_ownership",
     )
@@ -31,7 +32,7 @@ let whereProjectRules = RuleSet {
 }
 
 private let whereProductionScope = RuleScope { file in
-    file.path.rawValue.hasPrefix("Where/") && file.path.rawValue.contains("/Sources/")
+    file.path.rawValue.hasPrefix("Apple/Apps/Where/") && file.path.rawValue.contains("/Sources/")
 }
 
 private let nonWhereProductionScope = RuleScope { file in
@@ -40,7 +41,7 @@ private let nonWhereProductionScope = RuleScope { file in
 
 private let whereServicesConstructionScope = RuleScope
     .component(WhereComponent.whereCore)
-    .union(.files(["Where/WhereUI/Sources/Preview/PreviewSupport.swift"]))
+    .union(.files(["Apple/Apps/Where/WhereUI/Sources/Preview/PreviewSupport.swift"]))
 
 private let whereServicesCompositionOwnershipRule = Rules.files(
     "where.services_composition_ownership",
@@ -100,17 +101,17 @@ private func implicitFactoryResultType(of call: FunctionCallExprSyntax) -> Strin
 }
 
 private let whereLoggingScope = RuleScope
-    .under("Where/RegionKit/Sources/Logging")
-    .union(.under("Where/Where/Sources/Logging"))
-    .union(.under("Where/WhereCore/Sources/Logging"))
-    .union(.under("Where/WhereUI/Sources/Logging"))
-    .union(.under("Where/WhereIntents/Sources/Logging"))
-    .union(.under("Where/WhereWidgets/Sources/Logging"))
-    .union(.under("Where/WhereShareExtension/Sources/Logging"))
+    .under("Apple/Apps/Where/RegionKit/Sources/Logging")
+    .union(.under("Apple/Apps/Where/Where/Sources/Logging"))
+    .union(.under("Apple/Apps/Where/WhereCore/Sources/Logging"))
+    .union(.under("Apple/Apps/Where/WhereUI/Sources/Logging"))
+    .union(.under("Apple/Apps/Where/WhereIntents/Sources/Logging"))
+    .union(.under("Apple/Apps/Where/WhereWidgets/Sources/Logging"))
+    .union(.under("Apple/Apps/Where/WhereShareExtension/Sources/Logging"))
 
 private let productionStoreOpeningPaths: Set<RelativeFilePath> = [
-    "Where/WhereUI/Sources/Launch/WhereLaunch.swift",
-    "Where/WhereShareExtension/Sources/ShareEvidenceModel.swift",
+    "Apple/Apps/Where/WhereUI/Sources/Launch/WhereLaunch.swift",
+    "Apple/Apps/Where/WhereShareExtension/Sources/ShareEvidenceModel.swift",
 ]
 
 private let productionStoreOpeningRule = Rules.files(
@@ -137,11 +138,11 @@ private let productionStoreOpeningRule = Rules.files(
 }
 
 private let documentedUnsafeConcurrencyPaths: Set<RelativeFilePath> = [
-    "Where/WhereCore/Sources/DataResolution/DataIssueScanner.swift",
-    "Where/WhereCore/Sources/Persistence/SwiftDataStore.swift",
-    "Where/WhereCore/Sources/RegionAttribution.swift",
-    "Where/WhereUI/Sources/Model/WhereSession.swift",
-    "Where/WhereUI/Sources/Model/YearReportModel.swift",
+    "Apple/Apps/Where/WhereCore/Sources/DataResolution/DataIssueScanner.swift",
+    "Apple/Apps/Where/WhereCore/Sources/Persistence/SwiftDataStore.swift",
+    "Apple/Apps/Where/WhereCore/Sources/RegionAttribution.swift",
+    "Apple/Apps/Where/WhereUI/Sources/Model/WhereSession.swift",
+    "Apple/Apps/Where/WhereUI/Sources/Model/YearReportModel.swift",
 ]
 
 private let checkedConcurrencyBoundaryRule = Rules.files(
@@ -374,7 +375,7 @@ private let reservedRegionLayoutOwnershipRule = Rules.files(
     summary: "WhereUI reads system reserved regions through its shared geometry adapter.",
     scope: .component(WhereComponent.whereUI),
 ) { file in
-    guard file.path.rawValue != "Where/WhereUI/Sources/Shared/AdaptivePaneGeometry.swift"
+    guard file.path.rawValue != "Apple/Apps/Where/WhereUI/Sources/Shared/AdaptivePaneGeometry.swift"
     else { return [] }
     return functionCalls()
         .filter { match in

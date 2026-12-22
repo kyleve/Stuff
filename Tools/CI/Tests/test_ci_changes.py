@@ -127,7 +127,7 @@ class CIChangesTests(unittest.TestCase):
 
     def test_combined_selection_cannot_drop_an_independent_worker(self):
         self.repo.write("Web/SubwayMosaic/src/editor.ts", "edit")
-        self.repo.write("Where/WhereCore/Sources/Core.swift", "edit")
+        self.repo.write("Apple/Apps/Where/WhereCore/Sources/Core.swift", "edit")
         self.repo.commit()
         selected = self.decision()
         self.assertEqual(selected.selection, "native")
@@ -190,6 +190,11 @@ class CIChangesTests(unittest.TestCase):
 
     def test_tooling_scope_excludes_undiscovered_tests_fixtures_and_shared_inputs(self):
         for path in (
+            "Apple/Shared/CreditKit/Tools/Tests/generate_attribution_test.rb",
+            "Apple/Apps/Where/RegionKit/Tools/Tests/test_convert_boundaries.py",
+            "Apple/Apps/Where/Tools/Tests/Commands/Fixtures/test_page.py",
+            "Apple/Apps/Where/Sources/Tools/Tests/Commands/test_page.py",
+            "Apple/Apps/Where/Tools/Tests/Commands/nested/test_page.py",
             "Tools/Tests/Fixtures/test_page.py",
             "Tools/Tests/other/test_page.py",
             "Tools/Fixtures/Tests/test_page.py",
@@ -221,6 +226,9 @@ class CIChangesTests(unittest.TestCase):
         for path, selection in (
             ("Tools/Reports/Tests/test_week.py", "tools"),
             ("Tools/New/Tests/command_test.rb", "tools"),
+            ("Apple/Shared/CreditKit/Tools/Tests/Commands/graph_test.rb", "tools"),
+            ("Apple/Apps/Example/Tools/Tests/Commands/test_archive.py", "tools"),
+            ("Apple/Apps/Example/Kit/Tools/Tests/Commands/region_test.rb", "tools"),
             ("Web/Flyover/src/pages/index.astro", "web"),
             ("Web/Flyover/playwright.config.ts", "web"),
             ("Web/Flyover/tests/browser/quality.spec.ts", "web"),
@@ -283,7 +291,9 @@ class CIChangesTests(unittest.TestCase):
         self.assertFalse(self.decision(base="").subway_mosaic_only)
 
     def test_test_edits_and_specs_have_independent_owners(self):
-        self.repo.write("Where/WhereCore/Tests/Helpers/Replica.swift", "// helper")
+        self.repo.write(
+            "Apple/Apps/Where/WhereCore/Tests/Helpers/Replica.swift", "// helper"
+        )
         self.repo.write("Plans/review/figure.svg", "<svg/>")
         self.repo.write("Shared/CloudSyncKit/ROADMAP.md", "Docs")
         self.repo.commit()
@@ -313,7 +323,7 @@ class CIChangesTests(unittest.TestCase):
         for path, expected in (
             ("MrReview/App/Scene.swift", "review"),
             ("Web/SubwayMosaic/src/app.ts", "mosaic"),
-            ("Where/WhereCore/Sources/Core.swift", "native"),
+            ("Apple/Apps/Where/WhereCore/Sources/Core.swift", "native"),
         ):
             with self.subTest(path=path):
                 self.repo.write(path, "input")
@@ -704,9 +714,9 @@ class CIChangesTests(unittest.TestCase):
 
     def test_boundary_inputs_select_the_fixture_suite(self):
         for path in (
-            "Where/RegionKit/Tools/convert_boundaries.py",
-            "Where/RegionKit/Tools/Tests/test_tracking_accuracy.py",
-            "Where/RegionKit/Tools/requirements-boundaries.txt",
+            "Apple/Apps/Where/RegionKit/Tools/convert_boundaries.py",
+            "Apple/Apps/Where/RegionKit/Tools/Tests/test_tracking_accuracy.py",
+            "Apple/Apps/Where/RegionKit/Tools/requirements-boundaries.txt",
             ".github/workflows/ci.yml",
             ".mise.toml",
             "Tools/CI/ci_changes.py",
@@ -718,7 +728,7 @@ class CIChangesTests(unittest.TestCase):
                 self.assertTrue(self.decision(base=before).run_boundary_tests)
 
     def test_removing_a_boundary_input_from_its_directory_runs_the_suite(self):
-        original = "Where/RegionKit/Tools/tracking_accuracy.py"
+        original = "Apple/Apps/Where/RegionKit/Tools/tracking_accuracy.py"
         self.repo.write(original, "fixture = True\n")
         base = self.repo.commit()
         self.repo.git("mv", original, "moved.py")

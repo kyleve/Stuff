@@ -10,7 +10,7 @@ require "set"
 require "tmpdir"
 
 # Orchestrate the repository upgrader and independently verify its output. Manifest
-# transformations belong exclusively in Where/Tools/upgrade-backup.rb.
+# transformations belong exclusively in Apple/Apps/Where/Tools/upgrade-backup.rb.
 class UpgradeAndVerify
   PRESERVED_COLLECTIONS = %w[
     samples evidence manualDays dismissedIssues trackedRegions
@@ -41,7 +41,7 @@ class UpgradeAndVerify
     @input = File.expand_path(arguments.fetch(0))
     @output = File.expand_path(arguments[1] || default_output(@input))
     @repo_root = Pathname.new(__dir__).join("../../../..").expand_path.to_s
-    @upgrader = File.join(@repo_root, "Where/Tools/upgrade-backup.rb")
+    @upgrader = File.join(@repo_root, "Apple/Apps/Where/Tools/upgrade-backup.rb")
   end
 
   def run
