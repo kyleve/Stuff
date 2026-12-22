@@ -780,7 +780,17 @@ An [unsupported experimental development copy](04-where.md#replacing-an-experime
 
 Keep `.resyncRequired` across restart while a fresh download is needed. Stay locked with Retry while offline or while [an upload is uncertain](03-transport.md#test-a-development-replacement). Preserve device-only consent and account and version checks. Install the replacement and retire the old queue together only after [verifying the download](03-transport.md#verify-the-first-download). This local replacement sends no tombstones and never resets the shared history.
 
+### Notify the app about discarded saves
+
+Let the consumer register an optional callback on the [store](#check-access-before-editing) before recovery starts. When forced resync after confirmed expiry discards unpublished saves, send one local summary after the verified replacement is durable and admitted. The editor that made those saves may already be gone. Recovery proceeds even if nobody listens.
+
+**Proposed payload.** Report why the saves were discarded, the number of distinct outer saves and the affected [model types](#describe-the-sync-model). For example, a sheet moves the shared day of two stays and the editor saves once. The summary reports one unpublished save affecting `PlannedStay`. Count only the [discarded synced changes](03-transport.md#test-a-forced-resync). Exclude drafts, unchanged validation inputs and preserved local fields. Keep trip values, coordinates, object IDs and queue internals out of the summary.
+
+**Proposed delivery.** Prepare the summary before retiring the queue. After installation, check that the replacement session still has access and dispatch outside the transaction. Drop a delayed callback on a switch, even if the original account returns. A crash before installation must produce no callback. If the process exits after installation, the consumer can miss the callback. Keep no durable notification queue or copies of the edits for this purpose.
+
 ## Refinement and resume point
+
+December 21 · test the [discard callback](#notify-the-app-about-discarded-saves) with a nested save, a restart and a session change.
 
 December 21 · [restart during checkpoint refresh](#replace-an-expired-copy) with an eligible unpublished edit and an incomplete import.
 

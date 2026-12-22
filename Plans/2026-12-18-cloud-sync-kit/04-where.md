@@ -156,6 +156,8 @@ In the [independent edit example](README.md#what-should-survive-a-save), the pho
 
 Repeat that trip with [forced resync after expiry](03-transport.md#test-a-forced-resync). If the tablet saved March 12 while allowed to edit but never published it, the calendar can return to **Spain through March 10**. If the service accepted the extension but the receipt was lost, require **Spain through March 12**. Verify the calendar and reports agree after restart. An upgrade cannot establish expiry. [Confirmed account departure](#switching-icloud-accounts) independently discards the local copy.
 
+Register the [optional store callback](02-local-contexts.md#notify-the-app-about-discarded-saves) before launch recovery in the consumer test. With a live listener, require one summary for the unpublished stay extension and none for the lost receipt. Repeat in the background with no listener. Require the same calendar and access decision. Where decides whether to show a notice. Opening the verified copy requires no acknowledgment.
+
 Replay [the two matching drafts](02-local-contexts.md#what-the-commit-tree-preserves) in the stay editor. Apply [the linked action](02-local-contexts.md#declaring-a-linked-move) in the sheet. Undo the newest sheet as a unit. Both dates revert together and a region chosen earlier in the parent survives. In the [separate single-stay example](02-local-contexts.md#rolling-back-a-child), save arrival and departure as two children. The editor can undo departure first and then arrival. On a second installation, verify that a canceled parent publishes nothing and that the surviving changes appear together only after the parent saves.
 
 Send the outer save containing the sheet’s linked move with [a manifest and one part](03-transport.md#verify-the-published-manifest), then repeat with a manifest and several parts. In both runs the receiving calendar must move the first departure and second arrival together from March 10 to March 12. Withhold the manifest or a required part in each run and verify both dates stay on March 10. The test world controls delivery. Where reads the calendar through its usual context in both runs. Repeat with an [independent March 5 arrival](03-transport.md#verify-the-original-dates). The calendar and forecast must keep March 5 even though the phone checked the move against March 1.
@@ -406,6 +408,8 @@ Keep the [two-phone trial](../2026-11-29-where-sync-rollout/01-two-phone-trial.m
 Require an independently verified restore, a trustworthy first read, a way to prevent obsolete writes and recovery after interruption. Rehearse with disposable data on supported builds. Compare stored facts, authors and derived results on two devices and a clean reader. For example, if the replacement writes a correction whose region the prior build would discard, restoring that binary could destroy the correction. Establish the last safe rollback point and rehearse recovery with a compatible reader beyond that point. Keep the old authority in force pending an approved transition.
 
 ## Refinement and resume point
+
+December 21 · check [the March 12 extension](#prove-one-workflow-before-moving-the-rest) with and without a discard listener.
 
 December 21 · [withhold the manifest](#prove-one-workflow-before-moving-the-rest) even for a one-part move. Require both stays to remain unchanged until verification.
 

@@ -699,6 +699,10 @@ While allowed to edit, the tablet [extends a trip from March 10 to March 12](REA
 
 In the last case, start downloading March 10 **before** the service accepts March 12. Finish after expiry. Even if the service still has March 12, installing the old download would lose it on the tablet. Require the replacement to cover all changes accepted through expiry. Fetch missing changes or restart the download before installing it.
 
+For the [discard callback](02-local-contexts.md#notify-the-app-about-discarded-saves), compare pending outer commit IDs with [verified publication evidence](#which-commits-were-published) through expiry, after delayed writes from the old copy can no longer publish. Only the second row discards an unpublished save. An interrupted replacement, ordinary checkpoint refresh, sign-out, account switch or development replacement must not emit this event.
+
+Mix both outcomes in one forced resync. The service published the stay extension but the tablet lost the reply. A separate GPS save never published, even though all its parts reached staging. Keep both queued through restart. Complete replacement with a listener attached and require one summary for the GPS save alone. Repeat after the phone changes the departure back to March 10. The published extension must still be excluded from the summary. Finally, leave both saves unpublished. Expect one callback covering two outer saves, even after duplicate deliveries.
+
 Also challenge [01’s assumption that a writer never reuses a sequence](experiment-results.md#when-a-lost-edit-matters). Restore local counter 4 after the original tablet already issued save 5. Complete a verified replacement before allowing a new save. Its identity must differ from the old 5, even if 5 never published. Replay the expired upload in the second case and the delayed receipt in the third. Neither can acknowledge, overwrite or establish coverage of the new save. Try a fresh writer identity when a restored copy cannot establish the next safe sequence.
 
 The [01a model](../../Where/Specifications/CloudSyncKitCompaction/README.md#proposed-correspondence) treats every refresh as recoverable. Its verification is stale for these paths. Extend the PlusCal model before relying on expiry. Separate evidence of expiry, an upload already in flight, downloaded data and local replacement. Test a restart during replacement. Keep `PublishedSurvives` unconditional and check installed coverage separately. Require each pending edit to remain queued or covered unless the device [confirmed sign-out or a switch](#when-the-icloud-account-changes) for that copy or installed a verified replacement for that edit's copy after confirmed expiry or under the [development exception](#test-a-development-replacement). After expiry, reject late attempts from the expired copy.
@@ -721,6 +725,8 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 - **On reconnect.** Show that older edits and deletes cannot destroy unseen incompatible data. Delayed required dependencies need recovery or an explicit unavailable result. Empty history and an incomplete download must remain distinguishable.
 
 ## Refinement and resume point
+
+December 21 · verify [which pending saves were discarded](#test-a-forced-resync) when only one of two uploads reached publication.
 
 December 21 · exercise [retirement during a download](#when-a-download-outlives-its-commit) with a paused tablet. Measure how often [retention triggers](README.md#how-often-would-compaction-run) lead to cleanup and how often a reader needs the replacement.
 
