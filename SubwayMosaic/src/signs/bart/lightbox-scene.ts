@@ -209,23 +209,23 @@ export function buildLightbox(scene: THREE.Scene, face: THREE.Texture, lighting:
     key.position.set(-5, lighting === 'sunset' ? 0.7 : 4, 3);
     scene.add(sky, key);
 
-    // All options share a 656 × 108 plate. The physical rim overlaps the
+    // All options share a 656 × 88 plate. The physical rim overlaps the
     // existing printed border only, leaving the four exit symbols intact.
     const powder = new THREE.MeshStandardMaterial({ color: 0x222327, roughness: 0.47, metalness: 0.51 });
     const joint = new THREE.MeshStandardMaterial({ color: 0x0a0a0c, roughness: 0.79 });
     const chrome = new THREE.MeshStandardMaterial({ color: 0x838384, roughness: 0.35, metalness: 0.91 });
-    box(scene, powder, [6.6, 1.12, 0.35], [0, 0, -0.205], 0.023);
-    box(scene, joint, [6.59, 1.11, 0.04], [0, 0, -0.026], 0.012);
-    place(scene, new THREE.PlaneGeometry(6.56, 1.08), diffuser(face, 'fluorescent'), 0, 0, 0);
+    box(scene, powder, [6.6, .92, 0.35], [0, 0, -0.205], 0.023);
+    box(scene, joint, [6.59, .91, 0.04], [0, 0, -0.026], 0.012);
+    place(scene, new THREE.PlaneGeometry(6.56, .88), diffuser(face, 'fluorescent'), 0, 0, 0);
     const seam = new THREE.MeshBasicMaterial({ color: 0x9babc1 });
     const lip = new THREE.MeshStandardMaterial({ color: 0x323139, emissive: 0x283039, roughness: .43, metalness: .38 });
     for (const side of [-1, 1]) {
-        box(scene, lip, [6.44, .025, .025], [0, side * .473, 0], .006);
-        box(scene, seam, [6.41, .006, .008], [0, side * .459, .008]);
-        box(scene, powder, [6.6, 0.076, 0.09], [0, side * 0.522, -0.02], 0.006);
-        box(scene, powder, [0.068, 0.984, 0.09], [side * 3.266, 0, -0.02], 0.006);
-        row(scene, joint, [0.018, 0.009, 0.15], [side * 2.7 - 0.32, -0.56, -0.21], 0.038, 18);
-        for (const y of [-0.52, 0.52]) {
+        box(scene, lip, [6.44, .025, .025], [0, side * .373, 0], .006);
+        box(scene, seam, [6.41, .006, .008], [0, side * .359, .008]);
+        box(scene, powder, [6.6, 0.076, 0.09], [0, side * 0.422, -0.02], 0.006);
+        box(scene, powder, [0.068, 0.784, 0.09], [side * 3.266, 0, -0.02], 0.006);
+        row(scene, joint, [0.018, 0.009, 0.15], [side * 2.7 - 0.32, -0.46, -0.21], 0.038, 18);
+        for (const y of [-0.42, 0.42]) {
             const screw = new THREE.CylinderGeometry(0.011, 0.011, 0.008, 6);
             place(scene, screw, chrome, side * 3.23, y, 0.025).rotation.x = Math.PI / 2;
         }
@@ -239,11 +239,11 @@ export function buildLightbox(scene: THREE.Scene, face: THREE.Texture, lighting:
         const reflected = new THREE.PointLight(0xd3e4ff, 3.4, 4.8);
         reflected.position.set(x, -.12, -.61);
         scene.add(reflected);
-        box(scene, powder, [0.26, 0.095, 0.22], [x, 0.603, -0.18], 0.013);
+        box(scene, powder, [0.26, 0.095, 0.22], [x, 0.503, -0.18], 0.013);
         box(scene, powder, [0.25, 0.2, 0.26], [x, 1.92, -0.18], 0.016);
-        place(scene, new THREE.CylinderGeometry(0.03, 0.03, 1.24, 12), powder, x, 1.23, -0.18);
+        place(scene, new THREE.CylinderGeometry(0.03, 0.03, 1.34, 12), powder, x, 1.18, -0.18);
         const cable = new THREE.CatmullRomCurve3([
-            new THREE.Vector3(x + side * 0.135, 0.55, -0.19), new THREE.Vector3(x + side * 0.1, 0.78, -0.19),
+            new THREE.Vector3(x + side * 0.135, 0.45, -0.19), new THREE.Vector3(x + side * 0.1, 0.78, -0.19),
             new THREE.Vector3(x, 0.86, -0.19), new THREE.Vector3(x, 1.31, -0.19),
         ]);
         place(scene, new THREE.TubeGeometry(cable, 12, 0.019, 7, false), joint, 0, 0, 0);

@@ -1,3 +1,4 @@
+import { familyFor } from '../signs/agencies.ts';
 import { isFlat, type Artwork } from '../signs/signs.ts';
 import { modelSurface } from '../rendering/context.ts';
 import type { ExportFrame } from '../mosaic/layout.ts';
@@ -12,7 +13,7 @@ async function encodePng(canvas: HTMLCanvasElement, name: string) {
     return new File([blob], name + '.png', { type: blob.type });
 }
 
-async function createFile(job: StudioRequest, proof: HTMLCanvasElement, obsolete: () => boolean) {
+async function createFile(job: StudioRequest, proof: HTMLCanvasElement | undefined, obsolete: () => boolean) {
     const { design } = job;
     const title = 'kind' in design ? design.kind === 'wayfinding' ? design.rows[0].text : design.name
         : design.tablet === 'panel' ? '72 St panel' : [design.text, design.line2].join(' ');
@@ -21,9 +22,9 @@ async function createFile(job: StudioRequest, proof: HTMLCanvasElement, obsolete
     const style = 'kind' in design && design.kind === 'street' ? 'sf-' + design.era
         : 'kind' in design && design.kind !== 'bay' ? design.kind : design.style;
     const name = slug + '-' + style + (isFlat(design) ? '-flat' : '');
-    // Saving is enabled only after the proof matches the current format and
-    // crop. At its native size the PNG already has the final rendered pixels.
-    if (job.format === 'raster' && job.width === proofEdge) return encodePng(proof, name);
+    if (job.format === 'raster' && job.width === proofEdge && proof) {
+        return encodePng(proof, name);
+    }
     const image = await request(job, obsolete);
     if (obsolete()) return;
     if (typeof image === 'string') {
@@ -74,6 +75,7 @@ export function setupExport(getDesign: () => Artwork) {
     const printDetail = byId('flat-detail');
     let design: Artwork;
     let aspect: Size | undefined;
+    let reusableProof: HTMLCanvasElement | undefined;
     let prepared: File | undefined;
     let version = 0;
     let includeWall = surround.checked;
@@ -149,6 +151,7 @@ export function setupExport(getDesign: () => Artwork) {
         const crop = frame();
         const requested = crop.exact;
         aspect = undefined;
+        reusableProof = undefined;
         prepared = undefined;
         error.textContent = '';
         screens.hidden = !crop.wallpaper;
@@ -185,14 +188,17 @@ export function setupExport(getDesign: () => Artwork) {
         if (rendering) return;
         rendering = true;
         try {
+            const vectorProof = !png.checked || proof.hasAttribute('data-draft');
             const image = await raster({
-                design, width: proofEdge, wall: surround.checked, frame: crop, vectorProof: !png.checked,
+                design, width: proofEdge, wall: surround.checked, frame: crop, vectorProof,
             }, obsolete);
             if (obsolete()) return;
             if (!image) throw new Error('Preview unavailable');
             draw(proof, image);
             proof.hidden = false;
             aspect = image.aspect;
+            // A draft has the right dimensions but lacks the surface effects for a PNG.
+            if (!vectorProof) reusableProof = proof;
         } catch {
             if (obsolete()) return;
             proof.hidden = true;
@@ -268,7 +274,7 @@ export function setupExport(getDesign: () => Artwork) {
             const file = prepared ?? await createFile({
                 design, frame: frame(), width: png.checked ? edge : proofEdge,
                 wall: surround.checked, format: png.checked ? 'raster' : 'svg',
-            }, proof, obsolete);
+            }, reusableProof, obsolete);
             if (!file || obsolete()) return;
             if (button === share) {
                 if (!navigator.canShare({ files: [file] })) {
@@ -317,7 +323,10 @@ export function setupExport(getDesign: () => Artwork) {
         if (svgOnly) byId<HTMLInputElement>('svg').checked = true;
         else if (png.disabled) png.checked = true;
         png.disabled = svgOnly;
-        if (svgOnly) {
+        if (['stripe', 'lightbox', 'bartWay'].includes(familyFor(design))) {
+            vectorDetail.textContent = 'SVG saves the front view with outlined lettering. Lines with unsupported characters use local fonts. '
+                + (svgOnly ? 'A 3D PNG requires WebGL 2.' : 'Choose PNG to keep the 3D scene.');
+        } else if (svgOnly) {
             vectorDetail.textContent = 'SVG saves the editable artwork. A 3D PNG requires WebGL 2.';
         } else if ('kind' in design && design.kind === 'street') {
             vectorDetail.textContent = design.flat ? 'Vector plates on a transparent background.'

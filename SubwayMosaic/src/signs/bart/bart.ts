@@ -1,9 +1,10 @@
-import { rect, text, type BayPanel, type BaySign, type BayStyle, type Measure, type View } from '../bay/bay-art.ts';
+import { rect, type BayPanel, type BaySign, type BayStyle, type Measure, type View } from '../bay/bay-art.ts';
 import { bartDisplays } from './bart-displays.ts';
 import { enamel, foldedEdge, gradient, screw } from '../board-material.ts';
 import type { Lighting } from '../../rendering/lighting.ts';
+import { setLine } from '../lettering.ts';
+import { modern, original } from './lettering.ts';
 
-const lettering = 'Frutiger, Frutiger Next, Segoe UI, Lucida Grande, Arial, sans-serif';
 const ivory = '#fffef7';
 const black = '#101319';
 const orange = '#d54f22';
@@ -101,29 +102,40 @@ function suspended(sign: BaySign, width: number, height: number, face: string): 
     };
 }
 
+function tallCapitals(value: string) {
+    return /\p{Lu}\p{M}/u.test(value.normalize('NFD'));
+}
+
 // BART's above-train name is a reflective metal insert between dark
 // conduits. The eye-level name instead sits directly on the pale wall.
 function stripe(sign: BaySign, measure: Measure): BayPanel {
     const width = 652;
     const color = sign.option === stripes[1] ? burgundy : orange;
-    const span = Math.min(width - 40, Math.max(184, measure(sign.name, 65, 700, lettering) + 65));
+    // Keep the tails of g and y above the lower conduit on Montgomery.
+    const tails = /[gjpqyQ(),]/.test(sign.name);
+    const cap = (tails ? 41 : 46) - (tallCapitals(sign.name) ? 7 : 0);
+    const name = setLine(modern, sign.name, cap, measure, width - 80);
+    const span = Math.max(184, name.width + 76);
     const left = (width - span) / 2;
     const face = band(0, width, color, 'stripe')
         + rect(left + 2, 37, span, 67, '#3a140f88') + rect(left, 34, span, 67, color)
         + rect(left, 34, span, 67, '#fffef712') + rect(left, 34, span, 3, '#390a0066')
         + rect(left, 36, 1.3, 65, '#fff9df73') + rect(left, 100, span, 1, '#3a140f80')
-        + text(measure, sign.name, width / 2, 90, 65, span - 26, ivory, 700, 'middle', lettering)
+        + name.draw(width / 2, tails ? 84 : 90, ivory)
         + `<g transform="translate(${left} 34)">${enamel(span, 67, sign.lighting)}</g>`;
     return { width, height: 132, face, background: view => station(view, 0, 0, color, sign.lighting) };
 }
 
 function eyeLevel(sign: BaySign, measure: Measure): BayPanel {
-    const lines = [sign.name, sign.detail, 'Station'].filter(Boolean);
-    const width = Math.min(530, Math.max(248, ...lines.map(line => measure(line, 44, 700, lettering) + 30)));
-    const height = lines.length * 48 + 18;
+    const lines = [sign.name, sign.detail, 'Station'].filter(Boolean).map(value => setLine(modern, value, 32, measure, 494));
+    const width = Math.max(...lines.map(line => line.width)) + 36;
+    // Leave room between a descender in the name and an accent on
+    // the next line without moving the top or bottom margins.
+    const leading = tallCapitals(sign.detail) ? 9 : 0;
+    const height = lines.length * 48 + leading + 18;
     const color = sign.option === stripes[1] ? burgundy : orange;
     const face = rect(0, 0, width, height, '#dcd7cb') + lines.map((line, i) =>
-        text(measure, line, width / 2, 47 + 48 * i, 44, width - 20, '#383733', 700, 'middle', lettering)).join('');
+        line.draw(width / 2, 47 + 48 * i + (i ? leading : 0), '#383733')).join('');
     return {
         width, height, face: face + enamel(width, height, sign.lighting) + foldedEdge(width, height),
         background: view => station(view, -177, -138, color, sign.lighting) + rect(1, 2, width + 2, height + 2, '#2c1e144f'),
@@ -133,12 +145,11 @@ function eyeLevel(sign: BaySign, measure: Measure): BayPanel {
 // The 1972–76 name boards have widely spaced capitals, a thick lower lip
 // and thin ceiling hangers. They predate today's white backlit panels.
 function classic(sign: BaySign, measure: Measure): BayPanel {
-    const name = sign.name.toUpperCase();
-    const tracked: Measure = (value, size, weight, family) => measure(value, size, weight, family) + value.length * 5;
-    const width = Math.min(820, Math.max(578, tracked(name, 54, 400) + 110));
+    const name = setLine(original, sign.name.toUpperCase(), 41, measure, 710);
+    const width = Math.max(645, name.width + 110);
     const face = rect(0, 0, width, 100, '#222326') + rect(0, 92, width, 8, '#101010')
         + rect(0, 92, width, 1, '#67635e')
-        + `<g letter-spacing="5">${text(tracked, name, width / 2, 66, 54, width - 54, ivory, 400, 'middle')}</g>`;
+        + name.draw(width / 2, 66, ivory);
     const panel = suspended(sign, width, 100, face);
     // WebKit can antialias the boundary of a filtered group. A solid
     // backing keeps the outermost wallpaper pixels opaque.
@@ -172,6 +183,8 @@ function arrow(x: number, y: number, right: boolean, size: number, color: string
 }
 
 function lightbox(sign: BaySign, measure: Measure) {
+    // The lit area in the Powell photograph is about nine squares wide
+    // per square of height, using the wheelchair pictogram for scale.
     const width = 656;
     const plain = sign.option === 'Name only';
     // The fluorescent tubes are visible as two broad lobes inside the
@@ -184,44 +197,54 @@ function lightbox(sign: BaySign, measure: Measure) {
             <stop offset=".14" stop-color="#fffce6" stop-opacity=".25"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/>
             <stop offset=".97" stop-color="#404759" stop-opacity=".08"/><stop offset="1" stop-color="#162232" stop-opacity=".48"/>
         </linearGradient>
-    </defs>` + rect(0, 0, width, 108, 'url(#housing)') + rect(2, 6, width - 4, 96, '#171614')
-        + rect(6, 7, width - 12, 93, '#0a0a0a') + rect(8, 9, width - 16, 91, 'url(#lit)')
-        + rect(8, 9, width - 16, 91, 'url(#diffuser)') + rect(7, 100, width - 14, 1, '#787b7c')
-        + rect(0, 3, width, 1, '#f6e6d24a') +
-        text(measure, sign.name, width / 2, 75, 65, width - (plain ? 44 : 252), black, 700, 'middle', lettering);
+    </defs>` + rect(0, 0, width, 88, 'url(#housing)') + rect(2, 6, width - 4, 76, '#171614')
+        + rect(6, 7, width - 12, 73, '#0a0a0a') + rect(8, 9, width - 16, 71, 'url(#lit)')
+        + rect(8, 9, width - 16, 71, 'url(#diffuser)') + rect(7, 80, width - 14, 1, '#787b7c')
+        + rect(0, 3, width, 1, '#f6e6d24a')
+        + setLine(modern, sign.name, 36.5, measure, width - (plain ? 44 : 246)).draw(width / 2, 60, black);
     if (!plain) for (const right of [false, true]) {
         const lift = right === (sign.option === 'Elevator right');
-        const x = right ? width - 120 : 44;
-        face += arrow(right ? width - 25 : 25, 78, right, 27, black)
-            + icon(lift ? 'elevator' : 'stairs', x, 60, 36)
-            + icon(lift ? 'wheelchair' : 'escalator', x + 40, 60, 36);
+        const x = right ? width - 111 : 47;
+        face += arrow(right ? width - 25 : 25, 62, right, 24, black)
+            + icon(lift ? 'elevator' : 'stairs', x, 47, 30)
+            + icon(lift ? 'wheelchair' : 'escalator', x + 34, 47, 30);
     }
     for (const side of [4, width - 4]) {
-        for (const top of [12, 96]) face += screw(side, top, 1.55);
+        for (const top of [12, 76]) face += screw(side, top, 1.55);
     }
-    return suspended(sign, width, 108, face);
+    return suspended(sign, width, 88, face);
 }
 
 function platform(sign: BaySign, measure: Measure) {
     const right = sign.option.startsWith('Right');
     const air = sign.option.endsWith('SFO');
-    const width = sign.detail ? 898 : 720;
-    const height = sign.detail ? 164 : 100;
-    const tile = right ? width - 85 : 18;
-    const start = right ? 22 : (sign.line ? 101 : 22);
-    const end = right && sign.line ? width - 101 : width - 22;
+    // Both sizes have the same line length. On the short board the
+    // airport symbol follows the name, leaving a black field beyond it.
+    const width = 900;
+    const height = sign.detail ? 178 : 108;
+    const tile = right ? width - 84 : 20;
+    const start = sign.line && !right ? 110 : 22;
+    const end = sign.line && right ? width - 110 : width - 22;
+    const limit = end - (air ? 80 : 0);
     let face = rect(0, 0, width, height, black);
-    if (sign.line) face += rect(tile, 16, 67, 67, ivory) + text(measure, sign.line, tile + 33.5, 72, 60, 60, black, 700, 'middle', lettering);
+    if (sign.line) {
+        const cap = /^[A-Z0-9]+$/.test(sign.line) ? 45 : 32;
+        face += rect(tile, 21, 64, 64, ivory)
+            + setLine(modern, sign.line, cap, measure, 54).draw(tile + 32, 53 + Math.floor(cap / 2), black);
+    }
+    const name = setLine(modern, sign.name, 39, measure, limit - start);
+    const detail = setLine(modern, sign.detail, 39, measure, limit - start);
     if (air) {
-        const x = end - 28;
-        face += `<path fill="${ivory}" transform="translate(${x} 14)" d="M-4 19V6Q0 -5 4 6V19L24 33V39L4 30V43L11 49V53L0 50 -11 53V49L-4 43V30L-24 39V33Z"/>`
-            + text(measure, 'SFO', x, 84, 20, 52, ivory, 700, 'middle', lettering);
+        // The SFO label hangs just below row one. Keep the whole marker
+        // clear of the next line, including accents on capitals.
+        const x = right ? end - 26 : start + Math.max(name.width, detail.width) + 54;
+        face += `<path fill="${ivory}" transform="translate(${x} 21)" d="M-4 19V6Q0 -5 4 6V19L24 33V39L4 30V43L11 49V53L0 50 -11 53V49L-4 43V30L-24 39V33Z"/>`
+            + setLine(modern, 'SFO', 14, measure, 52).draw(x, 91, ivory);
     }
-    const limit = end - (air ? 62 : 0);
-    for (const [i, line] of [sign.name, sign.detail].entries()) {
-        face += text(measure, line, right ? limit : start, (sign.detail ? 64 : 71) + i * 70,
-            sign.detail ? 53 : 58, limit - start, ivory, 700, right ? 'end' : 'start', lettering);
-    }
+    const x = right ? limit : start;
+    const align = right ? 'end' : 'start';
+    face += name.draw(x, sign.detail ? 70 : 73, ivory, align);
+    face += detail.draw(x, 134, ivory, align);
     return suspended(sign, width, height, face);
 }
 
@@ -235,7 +258,8 @@ function transfer(sign: BaySign, measure: Measure) {
         const right = (i === 1) !== (sign.option === 'Right first');
         face += arrow(right ? width - 40 : 40, 49 + i * 90, right, 52, ivory)
             + icon('train', right ? width - 138 : 74, 17 + i * 90, 64)
-            + text(measure, line, right ? width - 160 : 160, 68 + i * 90, 55, width - 178, ivory, 700, right ? 'end' : 'start', lettering);
+            + setLine(modern, line, 39, measure, width - 178)
+                .draw(right ? width - 160 : 160, 68 + i * 90, ivory, right ? 'end' : 'start');
     });
     return suspended(sign, width, height, face);
 }

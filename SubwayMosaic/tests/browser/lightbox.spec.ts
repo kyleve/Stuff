@@ -56,9 +56,10 @@ test('a legacy lightbox opens in 3D and exports as a flat SVG or transparent sce
     expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([4096, 1078]);
     await page.locator('#export-button').click();
     await page.locator('input[value=svg]').check();
-    await expect(page.locator('#vector-detail')).toContainText('front view');
+    await expect(page.locator('#vector-detail')).toContainText('front view with outlined lettering');
     const svg = (await download(page)).toString();
-    expect(svg).toContain('Rockridge');
+    expect(svg).toContain('<title>Rockridge</title><path ');
+    expect(svg).not.toContain('<text ');
     expect(svg).not.toContain('<image');
     await page.locator('#bay-style').selectOption('bart-classic');
     await ready(page);
@@ -126,7 +127,8 @@ test('without WebGL a 3D link keeps its edits and exports only SVG', { tag: '@fa
     await page.locator('#export-button').click();
     await expect(page.locator('#png')).toBeDisabled();
     await expect(page.locator('#svg')).toBeChecked();
-    expect((await download(page)).toString()).toContain('Market');
+    await expect(page.locator('#vector-detail')).toHaveText(/outlined lettering.*WebGL 2/);
+    expect((await download(page)).toString()).toContain('<title>Market</title><path ');
     await page.locator('#library-button').click();
     await expect(page.locator('.station-choice small').first()).toHaveText('Preview unavailable');
 });

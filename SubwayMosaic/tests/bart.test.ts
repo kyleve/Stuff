@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bayExample, bayStyle } from '../src/signs/agencies.ts';
+import { bayExample, bayStyle, bayStyles } from '../src/signs/agencies.ts';
 import { bartMatrix } from '../src/signs/bart/bart-displays.ts';
+import { setLine } from '../src/signs/lettering.ts';
+import { modern, original } from '../src/signs/bart/lettering.ts';
 import type { BaySign } from '../src/signs/bay/bay-art.ts';
 
 function panel(id: string, edits: Partial<BaySign> = {}) {
@@ -20,22 +22,45 @@ void test('an edited BART stripe carries its station color through the surroundi
     assert.ok(shortened.height < panel('bart-eye').height);
 });
 
-void test('the lightbox clears room for longer names when the exit symbols are hidden', () => {
+void test('BART station and directional examples use only outlines, independent of installed fonts', () => {
+    const styles = bayStyles.filter(s => ['stripe', 'lightbox', 'bartWay'].includes(s.family));
+    assert.equal(styles.length, 6);
+    for (const style of styles) {
+        for (const example of style.examples) {
+            const { face } = style.render(bayExample(style, example), () => assert.fail(example.title));
+            assert.doesNotMatch(face, /<text\b/, example.title);
+            assert.match(face, /<title>[^<]+<\/title><path /, example.title);
+        }
+    }
+});
+
+void test('station type preserves accent composition, spaces, script shaping and escaped SVG labels', () => {
+    for (const alphabet of [modern, original]) {
+        const line = (value: string) => setLine(alphabet, value, 100, () => assert.fail(value));
+        assert.equal(line('SAN JOSE\u0301').width, line('SAN JOSÉ').width);
+        assert.equal(line('A  B').width - line('A B').width, alphabet.space);
+    }
+    const { face } = panel('bart-lightbox', { name: 'José & Peña' });
+    assert.match(face, /<title>José &amp; Peña<\/title>/);
+    assert.doesNotMatch(face, /<text\b/);
+    const bilingual = panel('bart-lightbox', { name: '華埠 & <Market>' });
+    assert.match(bilingual.face, /<text [^>]+>華埠 &amp; &lt;Market&gt;<\/text>/);
+});
+
+void test('the original suspended sign converts mixed case to capitals', () => {
     const name = 'Dublin / Pleasanton';
-    const withExits = panel('bart-lightbox', { name });
-    const plain = panel('bart-lightbox', { name, option: 'Name only' });
-    const advance = (face: string) => Number(/textLength="([\d.]+)"/.exec(face)?.[1]);
-    assert.ok(advance(plain.face) > advance(withExits.face));
     assert.match(panel('bart-classic', { name }).face, />DUBLIN \/ PLEASANTON</);
 });
 
 void test('platform and train directions keep arrows, destinations and the SFO marker together', () => {
-    assert.match(panel('bart-platform').face, />SFO</);
+    const airport = panel('bart-platform');
+    assert.match(airport.face, />SFO</);
     const right = panel('bart-platform', { option: 'Right', line: '', detail: 'Richmond' });
-    assert.match(right.face, /text-anchor="end"[^>]*>Richmond</);
+    assert.ok(right.height > airport.height);
+    assert.equal(right.width, airport.width);
+    assert.match(right.face, />Richmond</);
     assert.doesNotMatch(right.face, />1<|>SFO</);
     const single = panel('bart-transfer', { option: 'Right first', detail: '' });
-    assert.match(single.face, /text-anchor="end"/);
     assert.ok(single.height < panel('bart-transfer').height);
 });
 

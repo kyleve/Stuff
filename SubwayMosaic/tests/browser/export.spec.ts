@@ -4,9 +4,12 @@ import { requireWebGL, webGLTimeout } from './webgl.ts';
 import { interactionPreview } from './preview.ts';
 import { editableLink } from '../../src/mosaic/links.ts';
 import { initial } from '../../src/mosaic/design.ts';
+import type { PaintRequest } from '../../src/rendering/paint.worker.ts';
 
-async function openExport(page: Page, hash = '') {
+async function openExport(page: Page, { hash = '', draft = false } = {}) {
     await page.goto('./' + hash);
+    // Crop controls use the same tile cuts without the WebGL lighting pass.
+    if (draft) await page.locator('#proof').evaluate(canvas => canvas.setAttribute('data-draft', ''));
     await page.getByRole('button', { name: 'Export', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Export mosaic' });
     await expect(sheet.locator('#proof')).toBeVisible({ timeout: webGLTimeout() });
@@ -19,28 +22,42 @@ async function downloadFile(page: Page, format: 'PNG' | 'SVG' = 'PNG') {
     return readFile(await (await pending).path());
 }
 
+function recordPaints(page: Page) {
+    return page.workers()[0].evaluateHandle(() => {
+        const jobs: { width: number; draft: boolean }[] = [];
+        self.addEventListener('message', ({ data }: MessageEvent<PaintRequest>) => {
+            jobs.push({ width: data.width, draft: !!data.vectorProof });
+        });
+        return jobs;
+    });
+}
+
 test.beforeEach(async ({ page }) => {
-    // A draft editor still renders real PNGs for the export proofs and files.
     await requireWebGL(page, 6);
     await interactionPreview(page);
 });
 
 test('changing the wall margin reframes the mosaic equally in the proof, PNG and SVG', async ({ page }) => {
-    const sheet = await openExport(page);
+    const sheet = await openExport(page, { draft: true });
     await sheet.getByLabel('1,024').check();
     const margin = sheet.getByRole('slider', { name: 'Wall margin' });
     const proof = sheet.locator('#proof');
+    const paints = await recordPaints(page);
     await expect(margin).toHaveValue('1');
     await margin.fill('0');
     await expect(sheet.locator('#download')).toBeEnabled({ timeout: webGLTimeout() });
+    expect(await paints.jsonValue()).toEqual([{ width: 1024, draft: true }]);
     const tight = Number(await proof.getAttribute('height'));
     await margin.fill('2.5');
     await margin.fill('6');
     await expect(sheet.locator('#download')).toBeEnabled({ timeout: webGLTimeout() });
     const loose = Number(await proof.getAttribute('height'));
     expect(loose).toBeGreaterThan(tight);
+    // Turning off drafts doesn't change the pixels already on the canvas.
+    await proof.evaluate(canvas => canvas.removeAttribute('data-draft'));
     const png = await downloadFile(page);
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1024, loose]);
+    expect((await paints.jsonValue()).at(-1)).toEqual({ width: 1024, draft: false });
 
     await page.locator('#export-button').click();
     await sheet.getByLabel('SVG', { exact: true }).check();
@@ -55,26 +72,20 @@ test('a 1024px PNG reuses the current proof and a larger PNG gets its own render
     await sheet.getByLabel('1,024').check();
     await sheet.getByLabel('Include surrounding wall').uncheck();
     await expect(sheet.locator('#download')).toBeEnabled({ timeout: webGLTimeout() });
-    const sizes = await page.workers()[0].evaluateHandle(() => {
-        const widths: number[] = [];
-        self.addEventListener('message', (event: MessageEvent<{ width: number }>) => {
-            widths.push(event.data.width);
-        });
-        return widths;
-    });
+    const paints = await recordPaints(page);
     const png = await downloadFile(page);
     expect(png.readUInt32BE(16)).toBe(1024);
-    expect(await sizes.jsonValue()).toEqual([]);
+    expect(await paints.jsonValue()).toEqual([]);
 
     await page.locator('#export-button').click();
     await sheet.getByLabel('2,048').check();
     const larger = await downloadFile(page);
     expect(larger.readUInt32BE(16)).toBe(2048);
-    expect(await sizes.jsonValue()).toEqual([1024, 2048]);
+    expect(await paints.jsonValue()).toEqual([{ width: 1024, draft: false }, { width: 2048, draft: false }]);
 });
 
 test('wallpaper enforces a wall, validates the pixel budget and exports the displayed dimensions', async ({ page }) => {
-    const sheet = await openExport(page);
+    const sheet = await openExport(page, { draft: true });
     const wall = sheet.getByLabel('Include surrounding wall');
     const detail = sheet.locator('#file-detail');
     const download = sheet.getByRole('button', { name: 'Download PNG' });
@@ -114,7 +125,7 @@ test('wallpaper enforces a wall, validates the pixel budget and exports the disp
 });
 
 test('exact PNG dimensions reframe the proof and survive a switch back from SVG', async ({ page }) => {
-    const sheet = await openExport(page);
+    const sheet = await openExport(page, { draft: true });
     const proof = sheet.locator('#proof');
     const download = sheet.getByRole('button', { name: 'Download PNG' });
     await sheet.getByLabel('Custom', { exact: true }).check();
@@ -143,7 +154,7 @@ test('exact PNG dimensions reframe the proof and survive a switch back from SVG'
 });
 
 test('wallpaper presets replace an exact crop and keep the rotated screen size when adding wall', async ({ page }) => {
-    const sheet = await openExport(page);
+    const sheet = await openExport(page, { draft: true });
     const proof = sheet.locator('#proof');
     const detail = sheet.locator('#file-detail');
     await sheet.getByLabel('Wallpaper', { exact: true }).check();
@@ -161,6 +172,8 @@ test('wallpaper presets replace an exact crop and keep the rotated screen size w
         await expect(proof).toHaveAttribute('width', width, { timeout: webGLTimeout() });
         await expect(proof).toHaveAttribute('height', height, { timeout: webGLTimeout() });
     }
+    // Render both sides of the margin comparison with the finished 3D scene.
+    await proof.evaluate(canvas => canvas.removeAttribute('data-draft'));
     await sheet.locator('#rotate').click();
     await expect(detail).toHaveText('1,024 × 768 px', { timeout: webGLTimeout() });
     const expand = sheet.getByRole('button', { name: 'Enlarge preview' });
@@ -193,7 +206,7 @@ test('wallpaper presets replace an exact crop and keep the rotated screen size w
 });
 
 test('exact size starts from the chosen screen even before the preview has finished', async ({ page }) => {
-    const sheet = await openExport(page);
+    const sheet = await openExport(page, { draft: true });
     await sheet.getByLabel('Wallpaper', { exact: true }).check();
     await sheet.getByLabel('Custom', { exact: true }).check();
     await sheet.getByLabel('Long edge in pixels').fill('128');
@@ -214,7 +227,7 @@ test('exact size starts from the chosen screen even before the preview has finis
 });
 
 test('a half-pixel wallpaper edge rounds consistently across margins', async ({ page }) => {
-    const sheet = await openExport(page);
+    const sheet = await openExport(page, { draft: true });
     await sheet.getByLabel('Wallpaper', { exact: true }).check();
     await sheet.locator('input[value=laptop]').check();
     await sheet.getByLabel('Custom', { exact: true }).check();
@@ -229,7 +242,7 @@ test('a half-pixel wallpaper edge rounds consistently across margins', async ({ 
 test('an exported sign retains transparent space beside a separate arrow', async ({ page }) => {
     const design = { ...initial, directions: [{ text: 'EXIT', arrow: 'left' as const }] };
     const hash = new URL(editableLink(design, 'https://example.org/')).hash;
-    const sheet = await openExport(page, hash);
+    const sheet = await openExport(page, { hash });
     await sheet.getByLabel('1,024').check();
     await sheet.getByLabel('Include surrounding wall').uncheck();
     const bytes = await downloadFile(page);
