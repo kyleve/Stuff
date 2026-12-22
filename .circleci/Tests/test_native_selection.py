@@ -50,7 +50,7 @@ class SelectionFixture(unittest.TestCase):
             },
             "mode": "affected",
             "fallback_reason": None,
-            "tests_only": True,
+            "tests_only": False,
             "changed_paths": ["A.swift"],
             "unowned_paths": [],
             "unit_bundles": self.full["units"],
@@ -134,7 +134,7 @@ class SelectionFixture(unittest.TestCase):
 
 
 class SelectionTests(SelectionFixture):
-    def test_pinned_preview_runs_once_and_all_suites_still_run(self):
+    def test_production_preview_runs_once_and_all_suites_still_run(self):
         actual = self.build()
         self.preview.assert_called_once()
         self.assertEqual(
@@ -262,6 +262,7 @@ class SelectionTests(SelectionFixture):
 
     @patch.object(selection, "POLICY", "test-only")
     def test_invalid_build_map_and_tampered_policy_are_rejected(self):
+        self.propose("AppTests", "OneSnapshotTests")
         data = self.build()
         self.assertEqual(data["requested"], "affected")
         for key, value in (
@@ -288,6 +289,7 @@ class SelectionTests(SelectionFixture):
 
     @patch.object(selection, "POLICY", "test-only")
     def test_full_vs_executed_counts_remain_distinct_after_filtering(self):
+        self.propose("AppTests", "OneSnapshotTests")
         self.build()
         self.xml.write_text(
             '<testsuites><testcase file="AppTests/A" id="a"/></testsuites>'
@@ -331,6 +333,8 @@ class SelectionTests(SelectionFixture):
         for changes in (
             {"format_version": 1},
             {"format_version": 2.0},
+            {"tests_only": "true"},
+            {"tests_only": 1},
             {"comparison": {**self.report["comparison"], "merge_base": "0" * 40}},
             {
                 "comparison": {

@@ -202,7 +202,8 @@ def _prefix(pattern: str) -> str:
     return "" if prefix == "." else prefix.rstrip("/")
 
 
-def _owns(pattern: str, path: str) -> bool:
+def owns_path(pattern: str, path: str) -> bool:
+    """Include the entire fixed prefix of a glob so a new source cannot be missed."""
     prefix = _prefix(pattern)
     return not prefix or path == prefix or path.startswith(prefix + "/")
 
@@ -361,11 +362,11 @@ class Graph:
         for pattern in sorted(patterns):
             prefix = _prefix(pattern)
             if (
-                _owns(pattern, TLA_ROOT.rstrip("/"))
+                owns_path(pattern, TLA_ROOT.rstrip("/"))
                 or prefix.startswith(TLA_ROOT)
-                or _owns(pattern, "SubwayMosaic")
+                or owns_path(pattern, "SubwayMosaic")
                 or prefix.startswith("SubwayMosaic/")
-                or _owns(pattern, "Plans")
+                or owns_path(pattern, "Plans")
                 or prefix.startswith("Plans/")
                 or documentation_path(pattern)
                 or (
@@ -404,7 +405,7 @@ class Graph:
             for path in changed
             if not documentation_path(path)
             or path in (unsafe or ())
-            or any(_owns(pattern, path) for pattern in self.resources)
+            or any(owns_path(pattern, path) for pattern in self.resources)
         }
         ordinary = {path for path in non_docs if not where_tla_spec(path)}
         mosaic_only = bool(ordinary) and all(map(subway_mosaic_path, ordinary))
@@ -420,7 +421,7 @@ class Graph:
             owners = {
                 node
                 for node, patterns in self.roots.items()
-                if any(_owns(pattern, path) for pattern in patterns)
+                if any(owns_path(pattern, path) for pattern in patterns)
             }
             if path == "MrReview/App/attribution-sources.json":
                 owners.add("target:MrReview")

@@ -23,9 +23,9 @@ from test_selection import declarations, read_projects, validate_shortcuts
 ROOT = repository_root(__file__)
 BUILD = ROOT / "ci-test-build"
 VERSION = 2
-# Change only after reviewing the live comparisons and nightly proof.
-# "test-only" allows exclusively test-owned edits. "production" adds the rest.
-POLICY = "compare"
+# Only test-owned edits can filter. Keep production in full comparison.
+# Restore "compare" to run every native assignment during rollback.
+POLICY = "test-only"
 UNITS = "Stuff-iOS-FullTests"
 SNAPSHOTS = "StuffSnapshotTests"
 NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")

@@ -213,7 +213,7 @@ Tool Tests runs the offline RegionKit boundary fixtures when a PR changes `Where
 CircleCI starts with [`.circleci/config.yml`](../.circleci/config.yml) on Linux.
 [`ci_circleci.py`](ci_circleci.py) passes the decision to [`.circleci/continue.yml`](../.circleci/continue.yml) through the continuation API.
 Documentation-only PRs, verified documentation updates, Where specification-only PRs, Subway Mosaic PRs and verified merges complete the existing `iOS CI` workflow with a small Linux job.
-Mr Review keeps its focused path when the reader is available. For ordinary PRs the existing macOS builder compares the affected tests with the full run.
+Mr Review keeps its focused path when the reader is available. For ordinary native PRs the existing macOS builder can narrow execution for test-only edits and compares production changes against a full run.
 Installer and Flyover publication retain their event gates, parameters, and signing boundaries.
 If setup fails before publication starts, both controllers stop on the next poll and report failure.
 Setup passes only `validation_scope` to continuation. The original pipeline parameters stay inherited.
@@ -232,15 +232,19 @@ For a series of documentation commits, the selectors look back up to 32 first-pa
 
 Linux classifies the event and independent jobs. Only a successfully classified native PR can send `candidate` to CircleCI. The builder verifies its checkout and runs `./test --dry-run --json --base "$CI_BASE_SHA" --head "$CI_HEAD_SHA"` once, on macOS. The [adapter](../.circleci/selection.py) checks the event and inventories and intersects the selected bundles with every existing snapshot shard, including intake. Adding a module requires its normal package, target and scheme registrations. There is no module list in the workflow.
 
-**Comparison still runs all native tests.** With `POLICY = "compare"`, even a unit-only proposal builds and runs both schemes. The builder's `comparison/selection.json` records the full inventory, proposed assignments, actual request, pinned revisions and build manifest digest. Look at the matching GitHub attempt for host tests, independent jobs and named models.
+**Only test-owned edits can narrow native execution.** With `POLICY = "test-only"`, the Mac must return an affected preview and every native input must belong exclusively to tests. Eligible documentation and validated models may accompany the edit. A WhereUI unit test can run without snapshot execution. Editing the shared `TestStore.swift` still selects both WhereUI bundles. Any production input keeps full execution, even when the preview proposes just one bundle.
 
-The two [rollout stages](../Plans/2026-12-21-shared-test-selection/03-verified-rollout.md#enable-one-class-at-a-time) require separate reviewed source changes. `test-only` allows filtering for edits owned exclusively by tests. `production` also allows affected production changes. Both require a valid affected preview. Other settings run full. Workers validate the build before using its assignment. The unit worker resolves logical bundles through the grouped manifest. It also checks snapshot inventory once, even if it has no unit tests. Required enumeration retains the snapshot scheme and its fixture. Snapshot workers hydrate and run only nonempty assignments. An empty worker writes an explicit zero-case report without passing an empty filter to `./test`.
+The builder's `comparison/selection.json` records the full inventory, proposed assignments, actual request, pinned revisions and build manifest digest. Inspect `requested` and `assignment` to tell what workers must run. Look at the matching GitHub attempt for host tests, independent jobs and named models. The [production rollout](../Plans/2026-12-21-shared-test-selection/03-verified-rollout.md#enable-one-class-at-a-time) requires a separate reviewed change. Setting `POLICY` back to `"compare"` restores full execution.
+
+Workers validate the build before using its assignment. The unit worker resolves logical bundles through the grouped manifest. It also checks snapshot inventory once, even if it has no unit tests. Required enumeration retains the snapshot scheme and its fixture. Snapshot workers hydrate and run only nonempty assignments. An empty worker writes an explicit zero-case report without passing an empty filter to `./test`.
 
 After both worker jobs succeed, **Verify iOS coverage** runs [the verifier](../.circleci/verify_coverage.py) on Linux. It checks the pinned checkout, inventory, assignment and five reports from the same workflow without evaluating SwiftPM. Inspect `comparison/coverage.json` for the actual coverage and case counts. Missing, duplicate, stale, failed or skipped-only coverage fails the workflow. Empty workers still start and the verifier attaches the build workspace. Include these costs when comparing billed usage and latency.
 
 Manual gates and failed preflight use `full`. Request **CI** with GitHub's manual workflow dispatch and CircleCI's `manual_full_gate=true` on the same commit for a full control. A failed preview keeps the full run. A mismatched checkout, broken inventory, invalid build artifact, incomplete result or stale worker handoff fails validation. Start a fresh pipeline with matching identities after a failed handoff.
 
-To review one sample, confirm that the linked CircleCI workflow and final coverage check succeeded. Workers publish their comparisons before all checks finish. Save `comparison/units.json` and each node's `comparison/snapshots.json` separately, including an empty intake. The snapshot assignment is in `comparison/assignment.txt`. With the PR head checked out and the base commit available, supply the builder record, GitHub run, exact attempt and five worker files to the [offline comparison](../.circleci/compare_selection.py).
+For a filtered PR, check `comparison/coverage.json` against the assignment and compare the result with a manual full control at that exact SHA. The [offline comparison](../.circleci/compare_selection.py) accepts only full PR samples, including production comparisons under the test-only policy.
+
+To review a full sample, confirm that the linked CircleCI workflow and final coverage check succeeded. Workers publish their comparisons before all checks finish. Save `comparison/units.json` and each node's `comparison/snapshots.json` separately, including an empty intake. The snapshot assignment is in `comparison/assignment.txt`. With the PR head checked out and the base commit available, supply the builder record, GitHub run, exact attempt and five worker files.
 
 ```sh
 gh api "repos/kyleve/Stuff/actions/runs/$run" > "$sample/run.json"
@@ -303,7 +307,7 @@ Once this workflow is on the default branch, [GitHub CI](../.github/workflows/ci
 
 On a due night the workflow runs the full GitHub checks, including conditional suites and all TLA+ concerns. **Nightly iOS validation** is the only scheduled job that receives the CircleCI credential. Its [controller](ci_nightly_native.py) requests `manual_full_gate=true` once and waits up to two hours for setup, the iOS workflow and the exact worker set to succeed. CircleCI resolves main at trigger time. Both the checkout and configuration must match GitHub's scheduled SHA. A moving branch can therefore fail the night. The next schedule checks the latest main tip.
 
-Look for **Full nightly coverage for** followed by the SHA in the **Nightly coverage** job. The controller logs the native workflow link. Record coverage and costs from both providers before enabling any filtering. If an assignment is missed, keep comparison mode on and rerun [both manual gates](#affected-tests-on-the-mac-builder) on one revision. Manual runs cannot establish a successful night. Nightly results cannot establish PR coverage.
+Look for **Full nightly coverage for** followed by the SHA in the **Nightly coverage** job. The controller logs the native workflow link. Record coverage and costs from both providers for each rollout stage. If an assignment is missed, restore comparison mode and rerun [both manual gates](#affected-tests-on-the-mac-builder) on one revision. Manual runs cannot establish a successful night. Nightly results cannot establish PR coverage.
 
 ### Daily Where audience builds
 
@@ -345,11 +349,13 @@ Tuist resolves the `//` prefix from the repository root when the array contains 
 Arrays can span lines and include shared support files. Only `SnapshotTests/**`
 paths define suite roots. Unsupported declarations fail before shard selection.
 
-Changes to the manifests, snapshot Swift sources or the inventory check itself
-also trigger unfiltered Xcode discovery. After exporting unit test results,
-the CircleCI unit worker uses its booted simulator and the attached snapshot
-scheme to check the source inventory against every compiled suite. This catches
-a suite missing from every shard’s selection.
+`./snapshot-shards needs-enumeration --base <sha>` checks the committed changes
+through HEAD. Changes to the project manifests, the inventory check itself or
+any Swift source compiled into a snapshot target trigger Xcode discovery.
+This includes shared helpers such as `Where/WhereUI/Tests/Support/TestStore.swift`.
+Even a helper can introduce a test outside the suite roots. The CircleCI unit
+worker checks the source inventory against the entire compiled snapshot scheme,
+including when no unit tests are assigned. Missing history requires enumeration.
 
 `./snapshot-shards hydrate --assignment assignment.txt` fetches the tracked PNGs in
 each assigned suite's `__Snapshots__` directory, including theme and trait

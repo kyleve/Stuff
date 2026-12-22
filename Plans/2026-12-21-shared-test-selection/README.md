@@ -30,7 +30,9 @@ Detail all three phases. The owners and execution interfaces already exist. The 
 
 - Updated 2026-12-21 against `889850e40` on `ci/narrow-pr-test-selection`. The owner requested a plan on #799, including production changes, macOS selection, automatic model checks and a nightly full run on changed main.
 - The owner reviewed the proposal and requested execution of all three phases on #799. Rechecked the clean branch at `25db91dea`, PR discussions and dependencies on December 21. No pending feedback.
-- [01 shipped to the PR](01-shared-decision.md#resume-point) at `0d62ce1dd`. [02 passed on #799](02-compare-on-ci.md#hosted-comparison-on-december-21) at `994d6e0b2`. [03’s safeguards](03-verified-rollout.md#resume-point) are implemented through `03237342e`. Inspect the new verifier on #799. Activation is blocked on deployment, the scheduled run and ordinary live comparisons. Codex coordinates the work on `ci/narrow-pr-test-selection` in `/private/tmp/stuff-ci-selection.LdztYzZB/Stuff`. The graph, models and runner workers for 01 and the routing, Actions, result export and offline comparison workers for 02 return their changes, checks and remaining gaps to Codex for integration, review, publication and reporting. For 03 the controller and Actions workers covered the nightly schedule. The evidence, workflow and coverage workers returned their changes and tests. Codex integrated them and fixed the documentation retry case found in independent review. The hosted CI watcher reports the PR revision, provider results and remaining gaps to Codex for verification and handoff.
+- [01 shipped to the PR](01-shared-decision.md#resume-point) at `0d62ce1dd`. [02 passed on #799](02-compare-on-ci.md#hosted-comparison-on-december-21) at `994d6e0b2`. [03’s safeguards](03-verified-rollout.md#resume-point) are implemented through `03237342e`. The [hosted verifier passed](03-verified-rollout.md#hosted-verifier-on-december-21) and #799 merged at `7ae4980d3`. Codex coordinated the work on `ci/narrow-pr-test-selection` in `/private/tmp/stuff-ci-selection.LdztYzZB/Stuff`. The graph, models and runner workers for 01 and the routing, Actions, result export and offline comparison workers for 02 returned their changes, checks and remaining gaps to Codex for integration, review, publication and reporting. For 03 the controller and Actions workers covered the nightly schedule. The evidence, workflow and coverage workers returned their changes and tests. Codex integrated them and fixed the documentation retry case found in independent review. The hosted CI watcher returned the PR revision, provider results and remaining gaps.
+- On December 21 the owner requested a draft for the test-only stage, held until the [live checks](03-verified-rollout.md#resume-point) pass. Codex owns `codex/ci-test-only-filtering` in the same checkout. The inventory reviewer returned the shared-source gate and regressions. Codex integrated them with the diagnostic and [draft switch](03-verified-rollout.md#test-only-draft-on-december-21) through `6d6079d5d`. Independent review passed.
+- On December 22 the [first nightly passed](03-verified-rollout.md#first-nightly-and-rollout-decision-on-december-22). The owner requested two ready PRs before the ordinary comparisons. Codex owns [#801](https://github.com/kyleve/Stuff/pull/801) for test-only filtering and its dependent branch `codex/ci-production-filtering` for eligible production changes. The [remaining measurements](03-verified-rollout.md#resume-point) stay open.
 
 ## Discovery and evidence
 
@@ -74,7 +76,7 @@ The invariant across cancellation, retries and new pushes is that no result for 
 | R-02 | Follow every known consumer, including shared files, production dependents, hosts and generated inputs. Unknown coverage widens. | US-02 | [01](01-shared-decision.md) |
 | R-03 | A plain local run and CI execute affected models independently of other tests. Preview has no execution side effects. | US-01 | [01](01-shared-decision.md), [02](02-compare-on-ci.md) |
 | R-04 | Keep stable job responsibilities, required checks and explicit reasons for any additional CI coverage. No new module needs CI edits. | US-02 | [02](02-compare-on-ci.md) |
-| R-05 | Compare candidate omissions with full results and measure cost before enforcing selection. | US-03 | [02](02-compare-on-ci.md), [03](03-verified-rollout.md) |
+| R-05 | Compare each enabled class with a full run at the same revision and measure cost during rollout. | US-03 | [02](02-compare-on-ci.md), [03](03-verified-rollout.md) |
 | R-06 | Verify actual unit and snapshot coverage and reuse only matching successful work on both providers. | US-03 | [02](02-compare-on-ci.md), [03](03-verified-rollout.md) |
 | R-07 | Run all checks nightly on changed main, retain manual full validation and recover safely from missed coverage. | US-03 | [03](03-verified-rollout.md) |
 
@@ -89,22 +91,25 @@ The invariant across cancellation, retries and new pushes is that no result for 
 
 ## Questions and resolutions
 
-| ID | Status | Decision and source on 2026-12-21 | Integration and blocking impact |
+| ID | Status | Decision and source (December 21 unless dated) | Integration and blocking impact |
 | --- | --- | --- | --- |
 | Q-01 | closed | The owner chose Mac graph evaluation over the earlier Linux suggestion because SwiftPM is required. | [Mac handoff](02-compare-on-ci.md#compute-on-the-builder), R-01 and X-01. Resolved. |
 | Q-02 | closed | The owner accepted production selection with conservative fallback and comparison against full runs. | [Comparison](02-compare-on-ci.md#compare-before-skipping), R-02 and R-05. Resolved. |
 | Q-03 | closed | The owner chose automatic local model execution over printing a command. | [Model handling](01-shared-decision.md#run-models-independently), R-03. Resolved. |
 | Q-04 | closed | The owner chose nightly full coverage on a new main revision over weekly or every merge. | [Nightly coverage](03-verified-rollout.md#prove-the-nightly-run), R-07. Resolved. |
+| Q-05 | closed | On December 22 the owner chose separate, reversible test-only and production switches over holding #801 for ordinary comparisons. | [Rollout order](03-verified-rollout.md#enable-one-class-at-a-time), R-05. Verify each class after activation. |
 
 ## Plan review
 
-Reviewed all three phases and their dependencies on December 21, 2026 against `889850e40`. The four decisions above were integrated and closed after review. No unanswered question blocks execution.
+Reviewed all three phases and their dependencies on December 21, 2026 against `889850e40`. The first four decisions above were integrated and closed after review. No unanswered question blocks execution.
 
 - **Readability.** An independent reader reviewed the numbered pages before the overview and rechecked the revisions. Added examples showing when full comparisons cost more, which helpers retain snapshots and when automatic TLA+ execution applies. Clarified the cost baseline when a week has no matching PR.
 - **Technical review.** A second independent reviewer checked the revised pages against the commands, provider workflows and graph. Requiring positive eligibility prevents a Mac preview overriding failed preflight. Added overlap guards, validation on the actual model checkout, strict result and grouped-owner checks, and explicit failure when even the full gate cannot read its inputs. The reviewer rechecked all five changes. Added the missing-output timeout case for required lint.
 - **Evidence and limits.** Verified relative links, anchors, dependency order, both diagram sizes and the four historical examples. The current branch passed 144 CI tests and 40 selection and Flyover workflow tests. These results describe the baseline. The proposed behavior, hosted timing and simulator coverage remain unverified.
 
-All three plans are ready. Readiness allows the work to be estimated and started in order once requested. It does not bypass the comparison period or nightly proof.
+The initial review required comparisons before activation. Q-05 changes when the ordinary comparisons happen. The full nightly and matching controls still apply.
+
+On December 22 independent readability review clarified the first control for each class and how to reverse the cumulative settings. Technical review identified the need for manual checks while the upper PR targets #801 and a same-revision baseline when comparison history is short. Both changes are in [phase 03](03-verified-rollout.md#enable-one-class-at-a-time).
 
 ## Review and delivery
 
@@ -112,4 +117,4 @@ Initial proposal **Shared test selection on macOS** · `5dbfa397-0a07-4bba-9ae7-
 
 ## Outcome
 
-Local selection and a full hosted comparison passed on #799. The nightly check and worker verifier are implemented. The [rollout](03-verified-rollout.md#resume-point) still requires live evidence. Filtering remains off.
+Local selection and a full hosted comparison passed on #799. The first full nightly passed. Main runs comparisons until a policy change lands. The policy can restore full coverage for production alone or for both classes during [verification](03-verified-rollout.md#resume-point).

@@ -14,6 +14,8 @@ from Tools.Tests.ci_test_support import GitRepository
 ROOT = Path(__file__).resolve().parents[2]
 GATE = ".circleci/validate_snapshot_inventory.sh"
 SOURCE = "Module/SnapshotTests/Nested/ExampleTests.swift"
+SHARED = "Module/Tests/Support/Shared Fixture.swift"
+UNIT = "Module/Tests/Support/UnitFixture.swift"
 SUITE = "ModuleSnapshotTests/ExampleTests"
 
 
@@ -35,13 +37,19 @@ class SnapshotInventoryTests(unittest.TestCase):
         self.repo.write(".gitignore", "test-output-ios/\n__pycache__/\n")
         self.repo.write(
             "Tests/Project.swift",
-            'unitTests(name: "ModuleSnapshotTests", sources: .paths(["//Module/SnapshotTests/**"])),\n',
+            'unitTests(name: "ModuleTests", sources: .paths(["//Module/Tests/**"])),\n'
+            'unitTests(name: "ModuleSnapshotTests", sources: .paths([\n'
+            '    "//Module/SnapshotTests/**",\n'
+            f'    "//{SHARED}",\n'
+            "])),\n",
         )
         self.repo.write("Workspace.swift", "// Aggregate schemes")
         self.repo.write(
             "Tuist/ProjectDescriptionHelpers/TestSuites.swift", "// Test membership"
         )
         self.repo.write(SOURCE, "struct ExampleTests {}\n")
+        self.repo.write(SHARED, "struct SharedFixture {}\n")
+        self.repo.write(UNIT, "struct UnitFixture {}\n")
         self.repo.write(
             ".circleci/snapshot-shards.json",
             json.dumps(
@@ -91,11 +99,62 @@ class SnapshotInventoryTests(unittest.TestCase):
         self.assertEqual(self.validate(query=True).stdout, "yes\n")
         self.assertFalse((self.workdir / "test-arguments").exists())
 
+    def test_enumeration_command_reads_only_committed_changes_from_its_own_checkout(
+        self,
+    ):
+        def query(*args):
+            return subprocess.run(
+                [str(self.repo.root / "snapshot-shards"), "needs-enumeration", *args],
+                cwd=self.workdir,
+                env={**os.environ, "PATH": os.defpath},
+                text=True,
+                capture_output=True,
+            )
+
+        help_text = query("--help")
+        self.assertEqual(help_text.returncode, 0, help_text.stderr)
+        self.assertIn("--base", help_text.stdout)
+        self.repo.write(SHARED, "struct AnotherFixture {}\n")
+        for expected in ("no", "yes"):
+            result = query("--base", "origin/main")
+            self.assertEqual((result.returncode, result.stderr), (0, ""))
+            self.assertEqual(result.stdout, expected + "\n")
+            if expected == "no":
+                self.repo.commit()
+        self.assertFalse((self.workdir / "test-arguments").exists())
+
     def test_unrelated_change_skips_xcode(self):
         self.change(".circleci/continue.yml")
+        self.change(UNIT)
+        self.assertEqual(self.validate(query=True).stdout, "no\n")
         result = self.validate(status=13)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse((self.workdir / "test-arguments").exists())
+
+    def test_shared_support_can_add_a_suite_outside_the_snapshot_directory(self):
+        self.repo.write(SHARED, "struct UnplannedTests { @Test func added() {} }\n")
+        self.repo.commit()
+        self.assertEqual(self.validate(query=True).stdout, "yes\n")
+        result = self.validate(suite=SUITE + "\nModuleSnapshotTests/UnplannedTests")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            "plan omits ['ModuleSnapshotTests/UnplannedTests']", result.stderr
+        )
+
+    def test_shared_source_renames_and_deletions_require_enumeration(self):
+        moved = "Module/Tests/Support/Moved.swift"
+        for args in (("mv", SHARED, moved), ("mv", moved, SHARED), ("rm", SHARED)):
+            with self.subTest(args=args):
+                self.repo.git("update-ref", "refs/remotes/origin/main", "HEAD")
+                self.repo.git(*args)
+                self.repo.commit()
+                self.assertEqual(self.validate(query=True).stdout, "yes\n")
+
+    def test_unreadable_source_list_cannot_skip_enumeration(self):
+        self.change(UNIT)
+        self.repo.write("Tests/Project.swift", "let targets = dynamicTargets()\n")
+        self.assertEqual(self.validate(query=True).stdout, "yes\n")
+        self.assertEqual(self.validate(status=13).returncode, 13)
 
     def test_moving_main_cannot_hide_a_change_or_a_missing_base(self):
         base = self.repo.git("rev-parse", "HEAD")

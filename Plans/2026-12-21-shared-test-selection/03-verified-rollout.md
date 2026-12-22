@@ -1,6 +1,6 @@
 # 03 — Enable affected tests behind verified coverage
 
-- Status: blocked
+- Status: executing
 - Depends on: [02 · Compare on CI](02-compare-on-ci.md)
 - Shared context: [Overview](README.md) · [R-05 to R-07](README.md#requirements) · [US-03](README.md#user-stories)
 
@@ -24,11 +24,11 @@ The [current daily CircleCI schedule](../../Tools/README.md#daily-where-audience
 4. In [workflow tests](../../Tools/Tests/test_ci_workflows.py) and [job declarations](../../Tools/ci-validation-jobs.json), distinguish schedule-only jobs from the expected PR attempt, including jobs GitHub reports as skipped. Preserve required PR names. Verify an unchanged successful night skips the expensive work and a failed night retries on the same SHA. Keep both manual full entry points unconditional.
 5. After the schedule lands, verify a real changed-main night on both providers. Record links, exact SHA, test and model totals and actual cost. Test unchanged and failed-night decisions with recorded responses if main keeps moving. A missing, delayed or failed run cannot qualify as a success. The next scheduled check uses the latest main tip.
 
-### Decide whether to enable filtering
+### Compare ordinary changes during rollout
 
-Collect at least one complete ordinary live PR comparison for a test-only change and one for a production change. Use [02's matched cases](02-compare-on-ci.md#compare-before-skipping) to exercise shared support, generated inputs, grouped units, multi-shard snapshots, model mixtures and global fallback. Keep collecting full results if either live class is missing. Never infer eligibility from a pipeline that only tested its own workflow edits.
+For each switch, pair the first PR it newly filters with a manual full run on the same SHA. Use [02's matched cases](02-compare-on-ci.md#compare-before-skipping) to exercise shared support, generated inputs, grouped units, multi-shard snapshots, model mixtures and global fallback. Leave a class unverified until it has a real example. Never infer eligibility from a pipeline that only tested its own workflow edits.
 
-For each class require agreement with the same-input local preview, correct assignment of every known consumer, complete full-run results and no unexplained failures outside the selection. Investigate any omitted failure on the same SHA before continuing. Add a regression and repeat affected comparisons if it reveals a missing edge. Record the reviewed sample, omissions, timings and known blind spots here. These proposed minimum checks leave some dependencies untested. Keep the nightly guard active.
+For each class require agreement with the same-input local preview, correct assignment of every known consumer, complete full-run results and no unexplained failures outside the selection. Investigate any omitted failure on the same SHA and follow [recovery](#recovery) for a missed consumer. Add a regression and repeat affected comparisons if it reveals a missing edge. Record the reviewed sample, omissions, timings and known blind spots here. These proposed minimum checks leave some dependencies untested. Keep the nightly guard active.
 
 ### Run exactly the assigned work
 
@@ -52,11 +52,13 @@ A green status with a familiar name used to mean every test ran. After filtering
 
 ### Enable one class at a time
 
-Before switching, require a successful changed-main night, at least one live test-only and one live production comparison, and successful worker and reuse checks. A missed dependency may otherwise go unseen until the next successful night. First enable inputs owned exclusively by ordinary test targets, with optional eligible documentation or validated models. Determine this from actual graph ownership. A helper shared with snapshots cannot take a unit-only path. Keep all other native changes in comparison.
+Require a successful changed-main night and successful worker and reuse checks. Under [Q-05](README.md#questions-and-resolutions), submit two independently reviewable switches together. A missed dependency could go unseen until the first full control or the next successful night. First enable inputs owned exclusively by ordinary test targets, with optional eligible documentation or validated models. Determine this from actual graph ownership. A helper shared with snapshots cannot take a unit-only path. Keep all other native changes in comparison.
 
-Check the next eligible hosted run against its assignment and a manual full control on that same SHA. For each class, compare the first seven days of enabled runs with the preceding seven days in comparison mode. Separate changes in PR volume and mix. If the preceding week has no example, use the same-revision full control as the baseline and flag the small sample. If there is no enabled example yet, continue observing. Count actual worker minutes or billed credits, including scheduled workers with empty assignments, additional verification, retries, extra main runs and nightly costs. Report the one-time cost of the control and end-to-end latency separately.
+Check the next eligible hosted run against its assignment and a manual full control on that same SHA. For each class, compare the first seven days of enabled runs with the preceding seven days in comparison mode. Separate changes in PR volume and mix. If the baseline is shorter than a week or has no example, use the same-revision full control as the baseline and flag the small sample. If there is no enabled example yet, continue observing. Count actual worker minutes or billed credits, including scheduled workers with empty assignments, additional verification, retries, extra main runs and nightly costs. Report the one-time cost of the control and end-to-end latency separately.
 
-Enable production and other eligible changes in a later reviewed commit only after the first stage passes and the production comparison is clean. Repeat the live check for that stage. If no execution is saved or the matched runs increase billed cost even with lower latency, return that class to comparison and bring the tradeoff to the owner before expanding. Inconclusive evidence leaves the previous setting in place.
+Enable production and other eligible changes in the PR stacked on the test-only switch. This second PR can proceed before the first measurements are available. [GitHub](../../.github/workflows/ci.yml) and [CircleCI](../../.circleci/config.yml) trigger automatically for PRs targeting main. While the production PR targets #801, request GitHub CI dispatch and CircleCI’s `manual_full_gate` on the same tip. Check normal PR validation when it targets main. These rollout changes force full runs and cannot serve as ordinary examples.
+
+If no execution is saved or matched runs increase billed cost, report the tradeoff and restore full coverage for the affected class. The settings are cumulative. For a production-only cost regression, return to `test-only`. For a test-only regression or any missed coverage, return to `compare` for both classes. If evidence is inconclusive, keep collecting it without claiming savings.
 
 ## Acceptance and verification
 
@@ -84,13 +86,15 @@ Before any build, an unusable candidate chooses explicit full coverage. A broken
 
 ## Decisions and progress
 
-[Q-02 and Q-04](README.md#questions-and-resolutions) set the production and nightly requirements on December 21. The rollout order, time of night and comparison minimum are engineering proposals.
+[Q-02 and Q-04](README.md#questions-and-resolutions) set the production and nightly requirements on December 21. The December 22 decision [Q-05](README.md#questions-and-resolutions) supersedes the December 21 draft hold.
 
 - [x] Implement and test the independent full nightly safeguard locally.
-- [ ] Deploy and verify the safety net and collect comparisons.
+- [x] Deploy and verify the safety net.
 - [x] Exercise workers and reuse locally with deployment set to comparison.
-- [ ] Verify the four-job workflow and coverage artifact on CircleCI.
-- [ ] Enable eligible classes separately, measure results, review and publish.
+- [x] Verify the four-job workflow and coverage artifact on CircleCI.
+- [x] Prepare the test-only switch in #801.
+- [ ] Publish both switches for review.
+- [ ] Verify each class on an ordinary PR with a full control and measure the first week.
 
 ## Execution record
 
@@ -120,12 +124,42 @@ Independent review reproduced a failed coverage job hidden by an earlier success
 
 The [CI discovery command](../../Tools/README.md#reusing-pr-validation-on-main) passed 186 tests. The related runner, distribution, shard, import and selection checks passed 198 tests. `python3 -m unittest discover -s .circleci/Tests` passed 61 tests. These groups overlap. `./snapshot-shards check`, `./shellcheck`, `mise exec -- npm run lint`, `mise exec -- ./sync-agents --check` and `git diff --check` passed.
 
+### Hosted verifier on December 21
+
+[#799](https://github.com/kyleve/Stuff/pull/799) merged at `7ae4980d3`. On its head `517ef9226`, [GitHub CI](https://github.com/kyleve/Stuff/actions/runs/50907097086/attempts/1) passed all six validation jobs, including 13 model concerns. Both scheduled jobs skipped. The offline diagnostic verified GitHub's exact merge checkout `c173c9f88` and the Mac preview matched the local preview.
+
+[CircleCI](https://app.circleci.com/workflow/6ebed074-35e2-4325-91d5-daaa560dcc1a) ran all four jobs. The [verifier](https://app.circleci.com/workflow/6ebed074-35e2-4325-91d5-daaa560dcc1a/job/8d1d13aa-45ca-486c-8d07-49004d57714e) accepted five reports for 24 unit bundles (3,315 cases) and 85 snapshot suites (93 cases). The native evidence reader accepted the real job IDs and dependencies. Insights attributed 31 seconds and three credits to the verifier including startup and workspace attachment, within 850 seconds and 9,028 credits for iOS CI. Setup added 13 seconds and one credit. The executable change forced the full fallback. This validates the verifier without measuring savings.
+
+### Test-only draft on December 21
+
+The follow-up on `codex/ci-test-only-filtering` adopts phase 03 of [#799](https://github.com/kyleve/Stuff/pull/799), revision `5dbfa397-0a07-4bba-9ae7-6a86c0a492ac`. `b2460f65b` keeps full production comparisons readable and rejects filtered runs as controls. `40af1ca9d` checks every declared snapshot Swift source when deciding whether to enumerate the compiled scheme. The previous directory check missed suites added through shared helpers. Regression cases cover additions, moves, deletions and missing history. `6d6079d5d` stages the policy switch and documents rollback. Review also corrected the scheme and reuse guidance.
+
+Local Mac replay used isolated Git changes over `7ae4980d3` with `./test --dry-run --json --base <merge> --head <edit>` through the builder. The merged policy requested all 24 unit bundles and 85 snapshot suites in every row. The table shows the draft assignments on the same inputs after [#798](https://github.com/kyleve/Stuff/pull/798) rebalanced the shards.
+
+| Illustrative input | Unit bundles | Snapshot suites |
+| --- | ---: | ---: |
+| CreditKit attribution test | 1 | 0 |
+| Inspector snapshot test | 0 | 1 |
+| WhereUI shared TestStore helper | 1 | 76 |
+| CreditKit test with README and LaunchLifecycle model | 1 | 0 |
+| CreditKit production source, alone or with its test | 24 | 85 |
+| Each registered Where icon separately | 24 | 85 |
+| Selection policy with a unit edit | 24 | 85 |
+
+The model stayed selected. The 76 WhereUI suites were assigned 30, 20, 26 and zero. The empty intake still requires a report. These nine previews establish assignment behavior only. The draft changes CI code, so it also requires full validation.
+
+Local verification passed 186 CI tests, 64 CircleCI helper tests and 202 related tests with overlap. Shard inventory, ShellCheck, npm lint, guidance and diff checks passed. The independent reviewer rechecked the policy, manual and forced-full routes, comparison rollback and documentation. The draft did not repeat the earlier simulator executions.
+
+### First nightly and rollout decision on December 22
+
+The [scheduled GitHub run](https://github.com/kyleve/Stuff/actions/runs/50999057993/attempts/1) passed in 21m02s on `0cc221a17d7b1e7ffd5433e8c5ea98af3581c7f7`. All 108 outcomes across 13 model concerns matched. [CircleCI](https://app.circleci.com/workflow/2b688151-7012-4081-9229-a8ceae057088) checked out that revision for both configuration and tests. The [verifier](https://app.circleci.com/workflow/2b688151-7012-4081-9229-a8ceae057088/job/17fdeece-aeec-4475-9fea-bfc2f386484e) accepted 24 unit bundles (3,315 cases) and 85 snapshot suites (93 cases), including an empty intake report. GitHub recorded the [completion marker](https://github.com/kyleve/Stuff/actions/runs/50999057993/job/157458976071). CircleCI used 8,585 credits over 856 seconds plus one credit and seven seconds for setup. Those jobs overlap the GitHub run.
+
+On [#801](https://github.com/kyleve/Stuff/pull/801), [GitHub](https://github.com/kyleve/Stuff/actions/runs/50926399778/attempts/1) and [CircleCI](https://app.circleci.com/workflow/70a3325f-2af1-4add-b1d9-3cdab62bc7c4) passed on `89bb45690` with the same full native totals. Changes to CI itself forced full coverage. Neither run establishes an ordinary filtered result. The owner chose to proceed with two ready PRs and use the full controls and nightly runs to detect misses.
+
 ## Resume point
 
-The [first hosted comparison](02-compare-on-ci.md#hosted-comparison-on-december-21) passed before the verifier existed. First inspect the new #799 run for the four successful jobs, five reports, matching dependencies and `comparison/coverage.json`. Check the corresponding GitHub attempt. Include verifier workspace transfer and startup in the timing and cost record.
-
-**Rollout is blocked on live evidence.** The schedule can run only after deployment to main. Record a successful changed-main night and complete ordinary comparisons on one test-only PR and one production PR. Follow the reviewed rollout order, controls and seven-day measurements before expanding. No merge is authorized.
+Publish #801 and its production follow-up for review. No merge is authorized. After each switch lands, record the first eligible PR, exact revisions, local preview, verified execution, full control and costs here. Follow [the measurement procedure](#enable-one-class-at-a-time) for each class. A policy rollback affects future runs. Always rerun the affected revision in full.
 
 ## Outcome
 
-Nightly validation, both filter settings, verified worker assignments and stricter reuse are implemented on #799. Comparison remains active. No class has been enabled and no cost saving has been established.
+Main runs full comparisons. #801 enables test-only filtering. The next PR extends it to eligible production changes. Ordinary coverage, cost and latency effects remain unmeasured.
