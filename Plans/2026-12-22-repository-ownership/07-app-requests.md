@@ -48,4 +48,4 @@ Independent review against `8557e1bc2` exercised 256 pairs of event and live lab
 
 ## Resume point
 
-The repository now has all three scoped labels. No labels were applied to PRs and no live archives, releases or Pages changes were requested for verification. The controller takes effect on merge. Check the next authorized scoped request for its exact app and head. Continue with [shared discovery](07a-app-ownership.md#refinement-trigger-and-resume-point), then [registration](07b-app-registration.md) and [focused CI](07c-focused-native.md).
+The repository now has all three scoped labels. No labels were applied to PRs and no live archives, releases or Pages changes were requested for verification. The controller takes effect on merge. Check the next authorized scoped request for its exact app and head. Continue with [shared discovery](07a-app-ownership.md#resume-point), then [registration](07b-app-registration.md) and [focused CI](07c-focused-native.md).

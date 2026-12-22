@@ -71,6 +71,8 @@ The classifier on #807 looked for a single category covering both edits. The pro
 
 ## Planning checkpoint
 
+**Phase 07a–c** — On December 22 the owner requested execution through the end of Phase 07 in [#814](https://github.com/kyleve/Stuff/pull/814). At `9ecbb93ff`, the lead owns integration, verification and publication on `codex/apple-app-ownership` in `8a1a/Stuff`. The lead owns the layout and CI integration. `graph7` owns shared discovery and `registry7` owns registration in the same worktree. `trial7` uses an isolated temporary checkout of `b54af9877` and reports job links and measured coverage. Each worker returns changes and check results to the lead for publication. The app move and registration share readers. The isolated timing comparison can run during those changes, before any routing decision. Preserve the earlier label delivery below.
+
 **Phase 07** — On December 22, after [#812](https://github.com/kyleve/Stuff/pull/812) landed at `8557e1bc2`, the owner requested a plan and a start on execution. A fourth conventional app should need no shared CI or publishing code changes. The lead owns planning, integration, verification and publication on `codex/apple-app-ownership` in `8a1a/Stuff`. Discovery found separate checks at setup, signing, publication and retirement. The lead integrated the planner and workflow with the tested setup and feed changes returned by `setup07` and `feed07` in this worktree. After independent review by `diff07`, the lead published the first delivery in [#814](https://github.com/kyleve/Stuff/pull/814). Next, refine 07a against the current registrations and app sources. See the [resume point](07-app-requests.md#resume-point). The Mr Review agent owns [#813](https://github.com/kyleve/Stuff/pull/813) and its branch layout.
 
 **Phase 06** — On December 22 the owner requested a short follow-up and immediate execution after [#810](https://github.com/kyleve/Stuff/pull/810) fixed the main handoff and [#811](https://github.com/kyleve/Stuff/pull/811) cleaned up diagnostics. The lead owns review, integration, evidence and publication on `codex/ci-phase-6` in `8a1a/Stuff`, starting at `63f7d273f`. The lead integrates the [four steps](06-ci-and-distribution.md#steps) in order. Workers `retire06`, `speed06` and `graph06` return the CI cleanup, faster fixtures and native graph with focused results in that worktree. Leave the weekly audit unchanged.
@@ -212,7 +214,7 @@ How often would both browser suites run? Among the 24 most recent successful PR 
 
 ## Planning horizon
 
-[Phase 07](07-app-requests.md) started with scoped labels independently of the ongoing Mr Review move. [Shared discovery](07a-app-ownership.md) is the next planning horizon. Parts 07a–c preserve the rest of the December 22 proposal in order. Their refinement triggers identify which evidence to gather before implementation. The owner asked to begin execution. Further Python and Ruby performance work stays outside this phase.
+[Phase 07](07-app-requests.md) started with scoped labels independently of the ongoing Mr Review move. [Shared discovery](07a-app-ownership.md) is the next planning horizon. Parts 07a–c are now in scope through verification. Measure on one published app revision without touching another agent’s branch. Further Python and Ruby performance work stays outside this phase.
 
 Phase 06 landed in #812. The five original phases have implementation detail. On December 22 the owner authorized the switch immediately after merging #808. Check the first ordinary PR, changed-main nightly and scheduled report on the new model as they arrive. The [phase 05 resume point](05-weekly-audit.md#resume-point) owns this follow-up.
 
@@ -272,9 +274,11 @@ On 2026-12-22 the owner expanded the earlier focus on existing worker flags to i
 
 ### Q-12
 
-**When is one Mac preferable?** Status is `deferred` to [07c](07c-focused-native.md#refinement-trigger-and-resume-point). On December 22 the owner endorsed measuring focused execution. Representative schemes and coverage evidence are needed to choose a cutoff. This blocks changing the execution route only.
+**When is one Mac preferable?** Status is `open` for the [07c trial](07c-focused-native.md#matched-comparison). On December 22 the owner endorsed measuring focused execution. Use the measured workload as the boundary of the decision. A wider cutoff would require separate evidence. This blocks changing the execution route only.
 
 ## Plan review
+
+- December 22, 07a–c at `9ecbb93ff` — Independent reader `read7abc` prompted concrete build and registration cases and an explicit separation between the trial and the fourth app. Technical reviewer `tech7abc` verified the four bundles, focused and aggregate schemes on `b54af9877`, the symbol check flag and the optional reader boundary. The revised plans use the actual host and both trusted preflights. Rechecked the comparisons and references. The timing decision awaits the trial.
 
 - Phase 07, December 22 at `8557e1bc2` — Independent reader `reader07` rechecked the label transition example, path changes and experiment boundaries. Technical reviewer `tech07` checked the delivery and outlines against the controller and workflow, then rechecked independent retirement on failure, setup prerequisites and retained pages. Both passes covered the overview. No implementation or live behavior was verified during plan review.
 
@@ -296,7 +300,9 @@ A separate technical reviewer reproduced the recent job counts and found that a 
 
 ## Review and delivery
 
-Current proposal **Add an app without changing shared CI** · `d006eb4d-2134-451a-87d3-4684e319627e` · phase 07 and its 07a–c outlines. [Planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) delivers [the scoped requests](07-app-requests.md#outcome). Follows [#812](https://github.com/kyleve/Stuff/pull/812).
+Current proposal **Discover apps and verify focused execution** · `c7599829-926d-461e-b376-f47d582db0b3` · [#814](https://github.com/kyleve/Stuff/pull/814) expands the first Phase 07 proposal for 07a–c.
+
+Previous proposal **Add an app without changing shared CI** · `d006eb4d-2134-451a-87d3-4684e319627e` · phase 07 and its 07a–c outlines. [Planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) delivers [the scoped requests](07-app-requests.md#outcome). Follows [#812](https://github.com/kyleve/Stuff/pull/812).
 
 Previous proposal **Simplify CI and distribution** · `094468a9-7141-49c7-9aa7-b15c7eb42d66` · phase 06. [PR #812](https://github.com/kyleve/Stuff/pull/812) owns planning and implementation. The [outcome](06-ci-and-distribution.md#outcome) records local verification and the rollout boundary.
 
