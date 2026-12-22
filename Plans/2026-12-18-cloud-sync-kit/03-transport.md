@@ -603,11 +603,11 @@ Measure contention and unused staged data as well as retained bytes. Before coll
 
 A returning tablet has the [manifest and two of three parts](#verify-the-published-manifest) of a move to March 12. It goes offline. A phone publishes a verified checkpoint that covers the move and retires the original tree. When the tablet resumes, it cannot fetch part 3.
 
-**Decision.** CloudSyncKit recovers automatically. A download needs no lease on the old tree. The publisher can retire it once the [ordinary retirement conditions](#retire-a-whole-commit-tree) hold. A missing part alone proves neither retirement nor [expiry of the tablet’s starting state](#test-a-forced-resync).
+**Recover automatically through ordinary refresh.** Read the [current head](#one-publication-point-per-history) for the same authorized account, generation and history. If the move is still listed, retry the missing part. While coverage is uncertain, keep the last authorized state and pending work. A missing part alone proves neither retirement nor [expiry](#test-a-forced-resync).
 
-1. Read the current authorized head for the same account, generation and history. If the move is still listed for download, retry the missing part. While the evidence is incomplete, keep the last authorized state and the pending queue.
-2. If the published checkpoint covers the move, verify that checkpoint and the later batches through the chosen head revision. Check [the original commit ID](#which-commits-were-published) and the surviving effects. A newer checkpoint number alone cannot replace the missing part.
-3. While the tablet remains eligible, reconcile pending work against the verified history, preserving unpublished edits and recognizing already accepted saves. Install the result atomically. Only then discard the obsolete partial download. A late part 3 cannot apply the move again.
+If the move has [retired](#retire-a-whole-commit-tree), CloudSyncKit can download the whole replacement checkpoint again. Verify that it covers [the original commit ID](#which-commits-were-published) and the move’s surviving effects, then verify subsequent batches through the chosen revision. There is no need to lease the old tree or reconstruct it from partial downloads.
+
+For an eligible tablet, [reconcile pending work](02-local-contexts.md#replace-an-expired-copy), preserving unpublished edits and recognizing already accepted saves. Install the result atomically before discarding obsolete fragments. A late part 3 cannot apply the move again.
 
 In the [test world](#simulate-sync-across-devices), interrupt installation and restart. Require the old complete state or the new complete state. Keep the tablet’s local change from France to Spain pending through the switch. Compare with a run where part 3 was only delayed. Require Spain and both March 12 endpoints in both runs. Measure the additional download and the time to recover.
 
