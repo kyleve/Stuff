@@ -77,6 +77,39 @@ def record_comparison(env, preview, report, comparison):
     )
 
 
+def missing_consumers(root, env, info):
+    """Compare Mac-discovered consumers with the pinned Linux assignment."""
+    from Tools.CI.ci_routing import web_plan
+
+    outputs = json.loads(env["CI_SELECTION"])["outputs"]
+    selection = outputs.get("selection")
+    if selection not in ("native", "review"):
+        return []
+    missing = []
+    groups = outputs.get("tool_groups", "all")
+    if groups != "all":
+        for name in sorted(
+            set(info.get("tools", {}).get("required", [])) - set(groups.split())
+        ):
+            missing.append(f"Missing tool group: {name}")
+    sites = {
+        site
+        for paths in info.get("web", {}).get("chains", {}).values()
+        for site in paths
+    }
+    if sites:
+        planned = web_plan(
+            root,
+            base=env["CI_BASE_SHA"],
+            revision=env["CI_HEAD_SHA"],
+            checkout=env["GITHUB_SHA"],
+            selection=selection,
+        )
+        for site in sorted(sites - set(planned["sites"])):
+            missing.append(f"Missing web workspace: {site}")
+    return missing
+
+
 def check(root, env, args):
     preview = "--dry-run" in args
     report = {}
@@ -85,7 +118,13 @@ def check(root, env, args):
         result = subprocess.run(["./test", *args], cwd=root, stdout=subprocess.PIPE)
         report = json.loads(result.stdout)
         comparison = assess(report, preview, result.returncode)
-    except (KeyError, TypeError, ValueError):
+        if preview and comparison.violation is False:
+            failures = missing_consumers(root, env, report["explanation"])
+            if failures:
+                print(f"Ownership violation: {json.dumps(failures)}", file=sys.stderr)
+                comparison = Comparison(True, "unsafe_omission")
+    except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError):
+        comparison = Comparison()
         print(f"Cannot read {args[0]} result.", file=sys.stderr)
     finally:
         record_comparison(env, preview, report, comparison)

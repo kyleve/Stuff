@@ -62,7 +62,7 @@ def actions(event, models, run, response, checkout):
         return response if "/jobs?" in path else {"workflow_runs": [run]}
 
     tree = merge_tree(event, decision, checkout)
-    return validated_actions_run(
+    attempt = validated_actions_run(
         saved,
         int(event["pr"]),
         event["head"],
@@ -71,6 +71,7 @@ def actions(event, models, run, response, checkout):
         base_sha=event["base"],
         decision=decision,
     )
+    return attempt[0] if attempt else None
 
 
 def summarize(path, run, jobs, workers, checkout=None):

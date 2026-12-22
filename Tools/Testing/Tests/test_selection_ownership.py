@@ -133,6 +133,83 @@ class ShortcutTests(unittest.TestCase):
 
 
 class SelectionModeTests(SelectionCommandFixture):
+    def executable_test(self):
+        path = "Tools/Testing/Tests/test_shards.py"
+        self.git("config", "core.filemode", "true")
+        self.write(path, "value = 1\n")
+        (self.root / path).chmod(0o755)
+        self.write("Tools/Other/Tests/test_reader.py", "pass\n")
+        self.git("add", "Tools")
+        self.git("commit", "-qm", "Add executable test")
+        return path
+
+    def test_stable_executable_case_uses_each_revision_and_the_consumer_graph(self):
+        path = self.executable_test()
+        self.write(path, "value = 2\n")
+        for stage in ("worktree", "index", "committed"):
+            with self.subTest(stage=stage):
+                if stage == "index":
+                    self.git("add", path)
+                if stage == "committed":
+                    self.git("commit", "-qm", "Edit test")
+                    report = self.preview("--base", "HEAD^", "--head", "HEAD")
+                else:
+                    report = self.preview("--base", "HEAD")
+                self.assertEqual("empty", report["mode"])
+                info = report["explanation"]
+                self.assertEqual("tools", info["baseline"])
+                self.assertNotIn("unsafe_mode", info["paths"][path])
+                self.assertEqual(["Testing"], info["tools"]["groups"])
+                count = 2 if stage == "committed" else 4
+                self.assertEqual(["100755"] * count, info["tools"]["modes"][path])
+        # A hypothetical edit supplies only the current mode, not the history.
+        result = self.fixture.run("test", "--json", "--explain", path)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual("full", json.loads(result.stdout)["mode"])
+
+    def test_executable_test_needs_a_complete_consumer_inventory(self):
+        path = self.executable_test()
+        self.write(path, "import Tools.Outside.unknown\n")
+        report = self.preview("--base", "HEAD")
+        self.assertTrue(report["explanation"]["tools"]["fallback"])
+        self.assertEqual("full", report["mode"])
+        self.assertTrue(report["explanation"]["paths"][path]["unsafe_mode"])
+
+    def test_worktree_mode_transition_stays_broad_when_git_ignores_file_modes(self):
+        path = "Tools/Testing/Tests/test_regular.py"
+        self.write(path, "value = 1\n")
+        self.git("add", path)
+        self.git("commit", "-qm", "Add regular case")
+        self.git("config", "core.filemode", "false")
+        self.write(path, "value = 2\n")
+        (self.root / path).chmod(0o755)
+        report = self.preview("--base", "HEAD")
+        self.assertTrue(report["explanation"]["paths"][path]["unsafe_mode"])
+        self.assertEqual("full", report["mode"])
+
+    def test_new_moved_and_temporarily_regular_executable_cases_stay_broad(self):
+        path = self.executable_test()
+        self.assertEqual(
+            "full", self.preview("--base", "HEAD^", "--head", "HEAD")["mode"]
+        )
+        self.write(path, "value = 2\n")
+        (self.root / path).chmod(0o644)
+        self.git("add", path)
+        (self.root / path).chmod(0o755)
+        report = self.preview("--base", "HEAD")
+        self.assertEqual("full", report["mode"])
+        self.assertEqual(
+            ["100755", "100755", "100644", "100755"],
+            report["explanation"]["tools"]["modes"][path],
+        )
+        self.git("add", path)
+        moved = "Tools/Testing/Tests/test_other.py"
+        self.git("mv", path, moved)
+        report = self.preview("--base", "HEAD")
+        self.assertEqual("full", report["mode"])
+        for name in (path, moved):
+            self.assertTrue(report["explanation"]["paths"][name]["unsafe_mode"])
+
     def test_staged_executable_is_not_masked_by_unstaged_reversion(self):
         path = "Shared/UI/Sources/AGENTS.md"
         self.write(path, "guide")
@@ -262,7 +339,7 @@ class OwnershipPreviewTests(SelectionCommandFixture):
         )
         jobs = {row["suite"]: row["provider"] for row in info["effective"]}
         self.assertEqual("circleci", jobs["ToolsSnapshotTests"])
-        self.assertEqual("github_actions", jobs["npm:stuff-installer-site:test:unit"])
+        self.assertEqual("circleci", jobs["npm:stuff-installer-site:test:unit"])
         plain = self.fixture.run("test", "--explain", site)
         self.assertEqual(0, plain.returncode, plain.stderr)
         self.assertIn("Hypothetical edit", plain.stdout)
@@ -307,12 +384,12 @@ class OwnershipPreviewTests(SelectionCommandFixture):
                 self.assertTrue(result.stderr)
         self.assertFalse(self.fixture.test_work.exists())
 
-    def test_mixed_independent_routes_keep_current_native_floor(self):
+    def test_mixed_independent_routes_use_web_and_architecture_only(self):
         self.write("Web/Flyover/src/styles/base.css", "edit")
         self.write(".bumper/Tests/WhereProjectRulesTests.swift", "rule")
         info = self.preview()["explanation"]
         self.assertFalse(info["violation"])
-        self.assertEqual("native", info["baseline"])
+        self.assertEqual("architecture", info["baseline"])
         self.assertIn("circleci", {r["provider"] for r in info["effective"]})
         proposed = {r["suite"] for r in info["proposed"]}
         self.assertIn("architecture:rules", proposed)

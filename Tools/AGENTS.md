@@ -60,6 +60,11 @@ These rules also apply when changing a root command or installer that calls this
   Reuse validation on a non-forced main push only when the landed tree matches one merged PR and both providers completed its required checks. For documentation or product shortcuts, require matching evidence from both providers and reclassify the entire landed range under the same policy. If another product starts consuming a scoped product, expand coverage or disable that shortcut before relying on it. Run full validation when evidence is missing or ambiguous.
   Manual full runs and publication workflows keep their own gates.
   Guards: [test_ci_changes.py](CI/Tests/test_ci_changes.py), [test_ci_circleci.py](CI/Tests/test_ci_circleci.py), and [test_ci_workflows.py](CI/Tests/test_ci_workflows.py).
+- Infer tool groups and web consumers across the original and changed trees. A deleted import can still affect its former consumer. Widen uncertain selections to all groups or all sites.
+  Verify each selected language and group, including named publication tests where assigned. A language with no cases needs an explicit empty result.
+  See [test_tool_consumers.py](CI/Tests/test_tool_consumers.py) and [test_ci_observation.py](CI/Tests/test_ci_observation.py).
+- Keep the web assignment independent of iOS selection. Run selected sites together on one CircleCI Mac. GitHub must recompute the assignment and match the setup, merge tree and job results for the same attempt. An empty assignment requires setup evidence and no web worker. Missing or contradictory evidence fails the required check.
+  See [test_web_selection.py](CI/Tests/test_web_selection.py), [test_web_evidence.py](CI/Tests/test_web_evidence.py) and [test_ci_web_verifier.py](CI/Tests/test_ci_web_verifier.py).
 - Validate guidance in Linux classification before the documentation shortcut and repeat it in required lint.
   A guidance failure must fail classification and reach required lint through its failure fallback.
 - Stop publication polling when a setup workflow fails before the requested publication workflow exists.

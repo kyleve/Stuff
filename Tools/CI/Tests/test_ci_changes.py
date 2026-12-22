@@ -60,8 +60,6 @@ class CIChangesTests(unittest.TestCase):
                 self.assertIn("ToolsSnapshotTests", result.reason)
                 if path.startswith("Specifications/"):
                     self.assertEqual(("Model",), result.tla_specs)
-                else:
-                    self.assertTrue(result.run_mosaic_browser)
             base = head
         self.repo.git("mv", "MrReview/App/Scene.swift", "README.markdown")
         head = self.repo.commit()
@@ -126,22 +124,21 @@ class CIChangesTests(unittest.TestCase):
         self.assertNotIn("secret", result.reason)
 
     def test_combined_selection_cannot_drop_an_independent_worker(self):
-        self.repo.write("Web/SubwayMosaic/src/editor.ts", "edit")
+        self.repo.write(".bumper/Tests/Rule.swift", "edit")
         self.repo.write("Apple/Apps/Where/WhereCore/Sources/Core.swift", "edit")
         self.repo.commit()
         selected = self.decision()
         self.assertEqual(selected.selection, "native")
         self.assertFalse(selected.violation)
-        self.assertTrue(selected.run_mosaic_browser)
         with patch.object(
-            ci_changes, "diff_inputs", return_value=ci_changes.Decision("native", "")
+            ci_changes, "diff_inputs", return_value=ci_changes.Decision("tools", "")
         ):
             missing = self.decision()
         self.assertTrue(missing.violation)
         self.assertEqual(missing.selection, "full")
         self.assertEqual(missing.reason_code, "unsafe_omission")
-        self.assertIn("run_mosaic_browser", missing.reason)
-        self.assertEqual(missing.examples, ("Web/SubwayMosaic/src/editor.ts",))
+        self.assertIn("run_architecture", missing.reason)
+        self.assertEqual(missing.examples, (".bumper/Tests/Rule.swift",))
 
     def test_markdown_with_a_site_consumer_does_not_bypass_its_checks(self):
         for path, expected in (
@@ -171,7 +168,7 @@ class CIChangesTests(unittest.TestCase):
         self.assertFalse(result.skip_validation or result.run_native)
         self.assertEqual(
             {key for key, value in result.outputs().items() if value == "true"},
-            {"run_lint", "run_lint_rules", "run_tools"},
+            {"run_lint", "run_lint_rules", "run_tools", "run_web"},
         )
         self.assertEqual(self.decision(force=True).selection, "full")
 
@@ -185,7 +182,6 @@ class CIChangesTests(unittest.TestCase):
         self.repo.commit()
         decision = self.decision(base=base)
         self.assertTrue(decision.run_native)
-        self.assertTrue(decision.run_mosaic_browser)
         self.assertFalse(decision.subway_mosaic_only)
 
     def test_tooling_scope_excludes_undiscovered_tests_fixtures_and_shared_inputs(self):
@@ -283,7 +279,6 @@ class CIChangesTests(unittest.TestCase):
         self.repo.commit()
         result = self.decision()
         self.assertTrue(result.subway_mosaic_only)
-        self.assertTrue(result.run_mosaic_browser)
         self.assertFalse(result.skip_validation or result.run_native)
         self.assertFalse(result.run_boundary_tests or result.run_installer_preflight)
         self.assertFalse(self.decision(force=True).subway_mosaic_only)
@@ -311,7 +306,7 @@ class CIChangesTests(unittest.TestCase):
         self.assertEqual(("Compaction", "Visibility"), result.tla_specs)
         self.assertEqual(swift.selection, result.selection)
         self.assertTrue(result.run_native)
-        self.assertFalse(result.run_mosaic_browser or result.run_boundary_tests)
+        self.assertFalse(result.run_boundary_tests)
         self.assertFalse(result.run_installer_preflight)
 
     def test_model_work_can_accompany_every_product(self):
@@ -513,14 +508,18 @@ class CIChangesTests(unittest.TestCase):
                 self.repo.write(path, "shared")
                 self.repo.commit()
                 result = self.decision()
-                self.assertTrue(result.run_mosaic_browser)
                 ownership = {
                     "Web/SubwayMosaic/package.json",
                     "package-lock.json",
                     "Tools/CI/ci_changes.py",
                 }
                 self.assertEqual(
-                    result.selection, "full" if path in ownership else "native"
+                    result.selection,
+                    "full"
+                    if path in ownership
+                    else "web"
+                    if path == "Web/Flyover/src/app.ts"
+                    else "native",
                 )
                 self.repo.git(
                     "restore",
@@ -533,26 +532,6 @@ class CIChangesTests(unittest.TestCase):
         self.repo.git("mv", "app.py", "Web/SubwayMosaic/src/app.py")
         self.repo.commit()
         self.assertFalse(self.decision().subway_mosaic_only)
-
-    def test_mosaic_browser_follows_shared_inputs_and_skips_unrelated_native_edits(
-        self,
-    ):
-        self.repo.write("Shared/Core.swift", "native")
-        self.repo.commit()
-        self.assertFalse(self.decision().run_mosaic_browser)
-        self.assertTrue(self.decision(force=True).run_mosaic_browser)
-        self.assertTrue(self.decision(base="").run_mosaic_browser)
-        for path in (
-            "package-lock.json",
-            "Web/Flyover/package.json",
-            "Tools/Web/astro_site.py",
-            ".github/workflows/ci.yml",
-        ):
-            with self.subTest(path=path):
-                base = self.repo.git("rev-parse", "HEAD")
-                self.repo.write(path, "shared input")
-                self.repo.commit()
-                self.assertTrue(self.decision(base=base).run_mosaic_browser)
 
     def test_mosaic_requires_regular_non_executable_files_on_both_sides(self):
         path = "Web/SubwayMosaic/src/app.ts"
@@ -633,7 +612,12 @@ class CIChangesTests(unittest.TestCase):
                     "package-lock.json",
                 }
                 self.assertEqual(
-                    result.selection, "full" if path in ownership else "native"
+                    result.selection,
+                    "full"
+                    if path in ownership
+                    else "web"
+                    if path == "Web/Flyover/src/app.ts"
+                    else "native",
                 )
                 self.repo.git(
                     "restore",
@@ -937,6 +921,8 @@ class CIChangesTests(unittest.TestCase):
         outputs = dict(line.split("=", 1) for line in result.stdout.splitlines())
         self.assertEqual(outputs.pop("selection"), "documentation")
         self.assertEqual(outputs.pop("tla_specs"), "")
+        self.assertEqual(outputs.pop("tool_groups"), "all")
+        self.assertEqual(outputs.pop("run_web"), "true")
         self.assertEqual(set(outputs.values()), {"false"})
         self.assertIn("complete PR diff", result.stderr)
 
@@ -971,7 +957,7 @@ class CIChangesTests(unittest.TestCase):
         for decision in (
             ci_changes.full(""),
             ci_changes.Decision("native", "", ("A", "B")),
-            ci_changes.Decision("mosaic", "", run_mosaic_browser=True),
+            ci_changes.Decision("mosaic", ""),
             ci_changes.Decision("tools", ""),
             ci_changes.Decision("web", ""),
             ci_changes.Decision("architecture", ""),

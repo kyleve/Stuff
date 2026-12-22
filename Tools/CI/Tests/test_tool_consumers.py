@@ -53,6 +53,11 @@ class ToolComparisonTests(unittest.TestCase):
     def test_python_script_and_directory_reads_add_the_consumer(self):
         for body in (
             'subprocess.run([sys.executable, "Tools/Reports/amount.py"], check=True)',
+            'subprocess.run("python3 -m Tools.Reports.amount", shell=True)',
+            'command = "python3 -m Tools.Reports.amount"\nsubprocess.run(args=command, shell=True)',
+            'def check(name):\n    (Path("Tools/Reports") / name).read_text()\ncheck("amount.py")',
+            'directory = Path("Tools/Reports")\ntarget = directory / name\nopen(target)',
+            '(root / "Tools" / "Reports" / name).open("rb")',
             'list(Path("Tools/Reports").glob("*.py"))',
             'list(Path("Tools/Reports").iterdir())',
             'from glob import glob as scan\nscan("Tools/Reports/*.py")',

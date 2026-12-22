@@ -1,14 +1,17 @@
 """Continue CircleCI with the shared validation decision before allocating Macs."""
 
+import base64
 from http.client import HTTPException
 import json
 import os
 import re
 import subprocess
 import sys
+import time
 from urllib.error import HTTPError
 from urllib.request import Request
 
+from Tools.CI import web_evidence
 from Tools.CI.ci_changes import classify_changes, consistent_outputs
 from Tools.CI.ci_circleci_policy import handoff, record
 from Tools.CI.ci_native_evidence import UUID, public_circleci_get
@@ -122,6 +125,114 @@ def validation_scope(root, environ):
     return scope, "checked", reason, decision.examples
 
 
+def _merge_checkout(root, number, base, revision):
+    # The merge ref can briefly lag a synchronize event. Never select on a
+    # previous merge, even when it has exactly the same tree.
+    if not re.fullmatch(r"[1-9][0-9]*", number) or not re.fullmatch(
+        web_evidence.SHA, base
+    ):
+        raise ValueError("Invalid PR checkout")
+    for delay in (0, 2, 5):
+        if delay:
+            time.sleep(delay)
+        try:
+            subprocess.run(
+                [
+                    "git",
+                    "fetch",
+                    "--no-tags",
+                    "--filter=blob:none",
+                    "origin",
+                    f"refs/pull/{number}/merge",
+                ],
+                cwd=root,
+                check=True,
+                capture_output=True,
+                timeout=45,
+            )
+            checkout = subprocess.check_output(
+                ["git", "rev-parse", "--verify", "FETCH_HEAD^{commit}"],
+                cwd=root,
+                text=True,
+                stderr=subprocess.PIPE,
+                timeout=10,
+            ).strip()
+            return checkout, web_evidence.checkout_tree(root, checkout, revision, base)
+        except (ValueError, subprocess.SubprocessError):
+            if delay == 5:
+                raise
+
+
+def web_assignment(root, environ, selection):
+    from Tools.CI.ci_routing import web_plan
+
+    event = environ["CI_EVENT"]
+    revision = environ["CI_CHECKOUT_SHA"]
+    pr = base = ""
+    if event == "pull_request":
+        if revision != environ["CI_HEAD_SHA"]:
+            raise ValueError("Web assignment head differs from the pipeline")
+        pr = environ["CI_PR_NUMBER"]
+        base = environ["CI_BASE_SHA"]
+        checkout, tree = _merge_checkout(root, pr, base, revision)
+    else:
+        checkout = revision
+        tree = web_evidence.checkout_tree(root, checkout, revision)
+    identity = dict(
+        repository=environ["CI_REPOSITORY"],
+        event=event,
+        pr=pr,
+        base=base,
+        revision=revision,
+        tree=tree,
+        config=revision,
+        policy="ownership-v1",
+        pipeline_id=environ["CI_PIPELINE_ID"],
+        setup_job_id=environ["CIRCLE_WORKFLOW_JOB_ID"],
+    )
+
+    def assign(selection):
+        preview = web_plan(
+            root, base=base, revision=revision, checkout=checkout, selection=selection
+        )
+        return web_evidence.assignment(preview, **identity)
+
+    try:
+        return assign(selection)
+    except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError):
+        if selection == "full":
+            raise
+        print("Cannot narrow the web assignment. Selecting all sites.", file=sys.stderr)
+        return assign("full")
+
+
+def web_configuration(root, environ, configuration, scope, reason):
+    if environ.get("CI_MANUAL_FULL_GATE") == "true":
+        selection = "full"
+    elif environ.get("CI_EVENT") not in ("push", "pull_request"):
+        # Archive, daily builds and Flyover publication have no validation gate.
+        return configuration, "skip"
+    else:
+        # A skipped iOS build can still require web work. On that route the
+        # setup reason is the verified independent selection (e.g. mosaic).
+        selection = {"full": "full", "candidate": "native", "mr_review": "review"}.get(
+            scope, reason
+        )
+    plan = web_assignment(root, environ, selection)
+    marker = '"__WEB_ASSIGNMENT__"'
+    if configuration.count(marker) != 1:
+        raise ValueError("Missing or ambiguous web assignment handoff")
+    # The full suite inventory can exceed a CircleCI pipeline parameter. Pass
+    # one encoded scalar so user-controlled names cannot become config syntax.
+    payload = json.dumps(plan, separators=(",", ":"))
+    with (root / "ci-web-assignment.json").open("x") as output:
+        print(payload, file=output)
+    encoded = base64.b64encode(payload.encode()).decode("ascii")
+    return configuration.replace(marker, json.dumps(encoded)), (
+        "run" if plan["expected"] else "skip"
+    )
+
+
 def continue_pipeline(root, environ, transport):
     path = root / "ci-setup-decision.json"
     record(path, environ, "setup", "full", "unavailable_evidence")
@@ -143,6 +254,15 @@ def continue_pipeline(root, environ, transport):
             "unavailable_evidence",
             (),
         )
+    try:
+        configuration, web_scope = web_configuration(
+            root, environ, configuration, scope, reason
+        )
+    except Exception as error:
+        # Still continue native validation. A worker without a verified checkout
+        # and assignment must fail, and the verifier cannot accept absent proof.
+        print(f"Cannot verify web setup ({type(error).__name__}).", file=sys.stderr)
+        web_scope = "run"
     record(path, environ, "setup", scope, reason, examples)
     ownership = handoff(environ, scope, result, environ["CIRCLE_WORKFLOW_JOB_ID"])
     request = Request(
@@ -156,6 +276,7 @@ def continue_pipeline(root, environ, transport):
                 # Leave publication and manual parameters inherited from setup.
                 "parameters": {
                     "validation_scope": scope,
+                    "web_scope": web_scope,
                     "ownership_result": ownership,
                 },
             }

@@ -61,7 +61,8 @@ jobs:
           command: |
             git clone --filter=blob:none --no-checkout \
               "<< pipeline.git.repo_url >>" .
-            git sparse-checkout set Tools .circleci
+            # Materialize HEAD in one fetch. A tools-only checkout makes
+            # Git fetch hundreds of individual blobs when tracing consumers.
             git checkout --detach "<< pipeline.git.revision >>"
             git config gc.auto 0
       - when:
@@ -79,6 +80,9 @@ jobs:
       - run:
           name: Select validation and continue
           command: python3 -m Tools.CI.ci_circleci
+      - store_artifacts:
+          path: ci-web-assignment.json
+          destination: comparison/web-assignment.json
       - store_artifacts:
           path: ci-setup-decision.json
           destination: comparison/setup-decision.json

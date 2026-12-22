@@ -1,3 +1,4 @@
+import base64
 import contextlib
 import io
 import json
@@ -10,7 +11,8 @@ import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from Tools.CI import ci_circleci, ci_circleci_policy
+from Tools.CI import ci_circleci, ci_circleci_policy, web_evidence
+from Tools.repository import repository_root
 from Tools.CI.ci_changes import Decision
 from Tools.CI.Tests.ci_test_support import GitRepository
 from Tools.Tests.model_fixture import write_model
@@ -41,6 +43,11 @@ PUSH_VALUES = {
 
 class CICircleCITests(unittest.TestCase):
     def setUp(self):
+        # Native fixtures have no merge ref or workspace catalog. They also
+        # exercise continuation when web assignment evidence is unavailable.
+        web = patch.object(ci_circleci, "web_assignment", side_effect=ValueError)
+        web.start()
+        self.addCleanup(web.stop)
         temporary = tempfile.TemporaryDirectory(prefix="CI continuation ü ")
         self.addCleanup(temporary.cleanup)
         self.repo = GitRepository(temporary.name)
@@ -108,6 +115,12 @@ class CICircleCITests(unittest.TestCase):
         self.assertEqual(request.get_header("Content-type"), "application/json")
         payload = json.loads(request.data)
         params = payload["parameters"]
+        event = environment.get("CI_EVENT", self.environment["CI_EVENT"])
+        active = (
+            event in ("pull_request", "push")
+            or environment.get("CI_MANUAL_FULL_GATE") == "true"
+        )
+        self.assertEqual(params.pop("web_scope"), "run" if active else "skip")
         self.continuation = {
             **self.environment,
             **environment,
@@ -501,3 +514,205 @@ class CICircleCITests(unittest.TestCase):
         self.assertEqual(transport.call_count, 1)
         self.assertEqual(stdout.getvalue(), "CircleCI pipeline continued.\n")
         self.assertNotIn("synthetic-secret", stderr.getvalue())
+
+
+class CircleWebSetupTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix="Web merge ü ")
+        self.addCleanup(temp.cleanup)
+        self.repo = GitRepository(temp.name)
+        self.repo.git("remote", "add", "origin", str(self.repo.root))
+        self.source = repository_root(__file__)
+        self.repo.write(
+            ".circleci/continue.yml",
+            (self.source / ".circleci/continue.yml").read_text(),
+        )
+        self.repo.write(
+            "package.json", '{"workspaces":["Web/Flyover","Web/InstallerKit"]}'
+        )
+        for site, name in (
+            ("Flyover", "stuff-flyover-site"),
+            ("InstallerKit", "stuff-installer-site"),
+        ):
+            self.repo.write(
+                f"Web/{site}/package.json",
+                json.dumps(
+                    dict(name=name, scripts={"check": "check", "test:unit": "test"})
+                ),
+            )
+        self.repo.write(
+            ".github/installer-apps.json",
+            '[{"id":"where","name":"Where","bundleIdentifier":"com.stuff.where"}]',
+        )
+        self.repo.write("Web/Flyover/src/app.ts", "// old")
+        self.base = self.repo.commit()
+        self.repo.write("Web/Flyover/src/app.ts", "// Flyover")
+        self.head = self.repo.commit()
+        self.tree = self.repo.git("rev-parse", "HEAD^{tree}")
+        self.merge = self.repo.git(
+            "commit-tree",
+            self.tree,
+            "-p",
+            self.base,
+            "-p",
+            self.head,
+            "-m",
+            "prospective merge",
+        )
+        self.repo.git("update-ref", "refs/pull/754/merge", self.merge)
+        self.repo.git("sparse-checkout", "set", "Tools", ".circleci")
+        self.env = {
+            "CI_PIPELINE_ID": PIPELINE_ID,
+            "CIRCLE_WORKFLOW_ID": "6c4e414d-eff1-4249-af40-1344ebb18b79",
+            "CIRCLE_WORKFLOW_JOB_ID": "9145782f-b226-4301-a77e-28382c993b2b",
+            "CI_EVENT": "pull_request",
+            "CI_BASE_SHA": self.base,
+            "CI_HEAD_SHA": self.head,
+            "CI_REPOSITORY": "example/Stuff",
+            "CI_PR_NUMBER": "754",
+            "CI_CHECKOUT_SHA": self.head,
+            "CI_MANUAL_FULL_GATE": "false",
+            "CIRCLE_CONTINUATION_KEY": "synthetic-secret",
+        }
+
+    def continued(self, selection=None):
+        requests = []
+        with contextlib.redirect_stderr(io.StringIO()):
+            if selection:
+                with patch.object(
+                    ci_circleci, "classify_changes", return_value=selection
+                ):
+                    ci_circleci.continue_pipeline(
+                        self.repo.root, self.env, requests.append
+                    )
+            else:
+                ci_circleci.continue_pipeline(self.repo.root, self.env, requests.append)
+        [request] = requests
+        payload = json.loads(request.data)
+        config = json.loads(
+            subprocess.check_output(
+                [
+                    "ruby",
+                    "-ryaml",
+                    "-rjson",
+                    "-e",
+                    "puts JSON.generate(YAML.load(STDIN.read))",
+                ],
+                input=payload["configuration"],
+                text=True,
+            )
+        )
+        job = config["jobs"]["test-web"]
+        self.assertEqual(job["executor"], "m4-pro-medium")
+        self.assertEqual(
+            config["workflows"][web_evidence.WORKFLOW]["jobs"],
+            [{"test-web": {"name": web_evidence.JOB}}],
+        )
+        self.assertEqual(job["steps"][1]["run_with_timeout"]["seconds"], 1800)
+        self.worker_command = job["steps"][1]["run_with_timeout"]["command"]
+        artifact = self.repo.root / "ci-web-assignment.json"
+        plan = json.loads(artifact.read_text())
+        web_evidence.validate_assignment(plan)
+        self.assertEqual(
+            plan,
+            json.loads(
+                base64.b64decode(job["environment"]["CI_WEB_ASSIGNMENT"], validate=True)
+            ),
+        )
+        self.assertEqual(plan["setup_job_id"], self.env["CIRCLE_WORKFLOW_JOB_ID"])
+        self.assertEqual(plan["pipeline_id"], self.env["CI_PIPELINE_ID"])
+        self.assertEqual(plan["revision"], self.head)
+        self.assertEqual(plan["tree"], self.tree)
+        params = payload["parameters"]
+        self.assertEqual(params["web_scope"], "run" if plan["expected"] else "skip")
+        return params, plan
+
+    def test_sparse_web_pr_skips_ios_but_assigns_one_site(self):
+        self.assertFalse((self.repo.root / "Web").exists())
+        params, plan = self.continued()
+        self.assertEqual(params["validation_scope"], "skip")
+        self.assertEqual(plan["sites"], ["stuff-flyover-site"])
+        self.assertEqual(plan["base"], self.base)
+        self.assertEqual(plan["pr"], "754")
+
+    def test_reuse_requires_an_explicit_empty_web_assignment(self):
+        params, plan = self.continued(Decision("reused", "verified"))
+        self.assertEqual(params["validation_scope"], "skip")
+        self.assertEqual(plan["expected"], [])
+        self.assertTrue(plan["inventory"])
+
+    def test_advanced_merge_ref_is_rejected_before_loading_worker_code(self):
+        self.continued()
+        # Run the generated checkout under the system Bash. macOS Bash 3.2
+        # can continue past a failing [[ ... ]] even with errexit enabled.
+        command = self.worker_command
+        checkout = command[command.index("git clone") : command.index("brew install")]
+        checkout = checkout.replace("<< pipeline.git.repo_url >>", "$OFFLINE_REPO")
+        # A follow-up can change the PR head while keeping the same tree.
+        followup = self.repo.git(
+            "commit-tree", self.tree, "-p", self.head, "-m", "follow-up"
+        )
+        advanced = self.repo.git(
+            "commit-tree",
+            self.tree,
+            "-p",
+            self.base,
+            "-p",
+            followup,
+            "-m",
+            "later merge",
+        )
+        for revision in (self.merge, advanced):
+            self.repo.git("update-ref", "refs/pull/754/merge", revision)
+            with self.subTest(revision=revision), tempfile.TemporaryDirectory() as root:
+                result = subprocess.run(
+                    ["/bin/bash", "-eu", "-c", checkout],
+                    cwd=root,
+                    env=dict(self.env, OFFLINE_REPO=str(self.repo.root)),
+                    capture_output=True,
+                    text=True,
+                    timeout=20,
+                )
+                expected = revision == self.merge
+                self.assertEqual(result.returncode == 0, expected, result.stderr)
+                self.assertEqual((Path(root) / "Tools").exists(), expected)
+
+    def test_manual_gate_forces_every_workflow_on_the_source_revision(self):
+        self.env.update(CI_EVENT="api", CI_MANUAL_FULL_GATE="true")
+        params, plan = self.continued()
+        self.assertEqual(params["validation_scope"], "full")
+        self.assertEqual(plan["base"], "")
+        self.assertEqual(plan["pr"], "")
+        self.assertEqual(plan["sites"], ["stuff-flyover-site", "stuff-installer-site"])
+        self.assertEqual(plan["inventory"], plan["expected"])
+
+    def test_unavailable_selection_keeps_full_web_at_the_pinned_push(self):
+        self.env.update(CI_EVENT="push", CI_BRANCH="main")
+        params, plan = self.continued()
+        self.assertEqual(params["validation_scope"], "full")
+        self.assertEqual(plan["event"], "push")
+        self.assertEqual(plan["inventory"], plan["expected"])
+
+    def test_wrong_merge_parents_cannot_publish_an_assignment(self):
+        self.repo.git("update-ref", "refs/pull/754/merge", self.head)
+        with (
+            patch.object(ci_circleci.time, "sleep"),
+            self.assertRaisesRegex(ValueError, "Wrong PR parents"),
+        ):
+            ci_circleci.web_assignment(self.repo.root, self.env, "web")
+
+    def test_publication_and_daily_jobs_have_no_web_validation(self):
+        for event in ("api", "schedule"):
+            with self.subTest(event=event):
+                self.env.update(CI_EVENT=event)
+                self.assertEqual(
+                    ci_circleci.web_configuration(
+                        self.repo.root,
+                        self.env,
+                        "configuration",
+                        "full",
+                        "unavailable_evidence",
+                    ),
+                    ("configuration", "skip"),
+                )
+                self.assertFalse((self.repo.root / "ci-web-assignment.json").exists())

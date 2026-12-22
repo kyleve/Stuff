@@ -62,12 +62,13 @@ It streams progress while tests run:
 
 See `./test --help` for the rest, including `--timings` and `--review` for reading a snapshot run.
 
-GitHub Actions runs helper checks and host regression tests alongside the CircleCI iOS build.
-The CircleCI builder uses `--skip-host-tests` because the required macOS job runs the attribution, backup-upgrader, and macro tests.
-Normal local runs keep their default host checks.
+GitHub Actions runs the affected tool groups and the macOS host checks.
+CircleCI runs iOS tests and assigns the affected websites to one Mac when needed.
+GitHub's required **Web Checks & Tests** job [verifies the CircleCI results](Tools/README.md#web-checks-on-circleci), including an empty assignment.
+Local runs keep their default host checks.
 
-For a stacked branch, run the GitHub `CI` workflow manually.
-Run CircleCI with `manual_full_gate` on the same tip.
+For [full validation of a stacked branch](Tools/README.md#manual-full-validation), start CircleCI with `manual_full_gate=true` first.
+Within an hour, dispatch GitHub's **CI** workflow on the same commit and supply the CircleCI pipeline ID.
 
 CircleCI also compiles the `Where Beta` and `Where App Store` schemes on two
 build-only shards. These shards do not run tests or start a simulator.

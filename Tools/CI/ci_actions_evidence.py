@@ -1,5 +1,9 @@
 """Verify a single GitHub Actions attempt and the checks that actually ran."""
 
+import re
+
+from Tools.CI.ci_native_evidence import UUID
+
 
 def succeeded(record):
     return record["status"] == "completed" and record["conclusion"] == "success"
@@ -22,15 +26,26 @@ def step_flags(outputs):
     """Share derived conditions between the runner and completed attempt checks."""
     return {
         **outputs,
-        "run_flyover_command": str(
-            outputs["run_web_checks"] == "true" and outputs["run_host_tests"] == "false"
-        ).lower(),
         "run_review_architecture": str(outputs["selection"] == "review").lower(),
     }
 
 
-def matches_workers(by_name, jobs_config, decision):
+def verified_pipeline(job):
+    prefix = "Verified web pipeline "
+    markers = [step for step in job["steps"] if step["name"].startswith(prefix)]
+    if len(markers) == 1 and succeeded(markers[0]):
+        pipeline = markers[0]["name"].removeprefix(prefix)
+        if re.fullmatch(UUID, pipeline):
+            return pipeline
+    return None
+
+
+def matches_workers(by_name, jobs_config, decision, *, unchanged_night=False):
     flags = step_flags(decision.outputs())
+    if unchanged_night:
+        if decision.selection != "reused":
+            return False
+        flags["run_web"] = "false"
     flags["run_review_tests"] = str(decision.review_available).lower()
     for name, flag in jobs_config["workers"].items():
         expected = "success" if flags[flag] == "true" else "skipped"
@@ -46,7 +61,14 @@ def matches_workers(by_name, jobs_config, decision):
                 return False
         elif not completed_step(job["steps"], name, required=required):
             return False
-    return True
+    jobs = jobs_config["job_names"]
+    if flags["run_tools"] == "true" and not completed_step(
+        by_name[jobs["test-tools"]]["steps"],
+        "Verified tool groups " + decision.tool_groups,
+        prefix="Verified tool groups ",
+    ):
+        return False
+    return unchanged_night or bool(verified_pipeline(by_name[jobs["test-web"]]))
 
 
 def attempt_jobs(get, run, jobs_config):
@@ -89,11 +111,13 @@ def skipped_nightly_jobs(by_name, jobs_config):
     )
 
 
-def matches_validation(by_name, jobs_config, decision):
+def matches_validation(by_name, jobs_config, decision, *, unchanged_night=False):
     if decision.violation:
         return False
     classifier = by_name[jobs_config["classifier"]]
-    if not succeeded(classifier) or not matches_workers(by_name, jobs_config, decision):
+    if not succeeded(classifier) or not matches_workers(
+        by_name, jobs_config, decision, unchanged_night=unchanged_night
+    ):
         return False
     steps = classifier["steps"]
     selection = jobs_config["selection_step"]
@@ -119,8 +143,7 @@ def validated_actions_run(
     )
     if not attempt:
         return None
-    url, by_name = attempt
-    return url if matches_validation(by_name, jobs_config, decision) else None
+    return attempt if matches_validation(attempt[1], jobs_config, decision) else None
 
 
 def verified_pr_attempt(get, pr_number, head_sha, tree_sha, jobs_config, *, base_sha):

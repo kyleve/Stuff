@@ -129,9 +129,15 @@ def _ruby(root, files, list_only):
     ).returncode
 
 
-def run_python(root, groups=(), *, resultclass=unittest.TextTestResult):
-    files = discover(root, groups, language="python")
-    return _python(root, files, False, resultclass)
+def run(root, files, *, list_only=False, resultclass=unittest.TextTestResult):
+    """Run the discovered files and verify each case before reporting success."""
+    python = {path: group for path, group in files.items() if path.endswith(".py")}
+    ruby = {path: group for path, group in files.items() if path.endswith(".rb")}
+    if not files or len(python) + len(ruby) != len(files):
+        raise ValueError("Expected Python or Ruby tool tests")
+    if python and _python(root, python, list_only, resultclass):
+        return 1
+    return _ruby(root, ruby, list_only) if ruby else 0
 
 
 def main():
@@ -144,11 +150,7 @@ def main():
     args = parser.parse_args()
     root = repository_root(__file__)
     files = discover(root, args.group or (), language=args.language)
-    python = {path: group for path, group in files.items() if path.endswith(".py")}
-    ruby = {path: group for path, group in files.items() if path.endswith(".rb")}
-    if python and _python(root, python, args.list, unittest.TextTestResult):
-        return 1
-    return _ruby(root, ruby, args.list) if ruby else 0
+    return run(root, files, list_only=args.list)
 
 
 if __name__ == "__main__":
