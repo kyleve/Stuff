@@ -35,7 +35,7 @@ Beta and App Store share the production bundle family and CloudKit store.
 Bump the Where app's `CFBundleShortVersionString` / `CFBundleVersion`
 explicitly in [`Apps/Project.swift`](../../Apps/Project.swift) (Settings > About shows them).
 How the app was built is stamped by a post-build script
-([`Apple/Apps/Where/Where/Scripts/stamp-build-info.sh`](../../Apple/Apps/Where/Where/Scripts/stamp-build-info.sh)).
+([`Apple/Apps/Where/App/Scripts/stamp-build-info.sh`](../../Apple/Apps/Where/App/Scripts/stamp-build-info.sh)).
 The script writes the commit into `WhereGitSHA` / `WhereGitStatus`. It writes how the Swift compiler
 was invoked into `WhereConfiguration` / `WhereSwiftOptimizationLevel` /
 `WhereSwiftCompilationMode`. All of it is read back by `WhereCore.BuildInfo`.
@@ -57,7 +57,7 @@ The root contract defines when to regenerate attribution. `./attribution --check
 - [`Apple/Shared/CreditKit`](../../Apple/Shared/CreditKit/AGENTS.md) owns the types and the
   reporting tool and holds **no credits of its own**. Each app declares its
   sources in an `attribution-sources.json` and ships the report in its own
-  resources (for Where, `Apple/Apps/Where/Where/Resources/attribution.json`).
+  resources (for Where, `Apple/Apps/Where/App/Resources/attribution.json`).
 - The report derives from `.product(name:package:)` links (pinned by
   `Package.resolved`), `.agents/external-skills.json`, and
   `.agents/development-tools.json`. Notices are read at the pinned revision. Tooling-only packages are not credited.

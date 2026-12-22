@@ -17,7 +17,7 @@ let whereProjectRules = RuleSet {
     )
     Rules.constructionOwnership(
         "CloudKitDataCompatibilityTransport",
-        allowed: RuleScope.files(["Apple/Apps/Where/Where/Sources/RegularApplicationRuntime.swift"])
+        allowed: RuleScope.files(["Apple/Apps/Where/App/Sources/RegularApplicationRuntime.swift"])
             .union(nonWhereProductionScope),
         id: "where.compatibility_transport_ownership",
     )
@@ -102,7 +102,7 @@ private func implicitFactoryResultType(of call: FunctionCallExprSyntax) -> Strin
 
 private let whereLoggingScope = RuleScope
     .under("Apple/Apps/Where/RegionKit/Sources/Logging")
-    .union(.under("Apple/Apps/Where/Where/Sources/Logging"))
+    .union(.under("Apple/Apps/Where/App/Sources/Logging"))
     .union(.under("Apple/Apps/Where/WhereCore/Sources/Logging"))
     .union(.under("Apple/Apps/Where/WhereUI/Sources/Logging"))
     .union(.under("Apple/Apps/Where/WhereIntents/Sources/Logging"))

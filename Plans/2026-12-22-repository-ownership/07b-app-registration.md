@@ -1,6 +1,6 @@
 # 07b · Register a fourth app
 
-**Status** · `ready` · Depends on [07](07-app-requests.md) and [07a](07a-app-ownership.md).
+**Status** · `executing` · Depends on [07](07-app-requests.md) and [07a](07a-app-ownership.md).
 
 A contributor adding a conventional app should be able to declare its targets, supply its identity and register for distribution without editing shared code. Prove that with a temporary fourth product. [US-01–03, US-05, R-13–15](README.md#requirements) and [X-01–05](README.md#not-required-and-explicitly-avoided) apply.
 

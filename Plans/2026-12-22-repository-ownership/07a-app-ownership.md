@@ -1,6 +1,6 @@
 # 07a · Find app inputs once
 
-**Status** · `ready` · Depends on [04](04-apple-and-specifications.md), [06](06-ci-and-distribution.md). Follows [07](07-app-requests.md) in delivery order.
+**Status** · `executing` · Depends on [04](04-apple-and-specifications.md), [06](06-ci-and-distribution.md). Follows [07](07-app-requests.md) in delivery order.
 
 A change to Where’s build stamp should select Where. A change to RegionViewer should not rebuild Where just because they share a directory. [US-01–03, R-01–03, R-11 and R-14](README.md#requirements) apply.
 

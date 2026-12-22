@@ -13,7 +13,7 @@ usage() {
 Usage: ./sf-symbols --lint
 
 Checks Swift source for raw SF Symbol initializers and exits 1 when any are
-found. Apple/Apps/Where/Where/Sources/WhereShortcuts.swift is exempt only from the
+found. Apple/Apps/Where/App/Sources/WhereShortcuts.swift is exempt only from the
 AppShortcut systemImageName rule because that API requires literals.
 USAGE
 }
@@ -59,7 +59,7 @@ check 'use the systemSymbol overload' '\bsystemImage\s*:\s*"'
 check \
     'use a typed SFSymbol' \
     '\bsystemImageName\s*:\s*"' \
-    --glob '!Apple/Apps/Where/Where/Sources/WhereShortcuts.swift'
+    --glob '!Apple/Apps/Where/App/Sources/WhereShortcuts.swift'
 check 'do not create unchecked SFSymbol values' '\bSFSymbol\s*\(\s*rawValue\s*:'
 
 if $failed; then

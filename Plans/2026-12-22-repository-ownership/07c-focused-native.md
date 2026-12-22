@@ -1,6 +1,6 @@
 # 07c · Try small native selections on one Mac
 
-**Status** · `ready` · Depends on [05 cutover](05-weekly-audit.md#cutover), [07a](07a-app-ownership.md) and [07b](07b-app-registration.md). The timing trial uses published Mr Review independently of the registry migration. Use the fourth app to verify the resulting selection rules later.
+**Status** · `executing` · Depends on [05 cutover](05-weekly-audit.md#cutover), [07a](07a-app-ownership.md) and [07b](07b-app-registration.md). The timing trial uses published Mr Review independently of the registry migration. Use the fourth app to verify the resulting selection rules later.
 
 The Mr Review iOS app currently has a dedicated CircleCI job, bundle list, scheme selection and coverage checks. The owner approved investigating a common focused mode on December 22. Even a few tests can compile an entire Xcode scheme. Compare actual build costs before deciding when one Mac helps. Keep [US-01–04, R-02–03, R-09–10 and R-16](README.md#requirements) and [X-01–05](README.md#not-required-and-explicitly-avoided).
 
