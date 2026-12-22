@@ -244,7 +244,7 @@ def _circle(worker, root, jobs, decision):
         capture(
             "publication",
             "Capture registered Flyover apps",
-            "python3 -m Tools.flyover_ci",
+            "python3 -m Tools.Flyover.flyover_ci",
             when="separate flyover_export request on main",
         )
         archive = worker("circleci", "Archive App", "macOS", xcode=xcode)

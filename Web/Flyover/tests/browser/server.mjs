@@ -8,7 +8,7 @@ import { fixture, capturePNG } from './fixture.ts';
 
 const root = fileURLToPath(new URL('../../../..', import.meta.url));
 const directory = mkdtempSync(join(tmpdir(), 'flyover-browser-'));
-execFileSync('python3', ['-m', 'Tools.flyover_site', 'build', directory], { cwd: root, stdio: 'inherit' });
+execFileSync('python3', ['-m', 'Tools.Flyover.flyover_site', 'build', directory], { cwd: root, stdio: 'inherit' });
 writeFileSync(join(directory, 'manifest.json'), JSON.stringify(fixture()));
 const captures = new Map(['phone-light', 'phone-dark'].map(id => [id, capturePNG(id === 'phone-dark')]));
 const thumbnails = new Map(['phone-light', 'phone-dark'].map(id => [id, capturePNG(id === 'phone-dark', 134, 867)]));

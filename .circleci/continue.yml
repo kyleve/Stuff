@@ -448,7 +448,7 @@ jobs:
       - run_with_timeout:
           step_name: Capture registered Flyover apps
           seconds: 3600
-          command: python3 -m Tools.flyover_ci --output .build/flyover-ci/atlases.zip
+          command: python3 -m Tools.Flyover.flyover_ci --output .build/flyover-ci/atlases.zip
       - store_artifacts:
           path: .build/flyover-ci/atlases.zip
           destination: flyover/atlases.zip

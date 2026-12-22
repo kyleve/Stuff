@@ -7,7 +7,7 @@ trap 'rm -rf "$TEMP"' EXIT INT TERM
 
 # Build the production shell once; repeated command transactions use those exact files.
 mkdir -p "$TEMP/web-shell"
-(cd "$ROOT" && python3 -m Tools.flyover_site build "$TEMP/web-shell")
+(cd "$ROOT" && python3 -m Tools.Flyover.flyover_site build "$TEMP/web-shell")
 export FLYOVER_TEST_WEB_SHELL="$TEMP/web-shell"
 export FLYOVER_WEB_BUILD_RUNNER="$TEMP/web-builder"
 cat >"$FLYOVER_WEB_BUILD_RUNNER" <<'BUILDER'
@@ -322,7 +322,7 @@ python3 - "$PREVIEW_ARGUMENTS" "$ROOT" "$OUTPUT" <<'PY'
 import pathlib, sys
 arguments = pathlib.Path(sys.argv[1]).read_text().splitlines()
 expected = [
-    '-m', 'Tools.flyover_site',
+    '-m', 'Tools.Flyover.flyover_site',
     'preview',
     str(pathlib.Path(sys.argv[3]).resolve()),
     '--port',
@@ -344,7 +344,7 @@ python3 - "$PREVIEW_ARGUMENTS" "$ROOT" "$CALLER/.build/flyover/where" <<'PY'
 import pathlib, sys
 arguments = pathlib.Path(sys.argv[1]).read_text().splitlines()
 expected = [
-    '-m', 'Tools.flyover_site',
+    '-m', 'Tools.Flyover.flyover_site',
     'preview',
     str(pathlib.Path(sys.argv[3]).resolve()),
     '--port',

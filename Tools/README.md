@@ -337,7 +337,7 @@ The focused regression command covers Git history, command output, continuation 
 
 ```bash
 python3 -m unittest discover -s Tools/Tests -p 'test_ci_*.py'
-python3 -m unittest Tools.Tests.test_flyover_workflows
+python3 -m unittest Tools.Flyover.Tests.test_flyover_workflows
 ```
 
 ### Weekly CI cost audit

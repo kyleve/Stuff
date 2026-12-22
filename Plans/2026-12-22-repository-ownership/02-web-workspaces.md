@@ -44,7 +44,7 @@ Move [the LFS rule](../../.gitattributes) with the editor screenshots. Check att
 
 ### 3. Move Flyover and InstallerKit
 
-Update [the shell builder](../../Tools/flyover_site.py), the Flyover shell command fixture, production staging, relative npm launch scripts, Playwright configuration and failure artifact paths. Keep the Swift exporter and capture tools separate. Verify the command regression runs exactly once in both a website-only and a normal host run.
+Update [the shell builder](../../Tools/Flyover/flyover_site.py), the Flyover shell command fixture, production staging, relative npm launch scripts, Playwright configuration and failure artifact paths. Keep the Swift exporter and capture tools separate. Verify the command regression runs exactly once in both a website-only and a normal host run.
 
 For the installer, update [site generation](../../Tools/InstallerKit/installer_update_site.py), preview, fixture cache, native input mapping and artifact staging together. Keep trust and URL validation in Python. Retain web and native obligations through the phase 01 resolver. Add a local declaration only if an existing authoritative source cannot supply an edge.
 
