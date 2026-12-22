@@ -201,9 +201,7 @@ let package = Package(
             path: "Apple/Apps/Where/WhereCore/Sources",
             exclude: [
                 "DataResolution/AGENTS.md",
-                "DataResolution/CLAUDE.md",
                 "DataResolution/Flights/AGENTS.md",
-                "DataResolution/Flights/CLAUDE.md",
             ],
             resources: [
                 .process("Resources"),

@@ -156,6 +156,7 @@ class VerificationTests(SelectionFixture):
                 ),
             )
             self.assert_blocked_after_full_coverage()
+        self.assertIn("shortcut", self.builder_diagnostics)
         self.assertEqual(
             self.preview.call_args.args[0], ["./test", "--audit-ownership", "--json"]
         )

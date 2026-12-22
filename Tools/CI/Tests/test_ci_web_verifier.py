@@ -200,8 +200,12 @@ class WebVerifierTests(unittest.TestCase):
             if sleep:
                 sleep()
 
-        with patch(
-            "subprocess.check_output", side_effect=[self.checkout, self.git_tree]
+        self.progress = StringIO()
+        with (
+            patch(
+                "subprocess.check_output", side_effect=[self.checkout, self.git_tree]
+            ),
+            redirect_stdout(self.progress),
         ):
             return verifier.verify(
                 self.root,
@@ -220,6 +224,7 @@ class WebVerifierTests(unittest.TestCase):
                 self.use_event(event)
                 result = self.verify()
                 self.assertEqual(result["pipeline_id"], self.pipeline)
+                self.assertIn(f"pipeline/{self.pipeline}", self.progress.getvalue())
                 self.assertEqual(result["job_id"], self.job)
                 self.assertEqual(result["run"], "15")
                 self.assertEqual(result["attempt"], "1")
@@ -376,8 +381,9 @@ class WebVerifierTests(unittest.TestCase):
         with patch.dict(winner, id=str(uuid4())), self.assertRaises(ValueError):
             self.verify()
         self.flows[-1]["status"] = "canceled"
-        with self.assertRaises(ValueError):
+        with redirect_stderr(StringIO()) as errors, self.assertRaises(ValueError):
             self.verify()
+        self.assertIn(f"workflow/{self.worker}/job/{self.job}", errors.getvalue())
 
     def test_delayed_status_continuation_and_artifact_are_retried(self):
         status = self.statuses.pop(0)

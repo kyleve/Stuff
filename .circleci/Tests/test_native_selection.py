@@ -1,6 +1,6 @@
 """Exercise the builder handoff and actual JUnit comparison without SwiftPM."""
 
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
 import io
 import json
@@ -127,7 +127,9 @@ class SelectionFixture(unittest.TestCase):
             self.setup_result,
             "9cb81189-d501-4293-9d52-8e8452e586b1",
         )
-        selection.prepare(self.env)
+        with redirect_stderr(io.StringIO()) as diagnostics:
+            selection.prepare(self.env)
+        self.builder_diagnostics = diagnostics.getvalue()
         selection.bind(self.env)
         return json.loads(self.path.read_text())
 
@@ -423,6 +425,7 @@ class SelectionTests(SelectionFixture):
         self.preview.assert_not_called()
         self.preview.side_effect = subprocess.CalledProcessError(1, "git")
         self.assertIsNone(self.build()["candidate"])
+        self.assertIn("Running full validation", self.builder_diagnostics)
 
     def test_corrupt_preview_does_not_reduce_the_assignment(self):
         for changes in (
@@ -495,6 +498,9 @@ class SelectionTests(SelectionFixture):
                 self.preview.return_value = json.dumps({**self.report, "mode": mode})
                 actual = self.build()
                 self.assertTrue(actual["violation"])
+                self.assertIn(
+                    "Missing selection for OneSnapshotTests", self.builder_diagnostics
+                )
                 self.assertEqual(actual["assignment"], self.full)
 
     def test_a_proven_omission_survives_other_unreadable_evidence(self):

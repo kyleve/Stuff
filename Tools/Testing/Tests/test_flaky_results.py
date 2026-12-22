@@ -114,9 +114,11 @@ class FlakyResultsTests(unittest.TestCase):
             (suite / "run_2.json").write_text("{")
             suspects = root / "suspects.txt"
             counts = root / "counts.json"
-            stderr = io.StringIO()
 
-            with patch("sys.stderr", stderr):
+            with (
+                patch("sys.stdout", io.StringIO()) as stdout,
+                patch("sys.stderr", io.StringIO()) as stderr,
+            ):
                 status = main(
                     [
                         "analyze-suite",
@@ -130,7 +132,8 @@ class FlakyResultsTests(unittest.TestCase):
                 )
 
             self.assertEqual(status, 0)
-            self.assertIn("couldn't read", stderr.getvalue())
+            self.assertIn("1 suspect(s) failed at least once", stdout.getvalue())
+            self.assertIn(f"couldn't read {suite / 'run_2.json'}", stderr.getvalue())
             self.assertEqual(suspects.read_text(), "CoreTests/ValueTests/works()\n")
             self.assertEqual(
                 json.loads(counts.read_text())["CoreTests/ValueTests/works()"]["seen"],
