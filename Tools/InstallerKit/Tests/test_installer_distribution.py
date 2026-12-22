@@ -1,6 +1,7 @@
 from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -246,6 +247,144 @@ class InstallerDistributionTests(unittest.TestCase):
                 )
             service.publish.assert_not_called()
             self.assertEqual(service.method_calls, [])
+
+    def test_trusted_planner_emits_only_real_work(self):
+        from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
+
+        with tempfile.TemporaryDirectory() as tmp:
+            event = Path(tmp) / "event.json"
+
+            def run(action, *responses, command="plan"):
+                event.write_text(json.dumps(action))
+                with (
+                    patch(
+                        "Tools.InstallerKit.installer_distribution.github_fetch",
+                        side_effect=[action["pull_request"], *responses],
+                    ),
+                    redirect_stdout(io.StringIO()) as stdout,
+                    redirect_stderr(io.StringIO()) as stderr,
+                ):
+                    self.assertEqual(
+                        main(
+                            [
+                                command,
+                                "--event",
+                                str(event),
+                                "--event-name",
+                                "pull_request_target",
+                                "--repository",
+                                REPO,
+                                "--ref",
+                                "refs/heads/main",
+                                "--sha",
+                                "b" * 40,
+                            ]
+                        ),
+                        0,
+                        stderr.getvalue(),
+                    )
+                return stdout.getvalue()
+
+            variables = {
+                name + "_DISTRIBUTION_ENABLED": "true"
+                for name in ("WHERE", "THROW", "MRREVIEW")
+            }
+            with (
+                patch.dict(
+                    os.environ,
+                    GH_TOKEN="fixture",
+                    INSTALLER_VARIABLES=json.dumps(variables),
+                    GITHUB_RUN_ATTEMPT="1",
+                ),
+                patch.object(GitHubUpdateFeed, "load_for_deployment") as catalog,
+                patch.object(GitHubUpdateFeed, "retire") as retire,
+            ):
+                tree = {"truncated": False, "tree": [{"path": "Throw", "type": "tree"}]}
+                self.assertEqual(
+                    run(pr_event(), tree, tree),
+                    f'action=publish\nsha={SHA}\nchannel=pr-42\napps=["where","throw"]\n',
+                )
+                invalid = {
+                    "truncated": False,
+                    "tree": [{"path": "Throw", "type": "blob"}],
+                }
+                blocked = run(pr_event(), invalid)
+                self.assertIn('apps=["where"]\n', blocked)
+                self.assertIn("blocked=throw\n", blocked)
+                catalog.assert_not_called()
+                os.environ["INSTALLER_VARIABLES"] = "{}"
+                closed = pr_event("closed", state="closed")
+                catalog.return_value = {"apps": []}
+                skip = "action=skip\nsha=\nchannel=\napps=[]\n"
+                self.assertEqual(run(closed), skip)
+                channel = {"name": "pr-42", "active": False, "releases": []}
+                catalog.return_value["apps"].append(
+                    {"id": "disabled", "channels": [channel]}
+                )
+                self.assertEqual(run(closed), skip)
+                with patch.dict(
+                    os.environ, GITHUB_RUN_ATTEMPT="2", GITHUB_RUN_ID="123"
+                ):
+                    for outcome in ("skipped", "success", "failure"):
+                        job = {"name": "retire", "conclusion": outcome}
+                        output = run(closed, {"jobs": [job]})
+                        if outcome == "failure":
+                            self.assertIn("action=retire", output)
+                        else:
+                            self.assertEqual(output, skip)
+                channel["active"] = True
+                self.assertEqual(
+                    run(closed), "action=retire\nsha=\nchannel=pr-42\napps=[]\n"
+                )
+                retire.assert_not_called()
+                run(closed, command="retire")
+                retire.assert_called_once()
+                self.assertEqual(retire.call_args.args[0], 42)
+
+    def test_retirement_module_entry_point_rechecks_live_pr_and_deploys(self):
+        import subprocess
+        import sys
+        from Tools.repository import repository_root
+
+        # Run the controller as __main__. The feed imports the module by name.
+        script = """
+import runpy
+from unittest.mock import Mock
+from Tools.InstallerKit import github_api
+github_api.request_json = Mock(return_value={"state": "closed"})
+from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
+channel = {"name": "pr-42", "active": True, "releases": []}
+GitHubUpdateFeed.load = Mock(return_value=({"apps": [{"channels": [channel]}]}, "revision"))
+try:
+    runpy.run_module("Tools.InstallerKit.installer_distribution", run_name="__main__")
+finally:
+    methods = [call.args[0].get_method() for call in github_api.request_json.call_args_list]
+    assert methods == ["GET", "PUT", "POST"], methods
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            event = Path(tmp) / "event.json"
+            event.write_text(json.dumps(pr_event("closed", state="closed")))
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    script,
+                    "retire",
+                    "--event",
+                    str(event),
+                    "--event-name",
+                    "pull_request_target",
+                    "--repository",
+                    REPO,
+                    "--ref",
+                    "refs/heads/main",
+                    "--sha",
+                    "b" * 40,
+                ],
+                env={"PATH": os.environ["PATH"], "GH_TOKEN": "fixture"},
+                cwd=repository_root(__file__),
+                check=True,
+            )
 
     def test_cli_writes_action_outputs_and_fails_closed_on_api_errors(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -530,6 +669,33 @@ class InstallerDistributionTests(unittest.TestCase):
                 fetch.return_value = {"truncated": True, "tree": []}
                 with self.assertRaises(ValueError):
                     source_available(app, publication, REPO, fetch)
+
+    def test_nested_app_checks_each_tree_at_the_selected_revision(self):
+        from dataclasses import replace
+        from Tools.InstallerKit.installer_distribution import source_available
+
+        app = replace(APP, source_directory="Apple/Apps/Example")
+        plan = Publication(SHA, 42)
+
+        def tree(name, sha, kind="tree"):
+            return {
+                "truncated": False,
+                "tree": [{"type": kind, "path": name, "sha": sha}],
+            }
+
+        first = tree("Apple", "c" * 40)
+        second = tree("Apps", "d" * 40)
+        fetch = Mock(side_effect=[first, second, tree("Example", "e" * 40)])
+        self.assertTrue(source_available(app, plan, REPO, fetch))
+        self.assertEqual(
+            [call.args[0] for call in fetch.call_args_list],
+            [f"repos/{REPO}/git/trees/{sha}" for sha in (SHA, "c" * 40, "d" * 40)],
+        )
+        missing = Mock(side_effect=[first, {"truncated": False, "tree": []}])
+        self.assertFalse(source_available(app, plan, REPO, missing))
+        for path in ([first, tree("Apps", "d" * 40, "blob")], [tree("Apple", "bad")]):
+            with self.assertRaises(ValueError):
+                source_available(app, plan, REPO, Mock(side_effect=path))
 
     def test_cli_skips_absent_app_before_emitting_archive_work(self):
         with tempfile.TemporaryDirectory() as temporary:

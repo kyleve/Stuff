@@ -5,6 +5,7 @@ require 'minitest/autorun'
 require 'open3'
 require 'tmpdir'
 require_relative '../../repository'
+require_relative '../signing_preflight'
 
 class SigningPreflightTest < Minitest::Test
   ROOT = Repository.root(__FILE__)
@@ -42,6 +43,18 @@ class SigningPreflightTest < Minitest::Test
 
   def teardown
     FileUtils.remove_entry(@directory)
+  end
+
+  def test_nested_sources_must_be_real_directories
+    path = 'Apple/Apps/Example'
+    FileUtils.mkdir_p(File.join(@source, 'Apple'))
+    refute InstallerSigningPreflight.source_available?(@source, path)
+    FileUtils.mkdir_p(File.join(@source, path))
+    assert InstallerSigningPreflight.source_available?(@source, path)
+    File.symlink(File.join(@source, 'Apple'), File.join(@source, 'Linked'))
+    ['Linked/Apps/Example', '../other', 'Apple//Example', '/absolute'].each do |invalid|
+      assert_raises(ArgumentError) { InstallerSigningPreflight.source_available?(@source, invalid) }
+    end
   end
 
   def test_probes_the_generated_project_and_workspace_without_signing

@@ -175,8 +175,8 @@ class SelectionTests(SelectionFixture):
                 )
                 self.assertEqual(event["head"], self.env["CI_CHECKOUT_SHA"])
 
-    @patch.object(selection, "POLICY", "test-only")
-    def test_test_only_policy_previews_production_once_and_runs_all_suites(self):
+    @patch.object(selection, "POLICY", "compare")
+    def test_compare_previews_production_once_and_runs_all_suites(self):
         actual = self.build()
         self.preview.assert_called_once()
         self.assertEqual(
@@ -192,13 +192,12 @@ class SelectionTests(SelectionFixture):
         self.assertEqual(actual["requested"], "full")
         self.assertEqual(actual["manifest"], selection.digest(self.manifest))
 
-    def test_rollout_settings_filter_only_eligible_scopes(self):
+    def test_only_production_policy_filters_eligible_scopes(self):
         for policy, tests_only, expected in (
             ("compare", True, "full"),
             ("unknown", True, "full"),
             (None, True, "full"),
-            ("test-only", False, "full"),
-            ("test-only", True, "affected"),
+            ("test-only", True, "full"),
             ("production", False, "affected"),
             ("production", True, "affected"),
         ):
@@ -225,7 +224,7 @@ class SelectionTests(SelectionFixture):
         self.preview.return_value = json.dumps(self.report)
         self.assertEqual(self.build()["requested"], "full")
 
-    @patch.object(selection, "POLICY", "test-only")
+    @patch.object(selection, "POLICY", "production")
     @patch.object(selection.subprocess, "run")
     def test_filtered_units_use_logical_names_and_empty_snapshots_never_execute(
         self, run
@@ -303,7 +302,7 @@ class SelectionTests(SelectionFixture):
         with self.assertRaisesRegex(ValueError, "assignment"):
             selection.worker_command(self.env, "snapshots", run=True)
 
-    @patch.object(selection, "POLICY", "test-only")
+    @patch.object(selection, "POLICY", "production")
     def test_invalid_build_map_and_tampered_policy_are_rejected(self):
         self.propose("AppTests", "OneSnapshotTests")
         data = self.build()
@@ -330,7 +329,7 @@ class SelectionTests(SelectionFixture):
         ):
             selection.validate_event(data, self.env)
 
-    @patch.object(selection, "POLICY", "test-only")
+    @patch.object(selection, "POLICY", "production")
     def test_full_vs_executed_counts_remain_distinct_after_filtering(self):
         self.propose("AppTests", "OneSnapshotTests")
         self.build()

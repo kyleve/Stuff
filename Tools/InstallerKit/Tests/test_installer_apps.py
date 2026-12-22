@@ -61,6 +61,18 @@ class InstallerAppsTests(unittest.TestCase):
         invalid = [original + original]
         for changes in (
             {"id": "../escape"},
+            *(
+                {"sourceDirectory": path}
+                for path in (
+                    "",
+                    "/App",
+                    "Apple/../Where",
+                    "Apple//Where",
+                    "Apple/",
+                    "App\n",
+                    3,
+                )
+            ),
             {"bundlePath": "../../outside.app"},
             {"signedExtensions": ["../../outside"]},
             {"signedExtensions": ["WhereWidgets", "WhereWidgets"]},
@@ -84,7 +96,11 @@ class InstallerAppsTests(unittest.TestCase):
                 registry.write_text(json.dumps(values))
                 with self.subTest(values=values), self.assertRaises(ValueError):
                     load_app("where", registry)
+            original[0]["sourceDirectory"] = "Apple/Apps/Where"
             registry.write_text(json.dumps(original))
+            self.assertEqual(
+                load_app("where", registry).source_directory, "Apple/Apps/Where"
+            )
             with self.assertRaisesRegex(ValueError, "Unregistered"):
                 load_app("missing", registry)
 

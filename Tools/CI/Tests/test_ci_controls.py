@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 from Tools.CI.ci_changes import Decision, full
-from Tools.CI.ci_controls import RUNTIME, controls
+from Tools.CI.ci_controls import RUNTIME, controls, select_tool_setup
 from Tools.CI.ci_suites import assignments
 from Tools.repository import repository_root
 
@@ -18,6 +18,24 @@ CIRCLE = JOBS["circleci"]
 
 
 class ControlTests(unittest.TestCase):
+    def test_dependency_setup_matches_consumers_and_preserves_lint(self):
+        rows = controls(ROOT, JOBS, Decision("tools", ""))
+        for groups, npm, bundler in (
+            ("Reports", False, False),
+            ("Reports Flyover", True, False),
+            ("InstallerKit", True, True),
+            ("Unknown", True, True),
+            ("all", True, True),
+        ):
+            with self.subTest(groups=groups):
+                selected = select_tool_setup(ROOT, rows, groups)
+                steps = {row["step"] for row in selected}
+                self.assertEqual("Install site dependencies" in steps, npm)
+                self.assertEqual("Install locked Ruby dependencies" in steps, bundler)
+                self.assertIn("Install web lint dependencies", steps)
+        with tempfile.TemporaryDirectory() as empty:
+            self.assertEqual(select_tool_setup(Path(empty), rows, "Reports"), rows)
+
     def test_preview_refuses_an_unusable_toolchain_pin(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

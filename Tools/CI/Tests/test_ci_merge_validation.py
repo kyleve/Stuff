@@ -1,4 +1,5 @@
 import copy
+from functools import cache
 import io
 import json
 from pathlib import Path
@@ -7,24 +8,29 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 
-from Tools.CI.ci_changes import classify_changes, main
+from Tools.CI.ci_changes import classify_changes, classify_diff, main
 from Tools.CI.Tests.ci_test_support import GitRepository
 from Tools.Tests.model_fixture import write_model
 
 
 class MergedValidationTests(unittest.TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpClass(cls):
         temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
+        cls.addClassCleanup(temporary.cleanup)
         write_model(Path(temporary.name), "Baseline")
-        self.repo = GitRepository(temporary.name)
+        cls.seed = GitRepository(temporary.name)
+        cls.old_main = cls.seed.base
+        cls.seed.git("switch", "main")
+        cls.seed.write("app.py", "feature = True\n")
+        cls.before = cls.seed.commit()
+        cls.docs = cls.land(cls.seed, "docs", "README.md", "Document feature\n")
+
+    def setUp(self):
+        self.repo = self.seed.copy_for(self)
         self.root = self.repo.root
         self.repository = "example/Stuff"
-        self.old_main = self.repo.base
-        self.repo.git("switch", "main")
-        self.repo.write("app.py", "feature = True\n")
-        self.before = self.repo.commit()
-        self.squash("docs", "README.md", "Document feature\n")
+        self.associate_pr(*self.docs)
         self.http = self.enter_patch(
             "Tools.CI.ci_merge_validation.build_opener"
         ).return_value.open
@@ -65,15 +71,22 @@ class MergedValidationTests(unittest.TestCase):
         self.addCleanup(context.stop)
         return context.start()
 
+    @staticmethod
+    def land(repo, branch, path, contents):
+        repo.git("switch", "-c", branch)
+        repo.write(path, contents)
+        head = repo.commit()
+        repo.git("switch", "main")
+        repo.git("merge", "--squash", branch)
+        repo.git("commit", "-m", f"Land {branch}")
+        landed, tree = repo.git("rev-parse", "HEAD", "HEAD^{tree}").splitlines()
+        return head, landed, tree
+
     def squash(self, branch, path, contents):
-        self.repo.git("switch", "-c", branch)
-        self.repo.write(path, contents)
-        self.head = self.repo.commit()
-        self.repo.git("switch", "main")
-        self.repo.git("merge", "--squash", branch)
-        self.repo.git("commit", "-m", f"Land {branch}")
-        self.tree = self.repo.git("rev-parse", "HEAD^{tree}")
-        self.landed = self.repo.git("rev-parse", "HEAD")
+        self.associate_pr(*self.land(self.repo, branch, path, contents))
+
+    def associate_pr(self, head, landed, tree):
+        self.head, self.landed, self.tree = head, landed, tree
         self.pr = {
             "number": 18,
             "title": "Feature",
@@ -329,6 +342,12 @@ class MergedValidationTests(unittest.TestCase):
             self.assertEqual(provider.call_args.kwargs["base_sha"], self.before)
 
     def assert_requires_landed_specs(self, specs):
+        # All four provider responses describe the same two immutable commits.
+        # Keep classification real, but only read each pinned range once.
+        with patch("Tools.CI.ci_changes.classify_diff", cache(classify_diff)):
+            self.check_provider_coverage(specs)
+
+    def check_provider_coverage(self, specs):
         for checked in ((), (*specs[:-1], "Other"), (*specs, "Extra")):
             with self.subTest(checked=checked):
                 self.require_proof("native", checked)
@@ -378,7 +397,6 @@ class MergedValidationTests(unittest.TestCase):
         self.assertEqual(outputs.pop("selection"), "reused")
         self.assertEqual(outputs.pop("tla_specs"), "")
         self.assertEqual(outputs.pop("tool_groups"), "all")
-        self.assertEqual(outputs.pop("run_web"), "true")
         self.assertEqual(set(outputs.values()), {"false"})
         self.assertIn(reason, stderr.getvalue())
         self.assertIn(self.native.return_value, stderr.getvalue())

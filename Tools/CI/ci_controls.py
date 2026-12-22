@@ -2,6 +2,8 @@
 
 import re
 
+from Tools.CI.ci_actions_evidence import step_flags
+
 
 RUNTIME = "27.2"
 
@@ -33,7 +35,7 @@ def controls(root, jobs, decision):
 
 
 def _actions(worker, github, decision):
-    flags = decision.outputs()
+    flags = step_flags(decision.outputs())
     nightly = decision.selection == "nightly"
     classify = worker("github_actions", github["classifier"], "Linux")
     classify(
@@ -71,6 +73,12 @@ def _actions(worker, github, decision):
                 "verification",
                 "Compare native ownership",
                 "python3 -m Tools.CI.ci_actions_ownership",
+            )
+        if key == "test-tools":
+            mac(
+                "selection",
+                "Select tool dependencies",
+                "python3 -m Tools.CI.ci_observation setup",
             )
         if key in {"format", "test-tools"}:
             mac(
@@ -261,6 +269,17 @@ def _circle(worker, root, jobs, decision):
             "./signing archive",
             when="separate installer_archive request on main",
         )
+
+
+def select_tool_setup(root, rows, selection, *, revision=None):
+    from Tools.CI.tool_consumers import tool_setup
+
+    setup = tool_setup(root, selection, revision=revision)
+    steps = {
+        "Install site dependencies": setup["npm"],
+        "Install locked Ruby dependencies": setup["bundler"],
+    }
+    return [row for row in rows if steps.get(row["step"], True)]
 
 
 def web_controls(worker):

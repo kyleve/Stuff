@@ -10,10 +10,14 @@ from Tools.Tests.model_fixture import write_model
 
 
 class DocumentationFollowupTests(unittest.TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpClass(cls):
         temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.repo = GitRepository(temporary.name)
+        cls.addClassCleanup(temporary.cleanup)
+        cls.seed = GitRepository(temporary.name)
+
+    def setUp(self):
+        self.repo = self.seed.copy_for(self)
         self.repository = "example/Stuff"
         self.get = self.mock("github_reader").return_value
         self.actions = self.mock("verified_pr_attempt")

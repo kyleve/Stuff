@@ -19,7 +19,7 @@ See [Where setup](../../Apple/Apps/Where/DISTRIBUTION.md#one-time-setup) for the
 The [app library](https://kyleve.github.io/Stuff/apps/) at `/apps/` shows only the latest successful `main` build for each app.
 `/apps/<app-id>/` lists that app's PR builds.
 `/apps/<app-id>/<channel>/` shows a build's install action and incoming commits.
-Apps appear after their first publication or retirement receipt.
+Apps appear when their first build starts reporting progress or publishes a release.
 App cards show their icon, version, download size, and publication date.
 Build pages add the minimum iOS version, source commit, workflow run, bundle ID, and release notes.
 
@@ -52,7 +52,7 @@ The in-app update page is optional and can be added separately.
    The trusted controller uses this registration to validate the exported IPA.
    Register its scheme, configuration, product, targets, and profile override keys in `.github/installer-signing-apps.json`.
    The product must match the registered app bundle name.
-   For apps that exist only on a PR branch, set `sourceDirectory` to their top-level source directory.
+   For apps that exist only on a PR branch, set `sourceDirectory` to a repository-relative directory such as `Apple/Apps/MrReview`. A missing component means the app is absent. Links and traversal are invalid.
    The controller skips publication when that directory is absent from the selected commit. Retirement still runs.
    For artwork, set `site.subtitle` and `site.icon`; optionally add `site.darkIcon`.
    Use repository-relative PNG paths that already exist on trusted `main`.
@@ -90,7 +90,7 @@ The in-app update page is optional and can be added separately.
 No app-specific workflow or CircleCI job is required.
 The shared workflow derives the IPA filename from the trusted signing descriptor.
 It validates the signed app identity before uploading a transport artifact named `app.ipa`.
-Each app has a separate GitHub artifact and concurrency group.
+Each app has a separate GitHub artifact. All apps for one PR or main share a workflow queue.
 
 ### Automated signing setup
 
@@ -171,11 +171,12 @@ Supply an `AppUpdateBranding` with the localized name, subtitle, and an optional
 Custom presentations can render `state` and use the validated `installURL` directly.
 
 **App Dev Distribution** uses the shared `installer-distribution.yml` entry point.
-It selects enabled registrations from trusted `main` and calls `installer-distribute-app.yml` on `main` for each app.
-On a normal push to `main`, the Where Dev controller skips signing when both the push and the changes since the last published main build qualify for [Subway Mosaic checks](../README.md#subway-mosaic-changes).
-The second comparison catches native changes when a web push supersedes an earlier build.
-Both ranges must include an actual editor change. A guide can trigger web tests on its own without qualifying for a signing skip. Rendered Markdown and fixture inputs still count.
-The controller keeps the archive on forced pushes, missing history, a failed or pending build, or an unverifiable release.
+One read-only job on trusted `main` checks eligibility and the available source directories before calling `installer-distribute-app.yml` on `main` for each selected app.
+Missing optional source directories skip that app. An invalid source or failed lookup fails planning for that app, while the other verified builds proceed.
+An ordinary PR without a channel stops there. When a PR closes or loses its label, one job deactivates all of its active channels and clears pending or failed status, including for disabled apps. It retains the release histories and requests one Pages deployment. Rerun that job to retry a missed dispatch.
+On a normal push to `main`, the planner reads the SwiftPM and Tuist graph on a Mac at the trusted push revision. It starts with the signed app and every signed extension, then follows their shared libraries and resources.
+A build can skip only when the push and the full diff since the app's latest verified release both leave those inputs untouched. A web-only push still builds the app if it superseded an unpublished native edit.
+Uncertain ownership, changes to build or signing inputs, forced pushes, missing history and pending, failed or unverifiable releases keep the archive.
 Manual dispatches and labeled PRs keep their normal behavior. Pages publishes the website independently.
 
 The CircleCI API token stays on the GitHub controller. Signing secrets stay in the restricted CircleCI context.
@@ -236,7 +237,7 @@ also checks the proposed controller against that generated source so a signing
 change can be validated before deployment. This preflight uses Xcode's
 build-settings and scheme queries without importing profiles or signing an IPA.
 
-The `installable` label opts a same-repository PR into every enabled app distribution workflow.
+The `installable` label opts a same-repository PR into builds for every enabled app present at its head commit.
 It authorizes signing that branch's code, including later commits. Fork PRs are excluded.
 The controller runs from `main` through `pull_request_target`, including when a PR has merge conflicts.
 CircleCI archives the selected commit, while GitHub publishes the returned IPA.
@@ -254,7 +255,7 @@ To rebuild an already labeled PR, run:
 gh workflow run installer-distribution.yml --ref main -f pull_request=295
 ```
 
-Manual PR requests use the live head and retain the same eligibility checks and per-app concurrency groups.
+Manual PR requests use the live head and retain the same eligibility checks and per-PR queue as event-driven runs.
 Planning selects the source commit once. Publication validates the IPA against that commit.
 If the PR advances or loses eligibility, publication skips the build.
 Leave `pull_request` empty to publish `main`.
@@ -298,8 +299,7 @@ Enable distribution after the controller registration is on `main` and the selec
 
 ## Validation
 
-Run `python3 -m unittest discover -s Tools/Tests -p 'test_installer*.py'` for publication and site policy.
-Run `python3 -m unittest discover -s Tools/Tests -p 'test_github_*.py'` for transport and verified releases.
+Run `python3 -m Tools.Testing.tool_tests --group InstallerKit` for the archive graph, publication, transport, signing and site checks.
 Run `./test InstallerKitTests InstallerKitUITests` for the Swift engine and native styling.
 Run `./test InstallerKitUISnapshotTests ToolsSnapshotTests --review` for native and site images.
 The site fixtures include two apps, matching PR numbers, main-only browsing, retirement, and empty states.
