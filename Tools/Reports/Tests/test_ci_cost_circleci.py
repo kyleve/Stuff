@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from Tools.Reports import ci_cost_circleci
 from Tools.Reports.ci_cost_circleci import Check
+from Tools.Reports.ci_cost_selection import Native
 
 
 def page(*items, token=None):
@@ -128,6 +129,15 @@ class PullRequestCostTests(unittest.TestCase):
 
     def setUp(self):
         self.prices = []
+        self.proofs = []
+        self.artifacts = {}
+        fetch = patch.object(
+            ci_cost_circleci,
+            "circle_records",
+            side_effect=lambda job, names: self.artifacts.get(job, {}),
+        )
+        self.fetch = fetch.start()
+        self.addCleanup(fetch.stop)
 
     def workflow(self, credits, *, name="iOS CI", status="success", seconds=30):
         key = str(uuid4())
@@ -143,7 +153,10 @@ class PullRequestCostTests(unittest.TestCase):
         return self.workflow(1, name="Select workflows", seconds=7)
 
     def run_record(self, *items, number=806, event="pull_request", revision="a" * 40):
-        vcs = {"revision": revision}
+        vcs = {
+            "revision": revision,
+            "target_repository_url": "https://github.com/kyleve/Stuff",
+        }
         if event == "pull_request":
             vcs["pull_requests"] = [{"number": number}]
         return {
@@ -167,7 +180,11 @@ class PullRequestCostTests(unittest.TestCase):
         with patch("subprocess.check_output", side_effect=responses) as command:
             rows = list(
                 ci_cost_circleci.pr_checks(
-                    self.start, self.end, "circleci/org/project", self.prices
+                    self.start,
+                    self.end,
+                    "circleci/org/project",
+                    self.prices,
+                    proofs=self.proofs,
                 )
             )
         return rows, [call.args[0][2:] for call in command.call_args_list]
@@ -195,7 +212,20 @@ class PullRequestCostTests(unittest.TestCase):
         )
         self.assertEqual(
             rows,
-            [Check(self.start, 806, 69, 40, 30, "Unknown", canceled=8, failed=43)],
+            [
+                Check(
+                    self.start,
+                    806,
+                    69,
+                    40,
+                    30,
+                    "Unknown",
+                    canceled=8,
+                    failed=43,
+                    pipeline=run["id"],
+                    revision="a" * 40,
+                )
+            ],
         )
         self.assertEqual(lookup, ["api/v2/project/circleci/org/project"])
         self.assertEqual(first[:2], ["runs/search", "--data"])
@@ -213,60 +243,67 @@ class PullRequestCostTests(unittest.TestCase):
         self.assertEqual(json.loads(second[2])["page"]["cursor"], "more")
 
     def test_setup_alone_has_no_native_success(self):
-        rows, _ = self.read({"data": [self.run_record(self.setup_workflow())]})
-        self.assertEqual(rows, [Check(self.start, 806, 1, 7, None, "Unknown")])
+        run = self.run_record(self.setup_workflow())
+        rows, _ = self.read({"data": [run]})
+        self.assertEqual(
+            rows,
+            [
+                Check(
+                    self.start,
+                    806,
+                    1,
+                    7,
+                    None,
+                    "Unknown",
+                    pipeline=run["id"],
+                    revision="a" * 40,
+                )
+            ],
+        )
 
     def test_mixed_retries_use_first_success_and_have_no_comparable_scope(self):
         run = self.run_record(
             self.setup_workflow(), self.workflow(17, seconds=50), self.workflow(5)
         )
         with patch.object(
-            ci_cost_circleci, "selection", side_effect=["Full", "Affected"]
+            ci_cost_circleci,
+            "selection",
+            side_effect=[Native("Full"), Native("Affected")],
         ):
             rows, _ = self.read({"data": [run]})
-        self.assertEqual(rows, [Check(self.start, 806, 23, 50, 30, "Unknown")])
-
-    def test_only_clean_full_controls_at_same_revision_contribute_to_median(self):
-        run = self.run_record(self.setup_workflow(), self.workflow(17))
-
-        def control(credits, *extra, **kwargs):
-            return self.run_record(
-                self.setup_workflow(),
-                self.workflow(credits),
-                *extra,
-                event="api",
-                **kwargs,
-            )
-
-        unverified = control(400)
-        controls = [
-            control(30),
-            control(50),
-            control(200),
-            unverified,
-            control(500, revision="b" * 40),
-            control(600, self.workflow(1, status="failed")),
-        ]
-        modes = {run["id"]: "Affected", unverified["id"]: "Unknown"}
-        with patch.object(
-            ci_cost_circleci, "selection", lambda r, w: modes.get(r["id"], "Full")
-        ):
-            rows, calls = self.read({"data": [run]}, {"data": controls})
         self.assertEqual(
             rows,
-            [Check(self.start, 806, 18, 30, 30, "Affected", control=51)],
+            [
+                Check(
+                    self.start,
+                    806,
+                    23,
+                    50,
+                    30,
+                    "Unknown",
+                    pipeline=run["id"],
+                    revision="a" * 40,
+                )
+            ],
         )
-        self.assertEqual(
-            json.loads(calls[-1][2])["filter"],
-            'pipeline.event.name == "api" and pipeline.parameters.manual_full_gate == "true"',
-        )
+
+    def test_historical_labels_cannot_establish_control(self):
+        run = self.run_record(self.setup_workflow(), self.workflow(17))
+        with patch.object(
+            ci_cost_circleci, "selection", return_value=Native("Affected")
+        ):
+            rows, calls = self.read({"data": [run]})
+        self.assertIsNone(rows[0].control)
+        self.assertEqual(len(calls), 2)
 
     def test_unmatched_or_retried_affected_check_has_no_savings_estimate(self):
         run = self.run_record(self.setup_workflow(), self.workflow(17))
         retry = self.run_record(
             self.setup_workflow(), self.workflow(17), self.workflow(2, status="failed")
         )
-        with patch.object(ci_cost_circleci, "selection", return_value="Affected"):
+        with patch.object(
+            ci_cost_circleci, "selection", return_value=Native("Affected")
+        ):
             unmatched, _ = self.read({"data": [run]}, {"data": []})
             retried, _ = self.read({"data": [retry]})
         self.assertIsNone(unmatched[0].control)
@@ -288,14 +325,31 @@ class PullRequestCostTests(unittest.TestCase):
             {"data": [run]},
             {"data": [item(setup.copy())], "page": {"next": "/t+"}},
             {"data": [item(self.workflow(43, status="failed"))]},
+            {"data": []},
+            {"data": []},
         )
         self.assertEqual(
             rows,
-            [Check(self.start, 806, 44, 30, None, "Unknown", failed=43)],
+            [
+                Check(
+                    self.start,
+                    806,
+                    44,
+                    30,
+                    None,
+                    "Unknown",
+                    failed=43,
+                    pipeline=run["id"],
+                    revision="a" * 40,
+                )
+            ],
         )
-        query = parse_qs(urlsplit(calls[-1][0]).query)
+        query = parse_qs(urlsplit(calls[3][0]).query)
         self.assertEqual(query["filter[run_id]"], [run["id"]])
         self.assertEqual(query["page[cursor]"], ["/t+"])
+        self.assertEqual(
+            parse_qs(urlsplit(calls[4][0]).query)["filter[workflow_id]"], [setup["id"]]
+        )
 
     def test_invalid_trigger_or_unmatched_charges_fail_the_audit(self):
         setup = self.setup_workflow()
@@ -309,3 +363,415 @@ class PullRequestCostTests(unittest.TestCase):
         ]:
             with self.subTest(run=run), self.assertRaises(ValueError):
                 self.read({"data": [run]})
+
+    def test_web_failure_after_native_skip_and_retry_count_once(self):
+        skipped = self.workflow(2, seconds=5)
+        skipped["jobs"] = {
+            "is_truncated": False,
+            "total_count": 1,
+            "items": [{"name": "Validation skipped"}],
+        }
+        first = self.workflow(100, name="Web CI", status="failed", seconds=20)
+        second = self.workflow(80, name="Web CI", seconds=42)
+        run = self.run_record(self.setup_workflow(), skipped, first)
+        [check], _ = self.read({"data": [run]})
+        self.assertIsNone(check.success)
+        self.assertEqual(
+            (check.selection, check.credits, check.failed), ("Skipped", 103, 100)
+        )
+        run = self.run_record(self.setup_workflow(), skipped, first, second)
+        [check], _ = self.read({"data": [run]})
+        self.assertEqual(
+            (check.success, check.web_credits, check.credits), (42, 180, 183)
+        )
+        self.assertIsNone(check.web)
+        self.assertIsNone(check.control)
+
+    def test_web_retry_can_supersede_a_green_result_before_native_finishes(self):
+        first = self.workflow(10, name="Web CI", seconds=12)
+        retry = self.workflow(11, name="Web CI", status="canceled", seconds=20)
+        retry["created_at"] = "2026-11-16T00:00:14Z"
+        run = self.run_record(self.setup_workflow(), self.workflow(1), first, retry)
+        [check], _ = self.read({"data": [run]})
+        self.assertIsNone(check.success)
+        self.assertEqual(check.canceled, 11)
+
+    def test_duplicate_charge_does_not_disappear_from_lookup(self):
+        setup = self.setup_workflow()
+        self.prices.append(self.prices[0])
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            self.read({"data": [self.run_record(setup)]})
+
+    def modern(
+        self,
+        *,
+        manual=False,
+        native=17,
+        web=10,
+        tree="b" * 40,
+        selection="Affected",
+        rerun=False,
+    ):
+        def jobs(workflow, names):
+            workflow["outcome"] = "succeeded"
+            entries = [
+                dict(
+                    id=str(uuid4()),
+                    name=name,
+                    outcome="succeeded",
+                    started_at=self.created,
+                    ended_at=workflow["ended_at"],
+                )
+                for name in names
+            ]
+            workflow["jobs"] = dict(
+                items=entries, total_count=len(entries), is_truncated=False
+            )
+            return [job["id"] for job in entries]
+
+        setup, ios = self.setup_workflow(), self.workflow(native)
+        [setup_job] = jobs(setup, ["select-workflows"])
+        ids = jobs(ios, ci_cost_circleci.jobs_config()["circleci"]["jobs"])
+        items = [setup, ios]
+        worker, workflow = "", ""
+        if web is not None:
+            site = self.workflow(web, name="Web CI")
+            [worker] = jobs(site, ["Web Checks & Tests"])
+            workflow = site["id"]
+            items.append(site)
+        if rerun:
+            items.append(self.workflow(5, status="canceled"))
+        event = "api" if manual else "pull_request"
+        run = self.run_record(*items, event=event)
+        pr, base, revision = (
+            ("", "", "a" * 40) if manual else ("806", "c" * 40, "a" * 40)
+        )
+        values = {
+            "pipeline.id": run["id"],
+            "pipeline.config.sha": revision,
+            "pipeline.git.revision": revision,
+            "pipeline.event.name": event,
+            "pipeline.config.repository.name": "kyleve/Stuff",
+            "pipeline.event.github.pull_request.base.sha": base,
+            "pipeline.event.github.pull_request.head.sha": revision,
+            "pipeline.event.github.pull_request.number": 806,
+        }
+        inventory = [
+            "npm:stuff-flyover-site:test:browser:webkit",
+            "npm:stuff-subway-mosaic:test:browser:webkit",
+        ]
+        plan = dict(
+            version=1,
+            repository="kyleve/Stuff",
+            event=event,
+            revision=revision,
+            pr=pr,
+            base=base,
+            tree=tree,
+            policy="selected",
+            pipeline_id=run["id"],
+            setup_job_id=setup_job,
+            sites=["stuff-flyover-site", "stuff-subway-mosaic"]
+            if web is not None
+            else [],
+            inventory=inventory,
+            expected=inventory if web is not None else [],
+            provider="circleci",
+            environment="macOS",
+            config=revision,
+        )
+        record = dict(
+            version=1,
+            provider="circleci",
+            repository="kyleve/Stuff",
+            pr=pr,
+            base=base,
+            head=revision,
+            checkout=revision,
+            run=run["id"],
+            policy_revision=revision,
+            examples=[],
+        )
+        full = selection == "Full"
+        self.artifacts[setup_job] = {
+            "web-assignment.json": plan,
+            "setup-decision.json": dict(
+                record,
+                stage="setup",
+                requested_scope="full" if full else "candidate",
+                reason="global_input" if full else "native",
+                attempt=setup["id"],
+                job=setup_job,
+            ),
+        }
+        self.artifacts[ids[0]] = {
+            "builder-decision.json": dict(
+                record,
+                stage="builder",
+                requested_scope="full" if full else "affected",
+                reason="setup_full" if full else "affected",
+                attempt=ios["id"],
+                job=ids[0],
+            ),
+        }
+        self.artifacts[ids[-1]] = {
+            "coverage.json": dict(
+                event=dict(
+                    version=3,
+                    provider="circleci",
+                    repository="kyleve/Stuff",
+                    pr=pr,
+                    base=base,
+                    head=revision,
+                    pr_head="" if manual else revision,
+                    pipeline=run["id"],
+                    workflow=ios["id"],
+                    event=event,
+                    xcode="27.2",
+                    runtime="27.2",
+                    tree="b" * 40,
+                    policy="production",
+                    setup={
+                        "job": setup_job,
+                        "result": "control" if manual else "checked",
+                    },
+                    scope="full" if full else "candidate",
+                ),
+                jobs=dict(zip(("builder", "units", "snapshots", "verifier"), ids)),
+                inventory=dict(units=2, snapshots=1, snapshot_suites=1),
+                coverage={
+                    "units-0": dict(full=2, actual=2 if full else 1, cases=5),
+                    "snapshots-0": dict(full=1, actual=int(full), cases=int(full)),
+                    "snapshots-1": dict(full=0, actual=0, cases=0),
+                },
+                units=["A", "B"] if full else ["B"],
+                snapshots=["C"] if full else [],
+                snapshot_suites=["C/D"] if full else [],
+                selection="d" * 64,
+                audit_violation=False if full else None,
+                violation=False,
+                requested="full" if full else "affected",
+                fallback="Full validation requested by setup" if full else "",
+            )
+        }
+        proof = dict(plan, job_id=worker, workflow_id=workflow, verified=True)
+        if worker:
+            self.artifacts[worker] = {"web.json": dict(proof, executed=inventory)}
+        if not manual:
+            self.proofs.append(dict(proof, run="5", attempt="1"))
+        return run, values
+
+    def test_verifier_totals_must_match_the_actual_worker_reports(self):
+        run, values = self.modern(web=None)
+        report = next(
+            data["coverage.json"]
+            for data in self.artifacts.values()
+            if "coverage.json" in data
+        )
+        for field, update in (
+            ("inventory", {"units": 2000}),
+            ("coverage", {"snapshots-0": dict(full=1, actual=1, cases=1)}),
+            ("coverage", {"units-0": dict(full=2, actual=1, cases=0)}),
+            ("coverage", {"snapshots-1": dict(full=0, actual=0, cases=1)}),
+        ):
+            with self.subTest(update=update), patch.dict(report[field], update):
+                [check], _ = self.read({"data": [run]}, values, {"data": []})
+                self.assertIsNone(check.native)
+                self.assertEqual(check.credits, 18)
+
+    def test_missing_or_stale_empty_setup_cannot_hide_required_web_work(self):
+        run, values = self.modern(selection="Full")
+        workflows = run["attributes"]["workflows"]
+        workflows["items"].pop()
+        workflows["total_count"] = 2
+        records = next(
+            data for data in self.artifacts.values() if "web-assignment.json" in data
+        )
+        assignment = records["web-assignment.json"]
+        for changes in (
+            {},
+            {"web-assignment.json": {}},
+            {"web-assignment.json": dict(assignment, expected=[])},
+            {
+                "web-assignment.json": dict(
+                    assignment, expected=[], sites=[], revision="c" * 40
+                )
+            },
+        ):
+            entries = {k: v for k, v in records.items() if k != "web-assignment.json"}
+            with (
+                self.subTest(changes=changes),
+                patch.dict(records, {**entries, **changes}, clear=True),
+            ):
+                [check], _ = self.read({"data": [run]}, values)
+                self.assertIsNone(check.success)
+                self.assertIsNone(check.native)
+                self.assertEqual(check.credits, 18)
+
+    def test_empty_web_assignment_needs_verification_even_after_native_retry(self):
+        run, values = self.modern(web=None, rerun=True)
+        [retry], _ = self.read({"data": [run]}, values)
+        self.assertIsNotNone(retry.success)
+        self.assertIsNone(retry.web)
+        self.proofs.clear()
+        [unknown], _ = self.read({"data": [run]}, values)
+        self.assertIsNone(unknown.success)
+        self.assertEqual(unknown.credits, retry.credits)
+
+    def test_only_clean_full_controls_at_same_revision_contribute_to_median(self):
+        run, values = self.modern(web=None)
+        controls = [
+            self.modern(manual=True, native=native, selection="Full", **options)
+            for native, options in [
+                (30, {}),
+                (50, {}),
+                (200, {}),
+                (400, {"tree": "f" * 40}),
+                (500, {"web": None}),
+                (600, {"rerun": True}),
+            ]
+        ]
+        [check], calls = self.read(
+            {"data": [run]},
+            values,
+            {"data": [item for item, _ in controls]},
+            *[values for _, values in controls],
+        )
+        self.assertEqual(check.selection, "Affected")
+        self.assertEqual(check.control, 61)
+        self.assertEqual(check.web.assignment["sites"], [])
+        self.assertEqual(check.native.coverage["snapshot_suites"], [])
+        self.assertEqual(
+            json.loads(calls[3][2])["filter"],
+            'pipeline.event.name == "api" and pipeline.parameters.manual_full_gate == "true"',
+        )
+        self.proofs[0]["tree"] = "0" * 40
+        [stale], _ = self.read({"data": [run]}, values)
+        self.assertIsNone(stale.control)
+        self.assertIsNone(stale.web)
+
+    def test_global_full_does_not_count_a_diagnostic_echo_as_a_failure(self):
+        run, values = self.modern(selection="Full")
+        [check], _ = self.read({"data": [run]}, values)
+        self.assertTrue(check.complete)
+        self.assertEqual(
+            [d.reason for d in check.decisions], ["global_input", "setup_full"]
+        )
+        self.assertFalse(any(d.fallback for d in check.decisions))
+        self.assertEqual(check.selection, "Full")
+        self.assertTrue(check.native.coverage["fallback"])
+        self.assertEqual(len(check.web.browsers), 2)
+        self.assertEqual(check.web.seconds, 30)
+        records = next(
+            data for data in self.artifacts.values() if "builder-decision.json" in data
+        )
+        records["builder-decision.json"]["attempt"] = str(uuid4())
+        [partial], _ = self.read({"data": [run]}, values)
+        self.assertFalse(partial.complete)
+        self.assertEqual(partial.native, check.native)
+
+    def test_failed_setup_has_a_diagnostic_without_any_worker(self):
+        run, values = self.modern()
+        run["attributes"]["workflows"]["items"] = run["attributes"]["workflows"][
+            "items"
+        ][:1]
+        run["attributes"]["workflows"]["total_count"] = 1
+        day, name, amount, _, key = self.prices[0]
+        self.prices[0] = (day, name, amount, "failed", key)
+        records = next(
+            data for data in self.artifacts.values() if "setup-decision.json" in data
+        )
+        records["setup-decision.json"].update(
+            stage="continuation", reason="invalid_policy", requested_scope="full"
+        )
+        [check], _ = self.read({"data": [run]}, values)
+        self.assertTrue(check.decisions[0].fallback)
+        self.assertEqual(check.failed, amount)
+        self.assertIsNone(check.native)
+        self.assertIsNone(check.success)
+
+    def test_unverified_web_results_are_excluded_but_charged(self):
+        run, values = self.modern(selection="Full")
+        data = next(
+            data["web.json"] for data in self.artifacts.values() if "web.json" in data
+        )
+        for changes in (
+            {"verified": False},
+            {"job_id": str(uuid4())},
+            {"executed": []},
+            {"executed": data["executed"] * 2},
+            {"tree": "0" * 40},
+            {"policy": "stale"},
+            {"config": "9" * 40},
+            {"environment": "Linux"},
+        ):
+            with self.subTest(changes=changes), patch.dict(data, changes):
+                [check], _ = self.read({"data": [run]}, values)
+                self.assertIsNone(check.web)
+                self.assertEqual(check.web_credits, 10)
+
+    def test_repeated_job_ids_are_cached_but_cannot_establish_avoidance(self):
+        run, values = self.modern(selection="Full")
+        items = run["attributes"]["workflows"]["items"]
+        retry = self.workflow(10, status="failed")
+        retry["jobs"] = items[1]["jobs"]
+        items.append(retry)
+        run["attributes"]["workflows"]["total_count"] = len(items)
+        [check], _ = self.read({"data": [run]}, values)
+        self.assertIsNone(check.native)
+        self.assertIsNone(check.web)
+        self.assertEqual(check.failed, 10)
+        calls = [call.args for call in self.fetch.call_args_list]
+        self.assertEqual(len(calls), len(set(calls)))
+        self.assertFalse(check.complete)
+
+    def test_decision_disagreement_drops_only_the_attribution(self):
+        run, values = self.modern(selection="Full")
+        record = next(
+            data["setup-decision.json"]
+            for data in self.artifacts.values()
+            if "setup-decision.json" in data
+        )
+        record.update(requested_scope="candidate", reason="unsafe_mode")
+        [check], _ = self.read({"data": [run]}, values)
+        self.assertIsNotNone(check.native)
+        self.assertFalse(check.complete)
+        self.assertEqual([d.reason for d in check.decisions], ["setup_full"])
+
+    def test_unknown_identity_rejects_both_diagnostics_and_coverage(self):
+        run, values = self.modern(selection="Full")
+        for field in (
+            "pipeline.id",
+            "pipeline.git.revision",
+            "pipeline.config.sha",
+            "pipeline.event.github.pull_request.head.sha",
+            "pipeline.event.github.pull_request.base.sha",
+        ):
+            with self.subTest(field=field):
+                [check], _ = self.read(
+                    {"data": [run]}, dict(values, **{field: "0" * 40})
+                )
+                self.assertIsNone(check.native)
+                self.assertIsNone(check.web)
+                self.assertFalse(check.decisions)
+                self.assertEqual(check.credits, 28)
+
+    def test_missing_declared_web_job_does_not_establish_success(self):
+        run, values = self.modern(selection="Full")
+        run["attributes"]["workflows"]["items"].pop()
+        run["attributes"]["workflows"]["total_count"] = 2
+        [check], _ = self.read({"data": [run]}, values)
+        self.assertIsNone(check.success)
+        self.assertIsNone(check.web)
+        self.assertIsNone(check.native)
+
+    def test_preceding_week_owns_retry_that_crosses_monday(self):
+        late = self.workflow(10, name="Web CI")
+        late.update(created_at="2026-11-23T00:00:00Z", ended_at="2026-11-23T00:01:00Z")
+        day, name, credits, status, key = self.prices[0]
+        self.prices[0] = (date(2026, 11, 23), name, credits, status, key)
+        run = self.run_record(self.setup_workflow(), self.workflow(8), late)
+        [check], _ = self.read({"data": [run]})
+        self.assertEqual(check.day, day)
+        self.assertEqual(check.credits, 19)
+        self.assertEqual(check.success, 7 * 24 * 3600 + 60)

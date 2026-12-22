@@ -13,7 +13,7 @@ import subprocess
 import sys
 import tempfile
 
-from Tools.Reports import ci_cost_actions, ci_cost_circleci
+from Tools.Reports import ci_cost_actions, ci_cost_circleci, ci_cost_trends
 from Tools.repository import repository_root
 
 
@@ -179,6 +179,15 @@ def _pr_details(start, weeks, groups):
             f"| {name} | {count:,} | {dollars(total)} | {old_cost} | {cost} | {old_time} | {elapsed} |"
         )
 
+    affected = [
+        entry for group in groups for entry in group if entry.selection == "Affected"
+    ]
+    if affected:
+        unmatched = sum(entry.control is None for entry in affected)
+        selection += [
+            "",
+            f"No comparable manual control for {unmatched:,} of {len(affected):,} affected checks.",
+        ]
     if savings:
         selection += [
             "",
@@ -192,7 +201,7 @@ def _pr_details(start, weeks, groups):
         selection += [
             "",
             "Savings estimate unavailable. No affected check had a comparable successful full run on the same commit in these five weeks."
-            if any(c.selection == "Affected" for group in groups for c in group)
+            if affected
             else "No verified affected checks in these five weeks. Savings cannot be estimated yet.",
         ]
     return [*economics, "", *selection]
@@ -260,8 +269,9 @@ def pr_summary(start, checks):
     return [*rows, "", *_pr_details(start, weeks, groups)]
 
 
-def render(end, circle, github, checks):
+def render(end, circle, github, checks, observations=()):
     start = end - 5 * WEEK
+    checks = list(checks)
     circle_weeks = [Week() for _ in range(5)]
     actions = [Week() for _ in range(5)]
     for day, name, credits, status, _ in circle:
@@ -280,6 +290,8 @@ def render(end, circle, github, checks):
         f"## Week ending {end - timedelta(days=1)}",
         "",
         *pr_summary(start, checks),
+        "",
+        *ci_cost_trends.rows(start, checks, observations, dollars, minutes),
         "",
         "### All workflows",
         "",
@@ -339,8 +351,13 @@ def collect(end):
     if not re.fullmatch(r"circleci/[\w-]+/[\w-]+", project):
         raise ValueError("Invalid INSTALLER_CIRCLECI_PROJECT")
     workflows = list(ci_cost_circleci.workflows(start, end, project))
-    checks = list(ci_cost_circleci.pr_checks(start, end, project, workflows))
-    return render(end, workflows, ci_cost_actions.workflows(start, end), checks)
+    observations = []
+    github = list(ci_cost_actions.workflows(start, end, observations))
+    proofs = [a.web for a in observations if a.web]
+    checks = list(
+        ci_cost_circleci.pr_checks(start, end, project, workflows, proofs=proofs)
+    )
+    return render(end, workflows, github, checks, observations)
 
 
 def main():

@@ -213,7 +213,9 @@ class CommandTests(unittest.TestCase):
             status, output, error = self.invoke()
             self.assertEqual((status, error), (0, ""))
             read.assert_called_once_with(START, END, "circleci/org/repo")
-            checks.assert_called_once_with(START, END, "circleci/org/repo", circle)
+            checks.assert_called_once_with(
+                START, END, "circleci/org/repo", circle, proofs=[]
+            )
             self.assertIn("| 2026-11-16 | 1 | 1 | $0.60 |", output)
             self.assertEqual(self.path.read_text(), self.original)
             self.assertEqual(self.invoke("--write"), (0, "", ""))
@@ -248,3 +250,122 @@ class CommandTests(unittest.TestCase):
         ):
             self.assertIn("changed during collection", self.invoke("--write")[2])
         self.assertEqual(self.path.read_text(), "new")
+
+
+class TrendTests(unittest.TestCase):
+    day = END - cost.WEEK
+
+    def table(self, checks, actions=()):
+        return "\n".join(
+            cost.ci_cost_trends.rows(START, checks, actions, cost.dollars, cost.minutes)
+        )
+
+    def test_counts_each_retry_once_and_escapes_fallback_examples(self):
+        from Tools.Reports.ci_cost_records import Decision
+        from Tools.Reports.ci_cost_actions import Attempt
+
+        failure = Decision(
+            "setup",
+            "full",
+            "invalid_policy",
+            ("x| [bad](url)\n#heading",),
+            "https://example.com/a",
+        )
+        echo = Decision(
+            "builder", "full", "invalid_policy", (), "https://example.com/b"
+        )
+        host = Decision(
+            "preview", "full", "unsafe_omission", (), "https://example.com/run/1"
+        )
+        checks = [
+            Check(
+                self.day,
+                1,
+                200,
+                240,
+                240,
+                "Unknown",
+                failed=100,
+                pipeline="first",
+                decisions=(failure, echo, echo),
+                complete=True,
+            ),
+            Check(self.day, 1, 50, 120, None, "Unknown", pipeline="second"),
+        ]
+        actions = [Attempt(self.day, 240, 1, 1, host.url, (host,), True)]
+        table = self.table(checks, actions)
+        self.assertIn(
+            "| 2026-12-14 | 1 of 2 (50.0%) | 1 | 1 | 0 | 1 of 1 (100.0%) | 1 | 0 |",
+            table,
+        )
+        self.assertIn("| 1 | $0.12 | [Example](https://example.com/a)", table)
+        self.assertIn("| preview | unsafe_omission | — | 1 | 4.00 min |", table)
+        self.assertNotIn("builder", table)
+        self.assertNotIn("[bad]", table)
+        self.assertNotIn("<code>x|", table)
+        self.assertIn("x&#124;", table)
+        self.assertLess(
+            table.index("CircleCI fallback reasons"),
+            table.index("GitHub fallback reasons"),
+        )
+
+    def test_avoidance_is_weighted_by_inventory_with_verified_empty_assignments(self):
+        from Tools.Reports.ci_cost_records import Decision
+        from Tools.Reports.ci_cost_selection import Native
+        from Tools.Reports.ci_cost_web import Web
+
+        def coverage(full, count):
+            return Native(
+                "Full" if full else "Affected",
+                dict(
+                    inventory=dict(units=count, snapshot_suites=count * 2),
+                    units=list(range(count)) if full else [],
+                    snapshot_suites=list(range(count * 2)) if full else [],
+                ),
+            )
+
+        expected = [
+            "npm:flyover:test:browser:webkit",
+            "npm:mosaic:test:browser:chromium",
+        ]
+        plan = {
+            "sites": ["flyover", "mosaic"],
+            "expected": expected,
+            "inventory": expected,
+        }
+        checks = [
+            Check(
+                self.day,
+                1,
+                120,
+                180,
+                180,
+                "Full",
+                native=coverage(True, 2),
+                pipeline="aaa",
+                complete=True,
+                decisions=(Decision("setup", "full", "global_input", (), "example"),),
+                web=Web(plan, 150, 20, "workflow", "job"),
+                web_credits=20,
+            ),
+            Check(
+                self.day,
+                2,
+                240,
+                240,
+                240,
+                "Affected",
+                native=coverage(False, 6),
+                pipeline="bbb",
+                web=Web(dict(plan, sites=[], expected=[]), 0, 0, "", ""),
+            ),
+            Check(self.day, 3, 25, 60, None, "Unknown", pipeline="ccc", web_credits=25),
+        ]
+        table = self.table(checks)
+        self.assertIn("| 2026-12-14 | 2 of 3 | 1.0 | 75.0% | 2.0 | 75.0% |", table)
+        self.assertIn(
+            "| 2026-12-14 | 0 × 1, 2 × 1 | 1 | 1 | 1.0 | 50.0% | 1 | 2.50 min | 45 |",
+            table,
+        )
+        self.assertIn("| 2026-12-14 | 0 of 3 (0.0%) | 0 | 2 | 1 |", table)
+        self.assertEqual(table, self.table(list(reversed(checks))))
