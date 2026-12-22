@@ -378,6 +378,22 @@ class CIChangesTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ci_changes.validate_models(self.repo.root, ["Model"])
 
+    def test_layout_move_preserves_the_reason_for_full_validation(self):
+        write_model(self.repo.root, "Run")
+        old = self.repo.root / "Where/Specifications"
+        old.parent.mkdir(exist_ok=True)
+        current = self.repo.root / "Specifications/Where"
+        current.rename(old)
+        base = self.repo.commit()
+        old.rename(current)
+        self.repo.write("Package.swift", "// product move")
+        self.repo.commit()
+        result = self.decision(base=base)
+        self.assertEqual(result.selection, "full")
+        self.assertEqual(result.reason_code, "global_input")
+        self.assertEqual(result.examples, ("Package.swift",))
+        self.assertEqual(result.tla_specs, ("Run",))
+
     def test_deleted_model_widens_coverage_but_keeps_surviving_models(self):
         directory = write_model(self.repo.root, "Run")
         base = self.repo.commit()

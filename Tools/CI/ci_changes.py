@@ -516,8 +516,15 @@ def classify_diff(root, base, head, *, pull_request, checkout=None):
             f"Cannot verify affected models ({error}). Running full CI.",
             model_error=True,
         )
-    if fallback and not decision.violation:
-        decision = full(f"{fallback}. Running full CI.")
+    # Model discovery can widen a focused run. A decision that already
+    # requires full coverage still owns its original reason and examples.
+    if fallback and decision.selection != "full":
+        decision = full(
+            f"{fallback}. Running full CI.",
+            reason_code=decision.reason_code or "global_input",
+            examples=decision.examples or tuple(sorted(changed)[:5]),
+            violation=decision.violation,
+        )
     return replace(
         decision,
         tla_specs=tuple(sorted(models)),
