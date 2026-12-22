@@ -242,6 +242,8 @@ Only CircleCI runs hosted iOS builds, simulator tests, snapshots and captures. T
 
 GitHub classification and CircleCI setup and builder save versioned diagnostic records with scope, failure stage, reason and bounded path examples. Look for `classification-<attempt>` in Actions and `comparison/setup-decision.json` and `comparison/builder-decision.json` on CircleCI. Missing diagnostics mean the cause is unknown. Only verified results can establish coverage. The full builder also saves `comparison/ownership-audit.json`.
 
+When GitHub assigns the Mac host job, look for `ownership-<attempt>` on that run. `preview.json` describes the comparison against the prospective merge. `inventory.json` describes the full audit when requested or when the preview cannot give a verdict. The upload runs even after a comparison failure. Match the attempt, checkout and event before using either record to diagnose a fallback.
+
 ### Affected tests on the Mac builder
 
 Linux classifies the event and independent jobs. Only a successfully classified native PR can send `candidate` to CircleCI. The builder verifies its checkout and runs `./test --dry-run --json --base "$CI_BASE_SHA" --head "$CI_HEAD_SHA"` once, on macOS. The [adapter](../.circleci/selection.py) checks the event and inventories and intersects the selected bundles with every existing snapshot shard, including intake. Adding a module requires its normal package, target and scheme registrations. There is no module list in the workflow.
@@ -502,7 +504,12 @@ A mismatch between the requested revision and local manifests forces full select
 
 `--audit-ownership` reads the tracked inventory once and reuses one graph. Its version 1 JSON includes paths, global inputs, gaps, redundant declarations, repeated suites, job assignments and elapsed milliseconds. The separate `controls` list describes setup, verification and conditional work, including publication gates that a validation run alone cannot trigger. Both ownership queries support only `--json` as an additional option. They exit 0 with warnings for gaps, 1 for a detected violation and 2 for usage or input errors. A diff preview exposes violations in `explanation.violation` so CI can request full validation and retain the failure.
 
-The `tools` comparison lists discovered groups, downstream import and fixture chains, Git modes, and reasons to keep broader coverage. Run the proposed groups with repeated `--group` arguments. The comparison does not authorize omissions on its own.
+Compare `explanation.effective` with `explanation.proposed` for the same input. A missing comparison cannot authorize a skip.
+
+- `explanation.tools.required` lists groups reached through imports, scripts and fixture readers. `groups` can be broader when an edge or Git mode is uncertain. Compare `assigned` and `unassigned` to check the proposed language steps. To reproduce the proposal for `Tools/Reports/ci_cost_selection.py`, run `python3 -m Tools.Testing.tool_tests --group Reports`. Repeat `--group` for additional consumers.
+- `explanation.web.sites` lists the affected workspaces. `assigned` belongs to the proposed web worker, `elsewhere` to other steps and `omitted` to the unused part of the web inventory. A native-only edit can show `worker: null` while a shared installer fixture still selects the installer site and native snapshots.
+
+GitHub continues to run **Web Checks & Tests**. The [CircleCI web worker](CI/web_worker.py) is staged for [provider verification](../Plans/2026-12-22-repository-ownership/05-weekly-audit.md#what-makes-the-required-check-pass). No workflow dispatches it yet. It requires a fresh setup assignment, a matching CircleCI checkout and verified LFS inputs. One Mac shares installation across selected sites. The 30-minute budget starts before checkout. Compare the observed project and case identities for the same attempt before changing providers.
 
 Prefer the SwiftPM and Tuist manifests, npm workspaces, model manifests and test discovery. When a directory has an additional iOS test consumer that inference misses, add a regular non-executable `.ciconfig` there. For example, `{"version":1,"alsoTests":["ToolsSnapshotTests"]}` adds that registered bundle to the directory and its descendants. Ancestors contribute cumulatively. A declaration cannot remove work or choose a runner. Declarations inside top-level `Plans/` are inert. Invalid declarations and proven omissions block. Uncertain changes retain full coverage and report the reason.
 
