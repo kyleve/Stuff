@@ -96,11 +96,6 @@ class Decision:
         return self.selection in {"documentation", "reused"}
 
     @property
-    def subway_mosaic_only(self):
-        # The installer uses this stricter test to skip publication.
-        return self.selection == "mosaic" and not self.tla_specs
-
-    @property
     def run_native(self):
         return self.selection in {"native", "full", "nightly", "review"}
 

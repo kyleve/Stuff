@@ -4,14 +4,29 @@ require 'json'
 require 'open3'
 
 module InstallerSigningPreflight
+  def self.source_available?(source, directory)
+    return true if directory.nil?
+
+    unless directory.is_a?(String) && %r{\A[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*\z}.match?(directory)
+      raise ArgumentError, 'Invalid registered source directory'
+    end
+
+    directory.split('/').each do |part|
+      source = File.join(source, part)
+      raise ArgumentError, 'Linked app source directory' if File.symlink?(source)
+      return false unless File.exist?(source)
+      raise ArgumentError, 'Expected an app source directory' unless File.directory?(source)
+    end
+    true
+  end
+
   def self.check(controller, source)
     require File.join(controller, 'Tools/InstallerKit/signing_workflow')
     apps = JSON.parse(File.read(File.join(controller, '.github/installer-apps.json')))
     descriptors = JSON.parse(File.read(InstallerSigning::Workflow::DESCRIPTORS))
 
     apps.each do |app|
-      directory = app['sourceDirectory']
-      next if directory && !File.directory?(File.join(source, directory))
+      next unless source_available?(source, app['sourceDirectory'])
 
       app_id = app.fetch('id')
       workflow = InstallerSigning::Workflow.new(nil, app: app_id, source: source)

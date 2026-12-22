@@ -2,13 +2,13 @@
 
 import argparse
 from dataclasses import dataclass
+from functools import cache
 from http.client import HTTPException
 import json
 import os
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 import plistlib
 import re
-import subprocess
 import sys
 import time
 from typing import Optional, Union
@@ -300,158 +300,167 @@ def source_available(app, plan, repository, fetch):
     """A registered app may exist only on an installable branch before its first merge."""
     if not isinstance(plan, Publication) or app.source_directory is None:
         return True
-    tree = fetch(f"repos/{repository}/git/trees/{plan.sha}")
-    if tree.get("truncated") is not False or not isinstance(tree.get("tree"), list):
-        raise ValueError("Could not determine app source availability")
-    return any(
-        item.get("path") == app.source_directory and item.get("type") == "tree"
-        for item in tree["tree"]
-    )
-
-
-def ensure_push_history(root, sha):
-    # The plan job checks out one commit. The classifier needs ancestry
-    # and file modes, but does not need older file contents or LFS assets.
-    if (
-        subprocess.check_output(
-            ["git", "rev-parse", "--is-shallow-repository"], cwd=root, timeout=10
-        ).strip()
-        == b"true"
-    ):
-        subprocess.run(
-            [
-                "git",
-                "fetch",
-                "--unshallow",
-                "--filter=blob:none",
-                "--no-tags",
-                "origin",
-                sha,
-            ],
-            cwd=root,
-            capture_output=True,
-            timeout=60,
-            check=True,
-        )
-
-
-def subway_only_changes(root, base, sha):
-    # Installer setup also imports this module in a checkout without CI tools.
-    from Tools.CI.ci_changes import classify_diff, path_inputs, raw_diff
-    from Tools.CI.ci_paths import (
-        DOCUMENTATION_SUFFIXES,
-        INPUT_DIRECTORIES,
-        raw_changes,
-        regular_modes,
-    )
-
-    # Preserve ancestry, declaration and model checks on the entire range.
-    decision = classify_diff(root, base, sha, pull_request=False)
-    if decision.selection not in {"mosaic", "native"} or decision.tla_specs:
-        return False
-
-    # Web tests can consume a guide, even when it has no bearing on signing.
-    # Only a real editor change can earn the archive skip. Rendered Markdown
-    # and test fixtures still count as inputs to their respective products.
-    inputs = []
-    for path, modes in raw_changes(raw_diff(root, f"{base}..{sha}")):
-        if not regular_modes(modes):
+    revision = plan.sha
+    parts = app.source_directory.split("/")
+    for index, name in enumerate(parts):
+        tree = fetch(f"repos/{repository}/git/trees/{revision}")
+        if tree.get("truncated") is not False or not isinstance(tree.get("tree"), list):
+            raise ValueError("Could not determine app source availability")
+        item = next((entry for entry in tree["tree"] if entry["path"] == name), None)
+        if item is None:
             return False
-        file = PurePosixPath(path)
-        if file.suffix.lower() in DOCUMENTATION_SUFFIXES and not any(
-            part.lower() in INPUT_DIRECTORIES for part in file.parts[:-1]
-        ):
-            continue
-        inputs.append(path)
-    return path_inputs(inputs).subway_mosaic_only
+        if item["type"] != "tree":
+            raise ValueError("Registered app source must contain only directories")
+        if index + 1 < len(parts):
+            revision = item.get("sha", "")
+            if not re.fullmatch(r"[0-9a-f]{40}", revision):
+                raise ValueError("Missing app source tree revision")
+    return True
 
 
-def subway_only_since_release(app, event, repository, sha):
-    """Skip an automatic Where build only when the published app is current."""
+def affected_apps(apps, event, repository, sha):
+    """Filter only normal main pushes with a verified, current release."""
     from Tools.InstallerKit.installer_update_feed import (
         GitHubUpdateFeed,
         app_in,
         channel_in,
     )
 
-    if app.id != "where" or event.get("forced") is not False or event["after"] != sha:
-        return False
+    if not apps or event.get("forced") is not False or event.get("after") != sha:
+        return apps
     try:
-        root = repository_root(__file__)
-        ensure_push_history(root, sha)
-        before = event["before"]
-        if not subway_only_changes(root, before, sha):
-            return False
+        # Local PR setup and manual publication need no SwiftPM or CI tooling.
+        from Tools.InstallerKit.installer_dependencies import ArchiveDependencies
 
-        # A web push can supersede an earlier app build before it publishes.
-        # Check everything since the last installable release as well.
-        feed = GitHubUpdateFeed(repository, os.environ["GH_TOKEN"])
-        catalog, _ = feed.load()
-        published = app_in(catalog, app.id)
-        channel = channel_in(catalog, app.id, "main")
-        if (
-            not channel
-            or published["bundleIdentifier"] != app.bundle_identifier
-            or channel["active"] is not True
-            or "buildStatus" in channel
-        ):
-            return False
-        validate_channel(app.id, channel, repository, os.environ["INSTALLER_FEED_URL"])
-        base = channel["releases"][0]["sha"]
-        return base == before or subway_only_changes(root, base, sha)
+        graph = ArchiveDependencies(repository_root(__file__), sha)
+        catalog, _ = GitHubUpdateFeed(repository, os.environ["GH_TOKEN"]).load()
+        feed_url = os.environ["INSTALLER_FEED_URL"]
     except (
+        ImportError,
         OSError,
         ValueError,
         KeyError,
         TypeError,
         AttributeError,
         HTTPException,
-        subprocess.SubprocessError,
     ) as error:
         print(
             f"Cannot verify changes since the last release ({type(error).__name__}). Keeping the archive.",
             file=sys.stderr,
         )
-        return False
+        return apps
+
+    selected = []
+    for app in apps:
+        published = app_in(catalog, app.id)
+        channel = channel_in(catalog, app.id, "main")
+        if (
+            channel
+            and published["bundleIdentifier"] == app.bundle_identifier
+            and channel.get("active") is True
+            and "buildStatus" not in channel
+        ):
+            try:
+                validate_channel(app.id, channel, repository, feed_url)
+                released = channel["releases"][0]["sha"]
+                if graph.unaffected(app.id, event.get("before"), released):
+                    print(
+                        f"Skipping {app.id}: no archive inputs changed since {released}.",
+                        file=sys.stderr,
+                    )
+                    continue
+            except (
+                KeyError,
+                IndexError,
+                TypeError,
+                ValueError,
+                AttributeError,
+            ) as error:
+                print(
+                    f"Cannot verify {app.id} release ({type(error).__name__}). Keeping the archive.",
+                    file=sys.stderr,
+                )
+        selected.append(app)
+    return selected
 
 
-def plan_distribution(args, event, plan, retry):
+def missed_retirement(repository, fetch, run, attempt):
+    # Old catalogs contain empty placeholders even for never-installable PRs.
+    # Only a failed retirement from this run can owe Pages a dispatch.
+    if not re.fullmatch(r"[1-9][0-9]*", run):
+        raise ValueError("Expected a workflow run ID")
+    for previous in range(attempt - 1, 0, -1):
+        result = fetch(
+            f"repos/{repository}/actions/runs/{run}/attempts/{previous}/jobs?per_page=100"
+        )
+        for job in result["jobs"]:
+            if job["name"] == "retire" and job["conclusion"] != "skipped":
+                return job["conclusion"] != "success"
+    return False
+
+
+def plan_distribution(args, event, plan, attempt):
     from Tools.InstallerKit.installer_update_feed import (
         GitHubUpdateFeed,
         retirement_channels,
     )
 
     selected = []
+    blocked = []
     if not is_current(plan, args.repository, github_fetch):
         plan = None
     if isinstance(plan, Retirement) and not args.app:
         feed = GitHubUpdateFeed(args.repository, os.environ.get("GH_TOKEN", ""))
-        if not any(
-            retirement_channels(feed.load_for_deployment(), plan.channel, retry=retry)
-        ):
-            plan = None
+        catalog = feed.load_for_deployment()
+        if not any(retirement_channels(catalog, plan.channel)):
+            recover = (
+                attempt > 1
+                and any(retirement_channels(catalog, plan.channel, retry=True))
+                and missed_retirement(
+                    args.repository, github_fetch, os.environ["GITHUB_RUN_ID"], attempt
+                )
+            )
+            if not recover:
+                plan = None
     if isinstance(plan, Publication):
         apps = (
             [args.app]
             if args.app
             else enabled_apps(json.loads(os.environ["INSTALLER_VARIABLES"]))
         )
+        # A tree SHA is immutable. App registrations often share a prefix.
+        fetch_tree = cache(github_fetch)
         for app_id in apps:
             app = load_app(app_id)
-            if not source_available(app, plan, args.repository, github_fetch):
+            try:
+                available = source_available(app, plan, args.repository, fetch_tree)
+            except (
+                OSError,
+                HTTPException,
+                ValueError,
+                KeyError,
+                TypeError,
+                AttributeError,
+            ) as error:
+                if args.app:
+                    raise
+                # A broken registration or tree lookup must not block a sibling.
+                print(
+                    f"Cannot verify source for {app.id} ({type(error).__name__}).",
+                    file=sys.stderr,
+                )
+                blocked.append(app.id)
+                continue
+            if not available:
                 print(
                     f"Skipping {app.id}: source directory is absent at the selected commit.",
                     file=sys.stderr,
                 )
-            elif args.event_name == "push" and subway_only_since_release(
-                app, event, args.repository, args.sha
-            ):
-                print(
-                    f"Skipping {app.id}: only Subway Mosaic and documentation changed since the last main build.",
-                    file=sys.stderr,
-                )
             else:
-                selected.append(app.id)
+                selected.append(app)
+        if args.event_name == "push":
+            selected = affected_apps(selected, event, args.repository, args.sha)
+        selected = [app.id for app in selected]
         if not selected:
             plan = None
     action = "publish" if selected else "retire" if plan else "skip"
@@ -462,6 +471,8 @@ def plan_distribution(args, event, plan, retry):
     # In-flight per-app controllers on main still consume the original outputs.
     if not args.app:
         output += f"apps={json.dumps(selected, separators=(',', ':'))}\n"
+    if blocked:
+        output += f"blocked={' '.join(blocked)}\n"
     return output
 
 
@@ -500,16 +511,16 @@ def main(argv=None):
                 args.sha,
                 github_fetch,
             )
-            retry = int(os.environ.get("GITHUB_RUN_ATTEMPT", "1")) > 1
+            attempt = int(os.environ.get("GITHUB_RUN_ATTEMPT", "1"))
             if args.command == "retire":
                 from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
 
                 feed = GitHubUpdateFeed(args.repository, os.environ.get("GH_TOKEN", ""))
                 if not isinstance(plan, Retirement):
                     raise ValueError("Retirement requires an ineligible PR")
-                feed.retire(plan.pull_request, github_fetch, retry=retry)
+                feed.retire(plan.pull_request, github_fetch, retry=attempt > 1)
                 return 0
-            output = plan_distribution(args, event, plan, retry)
+            output = plan_distribution(args, event, plan, attempt)
             if args.output:
                 with args.output.open("a") as destination:
                     destination.write(output)

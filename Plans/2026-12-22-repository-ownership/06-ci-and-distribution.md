@@ -36,6 +36,8 @@ Revert a failing step with its workflow and readers. Restore full preparation or
 
 3. On the same Mac the 140 matched Python cases fell from 122.0s to 71.7s summed across cases. Running the languages together took 291s versus 379s serial. All 1,028 Python and 154 Ruby cases passed in both trials, plus two new regression tests in the concurrent trial. Kept concurrency with isolated results and tested failure of either process. A Reports checkout without npm or Bundler installs passed 74 cases, 81 helpers, 85 shard assignments and explicit empty Ruby verification. All 17 RegionKit converter tests passed separately.
 
+4. The planner now checks the trusted graph once per main push and keeps uncertain builds. Passed 51 planner, graph, registry and workflow tests, four signing preflight cases and five route checks. The two-app fixture selects only the unpublished native edit across a later web push. A bad source path blocks that app while verified siblings proceed.
+
 ## Resume point
 
 Implement steps 1–4 in order. Record verification and delivery here.

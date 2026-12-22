@@ -185,7 +185,6 @@ class CIChangesTests(unittest.TestCase):
         self.repo.commit()
         decision = self.decision(base=base)
         self.assertTrue(decision.run_native)
-        self.assertFalse(decision.subway_mosaic_only)
 
     def test_tooling_scope_excludes_undiscovered_tests_fixtures_and_shared_inputs(self):
         for path in (
@@ -278,12 +277,14 @@ class CIChangesTests(unittest.TestCase):
             self.repo.write(path, "change")
         self.repo.commit()
         result = self.decision()
-        self.assertTrue(result.subway_mosaic_only)
+        self.assertEqual(result.selection, "mosaic")
         self.assertFalse(result.skip_validation or result.run_native)
         self.assertFalse(result.run_boundary_tests or result.run_installer_preflight)
-        self.assertFalse(self.decision(force=True).subway_mosaic_only)
-        self.assertFalse(self.decision(event="workflow_dispatch").subway_mosaic_only)
-        self.assertFalse(self.decision(base="").subway_mosaic_only)
+        self.assertNotEqual(self.decision(force=True).selection, "mosaic")
+        self.assertNotEqual(
+            self.decision(event="workflow_dispatch").selection, "mosaic"
+        )
+        self.assertNotEqual(self.decision(base="").selection, "mosaic")
 
     def test_test_edits_and_specs_have_independent_owners(self):
         self.repo.write(
@@ -326,7 +327,6 @@ class CIChangesTests(unittest.TestCase):
                 result = self.decision()
                 self.assertEqual(result.selection, expected)
                 self.assertEqual(result.tla_specs, ("Run",))
-                self.assertFalse(result.subway_mosaic_only)
                 self.repo.git("rm", path)
                 self.repo.commit()
 
@@ -515,20 +515,20 @@ class CIChangesTests(unittest.TestCase):
         self.repo.write(editor, "sign")
         self.repo.git("mv", "app.py", "Web/SubwayMosaic/src/app.py")
         self.repo.commit()
-        self.assertFalse(self.decision().subway_mosaic_only)
+        self.assertNotEqual(self.decision().selection, "mosaic")
 
     def test_mosaic_requires_regular_non_executable_files_on_both_sides(self):
         path = "Web/SubwayMosaic/src/app.ts"
         self.repo.write(path, "script")
         (self.repo.root / path).chmod(0o755)
         base = self.repo.commit()
-        self.assertFalse(self.decision().subway_mosaic_only)
+        self.assertNotEqual(self.decision().selection, "mosaic")
         (self.repo.root / path).chmod(0o644)
         self.repo.commit()
-        self.assertFalse(self.decision(base=base).subway_mosaic_only)
+        self.assertNotEqual(self.decision(base=base).selection, "mosaic")
         (self.repo.root / "Web/SubwayMosaic/src/link").symlink_to("../../../app.py")
         self.repo.commit()
-        self.assertFalse(self.decision().subway_mosaic_only)
+        self.assertNotEqual(self.decision().selection, "mosaic")
 
     def test_missing_product_runner_keeps_full_validation(self):
         self.repo.git("rm", "MrReview/Tools/test.rb")

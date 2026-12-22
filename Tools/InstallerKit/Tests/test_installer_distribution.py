@@ -304,6 +304,13 @@ class InstallerDistributionTests(unittest.TestCase):
                     run(pr_event(), tree, tree),
                     f'action=publish\nsha={SHA}\nchannel=pr-42\napps=["where","throw"]\n',
                 )
+                invalid = {
+                    "truncated": False,
+                    "tree": [{"path": "Throw", "type": "blob"}],
+                }
+                blocked = run(pr_event(), invalid)
+                self.assertIn('apps=["where"]\n', blocked)
+                self.assertIn("blocked=throw\n", blocked)
                 catalog.assert_not_called()
                 os.environ["INSTALLER_VARIABLES"] = "{}"
                 closed = pr_event("closed", state="closed")
@@ -315,6 +322,16 @@ class InstallerDistributionTests(unittest.TestCase):
                     {"id": "disabled", "channels": [channel]}
                 )
                 self.assertEqual(run(closed), skip)
+                with patch.dict(
+                    os.environ, GITHUB_RUN_ATTEMPT="2", GITHUB_RUN_ID="123"
+                ):
+                    for outcome in ("skipped", "success", "failure"):
+                        job = {"name": "retire", "conclusion": outcome}
+                        output = run(closed, {"jobs": [job]})
+                        if outcome == "failure":
+                            self.assertIn("action=retire", output)
+                        else:
+                            self.assertEqual(output, skip)
                 channel["active"] = True
                 self.assertEqual(
                     run(closed), "action=retire\nsha=\nchannel=pr-42\napps=[]\n"
@@ -652,6 +669,33 @@ finally:
                 fetch.return_value = {"truncated": True, "tree": []}
                 with self.assertRaises(ValueError):
                     source_available(app, publication, REPO, fetch)
+
+    def test_nested_app_checks_each_tree_at_the_selected_revision(self):
+        from dataclasses import replace
+        from Tools.InstallerKit.installer_distribution import source_available
+
+        app = replace(APP, source_directory="Apple/Apps/Example")
+        plan = Publication(SHA, 42)
+
+        def tree(name, sha, kind="tree"):
+            return {
+                "truncated": False,
+                "tree": [{"type": kind, "path": name, "sha": sha}],
+            }
+
+        first = tree("Apple", "c" * 40)
+        second = tree("Apps", "d" * 40)
+        fetch = Mock(side_effect=[first, second, tree("Example", "e" * 40)])
+        self.assertTrue(source_available(app, plan, REPO, fetch))
+        self.assertEqual(
+            [call.args[0] for call in fetch.call_args_list],
+            [f"repos/{REPO}/git/trees/{sha}" for sha in (SHA, "c" * 40, "d" * 40)],
+        )
+        missing = Mock(side_effect=[first, {"truncated": False, "tree": []}])
+        self.assertFalse(source_available(app, plan, REPO, missing))
+        for path in ([first, tree("Apps", "d" * 40, "blob")], [tree("Apple", "bad")]):
+            with self.assertRaises(ValueError):
+                source_available(app, plan, REPO, Mock(side_effect=path))
 
     def test_cli_skips_absent_app_before_emitting_archive_work(self):
         with tempfile.TemporaryDirectory() as temporary:

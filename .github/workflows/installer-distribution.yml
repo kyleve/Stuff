@@ -14,6 +14,7 @@ on:
         type: string
 
 permissions:
+  actions: read
   contents: read
   pull-requests: read
 
@@ -30,10 +31,12 @@ jobs:
     if: >-
       github.event_name != 'pull_request_target' ||
       github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
+    # Only automatic main archives need the SwiftPM graph.
+    runs-on: ${{ github.event_name == 'push' && 'xcode-27' || 'ubuntu-latest' }}
     timeout-minutes: 5
     outputs:
       apps: ${{ steps.plan.outputs.apps }}
+      blocked: ${{ steps.plan.outputs.blocked }}
       action: ${{ steps.plan.outputs.action }}
       sha: ${{ steps.plan.outputs.sha }}
       channel: ${{ steps.plan.outputs.channel }}
@@ -42,6 +45,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: main
+          fetch-depth: ${{ github.event_name == 'push' && '0' || '1' }}
+          filter: blob:none
           persist-credentials: false
       - id: plan
         env:
@@ -53,6 +58,13 @@ jobs:
           --event "$GITHUB_EVENT_PATH" --event-name "$GITHUB_EVENT_NAME"
           --repository "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --sha "$GITHUB_SHA"
           --output "$GITHUB_OUTPUT"
+      - name: Report apps with unverifiable source
+        if: steps.plan.outputs.blocked != ''
+        env:
+          BLOCKED: ${{ steps.plan.outputs.blocked }}
+        run: |
+          echo "::error::Could not verify app source for $BLOCKED"
+          exit 1
 
   retire:
     needs: plan
@@ -78,7 +90,10 @@ jobs:
 
   distribute:
     needs: plan
-    if: needs.plan.outputs.action == 'publish'
+    # The planner may have rejected a different app after proving this matrix.
+    if: >-
+      ${{ !cancelled() && needs.plan.outputs.action == 'publish' &&
+      (needs.plan.result == 'success' || needs.plan.outputs.blocked != '') }}
     permissions:
       contents: write
       pull-requests: read

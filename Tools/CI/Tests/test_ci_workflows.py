@@ -1982,13 +1982,24 @@ fi
         jobs = parent["jobs"]
         self.assertEqual(set(jobs), {"plan", "retire", "distribute"})
         self.assertNotIn("plan", self.distribution["jobs"])
+        self.assertIn(
+            "github.event_name == 'push' && 'xcode-27' || 'ubuntu-latest'",
+            jobs["plan"]["runs-on"],
+        )
+        checkout = jobs["plan"]["steps"][0]["with"]
+        self.assertIn(
+            "github.event_name == 'push' && '0' || '1'", checkout["fetch-depth"]
+        )
+        self.assertEqual(parent["permissions"]["actions"], "read")
         self.assertEqual(parent["permissions"]["contents"], "read")
         self.assertNotIn("permissions", jobs["plan"])
         for name, action in (("retire", "retire"), ("distribute", "publish")):
             self.assertEqual(jobs[name]["needs"], "plan")
-            self.assertEqual(
-                jobs[name]["if"], f"needs.plan.outputs.action == '{action}'"
-            )
+            self.assertIn(f"needs.plan.outputs.action == '{action}'", jobs[name]["if"])
+        self.assertIn("needs.plan.outputs.blocked != ''", jobs["distribute"]["if"])
+        self.assertEqual(
+            jobs["plan"]["steps"][-1]["if"], "steps.plan.outputs.blocked != ''"
+        )
         self.assertNotIn("strategy", jobs["retire"])
         self.assertFalse(jobs["distribute"]["strategy"]["fail-fast"])
         self.assertEqual(
