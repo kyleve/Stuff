@@ -1,6 +1,6 @@
 # 07a · Find app inputs once
 
-**Status** · `executing` · Depends on [04](04-apple-and-specifications.md), [06](06-ci-and-distribution.md). Follows [07](07-app-requests.md) in delivery order.
+**Status** · `complete` · Depends on [04](04-apple-and-specifications.md), [06](06-ci-and-distribution.md). Follows [07](07-app-requests.md) in delivery order.
 
 A change to Where’s build stamp should select Where. A change to RegionViewer should not rebuild Where just because they share a directory. [US-01–03, R-01–03, R-11 and R-14](README.md#requirements) apply.
 
@@ -30,6 +30,22 @@ Compare normalized targets, tests, resources and commands before and after. Prov
 
 Revert a path move with all its consumers. On lost edges, retain broad execution and correct discovery before introducing skips.
 
+## Outcome
+
+[#814](https://github.com/kyleve/Stuff/pull/814) moved the 32 tracked host files intact in `e92051dc2`. After normalizing the directory prefix, the 84 graph nodes, 30 bundles, one host test and 18 resource entries matched the baseline. [Shared graph discovery](../../Tools/Testing/native_graph.py) in `9f6acde87` added the build stamp to Where’s inputs. The attribution configuration now follows the target that consumes its output. [#813](https://github.com/kyleve/Stuff/pull/813) landed during execution. The branch incorporated it in `07c6faabe` and uses the new reader host.
+
+`./ide --no-open`, architecture checks, 53 Where tests on iOS 27.2, the Flyover command fixtures, symbol lint, agent sync and the offline 36-credit report passed. The icon listing matched byte for byte. The ownership audit checked 4,540 files in 1.56 seconds with no violations. It reported 186 gaps, up from 183. The script and manifest now have owners. Five new tool paths still take the conservative route.
+
+| Input exercised | Observed coverage |
+| --- | --- |
+| Where build stamp | `WhereTests` and a Where archive |
+| RegionViewer source | No shipping product, full tests when no test reaches the source |
+| Shared core in the two-app fixture | Both products, including the extension path |
+| Unknown script | Full tests and archives |
+| Edited executable with a mode change | Full coverage |
+
+The staged graph passed 51 command and graph cases. Review found that a shared script input could disappear from the graph and that a server target could use a library outside the reader directory. `b36b4f7c5` covers both paths. Tests include two Swift argument layouts, a computed input and an indirect file list. Unknown expressions cannot prove a skip. Trusted main also checks direct Tuist dependencies against the package manifest and lockfile. The separate reader fixture reached its pinned Sparkle dependency and 32 nodes. The real Where archive reached 45 nodes. In a built checkout, Git also reported ignored SwiftPM repositories for a recursive query. `610594682` restricted the archive query to tracked configurations and verified that a modified configuration still prevents skipping.
+
 ## Resume point
 
-Start at the tracked Where inventory. Recheck the registration boundary with 07b after the move.
+Delivered in [#814](https://github.com/kyleve/Stuff/pull/814) under the [07a–c revision](README.md#review-and-delivery). Keep the full fallback for gaps. Follow the [registration outcome](07b-app-registration.md#outcome) for branch-only hosts.

@@ -1,12 +1,12 @@
 # 07b · Register a fourth app
 
-**Status** · `executing` · Depends on [07](07-app-requests.md) and [07a](07a-app-ownership.md).
+**Status** · `complete` · Depends on [07](07-app-requests.md) and [07a](07a-app-ownership.md).
 
 A contributor adding a conventional app should be able to declare its targets, supply its identity and register for distribution without editing shared code. Prove that with a temporary fourth product. [US-01–03, US-05, R-13–15](README.md#requirements) and [X-01–05](README.md#not-required-and-explicitly-avoided) apply.
 
 ## Keep authorization on main
 
-On December 22 the owner approved simplifying the [distribution registry](../../.github/installer-apps.json) and [signing descriptors](../../.github/installer-signing-apps.json) into one trusted record per stable ID. Infer the host directory, product paths, default scheme and configuration and signed bundle paths where validated. Preserve explicit identities, signed target lists, profile settings, artwork overrides, audience exceptions and enablement. Skip absent branch-only apps. Fail visibly if a required app is missing. Validate against actual generated settings. A directory never authorizes signing.
+On December 22 the owner approved simplifying the [distribution registry](../../.github/installer-apps.json) and [signing descriptors](https://github.com/kyleve/Stuff/blob/9ecbb93ff745058c5b45d60bb8b118105c04e0aa/.github/installer-signing-apps.json) into one trusted record per stable ID. Infer the host directory, product paths, default scheme and configuration and signed bundle paths where validated. Preserve explicit identities, signed target lists, profile settings, artwork overrides, audience exceptions and enablement. Skip absent branch-only apps. Fail visibly if a required app is missing. Validate against actual generated settings. A directory never authorizes signing.
 
 Use target resources to discover icons and common install and archive behavior. Keep existing entry points. Audit missing registrations and ownership without treating internal developer apps as distributable.
 
@@ -24,6 +24,14 @@ The trusted registration on main decides whether the source can be absent. For e
 
 From the root run `python3 -m Tools.Testing.tool_tests --group InstallerKit --group Icons`, the command fixtures, `./ide --no-open` and `mise exec -- ruby Tools/InstallerKit/signing_preflight.rb CONTROLLER SOURCE` with each trusted controller. Permission to sign still comes only from main’s registration and enablement. If the comparison fails, keep the previous reader until the discrepancy is resolved. Roll back registration and readers together, leaving published channels untouched.
 
+## Outcome
+
+[#814](https://github.com/kyleve/Stuff/pull/814) consolidated the three registrations in `2df619603`. In `a5831fa97`, [device installation](../../install) and [artwork discovery](../../Tools/Icons/app_catalog.py) started reading that registration and the app’s declared resources. Where retains its audience overrides and both launchers. Mr Review uses the default host directory after [#813](https://github.com/kyleve/Stuff/pull/813). Throw retains its explicit path until its sources move. Both remain optional on main.
+
+The original and proposed registrations produced identical signed bundle paths, bundle identifiers, required metadata, schemes, configurations, targets and profile settings. With the regenerated workspace, the original controller on `0303266cd`, the new preflight against that controller and the proposed controller all accepted Where, WhereWidgets and WhereShareExtension. A server-only Mr Review directory cannot authorize a build. Historical site data remains readable without current signing fields.
+
+The temporary fourth app exercised inferred defaults, scoped requests, Git source checks, archive, IPA validation and site presentation. The real workflow used fake Match, Gym, Xcode and security commands. Device tests used simulated devices. The asset fixtures covered one catalog, ambiguous catalogs and multiple Icon Composer packages. The independent reader check found its three packages. No production signing, device installation, live publication or label application occurred.
+
 ## Resume point
 
-Use 07a’s inventory for the host paths. Require the reader host (`MrReview/App` before #813, `Apple/Apps/MrReview/App` after it). A server directory alone must not trigger publication. Run the proposed preflight against both controllers. Verify the original and proposed readers before removing duplicate state.
+Delivered in [#814](https://github.com/kyleve/Stuff/pull/814) under the [07a–c revision](README.md#review-and-delivery). Refresh older setup branches after the trusted registration lands. The next app follows the [registration guide](../../Tools/InstallerKit/README.md) and supplies its targets, identity and profiles. No shared workflow edits are needed.
