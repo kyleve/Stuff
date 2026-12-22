@@ -61,7 +61,7 @@ Compare [Bumper coverage](../../../../.bumper/RULES.md) with the [architecture](
 ### File replacement, cleanup and skill installation
 
 - Fail a [replacement](../../../../Tools/Tests/file_transaction_test.rb), rollback and post-commit cleanup separately. Introduce a [competing destination](../../../../Tools/Flyover/Tests/test_flyover_publication.py) before recovery. Check the [public command](../../../../Tools/AGENTS.md#mutations) too.
-- For [worktree cleanup](../../../../Tools/Tests/test_worktree_cleanup.py), try an inaccessible owner, a retargeted symlink and `..` before normalization. Preflight cannot guarantee atomic deletion.
+- For [worktree cleanup](../../../../Tools/Environments/Tests/test_worktree_cleanup.py), try an inaccessible owner, a retargeted symlink and `..` before normalization. Preflight cannot guarantee atomic deletion.
 - During [skill migration](../../../../.agents/references/agent-maintenance.md#shared-instructions-and-skills), fail the second fetch after the first update. Can a [retry](../../../../Tools/Agents/Tests/sync_agents_test.rb) still use matching copies?
 
 ### CircleCI and Pages

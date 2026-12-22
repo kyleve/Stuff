@@ -26,7 +26,12 @@ class WorktreeCommandTests(unittest.TestCase):
         for directory in (self.checkout / "Tools", self.bin, self.derived_data):
             directory.mkdir(parents=True)
         (self.checkout / ".git").write_text("gitdir: unused-by-cleanup\n")
-        for source in ("worktree", "Tools/worktree_cleanup.py", "Tools/repository.py"):
+        for source in (
+            "worktree",
+            "Tools/Environments/worktree_cleanup.py",
+            "Tools/repository.py",
+        ):
+            (self.checkout / source).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(REPOSITORY / source, self.checkout / source)
         (self.bin / "python3").symlink_to(sys.executable)
         self.simulator_log = self.root / "simulator.log"
@@ -135,7 +140,7 @@ class WorktreeCommandTests(unittest.TestCase):
                 result = self.run_command(mode)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(
-                    result.stdout, f"-B -m Tools.worktree_cleanup {mode}\n"
+                    result.stdout, f"-B -m Tools.Environments.worktree_cleanup {mode}\n"
                 )
                 self.assertEqual(result.stderr, "")
                 if mode == "--cleanup":

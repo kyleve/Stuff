@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from Tools import worktree_cleanup
+from Tools.Environments import worktree_cleanup
 
 
 class WorktreeCleanupTests(unittest.TestCase):

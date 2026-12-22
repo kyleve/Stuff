@@ -27,7 +27,7 @@ These rules also apply when changing a root command or installer that calls this
 - Before deleting a checkout's simulator, require a registry claim for that checkout, device model, and OS.
   Match the claim's UDID, expected name, and runtime to `simctl` inventory.
   A matching name alone never authorizes deletion or transfer of a stale claim.
-  Guard: [simulator_registry_test.rb](Tests/simulator_registry_test.rb).
+  Guard: [simulator_registry_test.rb](Environments/Tests/simulator_registry_test.rb).
 - Remove DerivedData only when its regular `info.plist` identifies the owning checkout through `WorkspacePath`.
   Reject ownership paths with `..` components before resolving or normalizing them.
   Preserve shared caches, linked directories, and caches without usable ownership metadata.
@@ -35,7 +35,7 @@ These rules also apply when changing a root command or installer that calls this
   Treat only a missing-path error as checkout absence. Propagate permission and other inspection errors before removal.
   Recheck resolved ownership, directory identity, and checkout absence before removal.
   Run cleanup with stable checkout and cache paths. Validation and deletion do not coordinate concurrent path changes.
-  Guards: [test_worktree_cleanup.py](Tests/test_worktree_cleanup.py) and [test_worktree_command.py](Tests/test_worktree_command.py).
+  Guards: [test_worktree_cleanup.py](Environments/Tests/test_worktree_cleanup.py) and [test_worktree_command.py](Environments/Tests/test_worktree_command.py).
 - Keep dry runs free of the mutations they preview. Test the public command
   with fake processes and temporary destinations, not developer devices or installed apps.
 - Propagate simulator creation failures before recording ownership, including failures that write diagnostics to stdout.

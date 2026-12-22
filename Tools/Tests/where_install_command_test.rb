@@ -184,8 +184,8 @@ class WhereInstallCommandTest < Minitest::Test
       @home = root / "home"
       @temporary = root / "tmp"
       binary = root / "bin"
-      FileUtils.mkdir_p([@home, @temporary, binary, @checkout / "Where", @checkout / "Tools"])
-      %w[Where/install Tools/device_selection.rb].each do |path|
+      FileUtils.mkdir_p([@home, @temporary, binary, @checkout / "Where", @checkout / "Tools/Environments"])
+      %w[Where/install Tools/Environments/device_selection.rb].each do |path|
         FileUtils.cp(File.join(@repository, path), @checkout / path, preserve: true)
       end
       ide = @checkout / "ide"
