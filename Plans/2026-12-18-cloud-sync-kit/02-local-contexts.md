@@ -108,30 +108,16 @@ Account (.primary)
 │       └── Settings
 ├── GPSRecording
 └── Regions
-    └── Region
+    └── RegionSettings
 ```
 
 **Initial contents.** While CloudSyncKit prepares a private proposal for a new history, WhereCore supplies the `Account` with ID `.primary` and its required children. In the example above those are `PlannedStays`, `SyncedSettings`, `Devices`, `GPSRecording` and `Regions`. Start the collections empty. Trips, device registrations and region selections come later. The [approved import](04-where.md#start-one-history-from-one-verified-export) supplies its own complete tree instead.
 
 Try having CloudSyncKit run that declaration in a private context restricted to initialization. Validate the whole tree as one outer commit. [Publish it atomically](03-transport.md#publish-the-first-account-tree) with the proposed history ID and minimum data version. This work needs no [recording consent or location permission](04-where.md#can-a-device-initialize-without-recording). It cannot register a recorder or change the required data version of an established history. If another device wins, drop the private draft and load the accepted identities and revisions. Never send the losing defaults through the ordinary export queue.
 
-Suppose two offline devices each add a stay. Both additions must survive without either device rewriting a shared list. The array below presents independently stored members. Adding a stay leaves both the collection’s revision and the account’s revision unchanged.
+Suppose two offline devices each add a stay. Both additions must survive without either device rewriting a shared list. In [WhereModel.swift](WhereModel.swift), `PlannedStays.add` inserts a member with its own identity. Adding a stay leaves both the collection’s revision and the account’s revision unchanged.
 
-Each owner controls creation of its children. Changes go through a context. WhereCore can expose an account accessor over the ordinary context API. These illustrative declarations omit unrelated branches and field policies.
-
-```swift
-@SyncedModel
-struct Account {
-    @Identity let id: ID
-    @Owned var plannedStays: PlannedStays
-    @Owned var devices: Devices
-}
-
-@SyncedModel
-struct PlannedStays {
-    @Owned var stays: [PlannedStay]
-}
-```
+Each owner controls creation of its children. Changes go through a context. The example uses `Members<PlannedStay>` so callers can fetch stays in a snapshot without loading the account’s GPS history. [Q-09](README.md#q-09) asks whether this makes the read boundary clear.
 
 | Declaration | Behavior to check |
 | --- | --- |
@@ -190,16 +176,18 @@ trip.region = spain
 try editor.update(trip)
 
 let sheet = editor.edit()
-try await sheet.apply(confirmedMove)  // One action commit in the sheet
+try await sheet.apply(confirmedMove, checking: preview)  // One action commit in the sheet
 let move = try await sheet.save()     // One commit in the editor
 
-if undoMove {
+if undoMove, let move {
     try await editor.rollbackLast(expecting: move)
 }
 try await editor.save()               // Publish the remaining tree
 ```
 
-This illustrates the left example with a nonempty sheet. The proposed `expecting:` argument checks the identity of the latest pending commit. A delayed retry must never undo a different commit. Accepting or undoing the sheet changes the editor’s observable state in one step. Neither operation changes root readers or queues an upload. An editor-wide rollback discards its own work and accepted children together. Rolling back pending work cannot retract a published commit.
+In [WhereModel.swift](WhereModel.swift), `context.preview` captures the proposed values and their basis without keeping a storage transaction open while the traveler decides. `apply(_:checking:)` rechecks the proposal against the view immediately before the action at each enclosing save. Check the participants’ revisions too. A [new conflict](04-where.md#prove-one-workflow-before-moving-the-rest) can leave the displayed dates unchanged. Undoing the action removes its check. A receiver validates the authored move and merged result without rerunning the preview.
+
+A nonempty sheet returns the commit it added to the editor. A no-op returns `nil`. The proposed `expecting:` argument checks the identity of the latest pending commit. A delayed retry must never undo a different commit. Accepting or undoing the sheet changes the editor’s observable state in one step. Neither operation changes root readers or queues an upload. An editor-wide rollback discards its own work and accepted children together. Rolling back pending work cannot retract a published commit.
 
 The context remembers the original revision and values. Compare the traveler's deliberate edits with that baseline at each save boundary. A [date edit](#when-a-hidden-arrival-can-return) can settle a known conflict without writing the untouched date. Account separately for [explicit resolutions](#when-the-traveler-keeps-the-displayed-dates).
 
@@ -241,11 +229,11 @@ The traveler can move a shared day or change just one stay. Matching dates alone
 
 An action can also span separate branches. For example, [Reset to GPS](../../Where/WhereCore/Sources/Journal/DayJournal.swift#L271-L287) clears a manual override and resets the relevant sample corrections together. No extra persisted parent is needed to group that work.
 
-A short transaction should use the same declaration as the sheet. This spelling is illustrative.
+The same action can run in a short transaction. Here `preview` is the proposal the traveler confirmed before starting that transaction.
 
 ```swift
 try await root.transaction { context in
-    try await context.apply(confirmedMove)
+    try await context.apply(confirmedMove, checking: preview)
 }
 ```
 
@@ -257,12 +245,13 @@ The [ownership tree](#who-owns-a-stay) says which objects live together. The [co
 
 **WhereCore declares the endpoints explicitly.** Imagine a version of `MoveSharedDay` that also saves a note explaining the change. The note belongs in the same atomic save. Editing it later must leave the dates linked. Inferring the link from everything the action wrote would let a spelling correction split the trip.
 
-Illustrative Swift with the mutation, optional note, validator and failure policy omitted. The macro spelling is provisional.
+[WhereModel.swift](WhereModel.swift) shows the full declaration with the owner, both writes, the shared-day validator and its failure policy. The excerpt below highlights just the link.
 
 ```swift
-@SyncAction
+@SyncAction(owner: \.plan)
 @LinkedFields(\.first.departure, \.second.arrival)
 struct MoveSharedDay {
+    let plan: PlannedStays
     let first: PlannedStay
     let second: PlannedStay
     let day: CalendarDay
@@ -664,7 +653,7 @@ let issues = root.observe { snapshot in
 }
 
 try await root.resolve(issue) { context in
-    try context.apply(confirmedCorrection)
+    try await context.apply(confirmedCorrection)
 }
 ```
 
@@ -708,13 +697,14 @@ Test both delivery orders, duplicate attempts, restart, and a new reader with on
 
 ```swift
 let summaries = root.observe { snapshot in
-    let stays = try snapshot.fetch(PlannedStay.self)
-    let home = try snapshot.fetch(HomeRegion.self)
-    return PlanningSummary(stays: stays, home: home)
+    let account = try snapshot.fetch(Account.self, id: .primary)
+    let stays = try snapshot.fetch(account.plannedStays.stays)
+    let home = account.syncedSettings.forecastHome
+    return PlanningSnapshot(stays: stays, homeRegion: home)
 }
 ```
 
-This sketch uses illustrative query types. Deliver an initial result and subsequent relevant snapshots without missing an intervening update during subscription. Capture all reads for one result at the same local revision. Include inserts and removals that change query membership. Recomputing after every commit is sufficient initially. A slow observer may skip superseded snapshots if it catches up to a complete one. Preserve separate local and external origins for [Where's reconciliation](../../Where/WhereCore/README.md#persistence--writes).
+See [WhereModel.swift](WhereModel.swift) for the coordinator’s display order. Deliver an initial result and subsequent relevant snapshots without missing an intervening update during subscription. Capture all reads for one result at the same local revision. Include inserts and removals that change query membership. Recomputing after every commit is sufficient initially. A slow observer may skip superseded snapshots if it catches up to a complete one. Preserve separate local and external origins for [Where's reconciliation](../../Where/WhereCore/README.md#persistence--writes).
 
 After the first sync, use typed references and declared requirements where Where needs them. A missing required member or dependency keeps a commit staged. Report what is pending, retain the last safe result when permitted and allow unrelated complete work. If a query has no safe result, report it as unavailable. Genuinely incompatible active data still triggers the existing lockout. An optional profile can arrive later without suppressing a valid GPS sample. Missing, explicitly cleared and deleted are distinct states.
 
@@ -791,6 +781,8 @@ Let the consumer register an optional callback on the [store](#check-access-befo
 **Proposed delivery.** Prepare the summary before retiring the queue. After installation, check that the replacement session still has access and dispatch outside the transaction. Drop a delayed callback on a switch, even if the original account returns. A crash before installation must produce no callback. If the process exits after installation, the consumer can miss the callback. Keep no durable notification queue or copies of the edits for this purpose.
 
 ## Refinement and resume point
+
+December 21 · [review the caller interface](README.md#q-09) for ownership, validation and nested saves in [WhereModel.swift](WhereModel.swift).
 
 December 21 · [restart during check-in](#check-access-before-editing) with a reconciled save still queued.
 

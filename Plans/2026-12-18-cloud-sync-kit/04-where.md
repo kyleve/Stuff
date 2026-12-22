@@ -152,6 +152,8 @@ Extend the [existing stale-opening tests](../../Where/WhereUI/Tests/WhereCompati
 
 ## Prove one workflow before moving the rest
 
+Read [WhereModel.swift](WhereModel.swift) alongside today’s [preview](../../Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift) and [coordinator](../../Where/WhereCore/Sources/Forecasting/PlannedStayCoordinator.swift). In the proposed editor, change France to Spain, then move the shared day from March 10 to 12. Undo the sheet and save. The forecast should show Spain and both original March 10 endpoints.
+
 Propose starting with planned stays in an isolated copy. Keep the existing [WhereStore boundary](../../Where/WhereCore/Sources/Persistence/WhereStore.swift), [forecast rules](../../Where/WhereCore/Sources/Forecasting/AGENTS.md) and preview checks while comparing the existing result and CloudSyncKit's current values. Require unchanged trips to match. Keep one authoritative writer. Do not dual-write personal history as an experiment.
 
 In the [independent edit example](README.md#what-should-survive-a-save), the phone changes France to Spain while the offline tablet extends the trip from March 10 to March 12. Choosing the tablet’s whole stay loses Spain. WhereCore must [opt `PlannedStay` into field merging](README.md#what-crosses-the-boundary) to preserve both Spain and March 12. Compare original authors and revision evidence after [retries and batched transfers](03-transport.md#send-one-outer-commit) as well as the dates on screen.
@@ -410,6 +412,8 @@ Keep the [two-phone trial](../2026-11-29-where-sync-rollout/01-two-phone-trial.m
 Require an independently verified restore, a trustworthy first read, a way to prevent obsolete writes and recovery after interruption. Rehearse with disposable data on supported builds. Compare stored facts, authors and derived results on two devices and a clean reader. For example, if the replacement writes a correction whose region the prior build would discard, restoring that binary could destroy the correction. Establish the last safe rollback point and rehearse recovery with a compatible reader beyond that point. Keep the old authority in force pending an approved transition.
 
 ## Refinement and resume point
+
+December 21 · [review the Swift proposal](README.md#q-09) against the shared-day preview and undo cases [above](#prove-one-workflow-before-moving-the-rest).
 
 December 21 · [open with an eligible upload pending](#returning-to-an-existing-copy) and compare with an incomplete download.
 
