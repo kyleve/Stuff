@@ -9,11 +9,15 @@ import re
 import subprocess
 import sys
 
-from Tools.ci_decision import record_classification
-from Tools.ci_declarations import InvalidDeclaration, load_declarations, ownership_input
-from Tools.ci_followup import validated_followup
-from Tools.ci_merge_validation import MissingMergeEvidence, validated_merge
-from Tools.ci_paths import (
+from Tools.CI.ci_decision import record_classification
+from Tools.CI.ci_declarations import (
+    InvalidDeclaration,
+    load_declarations,
+    ownership_input,
+)
+from Tools.CI.ci_followup import validated_followup
+from Tools.CI.ci_merge_validation import MissingMergeEvidence, validated_merge
+from Tools.CI.ci_paths import (
     MOSAIC_SITE,
     TLA_ROOT,
     TLA_SPEC_NAME,
@@ -38,8 +42,8 @@ MOSAIC_BROWSER_INPUTS = {
     ".npmrc",
     ".mise.toml",
     ".github/workflows/ci.yml",
-    "Tools/ci_changes.py",
-    "Tools/ci_paths.py",
+    "Tools/CI/ci_changes.py",
+    "Tools/CI/ci_paths.py",
     "Tools/Web/astro_site.py",
     "Tools/Web/prototype.py",
     "prototype",
@@ -68,8 +72,8 @@ INSTALLER_PREFLIGHT_INPUTS = (
     ".mise.toml",
     ".xcode-version",
     "Gemfile*",
-    "Tools/ci_changes.py",
-    "Tools/ci_paths.py",
+    "Tools/CI/ci_changes.py",
+    "Tools/CI/ci_paths.py",
 )
 
 
@@ -282,8 +286,8 @@ def _inputs(changes, scope):
             in {
                 ".github/workflows/ci.yml",
                 ".mise.toml",
-                "Tools/ci_changes.py",
-                "Tools/ci_paths.py",
+                "Tools/CI/ci_changes.py",
+                "Tools/CI/ci_paths.py",
             }
             for path in paths
         ),

@@ -85,7 +85,7 @@ class ShortcutTests(unittest.TestCase):
         )
         self.assertFalse(report["tests_only"])
         self.assertEqual("full", graph.select([path], unsafe={path})["mode"])
-        self.assertEqual("full", graph.select([path, "Tools/ci_changes.py"])["mode"])
+        self.assertEqual("full", graph.select([path, "Tools/CI/ci_changes.py"])["mode"])
         mixed = graph.select([path, "Shared/UI/Sources/View.swift"])
         self.assertEqual(["UISnapshotTests", "UITests"], mixed["selected"])
         self.assertIn("Python tool tests", mixed["independent_checks"])
@@ -397,11 +397,11 @@ class OwnershipPreviewTests(SelectionCommandFixture):
                 self.git("restore", path)
 
     def test_invalid_assignment_is_detected_before_combining_with_full_results(self):
-        from Tools.ci_suites import assignment_errors
+        from Tools.CI.ci_suites import assignment_errors
 
-        catalog = json.loads((self.root / "Tools/ci-validation-jobs.json").read_text())[
-            "circleci"
-        ]
+        catalog = json.loads(
+            (self.root / "Tools/CI/ci-validation-jobs.json").read_text()
+        )["circleci"]
         self.write("Shared/UI/Tests/Other.swift", "test")
         preview = self.preview()["explanation"]
         self.assertFalse(preview["violation"])

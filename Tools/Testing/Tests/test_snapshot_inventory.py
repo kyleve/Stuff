@@ -9,7 +9,7 @@ import unittest
 
 from Tools.repository import repository_root
 
-from Tools.Tests.ci_test_support import GitRepository
+from Tools.CI.Tests.ci_test_support import GitRepository
 
 
 ROOT = repository_root(__file__)
@@ -32,7 +32,7 @@ class SnapshotInventoryTests(unittest.TestCase):
             "snapshot-shards",
             "Tools/Testing/snapshot_shards.py",
             "Tools/Testing/test_selection.py",
-            "Tools/ci_paths.py",
+            "Tools/CI/ci_paths.py",
         ):
             shutil.copy(ROOT / name, self.repo.root / name)
         self.repo.write(".gitignore", "test-output-ios/\n__pycache__/\n")

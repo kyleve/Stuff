@@ -4,8 +4,8 @@ import unittest
 from contextlib import redirect_stderr
 from unittest.mock import patch
 
-from Tools.ci_changes import _docs_only, classify_changes
-from Tools.Tests.ci_test_support import GitRepository
+from Tools.CI.ci_changes import _docs_only, classify_changes
+from Tools.CI.Tests.ci_test_support import GitRepository
 from Tools.Tests.model_fixture import write_model
 
 
@@ -33,7 +33,7 @@ class DocumentationFollowupTests(unittest.TestCase):
         self.get.return_value = self.pr
 
     def mock(self, name):
-        context = patch(f"Tools.ci_followup.{name}")
+        context = patch(f"Tools.CI.ci_followup.{name}")
         self.addCleanup(context.stop)
         return context.start()
 

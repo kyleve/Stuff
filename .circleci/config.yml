@@ -73,12 +73,12 @@ jobs:
             - run:
                 name: Check whether Where audiences already built this revision
                 command: |
-                  if python3 -m Tools.ci_daily_audiences; then
+                  if python3 -m Tools.CI.ci_daily_audiences; then
                     circleci-agent step halt
                   fi
       - run:
           name: Select validation and continue
-          command: python3 -m Tools.ci_circleci
+          command: python3 -m Tools.CI.ci_circleci
       - store_artifacts:
           path: ci-setup-decision.json
           destination: comparison/setup-decision.json

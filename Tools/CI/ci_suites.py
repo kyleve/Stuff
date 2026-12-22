@@ -102,7 +102,7 @@ def _command(suite: str) -> str:
 
 
 def _github(root, decision, steps):
-    from Tools.ci_observation import by_step
+    from Tools.CI.ci_observation import by_step
 
     flags = decision.outputs()
     flags["run_review_tests"] = str(
@@ -171,12 +171,12 @@ def assignment_errors(rows, required, ios, catalog):
 
 
 def assignments(root, report, trace, unsafe, *, audit):
-    from Tools.ci_changes import full, path_inputs
-    from Tools.ci_controls import controls
-    from Tools.ci_declarations import ownership_input
-    from Tools.ci_observation import FLYOVER
+    from Tools.CI.ci_changes import full, path_inputs
+    from Tools.CI.ci_controls import controls
+    from Tools.CI.ci_declarations import ownership_input
+    from Tools.CI.ci_observation import FLYOVER
 
-    jobs = json.loads((root / "Tools/ci-validation-jobs.json").read_text())
+    jobs = json.loads((root / "Tools/CI/ci-validation-jobs.json").read_text())
     github, circle = jobs["github_actions"], jobs["circleci"]
     baseline = path_inputs(trace, unsafe=unsafe)
     if audit or any(
@@ -346,7 +346,7 @@ def native_omissions(report: dict) -> list[str]:
         and explanation.get("baseline") not in ("full", "nightly", "review")
     )
     catalog = json.loads(
-        (repository_root(__file__) / "Tools/ci-validation-jobs.json").read_text()
+        (repository_root(__file__) / "Tools/CI/ci-validation-jobs.json").read_text()
     )["circleci"]
     for stage in ("proposed", "effective"):
         rows = explanation.get(stage)

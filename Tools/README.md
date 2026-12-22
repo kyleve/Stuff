@@ -193,13 +193,13 @@ For files under the top-level `Plans/` directory, **Plan revision history** coun
 
 ## Documentation-only CI
 
-[`ci_changes.py`](ci_changes.py) selects validation for GitHub Actions and CircleCI.
+[`ci_changes.py`](CI/ci_changes.py) selects validation for GitHub Actions and CircleCI.
 It compares the complete PR from its merge base to the event's head commit.
 Every file under the repository's top-level `Plans/` directory can qualify, including diagrams and supporting data.
 Elsewhere, only `.md` and `.markdown` files qualify, including mixed-case extensions and nested paths.
 In both cases, the file must be a regular, non-executable file.
 Outside `Plans/`, the classifier excludes Markdown in directories that contain build inputs, rendered content, or fixtures.
-`INPUT_DIRECTORIES` in the [shared path rules](ci_paths.py) owns those exclusions.
+`INPUT_DIRECTORIES` in the [shared path rules](CI/ci_paths.py) owns those exclusions.
 
 The Git diff includes additions, edits, deletions, and both paths of a rename.
 It has no API file-count limit.
@@ -217,7 +217,7 @@ See [GitHub's conditional-job behavior](https://docs.github.com/en/actions/how-t
 Tool Tests runs the offline RegionKit boundary fixtures when a PR changes `Where/RegionKit/Tools/`, the CI workflow, the classifier, or the mise configuration. Manual and fallback full runs also exercise the fixtures.
 
 CircleCI starts with [`.circleci/config.yml`](../.circleci/config.yml) on Linux.
-[`ci_circleci.py`](ci_circleci.py) passes the decision to [`.circleci/continue.yml`](../.circleci/continue.yml) through the continuation API.
+[`ci_circleci.py`](CI/ci_circleci.py) passes the decision to [`.circleci/continue.yml`](../.circleci/continue.yml) through the continuation API.
 Documentation-only PRs, verified documentation updates, [standalone tooling changes](#standalone-tooling-changes), Where specification-only PRs, Subway Mosaic PRs and verified merges complete the existing `iOS CI` workflow with a small Linux job.
 Mr Review keeps its focused path when the reader is available. For ordinary native PRs the existing macOS builder can narrow execution for tests, production code or a mix of both.
 Installer and Flyover publication retain their event gates, parameters, and signing boundaries.
@@ -230,13 +230,13 @@ See [CircleCI's dynamic configuration requirements](https://circleci.com/docs/gu
 
 ### Documentation updates after a successful PR run
 
-When a mixed PR gains a documentation commit, [both selectors](ci_followup.py) still classify the complete PR. They can skip repeated work if GitHub Actions and CircleCI already passed for the same PR, base, earlier head, job selection and named TLA+ models. The branch diff and the diff between the two prospective merge trees must both contain only eligible documentation. A rename on main can make those diffs disagree.
+When a mixed PR gains a documentation commit, [both selectors](CI/ci_followup.py) still classify the complete PR. They can skip repeated work if GitHub Actions and CircleCI already passed for the same PR, base, earlier head, job selection and named TLA+ models. The branch diff and the diff between the two prospective merge trees must both contain only eligible documentation. A rename on main can make those diffs disagree.
 
 For a series of documentation commits, the selectors look back up to 32 first-parent ancestors and check at most three previous PR runs, newest first. They can look past a previous update only when both providers confirm that it reused work. After three consecutive skips the next update repeats the work. A failed, cancelled or incomplete attempt stops the search. A changed merge base, a different GitHub checkout tree or unavailable evidence also keeps the complete PR selection. GitHub still checks guidance on the new tree.
 
 ### Checking ownership and execution
 
-The [job catalog](ci-validation-jobs.json) names the required workers and steps. [Suite discovery](ci_observation.py) expands wrappers and workspace commands. GitHub checks nested results against the required assignments on the same checkout, job and attempt. A successful wrapper cannot excuse a missing child. Reuse requires the corresponding verification steps. Keep a suite's command and the way it reports success together when changing a wrapper.
+The [job catalog](CI/ci-validation-jobs.json) names the required workers and steps. [Suite discovery](CI/ci_observation.py) expands wrappers and workspace commands. GitHub checks nested results against the required assignments on the same checkout, job and attempt. A successful wrapper cannot excuse a missing child. Reuse requires the corresponding verification steps. Keep a suite's command and the way it reports success together when changing a wrapper.
 
 Only CircleCI runs hosted iOS builds, simulator tests, snapshots and captures. The shared builder and workers check the provider, checkout, Xcode and simulator runtime. A GitHub Mac may inspect the native graph, run host tests, build for Catalyst and check signing metadata. GitHub’s nightly controller requests the full CircleCI gate. Retry missing iOS work on CircleCI.
 
@@ -275,7 +275,7 @@ The report separates proposed, actual and omitted coverage and identifies any fa
 
 ### Standalone tooling changes
 
-The [input table](ci_paths.py) pairs each path with the local checks and CI workers that consume it. For these changes GitHub runs **Lint & Formatting** and **Tool Tests**, plus any extra worker below. CircleCI records **Validation skipped** on Linux. Eligible documentation and named TLA+ models can accompany any row. GitHub still checks the models.
+The [input table](CI/ci_paths.py) pairs each path with the local checks and CI workers that consume it. For these changes GitHub runs **Lint & Formatting** and **Tool Tests**, plus any extra worker below. CircleCI records **Validation skipped** on Linux. Eligible documentation and named TLA+ models can accompany any row. GitHub still checks the models.
 
 | Input | Local `./test` | Extra GitHub worker |
 | --- | --- | --- |
@@ -298,7 +298,7 @@ GitHub checks affected concerns on Linux for changes to `.tla`, `.cfg` and `mani
 
 ### Subway Mosaic changes
 
-When the only changes outside eligible documentation are regular, non-executable editor files, GitHub runs guidance validation and **Web Checks & Tests**. The [path rules](ci_paths.py) cover the editor's source, public assets, tests, configuration and example images. Changes to workspace manifests, shared tooling or other products keep the full set of workers.
+When the only changes outside eligible documentation are regular, non-executable editor files, GitHub runs guidance validation and **Web Checks & Tests**. The [path rules](CI/ci_paths.py) cover the editor's source, public assets, tests, configuration and example images. Changes to workspace manifests, shared tooling or other products keep the full set of workers.
 
 The focused web job uses the shared npm install, lints the editor, checks Astro and runs the editor's unit tests. It also runs the two publication tests that verify the Pages and custom-domain paths. Chromium and WebKit exercise the production build at `/Stuff/subway-tile/`. Mixed PRs touching the editor and changes to shared web dependencies or the build launcher also run these browser tests. Unrelated native PRs skip them.
 
@@ -320,7 +320,7 @@ If every change outside eligible documentation is under `MrReview/` or is the ro
 
 On a non-forced push to main, the selectors look up the merged PR for the exact pushed commit. The final PR head and the landed checkout must have the same Git tree. This also works for squash merges, which create a different commit SHA.
 
-[`ci-validation-jobs.json`](ci-validation-jobs.json) lists the jobs each provider must complete. Update it alongside the workflow when adding or renaming a validation job. The workflow tests check the lists against the actual job declarations.
+[`ci-validation-jobs.json`](CI/ci-validation-jobs.json) lists the jobs each provider must complete. Update it alongside the workflow when adding or renaming a validation job. The workflow tests check the lists against the actual job declarations.
 
 - GitHub Actions records the PR number and checked-out tree during its guidance check. The selector verifies that marker and the configured jobs in one successful PR workflow attempt.
 - CircleCI runs on the PR head. The selector checks the app's statuses and verifies the workflow and pipeline for the PR number, repository, checkout and configuration. Native runs require the exact builder, unit and snapshot jobs and **Verify iOS coverage**. The job IDs and dependencies must form one successful workflow. A failed retry or a run predating the verifier cannot prove coverage.
@@ -336,7 +336,7 @@ Manual full runs always execute. Signed archives and publication run from the la
 The focused regression command covers Git history, command output, continuation failures, and required-check wiring:
 
 ```bash
-python3 -m unittest discover -s Tools/Tests -p 'test_ci_*.py'
+python3 -m Tools.Testing.tool_tests --group CI
 python3 -m unittest Tools.Flyover.Tests.test_flyover_workflows
 ```
 
@@ -356,9 +356,9 @@ Run `python3 -m Tools.Testing.tool_tests --group Reports` for the offline checks
 
 ### Nightly full validation on changed main
 
-Once this workflow is on the default branch, [GitHub CI](../.github/workflows/ci.yml) schedules validation at 07:17 UTC. A separate concurrency group keeps a push to main from cancelling it. The [nightly decision](ci_nightly.py) checks the scheduled SHA against recent scheduled attempts. A previously successful night must show all expected GitHub jobs and steps, including the exact model set, the native controller and a matching **Nightly coverage** marker. An unchanged night checks guidance and skips the expensive jobs. The lookup covers at most 15 runs, so a long idle period can trigger another full run. A failed night, incomplete evidence or unavailable history runs full again.
+Once this workflow is on the default branch, [GitHub CI](../.github/workflows/ci.yml) schedules validation at 07:17 UTC. A separate concurrency group keeps a push to main from cancelling it. The [nightly decision](CI/ci_nightly.py) checks the scheduled SHA against recent scheduled attempts. A previously successful night must show all expected GitHub jobs and steps, including the exact model set, the native controller and a matching **Nightly coverage** marker. An unchanged night checks guidance and skips the expensive jobs. The lookup covers at most 15 runs, so a long idle period can trigger another full run. A failed night, incomplete evidence or unavailable history runs full again.
 
-On a due night the workflow runs the full GitHub checks, including conditional suites and all TLA+ concerns. **Nightly iOS validation** is the only scheduled job that receives the CircleCI credential. Its [controller](ci_nightly_native.py) requests `manual_full_gate=true` once and waits up to two hours for setup, the iOS workflow and the exact worker set to succeed. CircleCI resolves main at trigger time. Both the checkout and configuration must match GitHub's scheduled SHA. A moving branch can therefore fail the night. The next schedule checks the latest main tip.
+On a due night the workflow runs the full GitHub checks, including conditional suites and all TLA+ concerns. **Nightly iOS validation** is the only scheduled job that receives the CircleCI credential. Its [controller](CI/ci_nightly_native.py) requests `manual_full_gate=true` once and waits up to two hours for setup, the iOS workflow and the exact worker set to succeed. CircleCI resolves main at trigger time. Both the checkout and configuration must match GitHub's scheduled SHA. A moving branch can therefore fail the night. The next schedule checks the latest main tip.
 
 Look for **Full nightly coverage for** followed by the SHA in the **Nightly coverage** job. The controller logs the native workflow link. Record coverage and costs from both providers for each rollout stage. If an assignment is missed, restore comparison mode and rerun [both manual gates](#affected-tests-on-the-mac-builder) on one revision. Manual runs cannot establish a successful night. Nightly results cannot establish PR coverage.
 

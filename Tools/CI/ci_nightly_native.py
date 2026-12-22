@@ -9,7 +9,7 @@ import sys
 import time
 from urllib.error import HTTPError
 
-from Tools.ci_native_evidence import verified_coverage_jobs
+from Tools.CI.ci_native_evidence import verified_coverage_jobs
 from Tools.circleci_pipeline import (
     Pipeline,
     PendingArchive,
@@ -47,7 +47,7 @@ def main(*, transport=request_json, clock=time.monotonic, sleep=time.sleep):
         root = repository_root(__file__)
         env = os.environ
         sha = scheduled_revision(root, env)
-        names = json.loads((root / "Tools/ci-validation-jobs.json").read_text())[
+        names = json.loads((root / "Tools/CI/ci-validation-jobs.json").read_text())[
             "circleci"
         ]
         required = names["jobs"]

@@ -14,14 +14,14 @@ import sys
 import xml.etree.ElementTree as ET
 
 import test_artifacts
-from Tools.ci_paths import TLA_SPEC_NAME
+from Tools.CI.ci_paths import TLA_SPEC_NAME
 from Tools.Testing.grouped_tests import GroupedTestSuites
 from Tools.repository import repository_root
 from Tools.Testing.snapshot_shards import execution_partition, load_plan
 from Tools.Testing.test_selection import declarations, read_projects
-from Tools.ci_circleci_policy import record, setup_result
-from Tools.ci_suites import native_omissions
-from Tools.ci_controls import RUNTIME
+from Tools.CI.ci_circleci_policy import record, setup_result
+from Tools.CI.ci_suites import native_omissions
+from Tools.CI.ci_controls import RUNTIME
 
 ROOT = repository_root(__file__)
 BUILD = ROOT / "ci-test-build"

@@ -7,8 +7,8 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 
-from Tools.ci_changes import classify_changes, main
-from Tools.Tests.ci_test_support import GitRepository
+from Tools.CI.ci_changes import classify_changes, main
+from Tools.CI.Tests.ci_test_support import GitRepository
 from Tools.Tests.model_fixture import write_model
 
 
@@ -26,7 +26,7 @@ class MergedValidationTests(unittest.TestCase):
         self.before = self.repo.commit()
         self.squash("docs", "README.md", "Document feature\n")
         self.http = self.enter_patch(
-            "Tools.ci_merge_validation.build_opener"
+            "Tools.CI.ci_merge_validation.build_opener"
         ).return_value.open
         self.http.side_effect = lambda req, timeout: io.BytesIO(
             json.dumps(
@@ -38,12 +38,14 @@ class MergedValidationTests(unittest.TestCase):
             ).encode()
         )
         self.actions = self.enter_patch(
-            "Tools.ci_merge_validation.validated_actions_run"
+            "Tools.CI.ci_merge_validation.validated_actions_run"
         )
         self.actions.return_value = "https://github.com/example/Stuff/actions/runs/123"
-        self.native = self.enter_patch("Tools.ci_merge_validation.validated_native_run")
+        self.native = self.enter_patch(
+            "Tools.CI.ci_merge_validation.validated_native_run"
+        )
         self.native.return_value = "https://app.circleci.com/workflow/example"
-        self.sleep = self.enter_patch("Tools.ci_merge_validation.sleep")
+        self.sleep = self.enter_patch("Tools.CI.ci_merge_validation.sleep")
 
     def enter_patch(self, path):
         context = patch(path)
@@ -101,7 +103,7 @@ class MergedValidationTests(unittest.TestCase):
         self.assertTrue(result.skip_validation)
         for url in (self.actions.return_value, self.native.return_value):
             self.assertIn(url, result.reason)
-        jobs = json.loads((self.root / "Tools/ci-validation-jobs.json").read_text())
+        jobs = json.loads((self.root / "Tools/CI/ci-validation-jobs.json").read_text())
         self.assertEqual(
             self.actions.call_args.args[1:],
             (18, self.head, self.tree, jobs["github_actions"]),
@@ -330,7 +332,7 @@ class MergedValidationTests(unittest.TestCase):
     def assert_merge_command(self, reason, *, base=None):
         stdout, stderr = io.StringIO(), io.StringIO()
         with (
-            patch("Tools.ci_changes.repository_root", return_value=self.root),
+            patch("Tools.CI.ci_changes.repository_root", return_value=self.root),
             redirect_stdout(stdout),
             redirect_stderr(stderr),
         ):
@@ -463,7 +465,7 @@ class MergedValidationTests(unittest.TestCase):
                 self.assertEqual(provider.call_count, 2)
 
     def test_missing_job_configuration_runs_full_ci(self):
-        (self.root / "Tools/ci-validation-jobs.json").unlink()
+        (self.root / "Tools/CI/ci-validation-jobs.json").unlink()
         self.assertFalse(self.classify().skip_validation)
         self.actions.assert_not_called()
         self.native.assert_not_called()

@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 from Tools.repository import repository_root
-from Tools.ci_suites import native_omissions
+from Tools.CI.ci_suites import native_omissions
 
 
 def check(root, args):

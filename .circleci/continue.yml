@@ -431,8 +431,8 @@ jobs:
             git init -q
             git remote add origin "<< pipeline.git.repo_url >>"
             git fetch --no-tags --filter=blob:none --depth=1 origin "$CI_CHECKOUT_SHA"
-            git checkout FETCH_HEAD -- Tools/ci_circleci_policy.py Tools/ci_decision.py
-            python3 -m Tools.ci_circleci_policy skip
+            git checkout FETCH_HEAD -- Tools/CI/ci_circleci_policy.py Tools/CI/ci_decision.py
+            python3 -m Tools.CI.ci_circleci_policy skip
 
   export-flyover:
     executor: m4-pro-medium
@@ -530,7 +530,7 @@ jobs:
           require_site_dependencies: false
       - run:
           name: Verify the focused validation decision
-          command: python3 -m Tools.ci_circleci_policy mr_review
+          command: python3 -m Tools.CI.ci_circleci_policy mr_review
       - check_swift_inputs
       - run:
           name: Hydrate Mr Review snapshot references

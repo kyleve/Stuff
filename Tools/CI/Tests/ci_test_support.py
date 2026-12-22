@@ -15,20 +15,20 @@ class GitRepository:
         self.git("config", "user.email", "ci@example.test")
         source = repository_root(__file__)
         for name in (
-            "ci_actions_evidence",
-            "ci_changes",
-            "ci_decision",
-            "ci_declarations",
-            "ci_followup",
-            "ci_paths",
-            "ci_circleci",
-            "ci_circleci_policy",
-            "ci_merge_validation",
-            "ci_native_evidence",
-            "ci_nightly",
-            "ci_observation",
-            "ci_suites",
-            "ci_controls",
+            "CI/ci_actions_evidence",
+            "CI/ci_changes",
+            "CI/ci_decision",
+            "CI/ci_declarations",
+            "CI/ci_followup",
+            "CI/ci_paths",
+            "CI/ci_circleci",
+            "CI/ci_circleci_policy",
+            "CI/ci_merge_validation",
+            "CI/ci_native_evidence",
+            "CI/ci_nightly",
+            "CI/ci_observation",
+            "CI/ci_suites",
+            "CI/ci_controls",
             "circleci_pipeline",
             "repository",
             "Testing/tool_tests",
@@ -40,8 +40,8 @@ class GitRepository:
             target.parent.mkdir(exist_ok=True, parents=True)
             shutil.copyfile(source / f"Tools/{name}.py", target)
         shutil.copyfile(
-            source / "Tools/ci-validation-jobs.json",
-            self.root / "Tools/ci-validation-jobs.json",
+            source / "Tools/CI/ci-validation-jobs.json",
+            self.root / "Tools/CI/ci-validation-jobs.json",
         )
         self.write(".circleci/continue.yml", "version: 2.1\n")
         self.write("MrReview/Tools/test.rb", "# host suite\n")

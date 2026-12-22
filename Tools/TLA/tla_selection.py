@@ -10,7 +10,12 @@ import re
 import stat
 import subprocess
 
-from Tools.ci_paths import TLA_ROOT, TLA_SPEC_NAME, documentation_path, where_tla_spec
+from Tools.CI.ci_paths import (
+    TLA_ROOT,
+    TLA_SPEC_NAME,
+    documentation_path,
+    where_tla_spec,
+)
 from Tools.TLA.tla_check import TlaCheckError, parse_manifest
 
 

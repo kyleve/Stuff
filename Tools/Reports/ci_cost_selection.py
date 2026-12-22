@@ -13,7 +13,7 @@ from Tools.repository import repository_root
 
 @cache
 def _config():
-    path = repository_root(__file__) / "Tools/ci-validation-jobs.json"
+    path = repository_root(__file__) / "Tools/CI/ci-validation-jobs.json"
     return json.loads(path.read_text())["circleci"]
 
 

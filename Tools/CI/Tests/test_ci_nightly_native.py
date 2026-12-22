@@ -18,7 +18,7 @@ from Tools.Tests.Fixtures.circleci_distribution_fixtures import (
     CircleCIServer,
     setup_workflow,
 )
-from Tools import ci_nightly_native
+from Tools.CI import ci_nightly_native
 from Tools.repository import repository_root
 
 
@@ -159,7 +159,7 @@ class NightlyNativeTests(unittest.TestCase):
 
     def test_module_exit_for_ineligible_event(self):
         result = subprocess.run(
-            [sys.executable, "-m", "Tools.ci_nightly_native"],
+            [sys.executable, "-m", "Tools.CI.ci_nightly_native"],
             cwd=repository_root(__file__),
             env={"GITHUB_SHA": SHA, "GITHUB_EVENT_NAME": "pull_request"},
             capture_output=True,

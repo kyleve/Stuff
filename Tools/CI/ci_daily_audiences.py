@@ -6,7 +6,7 @@ import re
 import sys
 from urllib.parse import quote
 
-from Tools.ci_native_evidence import public_circleci_get
+from Tools.CI.ci_native_evidence import public_circleci_get
 from Tools.circleci_pipeline import uuid
 from Tools.repository import repository_root
 
@@ -61,7 +61,7 @@ def built_workflow(pipeline, revision, names, get):
 def main():
     try:
         names = json.loads(
-            (repository_root(__file__) / "Tools/ci-validation-jobs.json").read_text()
+            (repository_root(__file__) / "Tools/CI/ci-validation-jobs.json").read_text()
         )["daily_where_audiences"]
         workflow = built_workflow(
             os.environ["CIRCLE_PIPELINE_ID"],

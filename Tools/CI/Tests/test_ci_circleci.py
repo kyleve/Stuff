@@ -1,14 +1,18 @@
 import contextlib
 import io
 import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from Tools import ci_circleci, ci_circleci_policy
-from Tools.ci_changes import Decision
-from Tools.Tests.ci_test_support import GitRepository
+from Tools.CI import ci_circleci, ci_circleci_policy
+from Tools.CI.ci_changes import Decision
+from Tools.CI.Tests.ci_test_support import GitRepository
 from Tools.Tests.model_fixture import write_model
 
 
@@ -54,6 +58,38 @@ class CICircleCITests(unittest.TestCase):
             "CI_CHECKOUT_SHA": head,
             "CIRCLE_CONTINUATION_KEY": "synthetic-secret",
         }
+
+    def test_fresh_setup_and_two_file_skip_checkouts(self):
+        self.request()
+        self.repo.git("sparse-checkout", "set", "Tools", ".circleci")
+        subprocess.run(
+            [sys.executable, "-E", "-s", "-c", "import Tools.CI.ci_circleci"],
+            cwd=self.repo.root,
+            check=True,
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            tools = Path(directory) / "Tools/CI"
+            tools.mkdir(parents=True)
+            for name in ("ci_circleci_policy.py", "ci_decision.py"):
+                shutil.copyfile(self.repo.root / "Tools/CI" / name, tools / name)
+            command = [
+                sys.executable,
+                "-E",
+                "-s",
+                "-m",
+                "Tools.CI.ci_circleci_policy",
+                "skip",
+            ]
+            env = {**self.continuation, "CIRCLECI": "true"}
+            subprocess.run(command, cwd=directory, env=env, check=True)
+            result = subprocess.run(
+                command,
+                cwd=directory,
+                env={**env, "CI_HEAD_SHA": self.repo.base},
+                capture_output=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"Stale or invalid", result.stderr)
 
     def request(self, **environment):
         requests = []

@@ -41,7 +41,7 @@ def ownership_input(path: str) -> bool:
             ".circleci/selection.py",
             ".circleci/installer_snapshot_fixture.py",
             ".circleci/verify_coverage.py",
-            "Tools/ci-validation-jobs.json",
+            "Tools/CI/ci-validation-jobs.json",
             "Tools/repository.py",
             "Tools/Testing/test_runner.py",
             "Tools/Testing/tool_tests.py",
@@ -52,7 +52,7 @@ def ownership_input(path: str) -> bool:
         or path.rpartition("/")[2] in {CONFIG, "package.json"}
         or path.startswith("Tuist/")
         or (
-            path.startswith(("Tools/ci_", "Tools/test_selection"))
+            path.startswith(("Tools/CI/ci_", "Tools/Testing/test_selection"))
             and path.endswith(".py")
         )
     )

@@ -9,10 +9,12 @@ from pathlib import PurePosixPath
 import re
 
 
-if __package__:
-    from .repository import FLYOVER_WORKSPACE, INSTALLER_WORKSPACE, MOSAIC_WORKSPACE
-else:
-    from repository import FLYOVER_WORKSPACE, INSTALLER_WORKSPACE, MOSAIC_WORKSPACE
+from Tools.repository import (
+    FLYOVER_WORKSPACE,
+    INSTALLER_WORKSPACE,
+    MOSAIC_WORKSPACE,
+    test_group,
+)
 
 
 DOCUMENTATION_SUFFIXES = {".md", ".markdown"}
@@ -140,7 +142,7 @@ INDEPENDENT_INPUTS = (
 
 def shared_test_path(path: str) -> str:
     """Apply the same test policy to adjacent groups and shared tests."""
-    if path.startswith("Tools/SnapshotTests/"):
+    if path.startswith("Tools/SnapshotTests/") or not test_group(path):
         return path
     return re.sub(r"^Tools/[A-Za-z]\w*/Tests/", "Tools/Tests/", path, flags=re.ASCII)
 

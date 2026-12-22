@@ -9,9 +9,9 @@ import sys
 from urllib.error import HTTPError
 from urllib.request import Request
 
-from Tools.ci_changes import classify_changes, consistent_outputs
-from Tools.ci_circleci_policy import handoff, record
-from Tools.ci_native_evidence import UUID, public_circleci_get
+from Tools.CI.ci_changes import classify_changes, consistent_outputs
+from Tools.CI.ci_circleci_policy import handoff, record
+from Tools.CI.ci_native_evidence import UUID, public_circleci_get
 from Tools.circleci_pipeline import request_json
 from Tools.repository import repository_root
 

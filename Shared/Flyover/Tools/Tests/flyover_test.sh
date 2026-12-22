@@ -512,11 +512,11 @@ REAL_PYTHON="$(command -v python3)"
 
 CLEAN_REPO="$TEMP/clean-repo"
 mkdir -p "$CLEAN_REPO/Web/Flyover/src/scripts" "$CLEAN_REPO/Web/Flyover/src/styles"
-mkdir -p "$CLEAN_REPO/Tools"
+mkdir -p "$CLEAN_REPO/Tools/Flyover"
 mkdir -p "$CLEAN_REPO/.github"
 cp "$ROOT/.github/flyover-apps.json" "$CLEAN_REPO/.github/flyover-apps.json"
 cp "$ROOT/flyover" "$CLEAN_REPO/flyover"
-cp "$ROOT"/Tools/flyover_*.py "$CLEAN_REPO/Tools/"
+cp "$ROOT"/Tools/Flyover/flyover_*.py "$CLEAN_REPO/Tools/Flyover/"
 cp "$ROOT/Tools/repository.py" "$CLEAN_REPO/Tools/"
 cp "$ROOT/Web/Flyover/src/scripts/viewer.ts" "$CLEAN_REPO/Web/Flyover/src/scripts/viewer.ts"
 cp "$ROOT/Web/Flyover/src/styles/styles.css" "$CLEAN_REPO/Web/Flyover/src/styles/styles.css"
@@ -539,7 +539,7 @@ if dirty:
     subprocess.run(['git', '-C', str(pathlib.Path(sys.argv[1]).parent.parent), 'status', '--porcelain'])
     raise SystemExit('staging a clean in-repository export marked the source dirty')
 PY
-[ ! -e "$CLEAN_REPO/Tools/__pycache__" ] \
+[[ ! -e "$CLEAN_REPO/Tools/__pycache__" && ! -e "$CLEAN_REPO/Tools/Flyover/__pycache__" ]] \
     || fail "Flyover Python tooling wrote bytecode into the source tree"
 
 FAILING_GIT_BIN="$TEMP/failing-git-bin"
@@ -600,7 +600,7 @@ fi
 
 observer=()
 if [ "${CI_OBSERVE_SUITES:-}" = true ]; then
-    observer=(python3 -m Tools.ci_observation run flyover:load-atlas)
+    observer=(python3 -m Tools.CI.ci_observation run flyover:load-atlas)
 fi
 ${observer[@]+"${observer[@]}"} mise exec node -- node --test "$ROOT/Shared/Flyover/Tools/Tests/load_atlas_test.js" \
     || fail "the manifest loading regressions failed"

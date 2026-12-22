@@ -338,8 +338,8 @@ def ensure_push_history(root, sha):
 
 def subway_only_changes(root, base, sha):
     # Installer setup also imports this module in a checkout without CI tools.
-    from Tools.ci_changes import classify_diff, path_inputs, raw_diff
-    from Tools.ci_paths import (
+    from Tools.CI.ci_changes import classify_diff, path_inputs, raw_diff
+    from Tools.CI.ci_paths import (
         DOCUMENTATION_SUFFIXES,
         INPUT_DIRECTORIES,
         raw_changes,

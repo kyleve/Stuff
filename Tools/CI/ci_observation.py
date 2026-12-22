@@ -8,8 +8,8 @@ import subprocess
 import sys
 import unittest
 
-from Tools.ci_actions_evidence import step_flags
-from Tools.ci_suites import playwright_projects, workspaces
+from Tools.CI.ci_actions_evidence import step_flags
+from Tools.CI.ci_suites import playwright_projects, workspaces
 from Tools.repository import repository_root
 
 
@@ -42,7 +42,7 @@ DIRECT = {
 
 
 def catalog():
-    path = repository_root(__file__) / "Tools/ci-validation-jobs.json"
+    path = repository_root(__file__) / "Tools/CI/ci-validation-jobs.json"
     return json.loads(path.read_text())["github_actions"]
 
 
@@ -172,7 +172,7 @@ def verify_job(root, env, *, models=None):
         flags = changes["outputs"]
         if changes["result"] != "success" or flags.get("verified") != "success":
             # Keep all fallback workers, even if the failed classifier emitted false.
-            from Tools.ci_changes import full
+            from Tools.CI.ci_changes import full
 
             flags = full("").outputs()
         name = catalog()["job_names"][env["GITHUB_JOB"]]

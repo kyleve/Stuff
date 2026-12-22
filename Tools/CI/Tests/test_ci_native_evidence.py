@@ -2,7 +2,7 @@ from copy import deepcopy
 import unittest
 from unittest.mock import Mock
 
-from Tools.ci_native_evidence import validated_native_run
+from Tools.CI.ci_native_evidence import validated_native_run
 
 
 HEAD = "a" * 40

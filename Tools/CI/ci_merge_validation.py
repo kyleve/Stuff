@@ -8,8 +8,8 @@ import sys
 from time import sleep
 from urllib.request import Request, build_opener
 
-from Tools.ci_actions_evidence import validated_actions_run
-from Tools.ci_native_evidence import validated_native_run
+from Tools.CI.ci_actions_evidence import validated_actions_run
+from Tools.CI.ci_native_evidence import validated_native_run
 from Tools.circleci_pipeline import NoRedirects
 
 
@@ -147,7 +147,7 @@ def validated_pr(root, repository, revision, tree, get, before, classify_push):
     tested_commit = get(f"git/commits/{head}")
     if tested_commit["sha"] != head or tested_commit["tree"]["sha"] != tree:
         return None
-    jobs = json.loads((root / "Tools/ci-validation-jobs.json").read_text())
+    jobs = json.loads((root / "Tools/CI/ci-validation-jobs.json").read_text())
     if not before:
         before = previous_main_tip(get, revision, pr["merged_at"])
         if not before:

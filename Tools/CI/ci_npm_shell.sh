@@ -6,7 +6,7 @@ status=0
 case "${npm_lifecycle_event:-}" in
     lint:*|format:python:check|check|test:unit)
         cd "$GITHUB_WORKSPACE" || exit 1
-        python3 -m Tools.ci_observation result "npm:${npm_package_name:?}:${npm_lifecycle_event:?}" "$status" || exit $?
+        python3 -m Tools.CI.ci_observation result "npm:${npm_package_name:?}:${npm_lifecycle_event:?}" "$status" || exit $?
         ;;
 esac
 exit "$status"

@@ -11,7 +11,7 @@ import stat
 import subprocess
 import time
 
-from Tools.ci_paths import (
+from Tools.CI.ci_paths import (
     INDEPENDENT_INPUTS,
     INSTALLER_SITE,
     MOSAIC_SITE,
@@ -24,7 +24,7 @@ from Tools.ci_paths import (
     shared_test_path,
     where_tla_spec,
 )
-from Tools.ci_declarations import (
+from Tools.CI.ci_declarations import (
     Declarations,
     InvalidDeclaration,
     load_declarations,
@@ -372,9 +372,9 @@ class Graph:
             prefix = _prefix(pattern)
             # A future file in a group test root can be both a native resource
             # and a tool test, even when no such resource has landed yet.
-            tool_prefix = shared_test_path(prefix.rstrip("/") + "/")
+            tool_probe = shared_test_path(prefix.rstrip("/") + "/test_probe.py")
             if (
-                tool_prefix == "Tools/Tests/"
+                tool_probe == "Tools/Tests/test_probe.py"
                 or (
                     prefix != "Tools/SnapshotTests"
                     and re.fullmatch(r"Tools/[A-Za-z]\w*", prefix)
@@ -775,7 +775,7 @@ def _select(
     hypothetical: bool = False,
     audit: bool = False,
 ) -> dict:
-    from Tools.ci_suites import assignments, workspaces
+    from Tools.CI.ci_suites import assignments, workspaces
 
     started = time.monotonic()
     revision = (
@@ -808,7 +808,7 @@ def _select(
                 "Package.resolved",
                 "Workspace.swift",
                 ".xcode-version",
-                "Tools/ci-validation-jobs.json",
+                "Tools/CI/ci-validation-jobs.json",
                 ":(glob)**/package.json",
                 ":(glob)**/playwright.config.ts",
                 *PROJECT_MANIFESTS,

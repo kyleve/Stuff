@@ -9,8 +9,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools import ci_changes, ci_paths
-from Tools.Tests.ci_test_support import GitRepository
+from Tools.CI import ci_changes, ci_paths
+from Tools.CI.Tests.ci_test_support import GitRepository
 from Tools.Tests.model_fixture import write_model
 
 
@@ -95,7 +95,7 @@ class CIChangesTests(unittest.TestCase):
     def test_worktree_policy_divergence_cannot_take_the_documentation_shortcut(self):
         self.repo.write("README.md", "guide")
         head = self.repo.commit()
-        self.repo.write("Tools/ci_paths.py", "# divergent")
+        self.repo.write("Tools/CI/ci_paths.py", "# divergent")
         self.assertEqual(self.decision(checkout=head).reason_code, "checkout_mismatch")
         self.repo.write(".ciconfig", "bad")
         self.assertTrue(self.decision(checkout=head).violation)
@@ -192,13 +192,16 @@ class CIChangesTests(unittest.TestCase):
         for path in (
             "Tools/Tests/Fixtures/test_page.py",
             "Tools/Tests/other/test_page.py",
+            "Tools/Fixtures/Tests/test_page.py",
+            "Tools/vendor/Tests/test_page.py",
+            "Tools/SnapshotTests/Tests/test_page.py",
             "Tools/Tests/test_bad-name.py",
             "Tools/Tests/test_page.py\n",
             "Tools/Tests/helper.py",
             "Tools/Reports/unknown.sh",
             "Tools/ReportsExtra/analysis.py",
             "Tools/Web/Tests/lint_rules.test.mjs",
-            "Tools/ci_changes.py",
+            "Tools/CI/ci_changes.py",
             "Tools/InstallerKit/installer_update_site.py",
             ".circleci/Tests/Helpers/test_input.py",
             ".circleci/selection.py",
@@ -477,7 +480,7 @@ class CIChangesTests(unittest.TestCase):
             "eslint.config.mjs",
             "Web/Flyover/src/app.ts",
             "MrReview/App/Sources/Scene.swift",
-            "Tools/ci_changes.py",
+            "Tools/CI/ci_changes.py",
         ):
             with self.subTest(path=path):
                 self.repo.write(path, "shared")
@@ -487,7 +490,7 @@ class CIChangesTests(unittest.TestCase):
                 ownership = {
                     "Web/SubwayMosaic/package.json",
                     "package-lock.json",
-                    "Tools/ci_changes.py",
+                    "Tools/CI/ci_changes.py",
                 }
                 self.assertEqual(
                     result.selection, "full" if path in ownership else "native"
@@ -588,7 +591,7 @@ class CIChangesTests(unittest.TestCase):
             "Shared/Core.swift",
             "MrReviewOther/file",
             "mr-review-extra",
-            "Tools/ci_paths.py",
+            "Tools/CI/ci_paths.py",
             "Where/Resources/Example.md",
             "package-lock.json",
         ):
@@ -599,7 +602,7 @@ class CIChangesTests(unittest.TestCase):
                 ownership = {
                     "Package.swift",
                     "Tests/Project.swift",
-                    "Tools/ci_paths.py",
+                    "Tools/CI/ci_paths.py",
                     "package-lock.json",
                 }
                 self.assertEqual(
@@ -705,7 +708,7 @@ class CIChangesTests(unittest.TestCase):
             "Where/RegionKit/Tools/requirements-boundaries.txt",
             ".github/workflows/ci.yml",
             ".mise.toml",
-            "Tools/ci_changes.py",
+            "Tools/CI/ci_changes.py",
         ):
             with self.subTest(path=path):
                 before = self.repo.git("rev-parse", "HEAD")
@@ -882,7 +885,7 @@ class CIChangesTests(unittest.TestCase):
             [
                 sys.executable,
                 "-m",
-                "Tools.ci_changes",
+                "Tools.CI.ci_changes",
                 "--event",
                 "pull_request",
                 "--base",

@@ -10,9 +10,9 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from Tools import ci_changes, ci_nightly
-from Tools.ci_changes import consistent_outputs, full
-from Tools.Tests.ci_test_support import GitRepository
+from Tools.CI import ci_changes, ci_nightly
+from Tools.CI.ci_changes import consistent_outputs, full
+from Tools.CI.Tests.ci_test_support import GitRepository
 from Tools.Tests.model_fixture import write_model
 
 
@@ -28,7 +28,7 @@ class NightlyTests(unittest.TestCase):
         cls.sha = repo.base
         cls.tree = repo.git("rev-parse", "HEAD^{tree}")
         cls.config = json.loads(
-            (cls.root / "Tools/ci-validation-jobs.json").read_text()
+            (cls.root / "Tools/CI/ci-validation-jobs.json").read_text()
         )["github_actions"]
 
     def setUp(self):

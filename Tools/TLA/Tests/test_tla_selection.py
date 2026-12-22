@@ -6,7 +6,7 @@ import shutil
 import tempfile
 import unittest
 
-from Tools.Tests.ci_test_support import GitRepository
+from Tools.CI.Tests.ci_test_support import GitRepository
 from Tools.Tests.model_fixture import write_model
 from Tools.TLA.tla_selection import affected_models, validate_models
 

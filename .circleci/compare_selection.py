@@ -11,8 +11,8 @@ import selection
 from verify_coverage import worker_coverage
 
 sys.path.insert(0, str(selection.ROOT))
-from Tools.ci_actions_evidence import validated_actions_run
-from Tools.ci_changes import classify_diff
+from Tools.CI.ci_actions_evidence import validated_actions_run
+from Tools.CI.ci_changes import classify_diff
 
 
 def merge_tree(event, decision, checkout):
@@ -45,9 +45,9 @@ def merge_tree(event, decision, checkout):
 
 
 def actions(event, models, run, response, checkout):
-    config = json.loads((selection.ROOT / "Tools/ci-validation-jobs.json").read_text())[
-        "github_actions"
-    ]
+    config = json.loads(
+        (selection.ROOT / "Tools/CI/ci-validation-jobs.json").read_text()
+    )["github_actions"]
     decision = classify_diff(
         selection.ROOT, event["base"], event["head"], pull_request=True
     )

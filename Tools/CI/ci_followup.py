@@ -4,9 +4,13 @@ import json
 import subprocess
 from urllib.parse import quote
 
-from Tools.ci_actions_evidence import matches_validation, succeeded, verified_pr_attempt
-from Tools.ci_merge_validation import github_reader
-from Tools.ci_native_evidence import validated_native_run
+from Tools.CI.ci_actions_evidence import (
+    matches_validation,
+    succeeded,
+    verified_pr_attempt,
+)
+from Tools.CI.ci_merge_validation import github_reader
+from Tools.CI.ci_native_evidence import validated_native_run
 
 
 def git(root, *args):
@@ -79,7 +83,7 @@ def validated_followup(
     ):
         return None
 
-    jobs = json.loads((root / "Tools/ci-validation-jobs.json").read_text())
+    jobs = json.loads((root / "Tools/CI/ci-validation-jobs.json").read_text())
     # Actions tests a synthetic merge. A rename on main can turn a Markdown
     # edit on the branch into a change to a build input in that merge.
     current_tree = git(root, "merge-tree", "--write-tree", base, head)

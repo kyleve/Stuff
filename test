@@ -407,7 +407,7 @@ run_observed_suite() {
     local suite="$1"
     shift
     if [ "${CI_OBSERVE_SUITES:-}" = true ]; then
-        python3 -m Tools.ci_observation run "$suite" "$@"
+        python3 -m Tools.CI.ci_observation run "$suite" "$@"
     else
         "$@"
     fi
@@ -679,7 +679,7 @@ if [ "$HOST_MACROS" = true ]; then
     fi
     LOGS+=("$macro_log")
     if [ "${CI_OBSERVE_SUITES:-}" = true ]; then
-        python3 -m Tools.ci_observation result PeriscopeMacrosTests "$macro_status"
+        python3 -m Tools.CI.ci_observation result PeriscopeMacrosTests "$macro_status"
     fi
     [ "$macro_status" -ne 0 ] && overall_status="$macro_status"
 fi

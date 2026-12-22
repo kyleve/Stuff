@@ -3,8 +3,8 @@ import json
 import unittest
 from unittest.mock import Mock
 
-from Tools.ci_actions_evidence import matches_validation, validated_actions_run
-from Tools.ci_changes import Decision
+from Tools.CI.ci_actions_evidence import matches_validation, validated_actions_run
+from Tools.CI.ci_changes import Decision
 from Tools.repository import repository_root
 
 
@@ -26,7 +26,7 @@ class ActionsEvidenceTests(unittest.TestCase):
             "head_repository": {"id": 3},
         }
         self.config = json.loads(
-            (repository_root(__file__) / "Tools/ci-validation-jobs.json").read_text()
+            (repository_root(__file__) / "Tools/CI/ci-validation-jobs.json").read_text()
         )["github_actions"]
         self.marker = f"Check agent guidance for PR #42 on tree {self.tree}"
         self.classifier = self.config["classifier"]

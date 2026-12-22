@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from Tools.InstallerKit import installer_distribution as distribution
 from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
-from Tools.Tests.ci_test_support import GitRepository
+from Tools.CI.Tests.ci_test_support import GitRepository
 from Tools.Tests.Fixtures.installer_update_fixtures import catalog, FEED_URL, REPO
 
 

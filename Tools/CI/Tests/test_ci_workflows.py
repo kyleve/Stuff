@@ -12,11 +12,11 @@ import tempfile
 import subprocess
 import unittest
 
-from Tools import ci_observation
-from Tools.ci_changes import Decision, full
-from Tools.ci_decision import record_classification
+from Tools.CI import ci_observation
+from Tools.CI.ci_changes import Decision, full
+from Tools.CI.ci_decision import record_classification
 from Tools.repository import repository_root
-from Tools.Tests.ci_test_support import GitRepository
+from Tools.CI.Tests.ci_test_support import GitRepository
 from Tools.Tests.model_fixture import write_model
 
 
@@ -25,7 +25,7 @@ class CIWorkflowTests(unittest.TestCase):
     def setUpClass(cls):
         root = repository_root(__file__)
         cls.validation_jobs = json.loads(
-            (root / "Tools/ci-validation-jobs.json").read_text()
+            (root / "Tools/CI/ci-validation-jobs.json").read_text()
         )
         cls.web_lock = json.loads((root / "package-lock.json").read_text())
         cls.github, cls.setup, cls.continued, cls.distribution = json.loads(
@@ -95,7 +95,7 @@ class CIWorkflowTests(unittest.TestCase):
             gates = [
                 step
                 for step in job["steps"]
-                if "Tools.ci_observation verify" in step.get("run", "")
+                if "Tools.CI.ci_observation verify" in step.get("run", "")
             ]
             self.assertEqual(len(gates), 1)
             gate = gates[0]
@@ -240,7 +240,7 @@ class CIWorkflowTests(unittest.TestCase):
                 ("test-web", [name]),
             ):
                 result = subprocess.run(
-                    ["python3", "-m", "Tools.ci_observation", "unittest", *args],
+                    ["python3", "-m", "Tools.CI.ci_observation", "unittest", *args],
                     cwd=repo.root,
                     env={**env, "GITHUB_JOB": job},
                     text=True,
@@ -382,7 +382,7 @@ class CIWorkflowTests(unittest.TestCase):
             )
             (repo.root / "mise").chmod(0o755)
             result = subprocess.run(
-                ["python3", "-m", "Tools.ci_observation", "workspaces"],
+                ["python3", "-m", "Tools.CI.ci_observation", "workspaces"],
                 cwd=repo.root,
                 text=True,
                 capture_output=True,
@@ -410,7 +410,7 @@ class CIWorkflowTests(unittest.TestCase):
         web_job = self.github["jobs"]["test-web"]
         self.assertEqual(
             web_job["env"]["npm_config_script_shell"],
-            "${{ github.workspace }}/Tools/ci_npm_shell.sh",
+            "${{ github.workspace }}/Tools/CI/ci_npm_shell.sh",
         )
         for job, step in (
             ("test-web", "Flyover command regressions"),
@@ -514,9 +514,9 @@ class CIWorkflowTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             repo = GitRepository(directory)
             repo.write(
-                "Tools/ci_actions_ownership.py",
+                "Tools/CI/ci_actions_ownership.py",
                 (
-                    repository_root(__file__) / "Tools/ci_actions_ownership.py"
+                    repository_root(__file__) / "Tools/CI/ci_actions_ownership.py"
                 ).read_text(),
             )
             repo.write(
@@ -634,7 +634,7 @@ fi
         self.assertEqual(classifier["runs-on"], "ubuntu-latest")
         self.assertEqual(classifier["steps"][0]["with"]["fetch-depth"], 0)
         command = classifier["steps"][1]
-        self.assertIn("Tools.ci_changes", command["run"])
+        self.assertIn("Tools.CI.ci_changes", command["run"])
         self.assertIn('--checkout "$GITHUB_SHA"', command["run"])
         outputs = classifier["outputs"]
         self.assertEqual(outputs["verified"], "${{ steps.verify.outcome }}")
@@ -708,7 +708,7 @@ fi
                 self.assertEqual(
                     selected.stdout.splitlines(),
                     [
-                        "-m Tools.ci_observation run npm:stuff-subway-mosaic:check ./prototype check Web/SubwayMosaic"
+                        "-m Tools.CI.ci_observation run npm:stuff-subway-mosaic:check ./prototype check Web/SubwayMosaic"
                         if focused
                         else "exec -- npm run check --workspace stuff-subway-mosaic"
                     ],
@@ -874,7 +874,7 @@ fi
         job = self.setup["jobs"]["select-workflows"]
         self.assertIn("docker", job)
         self.assertNotIn("context", job)
-        self.assertIn("Tools.ci_circleci", job["steps"][-2]["run"]["command"])
+        self.assertIn("Tools.CI.ci_circleci", job["steps"][-2]["run"]["command"])
         self.assertEqual(
             job["steps"][-1]["store_artifacts"]["path"], "ci-setup-decision.json"
         )
@@ -1133,7 +1133,7 @@ fi
             checker = root / "tla-check"
             checker.write_text(
                 '#!/bin/bash\nprintf "%s\\n" "$@"\nshift\n'
-                'for spec in "$@"; do python3 -m Tools.ci_observation result "tla:$spec" 0; done\n'
+                'for spec in "$@"; do python3 -m Tools.CI.ci_observation result "tla:$spec" 0; done\n'
             )
             checker.chmod(0o755)
             repo = GitRepository(root)
@@ -1176,7 +1176,7 @@ fi
             jobs["changes"]["steps"][0]["with"]["ref"], "${{ github.sha }}"
         )
         self.assertEqual(controller["name"], config["nightly_native_step"])
-        self.assertEqual(controller["run"], "python3 -m Tools.ci_nightly_native")
+        self.assertEqual(controller["run"], "python3 -m Tools.CI.ci_nightly_native")
         self.assertEqual(
             controller["env"],
             {
@@ -1715,7 +1715,7 @@ fi
             steps = self.continued["jobs"][key]["steps"]
             self.assertEqual(steps[0], "pin_validation_event")
             self.assertIn(
-                f"python3 -m Tools.ci_circleci_policy {scope}", json.dumps(steps)
+                f"python3 -m Tools.CI.ci_circleci_policy {scope}", json.dumps(steps)
             )
         self.assertNotIn("checkout_without_lfs", job["steps"])
 
@@ -1764,7 +1764,7 @@ fi
         command = gate["steps"][0]["run"]["command"]
         shell = """
             proof_status="$1"
-            python3() { [[ "$*" == "-m Tools.ci_daily_audiences" ]] || exit 99; return "$proof_status"; }
+            python3() { [[ "$*" == "-m Tools.CI.ci_daily_audiences" ]] || exit 99; return "$proof_status"; }
             circleci-agent() { [[ "$*" == "step halt" ]] || exit 99; echo halted; }
         """
         for proof_status, expected in ((0, "halted"), (1, ""), (2, "")):

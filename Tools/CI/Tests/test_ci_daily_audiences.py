@@ -4,7 +4,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from Tools import ci_daily_audiences
+from Tools.CI import ci_daily_audiences
 
 
 class DailyWhereAudienceTests(unittest.TestCase):

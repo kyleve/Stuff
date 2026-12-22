@@ -6,7 +6,7 @@ import os
 import sys
 from urllib.error import HTTPError
 
-from Tools.ci_actions_evidence import (
+from Tools.CI.ci_actions_evidence import (
     attempt_jobs,
     attempt_url,
     completed_step,
@@ -14,14 +14,14 @@ from Tools.ci_actions_evidence import (
     skipped_nightly_jobs,
     succeeded,
 )
-from Tools.ci_changes import (
+from Tools.CI.ci_changes import (
     Decision,
     nightly_checkout,
     review_runner,
     write_decision,
 )
-from Tools.ci_decision import record_classification
-from Tools.ci_merge_validation import github_reader
+from Tools.CI.ci_decision import record_classification
+from Tools.CI.ci_merge_validation import github_reader
 from Tools.repository import repository_root
 
 
@@ -101,7 +101,7 @@ def select_nightly(root, env):
         return decision
     try:
         repository = env["GITHUB_REPOSITORY"]
-        config = json.loads((root / "Tools/ci-validation-jobs.json").read_text())
+        config = json.loads((root / "Tools/CI/ci-validation-jobs.json").read_text())
         url = previous_coverage(
             github_reader(repository, env["GH_TOKEN"]),
             repository,
