@@ -354,7 +354,7 @@ On mixed and full runs, GitHub's root lint commands cover editor lint when assig
 
 If every change outside eligible documentation is under `Apple/Apps/MrReview/` or is the root `mr-review` launcher, both providers select Mr Review. This includes a code change accompanied by a named plan revision. Documentation alone still gets the cheaper path. Symlinks, submodules, cross-product moves and shared code or build inputs require full CI. A change to the selection logic itself runs full CI.
 
-- GitHub checks history, guidance, lint, attribution and architecture. It runs the [Mac checks](../Apple/Apps/MrReview/Tools/test.rb), builds Catalyst and verifies the web assignment. Tool Tests and unrelated host and rule tests skip. A failed classifier restores the full jobs.
+- GitHub checks history, guidance, lint, attribution and architecture. It runs the [Mac checks](../Apple/Apps/MrReview/Tools/test.rb), builds the Catalyst reader and native server app, and verifies the web assignment. Tool Tests and unrelated host and rule tests skip. A failed classifier restores the full jobs.
 - CircleCI uses one Mac to build the focused unit and snapshot schemes. It hydrates the product’s image references, checks the dependency graph and verifies the executed bundles and snapshot suites. Other apps, installer fixtures and snapshot shards stay out of this job.
 - Manual full gates still exercise the whole repository. Use them when a change needs wider integration coverage.
 
