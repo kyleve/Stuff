@@ -1,4 +1,4 @@
-"""Expand GitHub wrappers and check their child results in the same attempt."""
+"""Observe hosted child commands and bind results to the current attempt."""
 
 from collections import Counter, defaultdict
 import json
@@ -116,6 +116,12 @@ def expected(root, flags, *, nested_only=False):
 
 
 def identity(env):
+    if env.get("CIRCLECI") == "true":
+        from Tools.CI.web_evidence import observed_identity
+
+        if not env.get("CI_WEB_OUTPUT"):
+            raise ValueError("Missing CircleCI web output directory")
+        return observed_identity(env)
     keys = (
         "GITHUB_REPOSITORY",
         "GITHUB_SHA",
@@ -129,7 +135,8 @@ def identity(env):
 
 
 def results_path(env):
-    return Path(env["RUNNER_TEMP"]) / "suite-results.jsonl"
+    key = "CI_WEB_OUTPUT" if env.get("CIRCLECI") == "true" else "RUNNER_TEMP"
+    return Path(env[key]) / "suite-results.jsonl"
 
 
 def record(suite, status, env):
