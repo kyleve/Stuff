@@ -2,7 +2,7 @@
 
 A Reports-only PR should run the Reports tests and any tests that consume the changed code, plus applicable lint and safety checks. It should keep the familiar required job names. If the selector cannot prove the boundary, run the broader checks and explain why. For web changes, run the affected sites on CircleCI macOS. Skip the web worker when the changed inputs have no web consumers. The weekly PR should show what ran, how much it cost and where a fix could help.
 
-- Status: executing
+- Status: blocked
 - Depends on: [04 · Apple and specifications](04-apple-and-specifications.md) and the [01 evidence contract](01-explain-ownership.md)
 - Shared context: [Overview](README.md)
 
@@ -178,20 +178,46 @@ If a site exclusion loses coverage, restore all sites. If provider verification 
 
 ## Progress
 
-- [ ] Reconcile live comparisons, current inventories and evidence for each rule.
-- [ ] Verify the web worker and required check before changing providers. Adopt per-site selection and other reductions one proven rule at a time.
-- [ ] Verify combined and focused runs use one web Mac each and proven skips allocate none. Replay the new nightly in fixtures before cutover. After merge inspect the first live changed-main nightly under the new workflow, separately from the precondition in step 1.
-- [ ] Implement and reconcile weekly reporting. Exercise the remediation branches.
-- [ ] Review and publish with evidence. Update the existing automation after merge and verify the first live report.
+- [x] Refresh the inventory, compare tool and web consumers and exercise the proposed worker and verifier offline.
+- [x] Record Mac diagnostics and implement the collector. Reconcile billing and rehearse the weekly procedure.
+- [x] Review the integrated change and publish the preparation on [#808](https://github.com/kyleve/Stuff/pull/808).
+- [ ] Inspect the ordinary PR and changed-main nightly after 01 lands. Inspect an ordinary native PR too if the first PR lacks native evidence.
+- [ ] Verify the real provider handoff and required check, including empty, combined, retry, reuse, manual and nightly routes. Enable each proven reduction and retire its old rule.
+- [ ] After the collector lands, update the existing automation and inspect its first report. After switching providers inspect the first nightly under the new workflow.
 
 ## Execution record
 
-Phase 01 is on this same open PR. Neither post-merge sample can exist yet. Keep routing and provider placement unchanged while preparing the comparisons and weekly evidence on [#808](https://github.com/kyleve/Stuff/pull/808) under revision `af856041-013f-45b4-9067-2c58c75fd623`. No paid controls or additional scheduler.
+[PR #808](https://github.com/kyleve/Stuff/pull/808) implements the independent work under revision `af856041-013f-45b4-9067-2c58c75fd623`. Phase 01 is on the same open PR. Neither post-merge sample exists yet. No additional paid controls were dispatched.
+
+### What the comparison predicts
+
+`d0ca5821a` projects tool and web work separately from the effective assignments. We replayed `./test --explain PATH` with and without `--json` on 18 paths before and after the moves. All retained the same native bundles, host tests and model concerns. At `8cc5ae32d` discovery found 1,126 tool cases. The Reports calculation proposes the 74 Reports cases, plus any downstream groups. The shared fixture reaches the installer site and native snapshots. The executable shard test stays broad.
+
+These are case counts from the local Playwright reports for projects selected by each policy on the same inputs. They include expected skips. They do not measure actual avoidance or savings.
+
+| Isolated edit | Current browser cases | Proposed browser cases | Proposed sites |
+| --- | ---: | ---: | --- |
+| WhereCore `BuildInfo.swift` | 204 | 0 | None |
+| Apple Flyover `manifest-v1.json` | 204 | 204 | Flyover |
+| Flyover `base.css` | 204 | 204 | Flyover |
+| Mosaic `renderings.spec.ts` | 160 | 160 | Subway Mosaic |
+| Installer `apps/index.astro` | 204 | 0 | InstallerKit |
+| `package-lock.json` | 364 | 364 | All three |
+
+Five `./test --audit-ownership --json` runs at `d7543379a` took 1.37 seconds at the median. All found 4,520 files, 181 gaps and zero violations. A repeat after review took 1.36 seconds with the same inventory. Both local and pinned previews for the whole migration retain 30 bundles and 13 concerns. The model root moved. Classification preserves the required full scope.
+
+### What we verified
+
+`34b1143a3` stages a single Mac worker and its attempt verifier. Workspace checks and 141 units passed locally. Playwright passed 199 Flyover cases with five expected skips and 160 Mosaic cases at the production subpath across nine projects. Offline tests reject a missing project, stale or synthetic identities, a failed second browser suite, absent LFS content and ambiguous setup. A read-only public download of the [setup artifact](https://app.circleci.com/workflow/286db10b-b064-425c-922d-67abb6709d9f) for job 8076 matched the pipeline and revision. The proposed web job has no live trigger or result yet.
+
+`2040d3f86` retains the Mac comparison per attempt. `82d5fb8ce` adds weekly reporting and the [remediation procedure](../../Tools/README.md#weekly-procedure). Across the five weeks ending December 20, the authenticated preview and frozen replay reconciled 2,357 CircleCI workflows and 4,052,357 credits. Of these, 1,097 workflows cost 2,628,940 credits across 546 PR checks. The last week averaged $2.80 per check and $8.26 per active PR across 177 checks and 60 PRs. Older records could not establish avoidance. Two writes in an isolated checkout matched byte for byte and preserved unmarked history. Seven simulated outcomes and their retries retained the report and issued at most one separate fix per reproducible cause. No PRs were created by the rehearsal.
+
+The [earlier full sample](README.md#why-did-808-run-full) verifies 24 of 24 unit bundles and 85 of 85 snapshot suites. Review found that missing builders, contradictory counts or empty affected work could inflate avoidance. Regression tests now deny credit for those cases and keep failed and retried charges. Missing evidence remains visible. Other fixes preserve mixed failure reasons, follow Python directory readers and check required groups against the assigned language steps. A failing Git batch read reproduced an aborted pinned preview. `412ac54f0` widens to full validation and discards partial assignments. The 72 focused checks passed. Following the failure through GitHub exposed a second problem. The Mac job could treat full scope as a complete comparison. `434bc30a8` requests the inventory when assignment evidence is missing. The 82 workflow, evidence, nightly and Actions reporting checks passed, including both a clean inventory and a blocking violation.
 
 ## Resume point
 
-Integrate the rehearsed consumer projection, web worker checks, Mac diagnostics and collector. Keep the step 1 and step 6 deployment checks open.
+After #808 lands, collect the [step 1 evidence](#1-establish-the-coverage-floor) and independently preview the collector on main before [updating the existing Tuesday audit](#6-extend-the-existing-audit-after-the-collector-lands). Link both samples and the first live audit. Verify the setup handoff and GitHub verifier with real PR access, same-tree case parity, retries, reuse, manual and nightly triggers before switching **Web Checks & Tests**. Retire only rules with matching execution evidence. Recheck the next changed-main nightly after the switch.
 
 ## Outcome
 
-Pending implementation.
+The comparison, worker implementation, diagnostic records and collector are available for review. Live activation is blocked on the merge and provider evidence above. GitHub still runs web checks. CircleCI still owns hosted iOS. The weekly automation and all existing coverage requirements remain in place.

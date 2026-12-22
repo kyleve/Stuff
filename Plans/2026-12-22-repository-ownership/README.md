@@ -71,7 +71,9 @@ The classifier on #807 looked for a single category covering both edits. The pro
 - [01](01-explain-ownership.md#outcome) and [02](02-web-workspaces.md#outcome) are implemented and reviewed on [#808](https://github.com/kyleve/Stuff/pull/808). Planning baseline `29170c11c`, main `f1138923d`. [STU-407](https://linear.app/kve/issue/STU-407) remains in review.
 - On 2026-12-22 the owner requested a [phase 05](05-weekly-audit.md) revision on #808 after comparing full web jobs at `5dca58946`. [Q-09](#q-09) and the revised [Q-06](#q-06) are incorporated and reviewed. Per-site selection and one CircleCI web Mac are planned for 05. Current workers stay in place.
 - Execution resumed at `888f8a35b` on `codex/repository-ownership-plan` in worktree `8a1a/Stuff`. The lead owns integration, verification, reporting and publication on #808. `discovery03` prepared the runner and historical model reader. `reviewgroups` checked the callers. `pathreview` checked the migration in a separate rehearsal. The lead integrated those fixes through `6fb3972c6`.
-- For 05, `dependencies03`, `macdiagnostics` and `weekly05` prepared the group and web comparisons, Mac diagnostics and weekly collector in isolated scratch checkouts. They reported their patches and tests to the lead. `collector_review` supplied independent billing and coverage mutations. Finish integration and review, including the full iOS run. Keep active workers and the weekly schedule unchanged pending the [live comparisons](05-weekly-audit.md#1-establish-the-coverage-floor).
+- For 05, `dependencies03`, `macdiagnostics` and `weekly05` prepared the group and web comparisons, Mac diagnostics and weekly collector in isolated scratch checkouts. They reported their patches and tests to the lead. `collector_review` supplied independent billing and coverage mutations. The lead integrated those changes and ran local and authenticated checks.
+- `native_final`, `selection_final` and `whole_final` independently checked the migration, selection, billing and workflow boundaries. `patch_check` rechecked the pinned-object failure through GitHub. The lead fixed the findings through `d891e06e7`, reviewed the changes against `f1138923d` and recorded the [tool](03-developer-tools.md#execution-record), [Apple](04-apple-and-specifications.md#execution-record) and [audit](05-weekly-audit.md#execution-record) evidence on #808.
+- The remaining [05 rollout](05-weekly-audit.md#resume-point) requires the merge, ordinary PR and changed-main nightly. Verify the collector on main before updating the Tuesday automation. Keep current workers until provider verification passes.
 
 ## User stories
 
@@ -254,7 +256,7 @@ A separate technical reviewer reproduced the recent job counts and found that a 
 
 ## Review and delivery
 
-Current proposal **Select affected sites and run web checks on CircleCI macOS** · `af856041-013f-45b4-9067-2c58c75fd623` · [planning PR #808](https://github.com/kyleve/Stuff/pull/808) · phases 03, 04 and 05. Only phase 05 changes its deliverables. The 02 record links the later decision. The tool and Apple moves still come first.
+Current proposal **Select affected sites and run web checks on CircleCI macOS** · `af856041-013f-45b4-9067-2c58c75fd623` · [planning PR #808](https://github.com/kyleve/Stuff/pull/808) · phases 03, 04 and 05. [Implementation PR #808](https://github.com/kyleve/Stuff/pull/808) adopts this revision for 03, 04 and the independent work in 05. The 02 record links the later web decision.
 
 Previous proposal **Move tools and Apple families, then verify narrower selection** · `2a79bf81-2a4d-4b92-92f1-758fa0d3d9c5` · [planning PR #808](https://github.com/kyleve/Stuff/pull/808) · phases 03, 04 and 05. This revision resolved the layout and weekly investigation decisions and proposed the now retired split comparison.
 
@@ -264,6 +266,6 @@ Initial proposal **Repository layout and test ownership** · `ea1f0eb1-19a9-4f72
 
 ## Outcome
 
-Phases 01 and 02 are complete on the PR branch. Hosted iOS stays on CircleCI. A full nightly now assigns each web suite once. Phases 03–05 are planned only. The isolated [provider trials](#why-move-the-selected-web-work) left the PR workflows and images unchanged. The tool and Apple moves, narrower selection, CircleCI web rollout and automation update await execution.
+Phases 01–04 are implemented on [#808](https://github.com/kyleve/Stuff/pull/808). Use `./Apple/Apps/Where/install` and `./Apple/Apps/Where/archive` in private scripts. [Phase 05](05-weekly-audit.md#outcome) compares assignments and collects weekly evidence. The proposed skips, web provider switch and automation update remain blocked on live evidence. GitHub runs web checks. Hosted iOS stays on CircleCI.
 
 The coordinating agent owned local selection, integration and reporting on `codex/repository-ownership-plan` in worktree `8a1a`. The declarations, jobs and iosproof agents contributed Linux policy, GitHub execution checks and CircleCI verification respectively on this same branch. The site_inventory and phase1check agents checked the job inventory and release gates.

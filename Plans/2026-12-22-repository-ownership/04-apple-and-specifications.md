@@ -2,7 +2,7 @@
 
 A developer looking for Where will find the app, extensions, RegionViewer and product-specific libraries under `Apple/Apps/Where`. They will still run `./test WhereCoreTests` from the root. They will need to change two commands in any private scripts. The new paths are `./Apple/Apps/Where/install` and `./Apple/Apps/Where/archive`. Remove the old directory after updating all repository callers.
 
-- Status: executing
+- Status: complete
 - Depends on: [03 · Developer tools](03-developer-tools.md)
 - Shared context: [Overview](README.md)
 
@@ -110,8 +110,8 @@ On any unexplained mismatch stop the family, restore it and its consumers togeth
 
 - [x] Capture the full reference, move and verify shared families.
 - [x] Move and replay specifications, then migrate the Where product and commands.
-- [ ] Verify app presence, distribution, hosted routes and full test parity.
-- [ ] Review and publish with migration instructions and evidence.
+- [x] Verify app presence, distribution, hosted routes and full test parity.
+- [x] Review and publish with migration instructions and evidence.
 
 ## Execution record
 
@@ -125,10 +125,14 @@ Where moved in `6fb3972c6`. The translated graph, generated project, icon and sh
 
 The architecture command passed 36 rule tests and lint. The tool rehearsal passed 34 Python and 35 Ruby checks for CreditKit, Where, RegionKit and TLA. The 17 GIS tests, 82 CircleCI helpers, attribution, icon dry run, symbols, 11 string catalogs, SwiftFormat, ShellCheck, npm lint and guidance checks passed. A formatting check caught a wrapped Flyover fixture path, corrected separately in `b7cb839e0`.
 
+The full `./test --everything --review --record never` at the migrated app revision passed 3,310 tests in 5m 06s and 93 snapshot tests in 13m 52s on iPhone 17 with iOS 27.2. The review recorded 320 byte differences within the existing comparison budgets and eight deliberately missing references from fixture probes. We repeated the five suites covering the largest deltas on the same simulator. They passed again. Of the 30 comparison records, 29 matched exactly. One accessibility capture differed by 40 pixels in the count. All 1,074 tracked snapshot entries match the grouped-tools tree after translating their paths. No recording or tolerance changes.
+
+Review of the final graph and generated Xcode projects at `8cc5ae32d` matched the original inventories. All 18 [selection replays](05-weekly-audit.md#what-the-comparison-predicts) preserved native, host and model selections. The review corrected profiling paths and links to historical commits in the module audit, European geometry credits and [LaunchLifecycle](../../Specifications/Where/LaunchLifecycle/README.md). The latter two links have to use their original layout. At `d891e06e7`, all 1,117 Swift files under the moved `Sources` directories matched their original contents. We resolved 34 pinned targets against Git, verified 102 cases with `./test RegionKitTests --skip-host-tests --record never` and repeated `./tla-check -- LaunchLifecycle` and `./attribution --check`. We removed the isolated model receipts and rehearsal checkouts.
+
 ## Resume point
 
-Check the full iOS run with recording disabled, replay ownership and review the complete diff. Confirm provider results on the published revision.
+Follow the updated [#808 checks](https://github.com/kyleve/Stuff/pull/808/checks) for the post-move revision. The earlier green hosted run covers the [grouped tool layout](03-developer-tools.md#execution-record). Keep the post-merge comparisons in 05 separate.
 
 ## Outcome
 
-Pending implementation.
+The product family, developer apps, shared libraries and specifications are in their new locations on [#808](https://github.com/kyleve/Stuff/pull/808). Update private launchers to `./Apple/Apps/Where/install` and `./Apple/Apps/Where/archive`. There are no forwarding commands. Hosted iOS validation stays on CircleCI.

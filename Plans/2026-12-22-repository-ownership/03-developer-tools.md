@@ -2,7 +2,7 @@
 
 A contributor fixing a CI cost calculation will find the code in `Tools/Reports` and its tests in `Tools/Reports/Tests`. They can run that group locally and ask `./test --explain Tools/Reports/ci_cost_selection.py` which other checks depend on it. CI still runs the existing set of checks during this move. [Phase 05](05-weekly-audit.md#retire-one-rule-at-a-time) decides when that set can shrink.
 
-- Status: executing
+- Status: complete
 - Depends on: [02 · Web workspaces](02-web-workspaces.md)
 - Shared context: [Overview](README.md)
 
@@ -110,7 +110,7 @@ Stop at the first inventory difference. Compare the recorded files and result ID
 - [x] Capture cases and callers, then prove discovery in both layouts.
 - [x] Migrate each group and verify its public and sparse callers.
 - [x] Compare assignments, portability and executable candidates.
-- [ ] Verify the whole change, review and publish with evidence.
+- [x] Verify the whole change, review and publish with evidence.
 
 ## Execution record
 
@@ -122,10 +122,12 @@ The named installer pair and both discovery guards passed. CircleCI discovery pa
 
 Review caught a stale Flyover copy glob, standalone script imports, a lint input and a shortcut that could cover excluded fixtures. Corrected each and added regressions. In `887c7b3f3` and `42287325b`, the Reports calculation proposes Reports only. Adding a consumer through an import, Python script argument or directory scan includes its group. Removing a required group fails the projection fixture. Both the shard test and Flyover shell have mode `100755`. Command, policy, mode-transition and incomplete comparisons still widen. The projection is advisory through the [05 gate](05-weekly-audit.md#1-establish-the-coverage-floor).
 
+The grouped tree at `e5ee6b57a` passed [GitHub checks](https://github.com/kyleve/Stuff/actions/runs/51134875440) and [CircleCI iOS verification](https://app.circleci.com/workflow/5df2c99e-6e83-4538-8aff-6efbd947f6b2). Two interruption fixtures failed in a local 905-case repeat during the move. After isolating command fixtures, the full Python rerun passed 971 cases at `d7543379a` and Minitest passed 154 cases with 1,682 assertions. The final [05 review](05-weekly-audit.md#execution-record) added a missing-object regression and rechecked all 1,038 original identities. The combined `python3 -m Tools.Testing.tool_tests` then passed 972 Python and 154 Ruby cases across 15 groups. All 88 additions are accounted for.
+
 ## Resume point
 
-Reconcile full repeat runs with the isolated inventory and inspect hosted evidence. Keep the profile and command checks through 04. Keep the rollout comparisons for 05 separate.
+No remaining move. Use `python3 -m Tools.Testing.tool_tests --list` on the revision being evaluated. Recheck case identities for any proposed reductions in 05.
 
 ## Outcome
 
-Pending implementation.
+[PR #808](https://github.com/kyleve/Stuff/pull/808) groups each tool’s tests with its implementation and keeps shared fixtures in `Tools/Tests`. Required jobs and public root commands are unchanged.
