@@ -22,8 +22,32 @@ The first design [chooses a whole object by default](../../Plans/2026-12-18-clou
 | --- | --- | --- |
 | `@Synced(.counter)` | Two devices independently increment 5 to 6. | Can a retry still yield exactly 7? Distinguish incrementing from setting an absolute total. |
 | `@Synced(.set)` | A field holds plain text tags. A new tag and an unrelated removal should both survive. | What wins if devices add and remove the same tag concurrently? A union alone cannot remove anything. |
-| `@Immutable` and `@Local` | One type mixes creation facts with installation-only state. | Can we reject later writes to creation facts and keep local state out of transfers, backups and rebuilds where required? |
+| `@Immutable` | An editable object includes facts established at creation. | Can we reject later writes to those facts? |
+| [`@Local`](#local-fields-on-a-synced-model) | One model presents synced values and preferences that differ by installation. | Can a local edit stay independent of whole-object conflict resolution? |
 | Synthesis of new values | A future workflow needs to produce a value that no writer supplied. | Who owns its identity and authorship, and how do retry, supersession and later deletion work across app versions? |
+
+## Local fields on a synced model
+
+Where already syncs a [region’s color](../../Where/WhereCore/Sources/Regions/RegionAppearance.swift#L3-L11) and remembers [calendar zoom](../../Where/WhereCore/Sources/Preferences/WherePreferences.swift#L153-L163) on each installation. A traveler wants California in gold everywhere, with a detailed calendar on the phone and an overview on the tablet.
+
+Illustrative declaration for a tracked region. This combines two values for the caller. Today they have separate storage. Other appearance fields are omitted.
+
+```swift
+@SyncedModel
+struct RegionSettings {
+    @Identity let region: Region
+    @Synced(.latestEdit, compatibility: .requiresVersion(1)) var color: RegionColorToken?
+    @Local var calendarOverview: Bool?
+}
+```
+
+Start with blue and overview on both devices. The tablet changes the color to gold. Before receiving that edit, the phone switches to detail and saves its copy, which still shows blue. **Both devices should end up with gold.** The phone keeps detail and the tablet keeps overview, even under [whole-object merging](../../Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#which-changes-compete).
+
+- A local-only save persists across relaunch and notifies local observers. It creates no export and advances no shared revision.
+- When one save changes both values, commit both locally together. Only the shared edit enters the synced commit tree. A remote update leaves this installation’s zoom intact. Synced validation and conflict decisions must be reproducible without local fields.
+- Preserve [the existing calendar keys](../../Where/WhereCore/Sources/Preferences/CalendarZoomKey.swift) independently of tracking membership. A missing value uses the [initial calendar mode](../../Where/WhereUI/Sources/Model/CalendarModel.swift#L11-L17). Keep zoom out of backups and [clear it on preferences reset](../../Where/WhereCore/Tests/WherePreferencesTests.swift#L187-L205).
+
+Revisit when a Where workflow benefits from editing local and shared values through one context. Decide which local values survive a same-account rebuild and how to scope them to an account before adopting the declaration. [Recording consent](../../Plans/2026-12-18-cloud-sync-kit/04-where.md#should-recording-preferences-sync) has separate requirements.
 
 ## When should one selection replace another?
 

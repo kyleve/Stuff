@@ -115,6 +115,8 @@ Suppose the profile stores the last published preference. Compare the same phone
 
 Both downloads look identical. Asking again on return adds a prompt in the first case and protects the second. Compare [forced resync without signing out](02-local-contexts.md#replace-an-expired-copy), where the local Off must survive.
 
+December 21 · the owner considers the lost toggle across sign-out a low-priority edge case. Keep [local fields on synced models](../../Shared/CloudSyncKit/ROADMAP.md#local-fields-on-a-synced-model) as a general design option. The remaining product question is whether returning to A on this same installation with permission still granted should resume recording from the last synced preference or ask again.
+
 One candidate keeps consent bound to this installation and the active account outside replaceable history. Clear it on confirmed departure. A synced preference could live under [Device → Settings](02-local-contexts.md#who-owns-a-stay). Let only the owning installation publish it so a nickname change elsewhere cannot restore an old preference. Try using it as a suggestion during setup. Test a rename from another phone, restore onto a new installation, removal, delayed samples and [eligibility before opening history](../../Where/WhereUI/Tests/WhereCompatibilityModelTests.swift#L167-L190). Keep the existing backup rule that importing a profile cannot grant consent.
 
 ### Returning to an existing copy
