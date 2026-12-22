@@ -471,6 +471,25 @@ class SelectionCommandTests(SelectionCommandFixture):
         self.write("Shared/Core/Tests/Other.swift", "new")
         self.assertEqual(["AppTests", "CoreTests"], self.preview()["selected"])
 
+    def test_shard_plan_selects_every_snapshot_and_retains_other_owners(self):
+        plan = ".circleci/snapshot-shards.json"
+        self.write(plan, "plan")
+        report = self.preview()
+        self.assertEqual("affected", report["mode"])
+        self.assertEqual(["ToolsSnapshotTests", "UISnapshotTests"], report["selected"])
+        self.assertEqual(report["snapshot_bundles"], report["selected"])
+        self.assertEqual(report["unit_bundles"], report["skipped"])
+        self.assertEqual(
+            {name: [plan] for name in report["selected"]}, report["reasons"]
+        )
+        self.assertFalse(report["tests_only"] or report["host_tests"])
+        self.write("Shared/UI/Tests/Spec.swift", "test")
+        self.assertEqual(
+            sorted([*report["selected"], "UITests"]), self.preview()["selected"]
+        )
+        self.write(".circleci/selection.py", "policy")
+        self.assertEqual("full", self.preview()["mode"])
+
     def test_preview_combines_model_and_target_reasons(self):
         project = self.root / "Tests/Project.swift"
         project.write_text(

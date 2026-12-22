@@ -47,6 +47,7 @@ GLOBAL_PATHS = {
     "ide",
 }
 GLOBAL_DIRECTORIES = (".github/", ".circleci/", "Tuist/")
+SNAPSHOT_PLAN = ".circleci/snapshot-shards.json"
 # This suite crosses standalone packages, the app transport and the renderer.
 # Some inputs also have iOS consumers in the workspace graph.
 MR_REVIEW_HOST = "MrReviewHostTests"
@@ -405,6 +406,10 @@ class Graph:
         for node, dependencies in self.dependencies.items():
             for dependency in dependencies:
                 reverse.setdefault(dependency, set()).add(node)
+        snapshots = sorted(
+            name for name in self.bundles if name.endswith("SnapshotTests")
+        )
+        unit = sorted(set(self.bundles) - set(snapshots))
         all_tests = self.bundles | self.host_tests
         non_docs = {
             path
@@ -422,7 +427,9 @@ class Graph:
             if path not in non_docs:
                 ignored.append(path)
                 continue
-            if path in GLOBAL_PATHS or path.startswith(GLOBAL_DIRECTORIES):
+            if path != SNAPSHOT_PLAN and (
+                path in GLOBAL_PATHS or path.startswith(GLOBAL_DIRECTORIES)
+            ):
                 fallback = fallback or f"global test/build input: {path}"
                 continue
             owners = {
@@ -430,6 +437,11 @@ class Graph:
                 for node, patterns in self.roots.items()
                 if any(owns_path(pattern, path) for pattern in patterns)
             }
+            if path == SNAPSHOT_PLAN:
+                # Moving one suite can change the assignment on any snapshot
+                # worker. Unit bundles never read the shard plan.
+                owners.update(self.bundles[name] for name in snapshots)
+                tests_only = False
             if path == "MrReview/App/attribution-sources.json":
                 owners.add("target:MrReview")
             generated = path in (artwork or ()) or any(
@@ -521,10 +533,6 @@ class Graph:
             independent.append("attribution")
         if any(path.startswith("SubwayMosaic/") for path in non_docs):
             independent.append("subway mosaic")
-        unit = sorted(
-            name for name in self.bundles if not name.endswith("SnapshotTests")
-        )
-        snapshots = sorted(set(self.bundles) - set(unit))
         return {
             "format_version": 2,
             "mode": "full"
