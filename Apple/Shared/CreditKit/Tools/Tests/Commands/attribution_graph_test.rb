@@ -5,7 +5,7 @@ require "json"
 require "minitest/autorun"
 require "tmpdir"
 
-require File.expand_path("../../Shared/CreditKit/Tools/generate-attribution", __dir__)
+require_relative "../../generate-attribution"
 
 class GenerateAttributionTest < Minitest::Test
   def test_parses_target_and_package_graph_with_shipping_reachability

@@ -4,12 +4,12 @@ require "minitest/autorun"
 require_relative "../generate-attribution"
 
 class GenerateAttributionTest < Minitest::Test
-  FIXTURE = "Shared/CreditKit/Tools/Tests/Fixtures/MacroPackage.swift"
+  FIXTURE = "Apple/Shared/CreditKit/Tools/Tests/Fixtures/MacroPackage.swift"
 
   def test_binary_bundle_credits_only_declared_pins_and_rejects_an_unknown_identity
     source = {
       "type" => "shippedBinaryPackages",
-      "resolved" => "Shared/CreditKit/Tools/Tests/Fixtures/BinaryPins.json",
+      "resolved" => "Apple/Shared/CreditKit/Tools/Tests/Fixtures/BinaryPins.json",
       "identities" => ["updates"],
     }
     generate = SOURCE_TYPES.fetch(source["type"]).fetch(:generate)

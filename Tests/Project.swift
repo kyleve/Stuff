@@ -119,7 +119,7 @@ let project = Project(
             name: "CreditKitTests",
             bundleIdSuffix: "creditkit",
             productDependency: "CreditKit",
-            sources: .paths(["//Shared/CreditKit/Tests/**"]),
+            sources: .paths(["//Apple/Shared/CreditKit/Tests/**"]),
         ),
         unitTests(
             name: "WhereCrashReportingTests",

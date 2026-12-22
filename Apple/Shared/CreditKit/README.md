@@ -48,7 +48,7 @@ The generator turns that into a manifest:
 
 ```bash
 ./attribution                                           # every configured app
-ruby Shared/CreditKit/Tools/generate-attribution.rb <config.json>   # just one
+ruby Apple/Shared/CreditKit/Tools/generate-attribution.rb <config.json>   # just one
 ```
 
 ```json

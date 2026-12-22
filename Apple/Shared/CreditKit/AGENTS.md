@@ -1,6 +1,6 @@
 # CreditKit — Module Shape
 
-CreditKit owns attribution types and report generation. See [README.md](README.md) and the [root contract](../../AGENTS.md).
+CreditKit owns attribution types and report generation. See [README.md](README.md) and the [root contract](../../../AGENTS.md).
 
 ## Scope & dependencies
 

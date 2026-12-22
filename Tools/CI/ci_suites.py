@@ -88,7 +88,7 @@ def _command(suite: str) -> str:
         "mosaic:stylelint": "stylelint 'Web/SubwayMosaic/src/**/*.css'",
         "flyover:command": "bash Shared/Flyover/Tools/Tests/flyover_test.sh",
         "flyover:load-atlas": "bash Shared/Flyover/Tools/Tests/flyover_test.sh",
-        "attribution:generator": "ruby Shared/CreditKit/Tools/Tests/generate_attribution_test.rb",
+        "attribution:generator": "ruby Apple/Shared/CreditKit/Tools/Tests/generate_attribution_test.rb",
         "backup:upgrader": "ruby Where/Tools/Tests/upgrade_backup_test.rb",
         "PeriscopeMacrosTests": "./test --skip-architecture PeriscopeMacrosTests",
         "architecture:config": "swift run bumper config .",

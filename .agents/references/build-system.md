@@ -54,7 +54,7 @@ over a build setting Xcode didn't export.
 
 The root contract defines when to regenerate attribution. `./attribution --check` detects drift offline.
 
-- [`Shared/CreditKit`](../../Shared/CreditKit/AGENTS.md) owns the types and the
+- [`Apple/Shared/CreditKit`](../../Apple/Shared/CreditKit/AGENTS.md) owns the types and the
   reporting tool and holds **no credits of its own**. Each app declares its
   sources in an `attribution-sources.json` and ships the report in its own
   resources (for Where, `Where/Where/Resources/attribution.json`).

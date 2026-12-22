@@ -450,7 +450,7 @@ one it belongs to rather than to a god-object:
   per process (`current(bundle:)` for any other bundle). Both return
   `nil`-shaped honesty for a bundle outside the app target, which carries
   neither. (The report's *format* and tooling are
-  [`CreditKit`](../../Shared/CreditKit/README.md)'s. data-source provenance is
+  [`CreditKit`](../../Apple/Shared/CreditKit/README.md)'s. data-source provenance is
   [`RegionKit`](../RegionKit/README.md)'s.)
 - **`WhereLog`** — the Periscope logging facade: a `"Where"` root scope with
   grouping scopes (`location`, `reminders`, `backup`, `widgets`, `reporting`, …)

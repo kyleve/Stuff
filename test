@@ -458,7 +458,7 @@ if [ "$RUN_HOST_TESTS" = true ]; then
     fi
     if [ "$RUN_ATTRIBUTION" = true ]; then
         echo "==> Testing attribution generator"
-        run_observed_suite attribution:generator mise exec -- ruby Shared/CreditKit/Tools/Tests/generate_attribution_test.rb
+        run_observed_suite attribution:generator mise exec -- ruby Apple/Shared/CreditKit/Tools/Tests/generate_attribution_test.rb
     fi
     if [ "$SCOPE" = all ] || [ "$SCOPE" = everything ]; then
         if [ -f MrReview/Tools/test.rb ]; then RUN_MR_REVIEW=true; fi

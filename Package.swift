@@ -80,7 +80,7 @@ let package = Package(
         ),
         .target(
             name: "CreditKit",
-            path: "Shared/CreditKit/Sources",
+            path: "Apple/Shared/CreditKit/Sources",
         ),
         .target(
             name: "LifecycleKit",

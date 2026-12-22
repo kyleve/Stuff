@@ -405,7 +405,7 @@ class XcodeCommandContractTests(unittest.TestCase):
         self.assertNotIn("xcrun xctest", fixture.command_log())
         self.assertNotIn("xcodebuild ", fixture.command_log())
         self.assertIn(
-            "ruby Shared/CreditKit/Tools/Tests/generate_attribution_test.rb",
+            "ruby Apple/Shared/CreditKit/Tools/Tests/generate_attribution_test.rb",
             fixture.command_log(),
         )
         self.assertIn(

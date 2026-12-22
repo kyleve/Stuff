@@ -54,7 +54,7 @@
 # dependency or running `./sync-agents --update`. Prefer the repo-root wrapper:
 #   ./attribution
 # or point it at one config directly:
-#   ruby Shared/CreditKit/Tools/generate-attribution.rb <config.json>
+#   ruby Apple/Shared/CreditKit/Tools/generate-attribution.rb <config.json>
 #
 # `--check` verifies a committed report still matches what the repo declares,
 # without writing anything. It makes **no network calls** — every field it
@@ -65,7 +65,7 @@ require "json"
 require "fileutils"
 require "open3"
 
-require_relative '../../../Tools/repository'
+require_relative '../../../../Tools/repository'
 ROOT = Repository.root(__FILE__)
 
 def fail_with(message)
