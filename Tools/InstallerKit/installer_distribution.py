@@ -505,7 +505,9 @@ def main(argv=None):
                 from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
 
                 feed = GitHubUpdateFeed(args.repository, os.environ.get("GH_TOKEN", ""))
-                feed.retire(plan, github_fetch, retry=retry)
+                if not isinstance(plan, Retirement):
+                    raise ValueError("Retirement requires an ineligible PR")
+                feed.retire(plan.pull_request, github_fetch, retry=retry)
                 return 0
             output = plan_distribution(args, event, plan, retry)
             if args.output:

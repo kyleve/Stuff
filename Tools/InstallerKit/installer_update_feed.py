@@ -328,11 +328,12 @@ class GitHubUpdateFeed:
         self.ensure_branch()
         return self._update(f"Update {app.id} channel {channel}", update, is_current)
 
-    def retire(self, plan, fetch, *, retry=False):
+    def retire(self, number, fetch, *, retry=False):
         from Tools.InstallerKit.installer_distribution import Retirement, is_current
 
-        if not isinstance(plan, Retirement):
-            raise ValueError("Retirement requires an ineligible PR")
+        if type(number) is not int or number < 1:
+            raise ValueError("Expected a PR number")
+        plan = Retirement(number)
 
         def update(catalog):
             updated = deepcopy(catalog)

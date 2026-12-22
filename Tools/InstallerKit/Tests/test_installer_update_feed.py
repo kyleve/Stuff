@@ -12,7 +12,6 @@ from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
 from Tools.InstallerKit.installer_apps import load_app
-from Tools.InstallerKit.installer_distribution import Retirement
 from Tools.InstallerKit.installer_update_feed import (
     BuildStatus,
     ClearPreparing,
@@ -526,7 +525,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
         feed.deploy = Mock(side_effect=[ValueError("missed dispatch"), None])
         closed = Mock(return_value={"state": "closed"})
         with self.assertRaisesRegex(ValueError, "missed dispatch"):
-            feed.retire(Retirement(42), closed)
+            feed.retire(42, closed)
         feed.request.assert_called_once()
         method, _, body = feed.request.call_args.args
         self.assertEqual((method, body["sha"]), ("PUT", "before"))
@@ -541,10 +540,10 @@ class InstallerUpdateFeedTests(unittest.TestCase):
         )
         self.assertEqual(saved["apps"][-1]["channels"][1]["releases"], [release(1)])
         feed.load.return_value = saved, "after"
-        feed.retire(Retirement(42), closed)
-        feed.retire(Retirement(43), closed, retry=True)
+        feed.retire(42, closed)
+        feed.retire(43, closed, retry=True)
         feed.deploy.assert_called_once()
-        feed.retire(Retirement(42), closed, retry=True)
+        feed.retire(42, closed, retry=True)
         self.assertEqual(feed.deploy.call_count, 2)
         feed.request.assert_called_once()
 
@@ -566,7 +565,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                 "base": repo,
             }
             fetch = Mock(side_effect=[{"state": "closed"}, relabeled])
-            feed.retire(Retirement(42), fetch)
+            feed.retire(42, fetch)
         self.assertEqual(fetch.call_count, 2)
         feed.request.assert_called_once()
         feed.deploy.assert_not_called()

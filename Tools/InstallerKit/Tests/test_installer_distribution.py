@@ -322,7 +322,52 @@ class InstallerDistributionTests(unittest.TestCase):
                 retire.assert_not_called()
                 run(closed, command="retire")
                 retire.assert_called_once()
-                self.assertEqual(retire.call_args.args[0], Retirement(42))
+                self.assertEqual(retire.call_args.args[0], 42)
+
+    def test_retirement_module_entry_point_rechecks_live_pr_and_deploys(self):
+        import subprocess
+        import sys
+        from Tools.repository import repository_root
+
+        # Run the controller as __main__. The feed imports the module by name.
+        script = """
+import runpy
+from unittest.mock import Mock
+from Tools.InstallerKit import github_api
+github_api.request_json = Mock(return_value={"state": "closed"})
+from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
+channel = {"name": "pr-42", "active": True, "releases": []}
+GitHubUpdateFeed.load = Mock(return_value=({"apps": [{"channels": [channel]}]}, "revision"))
+try:
+    runpy.run_module("Tools.InstallerKit.installer_distribution", run_name="__main__")
+finally:
+    methods = [call.args[0].get_method() for call in github_api.request_json.call_args_list]
+    assert methods == ["GET", "PUT", "POST"], methods
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            event = Path(tmp) / "event.json"
+            event.write_text(json.dumps(pr_event("closed", state="closed")))
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    script,
+                    "retire",
+                    "--event",
+                    str(event),
+                    "--event-name",
+                    "pull_request_target",
+                    "--repository",
+                    REPO,
+                    "--ref",
+                    "refs/heads/main",
+                    "--sha",
+                    "b" * 40,
+                ],
+                env={"PATH": os.environ["PATH"], "GH_TOKEN": "fixture"},
+                cwd=repository_root(__file__),
+                check=True,
+            )
 
     def test_cli_writes_action_outputs_and_fails_closed_on_api_errors(self):
         with tempfile.TemporaryDirectory() as temporary:
