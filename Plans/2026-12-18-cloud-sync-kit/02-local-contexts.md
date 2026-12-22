@@ -764,7 +764,7 @@ Repeat [01's measurements](01-replay.md#what-grows-with-each-save) using disposa
 
 ## Replace an expired copy
 
-An ordinary refresh can fetch a new checkpoint while the tablet still has a queued edit. Interrupt that refresh, reopen the file and verify the edit, its original observed values and any unresolved import survive until reconciliation. A newer checkpoint alone gives no permission to clear the queue.
+An ordinary refresh can fetch a new checkpoint while the tablet still has a queued edit. Interrupt that refresh, reopen the file and verify the edit, its original observed values and any unresolved import survive until reconciliation. A newer checkpoint alone gives no permission to clear the queue. When [compaction interrupts a download](03-transport.md#when-a-download-outlives-its-commit), keep the old partial import separate from the pending export. Discard the obsolete fragments only after the verified replacement is durable. Ignore a late fragment after restart.
 
 Now suppose the service [confirms it can no longer merge from the tablet's last synced state](03-transport.md#test-a-forced-resync). The tablet can abandon that copy’s pending changes intended for sync when installing a verified replacement for the same account and history. Discarding a pending upload creates no deletion to send to other devices.
 
@@ -781,6 +781,8 @@ An [unsupported experimental development copy](04-where.md#replacing-an-experime
 Keep `.resyncRequired` across restart while a fresh download is needed. Stay locked with Retry while offline or while [an upload is uncertain](03-transport.md#test-a-development-replacement). Preserve device-only consent and account and version checks. Install the replacement and retire the old queue together only after [verifying the download](03-transport.md#verify-the-first-download). This local replacement sends no tombstones and never resets the shared history.
 
 ## Refinement and resume point
+
+December 21 · [restart during checkpoint refresh](#replace-an-expired-copy) with an eligible unpublished edit and an incomplete import.
 
 December 21 · [retry the persisted manifest and parts](#save-current-values-and-pending-work-together) after changing encoders. Measure the extra space while publication is uncertain.
 

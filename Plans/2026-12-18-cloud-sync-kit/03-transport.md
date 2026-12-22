@@ -593,11 +593,23 @@ Before adoption, extend the [checkpoint publication checks](#check-checkpoint-pu
 
 ## Check checkpoint publication
 
-Use the [01a failure traces](../../Where/Specifications/CloudSyncKitCompaction/README.md#failure-traces-to-replay) as deterministic regression cases before adopting a transport. Repeat them with temporary stores and a controllable adapter before any authorized live trial. A second reader must reconstruct the selected values, authors, decision evidence and remaining work after each interruption. Interrupt a download that still needs an old input. While incremental sync remains supported, refresh from a verified current checkpoint without mixing versions or losing unpublished edits.
+Use the [01a failure traces](../../Where/Specifications/CloudSyncKitCompaction/README.md#failure-traces-to-replay) as deterministic regression cases before adopting a transport. Repeat them with temporary stores and a controllable adapter before any authorized live trial. A second reader must reconstruct the selected values, authors, decision evidence and remaining work after each interruption. Include [retirement during a download](#when-a-download-outlives-its-commit).
 
 Require a way to condition publication on the exact revision across **all** writers, including older versions, or isolate writes that cannot satisfy that condition. Try a racing append between sending a request and its acceptance. If the comparison cannot be enforced, retain the existing history and reject this retirement design. The proposed record for one history has no authority over account access or launch.
 
 Measure contention and unused staged data as well as retained bytes. Before collecting an unpublished manifest or any of its parts, establish that a late request cannot reference them. A record count or elapsed time alone cannot establish that. Test an independent restore from before compaction plus newer accepted edits before any destructive trial. A backup by itself cannot restore edits that came later.
+
+### When a download outlives its commit
+
+A returning tablet has the [manifest and two of three parts](#verify-the-published-manifest) of a move to March 12. It goes offline. A phone publishes a verified checkpoint that covers the move and retires the original tree. When the tablet resumes, it cannot fetch part 3.
+
+**Decision.** CloudSyncKit recovers automatically. A download needs no lease on the old tree. The publisher can retire it once the [ordinary retirement conditions](#retire-a-whole-commit-tree) hold. A missing part alone proves neither retirement nor [expiry of the tablet’s starting state](#test-a-forced-resync).
+
+1. Read the current authorized head for the same account, generation and history. If the move is still listed for download, retry the missing part. While the evidence is incomplete, keep the last authorized state and the pending queue.
+2. If the published checkpoint covers the move, verify that checkpoint and the later batches through the chosen head revision. Check [the original commit ID](#which-commits-were-published) and the surviving effects. A newer checkpoint number alone cannot replace the missing part.
+3. While the tablet remains eligible, reconcile pending work against the verified history, preserving unpublished edits and recognizing already accepted saves. Install the result atomically. Only then discard the obsolete partial download. A late part 3 cannot apply the move again.
+
+In the [test world](#simulate-sync-across-devices), interrupt installation and restart. Require the old complete state or the new complete state. Keep the tablet’s local change from France to Spain pending through the switch. Compare with a run where part 3 was only delayed. Require Spain and both March 12 endpoints in both runs. Measure the additional download and the time to recover.
 
 ### Retire a whole commit tree
 
@@ -610,7 +622,7 @@ Start with the [two drafts that each produce one outer save](02-local-contexts.m
 
 Never cut the region edit out of the tree. Retire the whole tree only after confirming publication of a checkpoint that covers every surviving effect. Preserve the original identities needed for ordering and retries, linked changes, validation inputs, conflict decisions, deletions and compatibility requirements. Keep the tree if coverage is uncertain or a supported reader or pending operation still needs it.
 
-For each draft, compare the two readers above. Redeliver the old child as a fragment of its outer save. Spain must stay superseded. Then deliver a concurrent move with a tied timestamp. Require the same authors, decisions and linked dates on both readers. A crash during cleanup must never expose a partial tree as a valid commit. A reader partway through downloading the old tree must be able to finish safely or refresh from a verified checkpoint.
+For each draft, compare the two readers above. Redeliver the old child as a fragment of its outer save. Spain must stay superseded. Then deliver a concurrent move with a tied timestamp. Require the same authors, decisions and linked dates on both readers. A crash during cleanup must never expose a partial tree as a valid commit. A reader partway through downloading the old tree must be able to finish safely or [refresh from a verified checkpoint](#when-a-download-outlives-its-commit).
 
 Also retire the original move to 12 / 12, then deliver the [10:00 arrival edit](02-local-contexts.md#when-a-later-edit-can-leave-a-gap) in a separate commit. Compare the reader with full history to one starting from the checkpoint alone. Both must protect the move against a concurrent split and permit a later deliberate gap. Compare the endpoint authors and any unresolved conflict too. Keep the tree until the checkpoint preserves this distinction.
 
@@ -709,6 +721,8 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 - **On reconnect.** Show that older edits and deletes cannot destroy unseen incompatible data. Delayed required dependencies need recovery or an explicit unavailable result. Empty history and an incomplete download must remain distinguishable.
 
 ## Refinement and resume point
+
+December 21 · exercise [retirement during a download](#when-a-download-outlives-its-commit) with a paused tablet. Measure how often [retention triggers](README.md#how-often-would-compaction-run) lead to cleanup and how often a reader needs the replacement.
 
 December 21 · [verify every manifest](#verify-the-published-manifest) against its published entry. Include retries, mixed representations, and [retirement during a download](#retire-a-whole-commit-tree).
 
