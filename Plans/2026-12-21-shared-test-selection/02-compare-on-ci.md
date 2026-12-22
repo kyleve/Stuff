@@ -91,7 +91,7 @@ git diff --check
 | R-05 | Collect a full hosted comparison including grouped tests and all shards. Show test-only, production, shared helper and fallback candidates against full results. Inject one failing omitted case and one missing report. Both must prevent promotion. Include a mixture of good and unreadable results, an unknown case outcome and a missing grouped map. Require strict export to fail. |
 | R-06 | Reject a cancelled attempt followed by a green skip, mismatched bases, missing workers, wrong model names and a late result from an older pipeline. Reuse a verified documentation follow-up and a qualifying landed tree. |
 
-This PR itself changes CI, so its real comparison must widen. On that full build, replay pinned paths and synthetic cases against the same graph and full inventory as separate diagnostics. Label these as replays. Never let replay output drive execution or reuse. Before enabling live filters, require [the live comparison gate](03-verified-rollout.md#decide-whether-to-enable-filtering) on ordinary PRs once comparison mode has landed.
+This PR itself changes CI, so its real comparison must widen. On that full build, replay pinned paths and synthetic cases against the same graph and full inventory as separate diagnostics. Label these as replays. Never let replay output drive execution or reuse. The December 22 [rollout decision](03-verified-rollout.md#compare-ordinary-changes-during-rollout) moves ordinary PR comparisons to the first eligible run of each class.
 
 ## Recovery
 
