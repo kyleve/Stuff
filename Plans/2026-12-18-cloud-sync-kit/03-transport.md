@@ -123,7 +123,7 @@ If a tablet raises the minimum to 7 before discovering a stay it cannot convert,
 1. Read the [head](#one-publication-point-per-history) and verify the checkpoint and every required commit through that revision. In this example the latest batch is 40.
 2. [Migrate privately](02-local-contexts.md#migrate-ordinary-domain-objects) and validate the complete result, including any [declared quarantine fallback](02-local-contexts.md#how-a-migration-handles-failure) and the evidence needed to recover the original input. Bind success to the account, history, generation, exact head revision and declared transition. Missing data requires recovery. Failed validation stops this attempt before publication.
 3. Recheck authorization, including any Wait choice. Publish the minimum, reason and transition together only if the service still has that exact revision at acceptance. A local check before sending cannot close the race.
-4. If another write wins, read the new head. If the upgrade is still needed, catch up and validate the resulting state again before retrying. If another device already upgraded, verify its transition. Never overwrite a higher requirement.
+4. If another write wins, read the new head. If the upgrade is still needed, [catch up and revalidate](#when-recording-keeps-changing-the-history) before retrying. If another device already upgraded, verify its transition. Never overwrite a higher requirement.
 5. After verifying acceptance, install the matching local result or rebuild it from the verified history. [Recheck access and catch up](#verify-the-upgrade-before-reopening) before opening. Resume ordinary sync. Unpublished edits on any device still need [separate reconciliation](#the-same-edit-on-either-side-of-an-upgrade).
 
 | Interruption | Required outcome |
@@ -137,6 +137,21 @@ Also interrupt the tablet after it verifies acceptance but before installation. 
 Extend the [publication model](../../Where/Specifications/CompatibilityPublication/README.md#assumptions-properties-and-bounds). Track private preparation, successful validation, conditional acceptance by the service, verification by the device, local installation and user access separately. Run `./tla-check CompatibilityPublication` after extension. Witness a stale attempt followed by a successful retry and recovery after a lost reply.
 
 Require counterexamples for publishing after failed validation, comparing only the batch number, installing without verified acceptance even while locked and opening a private candidate. Replay the races against the transport. Measure retries while a phone records continuously. The existing model does not verify this guarantee.
+
+### When recording keeps changing the history
+
+The tablet validates batch 40 for the v7 upgrade. A phone publishes GPS samples in 41 before the service accepts the upgrade. Restarting a long migration on every sample could keep the tablet locked indefinitely.
+
+**Use bounded optimistic retries with backoff and reuse verified work where safe.** Keep recording and publication available to eligible writers. The tablet takes no lock on the shared history. Even a fast retry can lose the next race.
+
+1. After a confirmed conflict, back off before reading the current head. Recheck the session and [authorization](#authorize-a-data-version-upgrade). If the upgrade already happened, verify the accepted transition. Never treat a lost reply as a confirmed conflict.
+2. Verify a complete path to the new revision. Apply every intervening commit to the private source state. If a new checkpoint has already replaced any of those commits, rebuild from the verified checkpoint and remaining batches. [Reuse unaffected work](02-local-contexts.md#what-can-a-retry-reuse) only when the result is equivalent to migrating and validating that entire revision from scratch. Otherwise run the full check. Reject or quarantine invalid inputs under the declared policy.
+3. Recheck authority at dispatch and require the exact newly validated head revision at acceptance. In a separate run, replace the checkpoint while the latest batch remains 40. That conflict also consumes an attempt and requires fresh verification.
+4. Limit attempts and elapsed time across catch-up, validation and backoff. On exhaustion [leave the upgrade pending](04-where.md#when-an-upgrade-keeps-losing-the-race). A later authorized attempt starts from the current head. If the final reply is lost, keep the outcome unknown until readback. Never infer failure from exhaustion. Choose limits from measurements. [Where’s existing three attempts](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift#L239-L240) are a comparison point.
+
+Extend [CompatibilityPublication](../../Where/Specifications/CompatibilityPublication/README.md) and run `./tla-check CompatibilityPublication`. Witness a GPS-only retry that succeeds, repeated conflicts exhausting the budget and a later successful attempt after writes pause. Also retire 41 into a checkpoint during backoff and require the same result as replaying 41. Drop the last reply after acceptance and verify recovery by readback. Require failures for skipping an affected validator, accepting an old checkpoint revision or resetting the budget on every new head. Model the source changes separately from the decision to reuse work. The current model cannot establish these properties.
+
+Replay with four or five devices. Compare full and incremental attempts on identical schedules, including failure and quarantine. Measure rechecked inputs, elapsed time, retry counts, queue growth and time to upgrade. Check that a later authorized attempt succeeds when the history stays stable long enough, the budget covers a full pass, validation succeeds and the service responds. No completion guarantee holds if another write always wins.
 
 ### Verify the upgrade before reopening
 
@@ -619,6 +634,8 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 - **On reconnect.** Show that older edits and deletes cannot destroy unseen incompatible data. Delayed required dependencies need recovery or an explicit unavailable result. Empty history and an incomplete download must remain distinguishable.
 
 ## Refinement and resume point
+
+December 21 · [check upgrade retries](#when-recording-keeps-changing-the-history) under sustained writes, through budget exhaustion and a later quiet interval.
 
 December 21 · [verify installation identity after account cleanup](#when-the-icloud-account-changes) and the owner-only recording preference before enabling automatic resumption.
 

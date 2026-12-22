@@ -445,6 +445,12 @@ After verifying the accepted transition, try installing the validated values and
 
 As with an [action](#declaring-a-linked-move), intermediate drafts can be invalid. Validate the complete destination change before committing. Interrupt the conversion between removing the old membership and adding the visit. After restart require a complete, validated result or the intact source available for recovery. Keep the user context closed until the required baseline is valid. [Handle pending edits](03-transport.md#the-same-edit-on-either-side-of-an-upgrade) as complete outer commits.
 
+### What can a retry reuse?
+
+After a [publication conflict](03-transport.md#when-recording-keeps-changing-the-history), a previous validation proves only the revision it checked. Reuse individual results whose inputs and rules are demonstrably unchanged. Recompute affected owners, relationships, aggregate checks and quarantine decisions. An arbitrary migration with unknown inputs requires a full rerun. This adds no general read tracking requirement.
+
+For example, if the declared stay conversion depends only on stays, new GPS samples can leave those conversions intact. Process the samples and rerun any checks that consume them. Now include a change extending the March 10 stay to March 11 in the same batch. Retaining the old day visit would be wrong. Require one overnight stay and correct references. In another run include a stay that fails under `.reject` and require no publication. Compare with a clean migration at the new revision, including original authors, failure decisions and validation results. Keep all reused work private until the verified upgrade.
+
 ### How a migration handles failure
 
 **WhereCore chooses the policy for each migration.** Omitting a stay could change a report. If an optional nickname cannot be converted, Where can still identify the device by its hardware name. Neither the field’s optionality nor a store setting decides which outcome is safe. Include the policy in the versioned model. The Swift names below are illustrative.
@@ -769,6 +775,8 @@ An [unsupported experimental development copy](04-where.md#replacing-an-experime
 Keep `.resyncRequired` across restart while a fresh download is needed. Stay locked with Retry while offline or while [an upload is uncertain](03-transport.md#test-a-development-replacement). Preserve device-only consent and account and version checks. Install the replacement and retire the old queue together only after [verifying the download](03-transport.md#verify-the-first-download). This local replacement sends no tombstones and never resets the shared history.
 
 ## Refinement and resume point
+
+December 21 · compare [incremental and full validation](#what-can-a-retry-reuse) for a GPS batch with and without a stay edit.
 
 December 21 · compare [forced replacement](#replace-an-expired-copy) with [signing out and back in](04-where.md#should-recording-preferences-sync) after an offline recording change.
 

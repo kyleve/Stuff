@@ -59,6 +59,12 @@ In a separate run, keep the older recording phone offline while the tablet confi
 
 Keep a new installation’s [recording choice](../../Where/WhereUI/Sources/Model/WhereModel.swift#L87-L93) separate. Delay Ontario during first sync. Wait for private verification and catch-up before offering an upgrade choice. Neither an upgrade nor the [onboarding consent exception](../../Where/WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift#L97-L106) can open an incomplete history. A viewer that already declined recording can confirm a data upgrade without reopening that choice.
 
+### When an upgrade keeps losing the race
+
+While a v7 tablet is preparing an upgrade, let a v6 phone publish GPS samples before every attempt to advance the shared version. The [retry limit](03-transport.md#when-recording-keeps-changing-the-history) stops the tablet from spinning. If v6 is still current, the phone keeps recording. The tablet stays locked with its queued edits intact and can try again later. It must never show an unverified report or ask the traveler to stop recording on the phone.
+
+Let a later attempt succeed when writes pause. Recheck [who may upgrade](#when-can-a-tablet-upgrade-an-existing-history), including Wait and any required explicit confirmation. Retry alone grants no authority. Also let another device upgrade during backoff. Verify that result before opening instead of publishing a second transition.
+
 ### Waiting for another device
 
 The traveler wants the phone to keep recording on v6, so they choose **Wait for Another Device** on the v7 tablet. **Only the tablet stays locked.** The phone can keep recording under its usual rules. The tablet cannot run the old counting rules or show a read-only report. For example, if v7 changes how a partial day counts, the tablet could omit March 10 in Ontario while the phone still counts it. Disabling edits would leave those two totals on screen.
@@ -333,6 +339,8 @@ Keep the [two-phone trial](../2026-11-29-where-sync-rollout/01-two-phone-trial.m
 Require an independently verified restore, a trustworthy first read, a way to prevent obsolete writes and recovery after interruption. Rehearse with disposable data on supported builds. Compare stored facts, authors and derived results on two devices and a clean reader. For example, if the replacement writes a correction whose region the prior build would discard, restoring that binary could destroy the correction. Establish the last safe rollback point and rehearse recovery with a compatible reader beyond that point. Keep the old authority in force pending an approved transition.
 
 ## Refinement and resume point
+
+December 21 · [exercise a busy upgrade](#when-an-upgrade-keeps-losing-the-race) with uninterrupted recording on v6 while publication is pending.
 
 December 21 · [test automatic recording on return](#should-recording-preferences-sync) against a new installation, a switch to B and a forced resync without signing out. Identity matching and the timing of GPS access remain unverified.
 
