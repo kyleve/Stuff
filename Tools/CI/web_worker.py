@@ -170,9 +170,9 @@ def mosaic_site(root, command):
 def execute(root, setup, env):
     command = partial(run, root, env)
     expected = set(setup["expected"])
-    browsers = {suite.split(":")[1] for suite in expected if ":test:browser:" in suite}
-    if browsers - {FLYOVER, MOSAIC}:
-        raise ValueError("Unconfigured browser workspace")
+    browsers = sorted(
+        {suite.split(":")[1] for suite in expected if ":test:browser:" in suite}
+    )
 
     command("mise", "trust", ".mise.toml")
     command("mise", "install", "node")
@@ -216,9 +216,10 @@ def execute(root, setup, env):
         )
 
     output = Path(env["CI_WEB_OUTPUT"])
-    for name, label in ((FLYOVER, "flyover"), (MOSAIC, "mosaic")):
-        if name not in browsers:
-            continue
+    # A scoped npm name contains a slash. Use a separate directory per site
+    # without interpreting any part of the package name as a filesystem path.
+    for index, name in enumerate(browsers):
+        label = f"browser-{index}"
         report = output / f"{label}.json"
         site = mosaic_site(root, command) if name == MOSAIC else nullcontext({})
         with site as config:

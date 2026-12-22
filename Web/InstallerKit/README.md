@@ -10,6 +10,9 @@ The Pages workflow deploys all files together. GitHub Releases stores the signed
 
 Run `mise exec -- npm run test:unit --workspace stuff-installer-site` for the presentation-data contract tests.
 These tests consume Python's retained preview scenarios and reject malformed nested values.
+The [workspace manifest](package.json) supplies the standard type and unit checks.
+The production HTML also feeds `ToolsSnapshotTests`. Run `./test ToolsSnapshotTests --review`
+after changing the renderer, its styles or its production inputs.
 
 From the repository root, install the pinned tools and site dependencies:
 

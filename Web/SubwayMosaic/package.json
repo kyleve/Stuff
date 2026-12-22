@@ -3,6 +3,11 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "browserProjects": [
+    { "name": "desktop", "browserName": "chromium" },
+    { "name": "renderings", "browserName": "chromium" },
+    { "name": "phone", "browserName": "webkit" }
+  ],
   "scripts": {
     "check": "ASTRO_TELEMETRY_DISABLED=1 astro check",
     "test:unit": "node --test tests/*.test.ts",

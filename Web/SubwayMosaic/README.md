@@ -351,6 +351,10 @@ mise exec -- npm run test:browser --workspace stuff-subway-mosaic
 ./prototype stop Web/SubwayMosaic
 ```
 
+[Workspace metadata](package.json) sets the browser engines and execution order.
+Keep the rendering project ahead of the phone project so a second worker can run the phone cases during snapshot capture.
+[Playwright](playwright.config.ts) owns viewports, test filters and SwiftShader arguments.
+
 Browser tests use the running server on port 4397, Chromium and WebKit. If the browsers are missing, run `mise exec -- npx playwright install --only-shell chromium webkit`.
 
 Interaction tests use a 522-pixel draft preview with the same layout, editing controls, paint worker and tile picking as the editor. They skip WebGL and use the vector proof to avoid lighting and surface effects. Use `@finish` with `prepareWebGL` for surface checks at the same size. Only tests of the unavailable state explicitly disable WebGL. The expanded editor needs a wider draft so landscape crops meet the minimum height. For mosaic sizing tests, `openExport(page, { draft: true })` renders the same crop without 3D lighting in the proof. Tests that check the finished pixels or proof reuse keep the full proof. PNG downloads always use the finished render.

@@ -14,10 +14,14 @@ mise exec -- npm ci
 ./flyover dev
 mise exec -- npm run check
 bash Apple/Shared/Flyover/Tools/Tests/flyover_test.sh
-python3 -m unittest discover -s Tools/Tests -p 'test_flyover*.py'
+python3 -m Tools.Testing.tool_tests --group Flyover --group Web
 mise exec -- npx playwright install chromium webkit
 mise exec -- npm run test:browser --workspace stuff-flyover-site
 ```
+
+The [workspace manifest](package.json) lists the browser projects and engines in execution order.
+[Playwright](playwright.config.ts) pairs each project with its desktop, portrait or landscape layout.
+CI reads the same list and checks the results for every selected project.
 
 The preview command serves the existing generated viewer. The dev command uses current source with the existing captures.
 Each server owns a temporary copy. Restart the server after a new export.

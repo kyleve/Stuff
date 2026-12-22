@@ -36,6 +36,23 @@ class WebWorkerTests(unittest.TestCase):
                     repo.write(path, (source / path).read_text())
         for name in ("package.json", "Tools/CI/ci_npm_shell.sh"):
             shutil.copy(source / name, cls.root / name)
+        package = json.loads((cls.root / "package.json").read_text())
+        package["workspaces"].append("Web/Fourth")
+        repo.write("package.json", json.dumps(package))
+        repo.write(
+            "Web/Fourth/package.json",
+            json.dumps(
+                {
+                    "name": "@example/fourth",
+                    "scripts": {
+                        "check": "check",
+                        "test:unit": "unit",
+                        "test:browser": "playwright test",
+                    },
+                    "browserProjects": [{"name": "touch", "browserName": "webkit"}],
+                }
+            ),
+        )
         cls.png = cls.root / web_worker.SNAPSHOTS.replace("*", "reference")
         cls.png.parent.mkdir(parents=True)
         cls.png.write_bytes(b"\x89PNG\r\n\x1a\n")
@@ -210,7 +227,7 @@ fi
         finally:
             self.png.write_bytes(reference)
 
-    def test_one_install_then_flyover_and_mosaic_in_order(self):
+    def test_one_install_with_a_scoped_fourth_site_and_original_site_setup(self):
         self.select()
         projects = playwright_projects(self.root)
         calls = []
@@ -267,11 +284,14 @@ fi
         browser = [(args, env) for args, env in calls if "test:browser" in args]
         self.assertEqual(
             [args[args.index("--workspace") + 1] for args, _ in browser],
-            [web_worker.FLYOVER, web_worker.MOSAIC],
+            ["@example/fourth", web_worker.FLYOVER, web_worker.MOSAIC],
         )
         self.assertEqual(
-            browser[1][1]["MOSAIC_URL"], "http://127.0.0.1:4398/Stuff/subway-tile/"
+            browser[-1][1]["MOSAIC_URL"], "http://127.0.0.1:4398/Stuff/subway-tile/"
         )
+        reports = {Path(env["PLAYWRIGHT_JSON_OUTPUT_FILE"]) for _, env in browser}
+        self.assertEqual(len(reports), 3)
+        self.assertTrue(all(report.parent == self.out for report in reports))
         for args, _ in browser:
             self.assertIn("--workers=2", args)
 
@@ -296,4 +316,4 @@ fi
         with mock.patch.object(web_worker, "run", side_effect=fail_browser):
             self.assertEqual(self.invoke(), 2)
         self.assertFalse(self.record["verified"])
-        self.assertEqual((self.out / "flyover.json").read_text(), "failure")
+        self.assertEqual((self.out / "browser-0.json").read_text(), "failure")

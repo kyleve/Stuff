@@ -191,6 +191,9 @@ class WorkspaceDiscoveryTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name).resolve()
         self.git("init", "-q")
+        self.git("config", "user.name", "Test")
+        self.git("config", "user.email", "test@example.com")
+        self.git("config", "commit.gpgsign", "false")
         self.write(
             "package.json", '{"workspaces":["Web/First","Web/Other","Web/Third"]}'
         )
@@ -198,7 +201,10 @@ class WorkspaceDiscoveryTests(unittest.TestCase):
             self.write(
                 f"Web/{name}/package.json",
                 json.dumps(
-                    {"name": name.lower(), "scripts": {"test:unit": "node --test"}}
+                    {
+                        "name": name.lower(),
+                        "scripts": {"check": "check", "test:unit": "node --test"},
+                    }
                 ),
             )
 
@@ -211,6 +217,70 @@ class WorkspaceDiscoveryTests(unittest.TestCase):
         file = self.root / path
         file.parent.mkdir(exist_ok=True, parents=True)
         file.write_text(text)
+
+    def commit(self):
+        self.git("add", "--all")
+        self.git("commit", "-qm", "Fixture")
+        return self.git("rev-parse", "HEAD")
+
+    def test_fourth_site_is_discovered_from_the_pinned_merge(self):
+        from Tools.CI.ci_routing import web_plan
+
+        self.write(
+            ".github/installer-apps.json",
+            '[{"id":"where","name":"Where","bundleIdentifier":"com.stuff.where"}]',
+        )
+        self.write("Tools/Tests/test_shared.py", "import unittest")
+        before = self.commit()
+        package = json.loads((self.root / "package.json").read_text())
+        package["workspaces"].append("Web/Fourth")
+        self.write("package.json", json.dumps(package))
+        self.write("package-lock.json", "{}")
+        self.write(
+            "Web/Fourth/package.json",
+            json.dumps(
+                {
+                    "name": "@example/fourth",
+                    "scripts": {
+                        "check": "check",
+                        "test:unit": "node --test",
+                        "test:browser": "playwright test",
+                    },
+                    "browserProjects": [{"name": "phone", "browserName": "webkit"}],
+                }
+            ),
+        )
+        self.write(
+            "Web/Fourth/playwright.config.ts", "// Project settings belong to the site"
+        )
+        path = "Web/Fourth/tests/check.test.ts"
+        self.write(path, "// original")
+        base = self.commit()
+        registered = web_plan(
+            self.root, base=before, revision=base, checkout=base, selection="native"
+        )
+        self.assertEqual(
+            registered["sites"], ["@example/fourth", "first", "other", "third"]
+        )
+
+        self.write(path, "// revised")
+        head = self.commit()
+        merge = self.git(
+            "commit-tree", "HEAD^{tree}", "-p", base, "-p", head, "-m", "merge"
+        )
+        self.git("sparse-checkout", "set", "Tools")
+        selected = web_plan(
+            self.root, base=base, revision=head, checkout=merge, selection="web"
+        )
+        self.assertEqual(selected["sites"], ["@example/fourth"])
+        self.assertEqual(
+            selected["assigned"],
+            [
+                "npm:@example/fourth:check",
+                "npm:@example/fourth:test:browser:phone",
+                "npm:@example/fourth:test:unit",
+            ],
+        )
 
     def test_second_consumer_and_pinned_sparse_checkout(self):
         fixture = "Apple/Shared/Flyover/Tests/Fixtures/manifest-v1.json"
@@ -233,23 +303,61 @@ class WorkspaceDiscoveryTests(unittest.TestCase):
         )
         self.assertEqual(pinned["sites"], ["first"])
 
-    def test_unrecognized_script_or_dynamic_project_is_not_a_proven_inventory(self):
+    def test_deleted_consumer_and_renamed_workspace_keep_coverage(self):
+        path = "Web/Other/src/inputs.ts"
+        self.write(path, "export const value = 0")
+        reader = "Web/First/tests/catalog.ts"
+        self.write(reader, "import '../../Other/src/inputs.ts'")
+        old = self.commit()
+        self.write(reader, "// deleted import")
+        current = self.commit()
+        trace = {path: {"kind": "owned"}}
+        tools = tool_comparison(self.root, trace, old, current)
+        self.assertEqual(
+            web_comparison(self.root, trace, tools)["sites"], ["first", "other"]
+        )
+        (self.root / "Web/First").rename(self.root / "Web/Renamed")
+        self.write(
+            "package.json", '{"workspaces":["Web/Renamed","Web/Other","Web/Third"]}'
+        )
+        renamed = self.commit()
+        tools = tool_comparison(self.root, trace, old, renamed)
+        self.assertTrue(web_comparison(self.root, trace, tools)["full"])
+
+    def test_invalid_inventory_cannot_drop_a_script_or_browser_project(self):
         self.write(
             "Web/First/package.json",
             '{"name":"first","scripts":{"test:smoke":"check"}}',
         )
         with self.assertRaisesRegex(ValueError, "Unsupported"):
             web_comparison(self.root, {}, {}, full=True)
+        project = {"name": "desktop", "browserName": "chromium"}
+        scripts = {
+            "check": "check",
+            "test:unit": "unit",
+            "test:browser": "playwright test",
+        }
+        for projects in (
+            None,
+            [],
+            "dynamic",
+            [project, project],
+            [dict(project, name="../out")],
+            [dict(project, browserName="unsupported")],
+            [dict(project, setup="run")],
+        ):
+            self.write(
+                "Web/First/package.json",
+                json.dumps(
+                    dict(name="first", scripts=scripts, browserProjects=projects)
+                ),
+            )
+            with self.subTest(projects=projects), self.assertRaises(ValueError):
+                web_comparison(self.root, {}, {}, full=True)
+        del scripts["test:browser"]
         self.write(
             "Web/First/package.json",
-            '{"name":"first","scripts":{"test:browser":"playwright test"}}',
+            json.dumps(dict(name="first", scripts=scripts, browserProjects=[project])),
         )
-        for source in (
-            "[{ name: 'desktop' }, ...more]",
-            "extra",
-            "[{ name: value }]",
-            "[{ name: 'one' }, { name: 'one' }]",
-        ):
-            self.write("Web/First/playwright.config.ts", "projects: " + source)
-            with self.assertRaises(ValueError):
-                web_comparison(self.root, {}, {}, full=True)
+        with self.assertRaises(ValueError):
+            web_comparison(self.root, {}, {}, full=True)

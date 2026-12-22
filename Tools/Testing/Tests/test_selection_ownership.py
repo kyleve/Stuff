@@ -65,6 +65,7 @@ class ShortcutTests(unittest.TestCase):
             "Apple/Shared/Kit/Tools/Tests/**",
             "Apple/Apps/Example/Tools/Tests/Commands/test_archive.py",
             ".circleci/Tests/*.py",
+            "Web/Fourth/tests/*.ts",
             "Web/Flyover/src/assets/*.png",
             "BumperBowling.swift",
             ".agents/skills/demo/agents/**",
@@ -479,6 +480,7 @@ class OwnershipPreviewTests(SelectionCommandFixture):
                 if path == "Web/Flyover/package.json":
                     package = json.loads(data)
                     package["scripts"].pop("test:browser")
+                    package.pop("browserProjects", None)
                     data = json.dumps(package)
                 self.write(path, data + "\n")
                 report = self.preview("--head", "HEAD")

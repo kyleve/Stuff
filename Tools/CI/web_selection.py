@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 import re
 
 from Tools.repository import INSTALLER_WORKSPACE
@@ -30,18 +30,15 @@ def _workspaces(read):
     if not isinstance(roots, list):
         raise ValueError("Expected literal workspace paths")
     for path in roots:
-        if (
-            not isinstance(path, str)
-            or not path
-            or path == "."
-            or PurePosixPath(path).as_posix() != path
-            or PurePosixPath(path).is_absolute()
-            or ".." in PurePosixPath(path).parts
-        ):
+        if not isinstance(path, str) or not re.fullmatch(r"Web/[A-Za-z0-9_-]+", path):
             raise ValueError("Invalid workspace root")
         data = json.loads(read(path + "/package.json"))
         name = data["name"]
-        if name in result or not isinstance(data.get("scripts"), dict):
+        if (
+            not isinstance(name, str)
+            or name in result
+            or not isinstance(data.get("scripts"), dict)
+        ):
             raise ValueError(f"Invalid workspace {name}")
         result[name] = {**data, "path": path}
     return result
@@ -51,66 +48,39 @@ def workspaces(root: Path, *, revision=None) -> dict[str, dict]:
     return _workspaces(_reader(root, revision))
 
 
-def _project_rows(source):
-    """Read only an array of literal objects. A spread can add unseen projects."""
-    if not source.startswith("["):
-        raise ValueError("Expected a Playwright project list")
-    depth = 0
-    tokens = r"""//[^\n]*|'[^'\n]*'|"[^"\n]*"|\x60[^\x60]*\x60|\.\.\.|\S"""
-    for token in re.finditer(tokens, source[1:]):
-        value = token[0]
-        if value.startswith("//"):
-            continue
-        if value == "{":
-            if not depth:
-                start = token.start() + 1
-            depth += 1
-        elif value == "}" and depth:
-            depth -= 1
-            if not depth:
-                yield source[start : token.end() + 1]
-        elif value == "]" and not depth:
-            rest = source[token.end() + 1 :].lstrip()
-            if not rest or rest[0] in ",})":
-                return
-            break
-        elif (not depth and value != ",") or (depth == 1 and value == "..."):
-            break
-    raise ValueError("Cannot enumerate Playwright projects")
-
-
-def _projects(read, packages):
-    result = {}
+def _projects(packages):
+    """Read the same ordered project declarations as Playwright without running site code."""
+    projects = {}
     for name, package in packages.items():
-        if "test:browser" not in package["scripts"]:
+        if (
+            "test:browser" not in package["scripts"]
+            and "browserProjects" not in package
+        ):
             continue
-        source = read(package["path"] + "/playwright.config.ts")
-        projects = source.split("projects:", 1)[-1].lstrip()
-        # Both checkouts must see the same literal engines and viewports.
-        engines = re.match(
-            r"\[('[\w-]+'(?:,\s*'[\w-]+')*)\]\.flatMap\(browserName =>\s*", projects
-        )
-        if engines:
-            browsers = re.findall(r"'([\w-]+)'", engines[1])
-            rows = list(_project_rows(projects[engines.end() :]))
-            pattern = r"name:\s*\x60\$\{browserName\}([\w-]+)\x60"
-        else:
-            browsers = [""]
-            rows = list(_project_rows(projects))
-            pattern = r"""name:\s*['"]([\w-]+)['"]"""
-        labels = [re.findall(pattern, row) for row in rows]
-        if not rows or any(len(values) != 1 for values in labels):
-            raise ValueError(f"Cannot enumerate Playwright projects for {name}")
-        names = tuple(browser + label[0] for browser in browsers for label in labels)
+        rows = package.get("browserProjects")
+        if (
+            "test:browser" not in package["scripts"]
+            or not isinstance(rows, list)
+            or not rows
+            or not all(
+                isinstance(row, dict)
+                and row.keys() == {"name", "browserName"}
+                and isinstance(row["name"], str)
+                and re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_-]*", row["name"])
+                and row["browserName"] in ("chromium", "webkit")
+                for row in rows
+            )
+        ):
+            raise ValueError(f"Invalid browser projects for {name}")
+        names = tuple(row["name"] for row in rows)
         if len(set(names)) != len(names):
             raise ValueError(f"Duplicate Playwright projects for {name}")
-        result[name] = names
-    return result
+        projects[name] = names
+    return projects
 
 
 def playwright_projects(root: Path, *, revision=None) -> dict[str, tuple[str, ...]]:
-    read = _reader(root, revision)
-    return _projects(read, _workspaces(read))
+    return _projects(workspaces(root, revision=revision))
 
 
 def _required(packages, projects):
@@ -129,15 +99,11 @@ def _required(packages, projects):
             "preview",
         }:
             raise ValueError(f"Unsupported workspace or script: {name!r}")
-        suites = [
-            f"npm:{name}:{script}"
-            for script in ("check", "test:unit")
-            if script in scripts
-        ]
+        suites = [f"npm:{name}:{script}" for script in ("check", "test:unit")]
         suites.extend(
             f"npm:{name}:test:browser:{project}" for project in projects.get(name, ())
         )
-        if not suites or not all(
+        if not {"check", "test:unit"} <= scripts.keys() or not all(
             isinstance(script, str) and script.strip() for script in scripts.values()
         ):
             raise ValueError(f"Missing workspace validation: {name!r}")
@@ -223,7 +189,7 @@ def web_comparison(
         raise ValueError("Expected explicit web ownership flags")
     read = _reader(root, revision)
     packages = _workspaces(read)
-    projects = _projects(read, packages)
+    projects = _projects(packages)
     required = _required(packages, projects)
     if reused and (full or trace or tools):
         raise ValueError("Reuse cannot replace a fresh web assignment")

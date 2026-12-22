@@ -1,6 +1,6 @@
 # 08 — Add a website through npm
 
-- Status: ready
+- Status: executing
 - Depends on: [07c](07c-focused-native.md#outcome), [05 cutover](05-weekly-audit.md#cutover)
 - Shared context: [Overview](README.md)
 

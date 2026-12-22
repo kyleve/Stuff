@@ -3,6 +3,14 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "browserProjects": [
+    { "name": "chromium-desktop", "browserName": "chromium" },
+    { "name": "chromium-portrait", "browserName": "chromium" },
+    { "name": "chromium-landscape", "browserName": "chromium" },
+    { "name": "webkit-desktop", "browserName": "webkit" },
+    { "name": "webkit-portrait", "browserName": "webkit" },
+    { "name": "webkit-landscape", "browserName": "webkit" }
+  ],
   "scripts": {
     "dev": "cd ../.. && ./flyover dev",
     "preview": "cd ../.. && ./flyover preview",
