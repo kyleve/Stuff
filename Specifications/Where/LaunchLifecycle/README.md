@@ -3,7 +3,7 @@
 Can scene activation interrupt cleanup, retry a failed node, or publish a teardown
 value as the result of launch? The [PlusCal model](LaunchLifecycle.tla) checks
 these races in [LifecycleRunner](../../../Apple/Shared/LifecycleKit/Sources/LifecycleRunner.swift).
-It compares the runner at [`76a45f13e`](https://github.com/kyleve/Stuff/blob/76a45f13e48596744e4b9e444030de4cf37c3bc4/Apple/Shared/LifecycleKit/Sources/LifecycleRunner.swift)
+It compares the runner at [`76a45f13e`](https://github.com/kyleve/Stuff/blob/76a45f13e48596744e4b9e444030de4cf37c3bc4/Shared/LifecycleKit/Sources/LifecycleRunner.swift)
 with the design where the launch attempt owns its memo and teardown keeps its task
 through activation. Recheck the mapping and results if these boundaries change.
 

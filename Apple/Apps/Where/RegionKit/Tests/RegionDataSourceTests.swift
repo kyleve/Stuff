@@ -64,7 +64,12 @@ struct RegionDataSourceTests {
         #expect(Set(source.purposes) == Set(RegionGeometryPurpose.allCases))
         #expect(source.fidelity == .community)
         #expect(source.licenseURL != nil)
-        #expect(source.databaseURL != nil)
+        // The published database predates the Apple directory. Its path belongs to the pinned
+        // revision.
+        let database = try #require(source.databaseURL)
+        #expect(database
+            .path ==
+            "/kyleve/Stuff/tree/8b0fab05429922f90cdef49b9d15da58e9c6b2b8/Where/RegionKit/Tools/source/europe")
         #expect(source.license == .openDatabase)
         #expect(source.sourceURL != nil)
     }
