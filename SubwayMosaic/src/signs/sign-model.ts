@@ -1,5 +1,5 @@
 import { bayStyle } from './agencies.ts';
-import type { BayPanel, BaySign } from './bay/bay-art.ts';
+import type { BayPanel, BaySign, View } from './bay/bay-art.ts';
 import { validateBay } from './bay/bay-links.ts';
 import { capture } from '../rendering/capture.ts';
 import { framedPanel, frontProfile, frontSkin, hasFrontSkin } from './muni/lrv-front.ts';
@@ -9,6 +9,7 @@ import { fontFamily, panels, rect, type Measure, type Panel } from './sign-layou
 import { validateSign } from './sign-links.ts';
 import { trainFace } from './bart/bart-display-surface.ts';
 import { paintBreda } from './muni/breda-surface.ts';
+import { bredaLayout, type BredaLayout } from './muni/muni-displays.ts';
 import { paintElectronic } from './muni/muni-electronic.ts';
 import { paintRollsign } from './muni/rollsign-surface.ts';
 import { drawSvg, type SignRequest } from './sign-render.ts';
@@ -18,9 +19,14 @@ import { buildMta } from './mta/mta-scene.ts';
 import { buildBayStation } from './bay/bay-station-scene.ts';
 import { buildVehicle } from './bay/vehicle-scene.ts';
 
+function bayBoard(design: BaySign, measure: Measure) {
+    // The monochrome Breda paints an opaque face from its LCD cells.
+    // Only the SVG preview and export need the vector drawing.
+    return design.style === 'breda' ? bredaLayout(design) : bayStyle(design.style).render(design, measure);
+}
+
 function display(ctx: CanvasRenderingContext2D, design: BaySign, panel: BayPanel) {
     switch (design.style) {
-        case 'breda': return paintBreda(ctx, design, panel);
         case 'breda-color':
         case 'siemens': return paintElectronic(ctx, design, panel);
         case 'pcc':
@@ -29,13 +35,20 @@ function display(ctx: CanvasRenderingContext2D, design: BaySign, panel: BayPanel
     }
 }
 
+type ModelPanel = Panel | (View & (BayPanel | BredaLayout));
+
 // Keep the lettering in panel coordinates. The renderer supplies the
 // housing, highlights, shadows and background separately in world space.
-async function face(panel: Panel | (Panel & BayPanel), design: SignRequest['design'], resolution: number): Promise<ScenePlate> {
+async function face(panel: ModelPanel, design: SignRequest['design'], resolution: number): Promise<ScenePlate> {
     const { x, y, width, height } = panel;
     const canvas = document.createElement('canvas');
     Object.assign(canvas, dimensions(panel, resolution));
     const ctx = canvas.getContext('2d')!;
+    if ('cells' in panel) {
+        ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+        const emission = paintBreda(ctx, panel, design.lighting);
+        return { canvas, x, y, width, height, emission };
+    }
     const pale = design.kind === 'north' || design.kind === 'lirr';
     const base = design.kind === 'bay' ? '' : rect(0, 0, width, height, pale ? '#f8f8f5' : '#0b0c0e');
     // Color LCDs use the same SVG text and badge twice. Decode them once
@@ -74,7 +87,7 @@ export async function renderModel(job: SignRequest, measure: Measure) {
     if (frame.exact && !validDimensions(frame.exact)) return null;
     if (design.kind === 'bay' ? validateBay(design) : validateSign(design)) return null;
     const boards = design.kind === 'bay'
-        ? [{ x: 0, y: 0, ...bayStyle(design.style).render(design, measure) }]
+        ? [{ x: 0, y: 0, ...bayBoard(design, measure) }]
         : panels(design, measure);
     const span = Math.max(...boards.map(b => b.width)) / 100;
     const rise = Math.max(...boards.map(b => b.height + b.y)) / 100;

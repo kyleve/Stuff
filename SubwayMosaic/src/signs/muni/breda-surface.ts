@@ -1,8 +1,7 @@
-import type { BayPanel, BaySign } from '../bay/bay-art.ts';
 import { brushes, emissionLayer, softLayer } from '../bay/cab-glass.ts';
 import { random } from '../../rendering/geometry.ts';
 import type { Lighting } from '../../rendering/lighting.ts';
-import { bredaFront, bredaInterior, type Cell } from './muni-displays.ts';
+import type { BredaLayout, Cell } from './muni-displays.ts';
 import { fontFamily } from '../sign-layout.ts';
 
 function modules(ctx: CanvasRenderingContext2D, cells: Cell[], lighting: 'day' | 'shade' | 'inside') {
@@ -125,13 +124,11 @@ export function indicator(ctx: CanvasRenderingContext2D, x: number, y: number, l
     ctx.restore();
 }
 
-export function paintBreda(ctx: CanvasRenderingContext2D, sign: BaySign, panel: BayPanel) {
+export function paintBreda(ctx: CanvasRenderingContext2D, panel: BredaLayout, light: Lighting = 'station') {
     const { box, vertical, screw, disk } = brushes(ctx);
-    const { width, height } = panel;
-    const light = sign.lighting ?? 'station';
+    const { width, height, inside, cells } = panel;
     const lamp = emissionLayer(ctx);
-    if (sign.option === 'Inside') {
-        const { cells } = bredaInterior(sign);
+    if (inside) {
         box(0, 0, width, height, vertical(0, height, '#292420', '#0b090c', '#19151a', '#110e0e'));
         box(6, 14, width - 12, 80, '#180f14', 3);
         modules(ctx, cells, 'inside');
@@ -142,7 +139,6 @@ export function paintBreda(ctx: CanvasRenderingContext2D, sign: BaySign, panel: 
         backlight(lamp, cells, width, height, light);
         return lamp.canvas;
     }
-    const { cells } = bredaFront(sign);
     const day = light === 'daylight';
     ctx.save();
     ctx.beginPath();
