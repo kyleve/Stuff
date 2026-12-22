@@ -754,7 +754,9 @@ Repeat [01's measurements](01-replay.md#what-grows-with-each-save) using disposa
 
 An ordinary refresh can fetch a new checkpoint while the tablet still has a queued edit. Interrupt that refresh, reopen the file and verify the edit, its original observed values and any unresolved import survive until reconciliation. A newer checkpoint alone gives no permission to clear the queue.
 
-Now suppose the service [confirms it can no longer merge from the tablet's last synced state](03-transport.md#test-a-forced-resync). The tablet can abandon that copy's unpublished edits when installing a verified replacement for the same account and history. Preserve device-only state such as recording consent. Discarding a local edit creates no deletion to send to other devices.
+Now suppose the service [confirms it can no longer merge from the tablet's last synced state](03-transport.md#test-a-forced-resync). The tablet can abandon that copy’s pending changes intended for sync when installing a verified replacement for the same account and history. Preserve device-only state such as recording consent. Discarding a pending upload creates no deletion to send to other devices.
+
+If [`@Local` fields](../../Shared/CloudSyncKit/ROADMAP.md#what-survives-a-forced-resync) are adopted, keep saved local values for the same account, history and logical object on this installation. Test a single save that changed both a shared color and local zoom. After verified replacement, require the published color and this installation’s zoom together, including after restart. Restoring zoom must create no upload or shared revision. Never restore the expired upload or attach local values to a different object with matching contents.
 
 Interrupt the replacement on either side of the local transaction. After restart, require either the intact old copy with expired uploads blocked or the complete replacement. A stale editor, upload or callback must neither restore abandoned edits nor clear a new save. Never replay work into a different account or reset history.
 
@@ -763,6 +765,8 @@ An [unsupported experimental development copy](04-where.md#replacing-an-experime
 Keep `.resyncRequired` across restart while a fresh download is needed. Stay locked with Retry while offline or while [an upload is uncertain](03-transport.md#test-a-development-replacement). Preserve device-only consent and account and version checks. Install the replacement and retire the old queue together only after [verifying the download](03-transport.md#verify-the-first-download). This local replacement sends no tombstones and never resets the shared history.
 
 ## Refinement and resume point
+
+December 21 · if the roadmap’s local fields enter scope, [check a mixed save through replacement](#replace-an-expired-copy).
 
 December 21 · [interrupt account cleanup](#discarding-an-accounts-local-copy) and deliver stale saves after returning to the original account.
 

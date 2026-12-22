@@ -47,7 +47,15 @@ Start with blue and overview on both devices. The tablet changes the color to go
 - When one save changes both values, commit both locally together. Only the shared edit enters the synced commit tree. A remote update leaves this installation’s zoom intact. Synced validation and conflict decisions must be reproducible without local fields.
 - Preserve [the existing calendar keys](../../Where/WhereCore/Sources/Preferences/CalendarZoomKey.swift) independently of tracking membership. A missing value uses the [initial calendar mode](../../Where/WhereUI/Sources/Model/CalendarModel.swift#L11-L17). Keep zoom out of backups and [clear it on preferences reset](../../Where/WhereCore/Tests/WherePreferencesTests.swift#L187-L205).
 
-Revisit when a Where workflow benefits from editing local and shared values through one context. Decide which local values survive a same-account rebuild and how to scope them to an account before adopting the declaration. [Recording consent](../../Plans/2026-12-18-cloud-sync-kit/04-where.md#should-recording-preferences-sync) has separate requirements.
+Revisit when a Where workflow benefits from editing local and shared values through one context. [Recording consent](../../Plans/2026-12-18-cloud-sync-kit/04-where.md#should-recording-preferences-sync) has separate requirements.
+
+### What survives a forced resync?
+
+**Keep a saved `@Local` value on this installation when the verified replacement contains the same logical object in the same account and history.** A new database file or checkpoint can still represent that same object.
+
+Suppose the tablet has published gold for California. Offline, the phone saves red and switches to detail in one transaction. Its starting state expires before red reaches iCloud. After [forced resync](../../Plans/2026-12-18-cloud-sync-kit/02-local-contexts.md#replace-an-expired-copy), the phone shows **gold and detail**. The tablet keeps gold and overview. Restoring zoom sends nothing to iCloud.
+
+Match the calendar by its stable region key independently of tracking membership. For an object such as a stay, deleting it and creating another with identical dates gives the new stay a different identity. Start it with its own defaults. Local fields cannot recreate a missing object, cross into a new history or survive [confirmed sign-out or an account switch](../../Plans/2026-12-18-cloud-sync-kit/README.md#leaving-an-icloud-account).
 
 ## When should one selection replace another?
 
