@@ -82,7 +82,7 @@ def summarize(path, run, jobs, workers, checkout=None):
         or event["scope"] != "candidate"
         or not re.fullmatch(r"[1-9][0-9]*", event["pr"])
         or type(event["version"]) is not int
-        or event["version"] not in (1, selection.VERSION)
+        or event["version"] not in (1, 2, selection.VERSION)
         or event["policy"] != ("compare" if event["version"] == 1 else selection.POLICY)
         or (event["version"] != 1 and builder.get("full") != full)
         or event["head"] != event["pr_head"]
@@ -104,7 +104,9 @@ def summarize(path, run, jobs, workers, checkout=None):
 
     # Production edits still run full under test-only filtering. A filtered
     # request cannot serve as a control, even if it selected every bundle.
-    if event["version"] == selection.VERSION:
+    if event["version"] == selection.VERSION and builder["violation"] is not False:
+        raise ValueError("Unsafe ownership comparison")
+    if event["version"] >= 2:
         requested, _ = selection.requested_scope(
             event, builder["report"], builder["candidate"], full
         )

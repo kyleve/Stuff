@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from Tools import ci_circleci
+from Tools import ci_circleci, ci_circleci_policy
 from Tools.ci_changes import Decision
 from Tools.Tests.ci_test_support import GitRepository
 from Tools.Tests.model_fixture import write_model
@@ -43,6 +43,9 @@ class CICircleCITests(unittest.TestCase):
         self.repo.write("README.md", "Revised docs\n")
         head = self.repo.commit()
         self.environment = {
+            "CI_PIPELINE_ID": PIPELINE_ID,
+            "CIRCLE_WORKFLOW_ID": "6c4e414d-eff1-4249-af40-1344ebb18b79",
+            "CIRCLE_WORKFLOW_JOB_ID": "9145782f-b226-4301-a77e-28382c993b2b",
             "CI_EVENT": "pull_request",
             "CI_BASE_SHA": self.repo.base,
             "CI_HEAD_SHA": head,
@@ -67,7 +70,86 @@ class CICircleCITests(unittest.TestCase):
         )
         self.assertEqual(request.method, "POST")
         self.assertEqual(request.get_header("Content-type"), "application/json")
-        return json.loads(request.data)
+        payload = json.loads(request.data)
+        params = payload["parameters"]
+        self.continuation = {
+            **self.environment,
+            **environment,
+            "CI_OWNERSHIP_RESULT": params.pop("ownership_result"),
+            "CI_VALIDATION_SCOPE": params["validation_scope"],
+        }
+        self.setup = ci_circleci_policy.setup_result(self.continuation)
+        diagnostic = self.repo.root / "ci-setup-decision.json"
+        self.diagnostic = json.loads(diagnostic.read_text())
+        diagnostic.unlink()
+        return payload
+
+    def test_shortcuts_require_the_checked_decision_for_this_exact_route(self):
+        self.request()
+        env = {**self.continuation, "CIRCLECI": "true"}
+        ci_circleci_policy.verify_shortcut(env, "skip")
+        for scope in ("skip", "mr_review"):
+            for token in (
+                "",
+                env["CI_OWNERSHIP_RESULT"],
+                ci_circleci_policy.handoff(
+                    env, "full", "violation", env["CIRCLE_WORKFLOW_JOB_ID"]
+                ),
+            ):
+                if scope == "skip" and token == env["CI_OWNERSHIP_RESULT"]:
+                    continue
+                with (
+                    self.subTest(scope=scope, token=token),
+                    self.assertRaises(ValueError),
+                ):
+                    ci_circleci_policy.verify_shortcut(
+                        {
+                            **env,
+                            "CI_VALIDATION_SCOPE": scope,
+                            "CI_OWNERSHIP_RESULT": token,
+                        },
+                        scope,
+                    )
+
+    def test_setup_violation_and_unavailable_evidence_are_distinct_full_requests(self):
+        self.repo.write("Guides/.ciconfig", '{"version":1,"skip":true}')
+        head = self.repo.commit()
+        self.assertEqual(self.request(CI_HEAD_SHA=head)["parameters"], FULL)
+        self.assertEqual(self.setup["result"], "violation")
+        self.assertEqual(self.diagnostic["reason"], "invalid_policy")
+        self.assertEqual(self.diagnostic["checkout"], head)
+        for key in (
+            "CI_PIPELINE_ID",
+            "CI_CHECKOUT_SHA",
+            "CI_PR_NUMBER",
+            "CI_EVENT",
+            "CI_REPOSITORY",
+            "CI_BASE_SHA",
+            "CI_HEAD_SHA",
+            "CI_OWNERSHIP_RESULT",
+        ):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                ci_circleci_policy.setup_result({**self.continuation, key: ""})
+        token = self.continuation["CI_OWNERSHIP_RESULT"]
+        with self.assertRaises(ValueError):
+            ci_circleci_policy.setup_result(
+                {
+                    **self.continuation,
+                    "CI_OWNERSHIP_RESULT": token.replace("violation", "checked"),
+                }
+            )
+        with patch.object(
+            ci_circleci, "classify_changes", side_effect=TimeoutError("secret")
+        ):
+            self.assertEqual(self.request(CI_HEAD_SHA=head)["parameters"], FULL)
+        self.assertEqual(self.setup["result"], "unavailable")
+        self.assertEqual(self.diagnostic["reason"], "unavailable_evidence")
+        self.assertNotIn("secret", json.dumps(self.diagnostic))
+
+    def test_manual_gate_is_an_intentional_control(self):
+        self.assertEqual(self.request(CI_MANUAL_FULL_GATE="true")["parameters"], FULL)
+        self.assertEqual(self.setup["result"], "control")
+        self.assertEqual(self.diagnostic["reason"], "intentional_full")
 
     def test_documentation_passes_only_validation_parameters(self):
         payload = self.request()
@@ -119,8 +201,9 @@ class CICircleCITests(unittest.TestCase):
         )
         self.repo.write("package-lock.json", "shared")
         self.assertEqual(
-            self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], CANDIDATE
+            self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], FULL
         )
+        self.assertEqual(self.diagnostic["reason"], "global_input")
 
     def test_mr_review_and_docs_select_one_mac_until_another_input_changes(self):
         self.repo.write("MrReview/MrReviewUI/Sources/Reader.swift", "// reader\n")
@@ -234,14 +317,16 @@ class CICircleCITests(unittest.TestCase):
         self.assertEqual(classify.call_args.kwargs["pr_number"], "754")
 
     def test_main_push_classifies_the_revision_and_force_flag_from_the_provider(self):
+        sha = self.environment["CI_CHECKOUT_SHA"]
+        values = {**PUSH_VALUES, "pipeline.git.revision": sha}
         with (
             patch.object(
-                ci_circleci, "public_circleci_get", return_value=PUSH_VALUES
+                ci_circleci, "public_circleci_get", return_value=values
             ) as get,
             patch.object(ci_circleci, "classify_changes") as classify,
         ):
             classify.return_value = Decision("reused", "verified merge")
-            payload = self.request(**MAIN_PUSH)
+            payload = self.request(**{**MAIN_PUSH, "CI_CHECKOUT_SHA": sha})
         get.assert_called_once_with(f"pipeline/{PIPELINE_ID}/values")
         classify.assert_called_once_with(
             self.repo.root,
@@ -249,12 +334,21 @@ class CICircleCITests(unittest.TestCase):
             push_forced="false",
             branch="main",
             base="",
-            head=PUSH_SHA,
+            head=sha,
             repository="kyleve/Stuff",
             pr_number="754",
             force=False,
         )
         self.assertEqual(payload["parameters"], SKIP)
+
+    def test_mismatched_main_checkout_cannot_reuse_a_passing_pr(self):
+        with (
+            patch.object(ci_circleci, "public_circleci_get", return_value=PUSH_VALUES),
+            patch.object(ci_circleci, "classify_changes") as classify,
+        ):
+            self.assertEqual(self.request(**MAIN_PUSH)["parameters"], FULL)
+            classify.assert_not_called()
+        self.assertEqual(self.diagnostic["reason"], "checkout_mismatch")
 
     def test_incomplete_or_mismatched_push_evidence_cannot_establish_a_normal_push(
         self,
@@ -348,6 +442,9 @@ class CICircleCITests(unittest.TestCase):
                 self.assertEqual(stdout.getvalue(), "")
                 self.assertIn("continuation failed", stderr.getvalue())
                 self.assertNotIn("synthetic-secret", stderr.getvalue())
+                raw = (self.repo.root / "ci-setup-decision.json").read_text()
+                self.assertEqual(json.loads(raw)["stage"], "continuation")
+                self.assertNotIn("synthetic-secret", raw)
         self.assertTrue(body.closed)
 
     def test_command_reports_success_only_after_continuation(self):

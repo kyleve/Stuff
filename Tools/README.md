@@ -222,7 +222,7 @@ Documentation-only PRs, verified documentation updates, [standalone tooling chan
 Mr Review keeps its focused path when the reader is available. For ordinary native PRs the existing macOS builder can narrow execution for tests, production code or a mix of both.
 Installer and Flyover publication retain their event gates, parameters, and signing boundaries.
 If setup fails before publication starts, both controllers stop on the next poll and report failure.
-Setup passes only `validation_scope` to continuation. The original pipeline parameters stay inherited.
+Setup passes `validation_scope` and a separate `ownership_result` bound to its job, pipeline, event and checkout. The original publication and manual parameters stay inherited. An unavailable comparison requests full validation. A proven violation still fails verification after full validation and cannot authorize reuse.
 
 This flow requires CircleCI's dynamic configuration setting, which new projects enable by default.
 After a setup failure, trigger a new pipeline. CircleCI does not permit continuation twice for the same pipeline.
@@ -233,6 +233,14 @@ See [CircleCI's dynamic configuration requirements](https://circleci.com/docs/gu
 When a mixed PR gains a documentation commit, [both selectors](ci_followup.py) still classify the complete PR. They can skip repeated work if GitHub Actions and CircleCI already passed for the same PR, base, earlier head, job selection and named TLA+ models. The branch diff and the diff between the two prospective merge trees must both contain only eligible documentation. A rename on main can make those diffs disagree.
 
 For a series of documentation commits, the selectors look back up to 32 first-parent ancestors and check at most three previous PR runs, newest first. They can look past a previous update only when both providers confirm that it reused work. After three consecutive skips the next update repeats the work. A failed, cancelled or incomplete attempt stops the search. A changed merge base, a different GitHub checkout tree or unavailable evidence also keeps the complete PR selection. GitHub still checks guidance on the new tree.
+
+### Checking ownership and execution
+
+The [job catalog](ci-validation-jobs.json) names the required workers and steps. [Suite discovery](ci_observation.py) expands wrappers and workspace commands. GitHub checks nested results against the required assignments on the same checkout, job and attempt. A successful wrapper cannot excuse a missing child. Reuse requires the corresponding verification steps. Keep a suite's command and the way it reports success together when changing a wrapper.
+
+Only CircleCI runs hosted iOS builds, simulator tests, snapshots and captures. The shared builder and workers check the provider, checkout, Xcode and simulator runtime. A GitHub Mac may inspect the native graph, run host tests, build for Catalyst and check signing metadata. GitHub’s nightly controller requests the full CircleCI gate. Retry missing iOS work on CircleCI.
+
+GitHub classification and CircleCI setup and builder save versioned diagnostic records with scope, failure stage, reason and bounded path examples. Look for `classification-<attempt>` in Actions and `comparison/setup-decision.json` and `comparison/builder-decision.json` on CircleCI. Missing diagnostics mean the cause is unknown. Only verified results can establish coverage. The full builder also saves `comparison/ownership-audit.json`.
 
 ### Affected tests on the Mac builder
 
@@ -475,6 +483,9 @@ Preview the decision before running tests:
 ```bash
 ./test --dry-run
 ./test --dry-run --json
+./test --explain Tools/InstallerKit/Site/src/data.ts
+./test --explain Tools/InstallerKit/Site/src/data.ts --json
+./test --audit-ownership --json
 ./test --dry-run --base COMMIT_BEFORE_PR --head MERGED_PR_COMMIT
 ```
 
@@ -482,7 +493,13 @@ The preview lists selected and skipped bundles, reasons, models, host tests, and
 It evaluates the Swift package manifest but runs no checks, project generation, builds, or simulators.
 `--head` requires `--dry-run`. It excludes local edits and uses the **current checkout's graph** for the historical diff.
 JSON report version 2 preserves paths containing spaces and newlines. Intersect `selected` with `unit_bundles` and `snapshot_bundles` to find the requested tests. Each inventory lists every available bundle. `tla_specs` lists the affected concerns in name order and `tla_reasons` explains each selection. `tests_only` requires that every native input belongs exclusively to test targets.
-Preview supports affected selection only; explicit bundle and test filters remain execution options.
+A mismatch between the requested revision and local manifests forces full selection. Preview supports affected selection only. Keep explicit bundle and test filters for execution.
+
+`--explain` takes one normalized path from the repository root. It can describe a file that has not been created yet. For example, changing the installer’s site data affects the site tests and the HTML used by `ToolsSnapshotTests`. Look in `explanation.paths` for the dependency chain. The version 1 explanation inside the version 2 preview separates the proposed PR checks from the effective assignments under current policy. Both are predictions. The top-level fields continue to describe local execution. A mixed web and architecture edit can still require full native CI while the proposal combines the independent work.
+
+`--audit-ownership` reads the tracked inventory once and reuses one graph. Its version 1 JSON includes paths, global inputs, gaps, redundant declarations, repeated suites, job assignments and elapsed milliseconds. Both ownership queries support only `--json` as an additional option. They exit 0 with warnings for gaps, 1 for a detected violation and 2 for usage or input errors. A diff preview exposes violations in `explanation.violation` so CI can request full validation and retain the failure.
+
+Prefer the SwiftPM and Tuist manifests, npm workspaces, model manifests and test discovery. When a directory has an additional iOS test consumer that inference misses, add a regular non-executable `.ciconfig` there. For example, `{"version":1,"alsoTests":["ToolsSnapshotTests"]}` adds that registered bundle to the directory and its descendants. Ancestors contribute cumulatively. A declaration cannot remove work or choose a runner. Declarations inside top-level `Plans/` are inert. Invalid declarations and proven omissions block. Uncertain changes retain full coverage and report the reason.
 
 Selection limits test execution. Builds still compile the chosen schemes. Once the reader supplies its host runner and schemes, [Mr Review changes](#mr-review-changes) also select `MrReviewHostTests` and use smaller iOS schemes. Use `--base` with the parent branch when developing on a stack.
 

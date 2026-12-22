@@ -230,3 +230,172 @@ class RegisteredArtworkTests(SelectionCommandFixture):
                 self.assertEqual(["App/Sources/View.swift"], report["changed_paths"])
                 self.assertEqual("full", report["mode"])
                 self.assertTrue(report["fallback_reason"])
+
+
+class OwnershipPreviewTests(SelectionCommandFixture):
+    def test_hypothetical_site_shows_both_consumers_without_execution(self):
+        site = "Tools/InstallerKit/Site/src/data.ts"
+        result = self.fixture.run("test", "--json", "--explain", site)
+        self.assertEqual(0, result.returncode, result.stderr)
+        data = json.loads(result.stdout)
+        self.assertEqual(["ToolsSnapshotTests"], data["selected"])
+        info = data["explanation"]
+        self.assertTrue(info["hypothetical"])
+        self.assertFalse(info["violation"])
+        self.assertEqual(
+            ["installer HTML", "target:ToolsSnapshotTests"],
+            info["paths"][site]["chains"]["ToolsSnapshotTests"],
+        )
+        jobs = {row["suite"]: row["provider"] for row in info["effective"]}
+        self.assertEqual("circleci", jobs["ToolsSnapshotTests"])
+        self.assertEqual("github_actions", jobs["npm:stuff-installer-site:test:unit"])
+        plain = self.fixture.run("test", "--explain", site)
+        self.assertEqual(0, plain.returncode, plain.stderr)
+        self.assertIn("Hypothetical edit", plain.stdout)
+        self.assertIn("installer HTML -> target:ToolsSnapshotTests", plain.stdout)
+        self.assertNotIn("xcodebuild", self.fixture.command_log())
+        self.assertFalse(self.fixture.test_work.exists())
+
+    def test_audit_uses_one_graph_and_does_not_block_gaps(self):
+        self.write("Outside/Unknown.in", "unowned")
+        self.write("Plans/notes/.ciconfig", "not a declaration")
+        self.git("add", "Outside", "Plans")
+        result = self.fixture.run("test", "--audit-ownership", "--json")
+        self.assertEqual(0, result.returncode, result.stderr)
+        audit = json.loads(result.stdout)
+        self.assertEqual(
+            1, self.fixture.command_log().count("swift package dump-package")
+        )
+        self.assertEqual(len(self.git("ls-files").splitlines()), audit["tracked"])
+        self.assertEqual(
+            "documentation", audit["paths"]["Plans/notes/.ciconfig"]["kind"]
+        )
+        self.assertIn("Outside/Unknown.in", audit["gaps"])
+        self.assertIn("Package.swift", audit["global_inputs"])
+        self.assertIn("npm:stuff-flyover-site:test:unit", audit["repeated"])
+        self.assertFalse(audit["violation"])
+        self.assertFalse(self.fixture.test_work.exists())
+
+    def test_no_execution_options_or_escaping_files(self):
+        (self.root / "outside-link").symlink_to(self.root.parent)
+        for args in (
+            ("--explain", "/etc/hosts"),
+            ("--explain", "../file"),
+            ("--explain", "outside-link/file"),
+            ("--explain", "README.md", "--base", "base"),
+            ("--audit-ownership", "--all"),
+            ("--dry-run", "--explain", "example"),
+            ("--audit-ownership", "--explain", "foo"),
+        ):
+            with self.subTest(args=args):
+                result = self.fixture.run("test", *args)
+                self.assertNotEqual(0, result.returncode)
+                self.assertTrue(result.stderr)
+        self.assertFalse(self.fixture.test_work.exists())
+
+    def test_mixed_independent_routes_keep_current_native_floor(self):
+        self.write("Shared/Flyover/Web/src/styles/base.css", "edit")
+        self.write(".bumper/Tests/WhereProjectRulesTests.swift", "rule")
+        info = self.preview()["explanation"]
+        self.assertFalse(info["violation"])
+        self.assertEqual("native", info["baseline"])
+        self.assertIn("circleci", {r["provider"] for r in info["effective"]})
+        proposed = {r["suite"] for r in info["proposed"]}
+        self.assertIn("architecture:rules", proposed)
+        self.assertIn("flyover:command", proposed)
+        self.assertNotIn("circleci", {r["provider"] for r in info["proposed"]})
+        self.assertIn("UITests", info["omitted"])
+        self.write("Shared/UI/Tests/Other.swift", "test")
+        proposed = self.preview()["explanation"]["proposed"]
+        ios = [r["suite"] for r in proposed if r["provider"] == "circleci"]
+        self.assertEqual(["UITests"], ios)
+
+    def test_ancestor_consumers_are_additive_and_redundancy_is_reported(self):
+        self.write(
+            "Shared/.ciconfig", '{"version":1,"alsoTests":["ToolsSnapshotTests"]}'
+        )
+        self.write(
+            "Shared/UI/.ciconfig", '{"version":1,"alsoTests":["UITests","CoreTests"]}'
+        )
+        self.git("add", "Shared")
+        self.git("commit", "-qm", "Register extra consumers")
+        path = "Shared/UI/Tests/Other.swift"
+        self.write(path, "other")
+        report = self.preview("--base", "HEAD")
+        self.assertEqual(
+            ["CoreTests", "ToolsSnapshotTests", "UITests"], report["selected"]
+        )
+        self.assertFalse(report["tests_only"])
+        reason = report["explanation"]["paths"][path]
+        self.assertEqual([["Shared/UI/.ciconfig", "UITests"]], reason["redundant"])
+        self.assertEqual(
+            ["Shared/.ciconfig", "target:ToolsSnapshotTests"],
+            reason["chains"]["ToolsSnapshotTests"],
+        )
+        self.write("Shared/Notes.md", "guide")
+        self.assertNotIn(
+            "Shared/Notes.md", self.preview("--base", "HEAD")["ignored_documentation"]
+        )
+
+    def test_declaration_inside_a_web_source_root_requires_full_validation(self):
+        path = "Shared/Flyover/Web/src/.ciconfig"
+        self.write(path, '{"version":1,"alsoTests":["UITests"]}')
+        report = self.preview()
+        self.assertEqual("full", report["mode"])
+        self.assertFalse(report["skipped"])
+        self.assertFalse(report["explanation"]["violation"])
+        self.assertEqual("policy", report["explanation"]["paths"][path]["kind"])
+
+    def test_bad_declaration_blocks_and_preserves_all_native_assignments(self):
+        self.write("Shared/.ciconfig", '{"version":1,"alsoTests":["MissingTests"]}')
+        self.git("add", "Shared")
+        preview = self.preview()
+        self.assertEqual("full", preview["mode"])
+        self.assertFalse(preview["skipped"])
+        self.assertTrue(preview["explanation"]["violation"])
+        result = self.fixture.run("test", "--audit-ownership", "--json")
+        self.assertEqual(1, result.returncode)
+        self.assertIn("MissingTests", str(json.loads(result.stdout)["errors"]))
+
+    def test_pinned_head_with_a_different_local_graph_cannot_justify_skip(self):
+        self.write("Shared/UI/Tests/New.swift", "new")
+        self.git("add", "Shared")
+        self.git("commit", "-qm", "Test")
+        self.write("Package.swift", "another graph")
+        report = self.preview("--head", "HEAD")
+        self.assertEqual("full", report["mode"])
+        self.assertIn("checkout manifests", report["fallback_reason"])
+        self.assertFalse(report["explanation"]["violation"])
+
+    def test_invalid_assignment_is_detected_before_combining_with_full_results(self):
+        from Tools.ci_suites import assignment_errors
+
+        catalog = json.loads((self.root / "Tools/ci-validation-jobs.json").read_text())[
+            "circleci"
+        ]
+        self.write("Shared/UI/Tests/Other.swift", "test")
+        preview = self.preview()["explanation"]
+        self.assertFalse(preview["violation"])
+        actual = next(r for r in preview["proposed"] if r["suite"] == "UITests")
+
+        def errors(rows):
+            return assignment_errors(rows, {"UITests"}, {"UITests"}, catalog)
+
+        self.assertFalse(errors([actual]))
+        for rows in [
+            [],
+            [actual, actual],
+            [dict(actual, provider="github_actions", xcode="27.2")],
+            [dict(actual, job=catalog["jobs"][2])],
+        ]:
+            self.assertTrue(errors(rows))
+
+    def test_augmented_graph_rejects_a_shortcut_even_when_all_bundles_run(self):
+        file = self.root / "Tests/Project.swift"
+        file.write_text(
+            file.read_text().replace("Shared/UI/Tests/**", "Tools/Reports/**")
+        )
+        report = self.preview()
+        self.assertEqual("full", report["mode"])
+        self.assertTrue(report["explanation"]["violation"])
+        self.assertIn("Tools/Reports", str(report["explanation"]["errors"]))

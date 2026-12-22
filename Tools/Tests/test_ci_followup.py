@@ -4,7 +4,7 @@ import unittest
 from contextlib import redirect_stderr
 from unittest.mock import patch
 
-from Tools.ci_changes import classify_changes
+from Tools.ci_changes import _docs_only, classify_changes
 from Tools.Tests.ci_test_support import GitRepository
 from Tools.Tests.model_fixture import write_model
 
@@ -69,6 +69,55 @@ class DocumentationFollowupTests(unittest.TestCase):
                 ]
             },
         ]
+
+    def declared_base(self):
+        self.repo.git("switch", "main")
+        self.repo.write(
+            "Tests/Project.swift",
+            'unitTests(name: "ToolsSnapshotTests", sources: .paths(["//Tools/**"]))',
+        )
+        self.repo.write(
+            "Docs/.ciconfig", '{"version":1,"alsoTests":["ToolsSnapshotTests"]}'
+        )
+        self.repo.write("README.md", "line\n" * 30)
+        self.repo.base = self.repo.commit()
+        self.repo.git("switch", "-c", "declared")
+
+    def test_inherited_consumer_prevents_reuse_of_mixed_pr(self):
+        self.declared_base()
+        code = self.change("App.swift", "// code")
+        head = self.change("Docs/sub/Guide.md")
+        self.assertFalse(_docs_only(self.repo.root, code, head))
+        result = self.classify()
+        self.assertEqual(result.reason_code, "declared_consumer")
+        self.assertFalse(result.skip_validation)
+        self.actions.assert_not_called()
+        self.repo.git("switch", "-c", "other", code)
+        self.change("Plans/example/.ciconfig", "an inert example")
+        self.assertEqual(self.classify().selection, "reused")
+        self.repo.git("switch", "-c", "guide", code)
+        self.change("Other/Guide.md")
+        self.assertEqual(self.classify().selection, "reused")
+
+    def test_merge_only_move_into_declared_directory_cannot_reuse(self):
+        self.declared_base()
+        self.repo.git("switch", "main")
+        self.repo.git("mv", "README.md", "Docs/Guide.md")
+        base = self.repo.commit()
+        self.repo.git("switch", "declared")
+        previous = self.change("App.swift")
+        head = self.change("README.md", "line\n" * 30 + "new\n")
+        self.assertTrue(_docs_only(self.repo.root, previous, head))
+        tested = self.repo.git("merge-tree", "--write-tree", base, previous)
+        current = self.repo.git("merge-tree", "--write-tree", base, head)
+        self.assertFalse(_docs_only(self.repo.root, tested, current))
+        self.assertFalse(self.classify(base=base).skip_validation)
+        self.repo.git("merge", "--no-edit", "main")
+        merge = self.repo.git("rev-parse", "HEAD")
+        self.assertFalse(
+            self.classify(base=base, head=head, checkout=merge).skip_validation
+        )
+        self.actions.assert_not_called()
 
     def test_full_run_must_cover_the_same_base_and_merged_tree(self):
         self.repo.git("switch", "main")

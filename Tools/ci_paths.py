@@ -13,6 +13,7 @@ DOCUMENTATION_SUFFIXES = {".md", ".markdown"}
 # Markdown here can be rendered content or a test/build input. Add new
 # consumers before allowing their documentation to skip validation.
 INPUT_DIRECTORIES = {"resources", "fixtures", "__snapshots__", "src", "public"}
+INSTALLER_SITE = "Tools/InstallerKit/Site/"
 TLA_ROOT = "Where/Specifications/"
 # These names also cross the GitHub output and ./tla-check argument boundaries.
 TLA_SPEC_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]*")
@@ -53,8 +54,11 @@ def documentation_path(path: str) -> bool:
     if path.startswith("Plans/"):
         return True
     file = PurePosixPath(path)
-    return file.suffix.lower() in DOCUMENTATION_SUFFIXES and not any(
-        part.lower() in INPUT_DIRECTORIES for part in file.parts[:-1]
+    return (
+        file.suffix.lower() in DOCUMENTATION_SUFFIXES
+        and not any(part.lower() in INPUT_DIRECTORIES for part in file.parts[:-1])
+        and not path.startswith(INSTALLER_SITE)
+        and not independent_input(path)
     )
 
 

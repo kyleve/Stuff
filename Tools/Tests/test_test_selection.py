@@ -332,6 +332,8 @@ class SelectionCommandFixture(unittest.TestCase):
         (self.fixture.bin / "git").unlink()
         (self.fixture.bin / "git").symlink_to(self.git_binary)
         package, project = manifests()
+        # Public command fixtures need the actual host suite known to the runner.
+        package["targets"][-1]["name"] = "PeriscopeMacrosTests"
         self.write("Tests/Project.swift", project)
         self.write(
             "Apps/Project.swift",
@@ -363,6 +365,16 @@ cat package-fixture.json
         self.git("init", "-q")
         self.git("config", "user.name", "Test")
         self.git("config", "user.email", "test@example.invalid")
+        self.fixture._copy("package.json")
+        for site in json.loads((self.root / "package.json").read_text())["workspaces"]:
+            self.fixture._copy(f"{site}/package.json")
+            if (
+                "test:browser"
+                in json.loads((self.root / site / "package.json").read_text())[
+                    "scripts"
+                ]
+            ):
+                self.fixture._copy(f"{site}/playwright.config.ts")
         (self.root / ".gitignore").write_text(
             "home/\ncommands.log\n*.xcresult/\ntest work/\ntemporary files/\n__pycache__/\n"
         )

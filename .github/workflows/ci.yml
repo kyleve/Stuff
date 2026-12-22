@@ -36,6 +36,7 @@ jobs:
       statuses: read
     outputs:
       verified: ${{ steps.verify.outcome }}
+      selection: ${{ steps.classify.outputs.selection }}
       run_native: ${{ steps.classify.outputs.run_native }}
       run_lint: ${{ steps.classify.outputs.run_lint }}
       run_tools: ${{ steps.classify.outputs.run_tools }}
@@ -63,6 +64,7 @@ jobs:
           CI_EVENT: ${{ github.event_name }}
           CI_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           CI_PR_NUMBER: ${{ github.event.pull_request.number }}
+          CI_DECISION_PATH: ${{ runner.temp }}/classification.json
           CI_PUSH_FORCED: ${{ toJSON(github.event.forced) }}
           # A synchronize event also has a before SHA, pointing to the previous PR head.
           CI_BASE_SHA: ${{ github.event_name == 'push' && github.event.before || github.event.pull_request.base.sha }}
@@ -79,6 +81,14 @@ jobs:
             --checkout "$GITHUB_SHA" --pr-number "$CI_PR_NUMBER" \
             --branch "$GITHUB_REF_NAME" --repository "$GITHUB_REPOSITORY" \
             --push-forced "$CI_PUSH_FORCED" >> "$GITHUB_OUTPUT"
+      - name: Preserve classification diagnostics
+        if: ${{ always() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: classification-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/classification.json
+          if-no-files-found: warn
       - name: PR base ${{ github.event.pull_request.base.sha }}
         if: github.event_name == 'pull_request'
         run: git rev-parse --verify "${{ github.event.pull_request.base.sha }}^{commit}"
@@ -91,9 +101,11 @@ jobs:
         timeout-minutes: 30
         env:
           TLA_SPECS: ${{ steps.classify.outputs.tla_specs }}
+          CI_OBSERVE_SUITES: 'true'
         run: |
           read -r -a specs <<< "$TLA_SPECS"
           ./tla-check -- "${specs[@]}"
+          python3 -m Tools.ci_observation models "${specs[@]}"
       # Keep a positive record of the selection and its model checks for lint and reuse.
       - name: Verify CI selection ${{ steps.classify.outputs.selection }}
         id: verify
@@ -127,11 +139,14 @@ jobs:
       - name: ShellCheck
         run: ./shellcheck
       - name: Python, TypeScript, and CSS lint
+        env:
+          npm_config_script_shell: ${{ github.workspace }}/Tools/ci_npm_shell.sh
         run: mise exec -- npm run lint
       - name: Test lint rules
         if: needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_lint_rules != 'false'
         run: mise exec -- npm run test:lint
-      - run: ./swiftformat --lint
+      - name: SwiftFormat
+        run: ./swiftformat --lint
       - name: SF Symbol lint
         run: ./sf-symbols --lint
       # Catalogs drift out of Xcode's serialization the moment one is written by
@@ -147,12 +162,17 @@ jobs:
       # catalog lint does.
       - name: Attribution report check
         run: ./attribution --check
+      - name: Verify lint suites
+        if: ${{ !cancelled() }}
+        env:
+          CI_SELECTION: ${{ toJSON(needs.changes) }}
+        run: python3 -m Tools.ci_observation verify
       # A classifier timeout can leave every output empty. Require positive evidence
       # that all affected models ran or that none were needed.
       - name: Require successful TLA+ checks
         if: ${{ !cancelled() && needs.changes.outputs.verified != 'success' }}
         run: |
-          echo "::error::Classify changes could not verify the required TLA+ checks."
+          echo "::error::Classify changes could not verify ownership and the required TLA+ checks."
           exit 1
 
   test-tools:
@@ -174,19 +194,24 @@ jobs:
         run: BUNDLE_PATH=vendor/bundle BUNDLE_FROZEN=true mise exec -- bundle install
       - name: Retained tool tests
         run: |
-          python3 -m unittest discover -s Tools/Tests -p 'test_*.py'
-          mise exec -- ruby -I Tools/Tests -e 'Dir["Tools/Tests/**/*_test.rb"].sort.each { |file| require File.expand_path(file) }'
+          python3 -m Tools.ci_observation unittest discover -s Tools/Tests -p 'test_*.py'
+          python3 -m Tools.ci_observation run ruby:Tools/Tests mise exec -- ruby -I Tools/Tests -e 'Dir["Tools/Tests/**/*_test.rb"].sort.each { |file| require File.expand_path(file) }'
       - name: RegionKit boundary converter tests
         if: ${{ needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_boundary_tests != 'false' }}
         run: |
           venv="$RUNNER_TEMP/regionkit-gis"
           mise exec python@3.12 -- python -m venv "$venv"
           "$venv/bin/python" -m pip install --only-binary=:all: -r Where/RegionKit/Tools/requirements-boundaries.txt
-          mise exec -- "$venv/bin/python" -B -m unittest discover -s Where/RegionKit/Tools -p 'test_*.py'
+          mise exec -- "$venv/bin/python" -B -m Tools.ci_observation unittest discover -s Where/RegionKit/Tools -p 'test_*.py'
       - name: CircleCI helper tests and snapshot plan
         run: |
-          python3 -m unittest discover -s .circleci/Tests -p 'test_*.py'
-          ./snapshot-shards check
+          python3 -m Tools.ci_observation unittest discover -s .circleci/Tests -p 'test_*.py'
+          python3 -m Tools.ci_observation run snapshot-shards:check ./snapshot-shards check
+      - name: Verify tool suites
+        if: ${{ !cancelled() }}
+        env:
+          CI_SELECTION: ${{ toJSON(needs.changes) }}
+        run: python3 -m Tools.ci_observation verify
 
   test-web:
     needs: changes
@@ -210,37 +235,51 @@ jobs:
         run: mise exec -- npm ci
       - name: Subway Mosaic checks and unit tests
         if: env.RUN_MOSAIC_CHECKS == 'true'
+        env:
+          npm_config_script_shell: ${{ github.workspace }}/Tools/ci_npm_shell.sh
         run: |
-          mise exec -- npx eslint SubwayMosaic --max-warnings 0
-          mise exec -- npx stylelint 'SubwayMosaic/src/**/*.css' --max-warnings 0
-          ./prototype check SubwayMosaic
+          python3 -m Tools.ci_observation run mosaic:eslint mise exec -- npx eslint SubwayMosaic --max-warnings 0
+          python3 -m Tools.ci_observation run mosaic:stylelint mise exec -- npx stylelint 'SubwayMosaic/src/**/*.css' --max-warnings 0
+          python3 -m Tools.ci_observation run npm:stuff-subway-mosaic:check ./prototype check SubwayMosaic
           mise exec -- npm run test:unit --workspace stuff-subway-mosaic
       # Tool Tests normally verifies these two publication layouts.
       - name: Subway Mosaic publication checks
         if: env.RUN_MOSAIC_CHECKS == 'true'
         run: |
-          python3 -m unittest \
+          python3 -m Tools.ci_observation unittest \
             Tools.Tests.test_installer_update_site.InstallerUpdateSiteTests.test_published_catalog_command_builds_an_empty_site_before_first_publication \
             Tools.Tests.test_installer_update_site.InstallerUpdateSiteTests.test_editor_uses_the_feed_directory_on_a_custom_domain
       - name: Astro and TypeScript checks
         if: env.RUN_WEB_CHECKS == 'true'
+        env:
+          npm_config_script_shell: ${{ github.workspace }}/Tools/ci_npm_shell.sh
         run: mise exec -- npm run check --workspaces --if-present
       - name: Web unit tests
         if: env.RUN_WEB_CHECKS == 'true'
+        env:
+          npm_config_script_shell: ${{ github.workspace }}/Tools/ci_npm_shell.sh
         run: mise exec -- npm run test:unit --workspaces --if-present
       - name: Install browsers
         run: mise exec -- npx playwright install --only-shell chromium webkit
       # The host job normally builds the real shell during command regressions.
       - name: Flyover command regressions
         if: env.RUN_WEB_CHECKS == 'true' && needs.changes.outputs.run_host_tests == 'false'
-        run: bash Shared/Flyover/Tools/Tests/flyover_test.sh
+        env:
+          CI_OBSERVE_SUITES: 'true'
+          npm_config_script_shell: ${{ github.workspace }}/Tools/ci_npm_shell.sh
+        run: python3 -m Tools.ci_observation run flyover:command bash Shared/Flyover/Tools/Tests/flyover_test.sh
       - name: Flyover browser regressions
         if: env.RUN_WEB_CHECKS == 'true'
-        run: mise exec -- npm run test:browser --workspace stuff-flyover-site -- --reporter=line
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/flyover.json
+        run: |
+          mise exec -- npm run test:browser --workspace stuff-flyover-site -- --reporter=line,json
+          python3 -m Tools.ci_observation browser stuff-flyover-site
       - name: Subway Mosaic browser regressions
         if: needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_mosaic_browser != 'false'
         env:
           MOSAIC_URL: http://127.0.0.1:4398/Stuff/subway-tile/
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/mosaic.json
         run: |
           SUBWAY_TILE_URL=https://kyleve.github.io/Stuff/subway-tile/ ./prototype build SubwayMosaic
           site="$(mktemp -d)"
@@ -250,7 +289,13 @@ jobs:
           server=$!
           trap 'kill "$server"' EXIT
           curl --fail --silent --retry 5 --retry-connrefused "$MOSAIC_URL" >/dev/null || { cat "$site/server.log"; exit 1; }
-          mise exec -- npm run test:browser --workspace stuff-subway-mosaic -- --reporter=line --workers=2
+          mise exec -- npm run test:browser --workspace stuff-subway-mosaic -- --reporter=line,json --workers=2
+          python3 -m Tools.ci_observation browser stuff-subway-mosaic
+      - name: Verify web suites
+        if: ${{ !cancelled() }}
+        env:
+          CI_SELECTION: ${{ toJSON(needs.changes) }}
+        run: python3 -m Tools.ci_observation verify
       - name: Upload Subway Mosaic browser failure diagnostics
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4
@@ -280,6 +325,7 @@ jobs:
       BUMPER_CACHE_DIR: .build/bumper-cache
       BUMPER_RUNNER_BUILD_CONFIGURATION: debug
       BUMPER_EVALUATION_TIMEOUT_SECONDS: '120'
+      CI_OBSERVE_SUITES: 'true'
     steps:
       - uses: actions/checkout@v4
       - name: Restore Bumper build cache
@@ -294,6 +340,11 @@ jobs:
       - name: Enforce architecture
         if: needs.changes.result == 'success' && needs.changes.outputs.verified == 'success' && needs.changes.outputs.run_architecture_rules == 'false'
         run: ./test --architecture-only --skip-rule-tests
+      - name: Verify architecture suites
+        if: ${{ !cancelled() }}
+        env:
+          CI_SELECTION: ${{ toJSON(needs.changes) }}
+        run: python3 -m Tools.ci_observation verify
       # Lint builds and populates the cached Bumper consumer runner. Save only
       # after the complete architecture pass so a cold run does not cache a
       # half-populated .build directory.
@@ -319,8 +370,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: jdx/mise-action@v3
+      # Compare the actual prospective merge before the installer adds other
+      # checkouts. Hold a violation through the host checks, then require success.
+      - name: Compare native ownership
+        id: ownership
+        continue-on-error: true
+        env:
+          CI_SELECTION: ${{ toJSON(needs.changes) }}
+          CI_BASE_SHA: ${{ github.event_name == 'push' && github.event.before || github.event.pull_request.base.sha }}
+          CI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 -m Tools.ci_actions_ownership
       - name: Install site dependencies
         run: mise exec -- npm ci
       # This invocation includes Flyover, attribution, and backup-upgrader checks.
@@ -329,6 +391,8 @@ jobs:
         if: needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_host_tests != 'false'
         env:
           TEST_WORKDIR: ${{ github.workspace }}/test-output-host
+          CI_OBSERVE_SUITES: 'true'
+          npm_config_script_shell: ${{ github.workspace }}/Tools/ci_npm_shell.sh
         run: ./test --skip-architecture PeriscopeMacrosTests
       - name: Test Mr Review on the Mac
         if: hashFiles('MrReview/Tools/test.rb') != ''
@@ -364,8 +428,16 @@ jobs:
       - name: Verify the unsigned installer handoff
         if: env.RUN_INSTALLER_PREFLIGHT == 'true'
         run: |
-          mise exec -- ruby Tools/InstallerKit/signing_preflight.rb installer-controller installer-source
-          mise exec -- ruby Tools/InstallerKit/signing_preflight.rb installer-source installer-source
+          python3 -m Tools.ci_observation run installer:deployed mise exec -- ruby Tools/InstallerKit/signing_preflight.rb installer-controller installer-source
+          python3 -m Tools.ci_observation run installer:proposed mise exec -- ruby Tools/InstallerKit/signing_preflight.rb installer-source installer-source
+      - name: Verify host suites and ownership
+        if: ${{ !cancelled() }}
+        env:
+          CI_SELECTION: ${{ toJSON(needs.changes) }}
+          OWNERSHIP_RESULT: ${{ steps.ownership.outcome }}
+        run: |
+          python3 -m Tools.ci_observation verify
+          test "$OWNERSHIP_RESULT" = success
       # Tests can crash the host process on CI without leaving any error in
       # Tuist's summarized log. On failure, capture crash reports + the .xcresult
       # bundle (which holds the per-test crash backtraces) and upload them.

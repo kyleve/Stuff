@@ -174,6 +174,7 @@ Custom presentations can render `state` and use the validated `installURL` direc
 It selects enabled registrations from trusted `main` and calls `installer-distribute-app.yml` on `main` for each app.
 On a normal push to `main`, the Where Dev controller skips signing when both the push and the changes since the last published main build qualify for [Subway Mosaic checks](../README.md#subway-mosaic-changes).
 The second comparison catches native changes when a web push supersedes an earlier build.
+Both ranges must include an actual editor change. A guide can trigger web tests on its own without qualifying for a signing skip. Rendered Markdown and fixture inputs still count.
 The controller keeps the archive on forced pushes, missing history, a failed or pending build, or an unverifiable release.
 Manual dispatches and labeled PRs keep their normal behavior. Pages publishes the website independently.
 

@@ -93,6 +93,9 @@ class ActionsEvidenceTests(unittest.TestCase):
             self.jobs[job]["conclusion"] = "skipped"
         selected = {
             "run_lint": ordinary or reader or tools,
+            "run_web": ordinary or web or editor,
+            "run_architecture": ordinary or architecture or reader,
+            "run_macos": ordinary or reader,
             "run_tools": ordinary or tools,
             "run_lint_rules": ordinary or tools,
             "run_architecture_rules": ordinary or architecture,
@@ -219,6 +222,20 @@ class ActionsEvidenceTests(unittest.TestCase):
         self.assertIsNone(self.select(decision=Decision("native", "")))
         self.jobs["Tool Tests"]["conclusion"] = "failure"
         self.assertFalse(matches_validation(self.jobs, self.config, skipped))
+
+    def test_a_successful_wrapper_requires_the_child_gate_for_reuse(self):
+        checks = self.jobs["Build & Test (macOS)"]["steps"]
+        host = next(s for s in checks if s["name"] == "Host-side regression tests")
+        gate = next(
+            s for s in checks if s["name"] == "Verify host suites and ownership"
+        )
+        self.assertEqual(host["conclusion"], "success")
+        self.assertIsNotNone(self.select())
+        for status in ("skipped", "failure", "cancelled"):
+            gate["conclusion"] = status
+            self.assertIsNone(self.select())
+        checks.remove(gate)
+        self.assertIsNone(self.select())
 
     def test_missing_or_duplicate_steps_do_not_count_as_successful_checks(self):
         for job in self.jobs.values():

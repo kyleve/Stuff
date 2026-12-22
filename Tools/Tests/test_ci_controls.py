@@ -1,0 +1,146 @@
+"""Check the predicted controls against the validation workflows."""
+
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+from Tools.ci_changes import Decision, full
+from Tools.ci_controls import RUNTIME, controls
+from Tools.ci_suites import assignments
+from Tools.repository import repository_root
+
+
+ROOT = repository_root(__file__)
+JOBS = json.loads((ROOT / "Tools/ci-validation-jobs.json").read_text())
+CIRCLE = JOBS["circleci"]
+
+
+class ControlTests(unittest.TestCase):
+    def test_preview_refuses_an_unusable_toolchain_pin(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            pin = root / ".xcode-version"
+            pin.write_text("invalid")
+            with self.assertRaisesRegex(ValueError, "Xcode pin"):
+                controls(root, JOBS, full("manual"))
+            pin.unlink()
+            pin.symlink_to(ROOT / ".xcode-version")
+            with self.assertRaisesRegex(ValueError, "Xcode pin"):
+                controls(root, JOBS, full("manual"))
+
+    def test_documentation_preview_keeps_both_linux_jobs_and_explicit_skip(self):
+        report = dict(
+            mode="empty",
+            tla_specs=[],
+            selected=[],
+            host_tests=[],
+            unit_bundles=[],
+            snapshot_bundles=[],
+        )
+        trace = {"README.md": dict(kind="documentation", chains={}, checks=[])}
+        result = assignments(ROOT, report, trace, set(), audit=False)
+        self.assertEqual(result["effective"], [])
+        rows = result["controls"]
+        self.assertEqual({row["environment"] for row in rows}, {"Linux"})
+        self.assertEqual(
+            {row["job"] for row in rows},
+            {
+                JOBS["github_actions"]["classifier"],
+                "select-workflows",
+                CIRCLE["skipped_job"],
+            },
+        )
+        self.assertIn(
+            "mise exec ruby -- ./sync-agents --check", [row["command"] for row in rows]
+        )
+        self.assertEqual(rows[-1]["role"], "skip")
+        self.assertEqual(
+            rows[-1]["command"], "python3 -m Tools.ci_circleci_policy skip"
+        )
+
+    def test_native_and_focused_routes_cover_every_swift_input_check(self):
+        config = json.loads(
+            subprocess.check_output(
+                [
+                    "ruby",
+                    "-ryaml",
+                    "-rjson",
+                    "-e",
+                    "puts JSON.generate(YAML.load_file(ARGV.first))",
+                    ROOT / ".circleci/continue.yml",
+                ]
+            )
+        )
+        command = config["commands"]["check_swift_inputs"]["steps"][0]["run"]
+        runtime = config["commands"]["validate_simulator_environment"]["steps"][0][
+            "run"
+        ]
+        self.assertIn(f"CI_VALIDATED_RUNTIME={RUNTIME}", runtime["command"])
+        for route, builder in (
+            ("native", CIRCLE["jobs"][0]),
+            ("review", CIRCLE["mr_review_job"]),
+        ):
+            with self.subTest(route=route):
+                rows = controls(ROOT, JOBS, Decision(route, ""))
+                checks = [row for row in rows if row["step"] == command["name"]]
+                self.assertEqual(
+                    [row["command"] for row in checks], command["command"].splitlines()
+                )
+                for row in checks:
+                    self.assertEqual(row["provider"], "circleci")
+                    self.assertEqual(row["job"], builder)
+                    self.assertEqual(
+                        row["xcode"], (ROOT / ".xcode-version").read_text().strip()
+                    )
+                    self.assertEqual(row["runtime"], RUNTIME)
+                self.assertFalse(any(row["role"] == "publication" for row in rows))
+                if route == "review":
+                    self.assertIn(
+                        "python3 -m Tools.ci_circleci_policy mr_review",
+                        [row["command"] for row in rows],
+                    )
+                    self.assertFalse({row["job"] for row in rows} & set(CIRCLE["jobs"]))
+                    self.assertIn(
+                        "python3 .circleci/mr_review_tests.py verify",
+                        [row["command"] for row in rows],
+                    )
+
+    def test_snapshot_inputs_enumeration_and_verifier_have_distinct_owners(self):
+        rows = controls(ROOT, JOBS, full("manual"))
+        builder, units, snapshots, verifier = CIRCLE["jobs"]
+        (fixture,) = (row for row in rows if row["role"] == "fixture")
+        self.assertEqual(fixture["job"], builder)
+        self.assertEqual(fixture["consumer"], "ToolsSnapshotTests")
+        self.assertIn("snapshot scheme", fixture["when"])
+        (inventory,) = (row for row in rows if row["role"] == "enumeration")
+        self.assertEqual(inventory["job"], units)
+        self.assertIn("pinned PR", inventory["when"])
+        commands = {row["command"]: row for row in rows}
+        self.assertEqual(
+            commands["python3 .circleci/selection.py preflight"]["job"], builder
+        )
+        self.assertEqual(
+            commands["./snapshot-shards verify-execution"]["job"], snapshots
+        )
+        gate = commands["python3 .circleci/verify_coverage.py"]
+        self.assertEqual((gate["job"], gate["environment"]), (verifier, "Linux"))
+
+    def test_inventory_distinguishes_nightly_controller_and_publication_triggers(self):
+        rows = controls(ROOT, JOBS, full("inventory", nightly=True))
+        (controller,) = (row for row in rows if row["role"] == "orchestration")
+        self.assertEqual(controller["provider"], "github_actions")
+        self.assertEqual(controller["environment"], "Linux")
+        self.assertEqual(
+            controller["step"], JOBS["github_actions"]["nightly_native_step"]
+        )
+        publishing = [row for row in rows if row["role"] == "publication"]
+        self.assertEqual(len(publishing), 2)
+        for row in publishing:
+            self.assertEqual(row["provider"], "circleci")
+            self.assertIn("separate", row["when"])
+        self.assertNotIn(
+            "runtime",
+            next(row for row in publishing if row["command"] == "./signing archive"),
+        )

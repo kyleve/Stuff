@@ -10,6 +10,9 @@ import tempfile
 import subprocess
 import unittest
 
+from Tools import ci_observation
+from Tools.ci_changes import Decision
+from Tools.ci_decision import record_classification
 from Tools.repository import repository_root
 from Tools.Tests.ci_test_support import GitRepository
 from Tools.Tests.model_fixture import write_model
@@ -81,8 +84,330 @@ class CIWorkflowTests(unittest.TestCase):
             sorted(jobs[key]["name"] for key in self.github_workers),
             sorted(expected["workers"]),
         )
+        self.assertEqual(
+            {key: jobs[key]["name"] for key in self.github_workers},
+            expected["job_names"],
+        )
+        for worker in self.github_workers:
+            job = jobs[worker]
+            gates = [
+                step
+                for step in job["steps"]
+                if "Tools.ci_observation verify" in step.get("run", "")
+            ]
+            self.assertEqual(len(gates), 1)
+            gate = gates[0]
+            self.assertEqual(
+                expected["steps"][gate["name"]],
+                {"job": job["name"], "flag": expected["workers"][job["name"]]},
+            )
+            self.assertEqual(gate["if"], "${{ !cancelled() }}")
+            self.assertNotIn("continue-on-error", gate)
+            self.assertEqual(
+                gate["env"]["CI_SELECTION"], "${{ toJSON(needs.changes) }}"
+            )
         for key, name in expected["nightly_jobs"].items():
             self.assertEqual(jobs[key]["name"], name)
+
+    def test_github_native_commands_only_execute_host_suites_and_catalyst(self):
+        # Keep the list of execution entry points small. The installer can query
+        # iOS build settings, and the nightly controller requests CircleCI work.
+        commands = [
+            (job, command.strip())
+            for job, config in self.github["jobs"].items()
+            for step in config["steps"]
+            for command in step.get("run", "").replace("\\\n", "").splitlines()
+            if re.search(
+                r"\./(?:test|simulator)\b|\b(?:xcodebuild|simctl|tuist (?:build|test))\b",
+                command,
+            )
+        ]
+        self.assertEqual(
+            commands[:3],
+            [
+                ("architecture", "./test --architecture-only"),
+                ("architecture", "./test --architecture-only --skip-rule-tests"),
+                ("test-macos", "./test --skip-architecture PeriscopeMacrosTests"),
+            ],
+        )
+        self.assertEqual(len(commands), 4)
+        job, catalyst = commands[3]
+        self.assertEqual(job, "test-macos")
+        self.assertEqual(
+            " ".join(catalyst.split()),
+            "mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace "
+            "-scheme MrReview -destination 'generic/platform=macOS,variant=Mac Catalyst' CODE_SIGNING_ALLOWED=NO",
+        )
+
+    def test_host_success_cannot_hide_a_missing_failed_or_stale_child(self):
+        from Tools.Tests.test_xcode_command_contracts import XcodeCommandFixture
+
+        with tempfile.TemporaryDirectory(prefix="observed wrapper ü ") as directory:
+            fixture = XcodeCommandFixture(directory)
+            outputs = Decision("native", "").outputs() | {"verified": "success"}
+            env = {
+                "RUNNER_TEMP": directory,
+                "GITHUB_JOB": "test-macos",
+                "GITHUB_SHA": "fixture-commit",
+                "GITHUB_RUN_ID": "123",
+                "GITHUB_RUN_ATTEMPT": "2",
+                "GITHUB_REPOSITORY": "owner/Stuff",
+                "CI_OBSERVE_SUITES": "true",
+                "CI_SELECTION": json.dumps({"outputs": outputs, "result": "success"}),
+            }
+            wrapper = fixture.run(
+                "test", "--skip-architecture", "PeriscopeMacrosTests", **env
+            )
+            self.assertEqual(wrapper.returncode, 0, wrapper.stderr)
+            gate = next(
+                step
+                for step in self.github["jobs"]["test-macos"]["steps"]
+                if step.get("name") == "Verify host suites and ownership"
+            )
+            self.assertEqual(
+                gate["env"]["OWNERSHIP_RESULT"], "${{ steps.ownership.outcome }}"
+            )
+
+            def check(ownership="success"):
+                return subprocess.run(
+                    ["bash", "-e", "-c", gate["run"]],
+                    env=fixture.environment({**env, "OWNERSHIP_RESULT": ownership}),
+                    cwd=fixture.root,
+                    text=True,
+                    capture_output=True,
+                )
+
+            missing = check()
+            self.assertNotEqual(missing.returncode, 0)
+            self.assertIn("unverified: flyover:command", missing.stderr)
+            for suite in ci_observation.FLYOVER:
+                ci_observation.record(suite, "success", env)
+            self.assertEqual(check().returncode, 0)
+            self.assertNotEqual(check("failure").returncode, 0)
+            ci_observation.record("flyover:command", "success", env)
+            duplicate = check()
+            self.assertEqual(duplicate.returncode, 0)
+            self.assertIn("2 invocation(s) of flyover:command", duplicate.stdout)
+            ci_observation.record("flyover:command", "failure", env)
+            failed = check()
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertIn("failure: flyover:command", failed.stderr)
+            env["GITHUB_RUN_ATTEMPT"] = "3"
+            stale = check()
+            self.assertNotEqual(stale.returncode, 0)
+            self.assertIn("stale result", stale.stderr)
+
+    def test_publication_discovery_and_named_case_share_one_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            repo = GitRepository(directory)
+            suite = ci_observation.PUBLICATION[0]
+            name = suite.removeprefix("python:")
+            repo.write(
+                "Tools/Tests/test_installer_update_site.py",
+                "import unittest\nclass InstallerUpdateSiteTests(unittest.TestCase):\n"
+                f"    def {name.split('.')[-1]}(self): pass\n",
+            )
+            env = {
+                "PATH": os.environ["PATH"],
+                "RUNNER_TEMP": directory,
+                "GITHUB_REPOSITORY": "owner/repo",
+                "GITHUB_RUN_ID": "11",
+                "GITHUB_RUN_ATTEMPT": "1",
+                "GITHUB_SHA": repo.base,
+            }
+            for job, args in (
+                ("test-tools", ["discover", "-s", "Tools/Tests", "-p", "test_*.py"]),
+                ("test-web", [name]),
+            ):
+                result = subprocess.run(
+                    ["python3", "-m", "Tools.ci_observation", "unittest", *args],
+                    cwd=repo.root,
+                    env={**env, "GITHUB_JOB": job},
+                    text=True,
+                    capture_output=True,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+            rows = [
+                json.loads(row)
+                for row in ci_observation.results_path(env).read_text().splitlines()
+            ]
+            self.assertEqual(
+                [
+                    (r["attempt"]["GITHUB_JOB"], r["status"])
+                    for r in rows
+                    if r["suite"] == suite
+                ],
+                [("test-tools", "success"), ("test-web", "success")],
+            )
+
+    def test_browser_proof_requires_execution_in_each_configured_project(self):
+        projects = ci_observation.browser_results(
+            {
+                "suites": [
+                    {
+                        "suites": [
+                            {
+                                "specs": [
+                                    {
+                                        "tests": [
+                                            {
+                                                "projectName": name,
+                                                "results": [{"status": status}],
+                                            }
+                                            for name, status in (
+                                                ("desktop", "passed"),
+                                                ("phone", "skipped"),
+                                                ("renderings", "failed"),
+                                            )
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            }
+        )
+        self.assertEqual(
+            projects,
+            {"desktop": "success", "phone": "failure", "renderings": "failure"},
+        )
+        assigned = ci_observation.expected(
+            repository_root(__file__), Decision("web", "").outputs()
+        )["Web Checks & Tests"]
+        self.assertEqual(assigned.count("npm:stuff-flyover-site:test:unit"), 2)
+        self.assertEqual(
+            len([suite for suite in assigned if ":test:browser:" in suite]), 6
+        )
+
+    def test_classification_diagnostics_precede_model_work_and_never_supply_proof(self):
+        steps = self.github["jobs"]["changes"]["steps"]
+        upload = next(
+            step
+            for step in steps
+            if step.get("name") == "Preserve classification diagnostics"
+        )
+        self.assertLess(
+            steps.index(upload),
+            next(i for i, step in enumerate(steps) if step.get("id") == "tla"),
+        )
+        self.assertEqual(upload["if"], "${{ always() }}")
+        self.assertTrue(upload["continue-on-error"])
+        self.assertEqual(upload["with"]["path"], steps[1]["env"]["CI_DECISION_PATH"])
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "classification.json"
+            env = {
+                "CI_DECISION_PATH": str(path),
+                "CI_PR_NUMBER": "77",
+                "CI_BASE_SHA": "a" * 40,
+                "CI_HEAD_SHA": "b" * 40,
+                "GITHUB_SHA": "c" * 40,
+                "GITHUB_REPOSITORY": "owner/Stuff",
+                "GITHUB_RUN_ID": "10",
+                "GITHUB_RUN_ATTEMPT": "2",
+                "GITHUB_JOB": "changes",
+                "GH_TOKEN": "secret",
+            }
+            record_classification(
+                Decision(
+                    "full",
+                    "arbitrary exception with secret",
+                    violation=True,
+                    examples=(
+                        "../escape",
+                        "/tmp/file",
+                        "A\nB/.ciconfig",
+                        *("x" * 400 for _ in range(8)),
+                    ),
+                ),
+                env,
+            )
+            raw = path.read_text()
+            self.assertNotIn("secret", raw)
+            self.assertEqual(len(raw.splitlines()), 1)
+            record = json.loads(raw)
+            self.assertEqual(record["reason"], "invalid_policy")
+            self.assertEqual(record["checkout"], env["GITHUB_SHA"])
+            self.assertEqual(record["head"], env["CI_HEAD_SHA"])
+            self.assertEqual(record["attempt"], "2")
+            self.assertEqual(record["examples"], ["A\nB/.ciconfig"] + ["x" * 240] * 4)
+            record_classification(None, env)
+            self.assertEqual(
+                json.loads(path.read_text())["reason"], "unavailable_evidence"
+            )
+
+    def test_mac_compares_actual_merge_and_retains_policy_failure_through_full_audit(
+        self,
+    ):
+        job = self.github["jobs"]["test-macos"]
+        steps = job["steps"]
+        self.assertEqual(steps[0]["with"]["fetch-depth"], 0)
+        preview = next(step for step in steps if step.get("id") == "ownership")
+        self.assertTrue(preview["continue-on-error"])
+        with tempfile.TemporaryDirectory() as directory:
+            repo = GitRepository(directory)
+            repo.write(
+                "Tools/ci_actions_ownership.py",
+                (
+                    repository_root(__file__) / "Tools/ci_actions_ownership.py"
+                ).read_text(),
+            )
+            repo.write(
+                "test",
+                """#!/bin/bash
+echo "$@" >> calls
+if [[ "$1" = --dry-run ]]; then
+    if [[ "$RESULT" = unavailable ]]; then exit 2; fi
+    if [[ "$RESULT" = omission ]]; then
+        echo '{"mode":"empty","selected":[],"unit_bundles":[],"snapshot_bundles":["ToolsSnapshotTests"],"changed_paths":["site"],"explanation":{"version":1,"violation":false,"paths":{"site":{"chains":{"ToolsSnapshotTests":["site","HTML"]}}},"baseline":"full","proposed":[],"effective":[],"warnings":[],"reason":"test"}}'
+        exit 0
+    fi
+    echo '{"explanation":{"version":1,"violation":true,"errors":["missing ToolsSnapshotTests"]}}'
+else
+    echo '{"version":1,"violation":false,"errors":[],"warnings":[],"reason":"full"}'
+fi
+""",
+            )
+            (repo.root / "test").chmod(0o755)
+            head = repo.commit()
+            repo.git("switch", "main")
+            repo.git("merge", "--no-ff", "--no-edit", "topic")
+            checkout = repo.git("rev-parse", "HEAD")
+            for outcome, status in (
+                ("violation", 1),
+                ("omission", 1),
+                ("unavailable", 0),
+            ):
+                result = subprocess.run(
+                    ["bash", "-e", "-c", preview["run"]],
+                    cwd=repo.root,
+                    capture_output=True,
+                    text=True,
+                    env={
+                        "PATH": os.environ["PATH"],
+                        "GITHUB_SHA": checkout,
+                        "CI_HEAD_SHA": head,
+                        "CI_BASE_SHA": repo.base,
+                        "RESULT": outcome,
+                        "CI_SELECTION": json.dumps(
+                            {
+                                "result": "success",
+                                "outputs": {"selection": "full", "verified": "success"},
+                            }
+                        ),
+                    },
+                )
+                self.assertEqual(result.returncode, status, result.stderr)
+                if status:
+                    self.assertIn("ToolsSnapshotTests", result.stderr)
+            self.assertEqual(
+                (repo.root / "calls").read_text().splitlines(),
+                [
+                    f"--dry-run --json --base {repo.base} --head {checkout}",
+                    "--audit-ownership --json",
+                ]
+                * 3,
+            )
 
     def test_manifest_matches_all_native_validation_jobs(self):
         jobs = [
@@ -338,6 +663,9 @@ class CIWorkflowTests(unittest.TestCase):
         self.assertEqual(len(self.setup["workflows"]), 1)
         parameters = dict(self.continued["parameters"])
         self.assertEqual(
+            parameters.pop("ownership_result"), {"type": "string", "default": ""}
+        )
+        self.assertEqual(
             parameters.pop("validation_scope"),
             {
                 "type": "enum",
@@ -349,7 +677,10 @@ class CIWorkflowTests(unittest.TestCase):
         job = self.setup["jobs"]["select-workflows"]
         self.assertIn("docker", job)
         self.assertNotIn("context", job)
-        self.assertIn("Tools.ci_circleci", job["steps"][-1]["run"]["command"])
+        self.assertIn("Tools.ci_circleci", job["steps"][-2]["run"]["command"])
+        self.assertEqual(
+            job["steps"][-1]["store_artifacts"]["path"], "ci-setup-decision.json"
+        )
         for key, suffix in (
             ("CI_BASE_SHA", "base.sha"),
             ("CI_HEAD_SHA", "head.sha"),
@@ -366,7 +697,7 @@ class CIWorkflowTests(unittest.TestCase):
         self.assertEqual(job["environment"]["CI_BRANCH"], "<< pipeline.git.branch >>")
         self.assertEqual(
             job["environment"]["CI_REPOSITORY"],
-            "<< pipeline.event.github.repository.owner.login >>/<< pipeline.event.github.repository.name >>",
+            "<< pipeline.config.repository.name >>",
         )
 
     def test_guidance_checks_the_pr_checkout_tree_and_runs_again_in_required_lint(self):
@@ -484,6 +815,10 @@ class CIWorkflowTests(unittest.TestCase):
                     "GITHUB_REF": "refs/heads/main",
                     "GITHUB_SHA": head,
                     "GITHUB_RUN_ATTEMPT": "1",
+                    "GITHUB_REPOSITORY": "owner/repo",
+                    "GITHUB_RUN_ID": "17",
+                    "GITHUB_JOB": "changes",
+                    "RUNNER_TEMP": str(output.parent),
                     "CI_DEFAULT_BRANCH": "main",
                     **env,
                 },
@@ -498,9 +833,15 @@ class CIWorkflowTests(unittest.TestCase):
             CI_EVENT=event,
             CI_BASE_SHA=base,
             CI_HEAD_SHA=head,
+            CI_DECISION_PATH=str(output.with_suffix(".json")),
             GITHUB_OUTPUT=str(output),
         )
         decision = dict(line.split("=", 1) for line in output.read_text().splitlines())
+        diagnostic = json.loads(output.with_suffix(".json").read_text())
+        self.assertEqual(diagnostic["requested_scope"], decision["selection"])
+        self.assertEqual(diagnostic["stage"], "classification")
+        if event in {"workflow_dispatch", "schedule"}:
+            self.assertEqual(diagnostic["reason"], "intentional_full")
         self.assertEqual(decision["tree"], repo.git("rev-parse", "HEAD^{tree}"))
         run_models = self.condition(
             steps["tla"]["if"],
@@ -508,7 +849,14 @@ class CIWorkflowTests(unittest.TestCase):
         )
         if run_models:
             specs = decision["tla_specs"]
-            run_step("tla", "--", *specs.split(), TLA_SPECS=specs)
+            run_step(
+                "tla",
+                "--",
+                *specs.split(),
+                *(f"1 invocation(s) of tla:{name}" for name in specs.split()),
+                TLA_SPECS=specs,
+            )
+            (output.parent / "suite-results.jsonl").unlink()
         run_step(
             "verify",
             CI_DECISION=json.dumps(decision),
@@ -586,7 +934,10 @@ class CIWorkflowTests(unittest.TestCase):
             write_model(root, "Lifecycle")
             write_model(root, "Another")
             checker = root / "tla-check"
-            checker.write_text('#!/bin/bash\nprintf "%s\\n" "$@"\n')
+            checker.write_text(
+                '#!/bin/bash\nprintf "%s\\n" "$@"\nshift\n'
+                'for spec in "$@"; do python3 -m Tools.ci_observation result "tla:$spec" 0; done\n'
+            )
             checker.chmod(0o755)
             repo = GitRepository(root)
             for index, (event, paths, workers, specs) in enumerate(cases):
@@ -709,7 +1060,8 @@ class CIWorkflowTests(unittest.TestCase):
                 architecture = [
                     s["run"]
                     for s in jobs["architecture"]["steps"]
-                    if "run" in s and self.condition(s["if"], values)
+                    if s.get("run", "").startswith("./test ")
+                    and self.condition(s["if"], values)
                 ]
                 command = "./test --architecture-only"
                 self.assertEqual(
@@ -868,6 +1220,10 @@ class CIWorkflowTests(unittest.TestCase):
         jobs = self.continued["jobs"]
         self.assertNotIn("where-core-ios", jobs)
         steps = jobs["build-ios-tests"]["steps"]
+        self.assertEqual(steps[0], "pin_validation_event")
+        self.assertTrue(steps[1]["prepare_builder"]["validate_selection"])
+        self.assertIn("comparison/builder-decision.json", json.dumps(steps))
+        self.assertIn("comparison/ownership-audit.json", json.dumps(steps))
         commands = [
             step.get("run", step.get("run_with_timeout", {})).get("command", "")
             for step in steps
@@ -912,6 +1268,8 @@ class CIWorkflowTests(unittest.TestCase):
         ]
         setup = self.setup["jobs"]["select-workflows"]["environment"]
         for key in (
+            "CI_PIPELINE_ID",
+            "CI_MANUAL_FULL_GATE",
             "CI_BASE_SHA",
             "CI_HEAD_SHA",
             "CI_CHECKOUT_SHA",
@@ -921,6 +1279,9 @@ class CIWorkflowTests(unittest.TestCase):
             self.assertEqual(pins[key], setup[key])
         self.assertEqual(
             pins["CI_VALIDATION_SCOPE"], "<< pipeline.parameters.validation_scope >>"
+        )
+        self.assertEqual(
+            pins["CI_OWNERSHIP_RESULT"], "<< pipeline.parameters.ownership_result >>"
         )
 
     def test_build_skips_fixture_only_with_positive_unit_only_evidence(self):
@@ -1149,8 +1510,16 @@ class CIWorkflowTests(unittest.TestCase):
             self.assertEqual(selected, expected, values)
         job = self.continued["jobs"]["validation-skipped"]
         self.assertIn("docker", self.continued["executors"][job["executor"]])
-        self.assertEqual(len(job["steps"]), 1)
-        self.assertIn("echo", job["steps"][0]["run"])
+        for key, scope in (
+            ("validation-skipped", "skip"),
+            ("mr-review-ios", "mr_review"),
+        ):
+            steps = self.continued["jobs"][key]["steps"]
+            self.assertEqual(steps[0], "pin_validation_event")
+            self.assertIn(
+                f"python3 -m Tools.ci_circleci_policy {scope}", json.dumps(steps)
+            )
+        self.assertNotIn("checkout_without_lfs", job["steps"])
 
     def test_where_release_builds_run_only_in_the_daily_main_workflow(self):
         daily = self.validation_jobs["daily_where_audiences"]

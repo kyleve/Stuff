@@ -81,6 +81,8 @@ def skipped_nightly_jobs(by_name, jobs_config):
 
 
 def matches_validation(by_name, jobs_config, decision):
+    if decision.violation:
+        return False
     classifier = by_name[jobs_config["classifier"]]
     if not succeeded(classifier) or not matches_workers(by_name, jobs_config, decision):
         return False

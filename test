@@ -125,7 +125,9 @@ Scope:
   --only-file PATH  Read newline-delimited Bundle/Suite identifiers from PATH
   --base REF        Compare against REF instead of origin/main
   --dry-run         Preview tests, models and reasons without running checks
-  --json            Emit the --dry-run report as JSON
+  --explain PATH    Explain a hypothetical repository-relative edit
+  --audit-ownership Check all tracked paths and CI assignments without running tests
+  --json            Emit the preview or ownership audit as a single JSON document
   --head REF        Preview the committed diff to REF using the current graph;
                     requires --dry-run and excludes local edits/untracked files
 
@@ -175,6 +177,17 @@ Examples:
   ./test --only 'WhereUITests/WhereStylesheetEnvironmentTests/updatesResolvedStylesWithEnvironmentChanges()'
 USAGE
 }
+
+# Ownership queries are read-only. Their parser deliberately accepts no
+# execution or revision options, regardless of argument order.
+for argument in "$@"; do
+    case "$argument" in
+        --explain|--audit-ownership)
+            cd "$(dirname "$0")"
+            exec python3 Tools/test_runner.py ownership "$@"
+            ;;
+    esac
+done
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -388,18 +401,30 @@ elif { [ "$SCOPE" = bundles ] || [ "$SCOPE" = only ]; } && mr_review_selection; 
     skip_default_checks
 fi
 
+# Keep local invocations unchanged. On Actions each child reports its own result,
+# even when this wrapper could otherwise skip a missing optional fixture.
+run_observed_suite() {
+    local suite="$1"
+    shift
+    if [ "${CI_OBSERVE_SUITES:-}" = true ]; then
+        python3 -m Tools.ci_observation run "$suite" "$@"
+    else
+        "$@"
+    fi
+}
+
 run_architecture_checks() {
     export BUMPER_CACHE_DIR="${BUMPER_CACHE_DIR:-.build/bumper-cache}"
     export BUMPER_RUNNER_BUILD_CONFIGURATION="${BUMPER_RUNNER_BUILD_CONFIGURATION:-debug}"
 
     echo "==> Validating Bumper Bowling configuration"
-    swift run bumper config .
+    run_observed_suite architecture:config swift run bumper config .
     if [ "$RUN_RULE_TESTS" = true ]; then
         echo "==> Testing Bumper Bowling rules"
-        swift run bumper test .
+        run_observed_suite architecture:rules swift run bumper test .
     fi
     echo "==> Enforcing Where architecture"
-    swift run bumper lint . --timings
+    run_observed_suite architecture:lint swift run bumper lint . --timings
 }
 
 if [ "$RUN_ARCHITECTURE" = true ]; then
@@ -429,11 +454,11 @@ if [ "$RUN_HOST_TESTS" = true ]; then
     fi
     if [ "$RUN_FLYOVER" = true ] && [ -f Shared/Flyover/Tools/Tests/flyover_test.sh ]; then
         echo "==> Testing flyover command"
-        bash Shared/Flyover/Tools/Tests/flyover_test.sh
+        run_observed_suite flyover:command bash Shared/Flyover/Tools/Tests/flyover_test.sh
     fi
     if [ "$RUN_ATTRIBUTION" = true ]; then
         echo "==> Testing attribution generator"
-        mise exec -- ruby Shared/CreditKit/Tools/Tests/generate_attribution_test.rb
+        run_observed_suite attribution:generator mise exec -- ruby Shared/CreditKit/Tools/Tests/generate_attribution_test.rb
     fi
     if [ "$SCOPE" = all ] || [ "$SCOPE" = everything ]; then
         if [ -f MrReview/Tools/test.rb ]; then RUN_MR_REVIEW=true; fi
@@ -509,7 +534,7 @@ backup_upgrader_is_needed() {
 
 if backup_upgrader_is_needed; then
     echo "==> Testing backup upgrader"
-    mise exec -- ruby Where/Tools/Tests/upgrade_backup_test.rb
+    run_observed_suite backup:upgrader mise exec -- ruby Where/Tools/Tests/upgrade_backup_test.rb
 fi
 
 # The importable progress filter reads xcodebuild output from stdin. Keeping it
@@ -653,6 +678,9 @@ if [ "$HOST_MACROS" = true ]; then
         macro_status=1
     fi
     LOGS+=("$macro_log")
+    if [ "${CI_OBSERVE_SUITES:-}" = true ]; then
+        python3 -m Tools.ci_observation result PeriscopeMacrosTests "$macro_status"
+    fi
     [ "$macro_status" -ne 0 ] && overall_status="$macro_status"
 fi
 

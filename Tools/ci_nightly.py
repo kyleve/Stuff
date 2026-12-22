@@ -20,6 +20,7 @@ from Tools.ci_changes import (
     review_runner,
     write_decision,
 )
+from Tools.ci_decision import record_classification
 from Tools.ci_merge_validation import github_reader
 from Tools.repository import repository_root
 
@@ -91,7 +92,12 @@ def select_nightly(root, env):
     decision = replace(decision, review_available=review_runner(root, sha))
     # Rerunning a failed schedule keeps its run ID. Excluding that ID from
     # history could otherwise expose an older green run and skip the retry.
-    if env.get("GITHUB_RUN_ATTEMPT") != "1" or not env.get("GH_TOKEN"):
+    if (
+        decision.violation
+        or decision.reason_code in {"unavailable_evidence", "checkout_mismatch"}
+        or env.get("GITHUB_RUN_ATTEMPT") != "1"
+        or not env.get("GH_TOKEN")
+    ):
         return decision
     try:
         repository = env["GITHUB_REPOSITORY"]
@@ -122,6 +128,7 @@ def main():
     try:
         return write_decision(select_nightly(repository_root(__file__), os.environ))
     except Exception as error:
+        record_classification(None, os.environ)
         print(
             f"Cannot verify the nightly checkout ({type(error).__name__}).",
             file=sys.stderr,

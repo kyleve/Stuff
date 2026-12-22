@@ -598,7 +598,11 @@ if find "$TEMP" -maxdepth 1 -name '.flyover-staging.*' | grep -q .; then
     fail "a failed export left a staging directory"
 fi
 
-mise exec node -- node --test "$ROOT/Shared/Flyover/Tools/Tests/load_atlas_test.js" \
+observer=()
+if [ "${CI_OBSERVE_SUITES:-}" = true ]; then
+    observer=(python3 -m Tools.ci_observation run flyover:load-atlas)
+fi
+${observer[@]+"${observer[@]}"} mise exec node -- node --test "$ROOT/Shared/Flyover/Tools/Tests/load_atlas_test.js" \
     || fail "the manifest loading regressions failed"
 mise exec -- npm run test:unit --workspace stuff-flyover-site --prefix "$ROOT" \
     || fail "the viewer policy regressions failed"

@@ -146,6 +146,18 @@ class NightlyTests(unittest.TestCase):
         self.message = stderr.getvalue()
         return dict(line.split("=", 1) for line in stdout.getvalue().splitlines())
 
+    def test_invalid_declaration_cannot_be_cleared_by_a_green_nightly(self):
+        with patch.object(
+            ci_changes,
+            "load_declarations",
+            side_effect=ci_changes.InvalidDeclaration(".ciconfig", "invalid"),
+        ):
+            outputs = self.classify()
+        self.get.assert_not_called()
+        self.assertEqual(outputs["selection"], "nightly")
+        self.assertEqual(outputs["violation"], "true")
+        self.assertFalse(consistent_outputs(outputs))
+
     def coverage(self):
         return ci_nightly.previous_coverage(
             self.get, self.repository, self.sha, 20, self.config, self.decision

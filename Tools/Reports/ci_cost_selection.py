@@ -3,6 +3,7 @@
 from functools import cache
 import json
 from pathlib import Path
+import re
 import subprocess
 from tempfile import TemporaryDirectory
 
@@ -26,6 +27,44 @@ def _coverage(verifier):
         if path.parent.is_symlink() or path.is_symlink() or not path.is_file():
             return {}
         return json.loads(path.read_text())
+
+
+def _consistent_coverage(record):
+    event = record["event"]
+    if type(event["version"]) is not int:
+        return False
+    if event["version"] in (1, 2):
+        # Older verified controls did not carry ownership findings. Read
+        # them only for historical cost attribution, never to authorize CI.
+        return True
+    if event["version"] != 3:
+        return False
+    setup = event["setup"]
+    full = record["requested"] == "full"
+    if (
+        event["provider"] != "circleci"
+        or not re.fullmatch(r"[0-9]+\.[0-9]+", event["xcode"])
+        or not re.fullmatch(r"[0-9]+\.[0-9]+", event["runtime"])
+        or uuid(setup["job"]) in record["jobs"].values()
+        or setup["result"] not in {"checked", "control", "unavailable"}
+        or (setup["result"] != "checked" and event["scope"] != "full")
+        or record["violation"] is not False
+        or record["audit_violation"] is not (False if full else None)
+        or not re.fullmatch(r"[0-9a-f]{64}", record["selection"])
+    ):
+        return False
+    for field in ("units", "snapshots", "snapshot_suites"):
+        count = record["inventory"][field]
+        actual = record[field]
+        if (
+            type(count) is not int
+            or actual != sorted(set(actual))
+            or len(actual) > count
+            or (full and len(actual) != count)
+        ):
+            return False
+    bundles = {name.partition("/")[0] for name in record["snapshot_suites"]}
+    return sorted(bundles) == record["snapshots"]
 
 
 def _verified(run, workflow, trigger, jobs, names):
@@ -56,8 +95,10 @@ def _verified(run, workflow, trigger, jobs, names):
         # A manual gate has no GitHub PR identity, even on a PR branch.
         expected.update(scope="full", pr="", pr_head="")
     record = _coverage(ids["verifier"])
-    if record["jobs"] != ids or any(
-        record["event"][key] != value for key, value in expected.items()
+    if (
+        record["jobs"] != ids
+        or not _consistent_coverage(record)
+        or any(record["event"][key] != value for key, value in expected.items())
     ):
         return "Unknown"
     # A candidate preview can still result in a full run under comparison policy.

@@ -13,11 +13,18 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import selection
+from Tools.ci_circleci_policy import handoff
+from Tools.ci_suites import _native
 
 
 class SelectionFixture(unittest.TestCase):
     def setUp(self):
+        self.setup_result = "checked"
         self.env = {
+            "CIRCLECI": "true",
+            "GITHUB_ACTIONS": "false",
+            "CI_VALIDATED_XCODE": "27.2",
+            "CI_VALIDATED_RUNTIME": "27.2",
             "CI_EVENT": "pull_request",
             "CI_VALIDATION_SCOPE": "candidate",
             "CI_REPOSITORY": "owner/repo",
@@ -42,6 +49,7 @@ class SelectionFixture(unittest.TestCase):
         }
         self.report = {
             "format_version": 2,
+            "explanation": {"version": 1, "violation": False, "reason": "affected"},
             "comparison": {
                 "head_commit": "a" * 40,
                 "base_commit": "b" * 40,
@@ -50,18 +58,14 @@ class SelectionFixture(unittest.TestCase):
             },
             "mode": "affected",
             "fallback_reason": None,
-            "tests_only": False,
             "changed_paths": ["A.swift"],
             "unowned_paths": [],
             "unit_bundles": self.full["units"],
             "snapshot_bundles": self.full["snapshots"],
-            "selected": ["AppTests", "OneSnapshotTests"],
-            "skipped": ["OtherTests", "TwoSnapshotTests"],
             "host_tests": [],
             "tla_specs": ["Launch"],
             "tla_reasons": {"Launch": ["Launch.tla"]},
             "independent_checks": ["architecture"],
-            "reasons": {"AppTests": ["A.swift"], "OneSnapshotTests": ["A.swift"]},
         }
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -100,14 +104,14 @@ class SelectionFixture(unittest.TestCase):
         ):
             mock.start()
             self.addCleanup(mock.stop)
-        self.guard = self.start_patch(patch.object(selection, "validate_shortcuts"))
-        self.preview = self.start_patch(
-            patch.object(
-                selection.subprocess,
-                "check_output",
-                return_value=json.dumps(self.report),
-            )
+        self.original_audit = selection.audit_ownership
+        self.guard = self.start_patch(
+            patch.object(selection, "audit_ownership", return_value=False)
         )
+        self.preview = self.start_patch(
+            patch.object(selection.subprocess, "check_output")
+        )
+        self.propose("AppTests", "OneSnapshotTests", tests_only=False)
         capture = redirect_stdout(io.StringIO())
         capture.__enter__()
         self.addCleanup(capture.__exit__, None, None, None)
@@ -117,11 +121,26 @@ class SelectionFixture(unittest.TestCase):
         return mock.start()
 
     def build(self):
+        self.env["CI_OWNERSHIP_RESULT"] = handoff(
+            self.env,
+            self.env["CI_VALIDATION_SCOPE"],
+            self.setup_result,
+            "9cb81189-d501-4293-9d52-8e8452e586b1",
+        )
         selection.prepare(self.env)
         selection.bind(self.env)
         return json.loads(self.path.read_text())
 
     def propose(self, *names, tests_only=True):
+        catalog = json.loads(
+            (selection.ROOT / "Tools/ci-validation-jobs.json").read_text()
+        )
+        rows = list(_native(names, catalog["circleci"], review=False))
+        self.report["explanation"].update(
+            paths={"A.swift": {"chains": {name: ["App"] for name in names}}},
+            proposed=deepcopy(rows),
+            effective=rows,
+        )
         self.report.update(
             selected=sorted(names),
             skipped=sorted(
@@ -305,7 +324,6 @@ class SelectionTests(SelectionFixture):
     def test_missing_preflight_or_force_cannot_be_overridden_by_a_valid_preview(self):
         for changes in (
             {"CI_VALIDATION_SCOPE": "full"},
-            {"CI_VALIDATION_SCOPE": ""},
             {"CI_EVENT": "api"},
             {"CI_EVENT": "push"},
             {"CI_BASE_SHA": "missing"},
@@ -321,6 +339,61 @@ class SelectionTests(SelectionFixture):
         with self.assertRaisesRegex(ValueError, "shortcut"):
             self.build()
 
+    def test_missing_setup_handoff_or_invalid_platform_never_builds(self):
+        with self.assertRaisesRegex(ValueError, "handoff"):
+            selection.prepare(self.env)
+        for changes in (
+            {"CI_VALIDATION_SCOPE": ""},
+            {"CIRCLECI": "false"},
+            {"GITHUB_ACTIONS": "true"},
+            {"CI_VALIDATED_XCODE": "26.1"},
+            {"CI_VALIDATED_RUNTIME": "27.0"},
+        ):
+            with (
+                self.subTest(changes=changes),
+                patch.dict(self.env, changes),
+                self.assertRaises(ValueError),
+            ):
+                self.build()
+        self.preview.assert_not_called()
+        diagnostic = json.loads(
+            (self.root.parent / "ci-build-decision.json").read_text()
+        )
+        self.assertEqual(diagnostic["stage"], "inventory")
+        self.assertFalse(self.path.exists())
+
+    def test_missing_or_inconsistent_ownership_results_never_authorize_a_worker(self):
+        data = self.build()
+        tampered = deepcopy(data["report"])
+        tampered["explanation"]["effective"].pop()
+        for mutation in (
+            {"report": tampered},
+            {"violation": 0},
+            {"violation": True},
+            {"audit_violation": False},
+            {"event": {**data["event"], "provider": "github"}},
+            {"event": {**data["event"], "runtime": "27.1"}},
+            {"event": {**data["event"], "setup": {}}},
+        ):
+            with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                selection.validate_event({**data, **mutation}, self.env)
+        for key in ("violation", "audit_violation"):
+            with self.subTest(key=key), self.assertRaises(KeyError):
+                selection.validate_event(
+                    {k: v for k, v in data.items() if k != key}, self.env
+                )
+        for key in (
+            "CI_OWNERSHIP_RESULT",
+            "CI_VALIDATED_XCODE",
+            "CI_VALIDATED_RUNTIME",
+        ):
+            with (
+                self.subTest(key=key),
+                patch.dict(self.env, {key: ""}),
+                self.assertRaises(ValueError),
+            ):
+                selection.worker_command(self.env, "units", run=True)
+
     def test_wrong_checkout_never_builds_and_history_failure_runs_full(self):
         with (
             patch.dict(self.env, CI_HEAD_SHA="9" * 40),
@@ -335,6 +408,8 @@ class SelectionTests(SelectionFixture):
         for changes in (
             {"format_version": 1},
             {"format_version": 2.0},
+            {"explanation": {}},
+            {"explanation": {"version": 1, "violation": 0}},
             {"tests_only": "true"},
             {"tests_only": 1},
             {"comparison": {**self.report["comparison"], "merge_base": "0" * 40}},
@@ -359,6 +434,70 @@ class SelectionTests(SelectionFixture):
                 self.assertIsNone(actual["candidate"])
                 self.assertEqual(actual["assignment"], self.full)
                 self.assertTrue(actual["fallback"])
+
+    def test_absent_assignment_evidence_is_unavailable_without_a_proven_omission(self):
+        del self.report["explanation"]["proposed"]
+        self.preview.return_value = json.dumps(self.report)
+        actual = self.build()
+        self.assertFalse(actual["violation"])
+        self.assertEqual(actual["requested"], "full")
+        self.assertIsNone(actual["report"])
+
+    def test_full_baseline_can_assign_more_than_the_graph_selected(self):
+        self.propose(*self.full["units"], *self.full["snapshots"])
+        all_rows = self.report["explanation"]["effective"]
+        self.propose("AppTests")
+        self.report["explanation"].update(baseline="full", effective=all_rows)
+        self.preview.return_value = json.dumps(self.report)
+        actual = self.build()
+        self.assertFalse(actual["violation"])
+        self.assertEqual(actual["assignment"], self.full)
+        self.assertEqual(actual["candidate"]["units"], ["AppTests"])
+
+    def test_empty_independent_proposal_can_keep_the_full_native_floor(self):
+        self.propose(*self.full["units"], *self.full["snapshots"])
+        all_rows = self.report["explanation"]["effective"]
+        self.propose()
+        self.report["mode"] = "empty"
+        self.report["explanation"].update(baseline="native", effective=all_rows)
+        self.assertFalse(selection.preview_violation(self.report))
+        self.preview.return_value = json.dumps(self.report)
+        actual = self.build()
+        self.assertFalse(actual["violation"])
+        self.assertEqual(actual["assignment"], self.full)
+
+    def test_empty_selection_still_checks_known_native_consumers(self):
+        self.propose()
+        info = self.report["explanation"]
+        info["paths"]["A.swift"]["chains"]["OneSnapshotTests"] = ["App"]
+        for mode in ("empty", "affected"):
+            with self.subTest(mode=mode):
+                self.preview.return_value = json.dumps({**self.report, "mode": mode})
+                actual = self.build()
+                self.assertTrue(actual["violation"])
+                self.assertEqual(actual["assignment"], self.full)
+
+    def test_a_proven_omission_survives_other_unreadable_evidence(self):
+        for bad, missing in (("effective", "proposed"), ("proposed", "effective")):
+            with self.subTest(unreadable=bad):
+                report = deepcopy(self.report)
+                report["explanation"][missing].pop()
+                report["explanation"][bad] = [None]
+                self.preview.return_value = json.dumps(report)
+                self.assertTrue(self.build()["violation"])
+
+    def test_consistent_partition_cannot_hide_a_proven_consumer(self):
+        for key, value in (
+            ("chains", {"OtherTests": ["App"]}),
+            ("declarations", {".ciconfig": ["OtherTests"]}),
+        ):
+            with self.subTest(source=key):
+                report = deepcopy(self.report)
+                report["explanation"]["paths"]["A.swift"][key] = value
+                self.preview.return_value = json.dumps(report)
+                actual = self.build()
+                self.assertTrue(actual["violation"])
+                self.assertEqual(actual["assignment"], self.full)
 
     def test_ambiguous_preview_runs_full_but_ambiguous_handoff_fails(self):
         self.preview.return_value = '{"mode":"full",' + json.dumps(self.report)[1:]

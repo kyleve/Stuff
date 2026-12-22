@@ -140,20 +140,45 @@ def verify(env):
         if jobs.setdefault(report["worker"], job) != job:
             raise ValueError("Mixed snapshot job attempts")
         workers.append(report)
-    if len(set(jobs.values())) != len(jobs):
+    if (
+        len(set(jobs.values())) != len(jobs)
+        or builder["event"]["setup"]["job"] in jobs.values()
+    ):
         raise ValueError("Native jobs must have distinct identities")
 
     counts, failures = worker_coverage(builder, digest, workers)
     if failures:
         raise ValueError(f"Incomplete native coverage {json.dumps(failures)}")
+    # Full execution is still useful for a broken policy. It cannot prove
+    # that the skipped work proposed for this input would have been safe.
+    if builder["violation"]:
+        raise ValueError("Ownership violation despite complete full coverage")
+    suites = sorted(
+        suite
+        for worker in workers
+        if worker["worker"] == "snapshots"
+        for suite in worker["actual"]
+    )
+    units = next(worker["actual"] for worker in workers if worker["worker"] == "units")
+    snapshots = sorted({suite.partition("/")[0] for suite in suites})
+    if snapshots != builder["assignment"]["snapshots"]:
+        raise ValueError("Snapshot bundle coverage disagrees with the assignment")
     return {
         "event": builder["event"],
+        "violation": False,
+        "audit_violation": builder["audit_violation"],
         "selection": digest,
         "requested": builder["requested"],
         "fallback": builder["fallback"],
         "jobs": jobs,
-        "units": builder["assignment"]["units"],
-        "snapshots": builder["assignment"]["snapshots"],
+        "inventory": {
+            "units": len(builder["full"]["units"]),
+            "snapshots": len(builder["full"]["snapshots"]),
+            "snapshot_suites": sum(map(len, builder["full"]["shards"])),
+        },
+        "units": units,
+        "snapshots": snapshots,
+        "snapshot_suites": suites,
         "coverage": counts,
     }
 

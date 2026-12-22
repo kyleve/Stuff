@@ -61,6 +61,7 @@ class ComparisonTests(unittest.TestCase):
                 "assignment": full,
                 "full": full,
                 "requested": "full",
+                "violation": False,
             },
         )
         for mock in (

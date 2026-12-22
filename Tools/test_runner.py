@@ -14,8 +14,11 @@ from xcode_results import test_cases
 from repository import PROJECT_MANIFESTS, TEST_PROJECT_MANIFEST, repository_root
 from test_selection import (
     Graph,
+    audit_ownership,
     declarations,
     describe,
+    explain_path,
+    ownership_lines,
     read_package,
     read_projects,
     repository_selection,
@@ -324,6 +327,12 @@ def main(arguments: Optional[Iterable[str]] = None) -> int:
     selection.add_argument("--skip-rule-tests", action="store_true")
     selection.add_argument("--skip-host-tests", action="store_true")
 
+    ownership = subparsers.add_parser("ownership", allow_abbrev=False)
+    action = ownership.add_mutually_exclusive_group(required=True)
+    action.add_argument("--audit-ownership", action="store_true")
+    action.add_argument("--explain", action="append")
+    ownership.add_argument("--json", action="store_true")
+
     filters = subparsers.add_parser("grouped-filters")
     filters.add_argument("--project", type=Path)
     filters.add_argument("--manifest", type=Path)
@@ -356,6 +365,26 @@ def main(arguments: Optional[Iterable[str]] = None) -> int:
         root = project_checkout(options.project)
         project = root / TEST_PROJECT_MANIFEST if root else options.project
         print("\n".join(snapshot_bundles(project.read_text())))
+    elif options.command == "ownership":
+        try:
+            root = repository_root(__file__)
+            if options.audit_ownership:
+                report = audit_ownership(root)
+                summary = f"Audited {report['tracked']} tracked paths, {len(report['gaps'])} gaps."
+                print(
+                    json.dumps(report, sort_keys=True)
+                    if options.json
+                    else "\n".join([summary, *ownership_lines(report)])
+                )
+                return int(report["violation"])
+            if len(options.explain) != 1:
+                parser.error("provide one path to --explain")
+            report = explain_path(root, options.explain[0])
+            print(json.dumps(report, indent=2) if options.json else describe(report))
+            return int(report["explanation"]["violation"])
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+            print(f"error: cannot resolve ownership: {error}", file=sys.stderr)
+            return 2
     elif options.command == "selection":
         try:
             report = repository_selection(
@@ -388,6 +417,10 @@ def main(arguments: Optional[Iterable[str]] = None) -> int:
         if options.format == "json":
             print(json.dumps(report, indent=2, ensure_ascii=True))
         elif options.format == "execution":
+            if report["explanation"]["violation"]:
+                for error in report["explanation"]["errors"]:
+                    print(f"error: {error}", file=sys.stderr)
+                return 1
             if report["fallback_reason"]:
                 print("warning: " + report["fallback_reason"], file=sys.stderr)
             for spec in report["tla_specs"]:

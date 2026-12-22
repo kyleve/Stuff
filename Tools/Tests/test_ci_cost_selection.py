@@ -47,6 +47,7 @@ class SelectionTests(unittest.TestCase):
         self.workflow = workflow(*NATIVE, VERIFIER)
         self.jobs = self.workflow["jobs"]["items"]
         self.event = {
+            "version": 2,
             "pipeline": "pipeline",
             "workflow": "workflow",
             "event": "pull_request",
@@ -101,6 +102,42 @@ class SelectionTests(unittest.TestCase):
             self.assertEqual(selection(self.run, self.workflow), "Unknown")
         self.record["requested"] = "candidate"
         self.assertEqual(selection(self.run, self.workflow), "Unknown")
+
+    def test_ownership_version_checks_policy_result_and_actual_inventory(self):
+        self.event.update(
+            version=3,
+            provider="circleci",
+            xcode="27.2",
+            runtime="27.2",
+            setup={"job": "efad8bf3-865d-47b9-8484-32bf3b39314a", "result": "checked"},
+        )
+        self.record.update(
+            selection="b" * 64,
+            violation=False,
+            audit_violation=False,
+            units=["CoreTests"],
+            snapshots=["UISnapshotTests"],
+            snapshot_suites=["UISnapshotTests/Home"],
+            inventory={"units": 1, "snapshots": 1, "snapshot_suites": 1},
+        )
+        self.assertEqual(selection(self.run, self.workflow), "Full")
+        for changes in (
+            {"violation": True},
+            {"audit_violation": None},
+            {"event": {**self.event, "provider": "github"}},
+            {
+                "event": {
+                    **self.event,
+                    "setup": {**self.event["setup"], "result": "violation"},
+                }
+            },
+            {"snapshot_suites": []},
+            {"inventory": {}},
+        ):
+            with self.subTest(changes=changes), patch.dict(self.record, changes):
+                self.assertEqual(selection(self.run, self.workflow), "Unknown")
+        self.record.update(requested="affected", audit_violation=None, units=[])
+        self.assertEqual(selection(self.run, self.workflow), "Affected")
 
     def test_manual_control_requires_verified_full_at_same_head(self):
         self.trigger["type"] = "api"

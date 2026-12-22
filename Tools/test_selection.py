@@ -10,6 +10,7 @@ import re
 import stat
 import subprocess
 import sys
+import time
 
 if not __package__:
     # Root commands also invoke these helpers as standalone scripts.
@@ -19,6 +20,7 @@ if not __package__:
 
 from Tools.ci_paths import (
     INDEPENDENT_INPUTS,
+    INSTALLER_SITE,
     TLA_ROOT,
     documentation_path,
     independent_input,
@@ -26,6 +28,12 @@ from Tools.ci_paths import (
     raw_changes,
     regular_modes,
     where_tla_spec,
+)
+from Tools.ci_declarations import (
+    Declarations,
+    InvalidDeclaration,
+    load_declarations,
+    ownership_input,
 )
 from Tools.repository import PROJECT_MANIFESTS
 from Tools.tla_selection import affected_models
@@ -52,7 +60,7 @@ MR_REVIEW_HOST = "MrReviewHostTests"
 # These inputs generate ToolsSnapshotTests' HTML through the production Astro site.
 # Other unowned tools conservatively select everything.
 SITE_INPUTS = (
-    "Tools/InstallerKit/Site/",
+    INSTALLER_SITE,
     "Tools/InstallerKit/installer_update_site.py",
     "Tools/InstallerKit/installer_site_data.py",
     "Tools/astro_site.py",
@@ -252,6 +260,10 @@ def read_projects(root: Path) -> list[str]:
     return [(root / manifest).read_text() for manifest in PROJECT_MANIFESTS]
 
 
+class UnsafeShortcut(ValueError):
+    """An established shortcut conflicts with a native build input."""
+
+
 @dataclass
 class Graph:
     roots: dict[str, list[str]]
@@ -380,7 +392,7 @@ class Graph:
                     and documentation_path(prefix + "/Future.md")
                 )
             ):
-                raise ValueError(f"Native input overlaps a CI shortcut: {pattern}")
+                raise UnsafeShortcut(f"Native input overlaps a CI shortcut: {pattern}")
 
     def select(
         self,
@@ -391,6 +403,8 @@ class Graph:
         artwork: set[str] | None = None,
         unsafe: set[str] | None = None,
         models: dict[str, list[str]] | None = None,
+        additions: Declarations | None = None,
+        trace: dict | None = None,
     ) -> dict:
         if models is None:
             models = {}
@@ -410,11 +424,13 @@ class Graph:
         )
         unit = sorted(set(self.bundles) - set(snapshots))
         all_tests = self.bundles | self.host_tests
+        additions = additions or Declarations({})
         non_docs = {
             path
             for path in changed
             if not documentation_path(path)
             or path in (unsafe or ())
+            or additions.consumers(path)
             or any(owns_path(pattern, path) for pattern in self.resources)
         }
         ordinary = {path for path in non_docs if not where_tla_spec(path)}
@@ -422,16 +438,29 @@ class Graph:
         test_nodes = set(self.bundles.values())
         tests_only = bool(ordinary)
         for path in sorted(set(changed)):
+            entry = {"owners": [], "chains": {}, "checks": []}
+            if trace is not None:
+                trace[path] = entry
+            if path in (unsafe or ()):
+                entry["unsafe_mode"] = True
             if path not in non_docs:
                 ignored.append(path)
+                entry["kind"] = "documentation"
+                continue
+            if PurePosixPath(path).name == ".ciconfig":
+                entry["kind"] = "policy"
+                fallback = fallback or f"ownership declaration: {path}"
                 continue
             rule = independent_input(path)
             if rule:
                 checks.update(rule.checks)
+                entry["checks"] = list(rule.checks)
+                entry["route"] = rule.selection
             elif path != SNAPSHOT_PLAN and (
                 path in GLOBAL_PATHS or path.startswith(GLOBAL_DIRECTORIES)
             ):
                 fallback = fallback or f"global test/build input: {path}"
+                entry["kind"] = "global"
                 continue
             owners = {
                 node
@@ -455,22 +484,36 @@ class Graph:
                         "generated site inputs have no ToolsSnapshotTests target"
                     )
                 owners.add(self.bundles["ToolsSnapshotTests"])
-            if not owners and where_tla_spec(path):
-                continue
+                entry["generated"] = "installer HTML"
+            related = additions.for_path(path)
+            if related:
+                entry["declarations"] = {
+                    key: sorted(names) for key, names in related.items()
+                }
+                tests_only = False
+            if name := where_tla_spec(path):
+                entry["model"] = name
+                if not owners and not related:
+                    entry["kind"] = "model"
+                    continue
             if not owners or not owners.issubset(test_nodes) or generated:
                 tests_only = False
             # A declared native consumer takes precedence over path shortcuts.
-            if not owners and rule:
+            if not owners and rule and not related:
+                entry["kind"] = "independent"
                 continue
             if review_available and (
                 mr_review_path(path) or path in {"package.json", "package-lock.json"}
             ):
                 selected.setdefault(MR_REVIEW_HOST, []).append(path)
+                entry["chains"][MR_REVIEW_HOST] = ["MrReview/Tools/test.rb"]
                 if not owners:
                     if path == "mr-review" or path.startswith(
                         ("MrReview/API/", "MrReview/Portable/", "MrReview/Tools/")
                     ):
-                        continue
+                        if not related:
+                            entry["kind"] = "host"
+                            continue
                     # An app input outside a declared source or resource glob
                     # can affect generation. Keep every Mr Review bundle.
                     owners.update(
@@ -478,23 +521,51 @@ class Graph:
                         for name, node in self.bundles.items()
                         if name.startswith("MrReview")
                     )
-            if not owners:
+            if not owners and not related:
+                if ownership_input(path):
+                    entry["kind"] = "global"
+                    fallback = fallback or f"global ownership input: {path}"
+                    continue
                 unowned.append(path)
+                entry["kind"] = "gap"
                 fallback = fallback or f"unowned input: {path}"
                 continue
-            affected = set(owners)
-            frontier = list(owners)
-            while frontier:
-                for dependent in reverse.get(frontier.pop(), ()):
-                    if dependent not in affected:
-                        affected.add(dependent)
+            unknown = not (
+                owners or rule or documentation_path(path) or where_tla_spec(path)
+            )
+            if unknown:
+                # An extra native obligation alone cannot establish that an
+                # unknown input has no other consumers.
+                unowned.append(path)
+                fallback = fallback or f"unowned input: {path}"
+            entry["owners"] = sorted(owners)
+            # Keep one deterministic witness per reached consumer. Never
+            # reconstruct ownership from the widened all-tests result.
+            chains = {node: [node] for node in sorted(owners)}
+            frontier = list(chains)
+            for node in frontier:
+                for dependent in sorted(reverse.get(node, ())):
+                    if dependent not in chains:
+                        chains[dependent] = [*chains[node], dependent]
                         frontier.append(dependent)
+            for source, names in related.items():
+                for name in sorted(names):
+                    node = self.bundles[name]
+                    if node in chains:
+                        entry.setdefault("redundant", []).append([source, name])
+                    else:
+                        chains[node] = [source, node]
             reached = False
             for name, node in all_tests.items():
-                if node in affected:
+                if node in chains:
+                    chain = chains[node]
+                    if generated and name == "ToolsSnapshotTests":
+                        chain = ["installer HTML", *chain]
+                    entry["chains"][name] = chain
                     selected.setdefault(name, []).append(path)
                     reached = True
-            if not reached:
+            entry["kind"] = "owned" if reached and not unknown else "gap"
+            if not reached and not unknown:
                 unowned.append(path)
                 fallback = fallback or f"no test consumer for input: {path}"
         if fallback:
@@ -691,14 +762,53 @@ def validate_shortcuts(root: Path) -> None:
     graph.validate_shortcuts(registered_artwork(root))
 
 
-def repository_selection(root: Path, base: str, head: str | None) -> dict:
-    changed, comparison, fallback = git_changes(root, base, head)
-    revision = comparison.get("head_commit") if head else None
-    if head and revision is None:
-        raise ValueError("Cannot resolve requested preview head")
-    models, model_fallback = affected_models(
-        root, revision, changed, full=bool(fallback)
+def _select(
+    root: Path,
+    changed: dict[str, bool],
+    *,
+    comparison: dict,
+    fallback: str = "",
+    hypothetical: bool = False,
+    audit: bool = False,
+) -> dict:
+    from Tools.ci_suites import assignments, workspaces
+
+    started = time.monotonic()
+    revision = (
+        comparison.get("head_commit")
+        if not comparison.get("includes_local_changes")
+        else None
     )
+    if audit or hypothetical:
+        models, model_fallback = None, ""
+    else:
+        models, model_fallback = affected_models(
+            root, revision, changed, full=bool(fallback)
+        )
+    graph = Graph.read(read_package(root), *read_projects(root))
+    graph_time = time.monotonic()
+    errors = []
+    warnings = []
+    if revision:
+        # A pinned diff does not pin swift package dump-package. A worktree
+        # containing another graph cannot provide exact selection evidence.
+        if subprocess.run(
+            [
+                "git",
+                "diff",
+                "--quiet",
+                "--no-ext-diff",
+                revision,
+                "--",
+                "Package.swift",
+                "Package.resolved",
+                "Workspace.swift",
+                *PROJECT_MANIFESTS,
+            ],
+            cwd=root,
+            capture_output=True,
+        ).returncode:
+            fallback = fallback or "Pinned revision differs from checkout manifests"
     artwork = set()
     try:
         artwork = registered_artwork(root, revision)
@@ -710,22 +820,224 @@ def repository_selection(root: Path, base: str, head: str | None) -> dict:
         subprocess.SubprocessError,
     ) as error:
         fallback = fallback or f"Cannot read installer artwork ({type(error).__name__})"
-    graph = Graph.read(read_package(root), *read_projects(root))
+
+    additions = Declarations({})
+    try:
+        revisions = [
+            comparison[key]
+            for key in ("merge_base", "head_commit")
+            if key in comparison
+        ]
+        if not revision:
+            if not (audit or hypothetical):
+                revisions.append(":index")
+            revisions.append(":worktree")
+        additions = load_declarations(
+            root, *revisions, bundles=graph.bundles, paths=changed if audit else None
+        )
+    except InvalidDeclaration as error:
+        errors.append(str(error))
+    except (ValueError, OSError, subprocess.SubprocessError) as error:
+        fallback = (
+            fallback or f"Cannot read ownership declarations ({type(error).__name__})"
+        )
+    try:
+        graph.validate_shortcuts(artwork)
+    except UnsafeShortcut as error:
+        errors.append(str(error))
+    unsafe = {path for path, regular in changed.items() if not regular}
+    trace = {}
     report = graph.select(
         list(changed),
-        fallback=fallback or model_fallback,
-        unsafe={path for path, regular in changed.items() if not regular},
+        fallback=(errors[0] if errors else fallback or model_fallback),
+        unsafe=unsafe,
         artwork=artwork,
         models=models,
         review_available=(root / "MrReview/Tools/test.rb").is_file(),
+        additions=additions,
+        trace=trace,
     )
     report["comparison"] = comparison
     report["graph"] = "current checkout manifests (including local edits)"
+    indexed = time.monotonic()
+    suites = {}
+    try:
+        sites = workspaces(root)
+        for site, data in sites.items():
+            for path, entry in trace.items():
+                if path.startswith(data["path"] + "/"):
+                    entry.setdefault("workspaces", []).append(site)
+        suites = assignments(root, report, trace, unsafe, audit=audit)
+        errors.extend(suites.pop("errors"))
+    except (KeyError, ValueError, OSError, TypeError) as error:
+        # Missing input is not proof of a broken assignment. Keep the native
+        # inventory usable and force a full run when the comparison is unavailable.
+        warnings.append(f"Suite comparison unavailable ({type(error).__name__})")
+    if (errors or warnings) and not report["fallback_reason"]:
+        report.update(
+            graph.select(
+                list(changed),
+                fallback=(errors or warnings)[0],
+                unsafe=unsafe,
+                models=models,
+                artwork=artwork,
+                additions=additions,
+                review_available=(root / "MrReview/Tools/test.rb").is_file(),
+            )
+        )
+    if report["unowned_paths"]:
+        warnings.append(
+            f"{len(report['unowned_paths'])} input(s) have no proven consumer"
+        )
+    reason = report["mode"]
+    if errors:
+        reason = "invalid_policy"
+    elif fallback or model_fallback or warnings and not report["unowned_paths"]:
+        reason = "unavailable"
+    elif audit:
+        reason = "inventory"
+    elif unsafe:
+        reason = "unsafe_mode"
+    elif any(x["kind"] == "global" for x in trace.values()):
+        reason = "global"
+    elif any(x["kind"] == "policy" for x in trace.values()):
+        reason = "declaration"
+    elif report["unowned_paths"]:
+        reason = "unowned"
+    report["explanation"] = {
+        "version": 1,
+        "hypothetical": hypothetical,
+        "reason": reason,
+        "violation": bool(errors),
+        "errors": errors,
+        "warnings": warnings,
+        "paths": trace,
+        **suites,
+    }
+    if not audit:
+        return report
+    return {
+        "format_version": 1,
+        **report["explanation"],
+        "tracked": len(changed),
+        "gaps": report["unowned_paths"],
+        "global_inputs": [
+            p for p, d in trace.items() if d["kind"] in {"global", "policy"}
+        ],
+        "redundant": [
+            [p, *pair] for p, d in trace.items() for pair in d.get("redundant", [])
+        ],
+        "timings_ms": {
+            "graph": round((graph_time - started) * 1000, 2),
+            "ownership": round((indexed - graph_time) * 1000, 2),
+            "assignments": round((time.monotonic() - indexed) * 1000, 2),
+        },
+    }
+
+
+def repository_selection(root: Path, base: str, head: str | None) -> dict:
+    changed, comparison, fallback = git_changes(root, base, head)
+    if head and not comparison.get("head_commit"):
+        raise ValueError("Cannot resolve requested preview head")
+    return _select(root, changed, comparison=comparison, fallback=fallback)
+
+
+def explain_path(root: Path, path: str) -> dict:
+    item = PurePosixPath(path)
+    if (
+        not path
+        or item.is_absolute()
+        or ".." in item.parts
+        or item.as_posix() != path
+        or path == "."
+    ):
+        raise ValueError("Expected a normalized repository-relative file path")
+    file = root / item
+    if file.parent.resolve() != file.parent:
+        raise ValueError("A repository path cannot traverse a symbolic link")
+    try:
+        mode = file.lstat().st_mode
+    except FileNotFoundError:
+        regular = True
+    else:
+        if stat.S_ISDIR(mode):
+            raise ValueError("Expected a file, not a directory")
+        regular = stat.S_ISREG(mode) and not (mode & 0o111)
+    return _select(root, {path: regular}, comparison={}, hypothetical=True)
+
+
+def audit_ownership(root: Path) -> dict:
+    start = time.monotonic()
+    raw = subprocess.check_output(["git", "ls-files", "--stage", "-z"], cwd=root)
+    tracked = {}
+    for entry in raw.split(b"\0"):
+        if not entry:
+            continue
+        details, path = entry.split(b"\t", 1)
+        mode, _, stage = details.split()
+        if stage != b"0":
+            raise ValueError("Unmerged files in the ownership inventory")
+        tracked[os.fsdecode(path)] = mode == b"100644"
+    if not tracked:
+        raise ValueError("No tracked files in the ownership inventory")
+    listed = time.monotonic()
+    report = _select(root, tracked, comparison={}, audit=True)
+    report["timings_ms"].update(
+        listing=round((listed - start) * 1000, 2),
+        total=round((time.monotonic() - start) * 1000, 2),
+    )
     return report
 
 
+def ownership_lines(info: dict) -> list[str]:
+    lines = [f"Ownership: {info['reason']}"]
+    for path, entry in info["paths"].items():
+        lines.append(f"{path} [{entry['kind']}]")
+        for name, chain in entry["chains"].items():
+            lines.append(f"  {' -> '.join(chain)} -> {name}")
+        for check in entry["checks"]:
+            lines.append(f"  check: {check}")
+        if "model" in entry:
+            lines.append(f"  TLA+: {entry['model']}")
+        if "workspaces" in entry:
+            lines.append("  workspace: " + ", ".join(entry["workspaces"]))
+        for source, name in entry.get("redundant", ()):
+            lines.append(f"  redundant: {source} also names {name}")
+    for suite, count in info.get("repeated", {}).items():
+        lines.append(f"Repeated {count} times: {suite}")
+    for suite in info.get("omitted", ()):
+        lines.append(f"Proposed omission: {suite}")
+    for level in ("warnings", "errors"):
+        lines.extend(f"{level}: {text}" for text in info[level])
+    for key in ("proposed", "effective"):
+        if key in info:
+            lines.append(f"{key.capitalize()} CI assignments (preview):")
+            for row in info[key]:
+                lines.append(
+                    f"  {row['suite']} [{row['environment']}] -> {row['provider']} / {row['job']} / {row['step']} ({row['command']})"
+                )
+    if controls := info.get("controls"):
+        lines.append("CI setup and gates (preview):")
+        for row in controls:
+            details = [
+                f"{key} {row[key]}"
+                for key in ("xcode", "runtime", "when")
+                if key in row
+            ]
+            suffix = f" [{', '.join(details)}]" if details else ""
+            lines.append(
+                f"  {row['provider']} / {row['job']} / {row['step']} ({row['command']}){suffix}"
+            )
+    return lines
+
+
 def describe(report: dict) -> str:
-    lines = [f"Selection: {report['mode']}"]
+    lines = []
+    if info := report.get("explanation"):
+        if info["hypothetical"]:
+            lines.append("Hypothetical edit (no tests run)")
+        lines.extend(ownership_lines(info))
+    lines += [f"Selection: {report['mode']}"]
     if report["fallback_reason"]:
         lines.append(f"Reason: {report['fallback_reason']}")
     lines.append(

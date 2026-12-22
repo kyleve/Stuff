@@ -47,6 +47,14 @@ class NativeEvidenceTests(unittest.TestCase):
             "name": CONFIG["workflow"],
             "pipeline_id": PIPELINE,
         }
+        self.setup = {
+            "id": "7217c144-998f-4963-8c74-04caeecb4b65",
+            "status": "success",
+            "pipeline_id": PIPELINE,
+            "name": "Select workflows",
+            "tag": "setup",
+        }
+        self.attempts = {"items": [self.setup, self.workflow]}
         self.values = {
             "pipeline.id": PIPELINE,
             "pipeline.project.git_url": "https://github.com/kyleve/Stuff",
@@ -80,6 +88,7 @@ class NativeEvidenceTests(unittest.TestCase):
             if workflow is None
             else workflow,
             f"pipeline/{PIPELINE}/values": self.values if values is None else values,
+            f"pipeline/{PIPELINE}/workflow": self.attempts,
         }
         if job_page is None:
             job_page = {"items": self.items}
@@ -116,6 +125,20 @@ class NativeEvidenceTests(unittest.TestCase):
         self.assertIsNone(
             self.evidence(self.statuses, base_sha="c" * 40, values=values)
         )
+
+    def test_reuse_requires_one_successful_setup_and_matching_continuation(self):
+        for items in (
+            [self.workflow],
+            [self.setup],
+            [self.setup, self.workflow, self.workflow],
+            [self.setup, self.setup, self.workflow],
+            [{**self.setup, "status": "canceled"}, self.workflow],
+            [{**self.setup, "pipeline_id": "stale"}, self.workflow],
+            [self.setup, {**self.workflow, "id": "stale"}],
+        ):
+            with self.subTest(items=items):
+                self.attempts["items"] = items
+                self.assertIsNone(self.evidence(self.statuses))
 
     def test_skipped_or_partial_pr_run_has_no_proof(self):
         for missing in range(len(self.statuses)):

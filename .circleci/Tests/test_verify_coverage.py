@@ -4,6 +4,7 @@ from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
 import os
+import subprocess
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -71,6 +72,7 @@ class VerificationTests(SelectionFixture):
 
     def test_full_fallback_without_preview_publishes_positive_evidence(self):
         self.env["CI_VALIDATION_SCOPE"] = "full"
+        self.setup_result = "unavailable"
         self.attach()
         output = io.StringIO()
         with patch.dict(os.environ, self.env), redirect_stdout(output):
@@ -83,6 +85,81 @@ class VerificationTests(SelectionFixture):
         self.assertEqual(proof["coverage"]["units-0"]["actual"], 2)
         self.assertIsNone(proof["coverage"]["units-0"]["omitted"])
         self.assertEqual(proof["coverage"]["snapshots-1"]["cases"], 1)
+        self.assertEqual(
+            proof["inventory"], {"units": 2, "snapshots": 2, "snapshot_suites": 3}
+        )
+        self.assertEqual(proof["snapshot_suites"], sorted(sum(self.full["shards"], [])))
+        self.assertEqual(proof["event"]["setup"]["result"], "unavailable")
+        self.assertFalse(proof["violation"])
+
+    def assert_blocked_after_full_coverage(self):
+        builder = self.attach()
+        self.assertTrue(builder["violation"])
+        self.assertEqual(builder["assignment"], self.full)
+        self.assertEqual(builder["requested"], "full")
+        self.summary.write_text("previous success")
+        error = io.StringIO()
+        with patch.dict(os.environ, self.env), redirect_stderr(error):
+            self.assertEqual(verify_coverage.main(), 1)
+        self.assertIn(
+            "Ownership violation despite complete full coverage", error.getvalue()
+        )
+        self.assertFalse(self.summary.exists())
+        self.intake.unlink()
+        with self.assertRaisesRegex(ValueError, "Missing worker"):
+            verify_coverage.verify(self.env)
+
+    def test_setup_only_violation_blocks_after_full_execution(self):
+        self.env["CI_VALIDATION_SCOPE"] = "full"
+        self.setup_result = "violation"
+        self.assert_blocked_after_full_coverage()
+        self.preview.assert_not_called()
+        self.guard.assert_called_once()
+
+    def test_missing_proposal_with_known_mac_violation_still_blocks(self):
+        self.report["explanation"].update(violation=True, reason="invalid_policy")
+        self.report["selected"] = []
+        self.preview.side_effect = subprocess.CalledProcessError(
+            1, "test", output=json.dumps(self.report)
+        )
+        self.assert_blocked_after_full_coverage()
+
+    def test_successful_preview_dropping_a_proposed_snapshot_still_blocks(self):
+        self.report["explanation"]["proposed"].pop()
+        self.preview.return_value = json.dumps(self.report)
+        self.assert_blocked_after_full_coverage()
+
+    def test_successful_preview_dropping_an_effective_unit_still_blocks(self):
+        self.report["explanation"]["effective"].pop(0)
+        self.preview.return_value = json.dumps(self.report)
+        self.assert_blocked_after_full_coverage()
+
+    def test_empty_selection_and_missing_proposal_cannot_hide_a_declared_consumer(self):
+        self.propose()
+        info = self.report["explanation"]
+        info["paths"]["A.swift"]["declarations"] = {".ciconfig": ["OneSnapshotTests"]}
+        del info["proposed"]
+        self.preview.return_value = json.dumps(self.report)
+        self.assert_blocked_after_full_coverage()
+
+    def test_manual_control_audits_without_an_extra_preview(self):
+        self.setup_result = "control"
+        self.env.update(
+            CI_EVENT="api", CI_MANUAL_FULL_GATE="true", CI_VALIDATION_SCOPE="full"
+        )
+        with patch.object(selection, "audit_ownership", self.original_audit):
+            self.preview.side_effect = subprocess.CalledProcessError(
+                1,
+                "test",
+                output=json.dumps(
+                    {"format_version": 1, "violation": True, "errors": ["shortcut"]}
+                ),
+            )
+            self.assert_blocked_after_full_coverage()
+        self.assertEqual(
+            self.preview.call_args.args[0], ["./test", "--audit-ownership", "--json"]
+        )
+        self.assertTrue((self.root / "ownership-audit.json").exists())
 
     @patch.object(selection, "POLICY", "test-only")
     def test_filtered_coverage_includes_explicit_empty_intake(self):

@@ -121,6 +121,35 @@ class SubwayArchiveTests(unittest.TestCase):
         self.assertEqual(self.plan(), "action=skip\nsha=\nchannel=\n")
         self.assert_publishes(before=self.repo.base)
 
+    def test_web_test_documentation_alone_still_publishes(self):
+        self.before = self.head
+        self.repo.write("SubwayMosaic/tests/Guide.md", "Run the browser tests")
+        self.head = self.repo.commit()
+        self.assert_publishes()
+
+    def test_editor_change_with_site_guides_still_skips_the_archive(self):
+        self.repo.write("Tools/InstallerKit/Site/Guide.md", "Installer site guide")
+        self.repo.write("Shared/Flyover/Web/tests/Guide.md", "Flyover test guide")
+        guides = self.repo.commit()
+        self.repo.write("SubwayMosaic/src/sign.ts", "third edit")
+        self.head = self.repo.commit()
+        self.assertEqual(self.plan(), "action=skip\nsha=\nchannel=\n")
+        self.assertEqual(self.plan(before=guides), "action=skip\nsha=\nchannel=\n")
+        self.repo.write("Tools/InstallerKit/Site/src/help.md", "Rendered content")
+        self.head = self.repo.commit()
+        self.assert_publishes()
+
+    def test_new_policy_or_unsafe_guide_cannot_earn_an_archive_skip(self):
+        path = "SubwayMosaic/tests/Guide.md"
+        self.repo.write(path, "Test guide")
+        (self.root / path).chmod(0o755)
+        self.head = self.repo.commit()
+        self.assert_publishes()
+        (self.root / path).chmod(0o644)
+        self.repo.write("SubwayMosaic/src/.ciconfig", "invalid")
+        self.head = self.repo.commit()
+        self.assert_publishes()
+
     def test_manual_forced_mixed_and_unverified_pushes_still_publish(self):
         self.assert_publishes(kind="workflow_dispatch")
         self.assert_publishes(forced=True)

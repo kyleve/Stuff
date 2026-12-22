@@ -63,10 +63,10 @@ The current classifier looks for a single category covering both edits. The prop
 
 ## Planning checkpoint
 
-- Updated 2026-12-22 against main `427dd0db6` and the pending classifier on #807 at `3df6e794e`.
-- Revised the five-phase proposal from `8f1556edb` on [#808](https://github.com/kyleve/Stuff/pull/808). On December 22 the owner approved inventorying and reorganizing CI jobs and required iOS CI to stay on CircleCI. Implementation awaits a new request.
+- Updated 2026-12-22 against main `427dd0db6` and the classifier on #807 at `3df6e794e`, merged as `f1138923d`.
+- Revised the five-phase proposal from `8f1556edb` on [#808](https://github.com/kyleve/Stuff/pull/808). On December 22 the owner approved inventorying and reorganizing CI jobs and required iOS CI to stay on CircleCI. The owner authorized phases 01 and 02 on 2026-12-22.
 - Discovery, [policy answers](#questions-and-resolutions) and [review](#plan-review) are recorded. [STU-407](https://linear.app/kve/issue/STU-407) is selected.
-- Integrated [Q-03](#q-03) across all five phases. Plans 01 and 02 are ready in order. On an execution request, [resume 01](01-explain-ownership.md#resume-point). Refine outlines 03–05 as evidence arrives.
+- Integrated [Q-03](#q-03) across all five phases. Executing [01](01-explain-ownership.md#resume-point) on #808 after merging #807 at `f1138923d`. Begin 02 after the phase 01 checks and review. Phases 03–05 await further authorization.
 
 ## User stories
 
@@ -126,7 +126,7 @@ The first total was 697.1 ms. These are independent medians. A combined selectio
 
 ### Existing boundaries
 
-[CircleCI setup](../../.circleci/config.yml) checks out only `Tools` and `.circleci`. Linux can inspect pinned Git objects but cannot depend on a complete working tree or SwiftPM. The Mac owns native selection. [The verifier](../../.circleci/verify_coverage.py) proves what ran. [The report reader](../../Tools/ci_cost_selection.py) currently reduces that proof to a scope label. If #807 lands, follow the same reader under `Tools/Reports/`.
+[CircleCI setup](../../.circleci/config.yml) checks out only `Tools` and `.circleci`. Linux can inspect pinned Git objects but cannot depend on a complete working tree or SwiftPM. The Mac owns native selection. [The verifier](../../.circleci/verify_coverage.py) proves what ran. [The report reader](../../Tools/Reports/ci_cost_selection.py) currently reduces that proof to a scope label.
 
 These are repository contracts. No external product claims or external research are required. Use the pins in [mise](../../.mise.toml), [Xcode](../../.xcode-version) and the lockfiles at execution time. Deterministic comparisons and identity checks cover the proposed read-only decisions. No new coordination protocol is planned. Reassess with the protocol skill before introducing mutable shared state or changing a modeled guarantee.
 
@@ -166,10 +166,10 @@ On 2026-12-22 the owner expanded the earlier focus on existing worker flags to i
 
 ## Review and delivery
 
-Current proposal **Map suites to CI jobs** · `6772d972-97c3-4486-8e26-ade02537ca3f` · [planning PR #808](https://github.com/kyleve/Stuff/pull/808) · phases 01–05. This revision adds explicit suite assignment and CircleCI ownership. No implementation has adopted it yet.
+Current proposal **Map suites to CI jobs** · `6772d972-97c3-4486-8e26-ade02537ca3f` · [planning PR #808](https://github.com/kyleve/Stuff/pull/808) · phases 01–05. This revision adds explicit suite assignment and CircleCI ownership. [Implementation PR #808](https://github.com/kyleve/Stuff/pull/808) adopts this revision for 01 and 02.
 
 Initial proposal **Repository layout and test ownership** · `ea1f0eb1-19a9-4f72-b0c3-49ebce3ae8ec` · phases 01, 02, 03, 04 and 05. [Planning PR #808](https://github.com/kyleve/Stuff/pull/808) contains the [reviewed proposal](https://github.com/kyleve/Stuff/tree/1557ed770c36d0ccd8476fe089d7766f1c7e9f36/Plans/2026-12-22-repository-ownership). Record the implementing PR and adopted revision with each phase. Continue this series in its open PR, linking back after merge.
 
 ## Outcome
 
-Planning only. No implementation, automation changes or repository moves have started.
+Implementation in progress. The coordinating agent owns local selection, integration and reporting on `codex/repository-ownership-plan` in worktree `8a1a`. The declarations, jobs and iosproof agents contributed Linux policy, GitHub execution checks and CircleCI verification respectively on this same branch. The site_inventory and phase1check agents checked the job inventory and release gates.

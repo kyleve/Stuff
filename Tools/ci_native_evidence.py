@@ -144,6 +144,28 @@ def validated_native_run(
     ):
         return None
 
+    # A successful verifier checks the setup handoff for this pipeline.
+    # Setup itself can fail after continuation, or a retry can replace the
+    # original workflow. Neither is evidence for reusing the PR attempt.
+    attempts = circle_get(f"pipeline/{pipeline_id}/workflow")
+    setups = [item for item in attempts["items"] if item.get("tag") == "setup"]
+    runs = [
+        item for item in attempts["items"] if item["name"] == jobs_config["workflow"]
+    ]
+    if (
+        attempts.get("next_page_token") is not None
+        or len(setups) != 1
+        or len(runs) != 1
+        or not re.fullmatch(UUID, setups[0]["id"])
+        or setups[0]["id"] == workflow_id
+        or runs[0]["id"] != workflow_id
+        or any(
+            item["pipeline_id"] != pipeline_id or item["status"] != "success"
+            for item in (setups[0], runs[0])
+        )
+    ):
+        return None
+
     # A slow workflow can post green results after a newer attempt failed.
     # Another validation started during this workflow makes reuse ambiguous.
     for status in statuses:

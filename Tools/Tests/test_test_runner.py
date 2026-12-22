@@ -35,6 +35,7 @@ class TestRunnerTests(unittest.TestCase):
         report = {
             "mode": "full",
             "fallback_reason": "unavailable history",
+            "explanation": {"violation": False},
             "selected": ["UITests"],
             "tla_specs": ["A", "B"],
             "host_tests": ["MrReviewHostTests"],

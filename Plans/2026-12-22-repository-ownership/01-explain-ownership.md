@@ -2,7 +2,7 @@
 
 A developer changes the installer website and sees an iOS snapshot bundle in the preview. They need to know that the site builds the HTML captured by the bundle. An unexplained “full” result sends them searching through workflows. Give them the cause, the consumer chain and the same answer in JSON.
 
-- Status: ready
+- Status: executing
 - Depends on: None. Start with the landed selector. [The pending path table in #807](https://github.com/kyleve/Stuff/pull/807) may change which routes are already safe to skip. Recheck its status before editing.
 - Shared context: [Overview](README.md)
 
@@ -174,18 +174,24 @@ If the comparison disagrees, retain the union or force full. Block a demonstrate
 
 ## Progress
 
-- [ ] Capture the baseline and inventory commands, suites, environments, assignments and evidence.
-- [ ] Implement inference, assignment comparison and explanations.
-- [ ] Verify both providers, the audit and failure records.
+- [x] Capture the baseline and inventory commands, suites, environments, assignments and evidence.
+- [x] Implement inference, assignment comparison and explanations.
+- [x] Verify both providers, the audit and failure records.
 - [ ] Review and publish the implementation with acceptance evidence.
 
 ## Execution record
 
-No implementation yet. [Planning measurements](README.md#how-expensive-is-an-ownership-check) describe existing code.
+2026-12-22 — #807 landed at `f1138923d`. Merged it into #808 at `67fd596fb` and ran `./test`. Architecture and host checks passed with no iOS bundles selected. PR feedback at `febcd2693` was empty at 16:05 UTC.
+
+The implementation on [#808](https://github.com/kyleve/Stuff/pull/808) adopts `6772d972-97c3-4486-8e26-ade02537ca3f`. The common graph produced the installer HTML chain in both previews. The actual PR preview against `origin/main` requested full coverage. Local selection and runner tests passed (88), as did CI discovery (256), a further five controls tests, CircleCI discovery (81), `./snapshot-shards check` (85 suites), ShellCheck, `npm run lint` and guidance checks. Replayed ordinary and scheduled decisions with fixtures. The provider handoff uses the existing pipeline and verifier. No new concurrent protocol or runner was added.
+
+Five consecutive `./test --audit-ownership --json` passes took 785, 481, 471, 476 and 488 ms internally. The 481 ms median is about 100 ms above the [earlier sample](README.md#how-expensive-is-an-ownership-check). Each matched 4,505 tracked paths with one `git ls-files` and one `swift package dump-package`. The inventory found 181 gaps and 62 global inputs. Gaps widen only when affected. The nightly comparison proposed 88 assignments against 93 invocations. It identified two publication cases, the editor check and unit run and the Flyover unit run twice each.
+
+Independent diff review found an empty selection could lose a known consumer, a broader run could be flagged in error, and the reduced CircleCI routes needed to verify the setup handoff. Regression tests and a second pass covered those fixes, nested declarations and the archive gate for guides. No change to signing permissions, publication or weekly automation. The first ordinary PR and changed-main nightly after merge remain live follow-ups before any phase 05 cutover.
 
 ## Resume point
 
-After an execution request, read the [checkpoint](README.md#planning-checkpoint), reconcile #807 and begin step 1.
+Publish the reviewed phase 01 changes, inspect the provider runs on #808 and begin the workspace migration.
 
 ## Outcome
 

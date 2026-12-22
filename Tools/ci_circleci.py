@@ -10,6 +10,7 @@ from urllib.error import HTTPError
 from urllib.request import Request
 
 from Tools.ci_changes import classify_changes, consistent_outputs
+from Tools.ci_circleci_policy import handoff, record
 from Tools.ci_native_evidence import UUID, public_circleci_get
 from Tools.circleci_pipeline import request_json
 from Tools.repository import repository_root
@@ -22,6 +23,7 @@ def push_forced(environ):
         environ.get("CI_EVENT") != "push"
         or environ.get("CI_BRANCH") != "main"
         or environ.get("CI_MANUAL_FULL_GATE") == "true"
+        or pipeline_id != environ.get("CI_PIPELINE_ID", pipeline_id)
         or not re.fullmatch(UUID, pipeline_id)
     ):
         return ""
@@ -68,18 +70,19 @@ def validation_scope(root, environ):
         )
     ):
         print("Manual or unverified event. Running full CI.", file=sys.stderr)
-        return "full"
-    if valid_pr:
-        checkout = subprocess.check_output(
-            ["git", "rev-parse", "HEAD"],
-            cwd=root,
-            text=True,
-            stderr=subprocess.PIPE,
-            timeout=10,
-        ).strip()
-        if checkout != environ["CI_CHECKOUT_SHA"]:
-            print("Wrong setup checkout. Running full CI.", file=sys.stderr)
-            return "full"
+        if manual:
+            return "full", "control", "intentional_full", ()
+        return "full", "unavailable", "unavailable_evidence", ()
+    checkout = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"],
+        cwd=root,
+        text=True,
+        stderr=subprocess.PIPE,
+        timeout=10,
+    ).strip()
+    if checkout != environ["CI_CHECKOUT_SHA"]:
+        print("Wrong setup checkout. Running full CI.", file=sys.stderr)
+        return "full", "unavailable", "checkout_mismatch", ()
     decision = classify_changes(
         root,
         event=event,
@@ -94,49 +97,75 @@ def validation_scope(root, environ):
         force=manual,
     )
     print(decision.reason, file=sys.stderr)
+    if decision.violation:
+        return (
+            "full",
+            "violation",
+            decision.reason_code or "invalid_policy",
+            decision.examples,
+        )
     if decision.model_error or not consistent_outputs(decision.outputs()):
-        return "full"
+        return "full", "unavailable", "unavailable_evidence", decision.examples
+    scope = "full"
     if decision.selection == "reused":
-        return "skip"
-    if valid_pr:
+        scope = "skip"
+    elif valid_pr:
         if not decision.run_native:
-            return "skip"
-        if decision.selection == "review":
-            return "mr_review"
-        if decision.selection == "native":
-            return "candidate"
-    return "full"
+            scope = "skip"
+        elif decision.selection == "review":
+            scope = "mr_review"
+        elif decision.selection == "native":
+            scope = "candidate"
+    reason = decision.reason_code or decision.selection
+    if reason in {"full", "unavailable_evidence"}:
+        return "full", "unavailable", "unavailable_evidence", decision.examples
+    return scope, "checked", reason, decision.examples
 
 
 def continue_pipeline(root, environ, transport):
+    path = root / "ci-setup-decision.json"
+    record(path, environ, "setup", "full", "unavailable_evidence")
     key = environ.get("CIRCLE_CONTINUATION_KEY")
     if not key:
         raise ValueError("Missing continuation key")
     configuration = (root / ".circleci/continue.yml").read_text()
     try:
-        scope = validation_scope(root, environ)
+        scope, result, reason, examples = validation_scope(root, environ)
     except Exception as error:
         # A failed preflight can widen validation, never cancel continuation.
         print(
             f"Cannot select validation ({type(error).__name__}). Running full CI.",
             file=sys.stderr,
         )
-        scope = "full"
-    transport(
-        Request(
-            "https://circleci.com/api/v2/pipeline/continue",
-            method="POST",
-            headers={"Content-Type": "application/json"},
-            data=json.dumps(
-                {
-                    "continuation-key": key,
-                    "configuration": configuration,
-                    # Leave publication and manual parameters inherited from setup.
-                    "parameters": {"validation_scope": scope},
-                }
-            ).encode(),
+        scope, result, reason, examples = (
+            "full",
+            "unavailable",
+            "unavailable_evidence",
+            (),
         )
+    record(path, environ, "setup", scope, reason, examples)
+    ownership = handoff(environ, scope, result, environ["CIRCLE_WORKFLOW_JOB_ID"])
+    request = Request(
+        "https://circleci.com/api/v2/pipeline/continue",
+        method="POST",
+        headers={"Content-Type": "application/json"},
+        data=json.dumps(
+            {
+                "continuation-key": key,
+                "configuration": configuration,
+                # Leave publication and manual parameters inherited from setup.
+                "parameters": {
+                    "validation_scope": scope,
+                    "ownership_result": ownership,
+                },
+            }
+        ).encode(),
     )
+    try:
+        transport(request)
+    except Exception:
+        record(path, environ, "continuation", scope, reason, examples)
+        raise
 
 
 def main():

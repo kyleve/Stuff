@@ -9,6 +9,8 @@ import re
 import subprocess
 import sys
 
+from Tools.ci_decision import record_classification
+from Tools.ci_declarations import InvalidDeclaration, load_declarations, ownership_input
 from Tools.ci_followup import validated_followup
 from Tools.ci_merge_validation import MissingMergeEvidence, validated_merge
 from Tools.ci_paths import (
@@ -81,6 +83,9 @@ class Decision:
     review_available: bool = False
     all_models: bool = False
     model_error: bool = False
+    violation: bool = False
+    reason_code: str = ""
+    examples: tuple[str, ...] = ()
 
     @property
     def skip_validation(self):
@@ -129,10 +134,23 @@ class Decision:
             "selection": self.selection,
             **{name: str(flag).lower() for name, flag in flags.items()},
             "tla_specs": " ".join(self.tla_specs),
+            # Keep the model step runnable. Verification requires an explicit
+            # false result even after all selected models have passed.
+            "violation": str(self.violation).lower(),
         }
 
 
-def full(reason, *, specs=(), all_models=False, model_error=False, nightly=False):
+def full(
+    reason,
+    *,
+    specs=(),
+    all_models=False,
+    model_error=False,
+    nightly=False,
+    reason_code="",
+    examples=(),
+    violation=False,
+):
     return Decision(
         "nightly" if nightly else "full",
         reason,
@@ -142,6 +160,9 @@ def full(reason, *, specs=(), all_models=False, model_error=False, nightly=False
         run_mosaic_browser=True,
         all_models=all_models,
         model_error=model_error,
+        reason_code=reason_code,
+        examples=examples,
+        violation=violation,
     )
 
 
@@ -190,11 +211,24 @@ def consistent_outputs(outputs):
 
 def diff_inputs(raw_diff, scope="PR"):
     """Classify the non-model work. Every affected concern is additive."""
-    if not raw_diff:
+    return _inputs(list(raw_changes(raw_diff)), scope)
+
+
+def path_inputs(paths, *, unsafe=()):
+    """Preview baseline worker flags before applying declarations and widening."""
+    unsafe = set(unsafe)
+    return _inputs(
+        [(path, (b"120000" if path in unsafe else b"100644",)) for path in paths],
+        "preview",
+    )
+
+
+def _inputs(changes, scope):
+    if not changes:
         return full(f"Empty {scope} diff. Running full CI.", all_models=True)
     ordinary = []
     models = set()
-    for path, modes in raw_changes(raw_diff):
+    for path, modes in changes:
         if regular_modes(modes):
             if documentation_path(path):
                 continue
@@ -296,12 +330,120 @@ def review_runner(root, head):
     return runner.startswith((b"100644 blob ", b"100755 blob "))
 
 
+def _git_revision(root, *args):
+    revision = subprocess.check_output(
+        ["git", *args], cwd=root, text=True, stderr=subprocess.PIPE, timeout=30
+    ).strip()
+    if not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise ValueError("Missing or ambiguous revision")
+    return revision
+
+
+def _missing_independent(decision, changed):
+    """Check the combined assignment against each established solo route."""
+    assigned = decision.outputs()
+    checked = set()
+    for path in sorted(changed):
+        rule = independent_input(path)
+        if not rule or rule.selection in checked:
+            continue
+        checked.add(rule.selection)
+        expected = Decision(
+            rule.selection, "", run_mosaic_browser=rule.selection == "mosaic"
+        ).outputs()
+        # The ordinary web and tool jobs already include Mosaic checks and
+        # publication tests. The browser still requires its own step.
+        if assigned["run_web_checks"] == assigned["run_tools"] == "true":
+            expected.pop("run_mosaic_checks")
+        for flag, value in expected.items():
+            if (
+                flag.startswith("run_")
+                and value == "true"
+                and assigned.get(flag) != "true"
+            ):
+                return path, flag
+    return None
+
+
+def _ownership(root, decision, revisions, changed, *, divergent=()):
+    if not divergent and (missing := _missing_independent(decision, changed)):
+        path, flag = missing
+        return full(
+            f"Selection omitted {flag} for {path!r}. Running full CI and blocking validation.",
+            violation=True,
+            examples=(path,),
+            reason_code="unsafe_omission",
+        )
+    try:
+        declarations = load_declarations(root, *revisions)
+    except InvalidDeclaration as error:
+        return full(
+            f"{error}. Running full CI and blocking validation.",
+            specs=decision.tla_specs,
+            violation=True,
+            examples=(error.path,),
+            reason_code="invalid_policy",
+            all_models=decision.all_models,
+            nightly=decision.selection == "nightly",
+        )
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        return full(
+            f"Cannot verify ownership ({type(error).__name__}). Running full CI.",
+            specs=decision.tla_specs,
+            reason_code="unavailable_evidence",
+            all_models=decision.all_models,
+            nightly=decision.selection == "nightly",
+        )
+    if divergent:
+        return full(
+            "The merge changed selection inputs. Running full CI.",
+            reason_code="checkout_mismatch",
+            examples=tuple(sorted(divergent)[:5]),
+            specs=decision.tla_specs,
+            all_models=decision.all_models,
+            nightly=decision.selection == "nightly",
+        )
+    global_inputs = sorted(path for path in changed if ownership_input(path))
+    if global_inputs:
+        return full(
+            f"Ownership input changed: {global_inputs[0]!r}. Running full CI.",
+            reason_code="global_input",
+            examples=tuple(global_inputs[:5]),
+        )
+    for path in sorted(changed):
+        if names := declarations.consumers(path):
+            return full(
+                f"{path!r} declares {', '.join(sorted(names))}. Running full CI.",
+                reason_code="declared_consumer",
+                examples=(path,),
+            )
+    unsafe = sorted(path for path, regular in changed.items() if not regular)
+    if unsafe and decision.selection == "native":
+        return replace(decision, reason_code="unsafe_mode", examples=tuple(unsafe[:5]))
+    return decision
+
+
+def _docs_only(root, earlier, later):
+    raw = raw_diff(root, f"{earlier}..{later}")
+    decision = diff_inputs(raw)
+    if not decision.skip_validation:
+        return False
+    return _ownership(
+        root,
+        decision,
+        (earlier, later),
+        {path: regular_modes(modes) for path, modes in raw_changes(raw)},
+    ).skip_validation
+
+
 def classify_diff(root, base, head, *, pull_request, checkout=None):
     scope = "PR" if pull_request else "push"
     try:
         if not all(re.fullmatch(r"[0-9a-f]{40}", sha) for sha in (base, head)):
             raise ValueError("Missing commit identity")
-        if not pull_request:
+        if pull_request:
+            start = _git_revision(root, "merge-base", "--all", base, head)
+        else:
             subprocess.run(
                 ["git", "merge-base", "--is-ancestor", base, head],
                 cwd=root,
@@ -309,20 +451,50 @@ def classify_diff(root, base, head, *, pull_request, checkout=None):
                 check=True,
                 timeout=10,
             )
-        revisions = f"{base}...{head}" if pull_request else f"{base}..{head}"
-        raw = raw_diff(root, revisions)
+            start = base
+        raw = raw_diff(root, f"{start}..{head}")
         decision = diff_inputs(raw, scope)
         changed = {path: regular_modes(modes) for path, modes in raw_changes(raw)}
-        if decision.run_native:
+        revisions = [start, head]
+        divergent = set()
+        # A rename on main can move a Markdown edit into another owner's
+        # directory without touching that directory in the branch diff.
+        if pull_request and (start != base or checkout and checkout != head):
+            merged = checkout or _git_revision(
+                root, "merge-tree", "--write-tree", base, head
+            )
+            if not re.fullmatch(r"[0-9a-f]{40}", merged):
+                raise ValueError("Missing merge identity")
+            revisions += [base, merged]
+            merged_diff = raw_diff(root, f"{base}..{merged}")
+            if merged_diff != raw:
+                divergent.update(changed)
+                for path, modes in raw_changes(merged_diff):
+                    divergent.add(path)
+                    changed[path] = changed.get(path, True) and regular_modes(modes)
+            divergent.update(
+                path
+                for path, _ in raw_changes(raw_diff(root, f"{head}..{merged}"))
+                if ownership_input(path)
+            )
+        decision = _ownership(root, decision, revisions, changed, divergent=divergent)
+        if decision.run_native and not decision.violation:
             runner = review_runner(root, head)
             if decision.selection == "review" and not runner:
                 decision = full("Mr Review is unavailable. Running full CI.")
             decision = replace(decision, review_available=runner)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
-        return full(
+        decision = full(
             f"Cannot classify the {scope} ({type(error).__name__}). Running full CI.",
             all_models=True,
+            reason_code="unavailable_evidence",
         )
+        # A missing base must not erase a clear violation in the available head.
+        if re.fullmatch(r"[0-9a-f]{40}", head):
+            checked = _ownership(root, decision, (head,), {})
+            if checked.violation:
+                return checked
+        return decision
     try:
         models, fallback = affected_models(root, head, changed)
         if fallback and checkout is not None and checkout != head:
@@ -332,11 +504,13 @@ def classify_diff(root, base, head, *, pull_request, checkout=None):
             merged, _ = affected_models(root, checkout, changed)
             models.update(merged)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
+        if decision.violation:
+            return replace(decision, model_error=True)
         return full(
             f"Cannot verify affected models ({error}). Running full CI.",
             model_error=True,
         )
-    if fallback:
+    if fallback and not decision.violation:
         decision = full(f"{fallback}. Running full CI.")
     return replace(
         decision,
@@ -356,6 +530,29 @@ def check_checkout(root, head, checkout, decision):
     ).strip()
     if actual != checkout:
         raise ValueError("The checked-out commit differs from the event checkout")
+    # CI must evaluate the same policy it executes. A local override in a
+    # GitHub checkout cannot justify reusing a proof from a pinned tree.
+    if not decision.violation:
+        dirty = {
+            path
+            for path, _ in raw_changes(raw_diff(root, checkout))
+            if ownership_input(path)
+        }
+        untracked = subprocess.check_output(
+            ["git", "ls-files", "--others", "--exclude-standard", "-z"],
+            cwd=root,
+            stderr=subprocess.PIPE,
+            timeout=15,
+        )
+        dirty.update(
+            os.fsdecode(name)
+            for name in untracked.split(b"\0")
+            if ownership_input(os.fsdecode(name))
+        )
+        if dirty:
+            decision = _ownership(
+                root, decision, (":index", ":worktree"), {}, divergent=dirty
+            )
     names = decision.tla_specs
     if decision.all_models:
         models, _ = affected_models(root, checkout, {}, full=True)
@@ -397,7 +594,12 @@ def nightly_checkout(root, env):
         root,
         sha,
         sha,
-        full("Running full nightly validation.", all_models=True, nightly=True),
+        _ownership(
+            root,
+            full("Running full nightly validation.", all_models=True, nightly=True),
+            (sha,),
+            {},
+        ),
     )
 
 
@@ -406,8 +608,10 @@ def matches_schedule(outputs, root, env):
         return outputs["selection"] != "nightly"
     # A successful check of a strict subset cannot attest to the full catalog.
     required = nightly_checkout(root, env)
+    if required.violation:
+        return False
     if outputs["selection"] == "reused":
-        return env.get("GITHUB_RUN_ATTEMPT") == "1"
+        return not required.reason_code and env.get("GITHUB_RUN_ATTEMPT") == "1"
     return outputs["selection"] == "nightly" and outputs["tla_specs"] == " ".join(
         required.tla_specs
     )
@@ -432,7 +636,13 @@ def classify_changes(
         or event not in {"pull_request", "push"}
         or (event == "push" and (branch != "main" or push_forced != "false"))
     ):
-        decision = full("Full CI requested by this event.", all_models=True)
+        decision = full(
+            "Full CI requested by this event.",
+            all_models=True,
+            reason_code="intentional_full",
+        )
+        if re.fullmatch("[a-f0-9]{40}", head):
+            decision = _ownership(root, decision, (head,), {})
     else:
         decision = classify_diff(
             root, base, head, pull_request=event == "pull_request", checkout=checkout
@@ -441,15 +651,23 @@ def classify_changes(
         try:
             decision = check_checkout(root, head, checkout, decision)
         except (OSError, ValueError, subprocess.SubprocessError) as error:
+            if decision.violation:
+                return replace(decision, model_error=True)
             return full(
                 f"Cannot verify checkout ({error}). Running full CI.", model_error=True
             )
-    if force or decision.model_error:
+    if force or decision.model_error or decision.violation:
         return decision
     if event == "push" and branch == "main" and push_forced == "false":
+        if base and decision.selection == "full":
+            return decision
+
+        landed = None
 
         def classify_push(before):
-            return classify_diff(root, before, head, pull_request=False)
+            nonlocal landed
+            landed = classify_diff(root, before, head, pull_request=False)
+            return landed
 
         try:
             evidence = validated_merge(
@@ -470,13 +688,15 @@ def classify_changes(
             )
         if evidence:
             return Decision("reused", evidence)
+        if landed and landed.selection == "full":
+            return landed
         return full(
             "No matching PR validation. Running full CI.", specs=decision.tla_specs
         )
     if decision.can_reuse and repository and re.fullmatch(r"[1-9][0-9]*", pr_number):
 
         def docs_only(earlier, later):
-            return diff_inputs(raw_diff(root, f"{earlier}..{later}")).skip_validation
+            return _docs_only(root, earlier, later)
 
         try:
             evidence = validated_followup(
@@ -503,6 +723,7 @@ def classify_changes(
 
 
 def write_decision(decision):
+    record_classification(decision, os.environ)
     print(decision.reason, file=sys.stderr)
     if decision.model_error:
         return 1

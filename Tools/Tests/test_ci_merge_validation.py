@@ -112,6 +112,24 @@ class MergedValidationTests(unittest.TestCase):
         )
         self.sleep.assert_not_called()
 
+    def test_landed_guide_inherits_native_consumer_with_or_without_push_base(self):
+        self.repo.write(
+            "Tests/Project.swift",
+            'unitTests(name: "ToolsSnapshotTests", sources: .paths(["//Tools/**"]))',
+        )
+        self.repo.write(
+            "Docs/.ciconfig", '{"version":1,"alsoTests":["ToolsSnapshotTests"]}'
+        )
+        self.before = self.repo.commit()
+        self.squash("declared", "Docs/Sub/Guide.md", "rendered guide")
+        self.responses["activity?ref=refs/heads/main&per_page=1"] = [self.main_update()]
+        for before in (self.before, ""):
+            result = self.classify(base=before)
+            self.assertEqual(result.reason_code, "declared_consumer")
+            self.assertEqual(result.selection, "full")
+        self.actions.assert_not_called()
+        self.native.assert_not_called()
+
     def test_documentation_proof_requires_the_entire_push_and_both_providers(self):
         result = self.classify(base=self.before)
         self.assertTrue(result.skip_validation)

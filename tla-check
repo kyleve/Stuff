@@ -191,10 +191,15 @@ main() {
 
     ensure_tools
 
-    local spec failed=false
+    local spec failed=false status
     for spec in "${specs[@]}"; do
+        status=0
         if ! run_spec "$spec"; then
             failed=true
+            status=1
+        fi
+        if [[ "${CI_OBSERVE_SUITES:-}" == true ]]; then
+            python3 -m Tools.ci_observation result "tla:$spec" "$status" || failed=true
         fi
     done
 
