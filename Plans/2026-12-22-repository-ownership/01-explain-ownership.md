@@ -14,8 +14,8 @@ Extend the existing selector with an explanation for a path or diff, an ownershi
 
 | Stage | Existing owner | Proposed responsibility |
 | --- | --- | --- |
-| 1. Classify | Linux on GitHub and CircleCI | Keep only established skips with complete evidence. Send possible native work to the Mac. |
-| 2. Resolve native work | Mac builder and local `./test` | Explain consumers with SwiftPM and Tuist. Widen on uncertainty and flag omissions. |
+| 1. Classify | Linux on GitHub and CircleCI | Keep only established skips with complete evidence. Send possible iOS work to CircleCI. |
+| 2. Resolve native work | CircleCI Mac builder and local `./test` | Explain consumers with SwiftPM and Tuist. Widen on uncertainty and flag omissions. |
 | 3. Verify execution | CircleCI verifier and GitHub job checks | Compare assignments with what ran. Keep failure reports separate from proof. |
 
 ### When a declaration is justified
@@ -56,6 +56,36 @@ Read [Tools rules](../../Tools/AGENTS.md), [targets](../../.agents/references/ta
 
 Extend the existing Git fixtures with a conventional new native module, test-only and production changes, both installer icons, website inputs, tooling, shared test fixtures, model-only, documentation, mixed changes, a host-only consumer and the snapshot plan. Capture baseline worker flags, models, host checks, bundles, suites and reuse eligibility. Use the same revisions, inventory and event for each comparison.
 
+### Map suites to workers
+
+A successful “Host-side regression tests” step currently wraps several checks behind `./test --skip-architecture PeriscopeMacrosTests`. For example, [the wrapper](../../test) skips the Flyover command if its script is missing. The [GitHub evidence reader](../../Tools/ci_actions_evidence.py) can see a passing host step even though the command never ran.
+
+1. Enumerate the commands in [GitHub Actions](../../.github/workflows/ci.yml), [CircleCI setup](../../.circleci/config.yml) and [continuation](../../.circleci/continue.yml). Follow wrappers and script calls. Record each command’s triggers, required toolchain, fixtures and setup dependencies. Cover lint, TLA+, tool discovery, web checks, architecture, host checks and native assignments. Identify orchestration, installation, publication and verification steps separately.
+2. Derive a stable suite identity from its existing test target, workspace script, named model or discovery root. Expand wildcard workspace calls and discovery to the same identities as direct calls. For example, match a named Subway Mosaic publication case to that same Python test inside discovery. For commands with no discoverable identity, give the check one stable name at its existing owner. Reuse [the validation job catalog](../../Tools/ci-validation-jobs.json) for provider and step names. Keep commands in trusted repository code. Never copy job names or executable commands into `.ciconfig`.
+3. For each event, union required suites and retain all input reasons. Expand each suite into its required environments, including each configured Playwright project. Two viewports can use the same browser engine. Propose one assignment for each suite and environment per attempt. Distinct shards must partition their suites. Model intentional repetitions explicitly, including their purpose, and identify retries by attempt. Never accept another attempt’s partial output to fill a gap.
+4. Compare expected work with the actual workflow conditions, invoked commands and reported coverage. Preserve a separate view of observed execution, including skipped, failed and unverified checks. Report existing repeats without failing or removing them in 01. Block a new unsafe omission or ineligible provider. Reject an unexplained duplicate in a proposed assignment before enabling it.
+
+For a step that wraps multiple suites, have the existing runner report each child’s identity and result. Bind them to the job, attempt and checkout. Compare them with the effective assignment in a required verification step before the job can pass. Teach the catalog and evidence reader to require that step for reuse. A missing child, failed child or stale result must fail verification even when the wrapper exits successfully. Count every invocation so a repeat stays visible.
+
+For example, an edit to Flyover’s web styles plus a Bumper rule test should propose both sets of checks without an iOS job when neither input has a native consumer. In 01 keep running any broader work required by the current classifier. In [05](05-weekly-audit.md), allow the narrower result only after verifying every omission. Adding an iOS test to the same diff must always include CircleCI.
+
+| Illustrative check | Required execution | Where to look for proof |
+| --- | --- | --- |
+| Flyover workspace unit tests | Node, once even if the shell regression is needed | Selected GitHub step and workspace test result |
+| `PeriscopeMacrosTests` | macOS host | GitHub host result |
+| `WhereCoreTests` | CircleCI iOS simulator | Build manifest, unit report and verifier |
+| `ToolsSnapshotTests` | CircleCI iOS simulator and fixture inputs | Assigned snapshot suites and all shard reports |
+
+Include the suite key, command identity, required environment, provider, job and step or shard in the explanation. Show proposed and effective assignments separately while the old coverage floor applies. For dynamic assignments identify the resolving worker until it has selected the shard. A local preview cannot claim a hosted result.
+
+### The iOS provider is mandatory
+
+Route hosted iOS builds, simulator inventory, unit tests, UI tests and snapshots exclusively through [CircleCI](../../.circleci/continue.yml). Preserve the shared builder, unit worker, four snapshot workers including intake, explicit empty reports and Linux verifier. Keep focused Mr Review validation on its own CircleCI route. The GitHub nightly job requests and verifies CircleCI’s full run. Keep captures, audience builds and archives on their existing CircleCI paths with their separate gates.
+
+Validate the provider **and** the pinned Xcode and applicable simulator runtime. Unavailable or mismatched infrastructure leaves iOS coverage unverified. Block success and retry on CircleCI. A GitHub Mac, host result, diagnostic or earlier attempt cannot supply a missing result for the current run. This applies equally to ordinary, mixed, focused, manual, nightly and fallback runs. Keep [verified reuse](#keep-documentation-reuse-honest) separate. It can excuse a new run only under the existing rules and must identify the original proof.
+
+GitHub can run host Swift checks, conditional Mac Catalyst builds and the [unsigned installer preflight](../../Tools/InstallerKit/signing_preflight.rb). That preflight queries schemes and iOS build settings. Check the operation and destination, since an SDK reference alone is not a build. GitHub’s assignment audit is read-only. It never compiles an iOS target or launches a simulator.
+
 ### 2. Resolve once and explain the result
 
 Share path facts through [ci_paths.py](../../Tools/ci_paths.py). Keep event and worker decisions in [ci_changes.py](../../Tools/ci_changes.py) and native dependencies on macOS. Compute a single set of reasons with each consumer’s source, relevant edges and fallback category. Reuse that result for execution and display.
@@ -68,7 +98,9 @@ Extend [test](../../test) and [test_runner.py](../../Tools/test_runner.py). Docu
 ./test --dry-run --json --base origin/main
 ```
 
-The first two are read-only, single-path questions against the current checkout. Label them hypothetical. Reject escaping paths and incompatible execution or revision options. The third explains the actual diff, retaining staged, unstaged and untracked handling and the existing pinned `--head` mode. Keep the version 2 top-level contract consumed by [CircleCI](../../.circleci/selection.py). Add an independently versioned explanation object keyed by path with owners, provenance, consumer chains, included checks and reason codes. Keep the selected and skipped inventories, base and head identity, and explain decisions made for the whole diff once. Stable ordering and one JSON document on stdout let tools compare runs. Send diagnostics to stderr.
+The first two are read-only, single-path questions against the current checkout. Label them hypothetical. Reject escaping paths and incompatible execution or revision options. The third explains the actual diff, retaining staged, unstaged and untracked handling. With `--head` the diff is pinned but the [graph](../../Tools/test_selection.py) reads the current checkout’s manifests. Label both sources. If those inputs differ from the requested head, widen and require a matching checkout before using the result as proof.
+
+Keep the version 2 top-level contract consumed by [CircleCI](../../.circleci/selection.py). Add an independently versioned explanation object keyed by path with owners, provenance, consumer chains, included checks and reason codes. Keep the selected and skipped inventories, base and head identity, and explain decisions made for the whole diff once. Stable ordering and one JSON document on stdout let tools compare runs. Send diagnostics to stderr.
 
 For the example, both views should show site source → generated HTML → `ToolsSnapshotTests` plus the applicable web checks. Distinguish predicted checks from verified execution. An unknown input must name the gap and explain full coverage. Neither preview starts validation.
 
@@ -82,15 +114,16 @@ Before any skip, both Linux classifiers must account for applicable declarations
 
 Resolve applicable declarations before classifying Markdown, including in the local preview. Keep top-level `Plans/` inert under the [tools contract](../../Tools/AGENTS.md). Never load a declaration from it or treat a plan artifact as a build input. A configuration change anywhere else must not take the documentation shortcut.
 
-Today the `docs_only` callback in [ci_changes.py](../../Tools/ci_changes.py) sees a raw diff. Give it both tree identities so [follow-up reuse](../../Tools/ci_followup.py) checks inherited consumers for each pair of branch commits **and** each pair of prospective merge trees. Reclassify the whole [landed range](../../Tools/ci_merge_validation.py) with the same resolver. Decline reuse on uncertainty. In `Tools.Tests.test_ci_followup` add a passing mixed PR followed only by a Markdown edit in a directory whose `.ciconfig` names `ToolsSnapshotTests`. The earlier pass cannot cover it. Also test a rename on main that moves the Markdown into that directory only in the prospective merge, an unrelated guide that still qualifies and inert example files in `Plans/`.
+The `docs_only` callback in [ci_changes.py](../../Tools/ci_changes.py) receives both revisions but passes only their diff to the classifier. Pass both identities through to the resolver so [follow-up reuse](../../Tools/ci_followup.py) checks inherited consumers for each pair of branch commits **and** each pair of prospective merge trees. Reclassify the whole [landed range](../../Tools/ci_merge_validation.py) with the same resolver. Decline reuse on uncertainty. In `Tools.Tests.test_ci_followup` add a passing mixed PR followed only by a Markdown edit in a directory whose `.ciconfig` names `ToolsSnapshotTests`. The earlier pass cannot cover it. Also test a rename on main that moves the Markdown into that directory only in the prospective merge, an unrelated guide that still qualifies and inert example files in `Plans/`.
 
 ### Where a blocking finding survives a full run
 
 Today a failed Mac preview can become an ordinary full run. A shortcut assertion can also stop the builder before tests run. Preserve a proven policy violation independently of the decision to widen. Keep it in the required job result or validated handoff, never only in best-effort reporting data.
 
-- **Linux** rejects malformed declarations and demonstrably missing independent work before any skip or reuse. Fail GitHub’s classifier verification so [required lint and the fallback workers](../../.github/workflows/ci.yml) run. CircleCI setup must still request full continuation. Preserve the cheap documentation route when proven safe.
+- **Linux** rejects malformed declarations and demonstrably missing independent work before any skip or reuse. Fail GitHub’s classifier verification so [required lint and the fallback workers](../../.github/workflows/ci.yml) run. Preserve the cheap documentation route when proven safe.
+- **CircleCI setup** currently passes only `validation_scope` to [continuation](../../.circleci/continue.yml). A full scope bypasses the Mac preview, so a violation discovered only on Linux could disappear. Request full validation and pass the policy result separately through continuation. Bind it to the pipeline, event and checkout. Require the builder to validate and carry it forward even without a preview. Reject a missing or mismatched handoff. An unavailable comparison requests full without inventing a policy violation.
 - **On GitHub’s existing Mac job**, check native roots against shortcuts on ownership changes and check the proposed assignment when native work is in scope. Fetch the necessary pinned revisions for that comparison. Respect the distinction between the head and GitHub’s prospective merge. Preserve a blocking result through the other host steps, then fail the required job. A Linux-only shortcut cannot depend on a later Mac check that it would skip.
-- **On CircleCI’s Mac builder**, separate verified violations from ordinary preview errors in `preview` and `prepare`. When the inventory is valid, select full, bind the blocking result to the existing versioned selection record and validate it in the workers and verifier. After checking the full reports, `verify-coverage` must fail on the violation without publishing reusable success. Reject a missing or inconsistent required result. If the full inventory itself is invalid, fail immediately rather than claim coverage. Update both providers’ evidence readers and workflow fixtures with the new checks.
+- **On CircleCI’s Mac builder**, separate verified violations from ordinary preview errors in `preview` and `prepare`. For a violation from either setup or the Mac with a valid inventory, select full, bind the blocking result to the existing versioned selection record and validate it in the workers and verifier. After checking the full reports, `verify-coverage` must fail on the violation without publishing reusable success. Reject a missing or inconsistent required result. If the full inventory itself is invalid, fail immediately rather than claim coverage. Update both providers’ evidence readers and workflow fixtures with the new checks.
 
 Do not start another Mac job for the audit. The providers can discover different failures on their own checkouts. Each must widen where possible and block on its own demonstrated violation. Neither may depend on the other finishing first.
 
@@ -110,8 +143,11 @@ Run from the repository root. Add direct policy tests and public command fixture
 
 | Requirement | Procedure | Evidence |
 | --- | --- | --- |
-| R-01, R-02 | Run the three previews above and `python3 -m unittest Tools.Tests.test_test_selection Tools.Tests.test_selection_ownership Tools.Tests.test_test_runner` | Text and decoded JSON agree on owners and reasons. Registry-only additions work, overlapping owners survive, unknown and deleted paths explain widening. No execution calls. |
+| R-01, R-02 | Run the three previews above and `python3 -m unittest Tools.Tests.test_test_selection Tools.Tests.test_selection_ownership Tools.Tests.test_test_runner` | Text and decoded JSON agree on owners and reasons. Registry-only additions work, overlapping owners survive, unknown and deleted paths explain widening. A pinned diff with locally altered manifests explains the mismatch and cannot justify a skip. No execution calls. |
 | R-03, X-01, X-03 | `python3 -m unittest discover -s Tools/Tests -p 'test_ci_*.py'` | Sparse and complete checkouts agree. Exercise invalid and inherited declarations, unsafe modes, renamed inputs, diverging merge trees, missing proofs, manual and nightly runs. A gap warns. An omitted consumer blocks. |
+| R-09, R-10, X-05 | In the CI suites above, exercise [the mixed web and Bumper case](README.md#which-tests-belong-to-which-job), add a native edit, then mutate the provider to GitHub with matching Xcode. Exercise missing CircleCI proof, wrong runtime, duplicate invocations and cross-attempt results. | The independent union has no proposed iOS assignment. The native variant requires CircleCI. Invalid assignments and missing required proof cannot pass. Legitimate host preflight and control jobs remain valid. |
+| R-09 | In `Tools.Tests.test_ci_workflows` and `Tools.Tests.test_ci_actions_evidence`, make a successful wrapper omit, fail or repeat one child. Run the same publication test by name and via discovery. | A missing or failed child blocks success and reuse. Both calls to the same test share one identity and appear twice. An existing repeat is reported. A new proposed duplicate must be resolved before adoption. |
+| R-03, R-04 | In `Tools.Tests.test_ci_circleci` and the CircleCI tests below, replay a setup-only violation and an unavailable comparison with identical successful full reports. Drop or alter the handoff. | Both request full. The violation still fails verification and prevents reuse. An ordinary fallback can pass. Missing or mismatched results cannot pass. |
 | R-04 | `python3 -m unittest discover -s .circleci/Tests -p 'test_*.py'` and `./snapshot-shards check` | Inject a known native omission. Both Mac checks stay red despite complete full reports. An unavailable preview instead requests full with a diagnostic. Stale IDs, cancellation and missing evidence cannot authorize a skip. Check empty assignments and failures before coverage. |
 | R-03, R-04 | Run `./test --audit-ownership --json` five times. Inspect the policy PR and replay an ordinary PR and a scheduled run in fixtures before merge. | Inventory agrees with Git and the existing graph. Record timings, provider links and proof of no new runner. Compare every baseline case before adopting any reduction. |
 | X-02, X-04 | `./shellcheck`, `mise exec -- npm run lint`, `mise exec -- ./sync-agents --check` and inspect the diff | Existing delivery gates and weekly automation remain unchanged. |
@@ -124,7 +160,7 @@ If the comparison disagrees, retain the union or force full. Block a demonstrate
 
 ## User stories and requirements
 
-[US-01, US-03 and US-04](README.md#user-stories) map to [R-01 through R-04](README.md#requirements). [Q-02](README.md#q-02) establishes the warning and blocking behavior.
+[US-01, US-03 and US-04](README.md#user-stories) map to [R-01 through R-04, R-09 and R-10](README.md#requirements). [Q-02](README.md#q-02) establishes the warning and blocking behavior.
 
 ## Not required and explicitly avoided
 
@@ -134,9 +170,12 @@ If the comparison disagrees, retain the union or force full. Block a demonstrate
 
 2026-12-22 — The owner requested automatic inference, readable and machine explanations, cheap audits and recorded failures. Proposed command names and the declaration encoding are implementation choices.
 
+2026-12-22 — [Q-03](README.md#q-03) expands the comparison beyond flags to the actual commands and makes CircleCI mandatory for hosted iOS.
+
 ## Progress
 
-- [ ] Capture the baseline and implement inference and explanations.
+- [ ] Capture the baseline and inventory commands, suites, environments, assignments and evidence.
+- [ ] Implement inference, assignment comparison and explanations.
 - [ ] Verify both providers, the audit and failure records.
 - [ ] Review and publish the implementation with acceptance evidence.
 

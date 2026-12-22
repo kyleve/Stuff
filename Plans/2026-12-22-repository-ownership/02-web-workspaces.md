@@ -48,7 +48,15 @@ Update [the shell builder](../../Tools/flyover_site.py), the Flyover shell comma
 
 For the installer, update [site generation](../../Tools/InstallerKit/installer_update_site.py), preview, fixture cache, native input mapping and artifact staging together. Keep trust and URL validation in Python. Retain web and native obligations through the phase 01 resolver. Add a local declaration only if an existing authoritative source cannot supply an edge.
 
-### 4. Check each boundary before proceeding
+### 4. Assign web checks explicitly
+
+Keep the path moves and job cleanup in separate commits. Use the [phase 01 inventory](01-explain-ownership.md#map-suites-to-workers) to give type checks, each workspace’s units, publication cases, shell regressions and each site’s browser runs independently selectable steps. Preserve required job names and the existing coverage floor. Update the evidence catalog and proof readers together with step changes.
+
+The [Flyover command regression](../../Shared/Flyover/Tools/Tests/flyover_test.sh) also invokes the workspace unit suite. A broad web job can already run those units. Phase 01 records both calls. In 02, preserve the shell build and loader regressions and run the units once per required environment. Keep local unit coverage. Confirm that failure in either suite still fails CI. Check focused, mixed and nightly routes for the same overlap in Subway Mosaic and its publication tests. Compare identities, environments and results before removing any duplicate.
+
+The [first web attempt on #807](https://github.com/kyleve/Stuff/actions/runs/51087976300/job/157750950059) hit its 20-minute limit. [The retry](https://github.com/kyleve/Stuff/actions/runs/51087976300/job/157771263594) finished in 19m47s. Use the current workers in 02. Measure queue time, setup, each browser workload, runner minutes, elapsed time and timeout headroom. Estimate the effect of a split from those timings, labeling assumptions about queueing and repeated setup. [Phase 05](05-weekly-audit.md) owns any hosted comparison and decision to split. Leave the installer’s native snapshots on CircleCI throughout.
+
+### 5. Check each boundary before proceeding
 
 From the root, compare tracked path references with `git grep` for all former roots, including path components joined in code. Classify remaining matches as historical evidence, an old-path test or a missed caller. Update relative links and instructions. Rebuild on a case-sensitive checkout in CI. Confirm workspace routes and generated assets with synthetic data. Keep live credentials and deployment out of the exercise.
 
@@ -63,15 +71,16 @@ Run applicable rows after each move and all rows on the final tree. Use the same
 | R-05, X-02 | `./prototype check Web/SubwayMosaic` and `bash Shared/Flyover/Tools/Tests/flyover_test.sh`. Run both production browser steps in [CI](../../.github/workflows/ci.yml). | Command fixtures, downloads, relative assets, screenshots, custom domain and Pages subpaths match. No live publish. |
 | R-05, X-03 | `python3 -m unittest discover -s Tools/Tests -p 'test_installer*.py'`, `python3 -m unittest discover -s .circleci/Tests -p 'test_installer_snapshot_fixture.py'` and `./test ToolsSnapshotTests --review` | Both cache mutations behave as specified. Production fixtures and reviewed snapshots match without rerecording. |
 | R-01, R-05 | After `mise exec -- npm ci`, run `python3 -m unittest discover -s Tools/Tests -p 'test_*.py'` and `./shellcheck` on the final tree | Retained Flyover, prototype, test selection, change-count and publication cases pass, with no lost tests or broken launcher references. |
+| R-09, R-10, X-05 | Run `python3 -m unittest Tools.Tests.test_ci_workflows Tools.Tests.test_ci_actions_evidence Tools.Tests.test_ci_nightly` and compare the hosted step reports for matching inputs. Omit one viewport from a result fixture while retaining both engines. | One invocation per required suite and environment. All configured Playwright projects must be present. The reduced fixture fails. Local Flyover commands retain unit coverage and the installer requests CircleCI snapshot proof. |
 | R-03, R-05 | `mise exec -- ./sync-agents --check` and `git diff --check`. Compare the before/after path fixture outputs and inspect the hosted artifact layout. | Links, applicable guidance, checks and published path contracts survive. |
 
 ## Recovery
 
-Revert a failed move and its caller updates together. Keep earlier passing moves. Invalidate the affected fixture cache if its inputs were incomplete, regenerate offline and repeat the key mutation and snapshot checks. Preserve the last published site. Restore broad selection until both sides agree.
+Revert failed job changes with their evidence checks and restore the last complete assignment. Revert a failed move and its caller updates together. Keep earlier passing moves. Invalidate the affected fixture cache if its inputs were incomplete, regenerate offline and repeat the key mutation and snapshot checks. Preserve the last published site. Restore broad selection until both sides agree.
 
 ## User stories and requirements
 
-[US-01, US-02 and US-03](README.md#user-stories) map to [R-01, R-03 and R-05](README.md#requirements). The site migration is the first consumer of phase 01.
+[US-01, US-02 and US-03](README.md#user-stories) map to [R-01, R-03, R-05, R-09 and R-10](README.md#requirements). The site migration is the first consumer of phase 01.
 
 ## Not required and explicitly avoided
 
@@ -85,6 +94,7 @@ Revert a failed move and its caller updates together. Keep earlier passing moves
 
 - [ ] Capture baseline and cache mutation evidence.
 - [ ] Move each workspace with its consumers and verify it.
+- [ ] Verify the web suite assignments and estimate the effect of splitting browser work.
 - [ ] Review and publish the migration with acceptance evidence.
 
 ## Execution record

@@ -16,6 +16,12 @@ Group the implementations under `Tools/` by responsibility. Keep root commands, 
 2. Move one group per verified commit with imports, fixture roots, workflow checkouts, installation, instructions, skills, scheduled callers and tests. Preserve module entry points such as `python3 -m Tools.ci_cost`. Compare discovered test **identities** with the baseline. A runner could lose one fixture test and discover another twice while reporting the same total. Nested Python discovery and Ruby globs have different rules. Moving tests beside implementations is conditional on proving discovery. Keep shared fixtures explicit.
 3. Evaluate executable edits separately. A file retaining mode `100755` might be a test script or the root `test` launcher. A mode alone cannot distinguish them. Require a known consumer, an unchanged executable mode on both sides and a demonstrated narrow result. Keep launchers affecting multiple suites, unknown scripts, mode transitions, symlinks and submodules broad. Record the candidates and counterexamples here without enabling reductions. [Phase 05](05-weekly-audit.md#retire-one-rule-at-a-time) owns the decision to enable or discard each candidate.
 
+### Give each tool suite a visible owner
+
+Separate the Python, Ruby, CircleCI helper and RegionKit converter invocations into addressable steps. Trace host regressions hidden in the macro invocation and retain their real tool or platform requirements. Compare lint, tests and their setup costs independently. Evaluate Linux only for demonstrably portable work, using matching discovery, fixture output and failure behavior on both platforms. A directory label or language alone cannot prove portability. Keep host-specific work on macOS. Keep iOS execution on CircleCI.
+
+Use [the suite inventory](01-explain-ownership.md#map-suites-to-workers) to validate the proposed job mapping and collect setup and execution timings on the same revisions. Clean up steps on the existing workers in 03. Leave the decision to change workers to [05](05-weekly-audit.md). Require both equivalence and a measured benefit. Revert job and proof changes together.
+
 ## Evidence of success
 
 Compare help from outside the checkout, process logs from paths with spaces, failure propagation, test discovery and named workflow test imports. Preserve both languages’ suites, CircleCI helper discovery, installer fixture edges, guidance checks and the ability to bootstrap from a sparse checkout. Replay a report edit, a shared fixture rename, a shell regression, the selector itself and an executable becoming a link. Show the old and proposed checks for each. A move alone must never shrink coverage.
@@ -28,7 +34,7 @@ Revert the affected group with its consumers if imports or discovery change. Kee
 
 ## Requirement references
 
-[US-01 and US-02](README.md#user-stories) require [R-06](README.md#requirements). R-01 through R-04 protect inference, explanations, diagnostics and coverage during each move.
+[US-01 and US-02](README.md#user-stories) require [R-06](README.md#requirements). R-09 and R-10 cover step ownership and runner eligibility. R-01 through R-04 protect inference, explanations, diagnostics and coverage during each move.
 
 ## Not required and explicitly avoided
 

@@ -10,6 +10,10 @@ When average PR cost rises, a reviewer should be able to tell whether more check
 
 Start with the executable candidates from [03](03-developer-tools.md) and the remaining duplicated rules. After migration, compare old and inferred decisions on the same revision pairs and normalized paths. Include ordinary PRs, renames, generated inputs, mixed changes, unsafe modes, documentation follow-ups, failed classification, landed trees, manual runs and changed-main nightlies. Check actual jobs, steps, scopes and every consumer. Investigate any difference. A smaller result needs positive evidence for every omission, including passing coverage at the same revision where behavior is changing. If evidence is missing, keep the broader rule.
 
+Compare suites across each event before adopting an assignment. Prove that a combined independent edit runs the union, that a mixed native edit retains CircleCI coverage and that a retry cannot hide omissions. Reject unaccounted duplicates within an environment and ambiguous shard ownership. Preserve provider and attempt identities in [validation evidence](../../Tools/ci-validation-jobs.json). Do not turn a reported skip into authority to skip more work.
+
+Choose job boundaries using matched coverage, critical path, queue time, repeated setup and runner minutes. Before adopting a split, compare actual hosted runs of both groupings at the same revision with the same cases and environments, including Playwright projects. If only estimates are available or splitting adds cost without improving feedback, keep the current grouping. Record which web or tool changes qualified, which stayed grouped and why. Never trade iOS provider eligibility for speed. Roll back routing together with its proof requirements if coverage changes unexpectedly.
+
 Remove proven duplicates in small commits. Preserve central execution policy, named checks, verified reuse and safety gates. Keep a way to force full coverage. Make the phase 01 audit routine on the existing workers and record its cost. Warn on unknown ownership, run full for uncertain changes and block invalid declarations or unsafe skips per [Q-02](README.md#q-02).
 
 ## What counts as avoided work
@@ -44,7 +48,7 @@ After 04, collect retained phase 01 fixtures plus current representative runs. C
 
 ## Requirement references
 
-[US-03 and US-04](README.md#user-stories) require [R-08](README.md#requirements). R-01, R-03 and R-04 constrain rule removal, audit behavior and identity checks.
+[US-03 and US-04](README.md#user-stories) require [R-08](README.md#requirements). R-09, R-10 and X-05 govern final job assignment. R-01, R-03 and R-04 constrain rule removal, audit behavior and identity checks.
 
 ## Not required and explicitly avoided
 
