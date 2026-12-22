@@ -1,6 +1,6 @@
 # 07 · Request a build for one app
 
-**Status** · `executing` · [STU-407](https://linear.app/kve/issue/STU-407) · Depends on [06](06-ci-and-distribution.md#outcome)
+**Status** · `complete` · [STU-407](https://linear.app/kve/issue/STU-407) · Depends on [06](06-ci-and-distribution.md#outcome)
 
 A developer wants Mr Review on their phone. Today labeling that PR `installable` also requests Where. With `installable:mrreview`, only the Mr Review iOS app should be signed. If someone later asks for Where too, both apps can be available on the same PR.
 
@@ -38,6 +38,14 @@ For example, replace the Where label with the Mr Review label while a Where run 
 
 If rollout fails, stop new scoped requests, inspect existing grants and replay the corrected controller against current labels. An older controller does not understand scoped requests. Never add a broad label to recover a narrow request. Historical downloads remain intact.
 
+## Outcome
+
+[PR #814](https://github.com/kyleve/Stuff/pull/814) delivers the label change at `73977dccb` under the [Phase 07 revision](README.md#review-and-delivery). The planner and feed landed on the branch together in `89d9afea4` so scoped grants and retirement stay consistent. Setup and operator instructions followed.
+
+The [commands above](#steps-and-checks) passed 217 Python and 25 Ruby InstallerKit tests and 49 workflow tests. Lint, guidance and whitespace checks passed. `./ide --no-open` and `mise exec -- ruby Tools/InstallerKit/signing_preflight.rb "$PWD" "$PWD"` verified Where, its widgets and its share extension without signing. This checkout had no Mr Review or Throw app source.
+
+Independent review against `8557e1bc2` exercised 256 pairs of event and live label sets and 15 nonempty manual sets with fake providers. The lead fixed manual cleanup, rejected mismatched PR numbers even at the same commit, and covered a missed Pages dispatch after the final request disappeared. The reviewer rechecked the retry and the publication gate. An existing grant survives a catalog conflict. A manual retirement retry can redeploy an already retired catalog without another write.
+
 ## Resume point
 
-Reviewed and ready at `8557e1bc2`. Start with request selection and the write paths. The next parts of Phase 07 cover [shared discovery](07a-app-ownership.md), [registration](07b-app-registration.md) and [focused CI](07c-focused-native.md).
+The repository now has all three scoped labels. No labels were applied to PRs and no live archives, releases or Pages changes were requested for verification. The controller takes effect on merge. Check the next authorized scoped request for its exact app and head. Continue with [shared discovery](07a-app-ownership.md#refinement-trigger-and-resume-point), then [registration](07b-app-registration.md) and [focused CI](07c-focused-native.md).

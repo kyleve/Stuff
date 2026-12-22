@@ -71,7 +71,7 @@ The classifier on #807 looked for a single category covering both edits. The pro
 
 ## Planning checkpoint
 
-**Phase 07** — On December 22, after [#812](https://github.com/kyleve/Stuff/pull/812) landed at `8557e1bc2`, the owner requested a plan and a start on execution. A fourth conventional app should need no shared CI or publishing code changes. The lead owns planning, integration, verification and publication on `codex/apple-app-ownership` in `8a1a/Stuff`. Discovery found separate checks at setup, signing, publication and retirement. The first delivery is executing after review. The lead owns the planner, workflow and checks. In this worktree, `setup07` owns setup and `feed07` owns the feed. Each reports local changes and verification to the lead for review and publication. See the [resume point](07-app-requests.md#resume-point). The Mr Review agent owns [#813](https://github.com/kyleve/Stuff/pull/813) and its branch layout.
+**Phase 07** — On December 22, after [#812](https://github.com/kyleve/Stuff/pull/812) landed at `8557e1bc2`, the owner requested a plan and a start on execution. A fourth conventional app should need no shared CI or publishing code changes. The lead owns planning, integration, verification and publication on `codex/apple-app-ownership` in `8a1a/Stuff`. Discovery found separate checks at setup, signing, publication and retirement. The lead integrated the planner and workflow with the tested setup and feed changes returned by `setup07` and `feed07` in this worktree. After independent review by `diff07`, the lead published the first delivery in [#814](https://github.com/kyleve/Stuff/pull/814). Next, refine 07a against the current registrations and app sources. See the [resume point](07-app-requests.md#resume-point). The Mr Review agent owns [#813](https://github.com/kyleve/Stuff/pull/813) and its branch layout.
 
 **Phase 06** — On December 22 the owner requested a short follow-up and immediate execution after [#810](https://github.com/kyleve/Stuff/pull/810) fixed the main handoff and [#811](https://github.com/kyleve/Stuff/pull/811) cleaned up diagnostics. The lead owns review, integration, evidence and publication on `codex/ci-phase-6` in `8a1a/Stuff`, starting at `63f7d273f`. The lead integrates the [four steps](06-ci-and-distribution.md#steps) in order. Workers `retire06`, `speed06` and `graph06` return the CI cleanup, faster fixtures and native graph with focused results in that worktree. Leave the weekly audit unchanged.
 
@@ -212,7 +212,7 @@ How often would both browser suites run? Among the 24 most recent successful PR 
 
 ## Planning horizon
 
-[Phase 07](07-app-requests.md) starts with scoped labels because a single-app request works independently of the ongoing Mr Review move. Parts 07a–c preserve the rest of the December 22 proposal in order. Their refinement triggers identify which evidence to gather before implementation. The owner asked to begin execution. Further Python and Ruby performance work stays outside this phase.
+[Phase 07](07-app-requests.md) started with scoped labels independently of the ongoing Mr Review move. [Shared discovery](07a-app-ownership.md) is the next planning horizon. Parts 07a–c preserve the rest of the December 22 proposal in order. Their refinement triggers identify which evidence to gather before implementation. The owner asked to begin execution. Further Python and Ruby performance work stays outside this phase.
 
 Phase 06 landed in #812. The five original phases have implementation detail. On December 22 the owner authorized the switch immediately after merging #808. Check the first ordinary PR, changed-main nightly and scheduled report on the new model as they arrive. The [phase 05 resume point](05-weekly-audit.md#resume-point) owns this follow-up.
 
@@ -296,7 +296,7 @@ A separate technical reviewer reproduced the recent job counts and found that a 
 
 ## Review and delivery
 
-Current proposal **Add an app without changing shared CI** · `d006eb4d-2134-451a-87d3-4684e319627e` · phase 07 and its 07a–c outlines. Follows [#812](https://github.com/kyleve/Stuff/pull/812).
+Current proposal **Add an app without changing shared CI** · `d006eb4d-2134-451a-87d3-4684e319627e` · phase 07 and its 07a–c outlines. [Planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) delivers [the scoped requests](07-app-requests.md#outcome). Follows [#812](https://github.com/kyleve/Stuff/pull/812).
 
 Previous proposal **Simplify CI and distribution** · `094468a9-7141-49c7-9aa7-b15c7eb42d66` · phase 06. [PR #812](https://github.com/kyleve/Stuff/pull/812) owns planning and implementation. The [outcome](06-ci-and-distribution.md#outcome) records local verification and the rollout boundary.
 
@@ -311,3 +311,5 @@ Initial proposal **Repository layout and test ownership** · `ea1f0eb1-19a9-4f72
 ## Outcome
 
 Phases 01–04 landed in [#808](https://github.com/kyleve/Stuff/pull/808). Use `./Apple/Apps/Where/install` and `./Apple/Apps/Where/archive` in private scripts. [Phase 05](05-weekly-audit.md#outcome) activates tool groups, site selection and the weekly investigation procedure. CircleCI runs hosted iOS and the selected web suites. GitHub verifies the web assignment, including an empty one.
+
+[Phase 06](06-ci-and-distribution.md#outcome) landed in [#812](https://github.com/kyleve/Stuff/pull/812). Its [first main run](https://github.com/kyleve/Stuff/actions/runs/51179403020) published Where. [Phase 07](07-app-requests.md#outcome) adds requests for individual apps.
