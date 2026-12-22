@@ -30,6 +30,86 @@ class CIChangesTests(unittest.TestCase):
         arguments.update(overrides)
         return ci_changes.classify_changes(self.repo.root, **arguments)
 
+    def test_reports_and_discovered_tests_keep_lint_and_tool_tests(self):
+        for path in (
+            "Tools/Reports/new_report.py",
+            "Tools/Tests/test_new_report.py",
+            "Tools/Tests/new_command_test.rb",
+            "Tools/README.md",
+        ):
+            self.repo.write(path, "input")
+        self.repo.commit()
+        result = self.decision()
+        self.assertEqual(result.selection, "tools")
+        self.assertTrue(result.can_reuse)
+        self.assertFalse(result.skip_validation or result.run_native)
+        self.assertEqual(
+            {key for key, value in result.outputs().items() if value == "true"},
+            {"run_lint", "run_lint_rules", "run_tools"},
+        )
+        self.assertEqual(self.decision(force=True).selection, "full")
+
+    def test_tooling_scope_excludes_undiscovered_tests_fixtures_and_shared_inputs(self):
+        for path in (
+            "Tools/Tests/Fixtures/test_page.py",
+            "Tools/Tests/other/test_page.py",
+            "Tools/Tests/test_bad-name.py",
+            "Tools/Tests/test_page.py\n",
+            "Tools/Tests/helper.py",
+            "Tools/Reports/unknown.sh",
+            "Tools/ReportsExtra/analysis.py",
+            "Tools/Tests/lint_rules.test.mjs",
+            "Tools/ci_changes.py",
+            "Tools/InstallerKit/installer_update_site.py",
+            ".circleci/Tests/Helpers/test_input.py",
+            ".circleci/selection.py",
+            ".agents/skills/example/other/openai.yaml",
+            ".agents/skills/example/agents/other.yaml",
+            ".bumper/Tests/Fixtures/Example.swift",
+            "Shared/Flyover/Web/package.json",
+            "Shared/Flyover/Web/.npmrc",
+            "Shared/Flyover/WebExtra/src/App.ts",
+        ):
+            with self.subTest(path=path):
+                self.assertIsNone(ci_paths.independent_input(path))
+
+    def test_independent_paths_require_unambiguous_ownership_and_regular_modes(self):
+        for path, selection in (
+            ("Shared/Flyover/Web/src/pages/index.astro", "web"),
+            ("Shared/Flyover/Web/playwright.config.ts", "web"),
+            ("Shared/Flyover/Web/tests/browser/quality.spec.ts", "web"),
+            (".bumper/Sources/Rules.swift", "architecture"),
+            (".circleci/Tests/test_worker.py", "tools"),
+            (".agents/skills/demo/agents/openai.yaml", "tools"),
+        ):
+            with self.subTest(path=path):
+                base = self.repo.git("rev-parse", "HEAD")
+                self.repo.write(path, "input")
+                head = self.repo.commit()
+                self.assertEqual(selection, self.decision(base=base).selection)
+                (self.repo.root / path).chmod(0o755)
+                executable = self.repo.commit()
+                self.assertEqual("native", self.decision(base=head).selection)
+                self.repo.git("rm", path)
+                self.repo.commit()
+                self.assertEqual("native", self.decision(base=executable).selection)
+
+    def test_tooling_rename_and_unsafe_modes_keep_native_coverage(self):
+        self.repo.write("Tools/Reports/summary.py", "report")
+        self.repo.git("mv", "app.py", "Tools/Reports/moved.py")
+        base = self.repo.commit()
+        self.assertEqual(self.decision().selection, "native")
+        (self.repo.root / "Tools/Reports/summary.py").chmod(0o755)
+        executable = self.repo.commit()
+        self.assertEqual(self.decision(base=base).selection, "native")
+        self.repo.git("rm", "Tools/Reports/summary.py")
+        deleted = self.repo.commit()
+        self.assertEqual(self.decision(base=executable).selection, "native")
+        (self.repo.root / "Tools/Tests").mkdir(exist_ok=True)
+        (self.repo.root / "Tools/Tests/test_link.py").symlink_to("../ci_paths.py")
+        self.repo.commit()
+        self.assertEqual(self.decision(base=deleted).selection, "native")
+
     def test_subway_mosaic_with_docs_selects_the_web_job(self):
         self.repo.write("SubwayMosaic/README.md", "Guide")
         self.repo.commit()
@@ -666,6 +746,10 @@ class CIChangesTests(unittest.TestCase):
             ci_changes.full(""),
             ci_changes.Decision("native", "", ("A", "B")),
             ci_changes.Decision("mosaic", "", run_mosaic_browser=True),
+            ci_changes.Decision("tools", ""),
+            ci_changes.Decision("web", ""),
+            ci_changes.Decision("architecture", ""),
+            ci_changes.Decision("tools", "", ("Run",)),
             ci_changes.Decision("independent", "", ("Run",)),
             ci_changes.Decision("review", ""),
             ci_changes.Decision("documentation", ""),

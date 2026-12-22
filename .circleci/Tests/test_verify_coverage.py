@@ -53,6 +53,22 @@ class VerificationTests(SelectionFixture):
         self.preview.side_effect = AssertionError
         return builder
 
+    @patch.object(selection, "POLICY", "production")
+    def test_shard_rebalance_requires_every_snapshot_and_an_empty_unit_report(self):
+        self.propose(*self.full["snapshots"], tests_only=False)
+        self.record["schemes"].pop(selection.UNITS)
+        self.record.pop("groupedSuiteOwners")
+        selection.save(self.manifest, self.record)
+        self.attach()
+        proof = verify_coverage.verify(self.env)
+        self.assertEqual(proof["requested"], "affected")
+        self.assertEqual(proof["snapshots"], self.full["snapshots"])
+        self.assertEqual(proof["units"], [])
+        self.assertEqual(proof["coverage"]["units-0"]["cases"], 0)
+        self.units.unlink()
+        with self.assertRaisesRegex(ValueError, "Missing"):
+            verify_coverage.verify(self.env)
+
     def test_full_fallback_without_preview_publishes_positive_evidence(self):
         self.env["CI_VALIDATION_SCOPE"] = "full"
         self.attach()

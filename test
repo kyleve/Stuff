@@ -90,6 +90,9 @@ RUN_ATTRIBUTION=true
 RUN_BACKUP=true
 RUN_MR_REVIEW=false
 RUN_SUBWAY_MOSAIC=false
+RUN_PYTHON_TOOLS=false
+RUN_CIRCLECI_TESTS=false
+RUN_RUBY_TOOLS=false
 ARCHITECTURE_ONLY=false
 HAS_TEST_ARGUMENTS=false
 HOST_MACROS=false
@@ -105,6 +108,7 @@ no simulator. Explicit scopes and artifact commands leave models to ./tla-check.
 Normal invocations validate and enforce the Bumper Bowling rules.
 Mr Review-only changes skip unrelated host and rule tests.
 Subway Mosaic-only changes run the editor's Astro check and unit tests.
+Standalone report and tool-test changes run the relevant Python or Ruby suite.
 Use --dry-run to see which independent checks and host tests will run.
 
 Scope:
@@ -361,6 +365,9 @@ if [ "$SCOPE" = changed ] && [ "$ARCHITECTURE_ONLY" = false ]; then
             check:attribution) RUN_ATTRIBUTION=true ;;
             'check:backup upgrader') RUN_BACKUP=true ;;
             'check:subway mosaic') RUN_SUBWAY_MOSAIC=true ;;
+            'check:Python tool tests') RUN_PYTHON_TOOLS=true ;;
+            'check:CircleCI helper tests') RUN_CIRCLECI_TESTS=true ;;
+            'check:Ruby tool tests') RUN_RUBY_TOOLS=true ;;
             check:*) echo "error: unknown independent check: $item" >&2; exit 1 ;;
             tla:*) TLA_SPECS+=("${item#tla:}") ;;
             --everything) SCOPE=everything ;;
@@ -403,6 +410,18 @@ if [ "$ARCHITECTURE_ONLY" = true ]; then
 fi
 
 if [ "$RUN_HOST_TESTS" = true ]; then
+    if [ "$RUN_CIRCLECI_TESTS" = true ]; then
+        echo "==> Testing CircleCI helpers"
+        python3 -m unittest discover -s .circleci/Tests -p 'test_*.py'
+    fi
+    if [ "$RUN_PYTHON_TOOLS" = true ]; then
+        echo "==> Testing Python tools"
+        python3 -m unittest discover -s Tools/Tests -p 'test_*.py'
+    fi
+    if [ "$RUN_RUBY_TOOLS" = true ]; then
+        echo "==> Testing Ruby tools"
+        mise exec -- ruby -I Tools/Tests -e 'Dir["Tools/Tests/**/*_test.rb"].sort.each { |file| require File.expand_path(file) }'
+    fi
     if [ "$RUN_SUBWAY_MOSAIC" = true ]; then
         echo "==> Checking and testing Subway Mosaic"
         ./prototype check SubwayMosaic

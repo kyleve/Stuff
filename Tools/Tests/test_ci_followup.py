@@ -164,6 +164,17 @@ class DocumentationFollowupTests(unittest.TestCase):
         self.assertTrue(self.classify().skip_validation)
         self.assertTrue(self.classify(force=True).all_models)
 
+    def test_report_refresh_can_reuse_tools_but_a_test_edit_cannot(self):
+        tested = self.change("Tools/Reports/ci_cost.py", "# report")
+        self.change("CI_COST.md")
+        self.assertEqual(self.classify().selection, "reused")
+        self.assertEqual(self.matches.call_args.args[-1].selection, "tools")
+        self.assertTrue(self.native.call_args.kwargs["skip_native"])
+        self.change("Tools/Tests/test_ci_cost.py", "# test")
+        self.assertEqual(self.classify().selection, "tools")
+        self.actions.assert_called_once()
+        self.assertEqual(self.actions.call_args.args[2], tested)
+
     def test_renamed_document_in_the_merge_cannot_hide_a_build_input(self):
         self.repo.git("switch", "main")
         self.repo.git("mv", "README.md", "input.txt")

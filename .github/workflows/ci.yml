@@ -230,6 +230,10 @@ jobs:
         run: mise exec -- npm run test:unit --workspaces --if-present
       - name: Install browsers
         run: mise exec -- npx playwright install --only-shell chromium webkit
+      # The host job normally builds the real shell during command regressions.
+      - name: Flyover command regressions
+        if: env.RUN_WEB_CHECKS == 'true' && needs.changes.outputs.run_host_tests == 'false'
+        run: bash Shared/Flyover/Tools/Tests/flyover_test.sh
       - name: Flyover browser regressions
         if: env.RUN_WEB_CHECKS == 'true'
         run: mise exec -- npm run test:browser --workspace stuff-flyover-site -- --reporter=line

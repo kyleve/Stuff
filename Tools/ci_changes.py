@@ -15,15 +15,19 @@ from Tools.ci_paths import (
     TLA_ROOT,
     TLA_SPEC_NAME,
     documentation_path,
+    independent_input,
     mr_review_path,
     raw_changes,
     regular_modes,
-    subway_mosaic_path,
     where_tla_spec,
 )
 from Tools.repository import repository_root
 from Tools.tla_selection import CHECKER_INPUTS, affected_models, validate_models
 
+
+# Each of these selections includes the same lint and tool checks. The other
+# workers keep their existing job names and verification steps.
+TOOL_SELECTIONS = {"tools", "web", "architecture"}
 
 MOSAIC_BROWSER_INPUTS = {
     "package.json",
@@ -93,21 +97,29 @@ class Decision:
 
     @property
     def can_reuse(self):
-        return self.selection in {"native", "mosaic", "review", "independent"}
+        return self.selection in TOOL_SELECTIONS | {
+            "native",
+            "mosaic",
+            "review",
+            "independent",
+        }
 
     def outputs(self):
         ordinary = self.selection in {"native", "full", "nightly"}
+        tools = ordinary or self.selection in TOOL_SELECTIONS
+        web = ordinary or self.selection == "web"
+        architecture = ordinary or self.selection == "architecture"
         flags = {
-            "run_lint": self.run_native,
-            "run_tools": ordinary,
-            "run_web": ordinary or self.selection == "mosaic",
-            "run_architecture": self.run_native,
+            "run_lint": self.run_native or tools,
+            "run_tools": tools,
+            "run_web": web or self.selection == "mosaic",
+            "run_architecture": architecture or self.selection == "review",
             "run_macos": self.run_native,
             "run_native": self.run_native,
-            "run_lint_rules": ordinary,
-            "run_architecture_rules": ordinary,
+            "run_lint_rules": tools,
+            "run_architecture_rules": architecture,
             "run_host_tests": ordinary,
-            "run_web_checks": ordinary,
+            "run_web_checks": web,
             "run_mosaic_checks": self.selection in {"mosaic", "nightly"},
             "run_boundary_tests": self.run_boundary_tests,
             "run_installer_preflight": self.run_installer_preflight,
@@ -155,7 +167,13 @@ def consistent_outputs(outputs):
             run_installer_preflight=outputs["run_installer_preflight"] == "true",
             run_mosaic_browser=outputs["run_mosaic_browser"] == "true",
         )
-    elif selection in {"documentation", "reused", "review", "mosaic", "independent"}:
+    elif selection in TOOL_SELECTIONS | {
+        "documentation",
+        "reused",
+        "review",
+        "mosaic",
+        "independent",
+    }:
         if (selection in {"documentation", "reused"} and names) or (
             selection == "independent" and not names
         ):
@@ -193,21 +211,30 @@ def diff_inputs(raw_diff, scope="PR"):
         return Decision(
             "documentation", f"The complete {scope} diff changes only documentation."
         )
+    selections = set()
+    for path, modes in ordinary:
+        rule = independent_input(path)
+        if not rule or not regular_modes(modes):
+            break
+        selections.add(rule.selection)
+    else:
+        # A web or architecture change already covers any accompanying tool tests.
+        if selections <= TOOL_SELECTIONS and len(selections) > 1:
+            selections.discard("tools")
+        if len(selections) == 1:
+            selection = selections.pop()
+            return Decision(
+                selection,
+                f"Running {selection} checks for the {scope}.",
+                specs,
+                run_mosaic_browser=selection == "mosaic",
+            )
     if all(
         mr_review_path(path)
         and all(mode in (b"000000", b"100644", b"100755") for mode in modes)
         for path, modes in ordinary
     ):
         return Decision("review", f"Running Mr Review checks for the {scope}.", specs)
-    if all(
-        subway_mosaic_path(path) and regular_modes(modes) for path, modes in ordinary
-    ):
-        return Decision(
-            "mosaic",
-            f"Running Subway Mosaic checks for the {scope}.",
-            specs,
-            run_mosaic_browser=True,
-        )
     paths = {path for path, _ in ordinary}
     return Decision(
         "native",

@@ -157,6 +157,17 @@ class MergedValidationTests(unittest.TestCase):
             "after": self.landed,
         }
 
+    def test_tool_push_requires_both_tool_checks_and_the_native_skip(self):
+        self.squash("report", "Tools/Reports/ci_cost.py", "# report")
+        self.require_proof("tools")
+        self.assertEqual(self.classify().selection, "reused")
+        self.assertTrue(self.native.call_args.kwargs["skip_native"])
+        self.native.reset_mock()
+        self.assertEqual(self.classify(base=self.old_main).selection, "full")
+        self.native.assert_not_called()
+        self.native.return_value = None
+        self.assertEqual(self.classify().selection, "full")
+
     def test_subway_mosaic_push_requires_the_skipped_job_and_exact_landed_scope(self):
         self.squash("mosaic", "SubwayMosaic/src/sign.ts", "export const size = 72\n")
         self.require_proof("mosaic")

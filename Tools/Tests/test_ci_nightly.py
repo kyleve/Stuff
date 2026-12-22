@@ -118,7 +118,11 @@ class NightlyTests(unittest.TestCase):
         if not unchanged:
             for name, declaration in config["steps"].items():
                 jobs[declaration["job"]]["steps"].append(
-                    step(name, declaration["flag"] == "run_review_architecture")
+                    step(
+                        name,
+                        declaration["flag"]
+                        in {"run_review_architecture", "run_flyover_command"},
+                    )
                 )
             jobs["Nightly iOS validation"]["steps"].append(
                 step("Run full iOS validation on CircleCI")

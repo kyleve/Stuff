@@ -75,6 +75,40 @@ class CICircleCITests(unittest.TestCase):
         self.assertEqual(payload["configuration"], "version: 2.1\n")
         self.assertEqual(payload["continuation-key"], "synthetic-secret")
 
+    def test_reports_and_tool_tests_skip_macs_until_a_shared_input_changes(self):
+        self.repo.write("Tools/Reports/ci_cost.py", "# report")
+        self.repo.write("Tools/Tests/test_ci_cost.py", "# test")
+        head = self.repo.commit()
+        self.repo.git("sparse-checkout", "set", "Tools", ".circleci")
+        self.assertEqual(self.request(CI_HEAD_SHA=head)["parameters"], SKIP)
+        self.assertEqual(
+            self.request(CI_HEAD_SHA=head, CI_MANUAL_FULL_GATE="true")["parameters"],
+            FULL,
+        )
+        self.repo.write("Tools/Tests/Fixtures/installer_update_fixtures.py", "# HTML")
+        self.assertEqual(
+            self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], CANDIDATE
+        )
+
+    def test_independent_workers_skip_ios_but_never_hide_another_input(self):
+        for path in (
+            "Shared/Flyover/Web/src/app.ts",
+            ".bumper/Tests/Rules.swift",
+            ".circleci/Tests/test_worker.py",
+        ):
+            with self.subTest(path=path):
+                self.repo.write(path, "input")
+                self.assertEqual(
+                    self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], SKIP
+                )
+                self.repo.write("Shared/Flyover/Sources/View.swift", "native")
+                self.assertEqual(
+                    self.request(CI_HEAD_SHA=self.repo.commit())["parameters"],
+                    CANDIDATE,
+                )
+                self.repo.git("rm", path, "Shared/Flyover/Sources/View.swift")
+                self.repo.commit()
+
     def test_subway_mosaic_requires_no_mac_until_another_input_changes(self):
         self.repo.write("SubwayMosaic/src/sign.ts", "sign")
         head = self.repo.commit()

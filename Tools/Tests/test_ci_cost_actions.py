@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-from Tools import ci_cost_actions as actions
+from Tools.Reports import ci_cost_actions as actions
 
 
 START = date(2026, 12, 14)
