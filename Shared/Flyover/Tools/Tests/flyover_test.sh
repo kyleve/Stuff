@@ -604,5 +604,9 @@ if [ "${CI_OBSERVE_SUITES:-}" = true ]; then
 fi
 ${observer[@]+"${observer[@]}"} mise exec node -- node --test "$ROOT/Shared/Flyover/Tools/Tests/load_atlas_test.js" \
     || fail "the manifest loading regressions failed"
-mise exec -- npm run test:unit --workspace stuff-flyover-site --prefix "$ROOT" \
-    || fail "the viewer policy regressions failed"
+# CI verifies the same units in the web job. Keep standalone and local
+# invocations complete even when a caller enables result observation.
+if [ "${FLYOVER_UNITS_IN_WEB_JOB:-}" != true ]; then
+    mise exec -- npm run test:unit --workspace stuff-flyover-site --prefix "$ROOT" \
+        || fail "the viewer policy regressions failed"
+fi

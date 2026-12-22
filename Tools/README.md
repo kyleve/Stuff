@@ -302,6 +302,10 @@ When the only changes outside eligible documentation are regular, non-executable
 
 The focused web job uses the shared npm install, lints the editor, checks Astro and runs the editor's unit tests. It also runs the two publication tests that verify the Pages and custom-domain paths. Chromium and WebKit exercise the production build at `/Stuff/subway-tile/`. Mixed PRs touching the editor and changes to shared web dependencies or the build launcher also run these browser tests. Unrelated native PRs skip them.
 
+Mixed and nightly runs execute these publication cases through Tool Tests. They lint the editor through the root lint commands. Each current site's type check and unit tests have dedicated steps in Web Checks & Tests. A newly registered npm workspace inherits checks and unit tests in **Additional workspace checks**. Add a named step and update the job catalog for any additional browser workload. The verifier compares completed projects with each site's Playwright configuration, including viewports that share a browser engine.
+
+The Flyover shell and atlas loader run on the host when selected, or in the web job for a focused Flyover change. Web Checks & Tests owns its unit suite in both cases. Running the Flyover shell regression locally still runs the units.
+
 ### Mr Review changes
 
 This route is prepared for the reader. Until its host runner arrives, matching paths retain full CI and local full runs use the existing host suites.
@@ -497,7 +501,7 @@ A mismatch between the requested revision and local manifests forces full select
 
 `--explain` takes one normalized path from the repository root. It can describe a file that has not been created yet. For example, changing the installer’s site data affects the site tests and the HTML used by `ToolsSnapshotTests`. Look in `explanation.paths` for the dependency chain. The version 1 explanation inside the version 2 preview separates the proposed PR checks from the effective assignments under current policy. Both are predictions. The top-level fields continue to describe local execution. A mixed web and architecture edit can still require full native CI while the proposal combines the independent work.
 
-`--audit-ownership` reads the tracked inventory once and reuses one graph. Its version 1 JSON includes paths, global inputs, gaps, redundant declarations, repeated suites, job assignments and elapsed milliseconds. Both ownership queries support only `--json` as an additional option. They exit 0 with warnings for gaps, 1 for a detected violation and 2 for usage or input errors. A diff preview exposes violations in `explanation.violation` so CI can request full validation and retain the failure.
+`--audit-ownership` reads the tracked inventory once and reuses one graph. Its version 1 JSON includes paths, global inputs, gaps, redundant declarations, repeated suites, job assignments and elapsed milliseconds. The separate `controls` list describes setup, verification and conditional work, including publication gates that a validation run alone cannot trigger. Both ownership queries support only `--json` as an additional option. They exit 0 with warnings for gaps, 1 for a detected violation and 2 for usage or input errors. A diff preview exposes violations in `explanation.violation` so CI can request full validation and retain the failure.
 
 Prefer the SwiftPM and Tuist manifests, npm workspaces, model manifests and test discovery. When a directory has an additional iOS test consumer that inference misses, add a regular non-executable `.ciconfig` there. For example, `{"version":1,"alsoTests":["ToolsSnapshotTests"]}` adds that registered bundle to the directory and its descendants. Ancestors contribute cumulatively. A declaration cannot remove work or choose a runner. Declarations inside top-level `Plans/` are inert. Invalid declarations and proven omissions block. Uncertain changes retain full coverage and report the reason.
 

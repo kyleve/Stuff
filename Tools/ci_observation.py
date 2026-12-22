@@ -8,11 +8,17 @@ import subprocess
 import sys
 import unittest
 
+from Tools.ci_actions_evidence import step_flags
 from Tools.ci_suites import playwright_projects, workspaces
 from Tools.repository import repository_root
 
 
-FLYOVER = ("flyover:command", "flyover:load-atlas", "npm:stuff-flyover-site:test:unit")
+FLYOVER = ("flyover:command", "flyover:load-atlas")
+WORKSPACE_STEPS = {
+    "stuff-subway-mosaic": "Subway Mosaic",
+    "stuff-flyover-site": "Flyover",
+    "stuff-installer-site": "InstallerKit",
+}
 HOST = (*FLYOVER, "attribution:generator", "backup:upgrader", "PeriscopeMacrosTests")
 ARCHITECTURE = ("architecture:config", "architecture:rules", "architecture:lint")
 PUBLICATION = (
@@ -21,7 +27,7 @@ PUBLICATION = (
 )
 
 # A single command is already observed by Actions. Wrappers below additionally
-# require each invocation from the runner, including repeated workspace checks.
+# require each assigned child from the runner.
 DIRECT = {
     "Agent guidance check": "guidance",
     "ShellCheck": "shellcheck",
@@ -40,16 +46,19 @@ def catalog():
     return json.loads(path.read_text())["github_actions"]
 
 
+def additional_scripts(packages):
+    # Named steps replace wildcard npm calls for the current sites only.
+    # A new workspace inherits coverage as soon as its scripts are registered.
+    for name, package in packages.items():
+        if name not in WORKSPACE_STEPS:
+            for script in ("check", "test:unit"):
+                if script in package["scripts"]:
+                    yield name, script
+
+
 def by_step(root, flags):
     packages = workspaces(root) if (root / "package.json").exists() else {}
     projects = playwright_projects(root) if packages else {}
-
-    def workspace_scripts(script):
-        return [
-            f"npm:{name}:{script}"
-            for name, package in packages.items()
-            if script in package.get("scripts", {})
-        ]
 
     def browsers(name):
         return [
@@ -68,15 +77,11 @@ def by_step(root, flags):
             "snapshot-shards:check",
         ],
         "RegionKit boundary converter tests": ["python:Where/RegionKit/Tools"],
-        "Subway Mosaic checks and unit tests": [
-            "mosaic:eslint",
-            "mosaic:stylelint",
-            "npm:stuff-subway-mosaic:check",
-            "npm:stuff-subway-mosaic:test:unit",
-        ],
+        "Subway Mosaic lint": ["mosaic:eslint", "mosaic:stylelint"],
         "Subway Mosaic publication checks": list(PUBLICATION),
-        "Astro and TypeScript checks": workspace_scripts("check"),
-        "Web unit tests": workspace_scripts("test:unit"),
+        "Additional workspace checks": [
+            f"npm:{name}:{script}" for name, script in additional_scripts(packages)
+        ],
         "Flyover command regressions": list(FLYOVER),
         "Flyover browser regressions": browsers("stuff-flyover-site"),
         "Subway Mosaic browser regressions": browsers("stuff-subway-mosaic"),
@@ -88,13 +93,10 @@ def by_step(root, flags):
             "installer:proposed",
         ],
     }
-    enabled = dict(flags)
-    enabled.setdefault(
-        "run_flyover_command", str(flags.get("selection") == "web").lower()
-    )
-    enabled.setdefault(
-        "run_review_architecture", str(flags.get("selection") == "review").lower()
-    )
+    for name, label in WORKSPACE_STEPS.items():
+        children[f"{label} type check"] = [f"npm:{name}:check"]
+        children[f"{label} unit tests"] = [f"npm:{name}:test:unit"]
+    enabled = step_flags(flags)
     steps = catalog()["steps"]
     return {
         step: suites
@@ -146,8 +148,11 @@ def verify(assigned, results, attempt):
         observed[suite] += 1
         if row["status"] != "success":
             failures.append(f"{row['status']}: {suite}")
-    missing = Counter(assigned) - observed
-    failures.extend(f"unverified: {suite}" for suite in missing.elements())
+    expected = Counter(assigned)
+    failures.extend(
+        f"unverified: {suite}" for suite in (expected - observed).elements()
+    )
+    failures.extend(f"unexpected invocation: {suite}" for suite in observed - expected)
     for suite, count in sorted(observed.items()):
         print(f"{count} invocation(s) of {suite}")
     for failure in failures:
@@ -170,11 +175,7 @@ def verify_job(root, env, *, models=None):
             # Keep all fallback workers, even if the failed classifier emitted false.
             from Tools.ci_changes import full
 
-            flags = full("").outputs() | {
-                "run_flyover_command": str(
-                    flags.get("run_host_tests") == "false"
-                ).lower()
-            }
+            flags = full("").outputs()
         name = catalog()["job_names"][env["GITHUB_JOB"]]
         assigned = expected(root, flags, nested_only=True).get(name, [])
     path = results_path(env)
@@ -253,6 +254,14 @@ def main(args, env):
         return verify_job(repository_root(__file__), env, models=args)
     if mode == "unittest":
         return run_tests(args, env)
+    if mode == "workspaces":
+        for name, script in additional_scripts(workspaces(repository_root(__file__))):
+            status = subprocess.run(
+                ["mise", "exec", "--", "npm", "run", script, f"--workspace={name}"]
+            ).returncode
+            if status:
+                return status
+        return 0
     if mode == "browser":
         report = json.loads(Path(env["PLAYWRIGHT_JSON_OUTPUT_FILE"]).read_text())
         for project, result in browser_results(report).items():

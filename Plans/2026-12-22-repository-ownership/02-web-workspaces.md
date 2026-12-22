@@ -94,7 +94,7 @@ Revert failed job changes with their evidence checks and restore the last comple
 
 - [x] Capture baseline and cache mutation evidence.
 - [x] Move each workspace with its consumers and verify it.
-- [ ] Verify the web suite assignments and estimate the effect of splitting browser work.
+- [x] Verify the web suite assignments and estimate the effect of splitting browser work.
 - [ ] Review and publish the migration with acceptance evidence.
 
 ## Execution record
@@ -108,6 +108,10 @@ Flyover retained its separate exporter and capture tools. The command, loader, 1
 InstallerKit shares its renderer root with the cache and selector. The workspace lock changed only at the three roots and their links. The offline installer fixtures before and after shared digest `f9e06371df17`. The moved editor passed 160 browser tests. Flyover passed 199 with five expected skips. Both JSON reports contained all nine configured projects. The installer passed 142 Python tests, five cache tests and `./test ToolsSnapshotTests --review --record never` on iPhone 17 with iOS 27.2. Seven captures differed within the existing budgets. No references changed.
 
 The move review checked paths, fixture mutations, LFS and launchers. Guidance checks exposed two old site links, both repaired. The three moves preserved all 16 preview comparisons, including separate web and iOS consumers and broad hosted coverage for workspace manifests. Cross-site moves keep both sides. Additional verification passed 97 selection, inventory and counting tests, 82 CircleCI helper tests and the 85-suite shard inventory.
+
+Replayed the pre-move installer fixture on the same simulator through the prebuilt input, restored normal generation and reran the moved site. All three runs passed. The first moved run differed from the stored iPad index by 40,771 pixels (0.455%). Both the original and repeated moved builds differed by nine pixels there. The largest channel delta on the repeat was 3. The fixture bytes matched between roots.
+
+The final nightly inventory has 86 unique assignments and no repeats. The five duplicated calls now run once apiece. The separate editor ESLint and Stylelint commands also disappear from broad runs, where the root lint commands cover the same paths. The focused editor job keeps its lint and two named publication tests. Replaying the actual step commands with the local browser results passed verification for the Flyover, editor and nightly web routes. The focused workflow, reuse and nightly suites passed 67 tests. CI discovery passed 265 tests, CircleCI discovery 82 and the 85-suite shard check passed. No deployment or new runner.
 
 ### Browser cost on #807
 
@@ -124,7 +128,7 @@ An illustrative split holds retry workloads fixed and assumes each Mac queues th
 
 ## Resume point
 
-Verify the web job changes with the moved workspaces, compare the pre-move simulator result and review the full diff.
+Finish the retained tool run and the full diff review. Publish to the same PR and check the hosted workflow.
 
 ## Outcome
 

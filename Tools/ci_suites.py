@@ -114,7 +114,10 @@ def _github(root, decision, steps):
                 "suite": suite,
                 "job": steps[step]["job"],
                 "step": step,
-                "command": _command(suite),
+                "command": "./prototype check Web/SubwayMosaic"
+                if decision.selection == "mosaic"
+                and suite == "npm:stuff-subway-mosaic:check"
+                else _command(suite),
             }
 
 
@@ -169,7 +172,7 @@ def assignments(root, report, trace, unsafe, *, audit):
     from Tools.ci_changes import full, path_inputs
     from Tools.ci_controls import controls
     from Tools.ci_declarations import ownership_input
-    from Tools.ci_observation import HOST
+    from Tools.ci_observation import FLYOVER
 
     jobs = json.loads((root / "Tools/ci-validation-jobs.json").read_text())
     github, circle = jobs["github_actions"], jobs["circleci"]
@@ -261,7 +264,7 @@ def assignments(root, report, trace, unsafe, *, audit):
         for check in item["checks"]:
             required.update(
                 {
-                    "flyover command": HOST[:3],
+                    "flyover command": (*FLYOVER, "npm:stuff-flyover-site:test:unit"),
                     "Python tool tests": ("python:Tools/Tests",),
                     "Ruby tool tests": ("ruby:Tools/Tests",),
                     "CircleCI helper tests": ("python:.circleci/Tests",),
@@ -273,8 +276,7 @@ def assignments(root, report, trace, unsafe, *, audit):
     # A package fixture or a future host test without a registered CI command
     # cannot be represented by an arbitrary macOS job.
     errors = assignment_errors(proposed.values(), required, set(all_ios), circle)
-    # Compare suite identities rather than invocation counts. Existing calls
-    # from overlapping wrappers remain visible until each is removed.
+    # Count actual invocations separately from the proposed union of input reasons.
     from collections import Counter
 
     repeats = Counter(row["suite"] for row in effective)

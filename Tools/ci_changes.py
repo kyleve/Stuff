@@ -126,7 +126,8 @@ class Decision:
             "run_architecture_rules": architecture,
             "run_host_tests": ordinary,
             "run_web_checks": web,
-            "run_mosaic_checks": self.selection in {"mosaic", "nightly"},
+            # A full run covers editor lint and publication through lint and discovery.
+            "run_mosaic_checks": self.selection == "mosaic",
             "run_boundary_tests": self.run_boundary_tests,
             "run_installer_preflight": self.run_installer_preflight,
             "run_mosaic_browser": self.run_mosaic_browser,

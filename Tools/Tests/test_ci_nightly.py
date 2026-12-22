@@ -121,7 +121,11 @@ class NightlyTests(unittest.TestCase):
                     step(
                         name,
                         declaration["flag"]
-                        in {"run_review_architecture", "run_flyover_command"},
+                        in {
+                            "run_review_architecture",
+                            "run_flyover_command",
+                            "run_mosaic_checks",
+                        },
                     )
                 )
             jobs["Nightly iOS validation"]["steps"].append(
@@ -322,7 +326,9 @@ class NightlyTests(unittest.TestCase):
     def test_nightly_record_cannot_disable_the_catalog_or_a_conditional_suite(self):
         outputs = self.decision.outputs()
         self.assertTrue(consistent_outputs(outputs))
-        for name in outputs:
+        self.assertEqual(outputs["run_mosaic_checks"], "false")
+        for name, value in outputs.items():
             if name.startswith("run_"):
-                self.assertFalse(consistent_outputs({**outputs, name: "false"}))
+                changed = "false" if value == "true" else "true"
+                self.assertFalse(consistent_outputs({**outputs, name: changed}))
         self.assertFalse(consistent_outputs({**outputs, "tla_specs": ""}))

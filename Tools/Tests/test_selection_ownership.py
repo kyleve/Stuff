@@ -272,7 +272,7 @@ class OwnershipPreviewTests(SelectionCommandFixture):
         )
         self.assertIn("Outside/Unknown.in", audit["gaps"])
         self.assertIn("Package.swift", audit["global_inputs"])
-        self.assertIn("npm:stuff-flyover-site:test:unit", audit["repeated"])
+        self.assertEqual({}, audit["repeated"])
         self.assertFalse(audit["violation"])
         self.assertFalse(self.fixture.test_work.exists())
 

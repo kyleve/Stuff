@@ -224,6 +224,7 @@ jobs:
     timeout-minutes: 20
     env:
       MISE_ENABLE_TOOLS: node
+      npm_config_script_shell: ${{ github.workspace }}/Tools/ci_npm_shell.sh
       RUN_MOSAIC_CHECKS: ${{ needs.changes.result == 'success' && needs.changes.outputs.verified == 'success' && needs.changes.outputs.run_mosaic_checks == 'true' }}
       RUN_WEB_CHECKS: ${{ needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_web_checks != 'false' }}
     steps:
@@ -233,15 +234,20 @@ jobs:
           install_args: node
       - name: Install site dependencies
         run: mise exec -- npm ci
-      - name: Subway Mosaic checks and unit tests
+      - name: Subway Mosaic lint
         if: env.RUN_MOSAIC_CHECKS == 'true'
-        env:
-          npm_config_script_shell: ${{ github.workspace }}/Tools/ci_npm_shell.sh
         run: |
           python3 -m Tools.ci_observation run mosaic:eslint mise exec -- npx eslint Web/SubwayMosaic --max-warnings 0
           python3 -m Tools.ci_observation run mosaic:stylelint mise exec -- npx stylelint 'Web/SubwayMosaic/src/**/*.css' --max-warnings 0
-          python3 -m Tools.ci_observation run npm:stuff-subway-mosaic:check ./prototype check Web/SubwayMosaic
-          mise exec -- npm run test:unit --workspace stuff-subway-mosaic
+      - name: Subway Mosaic type check
+        run: |
+          if [[ "$RUN_MOSAIC_CHECKS" == true ]]; then
+            python3 -m Tools.ci_observation run npm:stuff-subway-mosaic:check ./prototype check Web/SubwayMosaic
+          else
+            mise exec -- npm run check --workspace stuff-subway-mosaic
+          fi
+      - name: Subway Mosaic unit tests
+        run: mise exec -- npm run test:unit --workspace stuff-subway-mosaic
       # Tool Tests normally verifies these two publication layouts.
       - name: Subway Mosaic publication checks
         if: env.RUN_MOSAIC_CHECKS == 'true'
@@ -249,24 +255,30 @@ jobs:
           python3 -m Tools.ci_observation unittest \
             Tools.Tests.test_installer_update_site.InstallerUpdateSiteTests.test_published_catalog_command_builds_an_empty_site_before_first_publication \
             Tools.Tests.test_installer_update_site.InstallerUpdateSiteTests.test_editor_uses_the_feed_directory_on_a_custom_domain
-      - name: Astro and TypeScript checks
+      - name: Flyover type check
         if: env.RUN_WEB_CHECKS == 'true'
-        env:
-          npm_config_script_shell: ${{ github.workspace }}/Tools/ci_npm_shell.sh
-        run: mise exec -- npm run check --workspaces --if-present
-      - name: Web unit tests
+        run: mise exec -- npm run check --workspace stuff-flyover-site
+      - name: Flyover unit tests
         if: env.RUN_WEB_CHECKS == 'true'
-        env:
-          npm_config_script_shell: ${{ github.workspace }}/Tools/ci_npm_shell.sh
-        run: mise exec -- npm run test:unit --workspaces --if-present
+        run: mise exec -- npm run test:unit --workspace stuff-flyover-site
+      - name: InstallerKit type check
+        if: env.RUN_WEB_CHECKS == 'true'
+        run: mise exec -- npm run check --workspace stuff-installer-site
+      - name: InstallerKit unit tests
+        if: env.RUN_WEB_CHECKS == 'true'
+        run: mise exec -- npm run test:unit --workspace stuff-installer-site
+      # Keep scripts in newly registered sites covered before they have a dedicated step.
+      - name: Additional workspace checks
+        if: env.RUN_WEB_CHECKS == 'true'
+        run: python3 -m Tools.ci_observation workspaces
       - name: Install browsers
         run: mise exec -- npx playwright install --only-shell chromium webkit
       # The host job normally builds the real shell during command regressions.
       - name: Flyover command regressions
-        if: env.RUN_WEB_CHECKS == 'true' && needs.changes.outputs.run_host_tests == 'false'
+        if: needs.changes.result == 'success' && needs.changes.outputs.verified == 'success' && env.RUN_WEB_CHECKS == 'true' && needs.changes.outputs.run_host_tests == 'false'
         env:
           CI_OBSERVE_SUITES: 'true'
-          npm_config_script_shell: ${{ github.workspace }}/Tools/ci_npm_shell.sh
+          FLYOVER_UNITS_IN_WEB_JOB: 'true'
         run: python3 -m Tools.ci_observation run flyover:command bash Shared/Flyover/Tools/Tests/flyover_test.sh
       - name: Flyover browser regressions
         if: env.RUN_WEB_CHECKS == 'true'
@@ -392,6 +404,7 @@ jobs:
         env:
           TEST_WORKDIR: ${{ github.workspace }}/test-output-host
           CI_OBSERVE_SUITES: 'true'
+          FLYOVER_UNITS_IN_WEB_JOB: 'true'
           npm_config_script_shell: ${{ github.workspace }}/Tools/ci_npm_shell.sh
         run: ./test --skip-architecture PeriscopeMacrosTests
       - name: Test Mr Review on the Mac

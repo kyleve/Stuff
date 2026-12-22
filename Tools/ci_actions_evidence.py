@@ -18,11 +18,20 @@ def completed_step(steps, name, *, required=True, prefix=None):
     return matches[0]["name"] == name and succeeded(matches[0])
 
 
+def step_flags(outputs):
+    """Share derived conditions between the runner and completed attempt checks."""
+    return {
+        **outputs,
+        "run_flyover_command": str(
+            outputs["run_web_checks"] == "true" and outputs["run_host_tests"] == "false"
+        ).lower(),
+        "run_review_architecture": str(outputs["selection"] == "review").lower(),
+    }
+
+
 def matches_workers(by_name, jobs_config, decision):
-    flags = decision.outputs()
-    flags["run_flyover_command"] = str(decision.selection == "web").lower()
+    flags = step_flags(decision.outputs())
     flags["run_review_tests"] = str(decision.review_available).lower()
-    flags["run_review_architecture"] = str(decision.selection == "review").lower()
     for name, flag in jobs_config["workers"].items():
         expected = "success" if flags[flag] == "true" else "skipped"
         if by_name[name]["conclusion"] != expected or (

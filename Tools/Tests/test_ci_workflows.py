@@ -1,6 +1,8 @@
 """Guard required checks and the boundary before expensive runner allocation."""
 
 import ast
+from contextlib import redirect_stderr, redirect_stdout
+import io
 import json
 import itertools
 import os
@@ -11,7 +13,7 @@ import subprocess
 import unittest
 
 from Tools import ci_observation
-from Tools.ci_changes import Decision
+from Tools.ci_changes import Decision, full
 from Tools.ci_decision import record_classification
 from Tools.repository import repository_root
 from Tools.Tests.ci_test_support import GitRepository
@@ -186,7 +188,8 @@ class CIWorkflowTests(unittest.TestCase):
             self.assertNotEqual(check("failure").returncode, 0)
             ci_observation.record("flyover:command", "success", env)
             duplicate = check()
-            self.assertEqual(duplicate.returncode, 0)
+            self.assertNotEqual(duplicate.returncode, 0)
+            self.assertIn("unexpected invocation: flyover:command", duplicate.stderr)
             self.assertIn("2 invocation(s) of flyover:command", duplicate.stdout)
             ci_observation.record("flyover:command", "failure", env)
             failed = check()
@@ -275,10 +278,149 @@ class CIWorkflowTests(unittest.TestCase):
         assigned = ci_observation.expected(
             repository_root(__file__), Decision("web", "").outputs()
         )["Web Checks & Tests"]
-        self.assertEqual(assigned.count("npm:stuff-flyover-site:test:unit"), 2)
+        self.assertEqual(assigned.count("npm:stuff-flyover-site:test:unit"), 1)
         self.assertEqual(
             len([suite for suite in assigned if ":test:browser:" in suite]), 6
         )
+
+    def test_web_gate_requires_each_viewport_and_each_successful_child(self):
+        root = repository_root(__file__)
+        assigned = ci_observation.expected(root, Decision("web", "").outputs())[
+            "Web Checks & Tests"
+        ]
+        # Both engines ran. Only one of WebKit's three viewports is absent.
+        projects = ci_observation.browser_results(
+            {
+                "specs": [
+                    {
+                        "tests": [
+                            {"projectName": project, "results": [{"status": "passed"}]}
+                            for project in (
+                                "chromium-desktop",
+                                "chromium-portrait",
+                                "chromium-landscape",
+                                "webkit-desktop",
+                                "webkit-portrait",
+                            )
+                        ]
+                    }
+                ]
+            }
+        )
+        observed = {
+            name: "success" for name in assigned if ":test:browser:" not in name
+        }
+        observed.update(
+            {
+                f"npm:stuff-flyover-site:test:browser:{name}": status
+                for name, status in projects.items()
+            }
+        )
+
+        def check(expected, message=""):
+            rows = [
+                dict(suite=name, status=status, attempt=1)
+                for name, status in observed.items()
+            ]
+            with (
+                redirect_stdout(io.StringIO()),
+                redirect_stderr(io.StringIO()) as errors,
+            ):
+                self.assertEqual(ci_observation.verify(assigned, rows, 1), expected)
+            self.assertIn(message, errors.getvalue())
+
+        viewport = "npm:stuff-flyover-site:test:browser:webkit-landscape"
+        check(1, "unverified: " + viewport)
+        observed[viewport] = "success"
+        check(0)
+        for suite in (*ci_observation.FLYOVER, "npm:stuff-flyover-site:test:unit"):
+            for status in ("failure", "skipped"):
+                with self.subTest(suite=suite, status=status):
+                    observed[suite] = status
+                    check(1, f"{status}: {suite}")
+            observed[suite] = "success"
+
+    def test_new_workspaces_keep_checks_and_unit_discovery(self):
+        with tempfile.TemporaryDirectory() as directory:
+            repo = GitRepository(directory)
+            repo.write("package.json", '{"workspaces":["Existing", "New"]}')
+            repo.write(
+                "Existing/package.json",
+                '{"name":"stuff-flyover-site","scripts":{"check":"test"}}',
+            )
+            repo.write(
+                "New/package.json",
+                '{"name":"new-site","scripts":{"check":"test","test:unit":"test","dev":"test"}}',
+            )
+            scripts = ci_observation.by_step(
+                repo.root.resolve(), Decision("web", "").outputs()
+            )
+            self.assertEqual(
+                scripts["Additional workspace checks"],
+                ["npm:new-site:check", "npm:new-site:test:unit"],
+            )
+            repo.write(
+                "mise",
+                '#!/bin/sh\necho "$*"\nif [ "$5" = test:unit ]; then exit 12; fi\n',
+            )
+            (repo.root / "mise").chmod(0o755)
+            result = subprocess.run(
+                ["python3", "-m", "Tools.ci_observation", "workspaces"],
+                cwd=repo.root,
+                text=True,
+                capture_output=True,
+                env={"PATH": f"{directory}:{os.environ['PATH']}"},
+            )
+            self.assertEqual(result.returncode, 12, result.stderr)
+            self.assertEqual(
+                result.stdout.splitlines(),
+                [
+                    "exec -- npm run check --workspace=new-site",
+                    "exec -- npm run test:unit --workspace=new-site",
+                ],
+            )
+
+    def test_web_and_host_steps_assign_each_web_suite_once(self):
+        root = repository_root(__file__)
+        web_job = self.github["jobs"]["test-web"]
+        self.assertEqual(
+            web_job["env"]["npm_config_script_shell"],
+            "${{ github.workspace }}/Tools/ci_npm_shell.sh",
+        )
+        for job, step in (
+            ("test-web", "Flyover command regressions"),
+            ("test-macos", "Host-side regression tests"),
+        ):
+            run = next(
+                s for s in self.github["jobs"][job]["steps"] if s.get("name") == step
+            )
+            self.assertEqual(run["env"]["FLYOVER_UNITS_IN_WEB_JOB"], "true")
+        for decision in (
+            Decision("mosaic", "", run_mosaic_browser=True),
+            Decision("web", ""),
+            Decision("native", "", run_mosaic_browser=True),
+            full("manual"),
+            full("scheduled", nightly=True),
+        ):
+            with self.subTest(selection=decision.selection):
+                assignments = ci_observation.expected(root, decision.outputs())
+                suites = [child for job in assignments.values() for child in job]
+                self.assertEqual(len(suites), len(set(suites)))
+                web = assignments["Web Checks & Tests"]
+                for suite in ci_observation.PUBLICATION:
+                    self.assertEqual(suites.count(suite), 1)
+                    self.assertEqual(suite in web, decision.selection == "mosaic")
+                for script in ("check", "test:unit"):
+                    self.assertEqual(web.count(f"npm:stuff-subway-mosaic:{script}"), 1)
+                for suite in ci_observation.FLYOVER:
+                    self.assertEqual(suite in web, decision.selection == "web")
+                    self.assertEqual(
+                        suites.count(suite), int(decision.selection != "mosaic")
+                    )
+                self.assertEqual(
+                    web.count("npm:stuff-flyover-site:test:unit"),
+                    int(decision.selection != "mosaic"),
+                )
 
     def test_classification_diagnostics_precede_model_work_and_never_supply_proof(self):
         steps = self.github["jobs"]["changes"]["steps"]
@@ -500,6 +642,11 @@ fi
 
     def test_web_job_selects_mosaic_checks_only_after_successful_classification(self):
         job = self.github["jobs"]["test-web"]
+        check = next(
+            s["run"]
+            for s in job["steps"]
+            if s.get("name") == "Subway Mosaic type check"
+        )
         for result, mosaic, web, browser in (
             ("success", "true", "false", "true"),
             ("success", "false", "true", "true"),
@@ -511,9 +658,8 @@ fi
                 values = self.worker_values(
                     {
                         "run_mosaic_checks": mosaic,
-                        "run_web_checks": str(mosaic == "false").lower()
-                        if mosaic
-                        else "",
+                        "run_web_checks": web,
+                        "run_host_tests": "false",
                         "run_mosaic_browser": browser,
                     },
                     result=result,
@@ -523,6 +669,25 @@ fi
                     values[f"env.{flag}"] = str(
                         self.condition(job["env"][flag], values)
                     ).lower()
+                selected = subprocess.run(
+                    [
+                        "bash",
+                        "-ec",
+                        'python3() { echo "$*"; }\nmise() { echo "$*"; }\n' + check,
+                    ],
+                    env={"RUN_MOSAIC_CHECKS": values["env.RUN_MOSAIC_CHECKS"]},
+                    text=True,
+                    capture_output=True,
+                    check=True,
+                )
+                self.assertEqual(
+                    selected.stdout.splitlines(),
+                    [
+                        "-m Tools.ci_observation run npm:stuff-subway-mosaic:check ./prototype check Web/SubwayMosaic"
+                        if focused
+                        else "exec -- npm run check --workspace stuff-subway-mosaic"
+                    ],
+                )
                 commands = "\n".join(
                     step["run"]
                     for step in job["steps"]
@@ -542,18 +707,25 @@ fi
                 for command in (
                     "eslint Web/SubwayMosaic",
                     "stylelint 'Web/SubwayMosaic/src/",
-                    "./prototype check Web/SubwayMosaic",
-                    "test:unit --workspace stuff-subway-mosaic",
                     "test_published_catalog_command_builds_an_empty_site_before_first_publication",
                     "test_editor_uses_the_feed_directory_on_a_custom_domain",
                 ):
                     self.assertEqual(command in commands, focused, command)
+                self.assertEqual(
+                    commands.count("test:unit --workspace stuff-subway-mosaic"), 1
+                )
                 for command in (
-                    "check --workspaces",
-                    "test:unit --workspaces",
+                    "check --workspace stuff-flyover-site",
+                    "test:unit --workspace stuff-flyover-site",
+                    "check --workspace stuff-installer-site",
+                    "test:unit --workspace stuff-installer-site",
                     "test:browser --workspace stuff-flyover-site",
                 ):
-                    self.assertEqual(command in commands, not focused, command)
+                    self.assertEqual(commands.count(command), int(not focused), command)
+                self.assertEqual(
+                    "flyover:command" in commands, result == "success" and not focused
+                )
+                self.assertNotIn("--workspaces", commands)
 
     def test_boundary_fixtures_run_in_tool_tests_unless_classified_as_unrelated(self):
         jobs = self.github["jobs"]
@@ -951,12 +1123,13 @@ fi
                     self.assertEqual(decision["tla_specs"], specs)
                     if event == "schedule":
                         self.assertEqual(decision["selection"], "nightly")
-                        self.assertTrue(
-                            all(
-                                value == "true"
+                        self.assertEqual(
+                            {
+                                flag
                                 for flag, value in decision.items()
-                                if flag.startswith("run_")
-                            )
+                                if flag.startswith("run_") and value != "true"
+                            },
+                            {"run_mosaic_checks"},
                         )
                     values = self.worker_values(decision)
                     values["github.event_name"] = event
