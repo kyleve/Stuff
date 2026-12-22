@@ -194,7 +194,15 @@ def _python(path, source, files):
         ):
             errors.add(f"unknown Python import {module}")
 
-    for node in ast.walk(tree):
+    # ast.walk visits siblings before their children. That lets a later
+    # assignment erase the target of an earlier open(path) or script call.
+    # Visit each statement and its reads before processing the next one.
+    def source_order(node):
+        yield node
+        for child in ast.iter_child_nodes(node):
+            yield from source_order(child)
+
+    for node in source_order(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 add_import(alias.name)
@@ -579,14 +587,55 @@ def assignment_errors(preview, groups):
     return errors
 
 
+def projected_groups(preview, rows, *, required):
+    """Compare inferred ownership with the language steps actually proposed."""
+    inventory = preview["inventory"]
+    assigned = defaultdict(list)
+    for row in rows:
+        language, _, suite = row["suite"].partition(":")
+        if language not in ("python", "ruby"):
+            continue
+        if suite == "Tools/Tests":
+            for group, languages in inventory.items():
+                if language in languages:
+                    assigned[group].append(language)
+        elif suite.startswith("group:"):
+            assigned[suite.removeprefix("group:")].append(language)
+
+    complete = sorted(
+        group
+        for group, languages in assigned.items()
+        if sorted(languages) == inventory.get(group)
+    )
+    preview["assigned"] = complete
+    preview["unassigned"] = sorted(set(preview["required"]) - set(complete))
+    # A route such as documentation can have incidental references in test
+    # fixtures. Keep them visible without claiming the tool worker ran.
+    if not assigned and not required:
+        return []
+    errors = assignment_errors(preview, complete)
+    for group in sorted(assigned.keys() - set(complete)):
+        errors.append(f"Invalid language assignment for tool group: {group}")
+    return errors
+
+
 def comparison_lines(preview):
-    lines = ["Tool groups (preview): " + ", ".join(preview["groups"])]
+    lines = ["Inferred tool groups: " + ", ".join(preview["required"])]
+    if "assigned" in preview:
+        lines.append(
+            "Proposed tool groups: " + (", ".join(preview["assigned"]) or "none")
+        )
+        if preview["unassigned"]:
+            lines.append(
+                "  Inferred without a tool assignment: "
+                + ", ".join(preview["unassigned"])
+            )
     for endpoints in preview["chains"].values():
         for name, chain in endpoints.items():
             lines.append(f"  {' -> '.join(chain)} -> {name}")
     for path, history in preview["modes"].items():
         lines.append(f"  {path} modes: {' -> '.join(history)}")
     lines.extend(f"  Full tool suite: {reason}" for reason in preview["fallback"])
-    if preview["omitted"]:
+    if preview["omitted"] and preview.get("assigned", preview["groups"]):
         lines.append("  Proposed group omissions: " + ", ".join(preview["omitted"]))
     return lines

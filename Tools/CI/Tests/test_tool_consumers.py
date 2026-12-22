@@ -62,6 +62,8 @@ class ToolComparisonTests(unittest.TestCase):
             'directory = Path("Tools/Reports")\nlist(directory.glob("*.py"))',
             '(Path("Tools") / "Reports" / "amount.py").read_text()',
             'target = "Tools/Reports/amount.py"\nopen(target)',
+            'target = "Tools/Reports/amount.py"\nopen(target)\ntarget = "other"',
+            'def first():\n    path="Tools/Reports/amount.py"\n    open(path)\ndef second():\n    path="other"',
             'directory = Path("Tools", "Reports")\n(directory / "amount.py").read_bytes()',
             'directory = root / "Tools" / "Reports"\nlist(directory.rglob("*.py"))',
         ):

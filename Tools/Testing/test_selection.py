@@ -881,13 +881,14 @@ def _select(
         errors.extend(suites.pop("errors"))
         tools = tool_consumers.tool_comparison(root, trace, *revisions, audit=audit)
         suites["tools"] = tools
-        errors.extend(tool_consumers.assignment_errors(tools, tools["groups"]))
-        project_consumers(
-            root,
-            suites,
-            trace,
-            revision=revision,
-            full=audit or bool(errors or fallback or model_fallback),
+        errors.extend(
+            project_consumers(
+                root,
+                suites,
+                trace,
+                revision=revision,
+                full=audit or bool(errors or fallback or model_fallback),
+            )
         )
     except (KeyError, ValueError, OSError, TypeError) as error:
         # Missing input is not proof of a broken assignment. Keep the native

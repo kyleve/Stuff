@@ -83,6 +83,12 @@ class SiteSelectionTests(unittest.TestCase):
         row = proposed["python:group:Reports"]
         self.assertEqual("Tool Tests", row["job"])
         self.assertIn("--group Reports", row["command"])
+        self.assertEqual(["Reports"], result["tools"]["assigned"])
+        result["proposed"] = []
+        errors = project_consumers(self.root, result, trace, revision=None, full=False)
+        self.assertIn("Missing tool group: Reports", errors)
+        self.assertEqual([], result["tools"]["assigned"])
+        self.assertEqual(["Reports"], result["tools"]["unassigned"])
 
     def test_unrelated_changes_omit_web_and_its_hosts(self):
         for path, kind in (

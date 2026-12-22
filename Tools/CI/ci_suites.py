@@ -272,6 +272,7 @@ def _tool_rows(rows, tools):
 def project_consumers(root, suites, trace, *, revision, full):
     """Project tool groups and web consumers without changing active workers."""
     from Tools.CI.ci_observation import FLYOVER
+    from Tools.CI.tool_consumers import projected_groups
     from Tools.CI.web_evidence import JOB
     from Tools.CI.web_selection import web_comparison
 
@@ -298,12 +299,22 @@ def project_consumers(root, suites, trace, *, revision, full):
         if row["suite"] not in FLYOVER or row["suite"] in web["elsewhere"]
     ]
     proposed = retained + web["proposed"]
+    errors = projected_groups(
+        tools,
+        proposed,
+        required=any(
+            check in ("Python tool tests", "Ruby tool tests")
+            for entry in trace.values()
+            for check in entry["checks"]
+        ),
+    )
     expected = {row["suite"] for row in proposed}
     suites.update(
         web=web,
         proposed=proposed,
         omitted=sorted({row["suite"] for row in suites["effective"]} - expected),
     )
+    return errors
 
 
 def native_omissions(report: dict) -> list[str]:
