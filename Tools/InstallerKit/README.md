@@ -52,7 +52,9 @@ The in-app update page is optional and can be added separately.
    The trusted controller uses this registration to validate the exported IPA.
    Register its scheme, configuration, product, targets, and profile override keys in `.github/installer-signing-apps.json`.
    The product must match the registered app bundle name.
-   For apps that exist only on a PR branch, set `sourceDirectory` to their top-level source directory.
+   For apps that exist only on a PR branch, set `sourceDirectory` to a repository-relative path.
+   Use slash-separated directory names containing letters, digits, underscores or hyphens.
+   Choose a directory that exists only when the app target ships.
    The controller skips publication when that directory is absent from the selected commit. Retirement still runs.
    For artwork, set `site.subtitle` and `site.icon`; optionally add `site.darkIcon`.
    Use repository-relative PNG paths that already exist on trusted `main`.
@@ -120,7 +122,7 @@ Preview setup before enabling distribution.
 
 After publication, find the build under `/apps/mrreview/` on the install site.
 The installer delivers the iOS app. Pairing still requires access to the matching service on the Mac.
-Commits without the `MrReview/` directory skip its archive even when distribution is enabled.
+Publication and signing preflight require `Apple/Apps/MrReview/App/`. A commit with only the API, portable code or Mac service skips the app archive even when distribution is enabled.
 
 PR setup requires an open, conflict-free PR from the controller's repository.
 It checks the registered source directory, prepares a temporary checkout at the exact head, and installs its pinned tools.

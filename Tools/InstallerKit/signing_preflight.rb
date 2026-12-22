@@ -4,16 +4,36 @@ require 'json'
 require 'open3'
 
 module InstallerSigningPreflight
+  def self.source_available?(app_id, directory, source)
+    return true if directory.nil?
+
+    # CI probes the deployed signing workflow too. Its old registration would
+    # otherwise skip a present reader and miss invalid build settings.
+    directory = 'Apple/Apps/MrReview/App' if app_id == 'mrreview' && directory == 'MrReview'
+    unless directory.is_a?(String) && %r{\A[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*\z}.match?(directory)
+      raise ArgumentError, "#{app_id}: invalid source directory"
+    end
+
+    # Match Git's exact names even on a case-insensitive Mac. Symlinks cannot
+    # supply any of the directory trees checked by the publication workflow.
+    path = source
+    directory.split('/').all? do |part|
+      next false unless Dir.children(path).include?(part)
+
+      path = File.join(path, part)
+      !File.symlink?(path) && File.directory?(path)
+    end
+  end
+
   def self.check(controller, source)
     require File.join(controller, 'Tools/InstallerKit/signing_workflow')
     apps = JSON.parse(File.read(File.join(controller, '.github/installer-apps.json')))
     descriptors = JSON.parse(File.read(InstallerSigning::Workflow::DESCRIPTORS))
 
     apps.each do |app|
-      directory = app['sourceDirectory']
-      next if directory && !File.directory?(File.join(source, directory))
-
       app_id = app.fetch('id')
+      next unless source_available?(app_id, app['sourceDirectory'], source)
+
       workflow = InstallerSigning::Workflow.new(nil, app: app_id, source: source)
       descriptor = descriptors.fetch(app_id)
       expected = descriptor.fetch('targets').map { |target| target.fetch('name') }.sort

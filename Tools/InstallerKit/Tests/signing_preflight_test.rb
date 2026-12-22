@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'fileutils'
+require 'json'
 require 'minitest/autorun'
 require 'open3'
 require 'tmpdir'
@@ -26,6 +27,7 @@ class SigningPreflightTest < Minitest::Test
         targets = ARGV.each_cons(2).filter_map { |argument, value| value if argument == '-target' }
         puts JSON.generate(targets.map do |name|
           identifier = ENV['FIXTURE_BUNDLE_ID'] || "com.example.#{name}"
+          identifier = ENV.fetch('READER_ID', identifier) if name == 'MrReview'
           { target: name, buildSettings: {
             'WHERE_AUDIENCE' => ENV.fetch('FIXTURE_AUDIENCE'),
             'PRODUCT_BUNDLE_IDENTIFIER' => identifier
@@ -52,6 +54,62 @@ class SigningPreflightTest < Minitest::Test
     refute_includes stdout, 'throw:'
   end
 
+  def test_mr_review_preflight_requires_the_reader_directory
+    app_root = File.join(@source, 'Apple', 'Apps', 'MrReview')
+    %w[API Portable Tools].each { |name| FileUtils.mkdir_p(File.join(app_root, name)) }
+    stdout, stderr, status = preflight
+    assert status.success?, stderr
+    refute_includes stdout, 'mrreview:'
+
+    app = File.join(app_root, 'App')
+    File.symlink('API', app)
+    stdout, stderr, status = preflight
+    assert status.success?, stderr
+    refute_includes stdout, 'mrreview:'
+    File.unlink(app)
+
+    FileUtils.mkdir_p(File.join(app_root, 'app'))
+    stdout, stderr, status = preflight
+    assert status.success?, stderr
+    refute_includes stdout, 'mrreview:'
+    Dir.rmdir(File.join(app_root, 'app'))
+
+    FileUtils.mkdir_p(app)
+    _stdout, stderr, status = preflight
+    refute status.success?
+    assert_includes stderr, 'mrreview: scheme MrReview is missing'
+
+    FileUtils.mv(app_root, File.join(@source, 'Reader'))
+    File.symlink(File.join(@source, 'Reader'), app_root)
+    stdout, stderr, status = preflight
+    assert status.success?, stderr
+    refute_includes stdout, 'mrreview:'
+  end
+
+  def test_deployed_and_proposed_controllers_both_reject_invalid_reader_settings
+    legacy = File.join(@directory, 'legacy')
+    FileUtils.mkdir_p(File.join(legacy, '.github'))
+    FileUtils.ln_s(File.join(ROOT, 'Tools'), File.join(legacy, 'Tools'))
+    apps = JSON.parse(File.read(File.join(ROOT, '.github/installer-apps.json')))
+    reader = apps.find { |app| app['id'] == 'mrreview' }
+    registry = File.join(legacy, '.github/installer-apps.json')
+    reader['sourceDirectory'] = 'MrReview'
+    File.write(registry, JSON.generate(apps))
+
+    FileUtils.mkdir_p(File.join(@source, 'Apple', 'Apps', 'MrReview', 'App'))
+    [ROOT, legacy].each do |controller|
+      _stdout, stderr, status = preflight({ 'READER_ID' => 'invalid' }, controller: controller)
+      refute status.success?
+      assert_includes stderr, 'mrreview/MrReview: expected an explicit bundle identifier'
+    end
+
+    reader['sourceDirectory'] = 'Apple/Apps/../Reader'
+    File.write(registry, JSON.generate(apps))
+    _stdout, stderr, status = preflight(controller: legacy)
+    refute status.success?
+    assert_includes stderr, 'mrreview: invalid source directory'
+  end
+
   def test_rejects_an_unresolved_project_or_archive_scheme
     _stdout, stderr, status = preflight(scheme: 'Wrong Scheme')
     refute status.success?
@@ -76,12 +134,12 @@ class SigningPreflightTest < Minitest::Test
 
   private
 
-  def preflight(overrides = {}, scheme: 'Where Development')
+  def preflight(overrides = {}, scheme: 'Where Development', controller: ROOT)
     environment = {
       'PATH' => "#{@directory}:#{ENV.fetch('PATH')}",
       'FIXTURE_SCHEME' => scheme,
       'FIXTURE_AUDIENCE' => 'development'
     }.merge(overrides)
-    Open3.capture3(environment, RbConfig.ruby, PREFLIGHT, ROOT, @source)
+    Open3.capture3(environment, RbConfig.ruby, PREFLIGHT, controller, @source)
   end
 end
