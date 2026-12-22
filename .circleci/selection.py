@@ -19,7 +19,7 @@ from Tools.Testing.grouped_tests import GroupedTestSuites
 from Tools.repository import repository_root
 from Tools.Testing.snapshot_shards import execution_partition, load_plan
 from Tools.Testing.test_selection import declarations, read_projects
-from Tools.CI.ci_circleci_policy import record, setup_result
+from Tools.CI.ci_circleci_policy import pull_request_fields, record, setup_result
 from Tools.CI.ci_suites import native_omissions
 from Tools.CI.ci_controls import RUNTIME
 
@@ -56,6 +56,7 @@ def identity(env):
     ):
         raise ValueError("Missing validation identity")
     setup = setup_result(env)
+    pr = pull_request_fields(env)
     if env["CI_VALIDATION_SCOPE"] not in {"full", "candidate"}:
         raise ValueError("Unexpected native build scope")
     return {
@@ -70,9 +71,9 @@ def identity(env):
         "repository": env["CI_REPOSITORY"],
         "scope": env["CI_VALIDATION_SCOPE"],
         "event": env["CI_EVENT"],
-        "pr": env.get("CI_PR_NUMBER", ""),
-        "base": env.get("CI_BASE_SHA", ""),
-        "pr_head": env.get("CI_HEAD_SHA", ""),
+        "pr": pr["CI_PR_NUMBER"],
+        "base": pr["CI_BASE_SHA"],
+        "pr_head": pr["CI_HEAD_SHA"],
         "head": checkout,
         "tree": git("rev-parse", "HEAD^{tree}"),
     }
