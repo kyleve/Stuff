@@ -98,6 +98,27 @@ class NativeGraphTests(unittest.TestCase):
         self.assertEqual(["ReaderTests"], shared["selected"])
         self.assertEqual(["MrReviewHostTests"], shared["host_tests"])
 
+    def test_shared_inputs_reach_standalone_mac_targets_and_declared_scripts(self):
+        path = "Shared/UI/Sources/Logo.swift"
+        self.graph.dependencies["target:ServerApp"].add("product:UI")
+        trace = {}
+        report = self.graph.select([path], trace=trace)
+        self.assertEqual(["MrReviewHostTests"], report["host_tests"])
+        self.assertIn("target:ServerApp", trace[path]["chains"]["MrReviewHostTests"])
+        for options in (
+            f'inputPaths: ["//{path}"], basedOnDependencyAnalysis: false',
+            f'inputPaths : ["//{path}"]',
+        ):
+            project = APP.replace("basedOnDependencyAnalysis: false", options)
+            graph = Graph.read(self.package, self.tests, project)
+            self.assertIn("ReaderTests", graph.select([path])["selected"])
+            self.assertIn("target:Fourth", graph.owners(path))
+        for field in ("inputFileListPaths: []", "inputPaths: computed"):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                Graph.read(
+                    self.package, self.tests, APP.replace('name: "Stamp",', field + ",")
+                )
+
     def test_computed_and_escaping_build_inputs_cannot_prove_skips(self):
         for replacement in ("computedPath", '"//../escape.sh"', '"local.sh"'):
             with self.subTest(replacement=replacement), self.assertRaises(ValueError):

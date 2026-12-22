@@ -1,6 +1,7 @@
 """Prove when an automatic main archive would contain no affected inputs."""
 
 from functools import cached_property
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -46,6 +47,48 @@ def _remote_products(package):
     return products
 
 
+def _tuist_products(root, graph, known):
+    """Resolve direct Tuist-only imports when all local products are accounted for."""
+    missing = {
+        edge
+        for node, edges in graph.dependencies.items()
+        if node.startswith("target:")
+        for edge in edges
+        if edge.startswith("product:") and edge not in graph.dependencies
+    } - known
+    if not missing:
+        return set()
+    # A dependency of a SwiftPM target cannot be satisfied by a Tuist pin.
+    for node, edges in graph.dependencies.items():
+        if node.startswith("package:"):
+            missing.difference_update(edges)
+    package = read_package(root / "Tuist", timeout=45)
+    if package["targets"] or package["products"]:
+        return set()
+    pins = json.loads((root / "Tuist/Package.resolved").read_text())["pins"]
+    pinned = {
+        (pin["identity"], pin["location"])
+        for pin in pins
+        if pin["kind"] == "remoteSourceControl" and pin["state"].get("revision")
+    }
+    remote = set()
+    for dependency in package["dependencies"]:
+        if "fileSystem" in dependency:
+            # An additional local package could supply an identically named
+            # product with changed source files outside the root graph.
+            if [entry["path"] for entry in dependency["fileSystem"]] != [str(root)]:
+                return set()
+            continue
+        for entry in dependency["sourceControl"]:
+            identity = entry["identity"]
+            if any(
+                (identity, url["urlString"]) in pinned
+                for url in entry["location"]["remote"]
+            ):
+                remote.add(identity)
+    return {edge for edge in missing if edge.removeprefix("product:").lower() in remote}
+
+
 def _unrelated(graph, dependencies, path):
     if (
         ownership_input(path)
@@ -84,8 +127,12 @@ class ArchiveDependencies:
         # SwiftPM executes Package.swift. Never read it from another checkout
         # or evaluate a manifest from a historical release to compute its diff.
         inputs = (Path("Package.swift"), *PROJECT_MANIFESTS, APPS)
+        tuist = self.root / "Tuist"
+        if (tuist / "Package.swift").exists():
+            inputs += (Path("Tuist/Package.swift"), Path("Tuist/Package.resolved"))
         if (
             git("rev-parse", "HEAD").decode() != self.sha
+            or any(tuist.glob("Package@*.swift"))
             or any(self.root.glob("Package@*.swift"))
             or any(
                 (self.root / path).resolve(strict=True) != self.root / path
@@ -105,7 +152,10 @@ class ArchiveDependencies:
         package = read_package(self.root, timeout=45)
         graph = NativeGraph.read(package, *read_projects(self.root))
         graph.add_attribution(attribution_configs(self.root))
-        return graph, _remote_products(package)
+        remote = _remote_products(package)
+        if (tuist / "Package.swift").exists():
+            remote.update(_tuist_products(self.root, graph, remote))
+        return graph, remote
 
     def _dependencies(self, app_id, graph, remote):
         app = load_app(app_id, self.root / APPS)

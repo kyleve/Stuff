@@ -77,7 +77,7 @@ def declarations(project: str) -> dict[str, str]:
 
 
 def _array(window: str, field: str) -> str:
-    match = re.search(rf"\b{field}:\s*", window)
+    match = re.search(rf"\b{field}\s*:\s*", window)
     if not match:
         if field == "sources":
             raise ValueError(f"missing {field}")
@@ -153,9 +153,9 @@ def family_bundles(family: str, *projects: str) -> set[str]:
     }
 
 
-def _script_paths(array: str) -> list[str]:
-    """Collect literal script files. Inline scripts live in the project manifest."""
-    paths = []
+def _script_paths(array: str) -> tuple[list[str], list[str]]:
+    """A script file and its declared inputs both affect its target."""
+    paths, inputs = [], []
     step = re.compile(r"\s*\.(?:pre|post)\s*\(")
     while array.strip():
         match = step.match(array)
@@ -163,13 +163,16 @@ def _script_paths(array: str) -> list[str]:
             raise ValueError("unsupported target script declaration")
         end = _end(array, match.end() - 1)
         options = array[match.end() : end - 1]
+        if re.search(r"\binputFileListPaths\s*:", options):
+            raise ValueError("unsupported script input file list")
+        inputs.extend(_strings(_array(options + ")", "inputPaths")))
         path = re.match(rf"\s*path:\s*({STRING})\s*(?:,|$)", options)
         if path:
             paths.append(json.loads(path[1]))
         elif not re.match(r"\s*script:", options):
             raise ValueError("expected a literal target script path or inline script")
         array = array[end:].lstrip().removeprefix(",")
-    return _repository_paths(paths)
+    return _repository_paths(paths), _repository_paths(inputs)
 
 
 def _dependencies(array: str) -> set[str]:
@@ -376,9 +379,9 @@ class NativeGraph:
                     if inputs:
                         resource_roots[node] = inputs
                     sources = target_sources(window)
-                    paths = _script_paths(_array(window, "scripts"))
+                    paths, script_inputs = _script_paths(_array(window, "scripts"))
                     scripts.update(paths)
-                    roots[node] = sources + inputs + paths
+                    roots[node] = sources + inputs + paths + script_inputs
                     # Developer apps can share a product's directory without
                     # contributing to the shipping host.
                     if re.search(r"\bproduct:\s*\.app\b", window):

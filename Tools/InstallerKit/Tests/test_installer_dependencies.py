@@ -166,6 +166,46 @@ class ArchiveDependenciesTests(unittest.TestCase):
         self.assertFalse(plan.unaffected("two", before, before))
         self.read.assert_not_called()
 
+    def test_only_a_pinned_direct_tuist_dependency_can_end_an_app_edge(self):
+        repo = self.repo.copy_for(self)
+        project = repo.root / "Apps/Project.swift"
+        project.write_text(
+            project.read_text().replace('name: "Feature"', 'name: "Updater"')
+        )
+        repo.write("Tuist/Package.swift", "// declared external")
+        url = "https://example.com/Updater.git"
+        pin = dict(
+            identity="updater",
+            location=url,
+            kind="remoteSourceControl",
+            state={"revision": "a" * 40},
+        )
+        repo.write("Tuist/Package.resolved", json.dumps({"pins": [pin]}))
+        base = repo.commit()
+        repo.write("Web/SubwayMosaic/src/editor.ts", "changed")
+        head = repo.commit()
+        local = {"fileSystem": [{"path": str(repo.root.resolve())}]}
+        direct = {
+            "sourceControl": [
+                {"identity": "updater", "location": {"remote": [{"urlString": url}]}}
+            ]
+        }
+        for others, expected in [
+            ([direct], True),
+            ([], False),
+            ([direct, {"fileSystem": [{"path": "/unmodeled"}]}], False),
+        ]:
+            manifest = dict(products=[], targets=[], dependencies=[local, *others])
+            self.read.side_effect = [self.package, manifest]
+            plan = selection.ArchiveDependencies(repo.root, head)
+            self.assertEqual(plan.unaffected("one", base, base), expected)
+        self.read.reset_mock()
+        repo.write("Tuist/Package.swift", "// uncommitted change")
+        self.assertFalse(
+            selection.ArchiveDependencies(repo.root, head).unaffected("one", base, base)
+        )
+        self.read.assert_not_called()
+
     def test_unknown_registration_target_or_dependency_keeps_archive(self):
         self.package["dependencies"] = []
         for app in ("missing", "unmerged", "one"):

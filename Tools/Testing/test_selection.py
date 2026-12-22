@@ -144,6 +144,18 @@ class Graph(NativeGraph):
         selected: dict[str, list[str]] = {}
         ignored, unowned = [], []
         reverse = self.reverse_dependencies()
+        # The host command also owns packages and the standalone Mac server.
+        # A shared library may reach those without linking the iOS app.
+        review_roots = tuple(
+            f"{MR_REVIEW_ROOT}/{folder}/" for folder in ("API", "Portable", "Tools")
+        )
+        review_nodes = {
+            node
+            for node, roots in self.roots.items()
+            if any(path.startswith(review_roots) for path in roots)
+        }
+        if "MrReview" in self.products:
+            review_nodes.add(self.products["MrReview"])
         snapshots = sorted(
             name for name in self.bundles if name.endswith("SnapshotTests")
         )
@@ -220,13 +232,7 @@ class Graph(NativeGraph):
             if not owners and rule and not related:
                 entry["kind"] = "independent"
                 continue
-            standalone = path == "mr-review" or path.startswith(
-                (
-                    f"{MR_REVIEW_ROOT}/API/",
-                    f"{MR_REVIEW_ROOT}/Portable/",
-                    f"{MR_REVIEW_ROOT}/Tools/",
-                )
-            )
+            standalone = path == "mr-review" or path.startswith(review_roots)
             if review_available and (
                 mr_review_path(path) or path in {"package.json", "package-lock.json"}
             ):
@@ -271,16 +277,14 @@ class Graph(NativeGraph):
                 for product, node in sorted(self.products.items())
                 if node in chains
             }
-            if (
-                review_available
-                and "MrReview" in entry["products"]
-                and MR_REVIEW_HOST not in entry["chains"]
-            ):
-                selected.setdefault(MR_REVIEW_HOST, []).append(path)
-                entry["chains"][MR_REVIEW_HOST] = [
-                    *entry["products"]["MrReview"],
-                    MR_REVIEW_RUNNER,
-                ]
+            if review_available and MR_REVIEW_HOST not in entry["chains"]:
+                reached_hosts = review_nodes.intersection(chains)
+                if reached_hosts:
+                    selected.setdefault(MR_REVIEW_HOST, []).append(path)
+                    entry["chains"][MR_REVIEW_HOST] = [
+                        *chains[min(reached_hosts)],
+                        MR_REVIEW_RUNNER,
+                    ]
             for source, names in related.items():
                 for name in sorted(names):
                     node = self.bundles[name]

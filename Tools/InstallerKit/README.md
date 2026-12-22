@@ -199,6 +199,7 @@ An ordinary PR without a request or existing channel stops there.
 One job retires withdrawn channels together, including pending or failed status for disabled apps.
 It retains the release histories and requests one Pages deployment. Rerun that job to retry a missed dispatch.
 On a normal push to `main`, the planner reads the SwiftPM and Tuist graph on a Mac at the trusted push revision. It starts with the signed app and every signed extension, then follows their shared libraries and resources.
+For direct Tuist imports outside the root graph, the planner checks the trusted manifest and lockfile. A matching remote package can end the traversal only when no additional local package could supply the product.
 A build can skip only when the push and the full diff since the app's latest verified release both leave those inputs untouched. A web-only push still builds the app if it superseded an unpublished native edit.
 Uncertain ownership, changes to build or signing inputs, forced pushes, missing history and pending, failed or unverifiable releases keep the archive.
 Manual dispatches and labeled PRs keep their normal behavior. Pages publishes the website independently.
