@@ -17,7 +17,7 @@ The visible records alone cannot distinguish these histories. A successful downl
 
 **Decision.** Give each independent history one shared record, the *head*, that tells a reader what to download. A busy recorder can compete with another device for that record. Where expects four or five devices, so start with one place to check for missing saves. Use that workload for testing without imposing a device limit. Local saves still work offline. Only the step that publishes a batch needs to wait its turn.
 
-**Candidate to test.** For the authorized account and generation, let the head identify the history, its checkpoint, the last publication covered by that checkpoint and the latest publication. Each subsequent number names an immutable entry listing one or more [whole outer commits](#send-one-outer-commit). The entries let a reader check for gaps. Publication order never decides which edit wins, what its author saw or how many commits count toward retention.
+**Candidate to test.** For the authorized account and generation, let the head identify the history, the [checkpoint manifest](#reuse-unchanged-checkpoint-parts) and its expected checksum, the last publication covered by that checkpoint and the latest publication. Each subsequent number names an immutable entry listing one or more [whole outer commits](#send-one-outer-commit). The entries let a reader check for gaps. Publication order never decides which edit wins, what its author saw or how many commits count toward retention.
 
 For example, a head for history H names a checkpoint through 37 and a latest publication of 40. Fetch the checkpoint and entries H/38, H/39 and H/40 in parallel. Verify the checkpoint and [every required part](#what-must-the-receiver-know) of each listed commit. Receiving H/40 cannot fill a gap at H/39. If the checkpoint has been retired, obtain a supported replacement and verify coverage again.
 
@@ -599,6 +599,31 @@ Require a way to condition publication on the exact revision across **all** writ
 
 Measure contention and unused staged data as well as retained bytes. Before collecting an unpublished manifest or any of its parts, establish that a late request cannot reference them. A record count or elapsed time alone cannot establish that. Test an independent restore from before compaction plus newer accepted edits before any destructive trial. A backup by itself cannot restore edits that came later.
 
+### Reuse unchanged checkpoint parts
+
+**Every checkpoint has its own complete manifest.** Use the [same part verification](#verify-the-published-manifest) as a commit. The [head](#one-publication-point-per-history) identifies the manifest. The manifest lists one or more immutable parts directly, including parts carried forward unchanged. A new device can restore through the checkpoint boundary without fetching any earlier manifest. It still needs the later batches and [catch-up](#when-to-stop-catching-up).
+
+Suppose batch 41 extends a stay from March 10 to March 12. The five years of GPS samples are unchanged. In this illustrative layout, each cell names the actual part a reader fetches. The two manifests can share the same stored GPS bytes.
+
+| Contents | A through batch 40 | B through batch 41 |
+| --- | --- | --- |
+| Planned stays | S1 · March 10 | S2 · March 12 |
+| Earlier GPS samples | G1 | **G1 reused** |
+| Later GPS samples | G2 | **G2 reused** |
+| Publication and merge evidence | E1 | E2 |
+
+Check the manifest against the head, including the account, generation, history, covered batches and [model transitions](#one-upgrade-independent-local-migrations). Verify the identity, position and checksum of each part and the complete assembled checkpoint. Before publication, compare the result with the required facts from the captured history independently of the proposed manifest. Include [published IDs](#which-commits-were-published) and [surviving decisions](#retire-a-whole-commit-tree). Correct checksums cannot expose an omitted fact.
+
+**Proposed cleanup rule.** Inherit byte-for-byte identical parts only from the verified checkpoint named by the captured head in the same account, generation and history. Give new or changed parts fresh identities private to that attempt. Publish only against the exact captured revision. Once B is confirmed, A’s manifest, S1 and E1 can retire when no supported operation still needs them. G1 and G2 remain live. A losing attempt can never reclaim parts it borrowed.
+
+If checkpoint C needs the exact bytes of S1 again, give the new copy a fresh identity. Otherwise a delayed deletion from A could break C. This rule lets an unchanged part survive many checkpoints as long as each successive manifest lists it.
+
+**Lost reply.** In a separate run, the phone publishes B with S2 but misses the reply. C lists S2 directly and replaces B before the phone restarts. Even if B’s manifest is gone, S2 must survive. Reclaim an attempt’s own uploads as abandoned only when it never published, no delayed request can win and no supported checkpoint needs the parts. If any of that is uncertain, keep them.
+
+**Verification before adoption.** Inspect the outgoing requests. B must list G1 and G2 under their existing identities and upload zero GPS payload bytes in this example. Restore B on a clean tablet with A’s manifest, S1 and E1 unavailable. Compare with a full rewrite of B. Require the same stays, GPS history, authors and conflict decisions after later edits. Withhold or corrupt G1 and require the tablet to wait for a verified copy. Use [five years of synthetic samples](02-local-contexts.md#measure-local-costs). Compare uploaded bytes including manifests, distinct stored bytes, peak staging space and first download size separately.
+
+[01a](01a-compaction.md#verification-and-limits) models [private checkpoint images](../../Where/Specifications/CloudSyncKitCompaction/README.md#proposed-correspondence). Its result does not verify shared parts. Extend the PlusCal model and run `./tla-check CloudSyncKitCompaction`. Witness successful reuse after retiring A. Require failures for deleting all of A’s parts, deleting borrowed parts after losing a race and linking a dropped identity again before delayed cleanup. Also require a failure for treating S2 as abandoned after B’s lost reply. Replay the traces in the [test world](#simulate-sync-across-devices) and restore C after cleanup.
+
 ### When a download outlives its commit
 
 A returning tablet has the [manifest and two of three parts](#verify-the-published-manifest) of a move to March 12. It goes offline. A phone publishes a verified checkpoint that covers the move and retires the original tree. When the tablet resumes, it cannot fetch part 3.
@@ -725,6 +750,8 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 - **On reconnect.** Show that older edits and deletes cannot destroy unseen incompatible data. Delayed required dependencies need recovery or an explicit unavailable result. Empty history and an incomplete download must remain distinguishable.
 
 ## Refinement and resume point
+
+December 21 · [share unchanged checkpoint parts](#reuse-unchanged-checkpoint-parts). Verify a fresh restore after retiring the prior manifest and challenge cleanup racing a later publication.
 
 December 21 · verify [which pending saves were discarded](#test-a-forced-resync) when only one of two uploads reached publication.
 
