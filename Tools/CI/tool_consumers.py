@@ -159,6 +159,23 @@ def _python(path, source, files):
     modules, paths, errors = set(), set(), set()
     tree = ast.parse(source, filename=path)
     constants, aliases = {}, {}
+    dynamic = set()
+
+    def dynamic_tool(node):
+        return (
+            isinstance(node, ast.Name)
+            and node.id in dynamic
+            or isinstance(node, ast.JoinedStr)
+            and node.values
+            and _literal(node.values[0])
+            .removeprefix("./")
+            .startswith(("Tools/", "Tools."))
+        )
+
+    def subtree(directory):
+        directory = directory.removeprefix("./").rstrip("/")
+        if directory == "Tools" or directory.startswith("Tools/"):
+            paths.update(file for file in files if file.startswith(directory + "/"))
 
     def add_import(module):
         modules.add(module)
@@ -182,7 +199,9 @@ def _python(path, source, files):
             # have no __init__.py, so their children must be actual modules.
             namespace = parent.replace(".", "/") + ".py" not in files
             for alias in node.names:
-                if parent.startswith("importlib") and alias.asname:
+                if (
+                    parent.startswith("importlib") or parent in ("glob", "os")
+                ) and alias.asname:
                     aliases[alias.asname] = alias.name
                 if namespace:
                     add_import(f"{parent}.{alias.name}")
@@ -190,6 +209,8 @@ def _python(path, source, files):
             for target in node.targets:
                 if isinstance(target, ast.Name):
                     constants[target.id] = _path(node.value)
+                    if dynamic_tool(node.value):
+                        dynamic.add(target.id)
         elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
             paths.add(_path(node))
         elif isinstance(node, (ast.Tuple, ast.List)):
@@ -199,6 +220,8 @@ def _python(path, source, files):
                 and node.elts[0].attr == "executable"
             ):
                 for arg in node.elts[1:]:
+                    if dynamic_tool(arg):
+                        errors.add("dynamic Python script")
                     value = (
                         constants.get(arg.id, "")
                         if isinstance(arg, ast.Name)
@@ -223,26 +246,30 @@ def _python(path, source, files):
         elif isinstance(node, ast.Call):
             name = getattr(node.func, "attr", "") or getattr(node.func, "id", "")
             name = aliases.get(name, name)
-            if name in ("glob", "rglob") and isinstance(node.func, ast.Attribute):
-                base = node.func.value
-                if isinstance(base, ast.Call) and base.args:
-                    base = base.args[0]
-                directory = (
-                    constants.get(base.id, "")
-                    if isinstance(base, ast.Name)
-                    else _path(base)
-                )
-                pattern = _literal(node.args[0]) if node.args else ""
-                # Treat the whole subtree as a consumer input. A new file can
-                # match a glob even if no current test imports it directly.
-                if directory == "Tools" or directory.startswith("Tools/"):
-                    paths.update(
-                        file
-                        for file in files
-                        if file.startswith(directory.rstrip("/") + "/")
+            if name in ("glob", "rglob", "iglob", "iterdir", "listdir", "scandir"):
+                # Path methods identify their directory on the receiver.
+                # glob.glob and os.listdir take the root in the first argument.
+                if isinstance(node.func, ast.Attribute):
+                    base = node.func.value
+                    if isinstance(base, ast.Call) and base.args:
+                        base = base.args[0]
+                    subtree(
+                        constants.get(base.id, "")
+                        if isinstance(base, ast.Name)
+                        else _path(base)
                     )
-                elif pattern.startswith("Tools/"):
-                    paths.update(file for file in files if file.startswith("Tools/"))
+                if node.args:
+                    arg = node.args[0]
+                    pattern = (
+                        constants.get(arg.id, "")
+                        if isinstance(arg, ast.Name)
+                        else _path(arg)
+                    )
+                    if dynamic_tool(arg):
+                        errors.add("dynamic tool path")
+                    # A glob can also match newly added files under its fixed root.
+                    prefix = re.split(r"[*?\[]", pattern, maxsplit=1)[0]
+                    subtree(prefix if prefix == pattern else posixpath.dirname(prefix))
             if name in ("__import__", "import_module", "run_module"):
                 if (
                     node.args
@@ -279,12 +306,7 @@ def _python(path, source, files):
                 "copy",
                 "copyfile",
             ):
-                if any(
-                    isinstance(arg, ast.JoinedStr)
-                    and arg.values
-                    and _literal(arg.values[0]).startswith(("Tools/", "Tools."))
-                    for arg in node.args
-                ):
+                if any(dynamic_tool(arg) for arg in node.args):
                     errors.add("dynamic tool path")
                 paths.update(_literal(arg) for arg in node.args)
                 if parts := [_literal(arg) for arg in node.args if _literal(arg)]:

@@ -54,6 +54,10 @@ class ToolComparisonTests(unittest.TestCase):
         for body in (
             'subprocess.run([sys.executable, "Tools/Reports/amount.py"], check=True)',
             'list(Path("Tools/Reports").glob("*.py"))',
+            'list(Path("Tools/Reports").iterdir())',
+            'from glob import glob as scan\nscan("Tools/Reports/*.py")',
+            'from glob import glob\nglob("Tools/Reports/*.py")',
+            'os.listdir("Tools/Reports")',
             'directory = root / "Tools" / "Reports"\nlist(directory.rglob("*.py"))',
         ):
             with self.subTest(body=body):
@@ -173,6 +177,11 @@ class ToolComparisonTests(unittest.TestCase):
             (READER, "from importlib import import_module as get\nget(name)"),
             (READER, "from Tools.Unknown import module"),
             (READER, "open(f'Tools/{name}/source.py')"),
+            (READER, "subprocess.run([sys.executable, f'Tools/Reports/{name}.py'])"),
+            (
+                READER,
+                "target = f'Tools/{name}.py'\nsubprocess.run(['python3', target])",
+            ),
             (READER, "invalid syntax"),
             ("Tools/Reader/Tests/price_test.rb", "require_relative name"),
             ("Tools/Reader/run.sh", 'python3 -m "$module"'),
