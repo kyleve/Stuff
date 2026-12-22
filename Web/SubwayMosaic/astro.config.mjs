@@ -25,7 +25,7 @@ export default defineConfig({
             strictPort: true,
             fs: { allow: [
                 fileURLToPath(new URL('.', import.meta.url)),
-                fileURLToPath(new URL('../node_modules/', import.meta.url)),
+                fileURLToPath(new URL('../../node_modules/', import.meta.url)),
             ] },
         },
     },

@@ -449,7 +449,7 @@ if [ "$RUN_HOST_TESTS" = true ]; then
     fi
     if [ "$RUN_SUBWAY_MOSAIC" = true ]; then
         echo "==> Checking and testing Subway Mosaic"
-        ./prototype check SubwayMosaic
+        ./prototype check Web/SubwayMosaic
         mise exec -- npm run test:unit --workspace stuff-subway-mosaic
     fi
     if [ "$RUN_FLYOVER" = true ] && [ -f Shared/Flyover/Tools/Tests/flyover_test.sh ]; then

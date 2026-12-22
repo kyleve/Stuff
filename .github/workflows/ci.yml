@@ -238,9 +238,9 @@ jobs:
         env:
           npm_config_script_shell: ${{ github.workspace }}/Tools/ci_npm_shell.sh
         run: |
-          python3 -m Tools.ci_observation run mosaic:eslint mise exec -- npx eslint SubwayMosaic --max-warnings 0
-          python3 -m Tools.ci_observation run mosaic:stylelint mise exec -- npx stylelint 'SubwayMosaic/src/**/*.css' --max-warnings 0
-          python3 -m Tools.ci_observation run npm:stuff-subway-mosaic:check ./prototype check SubwayMosaic
+          python3 -m Tools.ci_observation run mosaic:eslint mise exec -- npx eslint Web/SubwayMosaic --max-warnings 0
+          python3 -m Tools.ci_observation run mosaic:stylelint mise exec -- npx stylelint 'Web/SubwayMosaic/src/**/*.css' --max-warnings 0
+          python3 -m Tools.ci_observation run npm:stuff-subway-mosaic:check ./prototype check Web/SubwayMosaic
           mise exec -- npm run test:unit --workspace stuff-subway-mosaic
       # Tool Tests normally verifies these two publication layouts.
       - name: Subway Mosaic publication checks
@@ -281,10 +281,10 @@ jobs:
           MOSAIC_URL: http://127.0.0.1:4398/Stuff/subway-tile/
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/mosaic.json
         run: |
-          SUBWAY_TILE_URL=https://kyleve.github.io/Stuff/subway-tile/ ./prototype build SubwayMosaic
+          SUBWAY_TILE_URL=https://kyleve.github.io/Stuff/subway-tile/ ./prototype build Web/SubwayMosaic
           site="$(mktemp -d)"
           mkdir "$site/Stuff"
-          ln -s "$PWD/SubwayMosaic/dist" "$site/Stuff/subway-tile"
+          ln -s "$PWD/Web/SubwayMosaic/dist" "$site/Stuff/subway-tile"
           python3 -m http.server 4398 --bind 127.0.0.1 --directory "$site" 2>"$site/server.log" &
           server=$!
           trap 'kill "$server"' EXIT
@@ -301,7 +301,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: subway-mosaic-browser-failures
-          path: SubwayMosaic/test-results
+          path: Web/SubwayMosaic/test-results
           if-no-files-found: ignore
           retention-days: 7
       - name: Upload browser failure diagnostics

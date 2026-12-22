@@ -2,7 +2,7 @@
 
 The sites are currently under a Swift library, a Python tool and the repository root. After the move a developer should find all three in `Web/`, run the same workspace scripts and see the same test consumers. A customer following an existing install link should see no change.
 
-- Status: ready
+- Status: executing
 - Depends on: [01 · Explain ownership](01-explain-ownership.md)
 - Shared context: [Overview](README.md)
 
@@ -26,7 +26,7 @@ The [root npm workspace](../../package.json) already knows which directories are
 
 ## Context and constraints
 
-Read the [tooling](../../Tools/AGENTS.md), [installer](../../Tools/InstallerKit/AGENTS.md), [site](../../Tools/InstallerKit/Site/AGENTS.md), [Flyover](../../Shared/Flyover/AGENTS.md), [shell](../../Shared/Flyover/Web/AGENTS.md) and [editor](../../SubwayMosaic/AGENTS.md) contracts before moving them. Preserve applicable inherited rules with the new site guides. Follow [guidance maintenance](../../.agents/references/agent-maintenance.md) and [running tests](../../.agents/skills/running-tests/SKILL.md). Reconfirm actual baseline routes and the [warning and blocking rules](README.md#q-02) before editing.
+Read the [tooling](../../Tools/AGENTS.md), [installer](../../Tools/InstallerKit/AGENTS.md), [site](../../Tools/InstallerKit/Site/AGENTS.md), [Flyover](../../Shared/Flyover/AGENTS.md), [shell](../../Shared/Flyover/Web/AGENTS.md) and [editor](../../Web/SubwayMosaic/AGENTS.md) contracts before moving them. Preserve applicable inherited rules with the new site guides. Follow [guidance maintenance](../../.agents/references/agent-maintenance.md) and [running tests](../../.agents/skills/running-tests/SKILL.md). Reconfirm actual baseline routes and the [warning and blocking rules](README.md#q-02) before editing.
 
 ## Steps
 
@@ -92,18 +92,33 @@ Revert failed job changes with their evidence checks and restore the last comple
 
 ## Progress
 
-- [ ] Capture baseline and cache mutation evidence.
+- [x] Capture baseline and cache mutation evidence.
 - [ ] Move each workspace with its consumers and verify it.
 - [ ] Verify the web suite assignments and estimate the effect of splitting browser work.
 - [ ] Review and publish the migration with acceptance evidence.
 
 ## Execution record
 
-No moves or validation runs for this phase yet.
+[PR #808](https://github.com/kyleve/Stuff/pull/808) adopts `6772d972-97c3-4486-8e26-ade02537ca3f`. Baseline [a7e303a74](https://github.com/kyleve/Stuff/commit/a7e303a749d13a4346e283a82d4f35ce5c75d914) passed 4 InstallerKit, 15 Flyover and 122 editor unit tests, the Flyover shell regression and two loader tests, 22 publication tests and four cache tests. Saved production HTML from the offline installer fixture generator and the editor Pages build, workspace metadata, 64 LFS screenshot identities and 16 JSON previews across all three sites and a mixed diff.
+
+The editor move retained all 64 documentation and 52 Playwright LFS identities. At the Pages URL the built index was byte-identical. The lockfile matched after normalizing workspace roots and links. All 16 selections matched. `./prototype check`, all workspace type and unit checks, eight lint guards, 239 CI, selection and publisher tests, eight change-count tests, five cache tests, guidance, ShellCheck and lint passed. A committed fixture now demonstrates that only installer styles regenerate the HTML.
+
+### Browser cost on #807
+
+The [timeout](https://github.com/kyleve/Stuff/actions/runs/51087976300/job/157750950059) and [retry](https://github.com/kyleve/Stuff/actions/runs/51087976300/job/157771263594) ran the same revision. Queue starts at job creation after classification. Setup includes browser installation. Durations are minutes and seconds.
+
+| Web job | Queue | Setup | Checks and units | Flyover | Editor including build | Cleanup | Runner | Elapsed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Interrupted | 0:04 | 2:01 | 1:00 | 3:49 | 13:24 | 0:14 | 20:28 | 20:32 |
+| Retry | 0:03 | 1:27 | 0:30 | 3:23 | 14:13 | 0:14 | 19:47 | 19:50 |
+
+The retry had 13 seconds of headroom. Both attempts used 40m15s of runner time combined. The [separate host command](https://github.com/kyleve/Stuff/actions/runs/51087976300/job/157750950234) took about 12 seconds including repeated Flyover units.
+
+An illustrative split holds retry workloads fixed and assumes each Mac queues three seconds and repeats setup and cleanup. Checks plus Flyover take 5m34s and the editor takes 15m54s. Web elapsed drops by 3m53s to 15m57s while runner time rises by 1m41s to 21m28s. Minimum timeout headroom rises to 4m06s. An extra 3m53s in the editor queue cancels the elapsed gain. No workers changed. Compare real runs in 05 before deciding.
 
 ## Resume point
 
-After 01 is accepted, recheck the three workspace roots, the shell runner and the installer cache inventory. Start step 1.
+Move Flyover and verify its loader, command and production browser route.
 
 ## Outcome
 

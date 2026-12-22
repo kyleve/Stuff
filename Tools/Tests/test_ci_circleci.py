@@ -192,7 +192,7 @@ class CICircleCITests(unittest.TestCase):
                 self.repo.commit()
 
     def test_subway_mosaic_requires_no_mac_until_another_input_changes(self):
-        self.repo.write("SubwayMosaic/src/sign.ts", "sign")
+        self.repo.write("Web/SubwayMosaic/src/sign.ts", "sign")
         head = self.repo.commit()
         self.assertEqual(self.request(CI_HEAD_SHA=head)["parameters"], SKIP)
         self.assertEqual(

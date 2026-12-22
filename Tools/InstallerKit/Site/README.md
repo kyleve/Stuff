@@ -61,7 +61,7 @@ python3 -m Tools.InstallerKit.installer_update_site \
 
 The output directory must not exist. Its parent directory must exist.
 Input validation and the Astro build complete before the command exposes the output directory.
-The build includes `updates.json`, exact-build manifests, artwork, CSS, HTML and the [Station Type editor](../../../SubwayMosaic/README.md) under `subway-tile/`.
+The build includes `updates.json`, exact-build manifests, artwork, CSS, HTML and the [Station Type editor](../../../Web/SubwayMosaic/README.md) under `subway-tile/`.
 The feed URL supplies the deployment base path. Custom domains can use `/`.
 The library lives at `apps/` relative to that base. The build leaves the site root without an index page.
 App, channel, manifest and catalog paths stay the same.

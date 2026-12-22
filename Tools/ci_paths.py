@@ -118,7 +118,7 @@ INDEPENDENT_INPUTS = (
         "Shared/Flyover/Web", SITE_FILES, "web", ("flyover command",), recursive=True
     ),
     IndependentInput(
-        "SubwayMosaic",
+        "Web/SubwayMosaic",
         SITE_FILES + r"|(?:docs/screenshots/)?[^/]+\.jpg",
         "mosaic",
         ("subway mosaic",),

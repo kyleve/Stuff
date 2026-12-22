@@ -11,7 +11,7 @@ class ShortcutTests(unittest.TestCase):
         package, project = manifests()
         for root, path in (
             ("Where/Specifications", "Where/Specifications/NewCase/NewCase.tla"),
-            ("SubwayMosaic/src", "SubwayMosaic/src/preview.ts"),
+            ("Web/SubwayMosaic/src", "Web/SubwayMosaic/src/preview.ts"),
             ("Tools/Reports", "Tools/Reports/cost.py"),
             ("Tools/Tests", "Tools/Tests/test_report.py"),
             (".circleci/Tests", ".circleci/Tests/test_worker.py"),
@@ -28,7 +28,7 @@ class ShortcutTests(unittest.TestCase):
                 self.assertEqual([path], report["reasons"]["UITests"])
                 if root.startswith("Where/"):
                     self.assertEqual(["NewCase"], report["tla_specs"])
-                elif root.startswith("SubwayMosaic/"):
+                elif root.startswith("Web/SubwayMosaic/"):
                     self.assertIn("subway mosaic", report["independent_checks"])
                 with self.assertRaises(ValueError):
                     graph.validate_shortcuts(set())
@@ -38,7 +38,7 @@ class ShortcutTests(unittest.TestCase):
         graph = Graph.read(package, project)
         graph.validate_shortcuts({"Shared/UI/Sources/Icon.png"})
         for path in (
-            "SubwayMosaic/public/Icon.png",
+            "Web/SubwayMosaic/public/Icon.png",
             "Plans/Artwork/Icon.png",
             "Tools/Reports/report.py",
             "Tools/Tests/test_report.py",
@@ -54,7 +54,7 @@ class ShortcutTests(unittest.TestCase):
             "Shared/Flyover/Web/src/assets/*.png",
             "BumperBowling.swift",
             ".agents/skills/demo/agents/**",
-            "SubwayMosaic/src/*.swift",
+            "Web/SubwayMosaic/src/*.swift",
             "Plans/**",
             "Shared/Copy.md",
         ):

@@ -594,7 +594,7 @@ class Graph:
             for path in ordinary
         ):
             independent.append("attribution")
-        if any(path.startswith("SubwayMosaic/") for path in non_docs):
+        if any(path.startswith("Web/SubwayMosaic/") for path in non_docs):
             checks.add("subway mosaic")
         independent.extend(sorted(checks.difference(independent)))
         return {

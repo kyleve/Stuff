@@ -291,7 +291,7 @@ def _inputs(changes, scope):
             for pattern in INSTALLER_PREFLIGHT_INPUTS
         ),
         run_mosaic_browser=any(
-            path.startswith("SubwayMosaic/")
+            path.startswith("Web/SubwayMosaic/")
             or path.endswith("/package.json")
             or path in MOSAIC_BROWSER_INPUTS
             for path in paths

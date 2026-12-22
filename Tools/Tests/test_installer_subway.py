@@ -22,9 +22,9 @@ class SubwayArchiveTests(unittest.TestCase):
         self.root = Path(temp.name) / "source"
         self.root.mkdir()
         self.repo = GitRepository(self.root)
-        self.repo.write("SubwayMosaic/src/sign.ts", "first edit")
+        self.repo.write("Web/SubwayMosaic/src/sign.ts", "first edit")
         self.before = self.repo.commit()
-        self.repo.write("SubwayMosaic/src/sign.ts", "second edit")
+        self.repo.write("Web/SubwayMosaic/src/sign.ts", "second edit")
         self.repo.write("Plans/street-signs/review.md", "Illustrations")
         self.head = self.repo.commit()
         self.checkout = self.root
@@ -114,7 +114,7 @@ class SubwayArchiveTests(unittest.TestCase):
     def test_superseded_app_change_still_needs_a_build(self):
         self.repo.write("Where/Where/App.swift", "new app code")
         self.before = self.repo.commit()
-        self.repo.write("SubwayMosaic/src/sign.ts", "third edit")
+        self.repo.write("Web/SubwayMosaic/src/sign.ts", "third edit")
         self.head = self.repo.commit()
         self.assert_publishes()
         self.release["sha"] = self.before
@@ -123,7 +123,7 @@ class SubwayArchiveTests(unittest.TestCase):
 
     def test_web_test_documentation_alone_still_publishes(self):
         self.before = self.head
-        self.repo.write("SubwayMosaic/tests/Guide.md", "Run the browser tests")
+        self.repo.write("Web/SubwayMosaic/tests/Guide.md", "Run the browser tests")
         self.head = self.repo.commit()
         self.assert_publishes()
 
@@ -131,7 +131,7 @@ class SubwayArchiveTests(unittest.TestCase):
         self.repo.write("Tools/InstallerKit/Site/Guide.md", "Installer site guide")
         self.repo.write("Shared/Flyover/Web/tests/Guide.md", "Flyover test guide")
         guides = self.repo.commit()
-        self.repo.write("SubwayMosaic/src/sign.ts", "third edit")
+        self.repo.write("Web/SubwayMosaic/src/sign.ts", "third edit")
         self.head = self.repo.commit()
         self.assertEqual(self.plan(), "action=skip\nsha=\nchannel=\n")
         self.assertEqual(self.plan(before=guides), "action=skip\nsha=\nchannel=\n")
@@ -140,13 +140,13 @@ class SubwayArchiveTests(unittest.TestCase):
         self.assert_publishes()
 
     def test_new_policy_or_unsafe_guide_cannot_earn_an_archive_skip(self):
-        path = "SubwayMosaic/tests/Guide.md"
+        path = "Web/SubwayMosaic/tests/Guide.md"
         self.repo.write(path, "Test guide")
         (self.root / path).chmod(0o755)
         self.head = self.repo.commit()
         self.assert_publishes()
         (self.root / path).chmod(0o644)
-        self.repo.write("SubwayMosaic/src/.ciconfig", "invalid")
+        self.repo.write("Web/SubwayMosaic/src/.ciconfig", "invalid")
         self.head = self.repo.commit()
         self.assert_publishes()
 

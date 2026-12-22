@@ -531,7 +531,7 @@ fi
                 )
                 self.assertIn("playwright install", commands)
                 for command in (
-                    "./prototype build SubwayMosaic",
+                    "./prototype build Web/SubwayMosaic",
                     "test:browser --workspace stuff-subway-mosaic",
                 ):
                     self.assertEqual(
@@ -540,9 +540,9 @@ fi
                         command,
                     )
                 for command in (
-                    "eslint SubwayMosaic",
-                    "stylelint 'SubwayMosaic/src/",
-                    "./prototype check SubwayMosaic",
+                    "eslint Web/SubwayMosaic",
+                    "stylelint 'Web/SubwayMosaic/src/",
+                    "./prototype check Web/SubwayMosaic",
                     "test:unit --workspace stuff-subway-mosaic",
                     "test_published_catalog_command_builds_an_empty_site_before_first_publication",
                     "test_editor_uses_the_feed_directory_on_a_custom_domain",
@@ -881,7 +881,7 @@ fi
             "Tools/Tests/test_ci_cost_circleci.py",
             "Tools/Tests/test_ci_cost_selection.py",
         ]
-        editor = "SubwayMosaic/src/sign.ts"
+        editor = "Web/SubwayMosaic/src/sign.ts"
         model = "Where/Specifications/Lifecycle/Lifecycle.tla"
         production = "Where/WhereCore/Sources/Core.swift"
         test = "Where/WhereCore/Tests/Replica.swift"

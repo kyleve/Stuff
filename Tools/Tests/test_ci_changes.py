@@ -35,7 +35,7 @@ class CIChangesTests(unittest.TestCase):
             "Tests/Project.swift",
             'unitTests(name: "ToolsSnapshotTests", sources: .paths(["//Tools/**"]))',
         )
-        for directory in ("Where", "SubwayMosaic", "MrReview", "Tools"):
+        for directory in ("Where", "Web/SubwayMosaic", "MrReview", "Tools"):
             self.repo.write(
                 f"{directory}/.ciconfig",
                 '{"version":1,"alsoTests":["ToolsSnapshotTests"]}',
@@ -45,7 +45,7 @@ class CIChangesTests(unittest.TestCase):
         write_model(self.repo.root, "Model")
         for path in (
             "Where/Specifications/Model/Current.cfg",
-            "SubwayMosaic/src/file.ts",
+            "Web/SubwayMosaic/src/file.ts",
             "MrReview/App/Scene.swift",
             "Tools/Tests/test_new.py",
         ):
@@ -126,7 +126,7 @@ class CIChangesTests(unittest.TestCase):
         self.assertNotIn("secret", result.reason)
 
     def test_combined_selection_cannot_drop_an_independent_worker(self):
-        self.repo.write("SubwayMosaic/src/editor.ts", "edit")
+        self.repo.write("Web/SubwayMosaic/src/editor.ts", "edit")
         self.repo.write("Where/WhereCore/Sources/Core.swift", "edit")
         self.repo.commit()
         selected = self.decision()
@@ -141,12 +141,12 @@ class CIChangesTests(unittest.TestCase):
         self.assertEqual(missing.selection, "full")
         self.assertEqual(missing.reason_code, "unsafe_omission")
         self.assertIn("run_mosaic_browser", missing.reason)
-        self.assertEqual(missing.examples, ("SubwayMosaic/src/editor.ts",))
+        self.assertEqual(missing.examples, ("Web/SubwayMosaic/src/editor.ts",))
 
     def test_markdown_with_a_site_consumer_does_not_bypass_its_checks(self):
         for path, expected in (
             ("Tools/InstallerKit/Site/Guide.md", "native"),
-            ("SubwayMosaic/tests/Guide.md", "mosaic"),
+            ("Web/SubwayMosaic/tests/Guide.md", "mosaic"),
             ("Shared/Flyover/Web/tests/Guide.md", "web"),
             ("Shared/Flyover/Web/README.md", "documentation"),
         ):
@@ -237,18 +237,18 @@ class CIChangesTests(unittest.TestCase):
         self.assertEqual(self.decision(base=deleted).selection, "native")
 
     def test_subway_mosaic_with_docs_selects_the_web_job(self):
-        self.repo.write("SubwayMosaic/README.md", "Guide")
+        self.repo.write("Web/SubwayMosaic/README.md", "Guide")
         self.repo.commit()
         self.assertTrue(self.decision().skip_validation)
         for path in (
-            "SubwayMosaic/src/pages/index.astro",
-            "SubwayMosaic/public/help.md",
-            "SubwayMosaic/tests/browser/signs.spec.ts",
-            "SubwayMosaic/astro.config.mjs",
-            "SubwayMosaic/playwright.config.ts",
-            "SubwayMosaic/tsconfig.json",
-            "SubwayMosaic/arrival.jpg",
-            "SubwayMosaic/docs/screenshots/arrival.jpg",
+            "Web/SubwayMosaic/src/pages/index.astro",
+            "Web/SubwayMosaic/public/help.md",
+            "Web/SubwayMosaic/tests/browser/signs.spec.ts",
+            "Web/SubwayMosaic/astro.config.mjs",
+            "Web/SubwayMosaic/playwright.config.ts",
+            "Web/SubwayMosaic/tsconfig.json",
+            "Web/SubwayMosaic/arrival.jpg",
+            "Web/SubwayMosaic/docs/screenshots/arrival.jpg",
             "README.md",
         ):
             self.repo.write(path, "change")
@@ -292,7 +292,7 @@ class CIChangesTests(unittest.TestCase):
         self.assertEqual(("Run",), result.tla_specs)
         for path, expected in (
             ("MrReview/App/Scene.swift", "review"),
-            ("SubwayMosaic/src/app.ts", "mosaic"),
+            ("Web/SubwayMosaic/src/app.ts", "mosaic"),
             ("Where/WhereCore/Sources/Core.swift", "native"),
         ):
             with self.subTest(path=path):
@@ -422,14 +422,14 @@ class CIChangesTests(unittest.TestCase):
         self.assertIn("checked-out commit", self.command(head, status=1).stderr)
 
     def test_mixed_mosaic_changes_and_cross_product_moves_keep_full_coverage(self):
-        self.repo.write("SubwayMosaic/src/sign.ts", "sign")
+        self.repo.write("Web/SubwayMosaic/src/sign.ts", "sign")
         self.repo.commit()
         for path in (
-            "SubwayMosaic/package.json",
-            "SubwayMosaic/.npmrc",
-            "SubwayMosaic/docs/screenshots/generate.py",
-            "SubwayMosaic/docs/other.jpg",
-            "SubwayMosaicOther/src/app.ts",
+            "Web/SubwayMosaic/package.json",
+            "Web/SubwayMosaic/.npmrc",
+            "Web/SubwayMosaic/docs/screenshots/generate.py",
+            "Web/SubwayMosaic/docs/other.jpg",
+            "Web/SubwayMosaicOther/src/app.ts",
             "package-lock.json",
             "eslint.config.mjs",
             "Shared/Flyover/Web/src/app.ts",
@@ -442,7 +442,7 @@ class CIChangesTests(unittest.TestCase):
                 result = self.decision()
                 self.assertTrue(result.run_mosaic_browser)
                 ownership = {
-                    "SubwayMosaic/package.json",
+                    "Web/SubwayMosaic/package.json",
                     "package-lock.json",
                     "Tools/ci_changes.py",
                 }
@@ -457,7 +457,7 @@ class CIChangesTests(unittest.TestCase):
                     path,
                 )
                 self.repo.commit()
-        self.repo.git("mv", "app.py", "SubwayMosaic/src/app.py")
+        self.repo.git("mv", "app.py", "Web/SubwayMosaic/src/app.py")
         self.repo.commit()
         self.assertFalse(self.decision().subway_mosaic_only)
 
@@ -482,7 +482,7 @@ class CIChangesTests(unittest.TestCase):
                 self.assertTrue(self.decision(base=base).run_mosaic_browser)
 
     def test_mosaic_requires_regular_non_executable_files_on_both_sides(self):
-        path = "SubwayMosaic/src/app.ts"
+        path = "Web/SubwayMosaic/src/app.ts"
         self.repo.write(path, "script")
         (self.repo.root / path).chmod(0o755)
         base = self.repo.commit()
@@ -490,7 +490,7 @@ class CIChangesTests(unittest.TestCase):
         (self.repo.root / path).chmod(0o644)
         self.repo.commit()
         self.assertFalse(self.decision(base=base).subway_mosaic_only)
-        (self.repo.root / "SubwayMosaic/src/link").symlink_to("../../app.py")
+        (self.repo.root / "Web/SubwayMosaic/src/link").symlink_to("../../../app.py")
         self.repo.commit()
         self.assertFalse(self.decision().subway_mosaic_only)
 

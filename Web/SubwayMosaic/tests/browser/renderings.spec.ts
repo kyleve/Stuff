@@ -31,7 +31,7 @@ const test = base.extend<object, { editor: Page }>({
 // when the rendering suite actually runs. Local comparisons stay offline.
 test.beforeAll(() => {
     if (process.env.GITHUB_ACTIONS === 'true') {
-        execFileSync('git', ['lfs', 'pull', '--include=SubwayMosaic/tests/browser/__Snapshots__/*.png', '--exclude='], {
+        execFileSync('git', ['lfs', 'pull', '--include=Web/SubwayMosaic/tests/browser/__Snapshots__/*.png', '--exclude='], {
             stdio: 'inherit',
         });
     }

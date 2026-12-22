@@ -160,7 +160,7 @@ class SelectionPolicyTests(unittest.TestCase):
             self.assertEqual(["MacrosTests", "MrReviewHostTests"], report["host_tests"])
 
     def test_mosaic_checks_are_additive_and_unknown_inputs_still_widen(self):
-        editor = "SubwayMosaic/src/sign.ts"
+        editor = "Web/SubwayMosaic/src/sign.ts"
         for path in ("package-lock.json", "Shared/Core/Sources/Core.swift"):
             with self.subTest(path=path):
                 expected = self.graph.select([path])
@@ -170,7 +170,7 @@ class SelectionPolicyTests(unittest.TestCase):
                 self.assertEqual(expected["host_tests"], mixed["host_tests"])
                 self.assertIn("subway mosaic", mixed["independent_checks"])
         for paths in (
-            ["SubwayMosaic/package.json"],
+            ["Web/SubwayMosaic/package.json"],
             [editor, "Tools/test_runner.py"],
         ):
             with self.subTest(paths=paths):
@@ -596,21 +596,23 @@ class SelectionCommandTests(SelectionCommandFixture):
         self.assertIn("broken report", result.stderr)
 
     def test_mosaic_changes_run_only_the_previewed_web_checks(self):
-        self.write("SubwayMosaic/src/sign.ts", "sign")
-        self.write("SubwayMosaic/docs/screenshots/arrivals.jpg", "example")
-        self.write("SubwayMosaic/README.md", "guide")
+        self.write("Web/SubwayMosaic/src/sign.ts", "sign")
+        self.write("Web/SubwayMosaic/docs/screenshots/arrivals.jpg", "example")
+        self.write("Web/SubwayMosaic/README.md", "guide")
         report = self.preview()
         self.assertEqual(["subway mosaic"], report["independent_checks"])
         self.assertEqual([], report["selected"])
         self.assertEqual([], report["host_tests"])
-        self.assertEqual(["SubwayMosaic/README.md"], report["ignored_documentation"])
+        self.assertEqual(
+            ["Web/SubwayMosaic/README.md"], report["ignored_documentation"]
+        )
         self.assertEqual([], self.preview("--skip-host-tests")["independent_checks"])
         result = self.fixture.run("test", "--base", "base")
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertIn("Checking and testing Subway Mosaic", result.stdout)
         self.assertEqual("", result.stderr)
         commands = self.fixture.command_log()
-        self.assertIn("prototype check SubwayMosaic", commands)
+        self.assertIn("prototype check Web/SubwayMosaic", commands)
         self.assertIn(
             "mise exec -- npm run test:unit --workspace stuff-subway-mosaic", commands
         )

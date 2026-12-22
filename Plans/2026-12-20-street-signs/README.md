@@ -20,7 +20,7 @@ X-01 preserves existing transit and single-sign links. X-02 excludes a claim of 
 
 ## Evidence and decisions
 
-The [existing catalog](../../SubwayMosaic/src/editor/catalog.ts) associates sources with editable designs. The [NYC archive](../../SubwayMosaic/src/archive/index.ts) indexes stations. A street can cross many districts, so a photographed corner needs its own location. The owner chose separate Transit and Streets sections on 2026-12-20. Keep the studio and its export tools shared.
+The [existing catalog](../../Web/SubwayMosaic/src/editor/catalog.ts) associates sources with editable designs. The [NYC archive](../../Web/SubwayMosaic/src/archive/index.ts) indexes stations. A street can cross many districts, so a photographed corner needs its own location. The owner chose separate Transit and Streets sections on 2026-12-20. Keep the studio and its export tools shared.
 
 ## Questions
 

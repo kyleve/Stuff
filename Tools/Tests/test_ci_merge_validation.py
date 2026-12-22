@@ -187,7 +187,9 @@ class MergedValidationTests(unittest.TestCase):
         self.assertEqual(self.classify().selection, "full")
 
     def test_subway_mosaic_push_requires_the_skipped_job_and_exact_landed_scope(self):
-        self.squash("mosaic", "SubwayMosaic/src/sign.ts", "export const size = 72\n")
+        self.squash(
+            "mosaic", "Web/SubwayMosaic/src/sign.ts", "export const size = 72\n"
+        )
         self.require_proof("mosaic")
         self.assert_merge_command("Subway Mosaic push")
         self.responses["activity?ref=refs/heads/main&per_page=1"] = [

@@ -17,7 +17,7 @@ from Tools.astro_site import astro_command as site_command, stage_workspace
 
 SOURCE_ROOT = repository_root(__file__)
 ASTRO_ROOT = SOURCE_ROOT / "Tools/InstallerKit/Site"
-MOSAIC_ROOT = SOURCE_ROOT / "SubwayMosaic"
+MOSAIC_ROOT = SOURCE_ROOT / "Web/SubwayMosaic"
 BUILD_ROOT = ASTRO_ROOT / ".build"
 
 

@@ -20,6 +20,11 @@ class FrameworkNameTests(unittest.TestCase):
                 ("Sources/View.swift", "Tests/View.swift", "SnapshotTests/View.swift"),
             ),
             (
+                "Web/SubwayMosaic",
+                "SubwayMosaic",
+                ("src/index.astro", "tests/browser/test.spec.ts"),
+            ),
+            (
                 "Shared/Flyover/Web",
                 "Flyover Web",
                 ("src/page.astro", "tests/ui.spec.ts"),

@@ -155,6 +155,12 @@ def framework_name(path):
         return "Flyover Web"
     if directories[:3] == ("Tools", "InstallerKit", "Site"):
         return "InstallerKit Site"
+    if (
+        len(directories) >= 2
+        and directories[0] == "Web"
+        and directories[1].isidentifier()
+    ):
+        return directories[1]
     for index, directory in enumerate(directories):
         if directory.lower() in {"sources", "tests", "snapshottests"}:
             # Never interpolate arbitrary Git paths into Markdown table cells.

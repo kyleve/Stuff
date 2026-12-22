@@ -336,19 +336,19 @@ Use the repository's pinned tools and lockfile. From the repository root, run th
 
 ```sh
 mise exec -- npm ci
-./prototype start SubwayMosaic --port 4397
-./prototype status SubwayMosaic
+./prototype start Web/SubwayMosaic --port 4397
+./prototype status Web/SubwayMosaic
 ```
 
 Open [Station Type](http://localhost:4397/). Add `--lan` to the start command to test from another device on the same network. Stop the existing server before changing its binding.
 
 ```sh
-./prototype check SubwayMosaic
-./prototype build SubwayMosaic
+./prototype check Web/SubwayMosaic
+./prototype build Web/SubwayMosaic
 mise exec -- npm run lint
 mise exec -- npm run test:unit --workspace stuff-subway-mosaic
 mise exec -- npm run test:browser --workspace stuff-subway-mosaic
-./prototype stop SubwayMosaic
+./prototype stop Web/SubwayMosaic
 ```
 
 Browser tests use the running server on port 4397, Chromium and WebKit. If the browsers are missing, run `mise exec -- npx playwright install --only-shell chromium webkit`.
@@ -368,9 +368,9 @@ mise exec -- npm run test:browser --workspace stuff-subway-mosaic -- --project=d
 mise exec -- npm run test:browser --workspace stuff-subway-mosaic -- --project=renderings
 ```
 
-Git LFS stores the PNGs in `tests/browser/__Snapshots__`. GitHub Actions fetches these images when the rendering suite starts. Local tests stay offline. If your checkout contains pointers, run `git lfs pull --include="SubwayMosaic/tests/browser/__Snapshots__/*.png" --exclude=""` from the repository root.
+Git LFS stores the PNGs in `tests/browser/__Snapshots__`. GitHub Actions fetches these images when the rendering suite starts. Local tests stay offline. If your checkout contains pointers, run `git lfs pull --include="Web/SubwayMosaic/tests/browser/__Snapshots__/*.png" --exclude=""` from the repository root.
 
-A missing reference fails the test. For a mismatch, compare the expected, actual and diff PNGs in `SubwayMosaic/test-results/` or the CI artifact `subway-mosaic-browser-failures`. After an intentional visual change, update only the affected group on macOS with the repository’s Playwright Chromium. For example, to refresh the San Francisco street plates, run the following command, inspect the changed PNGs and rerun the comparisons without the update flag.
+A missing reference fails the test. For a mismatch, compare the expected, actual and diff PNGs in `Web/SubwayMosaic/test-results/` or the CI artifact `subway-mosaic-browser-failures`. After an intentional visual change, update only the affected group on macOS with the repository’s Playwright Chromium. For example, to refresh the San Francisco street plates, run the following command, inspect the changed PNGs and rerun the comparisons without the update flag.
 
 ```sh
 mise exec -- npm run test:browser --workspace stuff-subway-mosaic -- --project=renderings --grep "San Francisco street plates" --update-snapshots=all
@@ -384,9 +384,9 @@ For tile lettering and borders, start in [mosaic](src/mosaic/). For modern signs
 
 ## GitHub Pages
 
-The [Pages workflow](../.github/workflows/installer-pages.yml) publishes [Station Type](https://kyleve.github.io/Stuff/subway-tile/) alongside the [app library](https://kyleve.github.io/Stuff/apps/) and Flyover. The [site builder](../Tools/InstallerKit/Site/README.md#production-build) sets `SUBWAY_TILE_URL` from the feed directory. Astro uses that URL for the asset path, canonical link and social previews. Local builds default to `/`. Editable links keep the current host and path, so a link copied from a local preview only works where that server is reachable.
+The [Pages workflow](../../.github/workflows/installer-pages.yml) publishes [Station Type](https://kyleve.github.io/Stuff/subway-tile/) alongside the [app library](https://kyleve.github.io/Stuff/apps/) and Flyover. The [site builder](../../Tools/InstallerKit/Site/README.md#production-build) sets `SUBWAY_TILE_URL` from the feed directory. Astro uses that URL for the asset path, canonical link and social previews. Local builds default to `/`. Editable links keep the current host and path, so a link copied from a local preview only works where that server is reachable.
 
-To reproduce the Pages build, run `SUBWAY_TILE_URL=https://kyleve.github.io/Stuff/subway-tile/ ./prototype build SubwayMosaic`. Serve the contents of `SubwayMosaic/dist/` at that path over HTTP. Set `MOSAIC_URL` to the full editor URL, including the trailing slash, when running the browser tests against that server.
+To reproduce the Pages build, run `SUBWAY_TILE_URL=https://kyleve.github.io/Stuff/subway-tile/ ./prototype build Web/SubwayMosaic`. Serve the contents of `Web/SubwayMosaic/dist/` at that path over HTTP. Set `MOSAIC_URL` to the full editor URL, including the trailing slash, when running the browser tests against that server.
 
 The static HTML includes Open Graph and large-image card metadata. Every link uses the same [1,200 × 630 preview](public/station-type.jpg), rendered with STATION TYPE in Early IRT, Lapis and 40% weathering. The preview never includes text someone typed in the editor.
 

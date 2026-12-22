@@ -2,7 +2,7 @@
 
 A developer changes the installer website and sees an iOS snapshot bundle in the preview. They need to know that the site builds the HTML captured by the bundle. An unexplained “full” result sends them searching through workflows. Give them the cause, the consumer chain and the same answer in JSON.
 
-- Status: executing
+- Status: complete
 - Depends on: None. Start with the landed selector. [The pending path table in #807](https://github.com/kyleve/Stuff/pull/807) may change which routes are already safe to skip. Recheck its status before editing.
 - Shared context: [Overview](README.md)
 
@@ -177,7 +177,7 @@ If the comparison disagrees, retain the union or force full. Block a demonstrate
 - [x] Capture the baseline and inventory commands, suites, environments, assignments and evidence.
 - [x] Implement inference, assignment comparison and explanations.
 - [x] Verify both providers, the audit and failure records.
-- [ ] Review and publish the implementation with acceptance evidence.
+- [x] Review and publish the implementation with acceptance evidence.
 
 ## Execution record
 
@@ -191,8 +191,8 @@ Independent diff review found an empty selection could lose a known consumer, a 
 
 ## Resume point
 
-Publish the reviewed phase 01 changes, inspect the provider runs on #808 and begin the workspace migration.
+Compare the first ordinary PR and changed-main nightly after merge. Keep the prior coverage floor pending phase 05.
 
 ## Outcome
 
-Pending implementation and verification.
+Delivered at [a7e303a74](https://github.com/kyleve/Stuff/commit/a7e303a749d13a4346e283a82d4f35ce5c75d914) on [#808](https://github.com/kyleve/Stuff/pull/808). CircleCI setup accepted the continuation and requested the iOS builder. Hosted validation continues on the same PR.

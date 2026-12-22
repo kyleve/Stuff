@@ -66,7 +66,7 @@ The current classifier looks for a single category covering both edits. The prop
 - Updated 2026-12-22 against main `427dd0db6` and the classifier on #807 at `3df6e794e`, merged as `f1138923d`.
 - Revised the five-phase proposal from `8f1556edb` on [#808](https://github.com/kyleve/Stuff/pull/808). On December 22 the owner approved inventorying and reorganizing CI jobs and required iOS CI to stay on CircleCI. The owner authorized phases 01 and 02 on 2026-12-22.
 - Discovery, [policy answers](#questions-and-resolutions) and [review](#plan-review) are recorded. [STU-407](https://linear.app/kve/issue/STU-407) is selected.
-- Integrated [Q-03](#q-03) across all five phases. Executing [01](01-explain-ownership.md#resume-point) on #808 after merging #807 at `f1138923d`. Begin 02 after the phase 01 checks and review. Phases 03–05 await further authorization.
+- Integrated [Q-03](#q-03) across all five phases. [01](01-explain-ownership.md#outcome) shipped on the branch at `a7e303a74`. Executing [02](02-web-workspaces.md#resume-point) on #808. The coordinator owns all moves and review on the same branch. The site_inventory agent prepares isolated job changes, and iosproof checks the fixture and timing evidence. Phases 03–05 await further authorization.
 
 ## User stories
 
