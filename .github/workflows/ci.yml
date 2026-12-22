@@ -355,10 +355,10 @@ jobs:
           CI_OBSERVE_SUITES: 'true'
         run: ./test --skip-architecture PeriscopeMacrosTests
       - name: Test Mr Review on the Mac
-        if: hashFiles('MrReview/Tools/test.rb') != ''
-        run: mise exec -- ruby MrReview/Tools/test.rb
+        if: hashFiles('Apple/Apps/MrReview/Tools/test.rb') != ''
+        run: mise exec -- ruby Apple/Apps/MrReview/Tools/test.rb
       - name: Build the shared Mr Review app for Mac Catalyst
-        if: hashFiles('MrReview/Tools/test.rb') != ''
+        if: hashFiles('Apple/Apps/MrReview/Tools/test.rb') != ''
         run: |
           ./ide --no-open
           mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace -scheme MrReview \

@@ -35,7 +35,12 @@ class CIChangesTests(unittest.TestCase):
             "Tests/Project.swift",
             'unitTests(name: "ToolsSnapshotTests", sources: .paths(["//Tools/**"]))',
         )
-        for directory in ("Specifications", "Web/SubwayMosaic", "MrReview", "Tools"):
+        for directory in (
+            "Specifications",
+            "Web/SubwayMosaic",
+            "Apple/Apps/MrReview",
+            "Tools",
+        ):
             self.repo.write(
                 f"{directory}/.ciconfig",
                 '{"version":1,"alsoTests":["ToolsSnapshotTests"]}',
@@ -46,7 +51,7 @@ class CIChangesTests(unittest.TestCase):
         for path in (
             "Specifications/Where/Model/Current.cfg",
             "Web/SubwayMosaic/src/file.ts",
-            "MrReview/App/Scene.swift",
+            "Apple/Apps/MrReview/App/Scene.swift",
             "Tools/Tests/test_new.py",
         ):
             if not path.startswith("Specifications/"):
@@ -61,7 +66,7 @@ class CIChangesTests(unittest.TestCase):
                 if path.startswith("Specifications/"):
                     self.assertEqual(("Model",), result.tla_specs)
             base = head
-        self.repo.git("mv", "MrReview/App/Scene.swift", "README.markdown")
+        self.repo.git("mv", "Apple/Apps/MrReview/App/Scene.swift", "README.markdown")
         head = self.repo.commit()
         self.assertEqual(self.decision(base=base).reason_code, "declared_consumer")
         self.repo.git("sparse-checkout", "set", "Tools", ".circleci")
@@ -316,7 +321,7 @@ class CIChangesTests(unittest.TestCase):
         self.assertFalse(result.run_native or result.skip_validation)
         self.assertEqual(("Run",), result.tla_specs)
         for path, expected in (
-            ("MrReview/App/Scene.swift", "review"),
+            ("Apple/Apps/MrReview/App/Scene.swift", "review"),
             ("Web/SubwayMosaic/src/app.ts", "mosaic"),
             ("Apple/Apps/Where/WhereCore/Sources/Core.swift", "native"),
         ):
@@ -501,7 +506,7 @@ class CIChangesTests(unittest.TestCase):
             "package-lock.json",
             "eslint.config.mjs",
             "Web/Flyover/src/app.ts",
-            "MrReview/App/Sources/Scene.swift",
+            "Apple/Apps/MrReview/App/Sources/Scene.swift",
             "Tools/CI/ci_changes.py",
         ):
             with self.subTest(path=path):
@@ -547,18 +552,26 @@ class CIChangesTests(unittest.TestCase):
         self.assertFalse(self.decision().subway_mosaic_only)
 
     def test_missing_product_runner_keeps_full_validation(self):
-        self.repo.git("rm", "MrReview/Tools/test.rb")
+        self.repo.git("rm", "Apple/Apps/MrReview/Tools/test.rb")
         self.repo.commit()
         result = self.decision()
         self.assertEqual(result.selection, "full")
         self.assertTrue(result.run_boundary_tests and result.run_installer_preflight)
 
+    def test_old_runner_cannot_enable_focus_for_the_apple_app(self):
+        self.repo.git("rm", "Apple/Apps/MrReview/Tools/test.rb")
+        self.repo.write("MrReview/Tools/test.rb", "old runner")
+        base = self.repo.commit()
+        self.repo.write("Apple/Apps/MrReview/App/Resources/copy.md", "release notes")
+        self.repo.commit()
+        self.assertEqual(self.decision(base=base).selection, "full")
+
     def test_review_and_plan_edits_keep_product_checks(self):
         for path in (
-            "MrReview/App/Sources/Scene.swift",
-            "MrReview/Tools/Package.resolved",
-            "MrReview/MrReviewUI/SnapshotTests/__Snapshots__/example.png",
-            "MrReview/App/Resources/copy.md",
+            "Apple/Apps/MrReview/App/Sources/Scene.swift",
+            "Apple/Apps/MrReview/Tools/Package.resolved",
+            "Apple/Apps/MrReview/MrReviewUI/SnapshotTests/__Snapshots__/example.png",
+            "Apple/Apps/MrReview/App/Resources/copy.md",
             "Plans/review/review/versions/example/files/page.md.source",
             "README.md",
         ):
@@ -579,7 +592,7 @@ class CIChangesTests(unittest.TestCase):
                 self.assertEqual(self.decision(**overrides).selection, "full")
 
     def test_launcher_is_a_product_input_but_review_docs_still_skip(self):
-        self.repo.write("MrReview/README.md", "Guide")
+        self.repo.write("Apple/Apps/MrReview/README.md", "Guide")
         self.repo.commit()
         self.assertTrue(self.decision().skip_validation)
         self.assertNotEqual(self.decision().selection, "review")
@@ -589,13 +602,14 @@ class CIChangesTests(unittest.TestCase):
         self.assertEqual(self.decision().selection, "review")
 
     def test_shared_input_or_cross_product_rename_restores_full_coverage(self):
-        self.repo.write("MrReview/Tools/service.swift", "service")
+        self.repo.write("Apple/Apps/MrReview/Tools/service.swift", "service")
         self.repo.commit()
         for path in (
             "Package.swift",
             "Tests/Project.swift",
             "Shared/Core.swift",
-            "MrReviewOther/file",
+            "Apple/Apps/MrReviewOther/file",
+            "MrReview/App/Sources/Scene.swift",
             "mr-review-extra",
             "Tools/CI/ci_paths.py",
             "Where/Resources/Example.md",
@@ -627,16 +641,16 @@ class CIChangesTests(unittest.TestCase):
                     path,
                 )
                 self.repo.commit()
-        self.repo.git("mv", "app.py", "MrReview/old.py")
+        self.repo.git("mv", "app.py", "Apple/Apps/MrReview/old.py")
         self.repo.commit()
         self.assertNotEqual(self.decision().selection, "review")
 
     def test_review_symlink_or_executable_plan_cannot_narrow_coverage(self):
-        self.repo.write("MrReview/Tools/service.swift", "service")
-        (self.repo.root / "MrReview/link").symlink_to("../app.py")
+        self.repo.write("Apple/Apps/MrReview/Tools/service.swift", "service")
+        (self.repo.root / "Apple/Apps/MrReview/link").symlink_to("../../../app.py")
         self.repo.commit()
         self.assertNotEqual(self.decision().selection, "review")
-        self.repo.git("rm", "MrReview/link")
+        self.repo.git("rm", "Apple/Apps/MrReview/link")
         self.repo.write("Plans/example/run", "exit 0")
         (self.repo.root / "Plans/example/run").chmod(0o755)
         self.repo.commit()

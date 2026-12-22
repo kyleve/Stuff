@@ -326,9 +326,9 @@ On mixed and full runs, GitHub's root lint commands cover editor lint when assig
 
 ### Mr Review changes
 
-This route is prepared for the reader. Until its host runner arrives, matching paths retain full CI and local full runs use the existing host suites.
+This route is prepared for the reader. Until its host runner at `Apple/Apps/MrReview/Tools/test.rb` arrives, matching paths retain full CI and local full runs use the existing host suites.
 
-If every change outside eligible documentation is under `MrReview/` or is the root `mr-review` launcher, both providers select Mr Review. This includes a code change accompanied by a named plan revision. Documentation alone still gets the cheaper path. Symlinks, submodules, cross-product moves and shared code or build inputs require full CI. A change to the selection logic itself runs full CI.
+If every change outside eligible documentation is under `Apple/Apps/MrReview/` or is the root `mr-review` launcher, both providers select Mr Review. This includes a code change accompanied by a named plan revision. Documentation alone still gets the cheaper path. Symlinks, submodules, cross-product moves and shared code or build inputs require full CI. A change to the selection logic itself runs full CI.
 
 - GitHub checks guidance, lint, attribution and architecture. It runs the Mac checks, builds Catalyst and verifies the web assignment. Tool Tests and unrelated host and rule tests skip. A failed classifier restores the full jobs.
 - CircleCI uses one Mac to build the focused unit and snapshot schemes. It hydrates the product’s image references, checks the dependency graph and verifies the executed bundles and snapshot suites. Other apps, installer fixtures and snapshot shards stay out of this job.
