@@ -1,8 +1,8 @@
 # StuffTestHost – Module Shape
 
-StuffTestHost is the **iOS test host app** for hosted Swift Testing bundles. It is a UIKit-only `.app` target in [`Tests/Project.swift`](../../Tests/Project.swift). Every `unitTests(...)` bundle depends on it so Xcode injects the host at test time. See [`README.md`](README.md) for scope.
+StuffTestHost is the **iOS test host app** for hosted Swift Testing bundles. It is a UIKit-only `.app` target in [`Tests/Project.swift`](../../../Tests/Project.swift). Every `unitTests(...)` bundle depends on it so Xcode injects the host at test time. See [`README.md`](README.md) for scope.
 
-Read the root [`AGENTS.md`](../../AGENTS.md) first. That file owns build system, formatting, and global conventions.
+Read the root [`AGENTS.md`](../../../AGENTS.md) first. That file owns build system, formatting, and global conventions.
 
 ## Scope & invariants
 

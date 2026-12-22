@@ -107,7 +107,7 @@ let project = Project(
                     ]),
                 ]),
             ]),
-            sources: .paths(["//Shared/StuffTestHost/Sources/**"]),
+            sources: .paths(["//Apple/Shared/StuffTestHost/Sources/**"]),
             // Resource-bearing packages belong to their test bundles.
             dependencies: [
                 // Lets `SceneDelegate` stamp its window with `isMainTestHostWindow`

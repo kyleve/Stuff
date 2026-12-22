@@ -12,7 +12,7 @@ The shared iOS test host and build scaffolding are Stuff's.
 - **BroadwayUI** ([BroadwayUI/](BroadwayUI)) — UIKit/SwiftUI components that own and propagate `BContext` (`BRootViewController` and its SwiftUI-native counterpart `BRootView` / `.broadwayRoot(themes:)`, `BTraitOverridesViewController`). Depends on BroadwayCore.
 - **BroadwayCatalog** ([BroadwayCatalog/](BroadwayCatalog)) — a showcase app for BroadwayUI components.
 
-UIKit hosting helpers (`show`, `waitFor`, …) for Broadway's hosted Swift Testing bundles live in the shared [`TestHostSupport`](../TestHostSupport) module.
+UIKit hosting helpers (`show`, `waitFor`, …) for Broadway's hosted Swift Testing bundles live in the shared [`TestHostSupport`](../../Apple/Shared/TestHostSupport) module.
 
 ## Build & test
 

@@ -6,7 +6,7 @@ Hosted tests run in a real process with a key window and root view controller.
 
 The host does almost nothing: blank root view, no business logic.
 Feature code under test lives in SPM libraries.
-Test bundles link those libraries plus `TestHostSupport` and run inside this app (see [`Tests/Project.swift`](../../Tests/Project.swift)).
+Test bundles link those libraries plus `TestHostSupport` and run inside this app (see [`Tests/Project.swift`](../../../Tests/Project.swift)).
 
 ## What it provides
 
@@ -24,5 +24,5 @@ Tuist generates resource accessors for the libraries linked by each test bundle.
 
 ## Testing the host
 
-Host invariants (key window + root view controller) are asserted by [`StuffTestHostSmokeTests`](../../Apple/Shared/LifecycleKit/Tests/StuffTestHostSmokeTests.swift) in `LifecycleKitTests`.
+Host invariants (key window + root view controller) are asserted by [`StuffTestHostSmokeTests`](../LifecycleKit/Tests/StuffTestHostSmokeTests.swift) in `LifecycleKitTests`.
 Individual feature bundles rely on `TestHostSupport.show` for deeper lifecycle coverage.

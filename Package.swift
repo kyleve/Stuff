@@ -167,7 +167,7 @@ let package = Package(
         ),
         .target(
             name: "TestHostSupport",
-            path: "Shared/TestHostSupport/Sources",
+            path: "Apple/Shared/TestHostSupport/Sources",
         ),
         .target(
             name: "RegionKit",
