@@ -301,6 +301,20 @@ python3 -m unittest discover -s Tools/Tests -p 'test_ci_*.py'
 python3 -m unittest Tools.Tests.test_flyover_workflows
 ```
 
+### Weekly CI cost audit
+
+Run `python3 -m Tools.ci_cost` from the repository root to preview the last five complete UTC weeks in [CI_COST.md](../CI_COST.md). Use `--write` to replace only the marked tables and summary. The audit uses authenticated `gh` and `circleci` CLIs. It reads the repository’s `INSTALLER_CIRCLECI_PROJECT` variable, discovers workflow names through CircleCI Insights, then fetches individual workflow runs and GitHub Actions attempts across branches. Provider failures leave the report unchanged.
+
+For PR cost, [CircleCI run search](https://circleci.com/docs/api/v3/#post-apiv3runssearch) supplies the PR number and workflow IDs for each pull request event. Join those IDs to Insights credits. Group setup, iOS checks and retries by pipeline before computing each week’s means per check and per distinct PR. Branch names alone cannot distinguish a PR from a manual run. PR spend is included in the overall total.
+
+CircleCI job names distinguish explicit skips, Mr Review and the full-suite jobs used before the verifier. For the shared builder with a verifier, the audit uses `./circleci-artifacts` to read [the coverage record](../.circleci/verify_coverage.py). Its requested scope must match the pipeline, revision, PR and job identities. A preview can propose affected tests while the workers still run the full suite. Unverified or conflicting selections stay in the totals as unknown. Time intervals use the pipeline’s `created_at` and workflow’s `ended_at` from run search. Insights supplies credits and terminal status. A provider command failure stops the refresh.
+
+Estimate savings only for successful affected checks with a verified full control on the same commit in the five-week window. Both sides must have exactly one successful setup and one successful iOS workflow. The audit looks up existing `manual_full_gate=true` runs and uses the median full cost at that revision. It subtracts each matched check’s cost from its baseline and reports the difference for that sample, including negative savings. Control runs cost money too and appear in the overall total. No additional CI runs are triggered.
+
+The weekly Codex automation runs Tuesday at 07:00 New York time. [CircleCI’s workflow summary](https://circleci.com/docs/api/v2/index.html#operation/getProjectWorkflowMetrics) refreshes daily and can lag by 24 hours. Tuesday gives workflows first used on Sunday time to appear. The automation checks for an existing audit PR and refreshes the report. It leads with the means per check and per active PR, then explains the biggest changes in total cost and elapsed time. Review the diff against the previous audit. A change in the mix of workflow types can move the mean in either direction.
+
+Run `python3 -m unittest discover -s Tools/Tests -p 'test_ci_cost*.py'` for the offline checks.
+
 ### Nightly full validation on changed main
 
 Once this workflow is on the default branch, [GitHub CI](../.github/workflows/ci.yml) schedules validation at 07:17 UTC. A separate concurrency group keeps a push to main from cancelling it. The [nightly decision](ci_nightly.py) checks the scheduled SHA against recent scheduled attempts. A previously successful night must show all expected GitHub jobs and steps, including the exact model set, the native controller and a matching **Nightly coverage** marker. An unchanged night checks guidance and skips the expensive jobs. The lookup covers at most 15 runs, so a long idle period can trigger another full run. A failed night, incomplete evidence or unavailable history runs full again.
