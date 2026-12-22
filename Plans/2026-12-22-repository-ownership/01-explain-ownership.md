@@ -93,8 +93,8 @@ Share path facts through [ci_paths.py](../../Tools/ci_paths.py). Keep event and 
 Extend [test](../../test) and [test_runner.py](../../Tools/test_runner.py). Document these proposed preview forms, the audit, exit codes and JSON examples in `./test --help` and the [tooling guide](../../Tools/README.md#testing). Run from the repository root.
 
 ```sh
-./test --explain Tools/InstallerKit/Site/src/data.ts
-./test --explain Tools/InstallerKit/Site/src/data.ts --json
+./test --explain Web/InstallerKit/src/data.ts
+./test --explain Web/InstallerKit/src/data.ts --json
 ./test --dry-run --json --base origin/main
 ```
 

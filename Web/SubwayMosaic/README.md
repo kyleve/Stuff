@@ -384,7 +384,7 @@ For tile lettering and borders, start in [mosaic](src/mosaic/). For modern signs
 
 ## GitHub Pages
 
-The [Pages workflow](../../.github/workflows/installer-pages.yml) publishes [Station Type](https://kyleve.github.io/Stuff/subway-tile/) alongside the [app library](https://kyleve.github.io/Stuff/apps/) and Flyover. The [site builder](../../Tools/InstallerKit/Site/README.md#production-build) sets `SUBWAY_TILE_URL` from the feed directory. Astro uses that URL for the asset path, canonical link and social previews. Local builds default to `/`. Editable links keep the current host and path, so a link copied from a local preview only works where that server is reachable.
+The [Pages workflow](../../.github/workflows/installer-pages.yml) publishes [Station Type](https://kyleve.github.io/Stuff/subway-tile/) alongside the [app library](https://kyleve.github.io/Stuff/apps/) and Flyover. The [site builder](../../Web/InstallerKit/README.md#production-build) sets `SUBWAY_TILE_URL` from the feed directory. Astro uses that URL for the asset path, canonical link and social previews. Local builds default to `/`. Editable links keep the current host and path, so a link copied from a local preview only works where that server is reachable.
 
 To reproduce the Pages build, run `SUBWAY_TILE_URL=https://kyleve.github.io/Stuff/subway-tile/ ./prototype build Web/SubwayMosaic`. Serve the contents of `Web/SubwayMosaic/dist/` at that path over HTTP. Set `MOSAIC_URL` to the full editor URL, including the trailing slash, when running the browser tests against that server.
 

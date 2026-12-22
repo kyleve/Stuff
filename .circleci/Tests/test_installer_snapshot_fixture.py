@@ -11,7 +11,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = Path(".circleci/installer_snapshot_fixture.py")
-INSTALLER_CSS = "Tools/InstallerKit/Site/src/styles/site.css"
+INSTALLER_CSS = "Web/InstallerKit/src/styles/site.css"
 
 
 class InstallerSnapshotFixtureCacheTests(unittest.TestCase):
@@ -93,7 +93,7 @@ if os.environ.get('FAIL_GENERATOR'):
         self.assertRegex(before, r"^[0-9a-f]{64}$")
         self.write("Unrelated.swift", "unrelated")
         self.write(
-            "Tools/InstallerKit/Site/.build/render/package.json", "ignored Astro output"
+            "Web/InstallerKit/.build/render/package.json", "ignored Astro output"
         )
         self.assertEqual(self.command("key").stdout.strip(), before)
         for name in (

@@ -39,6 +39,11 @@ class FrameworkNameTests(unittest.TestCase):
                 "InstallerKit Site",
                 ("src/site.ts", "tests/site.test.ts"),
             ),
+            (
+                "Web/InstallerKit",
+                "InstallerKit Site",
+                ("src/site.ts", "tests/site.test.ts"),
+            ),
         ):
             for path in paths:
                 with self.subTest(root=root, path=path):

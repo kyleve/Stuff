@@ -21,6 +21,7 @@ if not __package__:
 from Tools.ci_paths import (
     INDEPENDENT_INPUTS,
     INSTALLER_SITE,
+    MOSAIC_SITE,
     TLA_ROOT,
     documentation_path,
     independent_input,
@@ -594,7 +595,7 @@ class Graph:
             for path in ordinary
         ):
             independent.append("attribution")
-        if any(path.startswith("Web/SubwayMosaic/") for path in non_docs):
+        if any(path.startswith(MOSAIC_SITE) for path in non_docs):
             checks.add("subway mosaic")
         independent.extend(sorted(checks.difference(independent)))
         return {

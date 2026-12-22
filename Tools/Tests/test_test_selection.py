@@ -135,7 +135,7 @@ class SelectionPolicyTests(unittest.TestCase):
 
     def test_generated_site_inputs_and_unknown_tooling(self):
         for path in (
-            "Tools/InstallerKit/Site/src/components/EmptyState.astro",
+            "Web/InstallerKit/src/components/EmptyState.astro",
             "Tools/InstallerKit/installer_update_site.py",
             "Tools/Tests/Fixtures/installer_update_fixtures.py",
             "Tools/Tests/Fixtures/installer_update_site_snapshots.py",

@@ -14,12 +14,13 @@ import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from Tools.InstallerKit.installer_apps import load_apps
-from Tools.repository import TEST_PROJECT_MANIFEST, repository_root
+from Tools.repository import INSTALLER_WORKSPACE, TEST_PROJECT_MANIFEST, repository_root
 
 
 ROOT = repository_root(__file__)
 INPUT_PATHS = (
     "Tools/InstallerKit",
+    INSTALLER_WORKSPACE.as_posix(),
     "Tools/Tests/Fixtures",
     "Tools/astro_site.py",
     "Tools/repository.py",

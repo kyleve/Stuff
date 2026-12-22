@@ -3,6 +3,10 @@
 from pathlib import Path
 
 
+INSTALLER_WORKSPACE = Path("Web/InstallerKit")
+FLYOVER_WORKSPACE = Path("Web/Flyover")
+MOSAIC_WORKSPACE = Path("Web/SubwayMosaic")
+
 APP_PROJECT_MANIFEST = Path("Apps/Project.swift")
 TEST_PROJECT_MANIFEST = Path("Tests/Project.swift")
 TEST_SUITES = Path("Tuist/ProjectDescriptionHelpers/TestSuites.swift")

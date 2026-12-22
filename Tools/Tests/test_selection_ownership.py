@@ -234,7 +234,7 @@ class RegisteredArtworkTests(SelectionCommandFixture):
 
 class OwnershipPreviewTests(SelectionCommandFixture):
     def test_hypothetical_site_shows_both_consumers_without_execution(self):
-        site = "Tools/InstallerKit/Site/src/data.ts"
+        site = "Web/InstallerKit/src/data.ts"
         result = self.fixture.run("test", "--json", "--explain", site)
         self.assertEqual(0, result.returncode, result.stderr)
         data = json.loads(result.stdout)

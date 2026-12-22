@@ -9,11 +9,18 @@ from pathlib import PurePosixPath
 import re
 
 
+if __package__:
+    from .repository import FLYOVER_WORKSPACE, INSTALLER_WORKSPACE, MOSAIC_WORKSPACE
+else:
+    from repository import FLYOVER_WORKSPACE, INSTALLER_WORKSPACE, MOSAIC_WORKSPACE
+
+
 DOCUMENTATION_SUFFIXES = {".md", ".markdown"}
 # Markdown here can be rendered content or a test/build input. Add new
 # consumers before allowing their documentation to skip validation.
 INPUT_DIRECTORIES = {"resources", "fixtures", "__snapshots__", "src", "public"}
-INSTALLER_SITE = "Tools/InstallerKit/Site/"
+INSTALLER_SITE = INSTALLER_WORKSPACE.as_posix() + "/"
+MOSAIC_SITE = MOSAIC_WORKSPACE.as_posix() + "/"
 TLA_ROOT = "Where/Specifications/"
 # These names also cross the GitHub output and ./tla-check argument boundaries.
 TLA_SPEC_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]*")
@@ -115,10 +122,14 @@ INDEPENDENT_INPUTS = (
     IndependentInput(".bumper/Sources", r"\w+\.swift", "architecture", RULE_CHECKS),
     IndependentInput(".bumper/Tests", r"\w+\.swift", "architecture", RULE_CHECKS),
     IndependentInput(
-        "Web/Flyover", SITE_FILES, "web", ("flyover command",), recursive=True
+        FLYOVER_WORKSPACE.as_posix(),
+        SITE_FILES,
+        "web",
+        ("flyover command",),
+        recursive=True,
     ),
     IndependentInput(
-        "Web/SubwayMosaic",
+        MOSAIC_WORKSPACE.as_posix(),
         SITE_FILES + r"|(?:docs/screenshots/)?[^/]+\.jpg",
         "mosaic",
         ("subway mosaic",),

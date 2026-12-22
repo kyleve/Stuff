@@ -156,7 +156,10 @@ def framework_name(path):
         "Flyover",
     ):
         return "Flyover Web"
-    if directories[:3] == ("Tools", "InstallerKit", "Site"):
+    if directories[:3] == ("Tools", "InstallerKit", "Site") or directories[:2] == (
+        "Web",
+        "InstallerKit",
+    ):
         return "InstallerKit Site"
     if (
         len(directories) >= 2

@@ -13,10 +13,10 @@ import tempfile
 from Tools.astro_site import astro_command, stage_workspace
 from Tools.flyover_manifest import validate_artifact
 from Tools.flyover_artifact_access import open_artifact_root, open_file_beneath
-from Tools.repository import repository_root
+from Tools.repository import FLYOVER_WORKSPACE, repository_root
 
 ROOT = repository_root(__file__)
-SITE = ROOT / "Web/Flyover"
+SITE = ROOT / FLYOVER_WORKSPACE
 BUILD_ROOT = SITE / ".build"
 
 

@@ -145,7 +145,7 @@ class CIChangesTests(unittest.TestCase):
 
     def test_markdown_with_a_site_consumer_does_not_bypass_its_checks(self):
         for path, expected in (
-            ("Tools/InstallerKit/Site/Guide.md", "native"),
+            ("Web/InstallerKit/Guide.md", "native"),
             ("Web/SubwayMosaic/tests/Guide.md", "mosaic"),
             ("Web/Flyover/tests/Guide.md", "web"),
             ("Web/Flyover/README.md", "documentation"),
@@ -175,6 +175,19 @@ class CIChangesTests(unittest.TestCase):
         )
         self.assertEqual(self.decision(force=True).selection, "full")
 
+    def test_moving_installer_content_to_an_independent_site_keeps_both_sides(self):
+        old = "Web/InstallerKit/src/theme.css"
+        self.repo.write(old, "body {}")
+        base = self.repo.commit()
+        new = "Web/SubwayMosaic/src/theme.css"
+        (self.repo.root / new).parent.mkdir(parents=True, exist_ok=True)
+        self.repo.git("mv", old, new)
+        self.repo.commit()
+        decision = self.decision(base=base)
+        self.assertTrue(decision.run_native)
+        self.assertTrue(decision.run_mosaic_browser)
+        self.assertFalse(decision.subway_mosaic_only)
+
     def test_tooling_scope_excludes_undiscovered_tests_fixtures_and_shared_inputs(self):
         for path in (
             "Tools/Tests/Fixtures/test_page.py",
@@ -195,6 +208,8 @@ class CIChangesTests(unittest.TestCase):
             "Web/Flyover/package.json",
             "Web/Flyover/.npmrc",
             "Web/FlyoverExtra/src/App.ts",
+            "Web/InstallerKit/src/theme.css",
+            "Web/FutureSite/src/theme.css",
         ):
             with self.subTest(path=path):
                 self.assertIsNone(ci_paths.independent_input(path))

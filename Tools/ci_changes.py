@@ -14,6 +14,7 @@ from Tools.ci_declarations import InvalidDeclaration, load_declarations, ownersh
 from Tools.ci_followup import validated_followup
 from Tools.ci_merge_validation import MissingMergeEvidence, validated_merge
 from Tools.ci_paths import (
+    MOSAIC_SITE,
     TLA_ROOT,
     TLA_SPEC_NAME,
     documentation_path,
@@ -291,7 +292,7 @@ def _inputs(changes, scope):
             for pattern in INSTALLER_PREFLIGHT_INPUTS
         ),
         run_mosaic_browser=any(
-            path.startswith("Web/SubwayMosaic/")
+            path.startswith(MOSAIC_SITE)
             or path.endswith("/package.json")
             or path in MOSAIC_BROWSER_INPUTS
             for path in paths

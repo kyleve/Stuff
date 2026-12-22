@@ -11,7 +11,7 @@ from Tools.InstallerKit.installer_site_data import prepare_site
 from Tools.Tests.Fixtures.installer_update_fixtures import site_scenarios, REPO, FEED_URL
 print(json.dumps([prepare_site(catalog, REPO, FEED_URL, registered_apps={}).data
                  for catalog in site_scenarios().values()]))
-`], { cwd: fileURLToPath(new URL('../../../../', import.meta.url)), encoding: 'utf8' });
+`], { cwd: fileURLToPath(new URL('../../../', import.meta.url)), encoding: 'utf8' });
 assert.equal(result.error, undefined);
 assert.equal(result.status, 0, result.stderr);
 const prepared: unknown = JSON.parse(result.stdout);

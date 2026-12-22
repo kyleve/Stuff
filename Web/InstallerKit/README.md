@@ -21,7 +21,7 @@ mise exec -- npm ci
 Start the development server:
 
 ```bash
-mise exec -- npm run dev --prefix Tools/InstallerKit/Site
+mise exec -- npm run dev --prefix Web/InstallerKit
 ```
 
 Open `http://localhost:4321/Stuff/apps/`. Astro refreshes the page after a template or stylesheet change.
@@ -31,7 +31,7 @@ Install links refer to synthetic fixture releases.
 Select another fixture or port:
 
 ```bash
-mise exec -- npm run dev --prefix Tools/InstallerKit/Site -- --fixture retired --port 4322
+mise exec -- npm run dev --prefix Web/InstallerKit -- --fixture retired --port 4322
 ```
 
 Available fixtures are `full`, `retired`, `empty`, `unavailable-history`, `missing-details`, `preparing`, `failed`, `rebuilding`, and `unpublished`.
@@ -40,7 +40,7 @@ These catalogs also supply the WebKit snapshots.
 Build and serve the production output locally:
 
 ```bash
-mise exec -- npm run preview --prefix Tools/InstallerKit/Site -- --fixture full
+mise exec -- npm run preview --prefix Web/InstallerKit -- --fixture full
 ```
 
 The preview command builds into a temporary directory and removes it after the server stops.
@@ -61,7 +61,7 @@ python3 -m Tools.InstallerKit.installer_update_site \
 
 The output directory must not exist. Its parent directory must exist.
 Input validation and the Astro build complete before the command exposes the output directory.
-The build includes `updates.json`, exact-build manifests, artwork, CSS, HTML and the [Station Type editor](../../../Web/SubwayMosaic/README.md) under `subway-tile/`.
+The build includes `updates.json`, exact-build manifests, artwork, CSS, HTML and the [Station Type editor](../SubwayMosaic/README.md) under `subway-tile/`.
 The feed URL supplies the deployment base path. Custom domains can use `/`.
 The library lives at `apps/` relative to that base. The build leaves the site root without an index page.
 App, channel, manifest and catalog paths stay the same.
@@ -79,9 +79,9 @@ A preparing first build has no install action. During a rebuild, the previous su
 Inactive channels with no published history or progress show **No build yet**. Previously published retired channels keep their retirement page.
 Pages are static: refresh after deployment to see changed status or a newly published build.
 
-`../installer_site_data.py` validates identities and releases, then prepares assets and manifests.
-`../installer_update_site.py` builds the installer and Station Type in separate Astro workspaces, then stages their output together. A failed build leaves the previous deployment in place. The Pages workflow adds Flyover before it uploads the site.
-`../installer_site_preview.py` supplies fixture data to the same templates.
+`../../Tools/InstallerKit/installer_site_data.py` validates identities and releases, then prepares assets and manifests.
+`../../Tools/InstallerKit/installer_update_site.py` builds the installer and Station Type in separate Astro workspaces, then stages their output together. A failed build leaves the previous deployment in place. The Pages workflow adds Flyover before it uploads the site.
+`../../Tools/InstallerKit/installer_site_preview.py` supplies fixture data to the same templates.
 The build uses the Node version in the root `.mise.toml` and dependencies in the root `package-lock.json`.
 Flyover shares this toolchain through `Tools/astro_site.py`. The sites retain separate configurations, data, and outputs.
 The launcher first finds mise through `PATH`, then checks its data directory, the standalone installer location, and Homebrew locations.
