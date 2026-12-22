@@ -28,13 +28,13 @@ Add an optional collection to the [existing settings](04b-diff-rules.md#which-ru
 [[visualizations]]
 name = "Protocol folder"
 target = "folder"
-path = '^Where/Specifications/[^/]+$'
+path = '^(Specifications/Where|Where/Specifications)/[^/]+$'
 viewer = "tla"
 
 [[visualizations]]
 name = "Protocol source"
 target = "file"
-path = '^Where/Specifications/[^/]+/([^/]+\.(tla|cfg)|manifest\.json)$'
+path = '^(Specifications/Where|Where/Specifications)/[^/]+/([^/]+\.(tla|cfg)|manifest\.json)$'
 viewer = "tla"
 ```
 
@@ -81,7 +81,7 @@ Ship pinned library assets and license notices with the app. Record the exact ve
 
 ## What the TLA+ viewer explains
 
-Start from the [repository convention](../../Where/Specifications/README.md). Discover the manifest, authored module, case configurations and explanation on each side. Show links to the README’s production mapping, assumptions and exclusions as author statements. A standalone module still gets a source map without a manifest. A lone configuration can describe its settings without implying which module used them.
+Start from the [repository convention](../../Specifications/Where/README.md). Discover the manifest, authored module, case configurations and explanation on each side. Show links to the README’s production mapping, assumptions and exclusions as author statements. A standalone module still gets a source map without a manifest. A lone configuration can describe its settings without implying which module used them.
 
 1. **Protocol.** Show initial state, variables, processes and actions. Select a variable to highlight readers and writers where known. Follow a process through labeled atomic steps, guards, branches and updates. Show parallel assignments as one transition and expose fairness separately. For raw TLA+ start with the configured specification, initial predicate, next-state alternatives and properties where recognizable. Leave arbitrary formulas inspectable as source. Distinguish a possible structural path from an observed execution.
 2. **What changed.** Align defensible identities. Highlight changes to guards, effects, atomic boundaries, initialization, fairness, properties and configuration bounds. A split label can allow a new interleaving. Show the split and ask the reviewer to inspect it. Do not infer reachability from the diagram. Distinguish formatting, unmatched syntax and missing information. The [PlusCal manual](https://lamport.azurewebsites.net/tla/c-manual.pdf) defines labeled steps. Start with the constructs in the pinned comparison. Add recognition only when fixtures verify the source span and the meaning shown. Label the rest as unsupported.
@@ -100,11 +100,11 @@ Export that sequence from a run explicitly recorded for the example, with its ac
 
 ![Actual eight-state broken case, summarized for review. The older enable completes last and sets published to On while the requested, stored and active values remain Off.](illustrations/model-trace.svg)
 
-Select **broken** and step from state 7 to 8. The older enable finishes after the stop. Both commands are now done. The UI says On while recording is Off, violating [CorrectAtQuiescence](../../Where/Specifications/TrackingReconciliation/TrackingReconciliation.tla). This is the intended failure of the broken control. In **stale-reachability**, the separate witness ends when a late permission result is rejected. That establishes that the rejection branch was exercised.
+Select **broken** and step from state 7 to 8. The older enable finishes after the stop. Both commands are now done. The UI says On while recording is Off, violating [CorrectAtQuiescence](../../Specifications/Where/TrackingReconciliation/TrackingReconciliation.tla). This is the intended failure of the broken control. In **stale-reachability**, the separate witness ends when a late permission result is rejected. That establishes that the rejection branch was exercised.
 
 Use the same playback controls for the broken case. Show actor when known, action, changed variables with old and new values, full available state, property and source. Retain loops and stuttering for temporal counterexamples where recorded. Use lazy loading for long traces. TLC difference traces omit unchanged values. Carry them forward only from a known state with uninterrupted deltas. Show gaps and the original sanitized excerpt if decoding is partial. Never invent missing transitions, schedules for passing cases or an actor that the trace cannot identify.
 
-[The checker](../../Tools/tla_check.py) writes per-case summaries and logs under an ignored run directory. A summary can be partial. It lacks a complete input identity and structured trace. A TLC line can point into the generated translation. Use verified mappings back to authored labels or offer the generated location separately. Never treat generated line numbers as comment positions.
+[The checker](../../Tools/TLA/tla_check.py) writes per-case summaries and logs under an ignored run directory. A summary can be partial. It lacks a complete input identity and structured trace. A TLC line can point into the generated translation. Use verified mappings back to authored labels or offer the generated location separately. Never treat generated line numbers as comment positions.
 
 Add a separate export from an independently authorized checker run on the Mac. Bind it at run time to a trusted origin, the complete input digests (including configs and dependencies), source tree, case, tool versions, translation mapping, completion status and log digests. Import only bounded, sanitized data through an explicit association. Validate before attaching to a side. Never choose the latest local run by filename. Show historical, mismatched, untrusted or incomplete evidence as such. No run is required to review the protocol. Opening a PR never starts translation, TLC or any repository command.
 
@@ -114,7 +114,7 @@ Add a separate export from an independently authorized checker run on the Mac. B
 
 2. **Make the first preview useful without a run.** Extract the source spans for the raw TLA+ actions, PlusCal processes and labels, and the six cases named by the manifest and their configuration files. Return the [versioned data and source references](#what-another-viewer-implements) through the paired API. Keep the initial display to the shared protocol diagram, case table and native source action. Show the named expectations and “No matching run” when there is no evidence. A selected action opens the correct side and lines through [PR navigation](../../MrReview/API/Sources/MrReviewAPI/PullDestination.swift). A configuration outside the diff opens as read-only source at the pinned revision. Do not offer an inline GitHub comment on those unchanged lines. Verify these paths and Back on iPhone and Catalyst, then try an unsupported module with the source still available.
 
-3. **Record the successful case and play both outcomes.** Extend the [checker](../../Tools/tla_check.py) and [its tests](../../Tools/Tests/test_tla_check.py) to capture the inputs and output of the particular run as it executes. Compare the exported file digests with the pinned inputs before enabling playback. The existing summary records the tool versions, selected cases and log paths. It cannot establish which revision supplied all the inputs. Capture a successful sequence through late rejection and quiescence. Test it alongside the last transition of the eight-state broken case, the shorter rejection witness and an identical module run against a different configuration. Only the matching case gets a trace. Keep a failed import local to its evidence panel.
+3. **Record the successful case and play both outcomes.** Extend the [checker](../../Tools/TLA/tla_check.py) and [its tests](../../Tools/TLA/Tests/test_tla_check.py) to capture the inputs and output of the particular run as it executes. Compare the exported file digests with the pinned inputs before enabling playback. The existing summary records the tool versions, selected cases and log paths. It cannot establish which revision supplied all the inputs. Capture a successful sequence through late rejection and quiescence. Test it alongside the last transition of the eight-state broken case, the shorter rejection witness and an identical module run against a different configuration. Only the matching case gets a trace. Keep a failed import local to its evidence panel.
 
 4. **Finish the review workflow.** Exercise read-only context, source comments, cache revocation, offline reopening, restored selection and accessibility with the checks below. Add a tiny test-only second viewer to check that the format does not require TLA+ concepts. Before [phase 09](09-custom-visualizations.md) runs author code, verify that both clients can open the same format version, validate source references, load assets offline and display the Markdown fallback. Release the new app and service features together if their API contract changes.
 
@@ -132,7 +132,7 @@ Use the [measured fixture](README.md#evidence-for-the-first-viewer) to distingui
 
 December 11, 2026 · Phase 08 implements the built-in protocol viewer on [#714](https://github.com/kyleve/Stuff/pull/714). It reads both Git trees before any checker run. Select a changed step to compare its sources. A historical rewrite from a TLA+ operator to a PlusCal label can have an uncertain match. The reader labels that uncertainty and shows both definitions.
 
-**Try it in a review.** Open a PR that changes a model under `Where/Specifications`. In **Files → Folder views**, choose the model folder. If the PR's base predates the [committed rules](../../.mrreview/review.toml), open **Preview head rules → Enable protocol views for this PR** first. Select a step or case. Changed PR source can take you to the diff. Unchanged case files open as read-only excerpts. When reviewing changes since a whole-file mark, choose its recorded baseline. A folder can offer several baselines if its files were reviewed at different times. [Personal comparison checks](../../MrReview/Tools/Tests/MrReviewServiceCoreTests/PersonalViewerTests.swift)
+**Try it in a review.** Open a PR that changes a model under `Specifications/Where`. In **Files → Folder views**, choose the model folder. If the PR's base predates the [committed rules](../../.mrreview/review.toml), open **Preview head rules → Enable protocol views for this PR** first. Select a step or case. Changed PR source can take you to the diff. Unchanged case files open as read-only excerpts. When reviewing changes since a whole-file mark, choose its recorded baseline. A folder can offer several baselines if its files were reviewed at different times. [Personal comparison checks](../../MrReview/Tools/Tests/MrReviewServiceCoreTests/PersonalViewerTests.swift)
 
 **Evidence from #263.** The [historical comparison](https://github.com/kyleve/Stuff/pull/263/files) used `4a3b56bee` and `3f22b9e02`. Only the module and manifest changed in TrackingReconciliation. The viewer recovered all six case configurations on both sides, including the unchanged `Broken.cfg`. The permission step linked to raw TLA+ at line 105 and PlusCal at line 109. [Pinned Git integration check](../../MrReview/Tools/Tests/MrReviewServiceCoreTests/PullViewerServiceTests.swift)
 

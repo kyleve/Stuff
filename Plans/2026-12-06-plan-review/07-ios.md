@@ -157,9 +157,9 @@ Rehearse the [app structure](README.md#app-structure) on the installed iOS and C
 
 ## About and credits
 
-Use [CreditKit](../../Shared/CreditKit/README.md) for the About screen on iOS and Catalyst. Follow Where’s [bundle loader](../../Where/WhereCore/Sources/About/AppAttribution.swift) and [About view](../../Where/WhereUI/Sources/Settings/AboutSettingsView.swift). Load the app’s own `AttributionManifest` in MrReviewCore. In MrReviewUI show the installed version and build, group shipped libraries separately from development tools and let the reviewer open each full license notice offline.
+Use [CreditKit](../../Apple/Shared/CreditKit/README.md) for the About screen on iOS and Catalyst. Follow Where’s [bundle loader](../../Apple/Apps/Where/WhereCore/Sources/About/AppAttribution.swift) and [About view](../../Apple/Apps/Where/WhereUI/Sources/Settings/AboutSettingsView.swift). Load the app’s own `AttributionManifest` in MrReviewCore. In MrReviewUI show the installed version and build, group shipped libraries separately from development tools and let the reviewer open each full license notice offline.
 
-Check the actual bundled resource in an [app-hosted test](../../Where/Where/Tests/AppAttributionTests.swift). Surface a missing or unreadable report. Let `./attribution --check` verify freshness. Use a small SnapshotKit fixture with a long credit to check wrapping. Verify navigation to a notice on both installed builds and confirm release builds offer no Inspector launch option.
+Check the actual bundled resource in an [app-hosted test](../../Apple/Apps/Where/Where/Tests/AppAttributionTests.swift). Surface a missing or unreadable report. Let `./attribution --check` verify freshness. Use a small SnapshotKit fixture with a long credit to check wrapping. Verify navigation to a notice on both installed builds and confirm release builds offer no Inspector launch option.
 
 ## Build in this order
 
