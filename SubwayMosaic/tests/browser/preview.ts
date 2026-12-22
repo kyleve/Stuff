@@ -21,6 +21,12 @@ export async function interactionPreview(target: Target, { finish = false, width
     await limitPreview(target, width, !finish);
 }
 
+// Layout and accessibility checks need the export controls and crop.
+// A full lighting pass can block the browser while it scans the dialog.
+export async function draftExportProof(page: Page) {
+    await page.locator('#proof').evaluate(canvas => canvas.setAttribute('data-draft', ''));
+}
+
 export async function disableWebGL(page: Target) {
     await page.addInitScript(() => {
         const canvas = HTMLCanvasElement.prototype;
