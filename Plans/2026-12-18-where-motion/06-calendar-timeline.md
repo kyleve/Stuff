@@ -1,20 +1,20 @@
 # 06 — Carry the same dates between Calendar and Timeline
 
-- Status: ready
+- Status: executing
 - Depends on: [05 — Timeline position](05-timeline-position.md)
 - Shared context: [Overview](README.md) · [STU-389](https://linear.app/kve/issue/STU-389/carry-recorded-days-between-calendar-and-timeline) · Audit idea 1
 
 ## Follow a month into the ribbon
 
-In Your Year, switch from the compact Calendar overview to Timeline. As the grid fades, one narrow strip of recorded colors forms inside each fully visible, measured month. The strips move to their places along the year ribbon. Switch back and the same marks spread into their months. A gap between trips stays a gap. The picker and destination respond immediately in both directions. Neither view scrolls to center the trip.
+In Your Year, tap Show Year in Calendar, then switch to Timeline. Each recorded date starts in its own week and weekday column. The weeks fold together inside each month, then the months gather into the year ribbon. The ribbon springs back to its usual height while the dates stay aligned. Switch back and the same colors unfold into the calendar. A gap between trips stays a gap. The picker and destination respond immediately in both directions. Neither view scrolls to center the trip.
 
 Today [YearView](../../Where/WhereUI/Sources/Year/YearView.swift) crossfades mutually exclusive screens. That preserves each view’s navigation but makes the person find the trip again. Keep the crossfade for the surrounding UI. Add a temporary drawing of the data the two views share. It can disappear at any point without changing either screen's state.
 
 ## Which marks can move together
 
-This illustrative excerpt enlarges Aug 14–17, 2026 to equal day widths. A and B represent recorded regions in canonical order. Read down each column to follow a date. The arrows indicate correspondence. Only the month strip travels as a unit.
+This illustrative excerpt lines up Aug 14–17, 2026 at equal day widths so the date mapping is easy to read. A and B represent recorded regions in canonical order. Read down each column to follow a date. The arrows indicate correspondence. In the app each date starts in its own calendar row, even when the trip spans a weekend.
 
-![The strip keeps both recorded regions on Aug 15, leaves Aug 16 blank and drops the plan on Aug 17.](illustrations/august.svg)
+![The moving dates keep both recorded regions on Aug 15, leave Aug 16 blank and drop the plan on Aug 17.](illustrations/august.svg)
 
 The two regions on Aug 15 share day 227. Aug 16 keeps its space. The plan on the 17th stays with the Calendar UI. A year compressed to the occupied dates would erase the gap and put the trip in the wrong place. Derive each column from the report calendar and [ribbon layout](../../Where/WhereUI/Sources/Primary/YearRibbonLayout.swift), including Feb 29. Use recorded day presence, never a screenshot or the [combined inspection facts](../../Where/WhereUI/Sources/Model/CalendarDayInspection.swift).
 
@@ -27,9 +27,9 @@ Use the ordinary fade for detail Calendar, an ongoing pinch or zoom, a hidden ho
 ## Steps
 
 1. At the picker binding in YearView, capture outgoing geometry **before** changing the real mode. Keep one stack and picker, the existing mode transition, calendar presentation, sheet ownership and typed scroll roles. Read inherited activity at the host, above the transform that sets child calendar activity to false in Timeline. A mount, restored preference, background refresh or same selection never starts a flight.
-2. Resolve [overview tile anchors](../../Where/WhereUI/Sources/Primary/CalendarOverviewMonthButton.swift) and the actual [combined band](../../Where/WhereUI/Sources/Primary/YearRibbonBand.swift) from 05 in YearView coordinates. Account for content translation, viewport clipping and the bottom picker. [Compact cells](../../Where/WhereUI/Sources/Primary/CalendarDayGrid.swift) publish no inspection anchors. Use one strip per measured month anchored to its tile, without adding 365 interactive views or borrowing local scroll coordinates from [calendar zoom](../../Where/WhereUI/Sources/Primary/CalendarZoomFrames.swift). Keep measurement outside layout and scroll targets.
+2. Resolve [overview tile anchors](../../Where/WhereUI/Sources/Primary/CalendarOverviewMonthButton.swift) and the actual [combined band](../../Where/WhereUI/Sources/Primary/YearRibbonBand.swift) from 05 in YearView coordinates. Account for content translation, viewport clipping and the bottom picker. Locate the [compact cells](../../Where/WhereUI/Sources/Primary/CalendarDayGrid.swift) from each tile's six fixed weeks, leading blanks, layout direction and grid spacing. Keep inspection anchors and scroll targets unchanged.
 3. Scope a disposable transition to the current switch, year, recorded days, palette, layout and direction. Let the live destination mount immediately. Accept its matching stable geometry during the normal mode crossfade. If that transition finishes first, discard the capture. Ignore late callbacks from earlier switches. Do not wait for forecast positioning, mount a second interactive screen or scroll either side to improve the match.
-4. In an inert YearView overlay, render each month's recorded days in calendar order using the [same lane order and tint](../../Where/WhereUI/Sources/Primary/YearRibbonBand.swift). Start the strip inside its month as the grid fades. Compress it into the exact first-through-last-day span on the measured band. Reverse those endpoints on return. Blend the live marks and overlay so a second set of colors never hangs over the landing. Keep labels, projections and the position brackets out of the moving drawing. Start around 400 ms for the whole exchange and tune with matched recordings.
+4. In an inert YearView overlay, draw the recorded cells using the [same lane order and tint](../../Where/WhereUI/Sources/Primary/YearRibbonBand.swift). Fold each month into a strip within its own grid, leaving space for every date. Start moving the strips toward the ribbon as the weeks finish folding. Stagger the months slightly and let the band compress and rebound in height once the dates line up. Let the live ribbon regain its color before fading out the drawing. Reverse that path on return. Fade the old forecast before showing the new one. Keep labels, projections and the position brackets out of the moving drawing. Allow 560 ms for the exchange.
 5. Cancel on another request, scroll, active zoom, new data or year, resized viewport, covered tab, sheet, scene exit, static motion or disappearance. Restore normal rendering immediately. The overlay cannot handle touches, expose accessibility elements or update a model. Keep [calendar zoom guards](../../Where/WhereUI/Sources/Primary/CalendarZoomTransitionState.swift) and [Timeline positioning](../../Where/WhereUI/Sources/Primary/PresenceTimelineList.swift) independent.
 
 ## Acceptance and verification
@@ -62,18 +62,56 @@ The owner selected idea 1 on December 18, 2026. [Q-01](README.md#questions-and-r
 
 ## Progress
 
-- [ ] Connect the picker and measured bounds.
-- [ ] Map dates and lanes, draw both directions and handle interruption.
-- [ ] Verify acceptance, record evidence, review and publish.
+- [x] Connect the picker and measured bounds.
+- [x] Map dates and lanes, draw both directions and handle interruption.
+- [x] Record simulator evidence, review and publish.
+- [ ] Finish the hands-on acceptance checks below.
 
 ## Execution record
 
-No implementation or runtime checks yet.
+December 18, 2026 · implementing on `codex/motion-06-calendar-timeline` from [the reviewed plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63).
+
+- `./test --only WhereUITests/YearViewTests --only WhereUITests/WhereStylesheetTests --skip-architecture --skip-host-tests --no-generate` — All 25 tests passed on iPhone 17 with iOS 27.2. Recorded both directions using the same report and device with standard and reduced motion.
+- `./test --only WhereUITests/PrimaryRegionSelectionModelTests --only WhereUITests/RegionSummaryCardTests --only WhereUITests/TiltObservationModifierTests --only WhereUITests/WhereStylesheetTests --only WhereUITests/PlannedStayEditorModelTests --only WhereUITests/PlannedStayDateRowTests --only WhereUITests/PlannedStayEditorTests --only WhereCoreTests/PlannedStayEditTests --only WhereUITests/CalendarInspectionTests --only WhereUITests/CalendarContentViewTests --only WhereUITests/CalendarDayInspectionTests --only WhereUITests/ResolveModelTests --only WhereUITests/ResolutionViewTests --only WhereUITests/YearReportModelTests --only WhereUITests/FlightReviewModelTests --only WhereUITests/YearRibbonLayoutTests --only WhereUITests/PresenceJourneyItemTests --only WhereUITests/PresenceTimelineListTests --only WhereUITests/YearViewTests --only WhereUITests/CalendarZoomTransitionStateTests --only WhereUITests/CalendarZoomOverlayTests --only WhereUITests/WhereFlyoverCatalogTests --only WhereUITests/DataResolutionSettingsViewTests --only WhereUITests/FlightReviewPresentationTests --skip-architecture --skip-host-tests --no-generate --no-build` — All 210 tests in 24 suites across the six steps passed together.
+- `./test --snapshots --only WhereUISnapshotTests/YearViewSnapshotTests --only WhereUISnapshotTests/CalendarContentViewSnapshotTests --only WhereUISnapshotTests/PresenceTimelineListSnapshotTests --review --timings --record never --skip-architecture --skip-host-tests --no-generate` — All 127 Calendar, Timeline and Year view images passed with existing references.
+- `./test --architecture-only` — No architecture violations.
+- `./swiftformat --lint (changed Swift files) and ./sf-symbols --lint` — Passed on the phase 06 changes.
+
+Initially the navigation bar and picker insets were subtracted twice. In the 402-point host that excluded the ribbon at y = 86.7 and the first row of months. The overlay now uses the stack’s measured bounds in the same coordinate space as the tiles. The mounted test checks January 1 in both directions and requires interpolated frames in standard motion only. It uses the same month formatter as the calendar. Review also covered rapid reversal, resize, deferred scroll callbacks and a forecast arriving during travel.
+
+In matched simulator footage the month colors converge on the pinned band and separate again on return. The reduced-motion run crossfades in place. A physical device, VoiceOver focus and frame pacing on a long report still need hands-on review.
+
+Reviewed the changes against `codex/motion-05-timeline-position` and published [`12998c95f`](https://github.com/kyleve/Stuff/commit/12998c95f5200ee16dc58a8f1ef325f25ca3b147) in [PR #753](https://github.com/kyleve/Stuff/pull/753). The linked issue remains in review.
+
+### Device review
+
+On December 18, 2026, device review of the first build showed the grid disappearing abruptly on departure. Bright strips crossed an already visible ribbon and two forecast cards overlapped on return. The earlier simulator check established that dates moved, but missed these problems.
+
+The refinement in #753 replaces the midpoint strip with individual cells at their weekday positions. A separate screen transition keeps the calendar's own zoom from cutting off the fade. A fresh measurement on each opening handles an immediate return to an unchanged grid.
+
+Reviewed the updated transition against the original build on the same iPhone 17 simulator fixture. The grid now gives way to moving weeks, and only one forecast is visible at a time. Dark-mode review exposed a dip in brightness when two partly transparent copies of the ribbon overlapped. The live band now regains its color before the drawing fades away. One dark-mode recording held a frame near landing. Repeats in light and dark mode advanced through that point. These checks do not establish device frame pacing.
+
+- `./test --only WhereUITests/YearViewTests --only WhereUITests/WhereStylesheetTests --only WhereUITests/CalendarContentViewTests --only WhereUITests/CalendarZoomTransitionStateTests --only WhereUITests/CalendarZoomOverlayTests --only WhereUITests/YearRibbonLayoutTests --only WhereUITests/PresenceTimelineListTests --only WhereUITests/CalendarInspectionTests --no-generate` — 77 tests in eight suites passed on iOS 27.2, including rapid reversal, resize, forecast arrival, week boundaries, mirrored columns, shared days and the color handoff. The architecture and host checks passed.
+- `./test --snapshots --only WhereUISnapshotTests/YearViewSnapshotTests --only WhereUISnapshotTests/CalendarContentViewSnapshotTests --only WhereUISnapshotTests/PresenceTimelineListSnapshotTests --review --timings --record never --skip-architecture --skip-host-tests --no-generate` — All 127 image comparisons passed. The reported differences from the references match the original phase 06 run.
+- `./test --only WhereUITests/YearViewTests --only WhereUITests/WhereStylesheetTests --skip-architecture --skip-host-tests --no-generate --no-build` — All 27 tests passed again while recording the final dark-mode round trip.
+- `./swiftformat --lint` on the changed Swift files, `./sf-symbols --lint` and `git diff --check` passed.
+
+### Spring fold
+
+The weekday transition in [`baa2dede4`](https://github.com/kyleve/Stuff/commit/baa2dede45ff4d9f26be2fe88cdb998a6c7518a7) moved every date together. After comparing it with the prototype on December 18, the owner chose a more pronounced fold and spring for #753.
+
+The weeks press down and gather into a strip within their own grid. Each strip uses the month's actual length, so February 29 falls at the end of its strip in a leap year. The strips start moving toward the ribbon before the fold finishes. January leads December by 54 ms. The band compresses and rebounds in height as each month lands. One 560 ms animation drives the whole path, including the handoff to the live colors. Switching back samples the same path in reverse.
+
+The first pass faded the calendar labels in a single frame. The calendar now has a longer fade than the ribbon. Its cells stay in place briefly while Timeline measures its header. The test checks that the grid is still partially visible during the fold and has faded away before the first strip travels horizontally.
+
+Reviewed both directions with the same iPhone 17 fixture in light and dark appearances. The fold is visible before the strips meet. Longer layout work can still consume part of that first beat.
+
+Repeated the checks from [device review](#device-review) on iOS 27.2 with the final timing. The eight suites passed all 78 tests, along with the architecture and host checks. All 28 YearView and stylesheet tests also passed in each appearance. The three snapshot suites passed all 127 comparisons without recording new references. The loaded year and one Timeline accessibility case had small differences within tolerance. The formatting, symbol and whitespace checks passed.
 
 ## Resume point
 
-After authorization and completion of 05, verify the measured band and overview frames on one report before animating.
+Use the [updated #753 install page](https://kyleve.github.io/Stuff/apps/where/pr-753/) for the remaining device check. With a dense year in dark mode, tap Show Year and switch both ways. Check the fold, the ribbon's landing, forecast visibility and VoiceOver focus. Record the result here before marking the phase complete.
 
 ## Outcome
 
-Pending implementation.
+Switching from the calendar overview to Timeline changes where dates appear. Carry each eligible month’s recorded days into their positions on the year ribbon and reverse the movement on return. Preserve gaps, shared days and each view’s scroll behavior.

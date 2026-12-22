@@ -65,6 +65,7 @@ struct YearRibbonBand: View {
                     }
                 }
             }
+            .modifier(YearModeInk())
         }
         .clipShape(.capsule)
         .overlay {

@@ -179,6 +179,7 @@ struct WhereStylesheet: BStylesheet {
             regionPicker.preview.usesSpatialMotion = false
             calendar.overview.usesSpatialMotion = false
             calendar.inspection.lift = nil
+            yearModePicker.motion.usesSpatialMotion = false
             launch.reveal = .crossfade
             launch.revealAnimation = motion.reducedReveal
             onboarding.welcome.reveal = .crossfade
@@ -3069,6 +3070,118 @@ extension WhereStylesheet {
     /// Layout for the Calendar/Timeline selector at the bottom of Your Year.
     struct YearModePickerStyle: Equatable {
         var layout = ContentLayout.inline
+        var motion = Motion()
+
+        struct Motion: Equatable {
+            let crossfade = Animation.easeInOut(duration: 0.4)
+            private let duration = 0.56
+            var usesSpatialMotion = true
+
+            /// Use elapsed time in both directions. Each month applies its own easing.
+            var exchange: Animation {
+                .linear(duration: duration)
+            }
+
+            var selection: Animation? {
+                usesSpatialMotion ? .snappy(duration: 0.28) : nil
+            }
+
+            // Give Timeline time to lay out its ribbon while the labels start
+            // fading. Otherwise the first measured frame can miss most of the fold.
+            private let calendarHandoff = 0.14
+            private let ribbonHandoff = 0.05
+            private var travelSpan: Double {
+                1 - calendarHandoff - ribbonHandoff
+            }
+
+            func travel(at progress: Double) -> Double {
+                if progress >= 1 - ribbonHandoff {
+                    return 1
+                }
+                return unit((progress - calendarHandoff) / travelSpan)
+            }
+
+            private func unit(_ value: Double) -> Double {
+                min(1, max(0, value))
+            }
+
+            private func ease(_ value: Double) -> Double {
+                let t = unit(value)
+                return t * t * (3 - 2 * t)
+            }
+
+            func foldedBand(in grid: CGRect) -> CGRect {
+                let width = grid.width * 0.84
+                let height: CGFloat = 9
+                return CGRect(
+                    x: grid.midX - width / 2,
+                    y: grid.minY + grid.height * 0.43 - height / 2,
+                    width: width,
+                    height: height,
+                )
+            }
+
+            struct MonthPose {
+                let fold: CGFloat
+                let horizontal: CGFloat
+                let vertical: CGFloat
+                let offsetY: CGFloat
+                let compression: CGFloat
+            }
+
+            func pose(month: Int, at travel: Double) -> MonthPose {
+                // January leads December by 54 ms even if some months have no visits.
+                let lag = 0.054 / (duration * travelSpan)
+                let start = lag * Double(month - 1) / 11
+                let local = unit((travel - start) / (1 - lag))
+
+                // Start pulling upward before the weeks have finished folding.
+                let fold = ease(local / 0.37)
+                let gatherStart = 0.235
+                let landing = 0.825
+                let gather = unit((local - gatherStart) / (landing - gatherStart))
+                let horizontal = ease(gather)
+                let lift = gather * (1 - gather)
+                let vertical = horizontal + 1.7 * lift * lift
+                let press = 3.4 * sin(.pi * fold) * (1 - horizontal)
+                let arc = 4 * sin(.pi * horizontal)
+
+                // Once the dates line up, only the thickness of the band rebounds.
+                let settle = unit((local - landing) / (1 - landing))
+                let compression = settle == 1 ? 0 : 2.4 * 1.6 * exp(-3.35 * settle) *
+                    sin(3 * .pi * settle)
+                return MonthPose(
+                    fold: fold,
+                    horizontal: horizontal,
+                    vertical: vertical,
+                    offsetY: press - arc,
+                    compression: compression,
+                )
+            }
+
+            func inkOpacity(in mode: YearMode, at visibility: Double) -> Double {
+                switch mode {
+                    // Let the calendar labels fade as the first weeks start to fold.
+                    case .calendar: 1 - ease((1 - visibility - 0.07) / 0.23)
+                    case .timeline: unit(2 * (1 - (1 - visibility) / ribbonHandoff))
+                }
+            }
+
+            func opacity(at progress: Double, calendarOpacity: Double) -> Double {
+                let pickup = 1 - inkOpacity(in: .calendar, at: 1 - progress)
+                // Two half-transparent copies only give 75% coverage. Let the
+                // band regain full color before releasing the drawing above it.
+                let release = min(1, 2 * (1 - progress) / ribbonHandoff)
+                let intensity = ease(travel(at: progress) / 0.55)
+                return pickup * release * (calendarOpacity + (1 - calendarOpacity) * intensity)
+            }
+
+            /// Fade the old forecast away before the same card appears at a
+            /// different height. The shared dates stay visible across the switch.
+            func screenOpacity(at visibility: Double) -> Double {
+                ease(2 * visibility - 1)
+            }
+        }
     }
 
     struct LoggedDayStyle: Equatable {
