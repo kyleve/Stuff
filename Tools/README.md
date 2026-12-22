@@ -301,6 +301,14 @@ python3 -m unittest discover -s Tools/Tests -p 'test_ci_*.py'
 python3 -m unittest Tools.Tests.test_flyover_workflows
 ```
 
+### Weekly CI cost audit
+
+Run `python3 -m Tools.ci_cost` from the repository root to preview the last five complete UTC weeks in [CI_COST.md](../CI_COST.md). Use `--write` to replace only the marked tables and summary. The audit uses authenticated `gh` and `circleci` CLIs. It reads the repository’s `INSTALLER_CIRCLECI_PROJECT` variable, discovers workflow names through CircleCI Insights, then fetches individual workflow runs and GitHub Actions attempts across branches. Provider failures leave the report unchanged.
+
+The weekly Codex automation runs Tuesday at 07:00 New York time. [CircleCI’s workflow summary](https://circleci.com/docs/api/v2/index.html#operation/getProjectWorkflowMetrics) refreshes daily and can lag by 24 hours. Tuesday gives workflows first used on Sunday time to appear. The automation checks for an existing audit PR, refreshes the report and explains the biggest changes in total cost and elapsed time. Review the diff against the previous audit. A change in the mix of workflow types can move the mean in either direction.
+
+Run `python3 -m unittest discover -s Tools/Tests -p 'test_ci_cost*.py'` for the offline checks.
+
 ### Nightly full validation on changed main
 
 Once this workflow is on the default branch, [GitHub CI](../.github/workflows/ci.yml) schedules validation at 07:17 UTC. A separate concurrency group keeps a push to main from cancelling it. The [nightly decision](ci_nightly.py) checks the scheduled SHA against recent scheduled attempts. A previously successful night must show all expected GitHub jobs and steps, including the exact model set, the native controller and a matching **Nightly coverage** marker. An unchanged night checks guidance and skips the expensive jobs. The lookup covers at most 15 runs, so a long idle period can trigger another full run. A failed night, incomplete evidence or unavailable history runs full again.

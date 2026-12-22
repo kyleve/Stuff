@@ -1,4 +1,61 @@
-# CI timing and cost baseline
+# Weekly CI costs and runtime
+
+<!-- weekly-ci:start -->
+## Week ending 2026-12-20
+
+CircleCI used **$717.29** in estimated compute (+233.6% from the previous week). The preceding four weeks averaged **$428.53** per week. GitHub Actions recorded **131.5 h** across completed attempts (+118.0%).
+
+### CircleCI compute
+
+| Week starting | Runs | Credits | Estimate | Weekly change | Mean per run | Mean change | Unsuccessful |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2026-12-14 | 817 | 1,195,485 | $717.29 | +233.6% | $0.88 | +36.8% | $169.31 |
+| 2026-12-07 | 335 | 358,308 | $214.98 | -50.4% | $0.64 | -41.0% | $23.76 |
+| 2026-11-30 | 398 | 722,048 | $433.23 | +25.2% | $1.09 | +26.5% | $70.54 |
+| 2026-11-23 | 402 | 576,503 | $345.90 | -52.0% | $0.86 | -51.6% | $58.84 |
+| 2026-11-16 | 405 | 1,200,013 | $720.01 | — | $1.78 | — | $131.94 |
+
+#### What changed in CircleCI
+
+| Workflow | Runs | Count change | Total | Change in total | Mean before | Mean now |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| <code>iOS CI</code> | 232 | +146 | $613.37 | +$454.62 | $1.85 | $2.64 |
+| <code>Installer Archive</code> | 163 | +95 | $81.09 | +$50.76 | $0.45 | $0.50 |
+| <code>Flyover Export</code> | 7 | -1 | $11.74 | −$6.80 | $2.32 | $1.68 |
+| <code>Daily Where Audiences</code> | 7 | +2 | $10.79 | +$3.55 | $1.45 | $1.54 |
+| <code>Select workflows</code> | 408 | +240 | $0.31 | +$0.18 | $0.0007 | $0.0008 |
+
+### GitHub Actions elapsed time
+
+| Week starting | Completed attempts | Total | Weekly change | Mean per attempt | Unfinished |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2026-12-14 | 2,120 | 131.5 h | +118.0% | 3.72 min | 0 |
+| 2026-12-07 | 1,025 | 60.3 h | +8.9% | 3.53 min | 0 |
+| 2026-11-30 | 944 | 55.4 h | -12.5% | 3.52 min | 1 |
+| 2026-11-23 | 1,034 | 63.4 h | +35.2% | 3.68 min | 0 |
+| 2026-11-16 | 1,045 | 46.9 h | — | 2.69 min | 0 |
+
+#### What changed in GitHub Actions
+
+| Workflow | Attempts | Count change | Total | Change in total | Mean before | Mean now |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| <code>CI</code> | 407 | +223 | 72.9 h | +37.1 h | 11.67 min | 10.75 min |
+| <code>App Install Site</code> | 1,287 | +681 | 39.3 h | +23.9 h | 1.53 min | 1.83 min |
+| <code>App Dev Distribution</code> | 419 | +192 | 17.5 h | +11.1 h | 1.69 min | 2.50 min |
+| <code>Daily Flyover Atlases</code> | 7 | -1 | 1.8 h | −0.9 h | 20.35 min | 15.58 min |
+<!-- weekly-ci:end -->
+
+### How to read the weekly audit
+
+The tables cover the last five complete Monday–Sunday weeks in UTC. Each change compares consecutive weeks. Workflow rows are ordered by the size of the change in spend or elapsed time. Compare the run count and the two means to distinguish higher traffic from more expensive runs. A dash means there is no comparable baseline.
+
+- **CircleCI** counts each workflow ID once across all branches, including setup, skips, retries and publication workflows. The estimate uses [the report’s historical rate](#machines-and-rates) of $0.0006 per compute credit. The unsuccessful column covers failed, canceled, errored and unauthorized workflows. These credits are included in the total. Storage, plan fees and GitHub charges are excluded. The mean is per workflow, so a shift toward inexpensive setup jobs can lower it even when iOS validation costs more.
+- **GitHub Actions** counts completed attempts, including retries and cancellations, in the original run’s creation week. Elapsed time is the interval from `run_started_at` to `updated_at`. It includes waiting and overlapping workflows. It cannot establish billed runner minutes or dollars. Unfinished attempts are excluded from the totals and means.
+
+The Tuesday audit refreshes this section with [the cost tool](Tools/README.md#weekly-ci-cost-audit). Git history retains earlier weeks.
+
+<details>
+<summary>Historical measurements, rates and provider comparisons</summary>
 
 All dates are UTC. Costs are in USD.
 
@@ -297,3 +354,5 @@ toolchain, and artifact handoff. Relevant capabilities include:
 The complete migrated validation is one successful sample, not a long-term median.
 Queue delay, cache misses, retries, additional apps, and provider-specific fixed
 fees can change both turnaround time and total cost.
+
+</details>

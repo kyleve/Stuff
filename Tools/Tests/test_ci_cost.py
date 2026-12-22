@@ -1,0 +1,161 @@
+"""Exercise the weekly report and the CLI without provider or checkout access."""
+
+from contextlib import redirect_stderr, redirect_stdout
+from datetime import date
+from io import StringIO
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from Tools import ci_cost as cost
+
+
+END = date(2026, 12, 21)
+START = date(2026, 11, 16)
+
+
+def fixtures():
+    mondays = [START + i * cost.WEEK for i in range(5)]
+    circle = [(day, "iOS CI", 1000, "success") for day in mondays]
+    actions = [(day, "CI", 1800) for day in mondays]
+    return circle, actions
+
+
+class CostTests(unittest.TestCase):
+    def test_totals_means_volume_and_non_successful_runs(self):
+        circle, actions = fixtures()
+        sunday = date(2026, 12, 20)
+        circle.extend(
+            [
+                (sunday, "iOS CI", 500, "canceled"),
+                (sunday, "Archive", 1500, "failed"),
+            ]
+        )
+        actions.extend([(sunday, "CI", 3600), (sunday, "Queued", None)])
+        report = cost.render(END, circle, actions)
+        self.assertIn("Week ending 2026-12-20", report)
+        self.assertIn("preceding four weeks averaged **$0.60**", report)
+        self.assertIn(
+            "| 2026-12-14 | 3 | 3,000 | $1.80 | +200.0% | $0.60 | +0.0% | $1.20 |",
+            report,
+        )
+        self.assertLess(report.index("<code>Archive"), report.index("<code>iOS CI"))
+        self.assertIn(
+            "iOS CI</code> | 2 | +1 | $0.90 | +$0.30 | $0.60 | $0.45 |", report
+        )
+        self.assertIn("| 2026-12-14 | 2 | 1.5 h | +200.0% | 45.00 min | 1 |", report)
+        self.assertEqual(report, cost.render(END, reversed(circle), reversed(actions)))
+
+    def test_workflow_names_cannot_insert_markdown_links_or_code(self):
+        circle, actions = fixtures()
+        actions.append(
+            (END - cost.WEEK, "[CI](https://example.org) **changed** `code`", 10)
+        )
+        report = cost.render(END, circle, actions)
+        self.assertIn(
+            "&#91;CI&#93;&#40;https&#58;&#47;&#47;example&#46;org&#41;", report
+        )
+        self.assertNotIn("**changed**", report)
+        self.assertNotIn("`code`", report)
+
+    def test_no_division_by_zero_missing_week_or_table_injection(self):
+        circle, actions = fixtures()
+        circle[-2] = (date(2026, 12, 7), "<old>|\nname", 0, "success")
+        report = cost.render(END, circle, actions)
+        self.assertIn("&#60;old&#62;&#124; name</code> | 0 | -1", report)
+        self.assertIn("| 2026-12-14 | 1 | 1,000 | $0.60 | — |", report)
+        with self.assertRaisesRegex(ValueError, "Missing"):
+            cost.render(END, circle[1:], actions)
+        with self.assertRaisesRegex(ValueError, "Missing"):
+            cost.render(END, circle, actions[1:])
+
+
+class CommandTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix="weekly audit ü ")
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.path = self.root / "CI_COST.md"
+        self.original = f"Title\n{cost.BEGIN}\nold\n{cost.END}\nEvidence\n"
+        self.path.write_text(self.original)
+
+    def invoke(self, *args):
+        stdout, stderr = StringIO(), StringIO()
+        with (
+            patch.object(cost, "repository_root", return_value=self.root),
+            patch.object(sys, "argv", ["ci_cost", *args]),
+            redirect_stdout(stdout),
+            redirect_stderr(stderr),
+        ):
+            status = cost.main()
+        return status, stdout.getvalue(), stderr.getvalue()
+
+    def test_help_without_network_or_repository(self):
+        env = {
+            "PYTHONPATH": str(Path(cost.__file__).resolve().parents[1]),
+            "PATH": os.devnull,
+        }
+        result = subprocess.run(
+            [sys.executable, "-m", "Tools.ci_cost", "--help"],
+            env=env,
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertIn("--write", result.stdout)
+        self.assertEqual(result.stderr, "")
+
+    def test_preview_monday_cutoff_and_idempotent_refresh(self):
+        circle, actions = fixtures()
+        with (
+            patch.object(cost, "datetime") as clock,
+            patch.object(
+                cost.subprocess, "check_output", return_value="circleci/org/repo\n"
+            ),
+            patch.object(
+                cost.ci_cost_circleci, "workflows", return_value=circle
+            ) as read,
+            patch.object(cost.ci_cost_actions, "workflows", return_value=actions),
+        ):
+            clock.now.return_value.date.return_value = date(2026, 12, 27)
+            status, output, error = self.invoke()
+            self.assertEqual((status, error), (0, ""))
+            read.assert_called_once_with(START, END, "circleci/org/repo")
+            self.assertEqual(self.path.read_text(), self.original)
+            self.assertEqual(self.invoke("--write"), (0, "", ""))
+            self.assertEqual(
+                self.path.read_text(), self.original.replace("old\n", output)
+            )
+            with patch.object(Path, "replace", side_effect=AssertionError):
+                self.assertEqual(self.invoke("--write"), (0, "", ""))
+
+    def test_broken_markers_provider_and_write_failures_preserve_report(self):
+        with patch.object(cost, "collect") as collect:
+            for text in ("", cost.END + cost.BEGIN, self.original + cost.BEGIN):
+                self.path.write_text(text)
+                self.assertEqual(self.invoke("--write")[0], 1)
+                self.assertEqual(self.path.read_text(), text)
+            collect.assert_not_called()
+            self.path.write_text(self.original)
+            collect.side_effect = subprocess.CalledProcessError(1, "gh")
+            status, output, error = self.invoke("--write")
+            self.assertEqual((status, output), (1, ""))
+            self.assertIn("Cannot update CI costs", error)
+            self.assertEqual(self.path.read_text(), self.original)
+            collect.side_effect = None
+            collect.return_value = "new report"
+            with patch.object(Path, "replace", side_effect=OSError("disk full")):
+                self.assertEqual(self.invoke("--write")[0], 1)
+            self.assertEqual(self.path.read_text(), self.original)
+
+    def test_preserve_an_edit_made_during_collection(self):
+        with patch.object(
+            cost, "collect", side_effect=lambda end: self.path.write_text("new")
+        ):
+            self.assertIn("changed during collection", self.invoke("--write")[2])
+        self.assertEqual(self.path.read_text(), "new")
