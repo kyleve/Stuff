@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { expect, test } from '@playwright/test';
+import { expect, test as base, type Page } from '@playwright/test';
 import { catalog } from '../../src/editor/catalog.ts';
 import { editableLink } from '../../src/mosaic/links.ts';
 import { renderExample } from '../../src/signs/agencies.ts';
@@ -14,6 +14,18 @@ import { limitPreview } from './preview.ts';
 type Mode = '3d' | 'flat';
 type Example = string | { id: string; lighting: Lighting };
 const renderTimeout = 60_000;
+
+// Catalog links replace the design in place. Keep the editor's WebGL
+// context, lighting environment and shader programs warm across groups.
+// The standalone lettering specimen still gets its own page.
+const test = base.extend<object, { editor: Page }>({
+    editor: [async ({ browser }, use, worker) => {
+        const page = await browser.newPage({ viewport: worker.project.use.viewport });
+        await limitPreview(page, 928);
+        await use(page);
+        await page.close();
+    }, { scope: 'worker' }],
+});
 
 // Actions checks out LFS pointers. Fetch only these references, and only
 // when the rendering suite actually runs. Local comparisons stay offline.
@@ -35,14 +47,13 @@ function exampleLink(id: string, mode: Mode, base: string, lighting?: Lighting) 
     return signLink(design, base);
 }
 
-// Keep one WebGL context warm across a group of related designs.
 // Lighting doesn't change the canvas label. Put a different design
 // between two lighting presets so we can detect the new frame below.
 function renderings(title: string, examples: Record<string, Example>, mode: Mode = '3d') {
-    test(title, async ({ page, baseURL }) => {
+    test(title, async ({ editor: page, baseURL }) => {
         test.setTimeout(Object.keys(examples).length * renderTimeout + 30_000);
-        await limitPreview(page, 928);
-        let previousLabel: string | null = null;
+        // The last frame of the previous group may still be visible.
+        let previousLabel = await page.evaluate(() => document.querySelector('#sign')?.ariaLabel ?? null);
         for (const [name, example] of Object.entries(examples)) {
             const { id, lighting } = typeof example === 'string' ? { id: example } : example;
             await test.step(lighting ? id + ' · ' + lighting : id, async () => {
@@ -116,6 +127,8 @@ renderings('Muni light rail displays', {
     siemensNight: { id: 'lrv/N Ocean Beach', lighting: 'night' },
 });
 
+// Check the alphabet outside the scene so a small counter or accent
+// doesn't disappear into texture filtering at the editor's preview scale.
 test('BART lettering at a common cap height', async ({ page }) => {
     const rows = [
         [modern, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'],

@@ -17,7 +17,12 @@ export default defineConfig({
         // suite so the second CI worker can keep running WebKit tests.
         {
             name: 'renderings', testMatch: renderings,
-            use: { ...desktop, launchOptions: { args: ['--use-angle=swiftshader'] } },
+            // SwiftShader renders the 3D scene. Painting the many small
+            // strokes in its 2D textures is faster on the CPU directly.
+            use: {
+                ...desktop,
+                launchOptions: { args: ['--use-angle=swiftshader', '--disable-accelerated-2d-canvas'] },
+            },
         },
         {
             name: 'phone', testIgnore: renderings,

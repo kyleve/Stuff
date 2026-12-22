@@ -359,7 +359,9 @@ For tests that render 3D, call [prepareWebGL](tests/browser/webgl.ts) before loa
 
 ### Rendering snapshots
 
-The [renderings suite](tests/browser/renderings.spec.ts) opens real catalog links. It captures the finished 928 × 320 canvas in Chromium using SwiftShader for consistent WebGL output. The snapshots cover mosaics, signs, vehicles and street plates in 3D, plus Flat examples. Night references include vehicles, station panels, Woodside’s lamps and two generations of San Francisco street signs. These catch changes in glow, reflections and readability that are hard to see under station lighting. A separate BART specimen shows both alphabets at equal cap height, including the numbers, accents and punctuation. The full browser command runs these once alongside the desktop and phone tests. To run either group on its own with the preview running, use one of the commands below.
+The [renderings suite](tests/browser/renderings.spec.ts) opens real catalog links and captures the finished 928 × 320 canvas. Each worker reuses one editor page so the WebGL context and lighting environment stay warm across groups. Chromium paints 2D textures on the CPU and uses SwiftShader for WebGL. Keep these settings when recording references because they affect the edges of lettering and fine surface details.
+
+The snapshots cover mosaics, signs, vehicles and street plates in 3D, plus Flat examples. Night references include vehicles, station panels, Woodside’s lamps and two generations of San Francisco street signs. These catch changes in glow, reflections and readability that are hard to see under station lighting. A separate BART specimen shows both alphabets at equal cap height, including the numbers, accents and punctuation. The full browser command runs these once alongside the desktop and phone tests. To run either group on its own with the preview running, use one of the commands below.
 
 ```sh
 mise exec -- npm run test:browser --workspace stuff-subway-mosaic -- --project=desktop --project=phone
