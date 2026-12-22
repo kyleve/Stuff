@@ -19,7 +19,8 @@ Close midway and Continue takes you to the furthest chapter reached across your 
 
 ## Planning checkpoint
 
-- Updated 2026-12-18 on `codex/where-year-in-review` against [b6fffd1be](https://github.com/kyleve/Stuff/commit/b6fffd1be7bd90cc9271e72ce584b0ba8417a833). Planning only. [STU-382](https://linear.app/kve/issue/STU-382/add-a-cinematic-year-in-review-to-where) tracks the owner's December 18 request for the combined experience, including trivia.
+- Planned 2026-12-18 on `codex/where-year-in-review` against [b6fffd1be](https://github.com/kyleve/Stuff/commit/b6fffd1be7bd90cc9271e72ce584b0ba8417a833). Planning only. [STU-382](https://linear.app/kve/issue/STU-382/add-a-cinematic-year-in-review-to-where) tracks the owner's December 18 request for the combined experience, including trivia.
+- Updated 2026-12-22 after merging [63f7d273f](https://github.com/kyleve/Stuff/commit/63f7d273fb8ccb5e9b7f1701e26ae1a843180a1c). Refreshed source and test paths, shared library links and protocol references. The design and implementation hold are unchanged.
 - Handoff in [draft PR #744](https://github.com/kyleve/Stuff/pull/744). Both plan reviews and the follow-up checks on progress and rollover are complete. The only [deferred decision](#q-05) concerns shared flights.
 - Implementation is on hold by request. After [#739](https://github.com/kyleve/Stuff/pull/739) lands, [revise 01](01-year-facts.md#resume-point) against the merged history and [revisit 02](02-review.md#resume-point). A new request is needed to implement.
 
@@ -66,16 +67,16 @@ Source inspection at `b6fffd1be`, with [Xcode 27.2](../../.xcode-version) and [T
 
 | Observed today | Design consequence |
 | --- | --- |
-| [DayPresence](../../Where/WhereCore/Sources/Days/DayPresence.swift) stores a set. [YearReportDetails](../../Where/WhereCore/Sources/Reporting/YearReportDetails.swift) includes configured primaries and the input for Elsewhere. | Preserve shared dates, use [local day rules](../../Where/Guidance/dates.md) and avoid ordering a set. Use the owner's configured regions in place of a fixed top two. |
-| [Calendar zoom](../../Where/WhereUI/Sources/Primary/CalendarZoomTransitionState.swift) pairs measured targets. [EntryStamp](../../Where/WhereUI/Sources/Primary/EntryStamp.swift) already draws Where's seal. | Reuse the drawing vocabulary and measure each date for this transition. Calendar zoom alone moves whole tiles. |
-| [Locations](../../Where/WhereUI/Sources/Primary/LocationsScreen.swift) has distinct empty and loaded paths. [Report year](../../Where/WhereUI/Sources/Settings/VisibleYearSettingsView.swift) controls the shared year. | Cover both paths and give the archive its own eligible years query. |
+| [DayPresence](../../Apple/Apps/Where/WhereCore/Sources/Days/DayPresence.swift) stores a set. [YearReportDetails](../../Apple/Apps/Where/WhereCore/Sources/Reporting/YearReportDetails.swift) includes configured primaries and the input for Elsewhere. | Preserve shared dates, use [local day rules](../../Apple/Apps/Where/Guidance/dates.md) and avoid ordering a set. Use the owner's configured regions in place of a fixed top two. |
+| [Calendar zoom](../../Apple/Apps/Where/WhereUI/Sources/Primary/CalendarZoomTransitionState.swift) pairs measured targets. [EntryStamp](../../Apple/Apps/Where/WhereUI/Sources/Primary/EntryStamp.swift) already draws Where's seal. | Reuse the drawing vocabulary and measure each date for this transition. Calendar zoom alone moves whole tiles. |
+| [Locations](../../Apple/Apps/Where/WhereUI/Sources/Primary/LocationsScreen.swift) has distinct empty and loaded paths. [Report year](../../Apple/Apps/Where/WhereUI/Sources/Settings/VisibleYearSettingsView.swift) controls the shared year. | Cover both paths and give the archive its own eligible years query. |
 | [#739 at b99a706](https://github.com/kyleve/Stuff/tree/b99a706774bd83bc9fdbc52b9b19f49e41a03d55/Plans/2026-12-18-where-flight-journeys) proposed shared journeys. The PR was open during discovery. | The merged source and tests must settle [Q-05](#q-05). Its draft behavior is insufficient evidence for a counting rule. |
 
 ### Ordering and cancellation
 
 An obsolete read cannot replace a new opening. A retired transition cannot play feedback or move focus. Exercise these bounded viewer cases with controlled completions. No store coordination changes are needed for 01 or 02.
 
-[Store serialization](../../Where/Specifications/StorePerformSerialization/README.md) covers transactions and [post-write reconciliation](../../Where/Specifications/PostWriteReconcile/README.md) covers journal effects. Neither establishes that two disconnected devices converge. In [03](03-progress.md#refinement-trigger) check that terminal actions dominate late progress and that retired writes fail. If deterministic merging under existing store rules suffices, exercise every ordering of the small examples. If a modeled guarantee changes or correctness depends on a new retry or handoff protocol, use [protocol verification](../../.agents/skills/tla-verify-protocol/SKILL.md) before deciding. No models changed or ran here.
+[Store serialization](../../Specifications/Where/StorePerformSerialization/README.md) covers transactions and [post-write reconciliation](../../Specifications/Where/PostWriteReconcile/README.md) covers journal effects. Neither establishes that two disconnected devices converge. In [03](03-progress.md#refinement-trigger) check that terminal actions dominate late progress and that retired writes fail. If deterministic merging under existing store rules suffices, exercise every ordering of the small examples. If a modeled guarantee changes or correctness depends on a new retry or handoff protocol, use [protocol verification](../../.agents/skills/tla-verify-protocol/SKILL.md) before deciding. No models changed or ran here.
 
 ## Execution order
 
