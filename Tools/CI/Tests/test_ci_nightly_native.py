@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
@@ -103,8 +104,11 @@ class NightlyNativeTests(unittest.TestCase):
         return code, output.getvalue(), errors.getvalue()
 
     def test_only_full_gate_and_one_successful_workflow_are_requested(self):
-        code, output, errors = self.command()
-        self.assertEqual(code, 0, errors)
+        with tempfile.NamedTemporaryFile() as result:
+            self.env["GITHUB_OUTPUT"] = result.name
+            code, output, errors = self.command()
+            self.assertEqual(code, 0, errors)
+            self.assertEqual(result.read().decode(), f"pipeline_id={PIPELINE}\n")
         self.assertIn(f"pipeline/{PIPELINE}", output)
         self.assertIn(f"workflow/{WORKFLOW}", output)
         self.assertIn(SHA, output)

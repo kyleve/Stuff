@@ -68,7 +68,7 @@ def previous_coverage(get, repository, sha, current_run, config, decision):
         # A previous unchanged night can lead back to the actual full run.
         # Any other interruption or incomplete attempt forces a fresh run.
         if skipped_nightly_jobs(jobs, config) and matches_validation(
-            jobs, config, Decision("reused", "")
+            jobs, config, Decision("reused", ""), unchanged_night=True
         ):
             continue
         native = jobs[config["nightly_jobs"]["nightly-native"]]

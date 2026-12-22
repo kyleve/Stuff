@@ -1,4 +1,4 @@
-"""Check immutable evidence for one proposed CircleCI web attempt.
+"""Check immutable evidence for one CircleCI web attempt.
 
 The caller pins a fresh setup from the provider trigger, checks the PR parents
 and recomputes its own assignment. A matching head or a green job alone cannot
@@ -282,7 +282,7 @@ def validate_verification(setup, verification, run, attempt, workflow_id, job_id
     _match_record(verification, _verification(setup, run, attempt, workflow_id, job_id))
 
 
-def _items(page):
+def provider_items(page):
     _require(
         isinstance(page, dict)
         and page.get("next_page_token") is None
@@ -293,7 +293,11 @@ def _items(page):
     return page["items"]
 
 
-def fresh_setup(statuses, since):
+class Pending(ValueError):
+    """An incomplete provider page can still arrive within the polling budget."""
+
+
+def fresh_setup(statuses, since, *, includes=None):
     """Pin the unique setup started in this event window, including failed retries."""
     from Tools.CI.ci_native_evidence import CIRCLECI_BOT_ID, JOB_URL, status_second
 
@@ -308,12 +312,16 @@ def fresh_setup(statuses, since):
             continue
         match = JOB_URL.fullmatch(status.get("target_url") or "")
         _require(
-            match
-            and (status.get("creator") or {}).get("id") == CIRCLECI_BOT_ID
-            and status["state"] in ("pending", "success"),
-            "Untrusted or failed setup",
+            match and (status.get("creator") or {}).get("id") == CIRCLECI_BOT_ID,
+            "Untrusted setup",
         )
-        started.add((match[1].split("/")[-1], match[2], status["state"]))
+        workflow = match[1].split("/")[-1]
+        if includes is not None and not includes(workflow):
+            continue
+        _require(status["state"] in ("pending", "success"), "Failed setup")
+        started.add((workflow, match[2], status["state"]))
+    if not started or (len(started) == 1 and next(iter(started))[2] == "pending"):
+        raise Pending("Waiting for the CircleCI setup status")
     _require(
         len(started) == 2
         and {row[2] for row in started} == {"pending", "success"}
@@ -334,7 +342,7 @@ def verify_attempt(
     validate_assignment(expected)
     validate_assignment(setup)
     _require(expected == setup, "Setup disagrees with independent selection")
-    items = _items(workflows)
+    items = provider_items(workflows)
     _require(
         all(item.get("pipeline_id") == expected["pipeline_id"] for item in items),
         "Mixed pipelines",
@@ -345,7 +353,7 @@ def verify_attempt(
         len(initial) == 1 and initial[0].get("status") == "success",
         "Failed or ambiguous setup",
     )
-    selectors = _items(setup_jobs)
+    selectors = provider_items(setup_jobs)
     _require(
         len(selectors) == 1
         and selectors[0].get("name") == "select-workflows"
@@ -368,7 +376,7 @@ def verify_attempt(
         len(web) == 1 and web[0].get("status") == "success",
         "Failed or ambiguous web workflow",
     )
-    workers = _items(jobs)
+    workers = provider_items(jobs)
     _require(
         len(workers) == 1
         and workers[0].get("name") == JOB

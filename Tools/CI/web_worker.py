@@ -1,4 +1,4 @@
-"""Run a pinned web assignment on one CircleCI Mac, without dispatching a job.
+"""Run a pinned web assignment on one CircleCI Mac.
 
 Record --started before checkout. Only the remaining part of the 30-minute
 budget is available to this process, including Node and browser installation.
@@ -257,6 +257,12 @@ def worker(root, args, environ):
     ):
         raise ValueError("Missing or oversized web assignment")
     setup = json.loads(args.assignment.read_text())
+    if "CI_OWNERSHIP_RESULT" in env:
+        from Tools.CI.ci_circleci_policy import setup_result
+
+        # This job and iOS must receive the same setup identity. Derive it from
+        # the native handoff independently of the web assignment being checked.
+        env["CI_SETUP_JOB_ID"] = setup_result(env)["job"]
     verify_checkout(root, setup, env)
     execute(root, setup, env)
     results = observation.results_path(env).read_text().splitlines()

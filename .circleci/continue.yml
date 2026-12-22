@@ -1,6 +1,10 @@
 version: 2.1
 
 parameters:
+  web_scope:
+    type: enum
+    enum: [run, skip]
+    default: run
   ownership_result:
     type: string
     default: ""
@@ -420,6 +424,42 @@ commands:
           destination: << parameters.artifact_name >>/diagnostics
 
 jobs:
+  test-web:
+    executor: m4-pro-medium
+    environment:
+      # Setup replaces this scalar with the encoded JSON it saves for verification.
+      CI_WEB_ASSIGNMENT: "__WEB_ASSIGNMENT__"
+    steps:
+      - pin_validation_event
+      - run_with_timeout:
+          step_name: Run selected web suites on the verified tree
+          seconds: 1800
+          command: |
+            set -euo pipefail
+            started="$(date +%s)"
+            printf "%s" "$CI_WEB_ASSIGNMENT" | /usr/bin/base64 -D > "$TMPDIR/web-assignment.json"
+            git clone --filter=blob:none --no-checkout "<< pipeline.git.repo_url >>" .
+            if [[ "$CI_EVENT" == pull_request ]]; then
+              [[ "$CI_PR_NUMBER" =~ ^[1-9][0-9]*$ ]] || exit 1
+              git fetch --no-tags --filter=blob:none origin "refs/pull/$CI_PR_NUMBER/merge"
+              # The ref can advance after setup. Validate it before loading any worker code.
+              parents="$(git --no-replace-objects show -s --format=%P FETCH_HEAD --)"
+              [[ "$parents" == "$CI_BASE_SHA $CI_HEAD_SHA" ]] || exit 1
+              git checkout --detach FETCH_HEAD
+            else
+              git checkout --detach "$CI_CHECKOUT_SHA"
+            fi
+            brew install mise
+            export PATH="$(brew --prefix mise)/bin:$PATH"
+            exec python3 -m Tools.CI.web_worker --started "$started" \
+              --assignment "$TMPDIR/web-assignment.json" --output ci-web-results
+      - store_artifacts:
+          path: ci-web-results/web.json
+          destination: comparison/web.json
+      - store_artifacts:
+          path: ci-web-results
+          destination: web
+
   validation-skipped:
     executor: linux
     steps:
@@ -773,6 +813,18 @@ workflows:
     jobs:
       - export-flyover:
           name: Export Flyover
+
+  "Web CI":
+    when: >-
+      pipeline.parameters.manual_full_gate == "true" or
+      (pipeline.parameters.web_scope == "run" and
+      ((pipeline.event.name == "push" and pipeline.git.branch == "main") or
+      (pipeline.event.name == "pull_request" and
+      pipeline.event.github.pull_request.base.ref == "main" and
+      not (pipeline.event.github.pull_request.title matches /.*NO-CI.*/))))
+    jobs:
+      - test-web:
+          name: Web Checks & Tests
 
   "iOS CI":
     when: >-

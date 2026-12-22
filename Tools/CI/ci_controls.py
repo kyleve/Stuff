@@ -58,6 +58,13 @@ def _actions(worker, github, decision):
     for key, job in github["job_names"].items():
         if flags[github["workers"][job]] != "true":
             continue
+        if key == "test-web":
+            worker("github_actions", job, "Linux")(
+                "verification",
+                "Verify CircleCI web assignment",
+                "python3 -m Tools.CI.ci_web_verifier",
+            )
+            continue
         mac = worker("github_actions", job, "macOS")
         if key == "test-macos":
             mac(
@@ -65,7 +72,7 @@ def _actions(worker, github, decision):
                 "Compare native ownership",
                 "python3 -m Tools.CI.ci_actions_ownership",
             )
-        if key in {"format", "test-tools", "test-web", "test-macos"}:
+        if key in {"format", "test-tools"}:
             mac(
                 "installation",
                 "Install web lint dependencies"
@@ -78,12 +85,6 @@ def _actions(worker, github, decision):
                 "installation",
                 "Install locked Ruby dependencies",
                 "mise exec -- bundle install",
-            )
-        if key == "test-web":
-            mac(
-                "installation",
-                "Install browsers",
-                "mise exec -- npx playwright install --only-shell chromium webkit",
             )
         for name, step in github["steps"].items():
             if step["job"] == job and name.startswith("Verify ") and "suites" in name:
@@ -259,4 +260,28 @@ def _circle(worker, root, jobs, decision):
             "Archive and export selected app",
             "./signing archive",
             when="separate installer_archive request on main",
+        )
+
+
+def web_controls(worker):
+    if not worker:
+        return
+    common = dict(
+        provider="circleci",
+        job=worker["job"],
+        environment="macOS",
+        resource_class=worker["resource_class"],
+    )
+    yield dict(
+        **common,
+        role="installation",
+        step="Install site dependencies",
+        command="mise exec -- npm ci",
+    )
+    if worker["browser_workspaces"]:
+        yield dict(
+            **common,
+            role="installation",
+            step="Install browsers",
+            command="mise exec -- npx playwright install --only-shell chromium webkit",
         )

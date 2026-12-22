@@ -120,14 +120,13 @@ class NightlyTests(unittest.TestCase):
                 jobs[declaration["job"]]["steps"].append(
                     step(
                         name,
-                        declaration["flag"]
-                        in {
-                            "run_review_architecture",
-                            "run_flyover_command",
-                            "run_mosaic_checks",
-                        },
+                        declaration["flag"] == "run_review_architecture",
                     )
                 )
+            jobs["Tool Tests"]["steps"].append(step("Verified tool groups all"))
+            jobs["Web Checks & Tests"]["steps"].append(
+                step("Verified web pipeline 11111111-1111-1111-1111-111111111111")
+            )
             jobs["Nightly iOS validation"]["steps"].append(
                 step("Run full iOS validation on CircleCI")
             )
@@ -182,7 +181,7 @@ class NightlyTests(unittest.TestCase):
             all(
                 value == "false"
                 for key, value in decision.items()
-                if key.startswith("run_")
+                if key.startswith("run_") and key != "run_web"
             )
         )
         self.assertIn("actions/runs/18/attempts/2", self.message)
@@ -326,7 +325,7 @@ class NightlyTests(unittest.TestCase):
     def test_nightly_record_cannot_disable_the_catalog_or_a_conditional_suite(self):
         outputs = self.decision.outputs()
         self.assertTrue(consistent_outputs(outputs))
-        self.assertEqual(outputs["run_mosaic_checks"], "false")
+        self.assertEqual(outputs["tool_groups"], "all")
         for name, value in outputs.items():
             if name.startswith("run_"):
                 changed = "false" if value == "true" else "true"

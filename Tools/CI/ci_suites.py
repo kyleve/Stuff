@@ -1,4 +1,4 @@
-"""Describe the suites behind CI steps. Predictions never authorize a skip."""
+"""Project required suites onto the same workers as the hosted selector."""
 
 from __future__ import annotations
 
@@ -66,10 +66,7 @@ def _github(root, decision, steps):
                 "suite": suite,
                 "job": steps[step]["job"],
                 "step": step,
-                "command": "./prototype check Web/SubwayMosaic"
-                if decision.selection == "mosaic"
-                and suite == "npm:stuff-subway-mosaic:check"
-                else _command(suite),
+                "command": _command(suite),
             }
 
 
@@ -124,7 +121,6 @@ def assignments(root, report, trace, unsafe, *, audit):
     from Tools.CI.ci_changes import full, path_inputs
     from Tools.CI.ci_controls import controls
     from Tools.CI.ci_declarations import ownership_input
-    from Tools.CI.ci_observation import FLYOVER
 
     jobs = json.loads((root / "Tools/CI/ci-validation-jobs.json").read_text())
     github, circle = jobs["github_actions"], jobs["circleci"]
@@ -173,72 +169,36 @@ def assignments(root, report, trace, unsafe, *, audit):
         effective.extend(_native(actual, circle, review))
     effective.extend(models)
 
-    # Only compare narrower combinations where *every* contributing input
-    # has an established independent route. Keep today's workers in force.
-    independent = (
-        bool(trace)
-        and report["mode"] != "full"
-        and all(
-            entry["kind"] in {"documentation", "independent", "model"}
-            for entry in trace.values()
-        )
-    )
-    if independent:
-        routes = {}
-        for path, entry in trace.items():
-            if route := entry.get("route"):
-                routes.setdefault(route, path)
-        candidates = [
-            row for path in routes.values() for row in actions(path_inputs([path]))
-        ]
-        candidates.extend(models)
-    else:
-        candidates = effective
-    proposed = {}
-    for row in candidates:
-        proposed.setdefault((row["suite"], row["environment"]), row)
-    required = {row["suite"] for row in candidates}
+    required = {row["suite"] for row in effective}
     required.update(report["selected"])
     required.update(report["host_tests"])
-    projects = playwright_projects(root)
-    work = workspaces(root)
     for item in trace.values():
         required.update(item["chains"])
         for bundles in item.get("declarations", {}).values():
             required.update(bundles)
-        if item["kind"] != "documentation":
-            for site in item.get("workspaces", ()):
-                for script in ("check", "test:unit"):
-                    if script in work[site]["scripts"]:
-                        required.add(f"npm:{site}:{script}")
-                for project in projects.get(site, ()):
-                    required.add(f"npm:{site}:test:browser:{project}")
         for check in item["checks"]:
             required.update(
                 {
-                    "flyover command": (*FLYOVER, "npm:stuff-flyover-site:test:unit"),
                     "Python tool tests": ("python:Tools/Tests",),
                     "Ruby tool tests": ("ruby:Tools/Tests",),
                     "CircleCI helper tests": ("python:.circleci/Tests",),
                     "architecture": ("architecture:lint",),
                     "architecture rules": ("architecture:rules",),
-                    "subway mosaic": ("npm:stuff-subway-mosaic:test:unit",),
                 }.get(check, ())
             )
     # A package fixture or a future host test without a registered CI command
     # cannot be represented by an arbitrary macOS job.
-    errors = assignment_errors(proposed.values(), required, set(all_ios), circle)
-    # Count actual invocations separately from the proposed union of input reasons.
+    errors = assignment_errors(effective, required, set(all_ios), circle)
     from collections import Counter
 
     repeats = Counter(row["suite"] for row in effective)
     return {
         "baseline": baseline.selection,
         "controls": controls(root, jobs, baseline),
-        "proposed": list(proposed.values()),
+        "proposed": effective,
         "effective": effective,
         "repeated": {key: n for key, n in repeats.items() if n > 1},
-        "omitted": sorted(repeats.keys() - {key[0] for key in proposed}),
+        "omitted": sorted(set(all_ios) - repeats.keys()),
         "errors": errors,
     }
 
@@ -249,7 +209,9 @@ def _tool_rows(rows, tools):
 
     from Tools.CI.ci_observation import PUBLICATION
 
-    if tools["fallback"] or not tools["omitted"]:
+    from Tools.CI.ci_routing import group_names
+
+    if group_names(tools) == "all":
         yield from rows
         return
     for row in rows:
@@ -270,34 +232,27 @@ def _tool_rows(rows, tools):
 
 
 def project_consumers(root, suites, trace, *, revision, full):
-    """Project tool groups and web consumers without changing active workers."""
-    from Tools.CI.ci_observation import FLYOVER
+    """Validate the union before presenting the jobs that will actually run."""
+    from Tools.CI.ci_controls import web_controls
+    from Tools.CI.ci_observation import FLYOVER, PUBLICATION
     from Tools.CI.tool_consumers import projected_groups
-    from Tools.CI.web_evidence import JOB
     from Tools.CI.web_selection import web_comparison
 
     tools = suites["tools"]
-    retained = [
-        row for row in _tool_rows(suites["proposed"], tools) if row["job"] != JOB
-    ]
-    steps = {row["step"] for row in retained}
+    full = full or suites["baseline"] in ("full", "nightly")
+    retained = (
+        suites["proposed"] if full else list(_tool_rows(suites["proposed"], tools))
+    )
+    active = {row["suite"] for row in retained}
     web = web_comparison(
         root,
         trace,
         tools,
         revision=revision,
         full=full,
-        host="Host-side regression tests" in steps,
-        publication="Python tool tests" in steps and "InstallerKit" in tools["groups"],
-        lint="Python, TypeScript, and CSS lint" in steps,
+        publication=set(PUBLICATION) <= active,
+        lint="npm:stuff-web-tooling:lint:web" in active,
     )
-    # The Flyover shell is nested under the host job today. A native edit
-    # without a web consumer would omit both it and the separate browser job.
-    retained = [
-        row
-        for row in retained
-        if row["suite"] not in FLYOVER or row["suite"] in web["elsewhere"]
-    ]
     proposed = retained + web["proposed"]
     errors = projected_groups(
         tools,
@@ -308,11 +263,31 @@ def project_consumers(root, suites, trace, *, revision, full):
             for check in entry["checks"]
         ),
     )
-    expected = {row["suite"] for row in proposed}
+    # Check direct site ownership independently of the reader graph. A
+    # projection error must never turn a required worker into an empty proof.
+    required = set(web["assigned"])
+    projects = playwright_projects(root, revision=revision)
+    work = workspaces(root, revision=revision)
+    for item in trace.values():
+        if item["kind"] == "documentation":
+            continue
+        if "flyover command" in item["checks"]:
+            required.update((*FLYOVER, "npm:stuff-flyover-site:test:unit"))
+        if "subway mosaic" in item["checks"]:
+            required.add("npm:stuff-subway-mosaic:test:unit")
+        for site in item.get("workspaces", ()):
+            for script in ("check", "test:unit"):
+                if script in work[site]["scripts"]:
+                    required.add(f"npm:{site}:{script}")
+            for project in projects.get(site, ()):
+                required.add(f"npm:{site}:test:browser:{project}")
+    errors.extend(assignment_errors(proposed, required, set(), {}))
+    suites["controls"].extend(web_controls(web["worker"]))
     suites.update(
         web=web,
         proposed=proposed,
-        omitted=sorted({row["suite"] for row in suites["effective"]} - expected),
+        effective=proposed,
+        omitted=sorted(set(suites["omitted"]) | set(web["omitted"])),
     )
     return errors
 

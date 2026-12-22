@@ -101,6 +101,9 @@ def main(*, transport=request_json, clock=time.monotonic, sleep=time.sleep):
         jobs = client.items(f"workflow/{workflow}/job")
         if not verified_coverage_jobs(jobs, required):
             raise ValueError
+        if "GITHUB_OUTPUT" in env:
+            with open(env["GITHUB_OUTPUT"], "a") as output:
+                print(f"pipeline_id={pipeline}", file=output)
         print(
             f"Full native validation passed for {sha} at https://app.circleci.com/workflow/{workflow}"
         )

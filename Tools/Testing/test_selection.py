@@ -70,6 +70,14 @@ SWIFT_TOKEN = re.compile(
 STRING = r'"(?:\\.|[^"\\])*"'
 
 
+def installer_input(path: str, artwork) -> bool:
+    """Both native snapshots and the web worker consume generated site inputs."""
+    return path in (artwork or ()) or any(
+        path == entry or (entry.endswith("/") and path.startswith(entry))
+        for entry in SITE_INPUTS
+    )
+
+
 def _without_comments(text: str) -> str:
     return SWIFT_TOKEN.sub(
         lambda match: " " if match[0].startswith(("//", "/*")) else match[0], text
@@ -475,10 +483,7 @@ class Graph:
                 tests_only = False
             if path == "MrReview/App/attribution-sources.json":
                 owners.add("target:MrReview")
-            generated = path in (artwork or ()) or any(
-                path == entry or (entry.endswith("/") and path.startswith(entry))
-                for entry in SITE_INPUTS
-            )
+            generated = installer_input(path, artwork)
             if generated:
                 if "ToolsSnapshotTests" not in self.bundles:
                     raise ValueError(
@@ -682,9 +687,18 @@ def git_changes(
                 path = os.fsdecode(value)
                 mode = (root / path).lstat().st_mode
                 changes[path] = stat.S_ISREG(mode) and not (mode & 0o111)
+        observed_modes = {}
         for raw in records:
             for path, modes in raw_changes(raw):
+                observed_modes.setdefault(path, set()).update(modes)
                 changes[path] = changes.get(path, True) and regular_modes(modes)
+        # --no-renames gives both paths of a move a missing side. Keep that
+        # evidence even if a later index or working-tree edit restores the mode.
+        executable_edits = sorted(
+            path for path, modes in observed_modes.items() if modes == {b"100755"}
+        )
+        if executable_edits:
+            comparison["executable_edits"] = executable_edits
         return changes, comparison, ""
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         return (
@@ -773,7 +787,7 @@ def _select(
     audit: bool = False,
 ) -> dict:
     from Tools.CI.ci_suites import assignments, project_consumers, workspaces
-    from Tools.CI import tool_consumers
+    from Tools.CI import ci_routing, tool_consumers
 
     started = time.monotonic()
     revision = (
@@ -856,6 +870,26 @@ def _select(
     except UnsafeShortcut as error:
         errors.append(str(error))
     unsafe = {path for path, regular in changed.items() if not regular}
+    try:
+        tools = tool_consumers.tool_comparison(root, changed, *revisions, audit=audit)
+    except (
+        KeyError,
+        ValueError,
+        OSError,
+        TypeError,
+        subprocess.SubprocessError,
+    ) as error:
+        tools = None
+        warnings.append(f"Suite comparison unavailable ({type(error).__name__})")
+    if tools is not None:
+        # With core.filemode disabled the raw working-tree diff can omit a
+        # transition that the independent lstat in tool discovery still sees.
+        for path, history in tools["modes"].items():
+            if set(history) - {"000000", "100644"}:
+                unsafe.add(path)
+        for path in comparison.get("executable_edits", ()):
+            if ci_routing.proven_executable(path, tools, len(revisions)):
+                unsafe.discard(path)
     trace = {}
     report = graph.select(
         list(changed),
@@ -879,17 +913,19 @@ def _select(
                     entry.setdefault("workspaces", []).append(site)
         suites = assignments(root, report, trace, unsafe, audit=audit)
         errors.extend(suites.pop("errors"))
-        tools = tool_consumers.tool_comparison(root, trace, *revisions, audit=audit)
-        suites["tools"] = tools
-        errors.extend(
-            project_consumers(
-                root,
-                suites,
-                trace,
-                revision=revision,
-                full=audit or bool(errors or fallback or model_fallback),
+        if tools is None:
+            suites = {}
+        else:
+            suites["tools"] = tools
+            errors.extend(
+                project_consumers(
+                    root,
+                    suites,
+                    trace,
+                    revision=revision,
+                    full=audit or bool(errors or fallback or model_fallback),
+                )
             )
-        )
     except (
         KeyError,
         ValueError,
@@ -1043,10 +1079,12 @@ def ownership_lines(info: dict) -> list[str]:
     for suite, count in info.get("repeated", {}).items():
         lines.append(f"Repeated {count} times: {suite}")
     for suite in info.get("omitted", ()):
-        lines.append(f"Proposed omission: {suite}")
+        lines.append(f"Omitted from CI: {suite}")
     for level in ("warnings", "errors"):
         lines.extend(f"{level}: {text}" for text in info[level])
     for key in ("proposed", "effective"):
+        if key == "proposed" and info.get(key) == info.get("effective"):
+            continue
         if key in info:
             lines.append(f"{key.capitalize()} CI assignments (preview):")
             for row in info[key]:

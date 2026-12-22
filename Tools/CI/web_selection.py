@@ -1,8 +1,4 @@
-"""Preview which web suites belong on a single CircleCI Mac.
-
-The workspace catalog and reverse consumer walk provide positive evidence.
-Only an independent comparison may eventually retire today's GitHub work.
-"""
+"""Select web suites for one CircleCI Mac from workspaces and their consumers."""
 
 from __future__ import annotations
 
@@ -214,6 +210,7 @@ def web_comparison(
     *,
     revision=None,
     full=False,
+    reused=False,
     host=False,
     publication=False,
     lint=False,
@@ -229,8 +226,12 @@ def web_comparison(
     packages = _workspaces(read)
     projects = _projects(read, packages)
     required = _required(packages, projects)
-    chains, fallback = ({}, []) if full else _consumers(trace, tools, packages)
-    if not trace and not full:
+    if reused and (full or trace or tools):
+        raise ValueError("Reuse cannot replace a fresh web assignment")
+    chains, fallback = (
+        ({}, []) if full or reused else _consumers(trace, tools, packages)
+    )
+    if not trace and not full and not reused:
         fallback.append("No comparable inputs")
     sites = sorted(
         required

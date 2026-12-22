@@ -9,17 +9,11 @@ import sys
 import unittest
 
 from Tools.CI.ci_actions_evidence import step_flags
-from Tools.CI.ci_suites import playwright_projects, workspaces
 from Tools.repository import repository_root
 
 
 FLYOVER = ("flyover:command", "flyover:load-atlas")
-WORKSPACE_STEPS = {
-    "stuff-subway-mosaic": "Subway Mosaic",
-    "stuff-flyover-site": "Flyover",
-    "stuff-installer-site": "InstallerKit",
-}
-HOST = (*FLYOVER, "attribution:generator", "backup:upgrader", "PeriscopeMacrosTests")
+HOST = ("attribution:generator", "backup:upgrader", "PeriscopeMacrosTests")
 ARCHITECTURE = ("architecture:config", "architecture:rules", "architecture:lint")
 PUBLICATION = (
     "python:Tools.InstallerKit.Tests.test_installer_update_site.InstallerUpdateSiteTests.test_published_catalog_command_builds_an_empty_site_before_first_publication",
@@ -46,25 +40,27 @@ def catalog():
     return json.loads(path.read_text())["github_actions"]
 
 
-def additional_scripts(packages):
-    # Named steps replace wildcard npm calls for the current sites only.
-    # A new workspace inherits coverage as soon as its scripts are registered.
-    for name, package in packages.items():
-        if name not in WORKSPACE_STEPS:
-            for script in ("check", "test:unit"):
-                if script in package["scripts"]:
-                    yield name, script
+def _tool_files(root, selection):
+    from Tools.Testing import tool_tests
+
+    # Discover both languages first. An absent language in a known group
+    # earns an empty step, while an unknown group must fail the job.
+    groups = [] if not selection or selection == "all" else selection.split(" ")
+    if len(groups) != len(set(groups)) or "" in groups or "all" in groups:
+        raise ValueError("Invalid tool group list")
+    return tool_tests.discover(root, groups)
 
 
-def by_step(root, flags):
-    packages = workspaces(root) if (root / "package.json").exists() else {}
-    projects = playwright_projects(root) if packages else {}
+def _language_files(files, language):
+    extension = {"python": ".py", "ruby": ".rb"}[language]
+    return {path: group for path, group in files.items() if path.endswith(extension)}
 
-    def browsers(name):
-        return [
-            f"npm:{name}:test:browser:{project}" for project in projects.get(name, ())
-        ]
 
+def _group_ids(files, language):
+    return [f"{language}:group:{group}" for group in sorted(set(files.values()))]
+
+
+def by_step(root, flags, *, verify_tools=False):
     children = {
         **{step: [suite] for step, suite in DIRECT.items()},
         "Python, TypeScript, and CSS lint": [
@@ -78,14 +74,6 @@ def by_step(root, flags):
         "RegionKit boundary converter tests": [
             "python:Apple/Apps/Where/RegionKit/Tools"
         ],
-        "Subway Mosaic lint": ["mosaic:eslint", "mosaic:stylelint"],
-        "Subway Mosaic publication checks": list(PUBLICATION),
-        "Additional workspace checks": [
-            f"npm:{name}:{script}" for name, script in additional_scripts(packages)
-        ],
-        "Flyover command regressions": list(FLYOVER),
-        "Flyover browser regressions": browsers("stuff-flyover-site"),
-        "Subway Mosaic browser regressions": browsers("stuff-subway-mosaic"),
         "Validate and enforce architecture": list(ARCHITECTURE),
         "Enforce architecture": [ARCHITECTURE[0], ARCHITECTURE[-1]],
         "Host-side regression tests": list(HOST),
@@ -94,9 +82,22 @@ def by_step(root, flags):
             "installer:proposed",
         ],
     }
-    for name, label in WORKSPACE_STEPS.items():
-        children[f"{label} type check"] = [f"npm:{name}:check"]
-        children[f"{label} unit tests"] = [f"npm:{name}:test:unit"]
+    selection = flags.get("tool_groups") or "all"
+    if flags.get("run_tools") == "true" and (verify_tools or selection != "all"):
+        # Local full-suite previews keep their aggregate labels. On the
+        # runner even a full job needs an execution result for every group.
+        files = _tool_files(root, selection)
+        for language in ("python", "ruby"):
+            selected = _language_files(files, language)
+            suites = _group_ids(selected, language)
+            if verify_tools and not suites:
+                suites.append(f"{language}:empty")
+            # A deleted publication test cannot erase its own obligation.
+            if language == "python" and (
+                selection == "all" or "InstallerKit" in files.values()
+            ):
+                suites.extend(PUBLICATION)
+            children[f"{language.title()} tool tests"] = suites
     enabled = step_flags(flags)
     steps = catalog()["steps"]
     return {
@@ -106,10 +107,10 @@ def by_step(root, flags):
     }
 
 
-def expected(root, flags, *, nested_only=False):
+def expected(root, flags, *, nested_only=False, verify_tools=False):
     result = defaultdict(list)
     steps = catalog()["steps"]
-    for name, suites in by_step(root, flags).items():
+    for name, suites in by_step(root, flags, verify_tools=verify_tools).items():
         if not nested_only or name not in DIRECT:
             result[steps[name]["job"]].extend(suites)
     return dict(result)
@@ -185,7 +186,12 @@ def verify_job(root, env, *, models=None):
 
             flags = full("").outputs()
         name = catalog()["job_names"][env["GITHUB_JOB"]]
-        assigned = expected(root, flags, nested_only=True).get(name, [])
+        assigned = expected(
+            root,
+            flags,
+            nested_only=True,
+            verify_tools=env["GITHUB_JOB"] == "test-tools",
+        ).get(name, [])
     path = results_path(env)
     results = (
         [json.loads(line) for line in path.read_text().splitlines()]
@@ -195,7 +201,7 @@ def verify_job(root, env, *, models=None):
     return verify(assigned, results, identity(env))
 
 
-def run_tests(args, env):
+def run_tests(args, env, *, tools=False):
     """Use the same fully qualified IDs for named and grouped cases."""
 
     class Results(unittest.TextTestResult):
@@ -217,11 +223,23 @@ def run_tests(args, env):
             if suite in PUBLICATION:
                 record(suite, self.status, env)
 
-    if args == ["tools"]:
+    if tools:
         from Tools.Testing import tool_tests
 
-        status = tool_tests.run_python(repository_root(__file__), resultclass=Results)
-        record("python:Tools/Tests", "failure" if status else "success", env)
+        [language] = args
+        root = repository_root(__file__)
+        files = _tool_files(root, env.get("CI_TOOL_GROUPS"))
+        selected = _language_files(files, language)
+        if not selected:
+            print(f"No {language} tests in the selected groups.")
+            record(f"{language}:empty", "success", env)
+            return 0
+
+        # Both language runners reconcile completed case IDs against their
+        # input files before we attest that a group finished successfully.
+        status = tool_tests.run(root, selected, resultclass=Results)
+        for suite in _group_ids(selected, language):
+            record(suite, "failure" if status else "success", env)
         return status
 
     program = unittest.main(
@@ -238,28 +256,6 @@ def run_tests(args, env):
     return status
 
 
-def browser_results(report):
-    """A listed project with no completed test is not evidence of execution."""
-    projects = defaultdict(list)
-
-    def visit(suite):
-        for spec in suite.get("specs", []):
-            for test in spec["tests"]:
-                projects[test["projectName"]].extend(
-                    item["status"] for item in test["results"]
-                )
-        for child in suite.get("suites", []):
-            visit(child)
-
-    visit(report)
-    return {
-        name: "success"
-        if "passed" in results and set(results) <= {"passed", "skipped"}
-        else "failure"
-        for name, results in projects.items()
-    }
-
-
 def main(args, env):
     identity(env)
     mode, *args = args
@@ -267,21 +263,8 @@ def main(args, env):
         return verify_job(repository_root(__file__), env)
     if mode == "models":
         return verify_job(repository_root(__file__), env, models=args)
-    if mode == "unittest":
-        return run_tests(args, env)
-    if mode == "workspaces":
-        for name, script in additional_scripts(workspaces(repository_root(__file__))):
-            status = subprocess.run(
-                ["mise", "exec", "--", "npm", "run", script, f"--workspace={name}"]
-            ).returncode
-            if status:
-                return status
-        return 0
-    if mode == "browser":
-        report = json.loads(Path(env["PLAYWRIGHT_JSON_OUTPUT_FILE"]).read_text())
-        for project, result in browser_results(report).items():
-            record(f"npm:{args[0]}:test:browser:{project}", result, env)
-        return 0
+    if mode in {"tools", "unittest"}:
+        return run_tests(args, env, tools=mode == "tools")
     if mode == "run":
         status = subprocess.run(args[1:]).returncode
     elif mode == "result":

@@ -74,7 +74,6 @@ class ActionsEvidenceTests(unittest.TestCase):
         )
         ordinary = decision.selection == "native"
         reader = decision.selection == "review"
-        editor = decision.selection == "mosaic"
         web = decision.selection == "web"
         architecture = decision.selection == "architecture"
         tools = decision.selection == "tools" or web or architecture
@@ -83,8 +82,7 @@ class ActionsEvidenceTests(unittest.TestCase):
             active.update(
                 ["Lint & Formatting", "Build & Test (macOS)", "Bumper Bowling"]
             )
-        if editor or web:
-            active.add("Web Checks & Tests")
+        active.add("Web Checks & Tests")
         if architecture:
             active.add("Bumper Bowling")
         if tools:
@@ -93,7 +91,7 @@ class ActionsEvidenceTests(unittest.TestCase):
             self.jobs[job]["conclusion"] = "skipped"
         selected = {
             "run_lint": ordinary or reader or tools,
-            "run_web": ordinary or web or editor,
+            "run_web": True,
             "run_architecture": ordinary or architecture or reader,
             "run_macos": ordinary or reader,
             "run_tools": ordinary or tools,
@@ -102,10 +100,6 @@ class ActionsEvidenceTests(unittest.TestCase):
             "run_host_tests": ordinary,
             "run_review_tests": decision.review_available,
             "run_review_architecture": reader,
-            "run_web_checks": ordinary or web,
-            "run_flyover_command": web,
-            "run_mosaic_checks": editor,
-            "run_mosaic_browser": decision.run_mosaic_browser,
             "run_boundary_tests": decision.run_boundary_tests,
             "run_installer_preflight": decision.run_installer_preflight,
         }
@@ -114,6 +108,25 @@ class ActionsEvidenceTests(unittest.TestCase):
                 self.jobs[declaration["job"]]["steps"].append(
                     step(name, selected[declaration["flag"]])
                 )
+
+        self.jobs["Web Checks & Tests"]["steps"].append(
+            step("Verified web pipeline 11111111-1111-1111-1111-111111111111")
+        )
+        if "Tool Tests" in active:
+            self.jobs["Tool Tests"]["steps"].append(
+                step("Verified tool groups " + decision.tool_groups)
+            )
+
+    def test_reuse_rejects_another_group_or_invalid_pipeline(self):
+        self.populate(Decision("tools", "", tool_groups="Reports Testing"))
+        self.assertIsNotNone(self.select())
+        self.assertIsNone(
+            self.select(decision=Decision("tools", "", tool_groups="Reports"))
+        )
+        self.jobs["Web Checks & Tests"]["steps"][-1]["name"] = (
+            "Verified web pipeline stale"
+        )
+        self.assertIsNone(self.select())
 
     def select(
         self, run=None, jobs=None, total_count=None, base_sha=None, decision=None
@@ -140,7 +153,7 @@ class ActionsEvidenceTests(unittest.TestCase):
 
     def test_uses_actual_checkout_tree_even_after_pr_association_disappears(self):
         self.assertEqual(
-            self.select(),
+            self.select()[0],
             "https://github.com/owner/repo/actions/runs/123/attempts/2",
         )
         self.assertEqual(
@@ -190,10 +203,9 @@ class ActionsEvidenceTests(unittest.TestCase):
                 ("Run",),
                 run_boundary_tests=True,
                 run_installer_preflight=True,
-                run_mosaic_browser=True,
                 review_available=True,
             ),
-            Decision("mosaic", "", ("Run",), run_mosaic_browser=True),
+            Decision("mosaic", "", ("Run",)),
             Decision("review", "", ("Run",), review_available=True),
         ):
             self.populate(decision)

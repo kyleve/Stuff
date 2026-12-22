@@ -8,9 +8,10 @@ from Tools.CI.ci_actions_evidence import (
     matches_validation,
     succeeded,
     verified_pr_attempt,
+    verified_pipeline,
 )
 from Tools.CI.ci_merge_validation import github_reader
-from Tools.CI.ci_native_evidence import validated_native_run
+from Tools.CI.ci_native_evidence import WebAttempt, validated_native_run
 
 
 def git(root, *args):
@@ -112,12 +113,21 @@ def validated_followup(
         reused = matches_validation(by_name, config, skipped)
         if not reused and not matches_validation(by_name, config, decision):
             return None
+        web_job = by_name[jobs["github_actions"]["job_names"]["test-web"]]
         native = validated_native_run(
             get,
             prior,
             repository,
             number,
             jobs["circleci"],
+            web=WebAttempt(
+                root,
+                prior,
+                tested_tree,
+                tested_tree,
+                "reused" if reused else decision.selection,
+                web_job,
+            ),
             skip_native=reused or not decision.run_native,
             mr_review_only=not reused and decision.selection == "review",
             base_sha=base,
@@ -126,7 +136,8 @@ def validated_followup(
             return None
         if not reused:
             return (
-                f"Only documentation changed since PR #{number} passed at {prior}. "
-                f"GitHub Actions: {actions} · CircleCI: {native}"
+                f"Only documentation changed since PR #{number} passed at {prior} on tree {tested_tree}. "
+                f"GitHub Actions: {actions} · CircleCI: {native} · "
+                f"Web and iOS pipeline: {verified_pipeline(web_job)}"
             )
     return None

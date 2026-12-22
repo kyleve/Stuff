@@ -18,7 +18,6 @@ from Tools.CI.ci_declarations import (
 from Tools.CI.ci_followup import validated_followup
 from Tools.CI.ci_merge_validation import MissingMergeEvidence, validated_merge
 from Tools.CI.ci_paths import (
-    MOSAIC_SITE,
     TLA_ROOTS,
     TLA_SPEC_NAME,
     documentation_path,
@@ -28,7 +27,7 @@ from Tools.CI.ci_paths import (
     regular_modes,
     where_tla_spec,
 )
-from Tools.repository import repository_root
+from Tools.repository import repository_root, test_group
 from Tools.TLA.tla_selection import CHECKER_INPUTS, affected_models, validate_models
 
 
@@ -84,7 +83,7 @@ class Decision:
     tla_specs: tuple[str, ...] = ()
     run_boundary_tests: bool = False
     run_installer_preflight: bool = False
-    run_mosaic_browser: bool = False
+    tool_groups: str = "all"
     review_available: bool = False
     all_models: bool = False
     model_error: bool = False
@@ -117,27 +116,24 @@ class Decision:
     def outputs(self):
         ordinary = self.selection in {"native", "full", "nightly"}
         tools = ordinary or self.selection in TOOL_SELECTIONS
-        web = ordinary or self.selection == "web"
         architecture = ordinary or self.selection == "architecture"
         flags = {
             "run_lint": self.run_native or tools,
             "run_tools": tools,
-            "run_web": web or self.selection == "mosaic",
+            # The Linux verifier also checks explicitly empty CircleCI assignments.
+            "run_web": True,
             "run_architecture": architecture or self.selection == "review",
             "run_macos": self.run_native,
             "run_native": self.run_native,
             "run_lint_rules": tools,
             "run_architecture_rules": architecture,
             "run_host_tests": ordinary,
-            "run_web_checks": web,
-            # A full run covers editor lint and publication through lint and discovery.
-            "run_mosaic_checks": self.selection == "mosaic",
             "run_boundary_tests": self.run_boundary_tests,
             "run_installer_preflight": self.run_installer_preflight,
-            "run_mosaic_browser": self.run_mosaic_browser,
         }
         return {
             "selection": self.selection,
+            "tool_groups": self.tool_groups,
             **{name: str(flag).lower() for name, flag in flags.items()},
             "tla_specs": " ".join(self.tla_specs),
             # Keep the model step runnable. Verification requires an explicit
@@ -163,7 +159,6 @@ def full(
         specs,
         run_boundary_tests=True,
         run_installer_preflight=True,
-        run_mosaic_browser=True,
         all_models=all_models,
         model_error=model_error,
         reason_code=reason_code,
@@ -192,7 +187,6 @@ def consistent_outputs(outputs):
             names,
             run_boundary_tests=outputs["run_boundary_tests"] == "true",
             run_installer_preflight=outputs["run_installer_preflight"] == "true",
-            run_mosaic_browser=outputs["run_mosaic_browser"] == "true",
         )
     elif selection in TOOL_SELECTIONS | {
         "documentation",
@@ -205,11 +199,20 @@ def consistent_outputs(outputs):
             selection == "independent" and not names
         ):
             return False
-        expected = Decision(
-            selection, "", names, run_mosaic_browser=selection == "mosaic"
-        )
+        expected = Decision(selection, "", names)
     else:
         return False
+    if (
+        selection in TOOL_SELECTIONS | {"native"}
+        and outputs.get("tool_groups") != "all"
+    ):
+        groups = outputs.get("tool_groups", "").split(" ")
+        if groups != sorted(set(groups)) or not all(
+            name != "all" and re.fullmatch("[A-Za-z][A-Za-z0-9_]*", name)
+            for name in groups
+        ):
+            return False
+        expected = replace(expected, tool_groups=outputs["tool_groups"])
     return {
         key: value for key, value in outputs.items() if key != "tree"
     } == expected.outputs()
@@ -254,21 +257,21 @@ def _inputs(changes, scope):
     selections = set()
     for path, modes in ordinary:
         rule = independent_input(path)
-        if not rule or not regular_modes(modes):
+        unchanged_test = modes == (b"100755", b"100755") and test_group(path)
+        if not rule or not (regular_modes(modes) or unchanged_test):
             break
         selections.add(rule.selection)
     else:
-        # A web or architecture change already covers any accompanying tool tests.
-        if selections <= TOOL_SELECTIONS and len(selections) > 1:
-            selections.discard("tools")
-        if len(selections) == 1:
-            selection = selections.pop()
-            return Decision(
-                selection,
-                f"Running {selection} checks for the {scope}.",
-                specs,
-                run_mosaic_browser=selection == "mosaic",
-            )
+        # Sites are selected independently from the full diff. Only Bumper
+        # adds a GitHub worker to a combination of lint and tool routes.
+        selection = next(
+            name
+            for name in ("architecture", "web", "tools", "mosaic")
+            if name in selections
+        )
+        return Decision(
+            selection, f"Running {selection} checks for the {scope}.", specs
+        )
     if all(
         mr_review_path(path)
         and all(mode in (b"000000", b"100644", b"100755") for mode in modes)
@@ -296,12 +299,6 @@ def _inputs(changes, scope):
             for path in paths
             for pattern in INSTALLER_PREFLIGHT_INPUTS
         ),
-        run_mosaic_browser=any(
-            path.startswith(MOSAIC_SITE)
-            or path.endswith("/package.json")
-            or path in MOSAIC_BROWSER_INPUTS
-            for path in paths
-        ),
     )
 
 
@@ -326,7 +323,7 @@ def raw_diff(root, revisions, *paths):
 
 
 def review_runner(root, head):
-    # CircleCI's sparse setup checkout omits the reader directory.
+    # Check the pinned revision even when the working copy is sparse.
     runner = subprocess.check_output(
         ["git", "ls-tree", head, "--", "MrReview/Tools/test.rb"],
         cwd=root,
@@ -354,13 +351,7 @@ def _missing_independent(decision, changed):
         if not rule or rule.selection in checked:
             continue
         checked.add(rule.selection)
-        expected = Decision(
-            rule.selection, "", run_mosaic_browser=rule.selection == "mosaic"
-        ).outputs()
-        # The ordinary web and tool jobs already include Mosaic checks and
-        # publication tests. The browser still requires its own step.
-        if assigned["run_web_checks"] == assigned["run_tools"] == "true":
-            expected.pop("run_mosaic_checks")
+        expected = Decision(rule.selection, "").outputs()
         for flag, value in expected.items():
             if (
                 flag.startswith("run_")
@@ -434,12 +425,19 @@ def _docs_only(root, earlier, later):
     decision = diff_inputs(raw)
     if not decision.skip_validation:
         return False
-    return _ownership(
-        root,
-        decision,
-        (earlier, later),
-        {path: regular_modes(modes) for path, modes in raw_changes(raw)},
-    ).skip_validation
+    changed = {path: regular_modes(modes) for path, modes in raw_changes(raw)}
+    if not _ownership(root, decision, (earlier, later), changed).skip_validation:
+        return False
+    # A site can read Markdown from outside its own directory. Reusing the
+    # old empty assignment would bypass the new consumer on both providers.
+    from Tools.CI.tool_consumers import tool_comparison
+
+    evidence = tool_comparison(root, changed, earlier, later)
+    return not evidence["uncertainty"] and not any(
+        label.startswith("workspace:") and len(chain) > 1
+        for edges in evidence["chains"].values()
+        for label, chain in edges.items()
+    )
 
 
 def classify_diff(root, base, head, *, pull_request, checkout=None):
@@ -525,6 +523,24 @@ def classify_diff(root, base, head, *, pull_request, checkout=None):
             examples=decision.examples or tuple(sorted(changed)[:5]),
             violation=decision.violation,
         )
+    if decision.selection in TOOL_SELECTIONS | {"native"}:
+        from Tools.CI.ci_routing import group_names, proven_executable
+        from Tools.CI.tool_consumers import tool_comparison
+
+        trees = tuple(dict.fromkeys(revisions))
+        tools = tool_comparison(root, changed, *trees)
+        if any(
+            modes == (b"100755", b"100755")
+            and test_group(path)
+            and not proven_executable(path, tools, len(trees))
+            for path, modes in raw_changes(raw)
+        ):
+            decision = full(
+                "Unproven executable consumers. Running full CI.",
+                reason_code="unavailable_evidence",
+            )
+        else:
+            decision = replace(decision, tool_groups=group_names(tools))
     return replace(
         decision,
         tla_specs=tuple(sorted(models)),
@@ -747,6 +763,16 @@ def write_decision(decision):
     return 0
 
 
+def _verified_groups(root, outputs, env):
+    if outputs.get("tool_groups") == "all":
+        return True
+    from Tools.CI.ci_routing import tool_groups
+
+    return env["GITHUB_EVENT_NAME"] == "pull_request" and outputs[
+        "tool_groups"
+    ] == tool_groups(root, env["CI_BASE_SHA"], env["CI_HEAD_SHA"], env["GITHUB_SHA"])
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verify", action="store_true")
@@ -767,6 +793,7 @@ def main(argv=None):
             if (
                 isinstance(outputs, dict)
                 and consistent_outputs(outputs)
+                and _verified_groups(root, outputs, os.environ)
                 and os.environ["CI_MODEL_RESULT"]
                 == ("success" if outputs["tla_specs"] else "skipped")
                 and matches_schedule(outputs, root, os.environ)

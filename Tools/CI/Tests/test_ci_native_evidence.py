@@ -82,6 +82,22 @@ class NativeEvidenceTests(unittest.TestCase):
         base_sha=BASE,
         job_page=None,
     ):
+        from Tools.CI.ci_native_evidence import WebAttempt
+        from unittest.mock import patch
+
+        job = {
+            "run_id": 1,
+            "run_attempt": 2,
+            "steps": [
+                dict(
+                    name="Verified web pipeline "
+                    + getattr(self, "web_pipeline", PIPELINE),
+                    status="completed",
+                    conclusion="success",
+                )
+            ],
+        }
+        web = WebAttempt(None, HEAD, HEAD, "c" * 40, "native", job)
         get = Mock(return_value=statuses)
         circle = {
             f"workflow/{self.workflow['id']}": self.workflow
@@ -93,17 +109,22 @@ class NativeEvidenceTests(unittest.TestCase):
         if job_page is None:
             job_page = {"items": self.items}
         circle[f"workflow/{self.workflow['id']}/job"] = job_page
-        result = validated_native_run(
-            get,
-            HEAD,
-            "kyleve/Stuff",
-            542,
-            config,
-            circle_get=circle.__getitem__,
-            skip_native=skip_native,
-            mr_review_only=mr_review_only,
-            base_sha=base_sha,
-        )
+        with (
+            patch("Tools.CI.ci_routing.web_plan"),
+            patch("Tools.CI.ci_web_verifier.verify_pipeline") as self.verified,
+        ):
+            result = validated_native_run(
+                get,
+                HEAD,
+                "kyleve/Stuff",
+                542,
+                config,
+                web=web,
+                circle_get=circle.__getitem__,
+                skip_native=skip_native,
+                mr_review_only=mr_review_only,
+                base_sha=base_sha,
+            )
         if config["jobs"] and len(set(config["jobs"])) == len(config["jobs"]):
             get.assert_called_once_with(f"commits/{HEAD}/statuses?per_page=100")
         else:
@@ -113,6 +134,13 @@ class NativeEvidenceTests(unittest.TestCase):
     def test_latest_successes_all_belong_to_the_proven_pr_workflow(self):
         older_pending = {**self.statuses[0], "state": "pending"}
         self.assertEqual(self.evidence([*self.statuses, older_pending]), WORKFLOW)
+
+    def test_web_and_native_must_share_the_verified_pipeline(self):
+        self.assertEqual(self.evidence(self.statuses), WORKFLOW)
+        self.assertEqual(self.verified.call_args.kwargs["pipeline"], PIPELINE)
+        self.web_pipeline = "99999999-9999-9999-9999-999999999999"
+        self.assertIsNone(self.evidence(self.statuses))
+        self.verified.assert_not_called()
 
     def test_reusing_an_earlier_commit_requires_the_same_pr_base(self):
         field = "pipeline.event.github.pull_request.base.sha"
@@ -230,6 +258,7 @@ class NativeEvidenceTests(unittest.TestCase):
                 CONFIG,
                 skip_native=True,
                 mr_review_only=True,
+                web=None,
                 base_sha=BASE,
             )
         )

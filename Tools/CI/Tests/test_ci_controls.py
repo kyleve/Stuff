@@ -49,6 +49,7 @@ class ControlTests(unittest.TestCase):
             {
                 JOBS["github_actions"]["classifier"],
                 "select-workflows",
+                "Web Checks & Tests",
                 CIRCLE["skipped_job"],
             },
         )

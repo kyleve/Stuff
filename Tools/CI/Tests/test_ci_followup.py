@@ -18,11 +18,22 @@ class DocumentationFollowupTests(unittest.TestCase):
         self.get = self.mock("github_reader").return_value
         self.actions = self.mock("verified_pr_attempt")
         self.matches = self.mock("matches_validation")
+        self.web = {
+            "Web Checks & Tests": {
+                "steps": [
+                    dict(
+                        name="Verified web pipeline 11111111-1111-1111-1111-111111111111",
+                        status="completed",
+                        conclusion="success",
+                    )
+                ]
+            }
+        }
         self.matches.side_effect = lambda jobs, config, decision: (
-            (jobs == "skip") == (decision.selection == "reused")
+            (jobs["skip"]) == (decision.selection == "reused")
         )
         self.native = self.mock("validated_native_run")
-        self.actions.return_value = ("actions-url", "ran")
+        self.actions.return_value = ("actions-url", dict(self.web, skip=False))
         self.native.return_value = "native-url"
         self.pr = {
             "number": 754,
@@ -82,6 +93,14 @@ class DocumentationFollowupTests(unittest.TestCase):
         self.repo.write("README.md", "line\n" * 30)
         self.repo.base = self.repo.commit()
         self.repo.git("switch", "-c", "declared")
+
+    def test_web_reader_prevents_reusing_a_previous_empty_assignment(self):
+        self.repo.write("package.json", '{"workspaces":["Web/Reader"]}')
+        self.repo.write("Web/Reader/package.json", '{"name":"reader"}')
+        self.repo.write("Web/Reader/load.py", 'open("guide.md").read()')
+        before = self.change("guide.md", "First")
+        after = self.change("guide.md", "Edited")
+        self.assertFalse(_docs_only(self.repo.root, before, after))
 
     def test_inherited_consumer_prevents_reuse_of_mixed_pr(self):
         self.declared_base()
@@ -146,7 +165,11 @@ class DocumentationFollowupTests(unittest.TestCase):
         self.change("Plans/Proposal/cancelled.md")
         self.change("Plans/Proposal/README.md")
         self.history(previous, middle, ran)
-        self.actions.side_effect = [("a", "skip"), ("b", "skip"), ("c", "ran")]
+        self.actions.side_effect = [
+            ("a", dict(self.web, skip=True)),
+            ("b", dict(self.web, skip=True)),
+            ("c", dict(self.web, skip=False)),
+        ]
         result = self.classify()
         self.assertTrue(result.skip_validation)
         self.assertFalse(result.run_native or result.tla_specs)
@@ -175,7 +198,7 @@ class DocumentationFollowupTests(unittest.TestCase):
                 self.actions.assert_not_called()
                 self.native.assert_not_called()
         self.history(recent, code)
-        self.actions.side_effect = [None, ("older", "ran")]
+        self.actions.side_effect = [None, ("older", dict(self.web, skip=False))]
         self.assertFalse(self.classify().skip_validation)
         self.actions.assert_called_once()
         self.native.assert_not_called()
@@ -187,7 +210,10 @@ class DocumentationFollowupTests(unittest.TestCase):
         for status in ("ran", "skip"):
             with self.subTest(status=status):
                 self.history(recent, code)
-                self.actions.return_value = ("newer", status)
+                self.actions.return_value = (
+                    "newer",
+                    dict(self.web, skip=status == "skip"),
+                )
                 self.native.reset_mock()
                 self.native.side_effect = [None, "older-success"]
                 self.assertFalse(self.classify().skip_validation)
@@ -203,7 +229,7 @@ class DocumentationFollowupTests(unittest.TestCase):
         self.assertFalse(result.skip_validation or result.run_native)
         self.assertEqual(result.tla_specs, ("Sync",))
         self.native.assert_not_called()
-        self.actions.return_value = ("actions-url", "ran")
+        self.actions.return_value = ("actions-url", dict(self.web, skip=False))
         self.native.return_value = None
         self.assertEqual(self.classify(), result)
         self.assertEqual(self.matches.call_args.args[-1], result)

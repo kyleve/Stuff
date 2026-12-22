@@ -40,7 +40,20 @@ class MergedValidationTests(unittest.TestCase):
         self.actions = self.enter_patch(
             "Tools.CI.ci_merge_validation.validated_actions_run"
         )
-        self.actions.return_value = "https://github.com/example/Stuff/actions/runs/123"
+        self.actions.return_value = (
+            "https://github.com/example/Stuff/actions/runs/123",
+            {
+                "Web Checks & Tests": {
+                    "steps": [
+                        dict(
+                            name="Verified web pipeline 11111111-1111-1111-1111-111111111111",
+                            status="completed",
+                            conclusion="success",
+                        )
+                    ]
+                }
+            },
+        )
         self.native = self.enter_patch(
             "Tools.CI.ci_merge_validation.validated_native_run"
         )
@@ -101,7 +114,7 @@ class MergedValidationTests(unittest.TestCase):
         self.assertNotEqual(self.landed, self.head)
         result = self.classify()
         self.assertTrue(result.skip_validation)
-        for url in (self.actions.return_value, self.native.return_value):
+        for url in (self.actions.return_value[0], self.native.return_value):
             self.assertIn(url, result.reason)
         jobs = json.loads((self.root / "Tools/CI/ci-validation-jobs.json").read_text())
         self.assertEqual(
@@ -364,6 +377,8 @@ class MergedValidationTests(unittest.TestCase):
         outputs = dict(line.split("=", 1) for line in stdout.getvalue().splitlines())
         self.assertEqual(outputs.pop("selection"), "reused")
         self.assertEqual(outputs.pop("tla_specs"), "")
+        self.assertEqual(outputs.pop("tool_groups"), "all")
+        self.assertEqual(outputs.pop("run_web"), "true")
         self.assertEqual(set(outputs.values()), {"false"})
         self.assertIn(reason, stderr.getvalue())
         self.assertIn(self.native.return_value, stderr.getvalue())

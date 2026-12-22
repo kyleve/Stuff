@@ -47,6 +47,16 @@ class SiteSelectionTests(unittest.TestCase):
         trace = {path: {"kind": kind} for path in paths}
         return web_comparison(self.root, trace, self.tools, **flags)
 
+    def test_linux_traces_generated_fixtures_to_the_installer_site(self):
+        from Tools.CI.ci_routing import _trace
+
+        path = "Tools/Tests/Fixtures/installer_update_site_snapshots.py"
+        trace = _trace({path: (b"100644", b"100644")}, set())
+        tools = tool_comparison(self.root, [path])
+        self.assertEqual(
+            [INSTALLER_SITE], web_comparison(self.root, trace, tools)["sites"]
+        )
+
     def test_real_projection_keeps_the_worker_and_only_proven_groups(self):
         from Tools.CI.ci_suites import assignments, project_consumers
 
@@ -72,7 +82,8 @@ class SiteSelectionTests(unittest.TestCase):
         self.assertFalse(result["errors"])
         self.assertEqual(result["web"]["sites"], [])
         actual = {row["suite"] for row in result["effective"]}
-        self.assertTrue(set(PUBLICATION) <= actual)
+        self.assertTrue(set(PUBLICATION).isdisjoint(actual))
+        self.assertEqual(result["effective"], result["proposed"])
         proposed = {row["suite"]: row for row in result["proposed"]}
         self.assertTrue(set(PUBLICATION).isdisjoint(proposed))
         self.assertNotIn("ruby:Tools/Tests", proposed)

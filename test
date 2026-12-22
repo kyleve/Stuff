@@ -452,6 +452,11 @@ if [ "$RUN_HOST_TESTS" = true ]; then
         ./prototype check Web/SubwayMosaic
         mise exec -- npm run test:unit --workspace stuff-subway-mosaic
     fi
+    # The CircleCI web worker runs the Flyover shell and loader for its
+    # selected site. Local host checks still exercise the real command.
+    if [ "${CI_OBSERVE_SUITES:-}" = true ] && [ "${GITHUB_JOB:-}" = test-macos ]; then
+        RUN_FLYOVER=false
+    fi
     if [ "$RUN_FLYOVER" = true ] && [ -f Apple/Shared/Flyover/Tools/Tests/flyover_test.sh ]; then
         echo "==> Testing flyover command"
         run_observed_suite flyover:command bash Apple/Shared/Flyover/Tools/Tests/flyover_test.sh

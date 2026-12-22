@@ -45,6 +45,8 @@ class XcodeCommandFixture:
             "Testing/test_runner.py",
             "Testing/test_selection.py",
             "CI/ci_suites.py",
+            "CI/ci_routing.py",
+            "CI/ci_web_verifier.py",
             "CI/web_selection.py",
             "CI/web_evidence.py",
             "CI/tool_consumers.py",
@@ -413,6 +415,31 @@ class XcodeCommandContractTests(unittest.TestCase):
         self.assertIn(
             "ruby Apple/Apps/Where/Tools/Tests/upgrade_backup_test.rb",
             fixture.command_log(),
+        )
+
+    def test_observed_mac_job_leaves_flyover_to_the_web_worker(self):
+        fixture = self.fixture()
+        shell = fixture.root / "Apple/Shared/Flyover/Tools/Tests/flyover_test.sh"
+        shell.parent.mkdir(parents=True)
+        fixture._write_executable(shell, "#!/bin/bash\nexit 59\n")
+        args = ("test", "--skip-architecture", "PeriscopeMacrosTests")
+        self.assertEqual(59, fixture.run(*args).returncode)
+        result = fixture.run(
+            *args,
+            CI_OBSERVE_SUITES="true",
+            GITHUB_REPOSITORY="owner/Stuff",
+            GITHUB_SHA="fixture-commit",
+            GITHUB_JOB="test-macos",
+            GITHUB_RUN_ID="42",
+            GITHUB_RUN_ATTEMPT="1",
+            RUNNER_TEMP=str(fixture.root),
+        )
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertNotIn("Testing flyover command", result.stdout)
+        rows = (fixture.root / "suite-results.jsonl").read_text().splitlines()
+        self.assertCountEqual(
+            [json.loads(row)["suite"] for row in rows],
+            ["attribution:generator", "backup:upgrader", "PeriscopeMacrosTests"],
         )
 
     def test_host_regression_failure_fails_the_command(self):

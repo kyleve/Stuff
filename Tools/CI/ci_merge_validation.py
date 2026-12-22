@@ -8,8 +8,8 @@ import sys
 from time import sleep
 from urllib.request import Request, build_opener
 
-from Tools.CI.ci_actions_evidence import validated_actions_run
-from Tools.CI.ci_native_evidence import validated_native_run
+from Tools.CI.ci_actions_evidence import validated_actions_run, verified_pipeline
+from Tools.CI.ci_native_evidence import WebAttempt, validated_native_run
 from Tools.circleci_pipeline import NoRedirects
 
 
@@ -176,6 +176,7 @@ def validated_pr(root, repository, revision, tree, get, before, classify_push):
         raise MissingMergeEvidence(
             f"GitHub Actions has no verified run for PR #{number}"
         )
+    actions, by_name = actions
     detail = {
         "documentation": " (documentation-only push)",
         "review": " (Mr Review push)",
@@ -185,12 +186,21 @@ def validated_pr(root, repository, revision, tree, get, before, classify_push):
         "web": " (web push)",
         "architecture": " (architecture push)",
     }.get(landed.selection, "")
+    web_job = by_name[jobs["github_actions"]["job_names"]["test-web"]]
     native = validated_native_run(
         get,
         head,
         repository,
         number,
         jobs["circleci"],
+        web=WebAttempt(
+            root,
+            revision,
+            revision,
+            tree,
+            landed.selection,
+            web_job,
+        ),
         skip_native=not landed.run_native,
         mr_review_only=landed.selection == "review",
         base_sha=before,
@@ -199,4 +209,8 @@ def validated_pr(root, repository, revision, tree, get, before, classify_push):
         raise MissingMergeEvidence(
             f"CircleCI has no matching verified run for PR #{number}"
         )
-    return f"PR #{number} passed on the landed tree {tree}{detail}. GitHub Actions: {actions} · CircleCI: {native}"
+    return (
+        f"PR #{number} passed on the landed tree {tree}{detail} at {head}. "
+        f"GitHub Actions: {actions} · CircleCI: {native} · "
+        f"Web and iOS pipeline: {verified_pipeline(web_job)}"
+    )

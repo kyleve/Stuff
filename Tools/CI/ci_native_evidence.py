@@ -1,6 +1,8 @@
 """Verify the native jobs CircleCI ran on a pull request's head."""
 
+from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 import json
 import re
 from urllib.request import build_opener
@@ -66,6 +68,16 @@ def verified_coverage_jobs(items, names):
     return True
 
 
+@dataclass(frozen=True)
+class WebAttempt:
+    root: Path
+    revision: str
+    checkout: str
+    tree: str
+    selection: str
+    job: dict
+
+
 def validated_native_run(
     get,
     head_sha,
@@ -76,6 +88,7 @@ def validated_native_run(
     skip_native=False,
     mr_review_only=False,
     base_sha,
+    web,
     circle_get=public_circleci_get,
 ):
     """Return the successful CircleCI workflow matching this PR's validation."""
@@ -219,6 +232,36 @@ def validated_native_run(
         "pipeline.event.github.pull_request.head.sha": head_sha,
         "pipeline.event.github.pull_request.number": pr_number,
     }
-    if all(values.get(key) == value for key, value in expected.items()):
-        return workflow_url
-    return None
+    if any(values.get(key) != value for key, value in expected.items()):
+        return None
+
+    # Native and web results must both belong to the pipeline verified by
+    # this GitHub attempt. Re-read the artifacts to catch later CircleCI retries.
+    from Tools.CI.ci_actions_evidence import verified_pipeline
+    from Tools.CI.ci_routing import web_plan
+    from Tools.CI.ci_web_verifier import verify_pipeline
+
+    if verified_pipeline(web.job) != pipeline_id:
+        return None
+    preview = web_plan(
+        web.root,
+        base=base_sha,
+        revision=web.revision,
+        checkout=web.checkout,
+        selection=web.selection,
+    )
+    verify_pipeline(
+        preview=preview,
+        repository=repository,
+        event="pull_request",
+        base=base_sha,
+        revision=head_sha,
+        tree=web.tree,
+        pr=pr_number,
+        pipeline=pipeline_id,
+        workflows=attempts,
+        run=web.job["run_id"],
+        attempt=web.job["run_attempt"],
+        get=circle_get,
+    )
+    return workflow_url
