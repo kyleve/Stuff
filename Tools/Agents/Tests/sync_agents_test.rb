@@ -5,7 +5,8 @@ require "json"
 require "minitest/autorun"
 require "tmpdir"
 
-load File.expand_path("../../sync-agents", __dir__)
+require_relative "../../repository"
+load File.join(Repository.root(__FILE__), "sync-agents")
 
 class SyncAgentsTest < Minitest::Test
   class LocalUpstream < SyncAgents

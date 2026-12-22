@@ -6,7 +6,7 @@ require "minitest/autorun"
 require "open3"
 require "rbconfig"
 require "tmpdir"
-require_relative "../repository"
+require_relative "../../repository"
 
 class SyncAgentsCommandTest < Minitest::Test
   REPOSITORY = Repository.root(__FILE__)
@@ -19,7 +19,9 @@ class SyncAgentsCommandTest < Minitest::Test
     File.write(File.join(@root, "AGENTS.md"), "# Root\n")
     FileUtils.cp(File.join(REPOSITORY, "sync-agents"), @root)
     %w[repository file_transaction agent_skill agent_skill_installer agent_files agent_markdown agent_guidance agent_compatibility].each do |name|
-      FileUtils.cp(File.join(REPOSITORY, "Tools", "#{name}.rb"), File.join(@root, "Tools"))
+      directory = name.start_with?("agent_") ? "Tools/Agents" : "Tools"
+      FileUtils.mkdir_p(File.join(@root, directory))
+      FileUtils.cp(File.join(REPOSITORY, directory, "#{name}.rb"), File.join(@root, directory))
     end
     @manifest = File.join(@root, ".agents", "external-skills.json")
     File.write(@manifest, JSON.generate("example" => { "repo" => "owner/repo", "path" => "example", "ref" => "123" }))

@@ -4,7 +4,7 @@ require "fileutils"
 require "tmpdir"
 require_relative "agent_files"
 require_relative "agent_skill"
-require_relative "file_transaction"
+require_relative "../file_transaction"
 
 # Claude reads AGENTS.md directly; its skill discovery uses links to canonical folders.
 class AgentCompatibility
