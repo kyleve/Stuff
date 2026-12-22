@@ -110,7 +110,7 @@ The classifier on #807 looked for a single category covering both edits. The pro
 
 ### Why start with evidence?
 
-On [main at 427dd0db6](https://github.com/kyleve/Stuff/tree/427dd0db6d81da9d8bdb490241dda7959b444901), [SwiftPM and Tuist selection](../../Tools/test_selection.py) already maps native roots to bundles. [The three npm workspaces](../../package.json) still sit at three different depths. [The installer fixture cache](../../.circleci/installer_snapshot_fixture.py) covers the website only because its parent directory is an input. A move can quietly break invalidation even if every import still resolves.
+On [main at 427dd0db6](https://github.com/kyleve/Stuff/tree/427dd0db6d81da9d8bdb490241dda7959b444901), [SwiftPM and Tuist selection](../../Tools/Testing/test_selection.py) already maps native roots to bundles. [The three npm workspaces](../../package.json) still sit at three different depths. [The installer fixture cache](../../.circleci/installer_snapshot_fixture.py) covers the website only because its parent directory is an input. A move can quietly break invalidation even if every import still resolves.
 
 The [#807 replay](https://github.com/kyleve/Stuff/pull/807) found 28 candidates across 421 first-parent changes. Pinned checks narrowed 24 and kept four full when installer data was missing. The proposed phases retain that caution. Replayed selections measure scope, not billed savings.
 

@@ -49,7 +49,7 @@ Read the root [AGENTS.md](../../AGENTS.md) and [SnapshotKit contract](../Snapsho
 - Unsettled captures fail. Assertions retry only `settleTimedOut` and `settleStarved`, up to three attempts per view or panel.
   After cleanup and lock release, create a fresh controller, reuse models, and rerun repeatable readiness hooks. Preserve cancellation and report the final original error once.
   Direct image/PNG APIs remain single-attempt; comparison/recording requires successful capture. Guards: `SnapshotCaptureRetryTests`, `AssertSnapshotsTests`.
-- Emit retries through `SNAPSHOT_RETRY`, without extra timing/diff rows. Include failed-attempt time in the successful capture's single timing line. Guard: `Tools/Tests/test_test_runner.py`.
+- Emit retries through `SNAPSHOT_RETRY`, without extra timing/diff rows. Include failed-attempt time in the successful capture's single timing line. Guard: `Tools/Testing/Tests/test_test_runner.py`.
 - Settle samples use normalized 8-bit premultiplied sRGB RGBA, allowing one unit per channel and no area exemption.
   Keep a fixed anchor across two matching passes spanning at least 120 ms and the case's minimum duration. Larger differences, changed dimensions, or missing samples reset the proof.
   Never reuse reference-comparison tolerances. Preserve cumulative-fade and single-pixel guards in `SnapshotPixelStabilityTests` and `SnapshotRenderingSupportTests`.

@@ -6,8 +6,10 @@ import subprocess
 import tempfile
 import unittest
 
+from Tools.repository import repository_root
 
-COMMAND = Path(__file__).resolve().parents[2] / "snapshot-shards"
+
+COMMAND = repository_root(__file__) / "snapshot-shards"
 POINTER = b"version https://git-lfs.github.com/spec/v1"
 
 

@@ -2,14 +2,12 @@ from datetime import datetime, timezone
 import io
 import json
 from pathlib import Path
-import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from flaky_results import (
+from Tools.Testing.flaky_results import (
     analyze_suite_documents,
     console_report,
     flaky_rows,

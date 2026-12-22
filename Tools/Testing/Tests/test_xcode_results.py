@@ -1,10 +1,7 @@
 import unittest
-from pathlib import Path
-import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from xcode_results import test_cases, test_duration
+from Tools.Testing.xcode_results import test_cases, test_duration
 
 
 class XcodeResultsTests(unittest.TestCase):

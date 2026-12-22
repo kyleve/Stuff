@@ -36,14 +36,14 @@ class XcodeCommandFixture:
         for command in ("test", "profile", "flaky"):
             self._copy(command)
         for module in (
-            "flaky_results.py",
-            "grouped_tests.py",
-            "periscope_macro_package.py",
-            "profile_results.py",
-            "snapshot_reports.py",
+            "Testing/flaky_results.py",
+            "Testing/grouped_tests.py",
+            "Testing/periscope_macro_package.py",
+            "Testing/profile_results.py",
+            "Testing/snapshot_reports.py",
             "Testing/tool_tests.py",
-            "test_runner.py",
-            "test_selection.py",
+            "Testing/test_runner.py",
+            "Testing/test_selection.py",
             "ci_suites.py",
             "ci_controls.py",
             "ci_observation.py",
@@ -61,7 +61,7 @@ class XcodeCommandFixture:
             "TLA/tla_check.py",
             "InstallerKit/installer_apps.py",
             "repository.py",
-            "xcode_results.py",
+            "Testing/xcode_results.py",
         ):
             self._copy(f"Tools/{module}")
         self._copy(".github/installer-apps.json")
@@ -870,7 +870,7 @@ class XcodeCommandContractTests(unittest.TestCase):
         fixture._write_executable(
             fixture.bin / "python3",
             """#!/bin/bash
-if [[ " $* " == *" Tools/test_runner.py progress "* ]]; then
+if [[ " $* " == *" -m Tools.Testing.test_runner progress "* ]]; then
   /bin/cat >/dev/null
   exit 52
 fi

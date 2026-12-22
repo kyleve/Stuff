@@ -32,7 +32,7 @@ class GitRepository:
             "circleci_pipeline",
             "repository",
             "Testing/tool_tests",
-            "test_selection",
+            "Testing/test_selection",
             "TLA/tla_check",
             "TLA/tla_selection",
         ):

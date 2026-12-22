@@ -9,14 +9,14 @@ import unittest
 
 from Tools.repository import repository_root
 
-from Tools.test_selection import (
+from Tools.Testing.test_selection import (
     Graph,
     declarations,
     read_package,
     read_projects,
     target_sources,
 )
-from Tools.Tests.test_test_selection import manifests
+from Tools.Testing.Tests.test_test_selection import manifests
 
 
 def swift_imports(paths):

@@ -20,7 +20,7 @@ Extend the existing selector with an explanation for a path or diff, an ownershi
 
 ### When a declaration is justified
 
-Use source and resource roots, test hosts and reverse dependencies from [the Mac graph](../../Tools/test_selection.py). Read the [npm workspace list](../../package.json), existing test discovery patterns, registered artwork, model manifests and established build inputs before looking for overrides. A new workspace can be recognized as web code without proving that it is safe to skip iOS. Keep broad coverage until the consumers are known.
+Use source and resource roots, test hosts and reverse dependencies from [the Mac graph](../../Tools/Testing/test_selection.py). Read the [npm workspace list](../../package.json), existing test discovery patterns, registered artwork, model manifests and established build inputs before looking for overrides. A new workspace can be recognized as web code without proving that it is safe to skip iOS. Keep broad coverage until the consumers are known.
 
 Take the installer case. If the fixture builder already exposes a machine-readable site input, use it. Otherwise the site can supply the missing relationship in a regular, non-executable `.ciconfig`. This illustrative JSON names an existing consumer.
 
@@ -90,7 +90,7 @@ GitHub can run host Swift checks, conditional Mac Catalyst builds and the [unsig
 
 Share path facts through [ci_paths.py](../../Tools/ci_paths.py). Keep event and worker decisions in [ci_changes.py](../../Tools/ci_changes.py) and native dependencies on macOS. Compute a single set of reasons with each consumer’s source, relevant edges and fallback category. Reuse that result for execution and display.
 
-Extend [test](../../test) and [test_runner.py](../../Tools/test_runner.py). Document these proposed preview forms, the audit, exit codes and JSON examples in `./test --help` and the [tooling guide](../../Tools/README.md#testing). Run from the repository root.
+Extend [test](../../test) and [test_runner.py](../../Tools/Testing/test_runner.py). Document these proposed preview forms, the audit, exit codes and JSON examples in `./test --help` and the [tooling guide](../../Tools/README.md#testing). Run from the repository root.
 
 ```sh
 ./test --explain Web/InstallerKit/src/data.ts
@@ -98,7 +98,7 @@ Extend [test](../../test) and [test_runner.py](../../Tools/test_runner.py). Docu
 ./test --dry-run --json --base origin/main
 ```
 
-The first two are read-only, single-path questions against the current checkout. Label them hypothetical. Reject escaping paths and incompatible execution or revision options. The third explains the actual diff, retaining staged, unstaged and untracked handling. With `--head` the diff is pinned but the [graph](../../Tools/test_selection.py) reads the current checkout’s manifests. Label both sources. If those inputs differ from the requested head, widen and require a matching checkout before using the result as proof.
+The first two are read-only, single-path questions against the current checkout. Label them hypothetical. Reject escaping paths and incompatible execution or revision options. The third explains the actual diff, retaining staged, unstaged and untracked handling. With `--head` the diff is pinned but the [graph](../../Tools/Testing/test_selection.py) reads the current checkout’s manifests. Label both sources. If those inputs differ from the requested head, widen and require a matching checkout before using the result as proof.
 
 Keep the version 2 top-level contract consumed by [CircleCI](../../.circleci/selection.py). Add an independently versioned explanation object keyed by path with owners, provenance, consumer chains, included checks and reason codes. Keep the selected and skipped inventories, base and head identity, and explain decisions made for the whole diff once. Stable ordering and one JSON document on stdout let tools compare runs. Send diagnostics to stderr.
 

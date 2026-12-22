@@ -142,7 +142,7 @@ class CIWorkflowTests(unittest.TestCase):
         )
 
     def test_host_success_cannot_hide_a_missing_failed_or_stale_child(self):
-        from Tools.Tests.test_xcode_command_contracts import XcodeCommandFixture
+        from Tools.Testing.Tests.test_xcode_command_contracts import XcodeCommandFixture
 
         with tempfile.TemporaryDirectory(prefix="observed wrapper ü ") as directory:
             fixture = XcodeCommandFixture(directory)

@@ -1,10 +1,7 @@
-from pathlib import Path
-import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from snapshot_reports import difference_report, timing_report
+from Tools.Testing.snapshot_reports import difference_report, timing_report
 
 
 class SnapshotReportsTests(unittest.TestCase):

@@ -7,11 +7,11 @@ import sys
 import tempfile
 import unittest
 
+from Tools.repository import repository_root
 from Tools.Tests.model_fixture import write_model
-from Tools.Tests.test_xcode_command_contracts import XcodeCommandFixture
+from Tools.Testing.Tests.test_xcode_command_contracts import XcodeCommandFixture
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from test_selection import Graph
+from Tools.Testing.test_selection import Graph
 
 
 def manifests():
@@ -145,7 +145,7 @@ class SelectionPolicyTests(unittest.TestCase):
                 ["ToolsSnapshotTests"], self.graph.select([path])["selected"]
             )
         for path in (
-            "Tools/test_runner.py",
+            "Tools/Testing/test_runner.py",
             ".circleci/continue.yml",
             "unknown.swift",
             "Apps/Project.swift",
@@ -171,7 +171,7 @@ class SelectionPolicyTests(unittest.TestCase):
                 self.assertIn("subway mosaic", mixed["independent_checks"])
         for paths in (
             ["Web/SubwayMosaic/package.json"],
-            [editor, "Tools/test_runner.py"],
+            [editor, "Tools/Testing/test_runner.py"],
         ):
             with self.subTest(paths=paths):
                 report = self.graph.select(paths)
@@ -733,13 +733,16 @@ class SelectionCommandTests(SelectionCommandFixture):
         result = subprocess.run(
             [
                 sys.executable,
-                Path(__file__).resolve().parents[1] / "test_runner.py",
+                "-m",
+                "Tools.Testing.test_runner",
                 command,
                 "--project",
                 project,
             ],
             cwd=cwd,
-            env=self.fixture.environment(),
+            env=self.fixture.environment(
+                {"PYTHONPATH": str(repository_root(__file__))}
+            ),
             input=changed,
             capture_output=True,
             text=True,

@@ -184,7 +184,7 @@ for argument in "$@"; do
     case "$argument" in
         --explain|--audit-ownership)
             cd "$(dirname "$0")"
-            exec python3 Tools/test_runner.py ownership "$@"
+            exec python3 -m Tools.Testing.test_runner ownership "$@"
             ;;
     esac
 done
@@ -339,7 +339,7 @@ selection_arguments=(--base "$BASE_REF")
 if [ "$DRY_RUN" = true ]; then
     report_format=text
     [ "$JSON_REPORT" = true ] && report_format=json
-    exec python3 Tools/test_runner.py selection "${selection_arguments[@]}" --format "$report_format"
+    exec python3 -m Tools.Testing.test_runner selection "${selection_arguments[@]}" --format "$report_format"
 fi
 
 # Xcode applies test filters after building the entire scheme. Use smaller
@@ -366,7 +366,7 @@ skip_default_checks() {
 # Resolve affected work once, before running any independent checks. Only
 # logical iOS bundle names may reach the simulator selection below.
 if [ "$SCOPE" = changed ] && [ "$ARCHITECTURE_ONLY" = false ]; then
-    selection="$(python3 Tools/test_runner.py selection "${selection_arguments[@]}" --format execution)"
+    selection="$(python3 -m Tools.Testing.test_runner selection "${selection_arguments[@]}" --format execution)"
     skip_default_checks
     RUN_ARCHITECTURE=false
     while IFS= read -r item; do
@@ -486,18 +486,18 @@ mkdir -p "$WORKDIR" && chmod 700 "$WORKDIR"
 rule() { printf '%s\n' "============================================================"; }
 
 phase_started() {
-    python3 Tools/test_runner.py phase-started
+    python3 -m Tools.Testing.test_runner phase-started
 }
 
 emit_phase_timing() {
-    python3 Tools/test_runner.py phase-timing "$1" "$2" "${3:-}" "${4:-0}"
+    python3 -m Tools.Testing.test_runner phase-timing "$1" "$2" "${3:-}" "${4:-0}"
 }
 
 # The image bundles, read from the manifest rather than listed here: a bundle can
 # only run from a scheme that contains it. Snapshot schemes carry the
 # SNAPSHOT_EXPECTED_* / TZ pins the comparisons rely on.
 snapshot_bundles() {
-    python3 Tools/test_runner.py snapshot-bundles
+    python3 -m Tools.Testing.test_runner snapshot-bundles
 }
 
 # The backup upgrader is a host-side unit regression, not an image test. Keep it
@@ -664,7 +664,7 @@ if [ "$HOST_MACROS" = true ]; then
     # SwiftPM can use prebuilt SwiftSyntax when it builds and runs the suite itself.
     set +e
     {
-        macro_package="$(python3 -m Tools.periscope_macro_package)" &&
+        macro_package="$(python3 -m Tools.Testing.periscope_macro_package)" &&
             mise exec -- swift test --package-path "$macro_package" \
                 --scratch-path .build/periscope-macro-tests --force-resolved-versions
     } 2>&1 | tee "$macro_log"
@@ -729,7 +729,7 @@ fi
 
 if [ "${#UNIT_IDENTIFIERS[@]}" -gt 0 ]; then
     if [ "$unit_scheme" = "$FULL_UNIT_SCHEME" ]; then
-        grouped_selection="$(printf '%s\n' "${UNIT_IDENTIFIERS[@]}" | python3 Tools/test_runner.py grouped-filters \
+        grouped_selection="$(printf '%s\n' "${UNIT_IDENTIFIERS[@]}" | python3 -m Tools.Testing.test_runner grouped-filters \
             ${grouped_manifest_args[@]+"${grouped_manifest_args[@]}"})"
         while IFS= read -r identifier; do
             UNIT_FILTERS+=("-only-testing:$identifier")
@@ -881,7 +881,7 @@ for scheme in "${SCHEMES[@]}"; do
         ${filters[@]+"${filters[@]}"} \
         2>&1 \
         | tee "$log" \
-        | python3 -u Tools/test_runner.py progress "${progress_args[@]}"
+        | python3 -u -m Tools.Testing.test_runner progress "${progress_args[@]}"
     # [0] is xcodebuild; [1] is tee and [2] the progress filter. Prefer the
     # authoritative test status, then surface a logging/reporting failure when
     # Xcode itself succeeded. No pipeline stage may turn a broken run green.
@@ -925,7 +925,7 @@ if [ "$overall_status" -ne 0 ]; then
         [ -d "$result" ] || continue
         xcrun xcresulttool get test-results tests --path "$result" \
             >"$WORKDIR/failures.json" 2>/dev/null || true
-        python3 Tools/test_runner.py failures \
+        python3 -m Tools.Testing.test_runner failures \
             --result "$result" --tests-json "$WORKDIR/failures.json" \
             ${grouped_manifest_args[@]+"${grouped_manifest_args[@]}"}
     done
@@ -941,7 +941,7 @@ if [ "$TIMINGS" = true ]; then
         grep -o 'SNAPSHOT_TIMING {.*}' "$log" 2>/dev/null \
             | sed 's/^SNAPSHOT_TIMING //' >>"$WORKDIR/timings.jsonl" || true
     done
-    python3 Tools/snapshot_reports.py timings "$WORKDIR/timings.jsonl"
+    python3 -m Tools.Testing.snapshot_reports timings "$WORKDIR/timings.jsonl"
 fi
 
 if [ "$REVIEW" = true ]; then
@@ -956,7 +956,7 @@ if [ "$REVIEW" = true ]; then
     done
     difference_args=()
     [ -n "$RECORD" ] && [ "$RECORD" != never ] && difference_args+=(--recording)
-    python3 Tools/snapshot_reports.py differences \
+    python3 -m Tools.Testing.snapshot_reports differences \
         "$WORKDIR/diffs.jsonl" ${difference_args[@]+"${difference_args[@]}"}
 fi
 

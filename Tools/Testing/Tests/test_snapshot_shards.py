@@ -2,7 +2,6 @@
 """Tests for deterministic snapshot-suite shards."""
 
 import contextlib
-import importlib.util
 import io
 import json
 import pathlib
@@ -15,11 +14,10 @@ from unittest import mock
 import xml.etree.ElementTree as ET
 
 
-SCRIPT = pathlib.Path(__file__).parents[1] / "snapshot_shards.py"
-sys.path.insert(0, str(SCRIPT.parent))
-SPEC = importlib.util.spec_from_file_location("shard_suites", SCRIPT)
-MODULE = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(MODULE)
+from Tools.Testing import snapshot_shards as MODULE
+from Tools.repository import repository_root
+
+COMMAND = repository_root(__file__) / "snapshot-shards"
 
 
 class ShardTests(unittest.TestCase):
@@ -110,7 +108,7 @@ class ShardTests(unittest.TestCase):
             )
             result = subprocess.run(
                 [
-                    str(SCRIPT.parents[1] / "snapshot-shards"),
+                    str(COMMAND),
                     "--plan",
                     str(path),
                     "check",
@@ -213,8 +211,7 @@ class ShardTests(unittest.TestCase):
 
             result = subprocess.run(
                 [
-                    sys.executable,
-                    SCRIPT,
+                    COMMAND,
                     "--plan",
                     plan,
                     "list",
@@ -452,7 +449,7 @@ class ShardTests(unittest.TestCase):
     def balance_cli(self, repo, plan, junit, *extra):
         return subprocess.run(
             [
-                str(SCRIPT.parents[1] / "snapshot-shards"),
+                str(COMMAND),
                 "--plan",
                 str(plan),
                 "balance",
@@ -624,7 +621,7 @@ class ShardTests(unittest.TestCase):
             original = plan.read_bytes()
             junit = self.timing_fixture(repo, [10, 5, 3])
             argv = [
-                str(SCRIPT),
+                str(COMMAND),
                 "--plan",
                 str(plan),
                 "balance",

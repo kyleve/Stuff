@@ -43,7 +43,7 @@ def ownership_input(path: str) -> bool:
             ".circleci/verify_coverage.py",
             "Tools/ci-validation-jobs.json",
             "Tools/repository.py",
-            "Tools/test_runner.py",
+            "Tools/Testing/test_runner.py",
             "Tools/Testing/tool_tests.py",
             "Tools/Testing/tool_tests.rb",
             "Tools/TLA/tla_selection.py",
@@ -192,7 +192,7 @@ def _local(root: Path, paths: Iterable[str] | None) -> dict[str, bytes]:
 
 def _registered(files: dict[str, bytes]) -> set[str]:
     # Linux can read the same literal target names as Graph without SwiftPM.
-    from Tools.test_selection import declarations
+    from Tools.Testing.test_selection import declarations
 
     if not files.keys() & PROJECTS:
         raise ValueError("Cannot verify native consumers without project manifests")

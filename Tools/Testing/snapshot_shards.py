@@ -12,8 +12,13 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
-from repository import TEST_PROJECT_MANIFEST, repository_root
-from test_selection import declarations, git_changes, owns_path, target_sources
+from Tools.repository import TEST_PROJECT_MANIFEST, repository_root
+from Tools.Testing.test_selection import (
+    declarations,
+    git_changes,
+    owns_path,
+    target_sources,
+)
 
 
 ROOT = repository_root(__file__)
@@ -66,8 +71,8 @@ def needs_enumeration(repo, base):
         "Workspace.swift",
         "Tuist/Package.swift",
         "Tuist/ProjectDescriptionHelpers",
-        "Tools/test_selection.py",
-        "Tools/snapshot_shards.py",
+        "Tools/Testing/test_selection.py",
+        "Tools/Testing/snapshot_shards.py",
         ".circleci/validate_snapshot_inventory.sh",
     ]
     # A shared helper can declare tests outside the snapshot suite roots.

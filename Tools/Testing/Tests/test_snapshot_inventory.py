@@ -2,16 +2,17 @@
 
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import unittest
 
+from Tools.repository import repository_root
+
 from Tools.Tests.ci_test_support import GitRepository
 
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = repository_root(__file__)
 GATE = ".circleci/validate_snapshot_inventory.sh"
 SOURCE = "Module/SnapshotTests/Nested/ExampleTests.swift"
 SHARED = "Module/Tests/Support/Shared Fixture.swift"
@@ -29,8 +30,8 @@ class SnapshotInventoryTests(unittest.TestCase):
         for name in (
             GATE,
             "snapshot-shards",
-            "Tools/snapshot_shards.py",
-            "Tools/test_selection.py",
+            "Tools/Testing/snapshot_shards.py",
+            "Tools/Testing/test_selection.py",
             "Tools/ci_paths.py",
         ):
             shutil.copy(ROOT / name, self.repo.root / name)
@@ -173,8 +174,8 @@ class SnapshotInventoryTests(unittest.TestCase):
     def test_changed_gate_project_and_snapshot_sources_enumerate_the_whole_scheme(self):
         for path in (
             GATE,
-            "Tools/test_selection.py",
-            "Tools/snapshot_shards.py",
+            "Tools/Testing/test_selection.py",
+            "Tools/Testing/snapshot_shards.py",
             "Tests/Project.swift",
             "Workspace.swift",
             "Tuist/ProjectDescriptionHelpers/TestSuites.swift",

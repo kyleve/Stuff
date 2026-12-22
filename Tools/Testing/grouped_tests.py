@@ -7,8 +7,8 @@ import re
 from typing import Optional
 import subprocess
 
-from repository import TEST_PROJECT_MANIFEST, TEST_SUITES
-from test_selection import declarations, target_sources
+from Tools.repository import TEST_PROJECT_MANIFEST, TEST_SUITES
+from Tools.Testing.test_selection import declarations, target_sources
 
 
 GROUPED_BUNDLE = "GroupedLibraryTests"

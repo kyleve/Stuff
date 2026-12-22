@@ -9,14 +9,7 @@ from pathlib import Path, PurePosixPath
 import re
 import stat
 import subprocess
-import sys
 import time
-
-if not __package__:
-    # Root commands also invoke these helpers as standalone scripts.
-    from repository import repository_root
-
-    sys.path.insert(0, str(repository_root(__file__)))
 
 from Tools.ci_paths import (
     INDEPENDENT_INPUTS,

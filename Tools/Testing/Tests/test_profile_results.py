@@ -1,10 +1,7 @@
-from pathlib import Path
-import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from profile_results import build_report, test_report
+from Tools.Testing.profile_results import build_report, test_report
 
 
 class ProfileResultsTests(unittest.TestCase):

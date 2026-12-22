@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 import selection
-from circleci_pipeline import uuid
+from Tools.circleci_pipeline import uuid
 
 
 ISSUES = (
