@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from http.client import HTTPException
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import plistlib
 import re
 import subprocess
@@ -336,10 +336,39 @@ def ensure_push_history(root, sha):
         )
 
 
+def subway_only_changes(root, base, sha):
+    # Installer setup also imports this module in a checkout without CI tools.
+    from Tools.CI.ci_changes import classify_diff, path_inputs, raw_diff
+    from Tools.CI.ci_paths import (
+        DOCUMENTATION_SUFFIXES,
+        INPUT_DIRECTORIES,
+        raw_changes,
+        regular_modes,
+    )
+
+    # Preserve ancestry, declaration and model checks on the entire range.
+    decision = classify_diff(root, base, sha, pull_request=False)
+    if decision.selection not in {"mosaic", "native"} or decision.tla_specs:
+        return False
+
+    # Web tests can consume a guide, even when it has no bearing on signing.
+    # Only a real editor change can earn the archive skip. Rendered Markdown
+    # and test fixtures still count as inputs to their respective products.
+    inputs = []
+    for path, modes in raw_changes(raw_diff(root, f"{base}..{sha}")):
+        if not regular_modes(modes):
+            return False
+        file = PurePosixPath(path)
+        if file.suffix.lower() in DOCUMENTATION_SUFFIXES and not any(
+            part.lower() in INPUT_DIRECTORIES for part in file.parts[:-1]
+        ):
+            continue
+        inputs.append(path)
+    return path_inputs(inputs).subway_mosaic_only
+
+
 def subway_only_since_release(app, event, repository, sha):
     """Skip an automatic Where build only when the published app is current."""
-    # Installer setup also imports this module in a checkout without CI tools.
-    from Tools.ci_changes import classify_diff
     from Tools.InstallerKit.installer_update_feed import (
         GitHubUpdateFeed,
         app_in,
@@ -352,7 +381,7 @@ def subway_only_since_release(app, event, repository, sha):
         root = repository_root(__file__)
         ensure_push_history(root, sha)
         before = event["before"]
-        if not classify_diff(root, before, sha, pull_request=False).subway_mosaic_only:
+        if not subway_only_changes(root, before, sha):
             return False
 
         # A web push can supersede an earlier app build before it publishes.
@@ -370,10 +399,7 @@ def subway_only_since_release(app, event, repository, sha):
             return False
         validate_channel(app.id, channel, repository, os.environ["INSTALLER_FEED_URL"])
         base = channel["releases"][0]["sha"]
-        return (
-            base == before
-            or classify_diff(root, base, sha, pull_request=False).subway_mosaic_only
-        )
+        return base == before or subway_only_changes(root, base, sha)
     except (
         OSError,
         ValueError,

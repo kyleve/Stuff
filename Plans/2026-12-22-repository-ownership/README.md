@@ -1,0 +1,271 @@
+# Repository layout and test ownership
+
+A stylesheet in the installer website can change an iOS snapshot. A stylesheet in Flyover’s website cannot. Putting both sites in `Web/` should make them easier to find while keeping that distinction visible to developers and CI.
+
+A contributor should be able to create a conventional module, register it with its build system and ask `./test` what will run. An unknown owner means a warning and full validation. If a proposed skip would omit a known consumer, the PR must stop even when the full suite passes. The weekly audit should show how often missing evidence forced broader runs, which omissions blocked PRs and which cases are worth fixing.
+
+[STU-407](https://linear.app/kve/issue/STU-407) tracks this proposal. It follows the [shared selection rollout](../2026-12-21-shared-test-selection/README.md) and [#807](https://github.com/kyleve/Stuff/pull/807). Their verification and rollout records stay with those changes.
+
+## Execution order
+
+| Phase | What a contributor gets |
+| --- | --- |
+| [01 · Explain ownership](01-explain-ownership.md) | See each suite, command, environment and job. Compare assignments and record why CI widened. Existing coverage remains the minimum. |
+| [02 · Bring the sites together](02-web-workspaces.md) | Group the sites in `Web/`. Separate web checks from browser work and remove accidental repeats. |
+| [03 · Group developer tools](03-developer-tools.md) | Make tool suites individually selectable. Measure candidates for Linux and narrower executable rules. |
+| [04 · Organize Apple code and specifications](04-apple-and-specifications.md) | Keep the same test graph and model inventory through the Apple move. Verify hosted iOS work stays on CircleCI. |
+| [05 · Retire redundant rules](05-weekly-audit.md) | Select web suites by consumer and run them on CircleCI macOS. Retire proven duplicates and track avoidance, fallbacks and fixes. |
+
+## What the layout tells us
+
+Keep existing root commands stable. [Where's two nested launchers](04-apple-and-specifications.md#4-move-the-rest-of-where-together) move with the product. Keep module tests, resources and snapshots beside their sources.
+
+```text
+Apple/Apps/Where/         Apple/Shared/Flyover/
+Apple/Apps/MrReview/      (when present on main)
+Web/Flyover/              Web/InstallerKit/       Web/SubwayMosaic/
+Tools/CI/                 Tools/Flyover/          Tools/Reports/Tests/
+Tools/Tests/Fixtures/     Apple/Apps/Where/RegionViewer/
+Apple/Shared/Broadway/BroadwayCatalog/
+Specifications/Where/
+```
+
+A root tells a reader where to start looking. It cannot prove that an input has only one consumer. The following examples use the proposed paths and show the extra checks that distinguish them. Standard validation and publication gates are omitted.
+
+| Example edit | Where ownership comes from | What must survive |
+| --- | --- | --- |
+| `Apple/Shared/Flyover/Sources/…` | SwiftPM and Tuist reverse dependencies | Every affected native consumer |
+| `Web/Flyover/src/…` | npm workspace and shell builder | Web tests and the command that builds the real shell |
+| `Web/InstallerKit/src/…` | Workspace plus generated HTML fixtures | Web checks and `ToolsSnapshotTests` |
+| `Tools/Reports/…` | Module convention and test discovery | Reports tests and every downstream consumer after proof |
+| Unrecognized build input | No complete ownership proof | Full validation, a warning and a recorded reason |
+
+## Which tests belong to which job?
+
+Start with what every changed input requires. Combine those checks before choosing jobs. One job can run several suites, and the same suite can have several reasons to run. The plan should explain both directions, from a path to its checks and from a job to the tests it actually covers.
+
+For example, I replayed two regular file edits against [the classifier on #807](https://github.com/kyleve/Stuff/blob/3df6e794e9e8fae66aff4bad24bed82bd2e62470/Tools/ci_changes.py#L211-L239). The combined case is an illustrative diff, not a hosted run. The comparison assumes no other consumers.
+
+| Input | #807 selects | Proposed after verification |
+| --- | --- | --- |
+| Flyover `src/styles/base.css` | Lint, Tools, Web | Lint, Tools, Web |
+| `.bumper/Tests/WhereProjectRulesTests.swift` | Lint, Tools, Bumper | Lint, Tools, Bumper |
+| Both files | All five GitHub workers plus native CI | Lint, Tools, Web and Bumper |
+
+The classifier on #807 looked for a single category covering both edits. The proposal combines each suite once per required environment. Adding a Swift input with an iOS consumer also requires **iOS tests on CircleCI**. After 05 the web checks already run there. An uncertain input still widens the run.
+
+**CircleCI owns hosted iOS execution.** The owner relies on its prompt Xcode updates. The provider is a requirement alongside the toolchain and simulator runtime. An available GitHub Mac cannot substitute for CircleCI, even on retries or a full fallback. Keep local `./test` working on developer Macs.
+
+## Review focus
+
+- [Named and discovered tests](03-developer-tools.md#why-compare-individual-cases) — Can either route lose one publication case while the other stays green?
+- [Moving Where](04-apple-and-specifications.md#4-move-the-rest-of-where-together) — Which callers would still look under the removed directory and miss a build or signing input?
+- [Proof for a Reports edit](05-weekly-audit.md#2-map-required-work-to-existing-jobs) — Can CI omit an unrelated group and still catch a new consumer outside Reports?
+- [Web selection](05-weekly-audit.md#which-sites-should-run) — Can an Apple fixture change select Flyover while an unrelated Swift edit avoids the web worker?
+- [Required web result](05-weekly-audit.md#what-makes-the-required-check-pass) — Can a retry or another merge tree turn an incomplete run green?
+- [Weekly reporting](05-weekly-audit.md#5-add-weekly-evidence-to-the-existing-tables) — Can retries, previews or a lost report inflate the apparent savings?
+
+## Planning checkpoint
+
+- On 2026-12-22 the owner authorized execution and a final correctness and architecture review for [03](03-developer-tools.md#resume-point), [04](04-apple-and-specifications.md#resume-point) and [05](05-weekly-audit.md#resume-point).
+- [01](01-explain-ownership.md#outcome) and [02](02-web-workspaces.md#outcome) are implemented and reviewed on [#808](https://github.com/kyleve/Stuff/pull/808). Planning baseline `29170c11c`, main `f1138923d`. [STU-407](https://linear.app/kve/issue/STU-407) remains in review.
+- On 2026-12-22 the owner requested a [phase 05](05-weekly-audit.md) revision on #808 after comparing full web jobs at `5dca58946`. [Q-09](#q-09) and the revised [Q-06](#q-06) are incorporated and reviewed. Per-site selection and one CircleCI web Mac are planned for 05. Current workers stay in place.
+- Execution resumed at `888f8a35b` on `codex/repository-ownership-plan` in worktree `8a1a/Stuff`. The lead owns integration, verification, reporting and publication on #808. `discovery03` prepared the runner and historical model reader. `reviewgroups` checked the callers. `pathreview` checked the migration in a separate rehearsal. The lead integrated those fixes through `6fb3972c6`.
+- For 05, `dependencies03`, `macdiagnostics` and `weekly05` prepared the group and web comparisons, Mac diagnostics and weekly collector in isolated scratch checkouts. They reported their patches and tests to the lead. `collector_review` supplied independent billing and coverage mutations. The lead integrated those changes and ran local and authenticated checks.
+- `native_final`, `selection_final` and `whole_final` independently checked the migration, selection, billing and workflow boundaries. `patch_check` rechecked the pinned-object failure through GitHub. The lead fixed the findings through `d891e06e7`, reviewed the changes against `f1138923d` and recorded the [tool](03-developer-tools.md#execution-record), [Apple](04-apple-and-specifications.md#execution-record) and [audit](05-weekly-audit.md#execution-record) evidence on #808.
+- The remaining [05 rollout](05-weekly-audit.md#resume-point) requires the merge, ordinary PR and changed-main nightly. Verify the collector on main before updating the Tuesday automation. Keep current workers until provider verification passes.
+
+## User stories
+
+| ID | Story |
+| --- | --- |
+| US-01 | As a contributor I can discover an owner, add a module and inspect a proposed or actual diff before paying for CI. |
+| US-02 | As a maintainer I can reorganize a product without losing an indirect test, a command or a deployment input. |
+| US-03 | As a reviewer I can distinguish an honest gap from an unsafe omission and trust a passing check after a retry or merge. |
+| US-04 | As the person paying for CI I can see why a check was expensive, how much work actually ran and whether there is a reproducible fix. |
+
+## Requirements
+
+| ID | Required outcome | Story | Delivery |
+| --- | --- | --- | --- |
+| R-01 | Infer owners from authoritative inputs first. Local exceptions add missing consumers. New conventional modules need no CI entry. | US-01 | [01](01-explain-ownership.md), [05](05-weekly-audit.md) |
+| R-02 | Explain paths, chains, selected and omitted work and uncertainty in readable text and versioned JSON. | US-01 | [01](01-explain-ownership.md) |
+| R-03 | Preserve safe fallback, pinned comparisons, manual full runs, nightly coverage, verified reuse and publication gates. Warn on gaps and block invalid policy or unsafe skips. | US-03 | [01](01-explain-ownership.md), [05](05-weekly-audit.md) and every move |
+| R-04 | Record decision failures early, keep execution proof separate and audit ownership cheaply. | US-03, US-04 | [01](01-explain-ownership.md), [05](05-weekly-audit.md) |
+| R-05 | Consolidate the sites with stable output and all consumers intact. | US-02 | [02](02-web-workspaces.md) |
+| R-06 | Group tools by responsibility, preserve entry points and verify any narrower executable rule. | US-01, US-02 | [03](03-developer-tools.md) |
+| R-07 | Separate Apple apps, libraries and specifications without changing build, test or distribution behavior. | US-02 | [04](04-apple-and-specifications.md) |
+| R-08 | Retire only proven duplicates. Extend weekly PR economics with measured avoidance, recurring causes and separate reproducible fix PRs. | US-03, US-04 | [05](05-weekly-audit.md) |
+| R-09 | Discover logical suites and map each to a command, required environment, assigned job and result. Detect missing and duplicate executions. | US-01, US-03 | [01](01-explain-ownership.md) through [05](05-weekly-audit.md) |
+| R-10 | Keep all hosted iOS execution on CircleCI. In 05 use one CircleCI Mac per selected web run under the existing required check. Verify coverage, elapsed time and cost. | US-02, US-03, US-04 | [01](01-explain-ownership.md), [02](02-web-workspaces.md), [03](03-developer-tools.md), [04](04-apple-and-specifications.md), [05](05-weekly-audit.md) |
+
+## Not required and explicitly avoided
+
+| ID | Boundary |
+| --- | --- |
+| X-01 | Avoid a second hand-maintained dependency graph, per-module jobs, executable configuration or allowing a local declaration to disable a check. |
+| X-02 | No change to product behavior, identities, bundle names, deployment URLs, signing policy, snapshot expectations or protocol semantics. |
+| X-03 | No blanket exemption for a directory, executable, mixed change or missing evidence. Preserve named models and both sides of moves. |
+| X-04 | No spending threshold, speculative dollar savings, new paid controls for the weekly report, automatic merge or fixes bundled into the report PR. |
+| X-05 | No iOS execution on GitHub or substitute provider, even if CircleCI is unavailable. Avoid a dedicated job per suite and keep required check names stable. |
+
+## Discovery and research
+
+### Why start with evidence?
+
+On [main at 427dd0db6](https://github.com/kyleve/Stuff/tree/427dd0db6d81da9d8bdb490241dda7959b444901), [SwiftPM and Tuist selection](../../Tools/Testing/test_selection.py) already maps native roots to bundles. [The three npm workspaces](../../package.json) still sit at three different depths. [The installer fixture cache](../../.circleci/installer_snapshot_fixture.py) covers the website only because its parent directory is an input. A move can quietly break invalidation even if every import still resolves.
+
+The [#807 replay](https://github.com/kyleve/Stuff/pull/807) found 28 candidates across 421 first-parent changes. Pinned checks narrowed 24 and kept four full when installer data was missing. The proposed phases retain that caution. Replayed selections measure scope, not billed savings.
+
+### How expensive is an ownership check?
+
+On December 22, five consecutive local passes on the same Mac at `427dd0db6` covered 4,488 tracked paths and 30 logical iOS bundles. Each pass listed tracked names with `git ls-files -z`, rebuilt the graph from `read_package` and `read_projects`, read registered artwork, ran `validate_shortcuts` and called `Graph.select` once with all paths. Wall time came from Python’s monotonic performance counter.
+
+| Existing operation | Median of five |
+| --- | ---: |
+| List paths | 11.2 ms |
+| Build graph and load artwork | 185.3 ms |
+| Check shortcut overlap | 0.4 ms |
+| Select the combined diff | 186.0 ms |
+| Entire pass | 381.7 ms |
+
+The first total was 697.1 ms. These are independent medians. A combined selection can hide individual gaps. The sample excludes per-file explanations, history reads, new declarations, checkout and runner startup. It supports one indexed walk with a reused graph. [Phase 01](01-explain-ownership.md#acceptance-and-verification) measures the real audit before rollout.
+
+### Existing boundaries
+
+[CircleCI setup](../../.circleci/config.yml) checks out only `Tools` and `.circleci`. Linux can inspect pinned Git objects but cannot depend on a complete working tree or SwiftPM. The Mac owns native selection. [The verifier](../../.circleci/verify_coverage.py) proves what ran. [The report reader](../../Tools/Reports/ci_cost_selection.py) currently reduces that proof to a scope label.
+
+These are repository contracts. No external product claims or external research are required. Use the pins in [mise](../../.mise.toml), [Xcode](../../.xcode-version) and the lockfiles at execution time. Deterministic comparisons and identity checks cover the proposed read-only decisions. No new coordination protocol is planned. Reassess with the protocol skill before introducing mutable shared state or changing a modeled guarantee.
+
+### What will move?
+
+On 2026-12-22 at [29170c11c](https://github.com/kyleve/Stuff/tree/29170c11c40ad6ae0aa9974f98fd9027bf8a2743), the discovery pass found the following baselines. Counts describe that checkout. Refresh them against the last accepted phase before using them as migration checks.
+
+| Source | Observed inventory | Consequence |
+| --- | --- | --- |
+| Git modes and [public command tests](../../Tools/Tests/public_command_contract_test.rb) | 39 executable paths. 18 of the 22 root commands and both Where commands appear in the contract suite. | Check the four remaining root commands separately. An executable bit says nothing about its consumer. |
+| Python and Minitest discovery | 885 Python IDs in 81 tool modules, 153 Ruby cases in 23 files, 82 CircleCI cases in seven modules. RegionKit has 17 statically identified methods in three files. | Compare identities and verify RegionKit with its own dependencies. These are inventory counts, not a new test run. |
+| Git and the native graph on the Mac | 742 shared and 2,767 Where paths, including 148 specification files. SwiftPM has 23 products and 25 targets. The combined graph has 84 nodes and 282 direct edges. | Check resolved membership even when the number of targets is unchanged. |
+| Bundle and shard readers | 24 ordinary logical bundles, six snapshot bundles and 85 snapshot suites, plus the host macro tests. | Preserve the grouped libraries and every assignment, including the empty shard. |
+| Model manifests | 13 concerns and 108 cases, including 73 expected negative cases. | Compare exact expectations through the root move. |
+
+One current fallback is reproducible. In `git diff --raw f1138923d 29170c11c` the Flyover shell regression kept mode `100755` at the same path. The Mac preview for the whole PR named that script as its first unsafe input and selected full coverage. Other changes in the PR independently require broad coverage. [03](03-developer-tools.md#which-executable-edits-might-narrow-later) isolates examples before proposing any change to this rule.
+
+### What could a Reports edit avoid?
+
+At `29170c11c` the preview `./test --explain Tools/Reports/ci_cost_selection.py --json` assigned lint and Tool Tests. I compared that selection with Python discovery. The four `test_ci_cost*` modules contained 33 cases and `test_pr_change_counts` contained eight. The proposed row uses the same input and inventory. It illustrates the group size before adding consumers.
+
+| Same edit | Python cases in the tool suite | Required checks selected |
+| --- | --- | --- |
+| Current preview | All 885 | Lint & Formatting and Tool Tests |
+| After proof in 05 | 41 in Reports plus any outside consumers | Lint & Formatting and Tool Tests, plus any other consumer's required job |
+
+The current job also runs Ruby, CircleCI helpers and shard validation. Check each obligation independently. These counts alone cannot establish safe omissions or savings.
+
+The [observation code](../../Tools/CI/ci_observation.py) currently restores a flat test prefix. [Signing preflight](../../Tools/InstallerKit/signing_preflight.rb) checks optional app directories before validating them. The [CircleCI reader](../../Tools/Reports/ci_cost_circleci.py) joins workflow charges but discards attempt identities when constructing its summary. These are the main reasons to change discovery first, compare deployed callers and attach diagnostics before aggregating.
+
+### Why did #808 run full?
+
+I checked three artifacts from `29170c11c` on December 22. [GitHub classification](https://github.com/kyleve/Stuff/actions/runs/51113209978/job/157839287273) evaluated merge checkout `648d66843`. [CircleCI setup](https://app.circleci.com/workflow/d30a5db3-1c3c-499e-aedd-309397139a0f/job/e80552a8-a34e-4b5c-a648-73e1ee3020b2) evaluated the branch head. Both recorded `global_input` and the same five CircleCI file examples.
+
+[The CircleCI verifier](https://app.circleci.com/workflow/757eccd3-61b8-46e6-b18c-7f6a2a71d3d7/job/80b98f5f-c904-429d-b242-032b961c543b) reported all 24 unit bundles and 85 snapshot suites across six bundles. The setup job and pipeline matched the verifier's record even though the workflow IDs differed. The coverage record contains the words “Full validation requested by setup” in its fallback field. Treating any nonempty fallback field as a failure would misclassify this required full run. The [weekly example](05-weekly-audit.md#5-add-weekly-evidence-to-the-existing-tables) uses the recorded cause. This pre-merge sample leaves the first ordinary PR and changed-main nightly checks open.
+
+### Why move the selected web work?
+
+At [5dca58946](https://github.com/kyleve/Stuff/tree/5dca58946130b826c4caa71f9badb9e74549995a) the [GitHub job](../../.github/workflows/ci.yml) runs Flyover browsers and all three sites’ type checks and units even for a WhereCore edit. Selecting the right sites first avoids paying for that work. For the checks that remain, the owner chose CircleCI macOS for its speed and compatibility with the existing references.
+
+On December 22 we measured one full web job per runner on the same tree. All covered the same three workspaces, 141 unit tests and 364 browser cases, including five expected skips. Times include setup through verification and exclude queueing and upstream selection. Each block below represents about 30 seconds.
+
+| Runner and job | Elapsed | Job time | Compute / total credits | Outcome |
+| --- | --- | ---: | ---: | --- |
+| [GitHub xcode-27](https://github.com/kyleve/Stuff/actions/runs/51119186488/job/157863058042) | `████████████████████████` | 12m 02s | Unknown | Passed |
+| [CircleCI m4pro.medium](https://app.circleci.com/workflow/7ffffa7a-0842-48c9-a78a-d758a31d0b3d/job/22e63ae3-9d25-4b1c-a847-58cb9ccc10c5) | `███████████` | 5m 21s | 1,072 / 1,073 | Passed |
+| [CircleCI Linux large](https://app.circleci.com/workflow/90321a8d-027f-42f9-99ef-e6ee99c6a6d8/job/6f224534-5635-4405-a96d-5e489d619661) | `██████████████████████████████` | 14m 54s | 299 / 309 | Seven rendering failures |
+
+At the [historical rate](../../CI_COST.md#machines-and-rates), total job charges were about $0.64 on the CircleCI Mac and $0.19 on Linux. The weekly audit uses compute credits. Linux bundled browsers and needed 31 different images out of 52. A [fresh Linux worker](https://app.circleci.com/workflow/4e69ab7c-b802-4be7-8ef0-94b45ce81f57/job/7d179722-2a89-4a17-962e-06ca9962dbba) reproduced those 31 exactly and passed with temporary references. Keep the Mac images.
+
+The Mac saved 6m 41s on web. [Tool Tests](https://github.com/kyleve/Stuff/actions/runs/51119186488/job/157863057983) finished 6m 45s after GitHub web, so that change alone would have saved no time on #808. The existing read-only CircleCI client listed the Mac trial’s job and four artifacts without credentials. The trials excluded production handoff and focused routes. [Phase 05](05-weekly-audit.md#3-run-selected-web-suites-on-one-circleci-mac) verifies those boundaries separately.
+
+How often would both browser suites run? Among the 24 most recent successful PR runs of `ci.yml` through [run 4412](https://github.com/kyleve/Stuff/actions/runs/51119186488), one needed a retry and three skipped web. Of the 20 remaining jobs, nine ran Flyover browsers alone, nine ran Mosaic browsers alone and two ran both. This December 21–22 sample spans different selection policies and excludes failures. It describes recent usage only. Measure the actual mix after rollout.
+
+## Planning horizon
+
+The owner requested executable detail for all remaining phases after the first suite inventory and Web migration. Start each in order after authorization and acceptance of its predecessor. The live comparisons in [01](01-explain-ownership.md#resume-point) gate rule retirement in 05. They do not prevent preparation, mechanical moves or report work. The first scheduled audit with the updated automation can only be verified after the collector lands.
+
+## Shared decisions
+
+The owner selected the five-phase order and inference-first ownership on December 22. Grouping sites helps discovery. Keeping only a central list would repeat the problem when a new site appears. Putting a declaration in every directory would duplicate build metadata. Prefer inferred edges, a small number of additive exceptions and one shared policy that decides how to run checks.
+
+During migration, keep the existing decision as a coverage floor and compare the new result on the same inputs. Every move includes its callers, documentation, tests and rollback. The policy changes separately from mechanical moves. Refresh links in active plans when their targets move and preserve historical evidence with commit links.
+
+On 2026-12-22 the owner expanded the earlier focus on existing worker flags to include the commands inside each job. This replaces the assumption that current job boundaries are fixed. Keep required check identities stable. Compare assignments in 01. During each migration, remove verified repeats while covering the same suites in the same environments. Defer new skips and changes to worker groupings until 05. In 05 place all selected web work for an attempt on one CircleCI Mac, including on full runs. A proven empty web selection uses no web Mac.
+
+## Questions and resolutions
+
+### Q-01
+
+**How far should weekly remediation go?** The owner answered on 2026-12-22 that a clear cause should also produce a separate fix PR. This settles R-08 in [phase 05](05-weekly-audit.md#when-to-prepare-a-fix). It supersedes a report-only interpretation. Status is `closed` after integration and review on 2026-12-22. No remaining blocker.
+
+### Q-02
+
+**Which ownership findings should block?** The owner answered on 2026-12-22 that gaps should warn, invalid declarations and unsafe skips should block, and uncertainty must keep full coverage. This settles R-03 and R-04 in [phase 01](01-explain-ownership.md#which-findings-stop-a-pr) and [phase 05](05-weekly-audit.md). Status is `closed` after integration and review on 2026-12-22. No remaining blocker.
+
+### Q-03
+
+**Should we revisit job boundaries, and where does iOS run?** On 2026-12-22 the owner approved mapping tests to jobs and cleaning up job boundaries, with CircleCI required for iOS because of its timely Xcode availability. R-09, R-10 and X-05 apply to the [suite inventory](01-explain-ownership.md#map-suites-to-workers), execution in 02–04 and [adoption in 05](05-weekly-audit.md#retire-one-rule-at-a-time). Status is `closed` after [review](#plan-review) on 2026-12-22. No remaining blocker.
+
+### Q-04
+
+**Where should tool tests live?** The owner answered on 2026-12-22. Status is `closed` after [review](#plan-review) on the same date. Put each group's tests beside its code, including `Tools/Reports/Tests`. Keep shared fixtures in `Tools/Tests`. R-06 requires changing discovery and named imports together before moving the first test. This replaces the provisional flat test layout in [03](03-developer-tools.md#2-change-discovery-before-moving-the-first-test).
+
+### Q-05
+
+**Should the old Where commands remain available?** The owner answered on 2026-12-22. Status is `closed` after [review](#plan-review) on the same date. Update all repository callers and remove the original `Where/` directory. The two relocated commands are the explicit exception to compatibility for old paths in [04](04-apple-and-specifications.md#4-move-the-rest-of-where-together). R-07 keeps their flags and effects. Root launchers stay stable.
+
+### Q-06
+
+**Should both browser suites share a Mac?** On 2026-12-22 the owner initially approved one matched split comparison with modest overhead for a meaningful gain. After [the provider trial](#why-move-the-selected-web-work), the owner accepted a longer combined job and withdrew the second Mac. This supersedes the experiment in the earlier revision. [Phase 05](05-weekly-audit.md#3-run-selected-web-suites-on-one-circleci-mac) uses one web Mac per selected attempt and no benchmark trigger. Status is `closed` for R-10 after [review](#plan-review) on the same date.
+
+### Q-07
+
+**How far should tool selection narrow once owners are proven?** The owner answered on 2026-12-22. Status is `closed` after [review](#plan-review) on the same date. A Reports edit must run Reports tests and every proven downstream consumer under existing required job names. [03](03-developer-tools.md#give-each-tool-suite-a-visible-owner) establishes the groups. [05](05-weekly-audit.md#retire-one-rule-at-a-time) enables verified reductions for R-01, R-08 and R-09.
+
+### Q-08
+
+**Where should BroadwayCatalog and RegionViewer live?** The owner answered on 2026-12-22. Status is `closed` after [review](#plan-review) on the same date. Keep each developer app beside its family. [04](04-apple-and-specifications.md#one-family-after-the-move) keeps BroadwayCatalog under Broadway and RegionViewer under Where for R-07. This resolves the possible exception to grouping by family.
+
+### Q-09
+
+**When should web validation move to CircleCI macOS?** On 2026-12-22 the owner chose phase 05 alongside per-site selection, after 03 and 04. The [measured full runs](#why-move-the-selected-web-work) informed the choice. Replace the assumed GitHub Mac placement in [05](05-weekly-audit.md#3-run-selected-web-suites-on-one-circleci-mac). Skip web for proven unrelated edits, include every affected site and downstream consumer, and keep full coverage for shared or uncertain inputs. Status is `closed` for R-01, R-03, R-09 and R-10 after [review](#plan-review) on the same date. This request changes the plan on #808 only.
+
+## Plan review
+
+- Readability, 2026-12-22 at `427dd0db6` — A fresh reader reviewed each of the five pages independently before the overview. They found ambiguity in the blocking rule, executable cutover, project layout and retry accounting. New installer, Where and retry examples and a clearer phase boundary resolved these issues on a second read of all six pages.
+- Technical review, 2026-12-22 at `427dd0db6` with #807 at `3df6e794e` — A separate reviewer checked the five-phase dependency chain, scope and execution detail in 01 and 02. A generic full fallback could hide a Mac-only violation. Documentation reuse could overlook an inherited declaration. The editor move missed a publishing dependency. The revised plans specify the required failure paths, both merge trees, publication root and regression checks. The reader and technical reviewer rechecked 01 and 02. Clarified the Node pin and separated scheduled follow-up from pre-merge checks.
+- Job assignment revision, 2026-12-22 against `8f1556edb` and the same source revisions — An independent reader found it unclear when duplicate calls would disappear or a browser split could ship. They rechecked all six pages after the Flyover example clarified what changes in 01, 02 and 05, then checked the handling of missing results.
+- A separate technical reviewer checked all five phases and the overview. They found that a passing wrapper could hide a missing suite and a full CircleCI run could lose a setup violation. They rechecked the required results and failure cases, and the distinction between projected and measured browser costs. The final source check covered Playwright projects, pinned diffs with local manifests and the reuse callback. No outstanding findings for 01 or 02. Later phases were outlines at that review.
+- On 2026-12-22 at `29170c11c`, the independent readability reviewer read 03, 04 and 05 individually before the overview. They found ambiguities around duplicate publication tests, family commands and the timing of live checks. They rechecked all four pages after the named-case, launcher and weekly examples were added and the rollout order clarified. No remaining readability findings.
+- A separate technical reviewer checked all six pages against `29170c11c` and main `f1138923d` on 2026-12-22. The first draft tied local runs to GitHub variables, missed the InstallerKit test contract and could collide with CreditKit's host tests. Other findings covered path-sensitive reports, capture receipts, skipped native jobs and Mac-only diagnostics. The reader rechecked the updated explanations. The technical reviewer rechecked those fixes, the web experiment and rollout order. All decisions in Q-04 through Q-08 are integrated.
+- The review at `29170c11c` covered sources, links, dependencies, guidance and selection previews. It preceded the separate provider trials. Post-merge checks remain open.
+
+### Web runner revision
+
+On 2026-12-22 at `5dca58946`, an independent reader reviewed 05, the 02 follow-up and this overview. The Flyover example now distinguishes skipped iOS from required web work. The reader rechecked the single Mac decision, fresh execution, reuse and both nightly milestones.
+
+A separate technical reviewer reproduced the recent job counts and found that a retry could mix attempts and a manual control could test a different merge tree. The revised plan requires an explicit empty assignment, one identified pipeline for fresh work, matching trees for cost comparisons and verification of the web result even when iOS skips. The reviewer rechecked those changes. The live provider handoff and nightly remain execution checks.
+
+## Review and delivery
+
+Current proposal **Select affected sites and run web checks on CircleCI macOS** · `af856041-013f-45b4-9067-2c58c75fd623` · [planning PR #808](https://github.com/kyleve/Stuff/pull/808) · phases 03, 04 and 05. [Implementation PR #808](https://github.com/kyleve/Stuff/pull/808) adopts this revision for 03, 04 and the independent work in 05. The 02 record links the later web decision.
+
+Previous proposal **Move tools and Apple families, then verify narrower selection** · `2a79bf81-2a4d-4b92-92f1-758fa0d3d9c5` · [planning PR #808](https://github.com/kyleve/Stuff/pull/808) · phases 03, 04 and 05. This revision resolved the layout and weekly investigation decisions and proposed the now retired split comparison.
+
+Previous proposal **Map suites to CI jobs** · `6772d972-97c3-4486-8e26-ade02537ca3f` · [planning PR #808](https://github.com/kyleve/Stuff/pull/808) · phases 01–05. This revision adds explicit suite assignment and CircleCI ownership. [Implementation PR #808](https://github.com/kyleve/Stuff/pull/808) adopts this revision for 01 and 02.
+
+Initial proposal **Repository layout and test ownership** · `ea1f0eb1-19a9-4f72-b0c3-49ebce3ae8ec` · phases 01, 02, 03, 04 and 05. [Planning PR #808](https://github.com/kyleve/Stuff/pull/808) contains the [reviewed proposal](https://github.com/kyleve/Stuff/tree/1557ed770c36d0ccd8476fe089d7766f1c7e9f36/Plans/2026-12-22-repository-ownership). Record the implementing PR and adopted revision with each phase. Continue this series in its open PR, linking back after merge.
+
+## Outcome
+
+Phases 01–04 are implemented on [#808](https://github.com/kyleve/Stuff/pull/808). Use `./Apple/Apps/Where/install` and `./Apple/Apps/Where/archive` in private scripts. [Phase 05](05-weekly-audit.md#outcome) compares assignments and collects weekly evidence. The proposed skips, web provider switch and automation update remain blocked on live evidence. GitHub runs web checks. Hosted iOS stays on CircleCI.
+
+The coordinating agent owned local selection, integration and reporting on `codex/repository-ownership-plan` in worktree `8a1a`. The declarations, jobs and iosproof agents contributed Linux policy, GitHub execution checks and CircleCI verification respectively on this same branch. The site_inventory and phase1check agents checked the job inventory and release gates.

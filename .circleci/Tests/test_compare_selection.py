@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import compare_selection as compare
 import selection
 from verify_coverage import assignments
-from Tools.Tests import test_ci_actions_evidence
+from Tools.CI.Tests import test_ci_actions_evidence
 
 
 class ComparisonTests(unittest.TestCase):
@@ -61,6 +61,7 @@ class ComparisonTests(unittest.TestCase):
                 "assignment": full,
                 "full": full,
                 "requested": "full",
+                "violation": False,
             },
         )
         for mock in (

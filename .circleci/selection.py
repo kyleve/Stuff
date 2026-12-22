@@ -14,15 +14,18 @@ import sys
 import xml.etree.ElementTree as ET
 
 import test_artifacts
-from ci_paths import TLA_SPEC_NAME
-from grouped_tests import GroupedTestSuites
-from repository import repository_root
-from snapshot_shards import execution_partition, load_plan
-from test_selection import declarations, read_projects, validate_shortcuts
+from Tools.CI.ci_paths import TLA_SPEC_NAME
+from Tools.Testing.grouped_tests import GroupedTestSuites
+from Tools.repository import repository_root
+from Tools.Testing.snapshot_shards import execution_partition, load_plan
+from Tools.Testing.test_selection import declarations, read_projects
+from Tools.CI.ci_circleci_policy import record, setup_result
+from Tools.CI.ci_suites import native_omissions
+from Tools.CI.ci_controls import RUNTIME
 
 ROOT = repository_root(__file__)
 BUILD = ROOT / "ci-test-build"
-VERSION = 2
+VERSION = 3
 # "test-only" restores full production runs. "compare" restores all full runs.
 POLICY = "production"
 UNITS = "Stuff-iOS-FullTests"
@@ -38,6 +41,8 @@ def git(*args):
 
 
 def identity(env):
+    if env.get("CIRCLECI") != "true" or env.get("GITHUB_ACTIONS") == "true":
+        raise ValueError("Hosted iOS coverage requires CircleCI")
     checkout = git("rev-parse", "HEAD")
     if checkout != env["CI_CHECKOUT_SHA"] or (
         env["CI_EVENT"] == "pull_request"
@@ -50,13 +55,20 @@ def identity(env):
         for key in ("CI_PIPELINE_ID", "CIRCLE_WORKFLOW_ID", "CI_REPOSITORY")
     ):
         raise ValueError("Missing validation identity")
+    setup = setup_result(env)
+    if env["CI_VALIDATION_SCOPE"] not in {"full", "candidate"}:
+        raise ValueError("Unexpected native build scope")
     return {
         "version": VERSION,
+        "provider": "circleci",
+        "xcode": (ROOT / ".xcode-version").read_text().strip(),
+        "runtime": RUNTIME,
+        "setup": setup,
         "policy": POLICY,
         "pipeline": env["CI_PIPELINE_ID"],
         "workflow": env["CIRCLE_WORKFLOW_ID"],
         "repository": env["CI_REPOSITORY"],
-        "scope": env.get("CI_VALIDATION_SCOPE", "full"),
+        "scope": env["CI_VALIDATION_SCOPE"],
         "event": env["CI_EVENT"],
         "pr": env.get("CI_PR_NUMBER", ""),
         "base": env.get("CI_BASE_SHA", ""),
@@ -64,6 +76,29 @@ def identity(env):
         "head": checkout,
         "tree": git("rev-parse", "HEAD^{tree}"),
     }
+
+
+def validate_mac(event, env, *, simulator=True):
+    # The Linux verifier reconstructs the pins from the same checkout.
+    # Only Mac jobs can attest to the installed Xcode and selected runtime.
+    if env.get("CI_VALIDATED_XCODE") != event["xcode"] or (
+        simulator and env.get("CI_VALIDATED_RUNTIME") != event["runtime"]
+    ):
+        raise ValueError("Missing or mismatched CircleCI Xcode or simulator runtime")
+
+
+def preflight(env):
+    path = BUILD.parent / "ci-build-decision.json"
+    record(path, env, "preflight", "full", "unavailable_evidence")
+    event = identity(env)
+    reason = {
+        "violation": "invalid_policy",
+        "checked": "pending_preview",
+        "control": "intentional_full",
+        "unavailable": "unavailable_evidence",
+    }[event["setup"]["result"]]
+    record(path, env, "preflight", event["scope"], reason)
+    return event
 
 
 def full_assignment(root):
@@ -167,6 +202,54 @@ def eligible(event):
     )
 
 
+def preview_violation(report):
+    explanation = report["explanation"]
+    if (
+        type(explanation["version"]) is not int
+        or explanation["version"] != 1
+        or type(explanation["violation"]) is not bool
+    ):
+        raise ValueError("Invalid ownership comparison")
+    if explanation["violation"]:
+        return True
+    # A successful preview can still drop a consumer while keeping selected
+    # and skipped bundles disjoint. Check its actual assignments before use.
+    if report["mode"] in ("affected", "empty"):
+        return bool(native_omissions(report))
+    return False
+
+
+def comparison_report(arguments, *, audit=False):
+    try:
+        output = subprocess.check_output(["./test", *arguments], cwd=ROOT, timeout=180)
+    except subprocess.CalledProcessError as error:
+        # A blocking comparison can still return a complete JSON finding.
+        if error.returncode == 1 and error.output:
+            data = json.loads(error.output, object_pairs_hook=unique_fields)
+            finding = data if audit else data["explanation"]
+            if finding["violation"] is True:
+                return data
+        raise
+    return json.loads(output, object_pairs_hook=unique_fields)
+
+
+def audit_ownership():
+    data = comparison_report(["--audit-ownership", "--json"], audit=True)
+    if (
+        type(data["format_version"]) is not int
+        or data["format_version"] != 1
+        or type(data["violation"]) is not bool
+    ):
+        raise ValueError("Invalid ownership audit")
+    try:
+        save(BUILD / "ownership-audit.json", data)
+    except OSError:
+        print("Could not save ownership audit diagnostics.", file=sys.stderr)
+    if data["violation"]:
+        print("Ownership audit findings:", json.dumps(data["errors"]), file=sys.stderr)
+    return data["violation"]
+
+
 def preview(event, full):
     if not eligible(event):
         return None, None, "Full validation requested by setup"
@@ -174,20 +257,13 @@ def preview(event, full):
         event["merge_base"] = git("merge-base", "--all", event["base"], event["head"])
         if not SHA.fullmatch(event["merge_base"]):
             raise ValueError("Ambiguous merge base")
-        output = subprocess.check_output(
-            [
-                "./test",
-                "--dry-run",
-                "--json",
-                "--base",
-                event["base"],
-                "--head",
-                event["head"],
-            ],
-            cwd=ROOT,
-            timeout=180,
+        report = comparison_report(
+            ["--dry-run", "--json", "--base", event["base"], "--head", event["head"]]
         )
-        report = json.loads(output, object_pairs_hook=unique_fields)
+        if preview_violation(report):
+            # Even a proposal missing its entire assignment must not lose
+            # the finding in candidate()'s ordinary "unavailable" fallback.
+            return report, None, "Native ownership violation"
         return report, candidate(report, event, full), report["fallback_reason"]
     except (
         ValueError,
@@ -230,6 +306,8 @@ def requested_scope(event, report, proposed, full):
         proposed
         and eligible(event)
         and report["mode"] == "affected"
+        and report.get("explanation", {}).get("baseline")
+        not in ("full", "nightly", "review")
         and (POLICY == "production" or (POLICY == "test-only" and report["tests_only"]))
         and (proposed["units"] or proposed["snapshots"])
     ):
@@ -257,16 +335,48 @@ def required_schemes(assignment, env):
 
 
 def prepare(env):
-    event = identity(env)
+    event = preflight(env)
+    path = BUILD.parent / "ci-build-decision.json"
+    record(path, env, "inventory", "full", "unavailable_evidence")
+    validate_mac(event, env)
     full = full_assignment(ROOT)
     report, proposed, fallback = preview(event, full)
-    # A new root can bypass this builder on *future* PRs. Validate the
-    # graph when introducing or changing policy, even on forced full runs.
-    if fallback:
-        validate_shortcuts(ROOT)
     requested, assignment = requested_scope(event, report, proposed, full)
+    # A new shortcut can bypass this builder on future PRs. Full runs,
+    # including manual and nightly controls, always check the entire graph.
+    violation = event["setup"]["result"] == "violation" or (
+        report is not None and preview_violation(report)
+    )
+    reason = "unavailable_evidence"
+    examples = ()
+    if report is not None:
+        reason = report["explanation"].get("reason", requested)
+        examples = report.get("unowned_paths") or report.get("changed_paths", ())
+    elif event["setup"]["result"] == "control":
+        reason = "intentional_full"
+    elif event["scope"] == "full" and event["setup"]["result"] == "checked":
+        reason = "setup_full"
+    record(
+        path,
+        env,
+        "builder",
+        requested,
+        "invalid_policy" if violation else reason,
+        examples,
+    )
+    audit = None
+    if requested == "full":
+        try:
+            audit = audit_ownership()
+        except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError):
+            record(path, env, "audit", requested, "unavailable_evidence", examples)
+            raise
+    if audit:
+        record(path, env, "audit", requested, "invalid_policy", examples)
     selection = {
         "event": event,
+        "audit_violation": audit,
+        "violation": violation or audit is True,
         "builder": env["CIRCLE_WORKFLOW_JOB_ID"],
         "url": env["CIRCLE_BUILD_URL"],
         "report": report,
@@ -287,7 +397,18 @@ def prepare(env):
         )
     if fallback:
         print("Full coverage reason:", json.dumps(fallback))
-    if report:
+    if report and violation:
+        explanation = report["explanation"]
+        print(
+            "Ownership findings:",
+            json.dumps(
+                explanation.get("errors", [])
+                if explanation["violation"]
+                else native_omissions(report)
+            ),
+            file=sys.stderr,
+        )
+    elif report:
         for name in report["selected"]:
             print(name, json.dumps(report["reasons"][name]))
         print(
@@ -317,8 +438,16 @@ def validate_event(selection, env):
         raise ValueError("Stale builder selection")
     full = full_assignment(ROOT)
     proposed = selection["candidate"]
+    violation = actual["setup"]["result"] == "violation"
     if report is not None:
-        if (
+        if preview_violation(report):
+            violation = True
+            if (
+                proposed is not None
+                or selection["fallback"] != "Native ownership violation"
+            ):
+                raise ValueError("Invalid policy violation fallback")
+        elif (
             not SHA.fullmatch(actual["merge_base"])
             or selection["fallback"] != report["fallback_reason"]
             or candidate(report, actual, full) != proposed
@@ -327,6 +456,14 @@ def validate_event(selection, env):
     elif proposed is not None or not selection["fallback"]:
         raise ValueError("Unexplained missing preview")
     requested, assignment = requested_scope(actual, report, proposed, full)
+    audit = selection["audit_violation"]
+    if (
+        (requested == "full" and type(audit) is not bool)
+        or (requested != "full" and audit is not None)
+        or selection["violation"] is not (violation or audit is True)
+        or (selection["violation"] and requested != "full")
+    ):
+        raise ValueError("Inconsistent native ownership result")
     if (
         selection["full"] != full
         or selection["requested"] != requested
@@ -339,6 +476,7 @@ def validate_event(selection, env):
 def builder_selection(env):
     selection = read_record(BUILD / "selection.json")
     validate_event(selection, env)
+    validate_mac(selection["event"], env)
     if selection["builder"] != env["CIRCLE_WORKFLOW_JOB_ID"]:
         raise ValueError("Builder identity changed")
     return selection
@@ -415,6 +553,7 @@ def assigned(data, worker, env):
 
 def worker_command(env, worker, *, run):
     selection = load_selection(env, mac=not run)
+    validate_mac(selection["event"], env, simulator=run)
     names = assigned(selection["assignment"], worker, env)
     path = Path(env["TEST_WORKDIR"]) / "assignment.txt"
     content = "".join(name + "\n" for name in names)
@@ -436,7 +575,7 @@ def worker_command(env, worker, *, run):
         [
             "--shared",
             "--os",
-            "27.2",
+            RUNTIME,
             "--test-artifacts",
             str(BUILD),
             "--skip-architecture",
@@ -484,6 +623,7 @@ def coverage(xml, expected, proposed, snapshots, *, full=None):
 def compare(env, worker, xml):
     path = BUILD / "selection.json"
     selection = load_selection(env, mac=False)
+    validate_mac(selection["event"], env, simulator=xml is not None)
     snapshots = worker == "snapshots"
     index = int(env["CIRCLE_NODE_INDEX"]) if snapshots else 0
     expected = set(assigned(selection["assignment"], worker, env))
@@ -537,6 +677,7 @@ def compare(env, worker, xml):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(required=True, dest="command")
+    commands.add_parser("preflight")
     commands.add_parser("prepare")
     commands.add_parser("bind")
     commands.add_parser("build")
@@ -548,7 +689,9 @@ def main():
     for name in ("units", "snapshots"):
         commands.add_parser(name).add_argument("junit", type=Path)
     args = parser.parse_args()
-    if args.command == "prepare":
+    if args.command == "preflight":
+        preflight(os.environ)
+    elif args.command == "prepare":
         prepare(os.environ)
     elif args.command == "bind":
         bind(os.environ)

@@ -11,8 +11,8 @@ import selection
 from verify_coverage import worker_coverage
 
 sys.path.insert(0, str(selection.ROOT))
-from Tools.ci_actions_evidence import validated_actions_run
-from Tools.ci_changes import classify_diff
+from Tools.CI.ci_actions_evidence import validated_actions_run
+from Tools.CI.ci_changes import classify_diff
 
 
 def merge_tree(event, decision, checkout):
@@ -45,9 +45,9 @@ def merge_tree(event, decision, checkout):
 
 
 def actions(event, models, run, response, checkout):
-    config = json.loads((selection.ROOT / "Tools/ci-validation-jobs.json").read_text())[
-        "github_actions"
-    ]
+    config = json.loads(
+        (selection.ROOT / "Tools/CI/ci-validation-jobs.json").read_text()
+    )["github_actions"]
     decision = classify_diff(
         selection.ROOT, event["base"], event["head"], pull_request=True
     )
@@ -82,7 +82,7 @@ def summarize(path, run, jobs, workers, checkout=None):
         or event["scope"] != "candidate"
         or not re.fullmatch(r"[1-9][0-9]*", event["pr"])
         or type(event["version"]) is not int
-        or event["version"] not in (1, selection.VERSION)
+        or event["version"] not in (1, 2, selection.VERSION)
         or event["policy"] != ("compare" if event["version"] == 1 else selection.POLICY)
         or (event["version"] != 1 and builder.get("full") != full)
         or event["head"] != event["pr_head"]
@@ -104,7 +104,9 @@ def summarize(path, run, jobs, workers, checkout=None):
 
     # Production edits still run full under test-only filtering. A filtered
     # request cannot serve as a control, even if it selected every bundle.
-    if event["version"] == selection.VERSION:
+    if event["version"] == selection.VERSION and builder["violation"] is not False:
+        raise ValueError("Unsafe ownership comparison")
+    if event["version"] >= 2:
         requested, _ = selection.requested_scope(
             event, builder["report"], builder["candidate"], full
         )

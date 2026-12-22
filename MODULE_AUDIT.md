@@ -124,36 +124,36 @@ Changed means source/test/resource content changed, not full acceptance re-verif
 
 | Module | Source | Test/support | Image suite | Source/test/resource comparison |
 | --- | ---: | ---: | ---: | --- |
-| [BroadwayCatalog](Shared/Broadway/BroadwayCatalog/README.md) | 1 | 1 | 0 | Unchanged |
-| [BroadwayCore](Shared/Broadway/BroadwayCore/README.md) | 22 | 14 | 0 | Changed; bounded screening |
-| [BroadwayUI](Shared/Broadway/BroadwayUI/README.md) | 13 | 6 | 0 | Changed; bounded screening |
-| [CreditKit](Shared/CreditKit/README.md) | 2 | 3 | 0 | Unchanged |
-| [Flyover](Shared/Flyover/README.md) | 61 | 22 | 1 | Changed; bounded screening |
-| [Inspector](Shared/Inspector/README.md) | 31 | 16 | 1 | Unchanged |
-| [InstallerKit](Shared/InstallerKit/README.md) | 10 | 11 | 0 | Changed; bounded screening |
-| [InstallerKitUI](Shared/InstallerKitUI/README.md) | 32 | 13 | 5 | Changed; bounded screening |
-| [JournalKit](Shared/JournalKit/README.md) | 2 | 3 | 0 | Changed; bounded screening |
-| [LifecycleKit](Shared/LifecycleKit/README.md) | 8 | 10 | 0 | Changed; bounded screening |
-| [LifecycleKitUI](Shared/LifecycleKitUI/README.md) | 6 | 4 | 0 | Unchanged |
-| [PeriscopeCore](Shared/Periscope/PeriscopeCore/README.md) | 53 | 49 | 0 | Changed; bounded screening |
-| [PeriscopeMacros](Shared/Periscope/PeriscopeMacros/README.md) | 6 | 4 | 0 | Unchanged |
-| [PeriscopeTools](Shared/Periscope/PeriscopeTools/README.md) | 33 | 28 | 1 | Changed; bounded screening |
-| [PeriscopeUI](Shared/Periscope/PeriscopeUI/README.md) | 1 | 2 | 0 | Unchanged |
-| [SnapshotKit](Shared/SnapshotKit/README.md) | 17 | 13 | 0 | Unchanged |
-| [SnapshotKitTesting](Shared/SnapshotKitTesting/README.md) | 33 | 35 | 0 | Unchanged |
-| [StuffTestHost](Shared/StuffTestHost/README.md) | 2 | 0 | 0 | Unchanged |
-| [TestHostSupport](Shared/TestHostSupport/README.md) | 2 | 0 | 0 | Unchanged |
-| [RegionKit](Where/RegionKit/README.md) | 22 | 15 | 0 | Unchanged |
-| [RegionViewer](Where/RegionViewer/README.md) | 1 | 0 | 0 | Unchanged |
-| [Where](Where/Where/README.md) | 9 | 7 | 0 | Changed; bounded screening |
-| [WhereCore](Where/WhereCore/README.md) | 194 | 140 | 0 | Changed; bounded screening |
-| [WhereCrashReporting](Where/WhereCrashReporting/README.md) | 3 | 2 | 0 | Unchanged |
-| [WhereIntents](Where/WhereIntents/README.md) | 15 | 9 | 0 | Unchanged |
-| [WherePresentation](Where/WherePresentation/README.md) | 8 | 5 | 0 | Unchanged |
-| [WhereShareExtension](Where/WhereShareExtension/README.md) | 6 | 0 | 0 | Unchanged |
-| [WhereUI](Where/WhereUI/README.md) | 501 | 250 | 76 | Changed; bounded screening |
-| [WhereWidgetUI](Where/WhereWidgetUI/README.md) | 11 | 3 | 0 | Changed; bounded screening |
-| [WhereWidgets](Where/WhereWidgets/README.md) | 10 | 0 | 0 | Changed; bounded screening |
+| [BroadwayCatalog](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/Broadway/BroadwayCatalog/README.md) | 1 | 1 | 0 | Unchanged |
+| [BroadwayCore](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/Broadway/BroadwayCore/README.md) | 22 | 14 | 0 | Changed; bounded screening |
+| [BroadwayUI](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/Broadway/BroadwayUI/README.md) | 13 | 6 | 0 | Changed; bounded screening |
+| [CreditKit](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/CreditKit/README.md) | 2 | 3 | 0 | Unchanged |
+| [Flyover](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/Flyover/README.md) | 61 | 22 | 1 | Changed; bounded screening |
+| [Inspector](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/Inspector/README.md) | 31 | 16 | 1 | Unchanged |
+| [InstallerKit](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/InstallerKit/README.md) | 10 | 11 | 0 | Changed; bounded screening |
+| [InstallerKitUI](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/InstallerKitUI/README.md) | 32 | 13 | 5 | Changed; bounded screening |
+| [JournalKit](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/JournalKit/README.md) | 2 | 3 | 0 | Changed; bounded screening |
+| [LifecycleKit](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/LifecycleKit/README.md) | 8 | 10 | 0 | Changed; bounded screening |
+| [LifecycleKitUI](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/LifecycleKitUI/README.md) | 6 | 4 | 0 | Unchanged |
+| [PeriscopeCore](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/Periscope/PeriscopeCore/README.md) | 53 | 49 | 0 | Changed; bounded screening |
+| [PeriscopeMacros](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/Periscope/PeriscopeMacros/README.md) | 6 | 4 | 0 | Unchanged |
+| [PeriscopeTools](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/Periscope/PeriscopeTools/README.md) | 33 | 28 | 1 | Changed; bounded screening |
+| [PeriscopeUI](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/Periscope/PeriscopeUI/README.md) | 1 | 2 | 0 | Unchanged |
+| [SnapshotKit](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/SnapshotKit/README.md) | 17 | 13 | 0 | Unchanged |
+| [SnapshotKitTesting](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/SnapshotKitTesting/README.md) | 33 | 35 | 0 | Unchanged |
+| [StuffTestHost](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/StuffTestHost/README.md) | 2 | 0 | 0 | Unchanged |
+| [TestHostSupport](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Shared/TestHostSupport/README.md) | 2 | 0 | 0 | Unchanged |
+| [RegionKit](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Where/RegionKit/README.md) | 22 | 15 | 0 | Unchanged |
+| [RegionViewer](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Where/RegionViewer/README.md) | 1 | 0 | 0 | Unchanged |
+| [Where](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Where/Where/README.md) | 9 | 7 | 0 | Changed; bounded screening |
+| [WhereCore](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Where/WhereCore/README.md) | 194 | 140 | 0 | Changed; bounded screening |
+| [WhereCrashReporting](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Where/WhereCrashReporting/README.md) | 3 | 2 | 0 | Unchanged |
+| [WhereIntents](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Where/WhereIntents/README.md) | 15 | 9 | 0 | Unchanged |
+| [WherePresentation](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Where/WherePresentation/README.md) | 8 | 5 | 0 | Unchanged |
+| [WhereShareExtension](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Where/WhereShareExtension/README.md) | 6 | 0 | 0 | Unchanged |
+| [WhereUI](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Where/WhereUI/README.md) | 501 | 250 | 76 | Changed; bounded screening |
+| [WhereWidgetUI](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Where/WhereWidgetUI/README.md) | 11 | 3 | 0 | Changed; bounded screening |
+| [WhereWidgets](https://github.com/kyleve/Stuff/blob/b8ce6a3af8ff75dd676b5c6df5f1beb5fd1417a6/Where/WhereWidgets/README.md) | 10 | 0 | 0 | Changed; bounded screening |
 
 **Totals:** 30 production leaf modules, **1,115 source files, 665 test/support files and 84 leaf image-suite files**.
 December 14 totals were 30 / 1,080 / 656 / 80. Two unwired JournalBenchmark prototype sources remain excluded. Tools adds one image suite.

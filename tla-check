@@ -2,7 +2,7 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-specs_root="$repo_root/Where/Specifications"
+specs_root="$repo_root/Specifications/Where"
 
 tlc_version="1.7.4"
 tlc_sha256="936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
@@ -21,7 +21,7 @@ Usage: ./tla-check [--list] [SPEC ...]
        ./tla-check --review-at COMMIT [--repository CHECKOUT] [--witness CASE 'PREDICATE'] SPEC_OR_FOLDER
 
 Generate and run TLA+ model checks declared under
-Where/Specifications/*/manifest.json.
+Specifications/Where/*/manifest.json.
 With no SPEC names, every discoverable spec is checked.
 
 Options:
@@ -75,30 +75,10 @@ ensure_tools() {
     export MISE_CONFIG_DIR="$tool_root/mise/config"
 }
 
-discover_specs() {
-    find "$specs_root" -mindepth 2 -maxdepth 2 -name manifest.json -print \
-        | while IFS= read -r manifest; do
-            basename "$(dirname "$manifest")"
-        done \
-        | sort
-}
-
-list_specs() {
-    local names
-    names="$(discover_specs)"
-    if [[ -z "$names" ]]; then
-        echo "No specs found under $specs_root" >&2
-        exit 1
-    fi
-    printf '%s\n' "$names"
-}
-
-validate_spec_name() {
-    local name="$1"
-    if [[ ! -f "$specs_root/$name/manifest.json" ]]; then
-        echo "error: unknown spec '$name' (no manifest at $specs_root/$name/manifest.json)" >&2
-        exit 1
-    fi
+# Discovery and named runs check the same files as affected selection before
+# downloading anything or allowing the checker to copy a concern directory.
+validate_specs() {
+    (cd "$repo_root" && python3 -m Tools.TLA.tla_selection "$@")
 }
 
 run_spec() {
@@ -107,11 +87,10 @@ run_spec() {
     local manifest="$spec_dir/manifest.json"
     local run_dir
 
-    validate_spec_name "$spec_name"
     run_dir="$(mktemp -d "$runs_dir/${spec_name}.XXXXXX")"
 
     echo "==> $spec_name"
-    python3 "$repo_root/Tools/tla_check.py" \
+    python3 "$repo_root/Tools/TLA/tla_check.py" \
         "$manifest" "$spec_dir" "$run_dir" "$jar_path" \
         "$tlc_version" "$pcal_version" "$java_version" "$tlc_sha256"
 }
@@ -167,34 +146,42 @@ main() {
         [[ ${#specs[@]} -eq 1 && "${specs[0]}" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_./-]*$ && "$list_only" = false ]] || { usage >&2; exit 2; }
         ensure_tools
         local capture_dir model_folder="${specs[0]}"
-        if [[ "$model_folder" != */* ]]; then model_folder="Where/Specifications/$model_folder"; fi
         capture_dir="$(mktemp -d "$runs_dir/capture.XXXXXXXX")"
-        (cd "$repo_root" && python3 -m Tools.tla_capture "${capture_repo:-$repo_root}" "$capture_dir" "$jar_path" \
+        (cd "$repo_root" && python3 -m Tools.TLA.tla_capture "${capture_repo:-$repo_root}" "$capture_dir" "$jar_path" \
             "$review_commit" "$model_folder" "$witness_case" "$witness_condition")
         return
     fi
     if [[ -n "$witness_case" || -n "$capture_repo" ]]; then usage >&2; exit 2; fi
     if $list_only; then
-        list_specs
+        validate_specs
         exit 0
     fi
 
     if [[ ${#specs[@]} -eq 0 ]]; then
-        while IFS= read -r name; do
-            specs+=("$name")
-        done < <(discover_specs)
-        if [[ ${#specs[@]} -eq 0 ]]; then
+        local names
+        names="$(validate_specs)"
+        if [[ -z "$names" ]]; then
             echo "No specs found under $specs_root" >&2
             exit 1
         fi
+        while IFS= read -r name; do
+            specs+=("$name")
+        done <<<"$names"
+    else
+        validate_specs "${specs[@]}"
     fi
 
     ensure_tools
 
-    local spec failed=false
+    local spec failed=false status
     for spec in "${specs[@]}"; do
+        status=0
         if ! run_spec "$spec"; then
             failed=true
+            status=1
+        fi
+        if [[ "${CI_OBSERVE_SUITES:-}" == true ]]; then
+            python3 -m Tools.CI.ci_observation result "tla:$spec" "$status" || failed=true
         fi
     done
 

@@ -11,13 +11,13 @@ import tempfile
 from Tools.InstallerKit.installer_installation import site_url
 from Tools.InstallerKit.installer_site_data import prepare_site
 from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
-from Tools.repository import repository_root
-from Tools.astro_site import astro_command as site_command, stage_workspace
+from Tools.repository import INSTALLER_WORKSPACE, MOSAIC_WORKSPACE, repository_root
+from Tools.Web.astro_site import astro_command as site_command, stage_workspace
 
 
 SOURCE_ROOT = repository_root(__file__)
-ASTRO_ROOT = SOURCE_ROOT / "Tools/InstallerKit/Site"
-MOSAIC_ROOT = SOURCE_ROOT / "SubwayMosaic"
+ASTRO_ROOT = SOURCE_ROOT / INSTALLER_WORKSPACE
+MOSAIC_ROOT = SOURCE_ROOT / MOSAIC_WORKSPACE
 BUILD_ROOT = ASTRO_ROOT / ".build"
 
 

@@ -3,7 +3,7 @@
 
 import sys
 
-from Tools.prototype import main
+from Tools.Web.prototype import main
 
 if __name__ == "__main__":
     sys.exit(main())

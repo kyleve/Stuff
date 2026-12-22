@@ -41,7 +41,7 @@ Native runs include Bumper Bowling. `--architecture-only` selects it alone.
 Unit-capable scopes include the backup-upgrader regression. `--all` and `--everything` also include host-side `PeriscopeMacrosTests`; snapshot-only scopes include neither.
 Use `--skip-host-tests` only when another invocation owns those checks. Artifact consumers and CircleCI delegates follow their CI configuration.
 
-Tool changes also need the applicable [direct/public-command checks](../../../Tools/README.md#testing); shell changes use `./shellcheck`.
+Run `python3 -m Tools.Testing.tool_tests` for both tool languages, or add `--group Reports` for a group. Tool changes also need the applicable [direct/public-command checks](../../../Tools/README.md#testing); shell changes use `./shellcheck`.
 
 ## Snapshots
 

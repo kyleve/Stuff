@@ -14,7 +14,7 @@ The archive command supplies `iCloudContainerEnvironment` to Xcode at export.
 Before CircleCI stages the IPA for upload, it checks the host executable’s signed iCloud environment.
 A provisioning profile can authorize both databases, so inspecting the profile alone would miss a wrong export.
 Apps without this setting keep Xcode’s default export behavior.
-See [Where setup](../../Where/DISTRIBUTION.md#one-time-setup) for the shared signing repository and Apple account checklist.
+See [Where setup](../../Apple/Apps/Where/DISTRIBUTION.md#one-time-setup) for the shared signing repository and Apple account checklist.
 
 The [app library](https://kyleve.github.io/Stuff/apps/) at `/apps/` shows only the latest successful `main` build for each app.
 `/apps/<app-id>/` lists that app's PR builds.
@@ -23,7 +23,7 @@ Apps appear after their first publication or retirement receipt.
 App cards show their icon, version, download size, and publication date.
 Build pages add the minimum iOS version, source commit, workflow run, bundle ID, and release notes.
 
-The same Pages deployment includes [Station Type](../../SubwayMosaic/README.md) under `/subway-tile/` and [Flyover atlases](../../Shared/Flyover/README.md#daily-web-publication) under `/flyover/`.
+The same Pages deployment includes [Station Type](../../Web/SubwayMosaic/README.md) under `/subway-tile/` and [Flyover atlases](../../Apple/Shared/Flyover/README.md#daily-web-publication) under `/flyover/`.
 All paths are relative to the feed's directory. The update catalog and manifests stay at `updates.json` and `manifests/` so installed builds keep their existing update URLs.
 The publishers share `Tools/circleci_pipeline.py` for pipeline polling and artifact selection.
 InstallerKit retains its signed-IPA validation and publication policy. Flyover uses a separate unsigned capture workflow.
@@ -94,7 +94,7 @@ Each app has a separate GitHub artifact and concurrency group.
 
 ### Automated signing setup
 
-Use the shared [Apple account and signing setup](../../Where/DISTRIBUTION.md#one-time-setup) first.
+Use the shared [Apple account and signing setup](../../Apple/Apps/Where/DISTRIBUTION.md#one-time-setup) first.
 Complete phase 1 for each new app, even when the team already distributes other apps.
 `./signing setup` creates or refreshes certificates and profiles through Match. It does not create Apple App IDs or configure capabilities.
 Match fails if a required bundle identifier does not exist on the selected team.
@@ -162,11 +162,11 @@ Existing IPAs retain their embedded profiles and device lists.
 
 ### Optional in-app updates
 
-Link [InstallerKit](../../Shared/InstallerKit/README.md) and implement `UpdatePreferencesStoring` with device-local storage.
+Link [InstallerKit](../../Apple/Shared/InstallerKit/README.md) and implement `UpdatePreferencesStoring` with device-local storage.
 Construct one `UpdateService` and `UpdateModel` at the composition root.
 Gate permitted audiences, tests, demo mode, and foreground requests in the host.
 Bind the Settings badge to `needsAttention`.
-Link [InstallerKitUI](../../Shared/InstallerKitUI/README.md) and present `AppUpdatesView(model:branding:)` in the app's navigation stack.
+Link [InstallerKitUI](../../Apple/Shared/InstallerKitUI/README.md) and present `AppUpdatesView(model:branding:)` in the app's navigation stack.
 Supply an `AppUpdateBranding` with the localized name, subtitle, and an optional icon from the app's asset bundle.
 Custom presentations can render `state` and use the validated `installURL` directly.
 
@@ -174,6 +174,7 @@ Custom presentations can render `state` and use the validated `installURL` direc
 It selects enabled registrations from trusted `main` and calls `installer-distribute-app.yml` on `main` for each app.
 On a normal push to `main`, the Where Dev controller skips signing when both the push and the changes since the last published main build qualify for [Subway Mosaic checks](../README.md#subway-mosaic-changes).
 The second comparison catches native changes when a web push supersedes an earlier build.
+Both ranges must include an actual editor change. A guide can trigger web tests on its own without qualifying for a signing skip. Rendered Markdown and fixture inputs still count.
 The controller keeps the archive on forced pushes, missing history, a failed or pending build, or an unverifiable release.
 Manual dispatches and labeled PRs keep their normal behavior. Pages publishes the website independently.
 
@@ -182,12 +183,12 @@ The installer uses the shared CircleCI transport, which preserves HTTP errors fo
 Pipeline and workflow discovery retry HTTP 404 responses within the polling deadline.
 The selected source supplies build code, but never the signing descriptor, Fastfile, Gemfile, or controller.
 
-[Where's setup guide](../../Where/DISTRIBUTION.md) lists its signing secrets and device checks.
+[Where's setup guide](../../Apple/Apps/Where/DISTRIBUTION.md) lists its signing secrets and device checks.
 New apps reuse publication and update logic. They do not need another site or a copy of the Swift engine.
 
 ## Website development
 
-[The Astro project](Site/README.md) contains the Astro templates and local preview commands.
+[The Astro project](../../Web/InstallerKit/README.md) contains the Astro templates and local preview commands.
 Python owns catalog validation and install manifests. Astro renders the pages from validated input.
 Local previews and WebKit snapshots share deterministic catalogs and the production templates.
 WebKit retains every page state at phone baseline. Index, app, and channel layouts

@@ -114,8 +114,10 @@ def file_category(path, original, status):
     ):
         return "Tests"
     if path.suffix == ".tla" or (
-        len(directories) >= 2
-        and directories[-2] == "specifications"
+        (
+            directories[-2:-1] == ("specifications",)
+            or (len(directories) == 3 and directories[0] == "specifications")
+        )
         and (path.suffix == ".cfg" or path.name == "manifest.json")
     ):
         return "TLA+"
@@ -151,10 +153,22 @@ def file_category(path, original, status):
 def framework_name(path):
     # Historical diffs can include modules absent from the current checkout.
     directories = PurePosixPath(os.fsdecode(path)).parts[:-1]
-    if directories[:3] == ("Shared", "Flyover", "Web"):
+    if directories[:3] == ("Shared", "Flyover", "Web") or directories[:2] == (
+        "Web",
+        "Flyover",
+    ):
         return "Flyover Web"
-    if directories[:3] == ("Tools", "InstallerKit", "Site"):
+    if directories[:3] == ("Tools", "InstallerKit", "Site") or directories[:2] == (
+        "Web",
+        "InstallerKit",
+    ):
         return "InstallerKit Site"
+    if (
+        len(directories) >= 2
+        and directories[0] == "Web"
+        and directories[1].isidentifier()
+    ):
+        return directories[1]
     for index, directory in enumerate(directories):
         if directory.lower() in {"sources", "tests", "snapshottests"}:
             # Never interpolate arbitrary Git paths into Markdown table cells.
