@@ -293,7 +293,7 @@ class ActionsEvidenceTests(unittest.TestCase):
         self.populate(Decision("documentation", ""))
         self.jobs["Tool Tests"]["steps"] = [
             {
-                "name": "Python tool tests",
+                "name": "Python and Ruby tool tests",
                 "status": "completed",
                 "conclusion": "success",
             }

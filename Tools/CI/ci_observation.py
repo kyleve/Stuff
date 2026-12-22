@@ -1,11 +1,13 @@
 """Observe hosted child commands and bind results to the current attempt."""
 
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import unittest
 
 from Tools.CI.ci_actions_evidence import step_flags
@@ -67,8 +69,11 @@ def by_step(root, flags, *, verify_tools=False):
             f"npm:stuff-web-tooling:{script}"
             for script in ("lint:python", "lint:web", "lint:css", "format:python:check")
         ],
-        "Python tool tests": ["python:Tools/Tests", *PUBLICATION],
-        "Ruby tool tests": ["ruby:Tools/Tests"],
+        "Python and Ruby tool tests": [
+            "python:Tools/Tests",
+            *PUBLICATION,
+            "ruby:Tools/Tests",
+        ],
         "CircleCI helper tests": ["python:.circleci/Tests"],
         "Snapshot shard plan": ["snapshot-shards:check"],
         "RegionKit boundary converter tests": [
@@ -87,6 +92,7 @@ def by_step(root, flags, *, verify_tools=False):
         # Local full-suite previews keep their aggregate labels. On the
         # runner even a full job needs an execution result for every group.
         files = _tool_files(root, selection)
+        children["Python and Ruby tool tests"] = []
         for language in ("python", "ruby"):
             selected = _language_files(files, language)
             suites = _group_ids(selected, language)
@@ -97,7 +103,7 @@ def by_step(root, flags, *, verify_tools=False):
                 selection == "all" or "InstallerKit" in files.values()
             ):
                 suites.extend(PUBLICATION)
-            children[f"{language.title()} tool tests"] = suites
+            children["Python and Ruby tool tests"].extend(suites)
     enabled = step_flags(flags)
     steps = catalog()["steps"]
     return {
@@ -256,13 +262,58 @@ def run_tests(args, env, *, tools=False):
     return status
 
 
+def run_tool_languages(env):
+    """Run each language in its own process and reconcile both sets of receipts."""
+
+    def run(language):
+        # The child runners append to a fixed filename. Isolate their files
+        # until both exit so a failed runner cannot hide the other's results.
+        with tempfile.TemporaryDirectory(dir=env["RUNNER_TEMP"]) as directory:
+            child = {**env, "RUNNER_TEMP": directory}
+            process = subprocess.run(
+                [sys.executable, "-m", "Tools.CI.ci_observation", "tools", language],
+                env=child,
+                capture_output=True,
+            )
+            path = results_path(child)
+            return language, process, path.read_bytes() if path.exists() else b""
+
+    failed = False
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        for language, process, results in workers.map(run, ("python", "ruby")):
+            print(f"::group::{language.title()} tool tests", flush=True)
+            sys.stdout.buffer.write(process.stdout)
+            sys.stderr.buffer.write(process.stderr)
+            sys.stderr.flush()
+            print("::endgroup::", flush=True)
+            with results_path(env).open("ab") as stream:
+                stream.write(results)
+            if process.returncode or not results:
+                print(
+                    f"{language} tool tests did not complete successfully",
+                    file=sys.stderr,
+                )
+                failed = True
+    return int(failed)
+
+
 def main(args, env):
     identity(env)
     mode, *args = args
+    if mode == "setup":
+        from Tools.CI.tool_consumers import tool_setup
+
+        setup = tool_setup(repository_root(__file__), env.get("CI_TOOL_GROUPS"))
+        with Path(env["GITHUB_OUTPUT"]).open("a") as output:
+            for name, required in setup.items():
+                print(f"{name}={str(required).lower()}", file=output)
+        return 0
     if mode == "verify":
         return verify_job(repository_root(__file__), env)
     if mode == "models":
         return verify_job(repository_root(__file__), env, models=args)
+    if mode == "tools" and not args:
+        return run_tool_languages(env)
     if mode in {"tools", "unittest"}:
         return run_tests(args, env, tools=mode == "tools")
     if mode == "run":

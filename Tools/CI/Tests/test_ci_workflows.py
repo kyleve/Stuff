@@ -13,7 +13,7 @@ import subprocess
 import unittest
 
 from Tools.CI import ci_observation, web_evidence
-from Tools.CI.ci_changes import Decision
+from Tools.CI.ci_changes import Decision, path_inputs
 from Tools.CI.ci_decision import record_classification
 from Tools.repository import repository_root
 from Tools.CI.Tests.ci_test_support import GitRepository
@@ -581,17 +581,12 @@ fi
     def test_verified_groups_and_pipeline_are_recorded_only_after_success(self):
         jobs = self.github["jobs"]
         tools = jobs["test-tools"]
-        for language in ("python", "ruby"):
-            step = next(
-                s
-                for s in tools["steps"]
-                if s.get("name") == f"{language.title()} tool tests"
-            )
-            self.assertEqual(
-                step["run"], f"python3 -m Tools.CI.ci_observation tools {language}"
-            )
-            self.assertNotIn("if", step)
-            self.assertNotIn("continue-on-error", step)
+        step = next(
+            s for s in tools["steps"] if s.get("name") == "Python and Ruby tool tests"
+        )
+        self.assertEqual(step["run"], "python3 -m Tools.CI.ci_observation tools")
+        self.assertNotIn("if", step)
+        self.assertNotIn("continue-on-error", step)
         self.assertEqual(tools["steps"][-2]["name"], "Verify tool suites")
         web = jobs["test-web"]
         for job, name, field in (
@@ -1047,6 +1042,39 @@ fi
         )
         return decision
 
+    def test_tool_installs_require_a_proven_skip(self):
+        steps = self.github["jobs"]["test-tools"]["steps"]
+        setup = next(step for step in steps if step.get("id") == "setup")
+        self.assertEqual(setup["run"], "python3 -m Tools.CI.ci_observation setup")
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "setup"
+            subprocess.run(
+                ["bash", "-e", "-c", setup["run"]],
+                cwd=repository_root(__file__),
+                env={
+                    "PATH": os.environ["PATH"],
+                    "GITHUB_OUTPUT": str(output),
+                    "GITHUB_JOB": "test-tools",
+                    "GITHUB_REPOSITORY": "owner/repo",
+                    "GITHUB_SHA": "a" * 40,
+                    "GITHUB_RUN_ID": "17",
+                    "GITHUB_RUN_ATTEMPT": "1",
+                    "RUNNER_TEMP": temporary,
+                    "CI_TOOL_GROUPS": "Reports",
+                },
+                check=True,
+            )
+            self.assertEqual(
+                output.read_text().splitlines(), ["npm=false", "bundler=false"]
+            )
+        for name, key in (
+            ("Install site dependencies", "npm"),
+            ("Install locked Ruby dependencies", "bundler"),
+        ):
+            step = next(step for step in steps if step.get("name") == name)
+            self.assertLess(steps.index(setup), steps.index(step))
+            self.assertEqual(step["if"], f"steps.setup.outputs.{key} != 'false'")
+
     def test_report_edit_runs_reports_and_its_downstream_tests(self):
         with tempfile.TemporaryDirectory() as directory:
             repo = GitRepository(directory)
@@ -1085,7 +1113,7 @@ fi
                 "CI_TOOL_GROUPS": groups,
             }
             for step in job["steps"]:
-                if step.get("name") in {"Python tool tests", "Ruby tool tests"}:
+                if step.get("name") == "Python and Ruby tool tests":
                     result = subprocess.run(
                         ["bash", "-e", "-c", step["run"]],
                         cwd=repo.root,
@@ -1124,18 +1152,41 @@ fi
         production = "Apple/Apps/Where/WhereCore/Sources/Core.swift"
         test = "Apple/Apps/Where/WhereCore/Tests/Replica.swift"
         reader = "MrReview/App/Sources/Scene.swift"
-        cases = (
-            ("pull_request", ["README.md"], web, ""),
-            ("pull_request", [model], web, "Lifecycle"),
-            ("pull_request", audit, tools, ""),
-            ("pull_request", [".circleci/Tests/test_worker.py"], tools, ""),
-            ("pull_request", [".agents/skills/demo/agents/openai.yaml"], tools, ""),
+
+        def check_workers(decision, event, workers, specs):
+            self.assertEqual(decision["tla_specs"], specs)
+            values = self.worker_values(decision)
+            values["github.event_name"] = event
+            self.assertEqual(self.selected_workers(values), workers)
+            self.assert_worker_steps_match_evidence(workers, decision, values)
+
+        # Exercise path combinations directly against the workflow conditions.
+        # The pinned runs below cover Git, the shell steps and model verification.
+        for paths, workers, specs in (
+            ([model], web, "Lifecycle"),
+            ([".circleci/Tests/test_worker.py"], tools, ""),
+            ([".agents/skills/demo/agents/openai.yaml"], tools, ""),
             (
-                "pull_request",
                 ["Web/Flyover/src/app.ts", "Tools/Tests/test_flyover.py", model],
                 tools,
                 "Lifecycle",
             ),
+            ([".bumper/Sources/Rules.swift", production], all_workers, ""),
+            (["Tools/Tests/command_test.rb", model], tools, "Lifecycle"),
+            ([*audit, production], all_workers, ""),
+            ([production], all_workers, ""),
+            ([editor], web, ""),
+            ([editor, model], web, "Lifecycle"),
+            ([editor, production], all_workers, ""),
+        ):
+            with self.subTest(paths=paths):
+                check_workers(
+                    path_inputs(paths).outputs(), "pull_request", workers, specs
+                )
+
+        cases = (
+            ("pull_request", ["README.md"], web, ""),
+            ("pull_request", audit, tools, ""),
             (
                 "pull_request",
                 ["BumperBowling.swift", ".bumper/Tests/Rules.swift"],
@@ -1143,25 +1194,8 @@ fi
                 "",
             ),
             ("pull_request", [".circleci/snapshot-shards.json"], all_workers, ""),
-            (
-                "pull_request",
-                [".bumper/Sources/Rules.swift", production],
-                all_workers,
-                "",
-            ),
-            (
-                "pull_request",
-                ["Tools/Tests/command_test.rb", model],
-                tools,
-                "Lifecycle",
-            ),
-            ("pull_request", [*audit, production], all_workers, ""),
             ("pull_request", [test, model], all_workers, "Lifecycle"),
-            ("pull_request", [production], all_workers, ""),
-            ("pull_request", [editor], web, ""),
-            ("pull_request", [editor, model], web, "Lifecycle"),
             ("pull_request", [reader, model], review, "Lifecycle"),
-            ("pull_request", [editor, production], all_workers, ""),
             ("pull_request", [".github/workflows/ci.yml"], all_workers, ""),
             ("pull_request", [], all_workers, "Another Lifecycle"),
             ("workflow_dispatch", ["README.md"], all_workers, "Another Lifecycle"),
@@ -1178,15 +1212,16 @@ fi
             )
             checker.chmod(0o755)
             repo = GitRepository(root)
+            head = repo.base
             for index, (event, paths, workers, specs) in enumerate(cases):
                 with self.subTest(event=event, paths=paths):
-                    base = repo.git("rev-parse", "HEAD")
+                    base = head
                     for path in paths:
                         repo.write(path, f"change {index}")
                     head = repo.commit() if paths else base
                     output = Path(directory) / f"output-{index}"
                     decision = self.workflow_decision(repo, base, head, event, output)
-                    self.assertEqual(decision["tla_specs"], specs)
+                    check_workers(decision, event, workers, specs)
                     if event == "schedule":
                         self.assertEqual(decision["selection"], "nightly")
                         self.assertEqual(
@@ -1197,10 +1232,6 @@ fi
                             },
                             set(),
                         )
-                    values = self.worker_values(decision)
-                    values["github.event_name"] = event
-                    self.assertEqual(self.selected_workers(values), workers)
-                    self.assert_worker_steps_match_evidence(workers, decision, values)
 
     def test_nightly_credentials_only_reach_the_pinned_native_controller(self):
         jobs = self.github["jobs"]

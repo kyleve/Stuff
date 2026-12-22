@@ -1,4 +1,5 @@
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
+from functools import cache
 import io
 import json
 from pathlib import Path
@@ -8,14 +9,15 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools.Tests.Fixtures.installer_update_site_snapshots import (
-    main,
-    offline_html,
-    pages,
-)
+from Tools.Tests.Fixtures import installer_update_site_snapshots as snapshots
 from Tools.Tests.Fixtures.installer_update_fixtures import catalog, REPO, FEED_URL
 from Tools.InstallerKit.installer_update_site import render_site
 from Tools.repository import repository_root
+
+
+# The command and the state assertions share one independent render of all nine
+# catalogs. The command still builds the actual fixtures in a fresh process.
+reference_pages = cache(snapshots.pages)
 
 
 class InstallerUpdateSiteSnapshotsTests(unittest.TestCase):
@@ -39,15 +41,15 @@ class InstallerUpdateSiteSnapshotsTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stderr, "")
             self.assertIn("Generated", result.stdout)
-            self.assertEqual(json.loads(output.read_text()), pages())
+            expected = reference_pages()
+            self.assertEqual(json.loads(output.read_text()), expected)
             output.write_text("outdated")
-            self.assertEqual(
-                subprocess.run(
-                    args, cwd=temporary, env=environment, capture_output=True
-                ).returncode,
-                0,
-            )
-            self.assertEqual(json.loads(output.read_text()), pages())
+            with (
+                patch.object(snapshots, "pages", return_value=expected),
+                redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(snapshots.main(["--output", str(output)]), 0)
+            self.assertEqual(json.loads(output.read_text()), expected)
             help_result = subprocess.run(
                 [*command, "--help"],
                 cwd=temporary,
@@ -63,19 +65,22 @@ class InstallerUpdateSiteSnapshotsTests(unittest.TestCase):
             output = Path(temporary) / "pages.json"
             output.write_text("previous fixtures")
             with (
+                patch.object(
+                    snapshots, "pages", return_value=[{"name": "Index", "html": "new"}]
+                ),
                 patch(
                     "Tools.Tests.Fixtures.installer_update_site_snapshots.os.replace",
                     side_effect=OSError("disk full"),
                 ),
                 redirect_stderr(io.StringIO()) as stderr,
             ):
-                self.assertEqual(main(["--output", str(output)]), 1)
+                self.assertEqual(snapshots.main(["--output", str(output)]), 1)
             self.assertIn("disk full", stderr.getvalue())
             self.assertEqual(output.read_text(), "previous fixtures")
             self.assertEqual(list(Path(temporary).iterdir()), [output])
 
     def test_state_matrix_contains_real_installs_retirement_and_empty_states(self):
-        fixtures = {page["name"]: page["html"] for page in pages()}
+        fixtures = {page["name"]: page["html"] for page in reference_pages()}
         self.assertEqual(
             set(fixtures),
             {
@@ -117,7 +122,7 @@ class InstallerUpdateSiteSnapshotsTests(unittest.TestCase):
         import base64
 
         files = render_site(catalog(), REPO, FEED_URL)
-        html = offline_html(files, "apps/index.html")
+        html = snapshots.offline_html(files, "apps/index.html")
         assets = {
             path: data for path, data in files.items() if path.startswith("assets/")
         }
@@ -137,4 +142,4 @@ class InstallerUpdateSiteSnapshotsTests(unittest.TestCase):
             "index.html": b'<link rel="stylesheet" href="/Stuff/_astro/missing.css">'
         }
         with self.assertRaises(KeyError):
-            offline_html(files, "index.html")
+            snapshots.offline_html(files, "index.html")

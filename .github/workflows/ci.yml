@@ -194,15 +194,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
-      # Site publication tests build Astro fixtures through the shared launcher.
+      - name: Select tool dependencies
+        id: setup
+        run: python3 -m Tools.CI.ci_observation setup
       - name: Install site dependencies
+        if: steps.setup.outputs.npm != 'false'
         run: mise exec -- npm ci
       - name: Install locked Ruby dependencies
+        if: steps.setup.outputs.bundler != 'false'
         run: BUNDLE_PATH=vendor/bundle BUNDLE_FROZEN=true mise exec -- bundle install
-      - name: Python tool tests
-        run: python3 -m Tools.CI.ci_observation tools python
-      - name: Ruby tool tests
-        run: python3 -m Tools.CI.ci_observation tools ruby
+      - name: Python and Ruby tool tests
+        run: python3 -m Tools.CI.ci_observation tools
       - name: RegionKit boundary converter tests
         if: ${{ needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_boundary_tests != 'false' }}
         run: |

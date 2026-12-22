@@ -93,8 +93,9 @@ class ToolObservationTests(unittest.TestCase):
             ),
         )
         self.env["GITHUB_SHA"] = self.repo.commit()
-        self.assertIn("summary", self.command("tools", "python"))
-        self.assertIn("ran Ruby", self.command("tools", "ruby", CI_TOOL_GROUPS="all"))
+        output = self.command("tools")
+        self.assertIn("summary", output)
+        self.assertIn("ran Ruby", output)
         self.other_steps()
         self.verify("all")
         self.verify("InstallerKit Other Reports")
@@ -108,6 +109,29 @@ class ToolObservationTests(unittest.TestCase):
         self.command("tools", "ruby")
         self.other_steps()
         self.verify("all", error=f"unverified: {ci_observation.PUBLICATION[0]}")
+
+    def test_either_language_failure_blocks_the_combined_step(self):
+        groups = "Other Reports"
+        path = "Tools/Reports/Tests/test_report.py"
+        good = (self.repo.root / path).read_text()
+        self.repo.write(
+            path, good.replace("print('summary')", "self.fail('bad summary')")
+        )
+        self.command("tools", CI_TOOL_GROUPS=groups, error="bad summary")
+        self.assertIn("ruby:group:Other", self.results.read_text())
+        self.results.unlink()
+        self.repo.write(path, good)
+        self.repo.write(
+            "Tools/Other/Tests/example_test.rb",
+            'require "minitest/autorun"\nclass Example < Minitest::Test\n'
+            '  def test_case; flunk "bad Ruby"; end\nend\n',
+        )
+        self.command(
+            "tools", CI_TOOL_GROUPS=groups, error="ruby tool tests did not complete"
+        )
+        self.assertIn("python:group:Reports", self.results.read_text())
+        self.other_steps()
+        self.verify(groups, error="failure: ruby:group:Other")
 
     def test_missing_duplicated_and_failing_groups_cannot_verify(self):
         for groups, error in (

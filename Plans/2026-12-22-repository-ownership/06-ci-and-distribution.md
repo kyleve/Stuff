@@ -34,6 +34,8 @@ Revert a failing step with its workflow and readers. Restore full preparation or
 
 2. Removed the old web host route, duplicate worker outputs, test-only switch and legacy comparison formats. Retained full comparison and current evidence. Passed 180 focused CI tests, 81 CircleCI helper tests and 48 workflow tests after upgrading checkout and mise.
 
+3. On the same Mac the 140 matched Python cases fell from 122.0s to 71.7s summed across cases. Running the languages together took 291s versus 379s serial. All 1,028 Python and 154 Ruby cases passed in both trials, plus two new regression tests in the concurrent trial. Kept concurrency with isolated results and tested failure of either process. A Reports checkout without npm or Bundler installs passed 74 cases, 81 helpers, 85 shard assignments and explicit empty Ruby verification. All 17 RegionKit converter tests passed separately.
+
 ## Resume point
 
 Implement steps 1–4 in order. Record verification and delivery here.
