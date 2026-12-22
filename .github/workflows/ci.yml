@@ -309,7 +309,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: flyover-browser-failures
-          path: Shared/Flyover/Web/test-results
+          path: Web/Flyover/test-results
           if-no-files-found: ignore
           retention-days: 7
 

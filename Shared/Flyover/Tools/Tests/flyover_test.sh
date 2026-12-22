@@ -511,15 +511,15 @@ chmod +x "$STANDARD_CACHE_PYTHON_BIN/python3"
 REAL_PYTHON="$(command -v python3)"
 
 CLEAN_REPO="$TEMP/clean-repo"
-mkdir -p "$CLEAN_REPO/Shared/Flyover/Web/src/scripts" "$CLEAN_REPO/Shared/Flyover/Web/src/styles"
+mkdir -p "$CLEAN_REPO/Web/Flyover/src/scripts" "$CLEAN_REPO/Web/Flyover/src/styles"
 mkdir -p "$CLEAN_REPO/Tools"
 mkdir -p "$CLEAN_REPO/.github"
 cp "$ROOT/.github/flyover-apps.json" "$CLEAN_REPO/.github/flyover-apps.json"
 cp "$ROOT/flyover" "$CLEAN_REPO/flyover"
 cp "$ROOT"/Tools/flyover_*.py "$CLEAN_REPO/Tools/"
 cp "$ROOT/Tools/repository.py" "$CLEAN_REPO/Tools/"
-cp "$ROOT/Shared/Flyover/Web/src/scripts/viewer.ts" "$CLEAN_REPO/Shared/Flyover/Web/src/scripts/viewer.ts"
-cp "$ROOT/Shared/Flyover/Web/src/styles/styles.css" "$CLEAN_REPO/Shared/Flyover/Web/src/styles/styles.css"
+cp "$ROOT/Web/Flyover/src/scripts/viewer.ts" "$CLEAN_REPO/Web/Flyover/src/scripts/viewer.ts"
+cp "$ROOT/Web/Flyover/src/styles/styles.css" "$CLEAN_REPO/Web/Flyover/src/styles/styles.css"
 chmod +x "$CLEAN_REPO/flyover"
 git -C "$CLEAN_REPO" init -q
 git -C "$CLEAN_REPO" add .

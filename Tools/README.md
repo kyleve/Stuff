@@ -284,7 +284,7 @@ The [input table](ci_paths.py) pairs each path with the local checks and CI work
 | `*_test.rb` in [Tests/](Tests/) and skill metadata at `.agents/skills/<name>/agents/openai.yaml` | Ruby tool tests | None |
 | `test_*.py` in [.circleci/Tests/](../.circleci/Tests/) | CircleCI helper tests | None |
 | `BumperBowling.swift` and Swift files in `.bumper/Sources` and `.bumper/Tests` | Configuration, rule tests and lint | Bumper Bowling |
-| [Flyover Web](../Shared/Flyover/Web/) source, public assets, tests and Astro, TypeScript or Playwright configuration | Flyover command tests | Web Checks & Tests, including browser and command regressions |
+| [Flyover Web](../Web/Flyover/) source, public assets, tests and Astro, TypeScript or Playwright configuration | Flyover command tests | Web Checks & Tests, including browser and command regressions |
 
 Report modules and test files must be direct children with names made of letters, digits and underscores before the extension. Report names start with a letter. Both Git modes must describe regular, non-executable files or an absent file. The native graph rejects overlapping ownership when a new build input would bypass the Mac builder.
 

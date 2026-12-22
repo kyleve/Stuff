@@ -16,7 +16,7 @@ from Tools.flyover_artifact_access import open_artifact_root, open_file_beneath
 from Tools.repository import repository_root
 
 ROOT = repository_root(__file__)
-SITE = ROOT / "Shared/Flyover/Web"
+SITE = ROOT / "Web/Flyover"
 BUILD_ROOT = SITE / ".build"
 
 

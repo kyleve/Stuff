@@ -174,7 +174,7 @@ class CICircleCITests(unittest.TestCase):
 
     def test_independent_workers_skip_ios_but_never_hide_another_input(self):
         for path in (
-            "Shared/Flyover/Web/src/app.ts",
+            "Web/Flyover/src/app.ts",
             ".bumper/Tests/Rules.swift",
             ".circleci/Tests/test_worker.py",
         ):

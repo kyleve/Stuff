@@ -2,7 +2,7 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import astro from 'eslint-plugin-astro';
 
-const projects = ['Shared/Flyover/Web', 'Tools/InstallerKit/Site', 'Web/SubwayMosaic'];
+const projects = ['Web/Flyover', 'Tools/InstallerKit/Site', 'Web/SubwayMosaic'];
 export default [
     { ignores: ['**/node_modules/**', '**/.astro/**', '**/.build/**', '**/dist/**', '**/test-results/**'] },
     ...projects.flatMap(project => [

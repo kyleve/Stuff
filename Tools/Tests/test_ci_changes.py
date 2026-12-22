@@ -147,8 +147,8 @@ class CIChangesTests(unittest.TestCase):
         for path, expected in (
             ("Tools/InstallerKit/Site/Guide.md", "native"),
             ("Web/SubwayMosaic/tests/Guide.md", "mosaic"),
-            ("Shared/Flyover/Web/tests/Guide.md", "web"),
-            ("Shared/Flyover/Web/README.md", "documentation"),
+            ("Web/Flyover/tests/Guide.md", "web"),
+            ("Web/Flyover/README.md", "documentation"),
         ):
             with self.subTest(path=path):
                 base = self.repo.git("rev-parse", "HEAD")
@@ -192,18 +192,18 @@ class CIChangesTests(unittest.TestCase):
             ".agents/skills/example/other/openai.yaml",
             ".agents/skills/example/agents/other.yaml",
             ".bumper/Tests/Fixtures/Example.swift",
-            "Shared/Flyover/Web/package.json",
-            "Shared/Flyover/Web/.npmrc",
-            "Shared/Flyover/WebExtra/src/App.ts",
+            "Web/Flyover/package.json",
+            "Web/Flyover/.npmrc",
+            "Web/FlyoverExtra/src/App.ts",
         ):
             with self.subTest(path=path):
                 self.assertIsNone(ci_paths.independent_input(path))
 
     def test_independent_paths_require_unambiguous_ownership_and_regular_modes(self):
         for path, selection in (
-            ("Shared/Flyover/Web/src/pages/index.astro", "web"),
-            ("Shared/Flyover/Web/playwright.config.ts", "web"),
-            ("Shared/Flyover/Web/tests/browser/quality.spec.ts", "web"),
+            ("Web/Flyover/src/pages/index.astro", "web"),
+            ("Web/Flyover/playwright.config.ts", "web"),
+            ("Web/Flyover/tests/browser/quality.spec.ts", "web"),
             (".bumper/Sources/Rules.swift", "architecture"),
             (".circleci/Tests/test_worker.py", "tools"),
             (".agents/skills/demo/agents/openai.yaml", "tools"),
@@ -432,7 +432,7 @@ class CIChangesTests(unittest.TestCase):
             "Web/SubwayMosaicOther/src/app.ts",
             "package-lock.json",
             "eslint.config.mjs",
-            "Shared/Flyover/Web/src/app.ts",
+            "Web/Flyover/src/app.ts",
             "MrReview/App/Sources/Scene.swift",
             "Tools/ci_changes.py",
         ):
@@ -471,7 +471,7 @@ class CIChangesTests(unittest.TestCase):
         self.assertTrue(self.decision(base="").run_mosaic_browser)
         for path in (
             "package-lock.json",
-            "Shared/Flyover/Web/package.json",
+            "Web/Flyover/package.json",
             "Tools/astro_site.py",
             ".github/workflows/ci.yml",
         ):

@@ -30,6 +30,11 @@ class FrameworkNameTests(unittest.TestCase):
                 ("src/page.astro", "tests/ui.spec.ts"),
             ),
             (
+                "Web/Flyover",
+                "Flyover Web",
+                ("src/page.astro", "tests/ui.spec.ts"),
+            ),
+            (
                 "Tools/InstallerKit/Site",
                 "InstallerKit Site",
                 ("src/site.ts", "tests/site.test.ts"),

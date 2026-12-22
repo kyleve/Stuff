@@ -115,7 +115,7 @@ INDEPENDENT_INPUTS = (
     IndependentInput(".bumper/Sources", r"\w+\.swift", "architecture", RULE_CHECKS),
     IndependentInput(".bumper/Tests", r"\w+\.swift", "architecture", RULE_CHECKS),
     IndependentInput(
-        "Shared/Flyover/Web", SITE_FILES, "web", ("flyover command",), recursive=True
+        "Web/Flyover", SITE_FILES, "web", ("flyover command",), recursive=True
     ),
     IndependentInput(
         "Web/SubwayMosaic",

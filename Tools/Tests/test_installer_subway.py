@@ -129,7 +129,7 @@ class SubwayArchiveTests(unittest.TestCase):
 
     def test_editor_change_with_site_guides_still_skips_the_archive(self):
         self.repo.write("Tools/InstallerKit/Site/Guide.md", "Installer site guide")
-        self.repo.write("Shared/Flyover/Web/tests/Guide.md", "Flyover test guide")
+        self.repo.write("Web/Flyover/tests/Guide.md", "Flyover test guide")
         guides = self.repo.commit()
         self.repo.write("Web/SubwayMosaic/src/sign.ts", "third edit")
         self.head = self.repo.commit()

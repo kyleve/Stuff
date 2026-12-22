@@ -60,7 +60,7 @@ void test('fixed viewports retain dimensions across device profiles', () => {
 });
 
 void test('shared native wire fixture drives the catalog without browser device constants', () => {
-    const manifest = readManifest(JSON.parse(readFileSync(new URL('../../Tests/Fixtures/manifest-v1.json', import.meta.url), 'utf8')));
+    const manifest = readManifest(JSON.parse(readFileSync(new URL('../../../Shared/Flyover/Tests/Fixtures/manifest-v1.json', import.meta.url), 'utf8')));
     const catalog = createCatalog({ manifest, state: createSession(manifest), selectedVariants: new Map() });
     assert.deepEqual(catalog.captureViewportSize(manifest.screens[0]), manifest.profiles[0].viewportSize);
     assert.equal(catalog.imagePath(manifest.screens[0]), manifest.images[0].relativePath);

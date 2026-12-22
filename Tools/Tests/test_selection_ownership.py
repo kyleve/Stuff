@@ -17,7 +17,7 @@ class ShortcutTests(unittest.TestCase):
             (".circleci/Tests", ".circleci/Tests/test_worker.py"),
             (".bumper/Tests", ".bumper/Tests/Rules.swift"),
             (".agents/skills/new", ".agents/skills/new/agents/openai.yaml"),
-            ("Shared/Flyover/Web/src", "Shared/Flyover/Web/src/app.ts"),
+            ("Web/Flyover/src", "Web/Flyover/src/app.ts"),
         ):
             with self.subTest(root=root):
                 graph = Graph.read(
@@ -51,7 +51,7 @@ class ShortcutTests(unittest.TestCase):
             "Tools/Reports/*.py",
             "Tools/Tests/example_test.rb",
             ".circleci/Tests/*.py",
-            "Shared/Flyover/Web/src/assets/*.png",
+            "Web/Flyover/src/assets/*.png",
             "BumperBowling.swift",
             ".agents/skills/demo/agents/**",
             "Web/SubwayMosaic/src/*.swift",
@@ -294,7 +294,7 @@ class OwnershipPreviewTests(SelectionCommandFixture):
         self.assertFalse(self.fixture.test_work.exists())
 
     def test_mixed_independent_routes_keep_current_native_floor(self):
-        self.write("Shared/Flyover/Web/src/styles/base.css", "edit")
+        self.write("Web/Flyover/src/styles/base.css", "edit")
         self.write(".bumper/Tests/WhereProjectRulesTests.swift", "rule")
         info = self.preview()["explanation"]
         self.assertFalse(info["violation"])
@@ -338,7 +338,7 @@ class OwnershipPreviewTests(SelectionCommandFixture):
         )
 
     def test_declaration_inside_a_web_source_root_requires_full_validation(self):
-        path = "Shared/Flyover/Web/src/.ciconfig"
+        path = "Web/Flyover/src/.ciconfig"
         self.write(path, '{"version":1,"alsoTests":["UITests"]}')
         report = self.preview()
         self.assertEqual("full", report["mode"])

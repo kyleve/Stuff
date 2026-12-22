@@ -336,7 +336,7 @@ mise exec -- npm ci
 
 Astro updates the viewer after source changes. Captured images remain fixed until the next export.
 Restart dev or preview after a new export. Both commands support `--lan` and `--port`.
-The [web project guide](Web/README.md) describes the module boundaries and checks.
+The [web project guide](../../Web/Flyover/README.md) describes the module boundaries and checks.
 The generated directory needs only a static HTTP host. It needs no Node runtime or backend.
 
 ### Native tests

@@ -65,7 +65,7 @@ Legacy captures retain their single-thumbnail or full-capture fallback.
 
 New schema-1 exports include `profiles[].viewportSize` in points. The viewer uses these dimensions for device viewports.
 Legacy exports without this field retain the original phone, landscape, and tablet sizes. Fixed screen viewports still take precedence.
-`../Tests/Fixtures/manifest-v1.json` is shared by native serialization, Python validation, and TypeScript catalog tests.
+`../../Shared/Flyover/Tests/Fixtures/manifest-v1.json` is shared by native serialization, Python validation, and TypeScript catalog tests.
 
 Failed previews identify the error in their alternative text. Open the inspector for retry and reload actions.
 Retry requests bypass the failed image URL cache. Reload preserves the selected screen and state through the URL.

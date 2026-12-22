@@ -151,7 +151,10 @@ def file_category(path, original, status):
 def framework_name(path):
     # Historical diffs can include modules absent from the current checkout.
     directories = PurePosixPath(os.fsdecode(path)).parts[:-1]
-    if directories[:3] == ("Shared", "Flyover", "Web"):
+    if directories[:3] == ("Shared", "Flyover", "Web") or directories[:2] == (
+        "Web",
+        "Flyover",
+    ):
         return "Flyover Web"
     if directories[:3] == ("Tools", "InstallerKit", "Site"):
         return "InstallerKit Site"

@@ -8,7 +8,7 @@ Read the root [`AGENTS.md`](../../AGENTS.md) first. That file owns build, format
 
 - **Flyover may import SwiftUI, SFSafeSymbols, BroadwayCore/BroadwayUI, and SnapshotKit.** It must not import WhereCore, WhereUI, persistence frameworks, or any app module.
 - **Keep the static exporter generic over `ScreenID`.** Accept the hosted PNG operation as a closure. Never import SnapshotKitTesting.
-- **Keep the web shell under [`Web/`](Web).** Do not make it an app-bundle resource or add remote assets.
+- **Keep the web shell under [`Web/Flyover/`](../../Web/Flyover).** Do not make it an app-bundle resource or add remote assets.
 - **Apps own their typed screen IDs, demo/synthetic state, catalog construction, and the DEBUG-only entry point** that hosts ``FlyoverView``.
 - **Use English literals for strings** in this developer-only shared tool. An app localizes the entry point it adds to its own UI.
 

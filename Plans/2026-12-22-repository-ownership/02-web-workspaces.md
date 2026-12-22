@@ -26,7 +26,7 @@ The [root npm workspace](../../package.json) already knows which directories are
 
 ## Context and constraints
 
-Read the [tooling](../../Tools/AGENTS.md), [installer](../../Tools/InstallerKit/AGENTS.md), [site](../../Tools/InstallerKit/Site/AGENTS.md), [Flyover](../../Shared/Flyover/AGENTS.md), [shell](../../Shared/Flyover/Web/AGENTS.md) and [editor](../../Web/SubwayMosaic/AGENTS.md) contracts before moving them. Preserve applicable inherited rules with the new site guides. Follow [guidance maintenance](../../.agents/references/agent-maintenance.md) and [running tests](../../.agents/skills/running-tests/SKILL.md). Reconfirm actual baseline routes and the [warning and blocking rules](README.md#q-02) before editing.
+Read the [tooling](../../Tools/AGENTS.md), [installer](../../Tools/InstallerKit/AGENTS.md), [site](../../Tools/InstallerKit/Site/AGENTS.md), [Flyover](../../Shared/Flyover/AGENTS.md), [shell](../../Web/Flyover/AGENTS.md) and [editor](../../Web/SubwayMosaic/AGENTS.md) contracts before moving them. Preserve applicable inherited rules with the new site guides. Follow [guidance maintenance](../../.agents/references/agent-maintenance.md) and [running tests](../../.agents/skills/running-tests/SKILL.md). Reconfirm actual baseline routes and the [warning and blocking rules](README.md#q-02) before editing.
 
 ## Steps
 
@@ -103,6 +103,8 @@ Revert failed job changes with their evidence checks and restore the last comple
 
 The editor move retained all 64 documentation and 52 Playwright LFS identities. At the Pages URL the built index was byte-identical. The lockfile matched after normalizing workspace roots and links. All 16 selections matched. `./prototype check`, all workspace type and unit checks, eight lint guards, 239 CI, selection and publisher tests, eight change-count tests, five cache tests, guidance, ShellCheck and lint passed. A committed fixture now demonstrates that only installer styles regenerate the HTML.
 
+Flyover retained its separate exporter and capture tools. The command, loader, 15 workspace tests, 99 Python tests and 37 ownership, archive and change-count checks passed. Workspace checks and all 16 normalized previews matched the editor commit. The root-relative browser server and shared native manifest now use the new depth.
+
 ### Browser cost on #807
 
 The [timeout](https://github.com/kyleve/Stuff/actions/runs/51087976300/job/157750950059) and [retry](https://github.com/kyleve/Stuff/actions/runs/51087976300/job/157771263594) ran the same revision. Queue starts at job creation after classification. Setup includes browser installation. Durations are minutes and seconds.
@@ -118,7 +120,7 @@ An illustrative split holds retry workloads fixed and assumes each Mac queues th
 
 ## Resume point
 
-Move Flyover and verify its loader, command and production browser route.
+Move the installer site, including fixture generation and cache inputs. Run the production browser suites on the three-workspace layout.
 
 ## Outcome
 

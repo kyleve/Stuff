@@ -894,7 +894,7 @@ fi
             ("pull_request", [".agents/skills/demo/agents/openai.yaml"], tools, ""),
             (
                 "pull_request",
-                ["Shared/Flyover/Web/src/app.ts", "Tools/Tests/test_flyover.py", model],
+                ["Web/Flyover/src/app.ts", "Tools/Tests/test_flyover.py", model],
                 tools | {"test-web"},
                 "Lifecycle",
             ),

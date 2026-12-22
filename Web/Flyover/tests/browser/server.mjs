@@ -6,7 +6,7 @@ import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fixture, capturePNG } from './fixture.ts';
 
-const root = fileURLToPath(new URL('../../../../..', import.meta.url));
+const root = fileURLToPath(new URL('../../../..', import.meta.url));
 const directory = mkdtempSync(join(tmpdir(), 'flyover-browser-'));
 execFileSync('python3', ['-m', 'Tools.flyover_site', 'build', directory], { cwd: root, stdio: 'inherit' });
 writeFileSync(join(directory, 'manifest.json'), JSON.stringify(fixture()));

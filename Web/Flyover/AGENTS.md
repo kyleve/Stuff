@@ -1,6 +1,6 @@
 # Flyover web presentation
 
-Read the [project guide](README.md), [Flyover rules](../AGENTS.md), and [repository rules](../../../AGENTS.md).
+Read the [project guide](README.md), [Flyover rules](../../Shared/Flyover/AGENTS.md), and [repository rules](../../AGENTS.md).
 
 - Use the shared root npm workspace. Do not add a second lockfile or an InstallerKit dependency.
 - Keep capture policy, catalog validation, layout geometry, and publication outside browser presentation.

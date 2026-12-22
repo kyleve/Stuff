@@ -10,16 +10,16 @@ const probes = [
     { name: 'Python undefined names', command: 'mise', args: ['exec', '--', 'ruff', 'check', '--stdin-filename', 'Tools/probe.py', '-'],
         source: 'print(missing_name)\n', rule: 'F821' },
     { name: 'typed promise handling', command: 'node_modules/.bin/eslint',
-        args: ['--stdin', '--stdin-filename', 'Shared/Flyover/Web/src/scripts/manifest.ts'],
+        args: ['--stdin', '--stdin-filename', 'Web/Flyover/src/scripts/manifest.ts'],
         source: 'export function probe() { Promise.resolve(1); }', rule: '@typescript-eslint/no-floating-promises' },
     { name: 'CSS invalid colors', command: 'node_modules/.bin/stylelint',
-        args: ['--stdin', '--stdin-filename', 'Shared/Flyover/Web/src/styles/base.css'],
+        args: ['--stdin', '--stdin-filename', 'Web/Flyover/src/styles/base.css'],
         source: 'a { color: #zzzzzz; }', rule: 'declaration-property-value-no-unknown' },
     { name: 'CSS invalid property values', command: 'node_modules/.bin/stylelint',
-        args: ['--stdin', '--stdin-filename', 'Shared/Flyover/Web/src/styles/base.css'],
+        args: ['--stdin', '--stdin-filename', 'Web/Flyover/src/styles/base.css'],
         source: 'a { display: potato; }', rule: 'declaration-property-value-no-unknown' },
     { name: 'CSS accidental duplicate values', command: 'node_modules/.bin/stylelint',
-        args: ['--stdin', '--stdin-filename', 'Shared/Flyover/Web/src/styles/base.css'],
+        args: ['--stdin', '--stdin-filename', 'Web/Flyover/src/styles/base.css'],
         source: 'a {\n  color: red;\n  color: blue;\n}', rule: 'declaration-block-no-duplicate-properties' },
 ];
 
@@ -33,7 +33,7 @@ for (const probe of probes) {
 }
 
 void test('intentional Safari compatibility properties remain valid', () => {
-    const result = spawnSync('node_modules/.bin/stylelint', ['--stdin', '--stdin-filename', 'Shared/Flyover/Web/src/styles/base.css'], {
+    const result = spawnSync('node_modules/.bin/stylelint', ['--stdin', '--stdin-filename', 'Web/Flyover/src/styles/base.css'], {
         input: 'a {\n  -webkit-user-select: none;\n  user-select: none;\n  -webkit-backdrop-filter: blur(5px);\n  backdrop-filter: blur(5px);\n  -webkit-text-size-adjust: 100%;\n  text-size-adjust: 100%;\n}',
         encoding: 'utf8',
     });
