@@ -545,6 +545,9 @@ class CIWorkflowTests(unittest.TestCase):
 echo "$@" >> calls
 if [[ "$1" = --dry-run ]]; then
     case "$RESULT" in
+      unavailable-objects*)
+        echo '{"mode":"full","explanation":{"version":1,"violation":false,"warnings":["Suite comparison unavailable (CalledProcessError)"],"reason":"unavailable"}}'
+        exit 0 ;;
       unavailable*) exit 2 ;;
       omission|empty)
         chains='{}'
@@ -557,7 +560,7 @@ if [[ "$1" = --dry-run ]]; then
     echo '{"explanation":{"version":1,"violation":true,"errors":["missing ToolsSnapshotTests"]}}'
 elif [[ "$RESULT" = unavailable-both ]]; then
     echo 'not JSON'
-elif [[ "$RESULT" = unavailable-invalid ]]; then
+elif [[ "$RESULT" = unavailable-invalid || "$RESULT" = unavailable-objects-invalid ]]; then
     echo '{"version":1,"violation":true,"errors":["missing ToolsSnapshotTests"]}'
 else
     echo '{"version":1,"violation":false,"gaps":["unknown.py"],"warnings":[],"reason":"inventory"}'
@@ -625,6 +628,8 @@ fi
                 ("violation", "full", 1, "invalid_policy", "inventory"),
                 ("omission", "full", 1, "unsafe_omission", "inventory"),
                 ("unavailable", "native", 0, missing, "inventory"),
+                ("unavailable-objects", "native", 0, missing, "inventory"),
+                ("unavailable-objects-invalid", "native", 1, missing, "invalid_policy"),
                 ("unavailable-invalid", "native", 1, missing, "invalid_policy"),
                 ("unavailable-both", "native", 1, missing, missing),
                 ("empty", "native", 0, "empty", None),
