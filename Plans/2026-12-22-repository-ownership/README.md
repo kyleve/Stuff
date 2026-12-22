@@ -71,6 +71,8 @@ The classifier on #807 looked for a single category covering both edits. The pro
 
 ## Planning checkpoint
 
+**Paused after Phase 07.** The owner deferred [Q-13](#q-13) for a future review. All seven phases remain complete.
+
 **Phase 07a–c complete** — On December 22 the owner requested execution through the end of Phase 07 in [#814](https://github.com/kyleve/Stuff/pull/814). Starting at `9ecbb93ff`, the lead integrated the work on `codex/apple-app-ownership` in `8a1a/Stuff`. `graph7` returned the shared graph, `registry7` returned the signing and registration checks, and `trial7` returned the [paired measurements](07c-focused-native.md#outcome) from an isolated branch. The lead integrated [#813](https://github.com/kyleve/Stuff/pull/813), fixed the issues identified by independent reviewer `review7`, and published the results in #814. The current implementation ends at `610594682`. See the [07a](07a-app-ownership.md#resume-point), [07b](07b-app-registration.md#resume-point) and [07c](07c-focused-native.md#resume-point) handoffs. [STU-407](https://linear.app/kve/issue/STU-407) remains in review pending merge and acceptance.
 
 **Phase 07** — On December 22, after [#812](https://github.com/kyleve/Stuff/pull/812) landed at `8557e1bc2`, the owner requested a plan and a start on execution. A fourth conventional app should need no shared CI or publishing code changes. The lead owns planning, integration, verification and publication on `codex/apple-app-ownership` in `8a1a/Stuff`. Discovery found separate checks at setup, signing, publication and retirement. The lead integrated the planner and workflow with the tested setup and feed changes returned by `setup07` and `feed07` in this worktree. After independent review by `diff07`, the lead published the first delivery in [#814](https://github.com/kyleve/Stuff/pull/814). The follow-up revision completed 07a–c in the same review. See the [resume point](07-app-requests.md#resume-point). The Mr Review agent delivered [#813](https://github.com/kyleve/Stuff/pull/813) and owns its app sources.
@@ -275,6 +277,12 @@ On 2026-12-22 the owner expanded the earlier focus on existing worker flags to i
 ### Q-12
 
 **When is one Mac preferable?** Status is `closed` for R-16. On December 22 the owner endorsed a matched comparison. The [07c trial and decision](07c-focused-native.md#outcome) found identical coverage on one Mac in 459.53 seconds versus 524.76 seconds across the builder and workers. Retain the focused route for this workload. Keep unmeasured workloads on the aggregate route. No general size threshold follows from this trial.
+
+### Q-13
+
+**Which parts of the shared tooling can we simplify as we add apps?** Status is `deferred`. On December 22 the owner chose to move on after reviewing [#814](https://github.com/kyleve/Stuff/pull/814). At `715d9e65b`, the PR added 822 net lines outside tests and documentation. This question does not block Phase 07 or its merge.
+
+Revisit when the next app needs a change to shared tooling. Trace one change from [native dependency discovery](07a-app-ownership.md#outcome) through [CI verification](07c-focused-native.md#outcome) and [installer registration](07b-app-registration.md#outcome). Look for rules maintained in multiple places. Use the fourth-app fixture to check that any simplification preserves full coverage on uncertainty, evidence for skipped checks and signing authority on main.
 
 ## Plan review
 
