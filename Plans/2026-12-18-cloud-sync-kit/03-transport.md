@@ -555,7 +555,11 @@ Test a request already in flight separately. Local cancellation cannot establish
 
 Verify [interrupted cleanup](02-local-contexts.md#discarding-an-accounts-local-copy) and [Where’s recording and extension boundaries](04-where.md#switching-icloud-accounts) across a restart. A notification alone cannot prove every intermediate transition. Test a switch while Where is closed, including a return to A before launch. Verify the current account before transfer. Record what the adapter can actually detect. Do not infer a destructive reset from a failed lookup.
 
-Extend [CompatibilityLockout](../../Where/Specifications/CompatibilityLockout/README.md) and [CloudSyncKitCompaction](../../Where/Specifications/CloudSyncKitCompaction/README.md) with confirmed departure, uncertain identity, interrupted removal and fresh admission. Run `./tla-check CompatibilityLockout CloudSyncKitCompaction`. Require failures for deleting on timeout, accepting an old grant after A → B → A, routing A’s work to B and erasing an accepted save. Replay against the adapter before adoption. Existing results predate this exception.
+For [automatic recording on return](04-where.md#should-recording-preferences-sync), establish how to recognize the same installation after discarding A’s local copy. Test keeping a backup-excluded installation identity separate from account data, session grants and the sync writer’s sequence. A fresh writer after losing its counter need not be a new installation. Verify the [container and user record](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityAccountID.swift#L3-L7), active history and matching installation before recovering its preference. A profile copied through backup must never prove ownership. Test a second installation with the same name and a delayed update from a retired identity.
+
+Publish the preference only from its owning installation. Race an offline Off against a nickname edit from another device. Once both are published the rename and Off must survive in either order. An old client that has no preference field must be unable to erase or grant it. Verify the [compatibility declaration](02-local-contexts.md#adding-a-synced-field) before rollout.
+
+Extend [CompatibilityLockout](../../Where/Specifications/CompatibilityLockout/README.md) and [CloudSyncKitCompaction](../../Where/Specifications/CloudSyncKitCompaction/README.md) with confirmed departure, uncertain identity, interrupted removal and fresh admission. Run `./tla-check CompatibilityLockout CloudSyncKitCompaction`. Require failures for deleting on timeout, accepting an old grant after A → B → A, routing A’s work to B and erasing an accepted save. Replay against the adapter before adoption. Existing results predate this exception. Include a matching return that starts GPS and require failures for starting before full admission or using another installation’s choice.
 
 ## When can a device edit offline?
 
@@ -615,6 +619,8 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 - **On reconnect.** Show that older edits and deletes cannot destroy unseen incompatible data. Delayed required dependencies need recovery or an explicit unavailable result. Empty history and an incomplete download must remain distinguishable.
 
 ## Refinement and resume point
+
+December 21 · [verify installation identity after account cleanup](#when-the-icloud-account-changes) and the owner-only recording preference before enabling automatic resumption.
 
 December 21 · [separate confirmed account changes from identity failures](#when-the-icloud-account-changes). Test lost replies, transfers already in flight and fresh admission after returning to A.
 

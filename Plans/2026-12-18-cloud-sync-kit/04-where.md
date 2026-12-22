@@ -104,20 +104,27 @@ Delay a location callback, a share save and a widget refresh across [interrupted
 
 ### Should recording preferences sync?
 
-**Open under [Q-04](README.md#q-04).** The owner proposed saving a recording preference with the [synced device profile](../../Where/WhereCore/Sources/Devices/RecordingDeviceProfile.swift#L3-L14). B must never inherit A’s choice. Today the [installation](../../Where/WhereCore/Sources/Devices/InstallationRecordingContext.swift#L3-L17) owns consent and its start time. Other devices can rename a profile. Only its installation writes its [advisory status](../../Where/WhereCore/Sources/Devices/RecordingDeviceCheckIn.swift#L3-L13).
+**Yes, for the installation that made the choice.** After signing back in to A on the same installation, resume automatic recording without another prompt when the verified preference is On, Always location permission still holds and the device is eligible. A new installation always needs its own confirmation.
 
-Suppose the profile stores the last published preference. Compare the same phone signing out and back in to A with Always location permission still granted.
+Today the [installation context](../../Where/WhereCore/Sources/Devices/InstallationRecordingContext.swift#L3-L17) stores the choice locally. In the proposed design only that installation writes the preference under [Device → Settings](02-local-contexts.md#who-owns-a-stay) in its account. Keep it independent of the [profile nickname](../../Where/WhereCore/Sources/Devices/RecordingDeviceProfile.swift#L3-L14), which other devices can edit, and the [advisory check-in](../../Where/WhereCore/Sources/Devices/RecordingDeviceCheckIn.swift#L3-L13). A rename or a report that GPS was running cannot enable recording.
 
-| Last choice on the phone | Downloaded preference | If the profile can start GPS |
-| --- | --- | --- |
-| Left recording On | On | Recording resumes as expected. |
-| Chose Off offline just before sign-out | On | Recording resumes against the traveler’s last choice. |
+Compare these launches with Always permission granted. Wait for a complete, compatible history and fresh admission after a confirmed departure.
 
-Both downloads look identical. Asking again on return adds a prompt in the first case and protects the second. Compare [forced resync without signing out](02-local-contexts.md#replace-an-expired-copy), where the local Off must survive.
+| What happened | Expected behavior |
+| --- | --- |
+| Same installation returns to A, which has its published On | Resume automatically once eligible. |
+| Same installation returns to A with a published Off | Stay off. |
+| A published On, then the traveler switched Off offline and signed out before publishing Off | Resume from On. Sign-out discarded the unpublished change. The owner accepts this rare outcome. |
+| Same offline Off, followed by [forced resync](02-local-contexts.md#replace-an-expired-copy) without signing out | Stay off. The local choice survived replacement. |
+| Same forced resync with local On and published Off | Keep the local On and resume once admitted and eligible. |
+| The phone opens B | Ignore A’s preference. Only B’s own verified choice for this installation can apply. |
+| [New or restored installation](../../Where/WhereUI/Tests/WhereLaunchTests.swift#L519-L542), or no verifiable choice for this installation | Keep recording off until this installation confirms its choice. |
 
-December 21 · the owner considers the lost toggle across sign-out a low-priority edge case. Keep [local fields on synced models](../../Shared/CloudSyncKit/ROADMAP.md#local-fields-on-a-synced-model) as a general design option. The remaining product question is whether returning to A on this same installation with permission still granted should resume recording from the last synced preference or ask again.
+Recheck [registration, removal and reset barriers](../../Where/WhereCore/Sources/Devices/DeviceRecordingController.swift#L471-L486) and current permission before starting. [Registering a missing profile](../../Where/WhereCore/Sources/Devices/DeviceRecordingController.swift#L391-L425) cannot establish a previous choice. A removed device must [rejoin with a new identity](../../Where/WhereUI/Tests/InstallationRecordingContextStoreTests.swift#L366-L375) and confirm again. Losing permission keeps automatic recording stopped. Importing a backup cannot supply consent. A matching name, hardware model or restored profile is insufficient to establish the same installation.
 
-One candidate keeps consent bound to this installation and the active account outside replaceable history. Clear it on confirmed departure. A synced preference could live under [Device → Settings](02-local-contexts.md#who-owns-a-stay). Let only the owning installation publish it so a nickname change elsewhere cannot restore an old preference. Try using it as a suggestion during setup. Test a rename from another phone, restore onto a new installation, removal, delayed samples and [eligibility before opening history](../../Where/WhereUI/Tests/WhereCompatibilityModelTests.swift#L167-L190). Keep the existing backup rule that importing a profile cannot grant consent.
+Test a background return with On arriving before a removal, an incompatible minimum or the last required batch. Keep GPS stopped during verification and any [pending upgrade](#switching-icloud-accounts). On a successful return, use the new start time for the recording interval instead of the [original registration time](../../Where/WhereCore/Sources/Devices/InstallationRecordingContext.swift#L67-L84). Reject delayed samples captured before resumption, including those from B. Repeat across restart and a permission change while opening. The [existing pre-open eligibility check](../../Where/WhereUI/Tests/WhereCompatibilityModelTests.swift#L167-L190) cannot use a downloaded preference to authorize an upgrade on return.
+
+[Prove the account and installation match](03-transport.md#when-the-icloud-account-changes) before adopting this design. It does not require the proposed [general local field declaration](../../Shared/CloudSyncKit/ROADMAP.md#local-fields-on-a-synced-model).
 
 ### Returning to an existing copy
 
@@ -194,7 +201,7 @@ Use the same outer commit boundary for synced changes across families. Keep devi
 | [Shared edits](../2026-11-29-region-selection/README.md#decisions-and-review) | Removing France and adding Ontario must both survive. Recheck [order and appearance](../2026-11-29-region-selection/01a-explicit-region-edits.md) separately from membership. Use [both date outcomes](02-local-contexts.md#which-dates-should-survive) for the [Q-12 stay replay](../2026-11-29-region-selection/05-planned-stay-edits.md). |
 | [Manual days](../2026-11-29-region-selection/03-manual-day-edits.md#replay-the-offline-cases) | The phone edits a note at 16:00 UTC and the tablet at 16:05 UTC. The phone then adds a region offline. Keep the tablet’s note and author alongside the addition. Settle competing whole-day overrides under Q-11. |
 | [Backup and recovery](../../Where/WhereCore/Sources/Backup/AGENTS.md) | Verify archive compatibility, original IDs, raw attachments and corrections on export, Merge, Replace and restart. Keep the phone's conflicting manual day and flag it on Merge. Respect the existing external upgrade policy for format changes. |
-| [Device attribution](../2026-11-20-where-device-attribution/README.md) | Preserve recorder and correction author independently, global removals and local recording consent. Show late GPS work cannot cross accounts or reset generations. |
+| [Device attribution](../2026-11-20-where-device-attribution/README.md) | Preserve recorder and correction author independently, global removals and [each installation’s recording choice](#should-recording-preferences-sync). Show late GPS work cannot cross accounts or reset generations. |
 | [Access and launch](../../Where/Guidance/launch.md) | Check foreground and headless operation, stale share writes, widget reads, intent access and late publications after retirement. Reconcile reports and notifications after valid commits. |
 
 ## Start one history from one verified export
@@ -326,6 +333,8 @@ Keep the [two-phone trial](../2026-11-29-where-sync-rollout/01-two-phone-trial.m
 Require an independently verified restore, a trustworthy first read, a way to prevent obsolete writes and recovery after interruption. Rehearse with disposable data on supported builds. Compare stored facts, authors and derived results on two devices and a clean reader. For example, if the replacement writes a correction whose region the prior build would discard, restoring that binary could destroy the correction. Establish the last safe rollback point and rehearse recovery with a compatible reader beyond that point. Keep the old authority in force pending an approved transition.
 
 ## Refinement and resume point
+
+December 21 · [test automatic recording on return](#should-recording-preferences-sync) against a new installation, a switch to B and a forced resync without signing out. Identity matching and the timing of GPS access remain unverified.
 
 December 21 · [account cleanup](#switching-icloud-accounts) is settled in principle. Resolve [recording preferences](#should-recording-preferences-sync) before changing consent or onboarding.
 

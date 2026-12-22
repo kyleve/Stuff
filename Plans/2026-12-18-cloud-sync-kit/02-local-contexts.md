@@ -85,7 +85,7 @@ CloudSyncKit checks the current history, requests the policy decision and [enfor
 
 If the traveler [chooses to wait](04-where.md#waiting-for-another-device) on a v7 tablet while the shared history still requires v6, keep the user context closed. Allow private downloads, verification and a later upgrade request. Keep pending edits queued while the versions differ. A successful check that still finds v6 cannot make the tablet ready. Once this installation verifies v7, apply the ordinary access checks again. The traveler need not confirm an upgrade that already happened.
 
-CloudSyncKit remembers Wait locally for this installation, account, history, generation and pending upgrade. Save it before acknowledging the choice so a background restart cannot turn restored location permission into an automatic upgrade. Check it [before dispatch](03-transport.md#authorize-a-data-version-upgrade), including on Retry. It has no effect on another device or account. Simply lacking permission does not record a choice. A [confirmed sign-out or switch](#discarding-an-accounts-local-copy) clears this local Wait choice. [Test requiring explicit confirmation on rejoining](04-where.md#switching-icloud-accounts) so the pending upgrade still waits for fresh authorization. Resolve [recording consent](04-where.md#should-recording-preferences-sync) separately.
+CloudSyncKit remembers Wait locally for this installation, account, history, generation and pending upgrade. Save it before acknowledging the choice so a background restart cannot turn restored location permission into an automatic upgrade. Check it [before dispatch](03-transport.md#authorize-a-data-version-upgrade), including on Retry. It has no effect on another device or account. Simply lacking permission does not record a choice. A [confirmed sign-out or switch](#discarding-an-accounts-local-copy) clears this local Wait choice. [Test requiring explicit confirmation on rejoining](04-where.md#switching-icloud-accounts) so the pending upgrade still waits for fresh authorization. [Resuming recording on return](04-where.md#should-recording-preferences-sync) requires a fresh admission and cannot authorize that upgrade.
 
 A fresh explicit confirmation can authorize that upgrade even while Wait applies. A failed attempt cannot silently enable automatic retries. Once the tablet verifies that the shared version has advanced past the old requirement, the choice has served its purpose. Reevaluate access against the verified version.
 
@@ -754,7 +754,11 @@ Repeat [01's measurements](01-replay.md#what-grows-with-each-save) using disposa
 
 An ordinary refresh can fetch a new checkpoint while the tablet still has a queued edit. Interrupt that refresh, reopen the file and verify the edit, its original observed values and any unresolved import survive until reconciliation. A newer checkpoint alone gives no permission to clear the queue.
 
-Now suppose the service [confirms it can no longer merge from the tablet's last synced state](03-transport.md#test-a-forced-resync). The tablet can abandon that copy’s pending changes intended for sync when installing a verified replacement for the same account and history. Preserve device-only state such as recording consent. Discarding a pending upload creates no deletion to send to other devices.
+Now suppose the service [confirms it can no longer merge from the tablet's last synced state](03-transport.md#test-a-forced-resync). The tablet can abandon that copy’s pending changes intended for sync when installing a verified replacement for the same account and history. Discarding a pending upload creates no deletion to send to other devices.
+
+Preserve this installation’s effective recording choice across replacement. A [local Off](04-where.md#should-recording-preferences-sync) must still block recording if an expired upload leaves On in the verified download. Reverse the choices. With local On and published Off, resume once admitted if permission and eligibility still hold.
+
+Check both outcomes after restart. Retaining the local choice creates no new save and cannot revive the expired upload. If the traveler in the first example later signs out while the published preference is still On, the [return rule](04-where.md#should-recording-preferences-sync) applies.
 
 If [`@Local` fields](../../Shared/CloudSyncKit/ROADMAP.md#what-survives-a-forced-resync) are adopted, keep saved local values for the same account, history and logical object on this installation. Test a single save that changed both a shared color and local zoom. After verified replacement, require the published color and this installation’s zoom together, including after restart. Restoring zoom must create no upload or shared revision. Never restore the expired upload or attach local values to a different object with matching contents.
 
@@ -765,6 +769,8 @@ An [unsupported experimental development copy](04-where.md#replacing-an-experime
 Keep `.resyncRequired` across restart while a fresh download is needed. Stay locked with Retry while offline or while [an upload is uncertain](03-transport.md#test-a-development-replacement). Preserve device-only consent and account and version checks. Install the replacement and retire the old queue together only after [verifying the download](03-transport.md#verify-the-first-download). This local replacement sends no tombstones and never resets the shared history.
 
 ## Refinement and resume point
+
+December 21 · compare [forced replacement](#replace-an-expired-copy) with [signing out and back in](04-where.md#should-recording-preferences-sync) after an offline recording change.
 
 December 21 · if the roadmap’s local fields enter scope, [check a mixed save through replacement](#replace-an-expired-copy).
 
