@@ -733,6 +733,8 @@ A later complete [move to the 14th](01-replay.md#which-states-can-a-reader-see) 
 
 Try a single local-only SwiftData store. For a nonempty outer save of synced changes, persist the [immutable commit](03-transport.md#send-one-outer-commit), its pending export and the updated indexed values, revisions and tombstones in one transaction. A crash must leave either the previous state or all three together. Notify root readers once after success, even offline. Keep incomplete imports staged across restart. Apply verified updates together without echoing them back.
 
+The context reads indexed domain objects. CloudSyncKit serializes the complete saved tree for export, keeping device-only fields local. A receiver can stage several records for one document without exposing any of them to the context. Once verified and merged, the result updates the same local indexes as an edit made here.
+
 Save Spain and the linked dates offline, then change Spain to Italy in another save. Restart before sending either. The calendar must read Italy directly from the current values. Inspect the queue and require the two original trees in order. Reconstructing the first payload from today's rows could send Italy under Spain's identity.
 
 Interrupt batching those two commits, restart and retry them separately. Confirm Spain while Italy is still pending. Only Spain leaves the export queue. Both trees remain intact until retirement. Rebuild indexes and reopen the store. Ordinary reads must work without replaying the entire history.
@@ -775,6 +777,8 @@ An [unsupported experimental development copy](04-where.md#replacing-an-experime
 Keep `.resyncRequired` across restart while a fresh download is needed. Stay locked with Retry while offline or while [an upload is uncertain](03-transport.md#test-a-development-replacement). Preserve device-only consent and account and version checks. Install the replacement and retire the old queue together only after [verifying the download](03-transport.md#verify-the-first-download). This local replacement sends no tombstones and never resets the shared history.
 
 ## Refinement and resume point
+
+December 21 · preserve [the saved tree](#save-current-values-and-pending-work-together) independently of later edits to the indexed objects. Its serialized form can span several records.
 
 December 21 · compare [incremental and full validation](#what-can-a-retry-reuse) for a GPS batch with and without a stay edit.
 

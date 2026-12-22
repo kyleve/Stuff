@@ -210,14 +210,14 @@ Start with a tablet that has finished first sync. It shows France and 10 / 10, t
 
 The [outer commit and its children](02-local-contexts.md#what-the-commit-tree-preserves) are part of sync state.
 
-| Phone history | Tablet receives only the complete move | After both changes |
+| Phone history | Tablet has only the data for the move | After both changes |
 | --- | --- | --- |
 | One outer commit changes the destination to Spain and encloses the sheet's linked move to March 12 | **France · 10 / 10** while waiting for the parent's change | Spain · 12 / 12 |
 | Two independent outer commits, one for Spain, one for the linked move | **France · 12 / 12** is allowed if the move's dependencies are satisfied | Spain · 12 / 12 |
 
 Reverse delivery and restart between downloads. A single outer save must never expose Spain with 10 / 10. In a separate run, [move the shared day twice](01-replay.md#which-states-can-a-reader-see) and deliver the newer commit first. Verify that the earlier tree is still accounted for even when its dates no longer win.
 
-Use a durable import context. Test a repeated child, a missing child and a later revision that supersedes just one field. Retain the original commit identities, membership, edit order, authors, timestamps, required values and compatibility requirements. Validate the entire surviving result before one root publication. A complete child alone cannot authorize an acknowledgement for the whole tree.
+Use a durable import context. Distinguish a duplicate or missing part in transit from a complete document with a repeated or missing child. Check a later revision that supersedes just one field. Retain the original commit identities, membership, edit order, authors, timestamps, required values and compatibility requirements. Validate the entire surviving result before one root publication. A complete child alone cannot authorize an acknowledgement for the whole tree.
 
 For the [March 12 move](02-local-contexts.md#what-travels-with-an-edit), require the commit to contain the original March 1 arrival and March 20 departure with their revisions. The receiver must be able to check the author's two date pairs without fetching either earlier revision. Still require the whole tree, verified publication and any state needed to merge it.
 
@@ -231,7 +231,16 @@ Deliver the tablet edit and the phone's outer commit to a clean reader in both o
 
 ### Send one outer commit
 
-**Each outer save of synced work produces one immutable commit.** If the editor chooses Spain and accepts the sheet’s linked move, the two changes travel as one tree. If the traveler saves them separately, two independent commits can share a request. A sheet never publishes separately. A sender can retry either independent save by its original ID.
+**Serialize each outer save of synced work as one immutable document containing the complete commit tree.** If the editor chooses Spain and accepts the sheet’s linked move, the two changes travel as one tree. If the traveler saves them separately, two distinct commits can share a request. A sheet never publishes separately. Retry each outer save by its original ID and respect any dependency on an earlier save.
+
+Where reads its current stays through a local context. CloudSyncKit transfers their synced data in commit documents and checkpoints. There is no separate CloudKit record for each `PlannedStay` to fetch or reconcile. The [history head and batch entries](#one-publication-point-per-history) still identify which saves have been published.
+
+| Document size | How CloudSyncKit delivers one commit |
+| --- | --- |
+| Fits in one CloudKit record | Store the complete document in that record. |
+| Requires several records | Stage immutable parts. A manifest identifies the commit and names the exact parts in order. Verify each part against the manifest and reconstruct the document before decoding the tree. |
+
+Part boundaries need not align with child commits. A part can never update the context on its own. The byte encoding and split threshold remain open. [File attachments](README.md#q-07) are a separate decision.
 
 Carry the commit identity, author and time, ordered direct changes and children, original field revisions, the scope of the alternatives the author saw, the unchanged validation values and their original revisions, decisions and compatibility requirements. A later save cannot rewrite this content. Recover the authored candidates at the [declared granularity](02-local-contexts.md#which-changes-compete) and the explicit membership edits. Apply the policies and validate the complete result before publication.
 
@@ -249,18 +258,15 @@ Start with March 1–10, 10–15 and 15–25 for stays A, B and C. Split the pay
 
 Recover one action with two independent links. Validate all three stays together using B’s authored March 16–20 and the unchanged outer dates of March 1 and 25. Publish the four changed endpoints together. If the A–B part arrives first, do not reject B as 16–15. If the B–C part arrives first, do not commit 10–20.
 
-Try these two encodings for the same linked move. Force a split in the test even if the move fits comfortably in one record.
-
-| Candidate encoding | What proves receipt of this commit |
-| --- | --- |
-| One CloudKit record for an ordinary save | Decode the complete tree for the expected identity. |
-| A manifest and named parts for a large save | The manifest identifies the commit and exactly which parts belong to it. Verify each part against that description, regardless of arrival order. |
+For the same linked move, force a split even when the document fits in one record. Both deliveries must recover the same tree, including child identities and order.
 
 On an authorized returning device, receive part 2 twice before the manifest and restart. Withhold part 1, then substitute part 1 from another commit. Neither a count nor a matching position establishes completeness. Keep the old calendar visible. Deliver the correct part and verify that the linked move appears together once the remaining checks pass.
 
 Repeating an identical commit has no effect. Separately, change the contents of a retained commit under its existing ID. Require recovery before applying that input. Never overwrite the accepted commit.
 
-**Receipt and publication are separate.** A staged commit may still lose a [publication race](#check-checkpoint-publication). For ordinary sync, confirm this exact commit belongs to the authorized history before applying it remotely or clearing its export. If a checkpoint has replaced it, verify coverage through the [retirement checks](#retire-a-whole-commit-tree). Check access, compatibility, dependencies and validation before making it visible. Resolve a lost reply by the [original commit identity](#when-two-writers-want-the-same-number). Partial success when uploading parts cannot confirm publication of the batch.
+**Receipt and publication are separate.** A staged commit may still lose a [publication race](#check-checkpoint-publication). For either layout, verify the complete document against the published entry in the authorized history before applying it remotely. An [original v6 save and its v7 conversion](#the-same-edit-on-either-side-of-an-upgrade) share an authored ID. That ID alone cannot tell a reader which representation to decode. Check access, compatibility, dependencies and validation before exposing the result.
+
+Confirm acceptance under the original ID before clearing the queued save. If a checkpoint has replaced the published entry, verify coverage through the [retirement checks](#retire-a-whole-commit-tree). Resolve a lost reply by the [original commit identity](#when-two-writers-want-the-same-number). Partial success when uploading parts cannot confirm publication of the batch.
 
 Test [atomic writes within a supported zone](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5/recordzonechangebatch/atomicbyzone) where possible. [Fetched changes have no guaranteed order](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5/event/fetchedrecordzonechanges). Repeat with a save too large for one request, a later edit to one member and a missed notification. Compare record count, transferred bytes, retries and time to a complete result. Keep the last authorized result or report unavailability if recovery fails.
 
@@ -635,6 +641,8 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 
 ## Refinement and resume point
 
+December 21 · use [one document per outer commit](#send-one-outer-commit). Verify that both layouts recover the same tree on retry and that a checkpoint preserves its observable effects after retirement.
+
 December 21 · [check upgrade retries](#when-recording-keeps-changing-the-history) under sustained writes, through budget exhaustion and a later quiet interval.
 
 December 21 · [verify installation identity after account cleanup](#when-the-icloud-account-changes) and the owner-only recording preference before enabling automatic resumption.
@@ -653,9 +661,9 @@ December 21 · verify the [shared vector and both sheets](#send-one-outer-commit
 
 December 21 · verify [action commits](#send-one-outer-commit) across restart and [owner deletion](#validation-across-versions) against a delayed child. The earlier experiments predate these rules.
 
-December 21 · [check the original dates](#verify-the-original-dates) for both encodings. Phase 01 exercised the four-date case in memory. Its result does not verify the new transfer format.
+December 21 · [check the original dates](#verify-the-original-dates) for both layouts. Phase 01 exercised the four-date case in memory. Its result does not verify the new transfer format.
 
-December 21 · compare [single-record and split commits](#send-one-outer-commit). Neither layout has been verified. Keep the transport choice under [Q-03](README.md#q-03) open.
+December 21 · the original proposal treated [both layouts](#send-one-outer-commit) as candidates. Both still need verification. Keep the transport choice under [Q-03](README.md#q-03) open.
 
 December 21 · test [whole-tree retirement](#retire-a-whole-commit-tree) separately from combining uploads. Establish how to verify complete membership when a receiver has only part of a save.
 
