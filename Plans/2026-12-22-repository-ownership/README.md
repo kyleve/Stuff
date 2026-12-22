@@ -271,7 +271,7 @@ A separate technical reviewer reproduced the recent job counts and found that a 
 
 ## Review and delivery
 
-Current proposal **Simplify CI and distribution** · `094468a9-7141-49c7-9aa7-b15c7eb42d66` · phase 06. The follow-up PR owns planning and implementation.
+Current proposal **Simplify CI and distribution** · `094468a9-7141-49c7-9aa7-b15c7eb42d66` · phase 06. [PR #812](https://github.com/kyleve/Stuff/pull/812) owns planning and implementation. The [outcome](06-ci-and-distribution.md#outcome) records local verification and the rollout boundary.
 
 Previous proposal **Select affected sites and run web checks on CircleCI macOS** · `af856041-013f-45b4-9067-2c58c75fd623` · [planning PR #808](https://github.com/kyleve/Stuff/pull/808) · phases 03, 04 and 05. [Implementation PR #808](https://github.com/kyleve/Stuff/pull/808) adopts this revision for 03, 04 and the independent work in 05. The 02 record links the later web decision.
 

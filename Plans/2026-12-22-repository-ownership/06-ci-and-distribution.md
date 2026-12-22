@@ -1,6 +1,6 @@
 # 06 · Simplify CI and distribution
 
-**Status** · `executing` · [STU-407](https://linear.app/kve/issue/STU-407) · [Revision and requirements](README.md#review-and-delivery)
+**Status** · `complete` · [STU-407](https://linear.app/kve/issue/STU-407) · [Revision and requirements](README.md#review-and-delivery)
 
 Opening and closing [#810](https://github.com/kyleve/Stuff/pull/810) each ran seven distribution jobs. [Tool Tests on #811](https://github.com/kyleve/Stuff/actions/runs/51162241138/job/158010570850) took 19m18s, including 11m26s for Python and 2m14s for npm and Bundler.
 
@@ -33,6 +33,6 @@ Use temporary histories and fake providers. Exercise stale events, relabeling du
 
 The final local run of `python3 -m Tools.CI.ci_observation tools` passed 1,031 Python and 155 Ruby tests in 5m00s. The job verifier reconciled all groups, both named publication cases, CircleCI helpers and the shard plan. Lint, eight lint guards and guidance checks passed. No live feed, label or signing changes were made in rehearsal.
 
-## Resume point
+## Outcome
 
-Publish the reviewed branch and record the PR here.
+[PR #812](https://github.com/kyleve/Stuff/pull/812) delivers phase 06 and its [named revision](README.md#review-and-delivery). The implementation and local verification are at `545da72e9`. Hosted CI will measure the new Tool Tests job. Distribution uses trusted main, so its first live run with this controller follows merge.
