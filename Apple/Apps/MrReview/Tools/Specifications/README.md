@@ -14,7 +14,7 @@ Each model asks one question about event order. Open its README for the source r
 
 ## Reproduce from the repository root
 
-Choose a folder name from the table. The ordinary `./tla-check` search covers Where. For Mr Review, run the same [manifest checker](../../../../../Tools/tla_check.py) against the chosen folder. These checks are opt-in. A first run needs network access for TLA+ Tools and Temurin. The tool cache and each isolated run stay under `.build/tla/`.
+Choose a folder name from the table. The ordinary `./tla-check` search covers Where. For Mr Review, run the same [manifest checker](../../../../../Tools/TLA/tla_check.py) against the chosen folder. These checks are opt-in. A first run needs network access for TLA+ Tools and Temurin. The tool cache and each isolated run stay under `.build/tla/`.
 
 ```sh
 (
@@ -44,7 +44,7 @@ Choose a folder name from the table. The ordinary `./tla-check` search covers Wh
 
   run=$(mktemp -d "$cache/runs/$name.XXXXXX")
   echo "$run"
-  python3 Tools/tla_check.py "$spec/manifest.json" "$spec" "$run" \
+  python3 Tools/TLA/tla_check.py "$spec/manifest.json" "$spec" "$run" \
     "$jar" 1.7.4 1.11 "$jdk" "$sha"
 )
 ```

@@ -7,7 +7,10 @@ require_relative 'Tests/world_checks'
 # Keep local affected runs and the required Mac job on the same package pins.
 Dir.chdir(Repository.root(__FILE__))
 system('npx', '--no-install', 'playwright', 'install', '--only-shell', 'chromium', exception: true)
-system('node', '--test', 'Apple/Apps/MrReview/Tools/Render/render.test.mjs', 'Apple/Apps/MrReview/Tools/Render/syntax.test.mjs', exception: true)
+# Chromium startup can push a cold Swift grammar past its per-line deadline
+# on the Mac runner. Run the two files separately and keep the worker limits.
+system('node', '--test', '--test-concurrency=1',
+       'Apple/Apps/MrReview/Tools/Render/render.test.mjs', 'Apple/Apps/MrReview/Tools/Render/syntax.test.mjs', exception: true)
 system('swift', 'test', '--package-path', 'Apple/Apps/MrReview/API', exception: true)
 system('swift', 'test', '--package-path', 'Apple/Apps/MrReview/Portable', '--disable-automatic-resolution', exception: true)
 

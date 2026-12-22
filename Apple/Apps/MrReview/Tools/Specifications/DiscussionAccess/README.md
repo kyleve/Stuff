@@ -50,7 +50,7 @@ export TLA_JAVA="$PWD/.build/tla/mise/data/installs/java/temurin-21.0.8+9.0.LTS/
 spec="$PWD/Apple/Apps/MrReview/Tools/Specifications/DiscussionAccess"
 run="$(mktemp -d "$PWD/.build/tla/runs/DiscussionAccess.XXXXXX")"
 echo "$run"
-python3 Tools/tla_check.py "$spec/manifest.json" "$spec" "$run" "$PWD/.build/tla/v1.7.4/tla2tools.jar" 1.7.4 1.11 temurin-21.0.8+9.0.LTS 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
+python3 Tools/TLA/tla_check.py "$spec/manifest.json" "$spec" "$run" "$PWD/.build/tla/v1.7.4/tla2tools.jar" 1.7.4 1.11 temurin-21.0.8+9.0.LTS 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
 ```
 
 Translation succeeded on a disposable copy. The generated module is under `$run/generated/DiscussionAccess.tla`, with `logs/` and `summary.json` alongside the generated directory.
