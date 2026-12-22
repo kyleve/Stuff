@@ -733,11 +733,13 @@ A later complete [move to the 14th](01-replay.md#which-states-can-a-reader-see) 
 
 Try a single local-only SwiftData store. For a nonempty outer save of synced changes, persist the [immutable commit](03-transport.md#send-one-outer-commit), its pending export and the updated indexed values, revisions and tombstones in one transaction. A crash must leave either the previous state or all three together. Notify root readers once after success, even offline. Keep incomplete imports staged across restart. Apply verified updates together without echoing them back.
 
-The context reads indexed domain objects. CloudSyncKit serializes the complete saved tree for export, keeping device-only fields local. A receiver can stage several records for one document without exposing any of them to the context. Once verified and merged, the result updates the same local indexes as an edit made here.
+The context reads indexed domain objects. For each pending export, serialize the saved tree once, excluding device-only fields. Persist the exact [manifest and part bytes](03-transport.md#verify-the-published-manifest) before the first upload. Retry from those bytes across restarts, encoder updates and changes to batch membership. A new publication attempt can use a different head revision without changing the document. A receiver stages incomplete inputs privately and updates its local indexes only after verifying and merging the save.
+
+Keep the bytes until [publication is confirmed](03-transport.md#which-commits-were-published), including when the reply was lost. A required [migration of an unaccepted edit](03-transport.md#the-same-edit-on-either-side-of-an-upgrade) prepares a separate immutable representation under the same commit ID. Preserve the ordinary [account and replacement rules](README.md#leaving-an-icloud-account). Clearing a confirmed export releases its retry storage only. The tree remains subject to [checkpoint coverage](03-transport.md#retire-a-whole-commit-tree).
 
 Save Spain and the linked dates offline, then change Spain to Italy in another save. Restart before sending either. The calendar must read Italy directly from the current values. Inspect the queue and require the two original trees in order. Reconstructing the first payload from today's rows could send Italy under Spain's identity.
 
-Interrupt batching those two commits, restart and retry them separately. Confirm Spain while Italy is still pending. Only Spain leaves the export queue. Both trees remain intact until retirement. Rebuild indexes and reopen the store. Ordinary reads must work without replaying the entire history.
+Interrupt batching those two commits, restart with an encoder that would produce different bytes and retry them separately. Compare each manifest and all its parts byte for byte with the original export. Confirm Spain while Italy is still pending. Only Spain leaves the export queue. Both trees remain intact until retirement. Rebuild indexes and reopen the store. Ordinary reads must work without replaying the entire history.
 
 Replay both [identical drafts](#what-the-commit-tree-preserves) with and without rollback. Check both the action ID and the sheet ID across a retried sheet save, the parent’s independent edits, both dates at every observation and one atomic root publication for a nonempty save. Retry the original sheet save after rolling it back while the parent is still open. The late retry must not reinsert the child. A canceled parent or a fully reverted draft must leave no export. Verify that a failed outer save preserves the pending tree for a safe retry.
 
@@ -751,6 +753,8 @@ Check two ways that keeping a tree could change the result by accident.
 Import 10,000 synthetic stays in one outer commit with children. Replace the editable values of 9,999 stays in later commits. Reopen the store before and after [retiring the import](03-transport.md#retire-a-whole-commit-tree). Before retirement, check the whole original tree, including the superseded children. Afterward, remove access to the original tree and verify all 10,000 current stays. The untouched stay must still have its original field revisions, authors and times. Measure retained bytes and reopen time at both points. Reconsider partial pruning only if a measured problem warrants it.
 
 ### Measure local costs
+
+Measure temporary export bytes for a single GPS sample and a large offline import. Report the manifest, payload, any additional copies and peak disk use before confirmation. After confirmation distinguish released retry storage from the retained commit tree.
 
 Track [published commit IDs](03-transport.md#which-commits-were-published) separately from the author's observed history. After the trees retire, four published IDs can still take one range (P1–P4) or four (P1, P3, P5, P7). Compare both patterns with the same number of published IDs. Measure bytes and lookup time after reopening, filling gaps and replacing expired copies. Include retired writers. Check that a retry finds its original ID even when no field still uses it.
 
@@ -777,6 +781,8 @@ An [unsupported experimental development copy](04-where.md#replacing-an-experime
 Keep `.resyncRequired` across restart while a fresh download is needed. Stay locked with Retry while offline or while [an upload is uncertain](03-transport.md#test-a-development-replacement). Preserve device-only consent and account and version checks. Install the replacement and retire the old queue together only after [verifying the download](03-transport.md#verify-the-first-download). This local replacement sends no tombstones and never resets the shared history.
 
 ## Refinement and resume point
+
+December 21 · [retry the persisted manifest and parts](#save-current-values-and-pending-work-together) after changing encoders. Measure the extra space while publication is uncertain.
 
 December 21 · preserve [the saved tree](#save-current-values-and-pending-work-together) independently of later edits to the indexed objects. Its serialized form can span several records.
 

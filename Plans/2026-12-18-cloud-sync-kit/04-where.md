@@ -158,7 +158,7 @@ Repeat that trip with [forced resync after expiry](03-transport.md#test-a-forced
 
 Replay [the two matching drafts](02-local-contexts.md#what-the-commit-tree-preserves) in the stay editor. Apply [the linked action](02-local-contexts.md#declaring-a-linked-move) in the sheet. Undo the newest sheet as a unit. Both dates revert together and a region chosen earlier in the parent survives. In the [separate single-stay example](02-local-contexts.md#rolling-back-a-child), save arrival and departure as two children. The editor can undo departure first and then arrival. On a second installation, verify that a canceled parent publishes nothing and that the surviving changes appear together only after the parent saves.
 
-Send the sheet’s linked move first in one record and then, in a separate run, in several parts. In both runs the receiving calendar must move the first departure and second arrival together from March 10 to March 12. Withhold a required part and verify both dates stay on March 10. Where reads the same indexed values through its context in both runs. Repeat with an [independent March 5 arrival](03-transport.md#verify-the-original-dates). The calendar and forecast must keep March 5 even though the phone checked the move against March 1.
+Send the outer save containing the sheet’s linked move with [a manifest and one part](03-transport.md#verify-the-published-manifest), then repeat with a manifest and several parts. In both runs the receiving calendar must move the first departure and second arrival together from March 10 to March 12. Withhold the manifest or a required part in each run and verify both dates stay on March 10. The test world controls delivery. Where reads the calendar through its usual context in both runs. Repeat with an [independent March 5 arrival](03-transport.md#verify-the-original-dates). The calendar and forecast must keep March 5 even though the phone checked the move against March 1.
 
 Repeat [the editor’s four combinations of previous and next neighbors](../../Where/WhereUI/Tests/PlannedStayEditorModelTests.swift#L96-L151) with CloudSyncKit. Create a link only for each confirmed pair. For the [three-stay case](02-local-contexts.md#one-save-two-shared-days), move B from March 10–15 to 16–20. Set arrival first in one run and departure first in another. Keep [Save disabled](../../Where/WhereUI/Sources/Forecasting/PlannedStayEditorModel.swift#L189-L201) while the dates are reversed. Confirm both neighbors after entering both dates. Require the same preview and [one action](02-local-contexts.md#when-to-use-one-action) in both runs. Check that the calendar and forecast show both moves together.
 
@@ -407,6 +407,8 @@ Require an independently verified restore, a trustworthy first read, a way to pr
 
 ## Refinement and resume point
 
+December 21 · [withhold the manifest](#prove-one-workflow-before-moving-the-rest) even for a one-part move. Require both stays to remain unchanged until verification.
+
 December 21 · start with [independent edits and date validation](#test-a-merge-from-where) in the consumer suite. Add the interrupted delivery case separately.
 
 December 21 · verify that the [Where fixture](#test-a-linked-move-from-where) can use ordinary service construction with the world’s injected dependencies.
@@ -421,7 +423,7 @@ December 21 · [account cleanup](#switching-icloud-accounts) is settled in princ
 
 December 21 · exercise [migration checks](#check-migrations-before-merge) on independent copies of frozen synthetic inputs after 02 and 03 establish conversion and replay. Check [both failure policies](#when-one-record-cannot-migrate) and verify that failed validation prevents activation. Test [clear and rename intent](#what-does-clearing-a-nickname-save) through both Settings and WhereCore. No change to Where’s actual stay rules is proposed.
 
-December 21 · after 02 and 03, verify that the [stay workflow](#prove-one-workflow-before-moving-the-rest) gives the same result when one commit spans several records. Keep transfer and replay inside CloudSyncKit.
+December 21 · after 02 and 03, verify that the [stay workflow](#prove-one-workflow-before-moving-the-rest) gives the same result for one part and several parts under the same manifest rules. Keep transfer and replay inside CloudSyncKit.
 
 December 20 · the owner chose [one verified export](#start-one-history-from-one-verified-export) for the first transition. No integration started. After local and transport evidence, resolve [first-read safety](README.md#q-04) and [commit coverage](README.md#q-06) and review the rehearsal with the owner. Extend existing tests and [architecture enforcement](../../.agents/references/build-system.md#architecture-lint) for the actual dependency. Require `./test --architecture-only`, affected suites and device evidence for the selected paths. Review new dependencies for attribution. This plan does not authorize a release.
 

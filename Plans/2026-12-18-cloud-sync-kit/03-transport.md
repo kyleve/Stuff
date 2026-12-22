@@ -23,7 +23,7 @@ For example, a head for history H names a checkpoint through 37 and a latest pub
 
 ### When two writers want the same number
 
-Stage large immutable parts under their own identities first. Test whether [conditional saves](https://developer.apple.com/documentation/cloudkit/ckmodifyrecordsoperation/savepolicy) and [atomic writes in one supporting zone](https://developer.apple.com/documentation/cloudkit/ckmodifyrecordsoperation/isatomic) can create the next entry and advance the head together. Every writer, including a [compactor](#check-checkpoint-publication), must compare the exact head revision at acceptance. A replacement checkpoint can change that revision while the latest number stays at 40.
+At publication, the [immutable manifest and all its parts](#verify-the-published-manifest) must be durable. Stage any data that cannot be saved atomically with the entry under its own immutable identity first. Test whether [conditional saves](https://developer.apple.com/documentation/cloudkit/ckmodifyrecordsoperation/savepolicy) and [atomic writes in one supporting zone](https://developer.apple.com/documentation/cloudkit/ckmodifyrecordsoperation/isatomic) can create the next entry and advance the head together. Every writer, including a [compactor](#check-checkpoint-publication), must compare the exact head revision at acceptance. A replacement checkpoint can change that revision while the latest number stays at 40.
 
 Illustrative race in H. Both devices have already saved locally.
 
@@ -58,7 +58,7 @@ Creating a synced history [requires a connection once](04-where.md#use-the-exist
 2. **Publish once.** At acceptance, verify the account, store, generation, creation authority and model compatibility. Require that the store still permits a fresh start, has no established history and has no [reserved import](#publish-the-initial-history-once). Publish the ID, minimum and complete tree together or accept none of them.
 3. **Join the winner.** A losing device discards its private proposal. It never queues those defaults as an ordinary edit. Both devices must verify the accepted history and [catch up](#when-to-stop-catching-up) before opening Where.
 
-**Candidate to test.** Use one well-known place per account and store to find the [head](#one-publication-point-per-history) before either device knows the winning history ID. Try conditionally creating the head and entry 1 together. Large immutable parts may be staged first. Verify all referenced parts are durable and complete before accepting publication. Staging alone cannot establish a history. Reject any design that can publish a head without its complete first commit. Prove the acceptance conditions without relying on the old control zone.
+**Candidate to test.** Use one well-known place per account and store to find the [head](#one-publication-point-per-history) before either device knows the winning history ID. Try conditionally creating the head and entry 1 together. Use the same [manifest and part checks](#verify-the-published-manifest) for this first commit. Verify the manifest and every referenced part are durable and complete before accepting publication. Staging alone cannot establish a history. Reject any design that can publish a head without its complete first commit. Prove the acceptance conditions without relying on the old control zone.
 
 | Interruption | Required result |
 | --- | --- |
@@ -235,12 +235,22 @@ Deliver the tablet edit and the phone's outer commit to a clean reader in both o
 
 Where reads its current stays through a local context. CloudSyncKit transfers their synced data in commit documents and checkpoints. There is no separate CloudKit record for each `PlannedStay` to fetch or reconcile. The [history head and batch entries](#one-publication-point-per-history) still identify which saves have been published.
 
-| Document size | How CloudSyncKit delivers one commit |
-| --- | --- |
-| Fits in one CloudKit record | Store the complete document in that record. |
-| Requires several records | Stage immutable parts. A manifest identifies the commit and names the exact parts in order. Verify each part against the manifest and reconstruct the document before decoding the tree. |
+**Every synced outer commit has a manifest and at least one part.** Nested commits share the outer manifest. A small save has one part containing the entire document. A large save has several. Both follow the same verification path. A part can cross child boundaries and never updates a context on its own. The byte encoding, split threshold and physical placement in CloudKit records remain open. [File attachments](README.md#q-07) are a separate decision.
 
-Part boundaries need not align with child commits. A part can never update the context on its own. The byte encoding and split threshold remain open. [File attachments](README.md#q-07) are a separate decision.
+#### Verify the published manifest
+
+The **commit ID** identifies the authored save across retries and migrations. The **representation ID** is a digest of the exact serialized document bytes. A [conversion of an unpublished save](#the-same-edit-on-either-side-of-an-upgrade) can change those bytes while preserving the commit ID.
+
+| Evidence | What the reader verifies |
+| --- | --- |
+| Published batch entry | For each outer commit in this batch, the authorized entry identifies its commit ID, names the immutable manifest and gives its expected checksum. |
+| Manifest | Check the manifest bytes against the entry. Require the matching commit ID, the representation ID and a nonempty ordered list of part identities and checksums. |
+| Parts | Match the identity and checksum at every listed position. Count duplicate deliveries only once. Reassemble in manifest order. |
+| Complete document | Check the digest of the assembled bytes against the representation ID before decoding. Verify the decoded commit identity and applicable model rules. |
+
+For a one-part save, the sole part is already the complete document. Without the verified manifest, the reader keeps that part staged. If the manifest or a part is missing or fails verification, refetch it. Keep the last authorized result and [defer merging this save](#validation-across-versions). If every part verifies but the assembled document fails its digest check, stop the import for recovery. Checksums alone cannot establish publication.
+
+#### What the document must preserve
 
 Carry the commit identity, author and time, ordered direct changes and children, original field revisions, the scope of the alternatives the author saw, the unchanged validation values and their original revisions, decisions and compatibility requirements. A later save cannot rewrite this content. Recover the authored candidates at the [declared granularity](02-local-contexts.md#which-changes-compete) and the explicit membership edits. Apply the policies and validate the complete result before publication.
 
@@ -258,19 +268,21 @@ Start with March 1–10, 10–15 and 15–25 for stays A, B and C. Split the pay
 
 Recover one action with two independent links. Validate all three stays together using B’s authored March 16–20 and the unchanged outer dates of March 1 and 25. Publish the four changed endpoints together. If the A–B part arrives first, do not reject B as 16–15. If the B–C part arrives first, do not commit 10–20.
 
-For the same linked move, force a split even when the document fits in one record. Both deliveries must recover the same tree, including child identities and order.
+#### Check one part and several parts
 
-On an authorized returning device, receive part 2 twice before the manifest and restart. Withhold part 1, then substitute part 1 from another commit. Neither a count nor a matching position establishes completeness. Keep the old calendar visible. Deliver the correct part and verify that the linked move appears together once the remaining checks pass.
+In separate runs, send the same linked move with one part and with a forced split. Require the same tree, including child identities and order. Withhold the manifest in the one-part run, restart, then deliver a manifest with a different checksum. The calendar must stay unchanged until the published manifest and its part both verify. Repeat with the manifest first and a damaged part. Recover by fetching the correct bytes.
 
-Repeating an identical commit has no effect. Separately, change the contents of a retained commit under its existing ID. Require recovery before applying that input. Never overwrite the accepted commit.
+In the multipart run on an authorized returning device, receive part 2 twice before the manifest and restart. Withhold part 1, then substitute part 1 from another commit. Neither a count nor a matching position establishes completeness. Keep the old calendar visible. Deliver the correct part and verify that the linked move appears together once the remaining checks pass.
 
-**Receipt and publication are separate.** A staged commit may still lose a [publication race](#check-checkpoint-publication). For either layout, verify the complete document against the published entry in the authorized history before applying it remotely. An [original v6 save and its v7 conversion](#the-same-edit-on-either-side-of-an-upgrade) share an authored ID. That ID alone cannot tell a reader which representation to decode. Check access, compatibility, dependencies and validation before exposing the result.
+Repeating an identical commit has no effect. Changing bytes under an existing representation ID fails verification. Never overwrite the accepted version. Mix a part from a staged v6 original with a v7 conversion of the same save. Even a matching commit ID and part number cannot substitute for the part named by the published manifest.
+
+**Receipt and publication are separate.** A staged commit may still lose a [publication race](#check-checkpoint-publication). Verify the complete document against the published entry in the authorized history before applying it remotely. If the entry has retired, [verify the covering checkpoint](#retire-a-whole-commit-tree) instead of requiring discarded parts. Check access, compatibility, dependencies and validation before exposing the result.
 
 Confirm acceptance under the original ID before clearing the queued save. If a checkpoint has replaced the published entry, verify coverage through the [retirement checks](#retire-a-whole-commit-tree). Resolve a lost reply by the [original commit identity](#when-two-writers-want-the-same-number). Partial success when uploading parts cannot confirm publication of the batch.
 
 Test [atomic writes within a supported zone](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5/recordzonechangebatch/atomicbyzone) where possible. [Fetched changes have no guaranteed order](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5/event/fetchedrecordzonechanges). Repeat with a save too large for one request, a later edit to one member and a missed notification. Compare record count, transferred bytes, retries and time to a complete result. Keep the last authorized result or report unavailability if recovery fails.
 
-Extend the [visibility model](../../Where/Specifications/CloudSyncKitCommitVisibility/README.md) before adopting an encoding. Run `./tla-check CloudSyncKitCommitVisibility`. Witness recovery after a partial download and restart. Require failures for counting a duplicate as a missing part or exposing a complete but unpublished tree. Replay both against the adapter. [Q-06](README.md#q-06) remains open until this works alongside [retirement](#retire-a-whole-commit-tree).
+Extend the [visibility model](../../Where/Specifications/CloudSyncKitCommitVisibility/README.md) before adopting an encoding. Run `./tla-check CloudSyncKitCommitVisibility`. Witness recovery after a partial download and restart. Require failures for skipping the manifest for one part, counting a duplicate toward completeness, mixing two representations or exposing a complete but unpublished tree. Replay the cases against the adapter. [Q-06](README.md#q-06) remains open until this works alongside [retirement](#retire-a-whole-commit-tree).
 
 ## Which work belongs to the library?
 
@@ -318,7 +330,7 @@ Wrap each device’s normal scheduling and publication dependencies in the world
 
 CloudSyncKit’s tests can use the same world with a small fixture independent of Where. Add helpers in the library test suite to inspect outgoing conditions, encoded parts and incoming results before the production code handles them.
 
-For example, let [Where’s test](04-where.md#test-a-linked-move-from-where) hold the second part of one large save on its way to the tablet. Select the part by its position in the manifest for the intended publication. A [conversion](#the-same-edit-on-either-side-of-an-upgrade) can share the original commit ID. The world must resolve the selection to one record or fail on ambiguity. There is no separate stay record to address. Require the hold to trigger so an unexpected single-record save fails the test. Only CloudSyncKit’s tests need to inspect the exact encoded record. [Q-03](README.md#q-03) still governs the live adapter.
+For example, let [Where’s test](04-where.md#test-a-linked-move-from-where) hold the second part of one large save on its way to the tablet. Select the part by its position in the manifest for the intended publication. A [conversion](#the-same-edit-on-either-side-of-an-upgrade) can share the original commit ID. The world must resolve the selection to one record or fail on ambiguity. There is no separate stay record to address. Require the hold to trigger so an unexpected one-part save fails the test. Only CloudSyncKit’s tests need to inspect the exact encoded record. [Q-03](README.md#q-03) still governs the live adapter.
 
 ### A race the library must catch
 
@@ -485,7 +497,7 @@ A v6 phone saves an Ontario stay with arrival and departure both on March 10. Un
 
 In the first two runs, start a fresh reader. Require one visit with the same identity, day, region, references and authorship. Count exactly one planned Ontario day and leave recorded presence unchanged. Retry after a crash and then delete the visit. A late delivery of the v6 save cannot recreate it.
 
-Keep the [authored tree](#send-one-outer-commit) immutable. Recover the source model, original revisions and what the author saw. Carry the identity of the original commit through conversion so retries can recognize it. A converted representation cannot replace the bytes under an existing commit ID or reach the service as an unauthorized v6 write. Check ownership, eligibility to sync and the [ordinary expiry rules](#test-a-forced-resync) before publishing.
+Keep the [authored tree](#send-one-outer-commit) immutable. Recover the source model, original revisions and what the author saw. Carry the identity of the original commit through conversion so retries can recognize it. After proving the original was never accepted and a delayed v6 write can no longer succeed, [persist the conversion separately](02-local-contexts.md#save-current-values-and-pending-work-together). Changed document bytes get a new representation ID, manifest and parts. Never overwrite the original or publish a second representation of an accepted save. Check ownership, eligibility to sync and the [ordinary expiry rules](#test-a-forced-resync) before publishing.
 
 Also try an edit to an existing March 9–10 stay in France. The phone changes its region to Spain while the tablet extends its departure to March 12. The upgrade must preserve both independent edits under the declared field policies. Converting the phone’s stale copy into a fresh whole-object save could shorten the trip. Test whether converting the authored before and after values preserves the intended edit. Do not assume that transforming the latest row is sufficient.
 
@@ -585,7 +597,7 @@ Use the [01a failure traces](../../Where/Specifications/CloudSyncKitCompaction/R
 
 Require a way to condition publication on the exact revision across **all** writers, including older versions, or isolate writes that cannot satisfy that condition. Try a racing append between sending a request and its acceptance. If the comparison cannot be enforced, retain the existing history and reject this retirement design. The proposed record for one history has no authority over account access or launch.
 
-Measure contention and unused staged data as well as retained bytes. Establish how to prove an uncertain upload cannot be referenced by a late request before collecting it. A record count or elapsed time alone cannot establish that. Test an independent restore from before compaction plus newer accepted edits before any destructive trial. A backup by itself cannot restore edits that came later.
+Measure contention and unused staged data as well as retained bytes. Before collecting an unpublished manifest or any of its parts, establish that a late request cannot reference them. A record count or elapsed time alone cannot establish that. Test an independent restore from before compaction plus newer accepted edits before any destructive trial. A backup by itself cannot restore edits that came later.
 
 ### Retire a whole commit tree
 
@@ -698,13 +710,15 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 
 ## Refinement and resume point
 
+December 21 · [verify every manifest](#verify-the-published-manifest) against its published entry. Include retries, mixed representations, and [retirement during a download](#retire-a-whole-commit-tree).
+
 December 21 · exercise [the shared controls](#what-consumers-can-control) through ordinary merge tests and interrupted delivery. Keep request inspection inside the library’s tests.
 
 December 21 · [inject dependencies per device](#inject-the-connection-into-each-device). The [consumer decision](#what-consumers-can-control) keeps request details private. Check the [checkpoint race](#a-race-the-library-must-catch) against the live adapter before adoption.
 
 December 21 · use [the test world](#simulate-sync-across-devices) to compare simulated and live results while evaluating [the transport](README.md#q-03).
 
-December 21 · use [one document per outer commit](#send-one-outer-commit). Verify that both layouts recover the same tree on retry and that a checkpoint preserves its observable effects after retirement.
+December 21 · use [one document per outer commit](#send-one-outer-commit). Verify that one-part and multipart deliveries recover the same tree on retry and that a checkpoint preserves its observable effects after retirement.
 
 December 21 · [check upgrade retries](#when-recording-keeps-changing-the-history) under sustained writes, through budget exhaustion and a later quiet interval.
 
@@ -724,9 +738,9 @@ December 21 · verify the [shared vector and both sheets](#send-one-outer-commit
 
 December 21 · verify [action commits](#send-one-outer-commit) across restart and [owner deletion](#validation-across-versions) against a delayed child. The earlier experiments predate these rules.
 
-December 21 · [check the original dates](#verify-the-original-dates) for both layouts. Phase 01 exercised the four-date case in memory. Its result does not verify the new transfer format.
+December 21 · [check the original dates](#verify-the-original-dates) for one and multiple parts. Phase 01 exercised the four-date case in memory. Its result does not verify the new transfer format.
 
-December 21 · the original proposal treated [both layouts](#send-one-outer-commit) as candidates. Both still need verification. Keep the transport choice under [Q-03](README.md#q-03) open.
+December 21 · the original proposal gave small saves a separate path. [Every synced outer commit now requires a manifest](#verify-the-published-manifest). Keep the transport choice under [Q-03](README.md#q-03) open.
 
 December 21 · test [whole-tree retirement](#retire-a-whole-commit-tree) separately from combining uploads. Establish how to verify complete membership when a receiver has only part of a save.
 
