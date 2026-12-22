@@ -128,6 +128,17 @@ def _read(root, revision, changed, blobs, problems):
     return modes, {path: blobs[oid] for path, oid in objects.items()}
 
 
+def pinned_sources(root, revision):
+    """Read the same web and tool inputs in a sparse setup checkout."""
+    if not re.fullmatch("[0-9a-f]{40}", revision):
+        raise ValueError("Expected a pinned input")
+    problems = set()
+    _, files = _read(root, revision, set(), {}, problems)
+    if problems:
+        raise ValueError(min(problems))
+    return files
+
+
 def _literal(node):
     return (
         node.value
@@ -367,6 +378,8 @@ class _Consumers:
                 self.labels[path].add(f"host:{path}")
             elif path.endswith("/Project.swift"):
                 self.labels[path].add(f"manifest:{path}")
+            elif path == "package.json":
+                self.labels[path].add("manifest:package.json")
             elif path.startswith(".circleci/") and path.endswith(".py"):
                 self.labels[path].add(f"circleci:{path}")
             elif "/" not in path and any(
@@ -427,7 +440,9 @@ class _Consumers:
             if "/" not in reference and reference.endswith(".py"):
                 targets.update(self.names.get(reference, ()))
             for target in targets & self.paths:
-                if target.endswith("/Project.swift"):
+                # A root manifest invokes a test, but its other readers do
+                # not themselves consume every test that manifest invokes.
+                if target == "package.json" or target.endswith("/Project.swift"):
                     continue
                 self.callers[target].add(path)
                 # A shell regression also owns the child suites it launches.
@@ -479,12 +494,15 @@ def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
         for group, languages in sorted(consumers.inventory.items())
     }
     problems.update(consumers.problems)
+    # An owned Swift input can have no tool tests while still having a proven
+    # web consumer. Keep graph failures separate from tool-only widening.
+    uncertainty = sorted(problems)
     if not inventory:
         problems.add("No tool test groups found")
     chains, modes, required = {}, {}, set()
     for path in sorted(changed):
         endpoints = consumers.chains(path)
-        if endpoints:
+        if endpoints or not audit:
             chains[path] = endpoints
         groups = {
             name.removeprefix("group:")
@@ -517,6 +535,7 @@ def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
         "omitted": sorted(inventory.keys() - set(groups)),
         "required": sorted(required),
         "chains": chains,
+        "uncertainty": uncertainty,
         "modes": modes,
         "fallback": sorted(problems),
     }

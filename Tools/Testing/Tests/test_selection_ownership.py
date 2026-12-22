@@ -317,11 +317,16 @@ class OwnershipPreviewTests(SelectionCommandFixture):
         proposed = {r["suite"] for r in info["proposed"]}
         self.assertIn("architecture:rules", proposed)
         self.assertIn("flyover:command", proposed)
-        self.assertNotIn("circleci", {r["provider"] for r in info["proposed"]})
+        self.assertEqual(["stuff-flyover-site"], info["web"]["sites"])
+        self.assertTrue(info["web"]["assigned"])
+        self.assertEqual(
+            set(info["web"]["assigned"]),
+            {r["suite"] for r in info["proposed"] if r["provider"] == "circleci"},
+        )
         self.assertIn("UITests", info["omitted"])
         self.write("Shared/UI/Tests/Other.swift", "test")
         proposed = self.preview()["explanation"]["proposed"]
-        ios = [r["suite"] for r in proposed if r["provider"] == "circleci"]
+        ios = [r["suite"] for r in proposed if r["environment"] == "iOS simulator"]
         self.assertEqual(["UITests"], ios)
 
     def test_ancestor_consumers_are_additive_and_redundancy_is_reported(self):

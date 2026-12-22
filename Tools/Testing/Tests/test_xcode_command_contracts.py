@@ -45,6 +45,8 @@ class XcodeCommandFixture:
             "Testing/test_runner.py",
             "Testing/test_selection.py",
             "CI/ci_suites.py",
+            "CI/web_selection.py",
+            "CI/web_evidence.py",
             "CI/tool_consumers.py",
             "CI/ci_controls.py",
             "CI/ci_observation.py",

@@ -3,60 +3,10 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path, PurePosixPath
-import re
-
-
-def workspaces(root: Path) -> dict[str, dict]:
-    """Read the literal npm workspace roots, including new sites automatically."""
-    result = {}
-    for path in json.loads((root / "package.json").read_text())["workspaces"]:
-        if (
-            not isinstance(path, str)
-            or not path
-            or path == "."
-            or PurePosixPath(path).is_absolute()
-            or ".." in PurePosixPath(path).parts
-            or (root / path).resolve() != root / path
-        ):
-            raise ValueError("Invalid workspace root")
-        manifest = root / path / "package.json"
-        if manifest.is_symlink():
-            raise ValueError("Unexpected workspace link")
-        data = json.loads(manifest.read_text())
-        name = data["name"]
-        if name in result or not isinstance(data.get("scripts"), dict):
-            raise ValueError(f"Invalid workspace {name}")
-        result[name] = {**data, "path": path}
-    return result
-
-
-def playwright_projects(root: Path) -> dict[str, tuple[str, ...]]:
-    """Read each configured environment without running site code during a preview."""
-    result = {}
-    for name, package in workspaces(root).items():
-        if "test:browser" not in package["scripts"]:
-            continue
-        config = root / package["path"] / "playwright.config.ts"
-        if config.is_symlink():
-            raise ValueError("Unexpected Playwright configuration link")
-        source = config.read_text()
-        # The sites declare literal projects or expand a literal engine list
-        # over named viewports. Unsupported expressions must not reduce coverage.
-        projects = source.split("projects:", 1)[-1]
-        engines = re.match(r"\s*\[([^\]]+)\]\.flatMap\(browserName =>", projects)
-        if engines:
-            browsers = re.findall(r"'([\w-]+)'", engines[1])
-            suffixes = re.findall(r"name:\s*`\$\{browserName\}([\w-]+)`", projects)
-            names = [browser + suffix for browser in browsers for suffix in suffixes]
-            count = len(browsers) * projects.count("name:")
-        else:
-            names = re.findall(r"""name:\s*['"]([\w-]+)['"]""", projects)
-            count = projects.count("name:")
-        if not names or len(names) != count or len(set(names)) != count:
-            raise ValueError(f"Cannot enumerate Playwright projects for {name}")
-        result[name] = tuple(names)
-    return result
+from Tools.CI.web_selection import (
+    playwright_projects as playwright_projects,
+    workspaces as workspaces,
+)
 
 
 def _command(suite: str) -> str:
@@ -291,6 +241,69 @@ def assignments(root, report, trace, unsafe, *, audit):
         "omitted": sorted(repeats.keys() - {key[0] for key in proposed}),
         "errors": errors,
     }
+
+
+def _tool_rows(rows, tools):
+    """Keep the existing step and worker, narrowing only a proven group list."""
+    import shlex
+
+    from Tools.CI.ci_observation import PUBLICATION
+
+    if tools["fallback"] or not tools["omitted"]:
+        yield from rows
+        return
+    for row in rows:
+        suite = row["suite"]
+        if suite in PUBLICATION and "InstallerKit" not in tools["groups"]:
+            continue
+        if suite not in ("python:Tools/Tests", "ruby:Tools/Tests"):
+            yield row
+            continue
+        language = suite.split(":")[0]
+        for group in tools["groups"]:
+            if language in tools["inventory"][group]:
+                yield dict(
+                    row,
+                    suite=f"{language}:group:{group}",
+                    command=f"{row['command']} --group {shlex.quote(group)}",
+                )
+
+
+def project_consumers(root, suites, trace, *, revision, full):
+    """Project tool groups and web consumers without changing active workers."""
+    from Tools.CI.ci_observation import FLYOVER
+    from Tools.CI.web_evidence import JOB
+    from Tools.CI.web_selection import web_comparison
+
+    tools = suites["tools"]
+    retained = [
+        row for row in _tool_rows(suites["proposed"], tools) if row["job"] != JOB
+    ]
+    steps = {row["step"] for row in retained}
+    web = web_comparison(
+        root,
+        trace,
+        tools,
+        revision=revision,
+        full=full,
+        host="Host-side regression tests" in steps,
+        publication="Python tool tests" in steps and "InstallerKit" in tools["groups"],
+        lint="Python, TypeScript, and CSS lint" in steps,
+    )
+    # The Flyover shell is nested under the host job today. A native edit
+    # without a web consumer would omit both it and the separate browser job.
+    retained = [
+        row
+        for row in retained
+        if row["suite"] not in FLYOVER or row["suite"] in web["elsewhere"]
+    ]
+    proposed = retained + web["proposed"]
+    expected = {row["suite"] for row in proposed}
+    suites.update(
+        web=web,
+        proposed=proposed,
+        omitted=sorted({row["suite"] for row in suites["effective"]} - expected),
+    )
 
 
 def native_omissions(report: dict) -> list[str]:
