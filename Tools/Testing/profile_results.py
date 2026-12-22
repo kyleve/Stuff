@@ -35,7 +35,7 @@ def build_report(log: str, typecheck_threshold: int) -> str:
         )
 
     typechecks = re.findall(
-        r"(/[^:\n]+:\d+:\d+): warning: (.*?took (\d+)ms to type-check.*)$",
+        r"((?:^Apple/|/)[^:\n]+:\d+:\d+): warning: (.*?took (\d+)ms to type-check.*)$",
         log,
         re.M,
     )
@@ -45,8 +45,13 @@ def build_report(log: str, typecheck_threshold: int) -> str:
         for location, _message, milliseconds in sorted(
             typechecks, key=lambda item: -int(item[2])
         ):
-            short = re.sub(
-                r"^.*?/((?:Apple/(?:Apps|Shared)|Where|Shared)/)", r"\1", location
+            # A checkout can itself live in /Users/Shared. Resolve current
+            # module roots first, then shorten paths from older compiler logs.
+            apple = re.search(r"(?:^|/)(Apple/(?:Apps|Shared)/.*)", location)
+            short = (
+                apple[1]
+                if apple
+                else re.sub(r"^.*?/((?:Where|Shared)/)", r"\1", location)
             )
             lines.append(f"  {int(milliseconds):6d}ms  {short}")
     else:

@@ -24,10 +24,11 @@ Link (1 task) | 1.0 seconds
             "Apple/Apps/Where/WhereUI/Test.swift",
             "Apple/Shared/JournalKit/Entry.swift",
         ):
-            log = f"/tmp/repo/{path}:2:3: warning: expression took 250ms to type-check"
-            result = build_report(log, 100)
-            self.assertIn(path, result)
-            self.assertNotIn("/tmp/repo/", result)
+            for prefix in ("", "/tmp/repo/", "/Users/Shared/checkout/"):
+                with self.subTest(prefix=prefix, path=path):
+                    log = f"{prefix}{path}:2:3: warning: expression took 250ms to type-check"
+                    result = build_report(log, 100)
+                    self.assertIn(f"  {path}:2:3", result)
 
     def test_test_report_merges_documents_and_excludes_skipped_cases(self):
         documents = [
