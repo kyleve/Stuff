@@ -11,7 +11,8 @@ from Tools.Flyover.Tests.flyover_test_support import flyover_manifest_fixture
 class FlyoverSchemaTests(unittest.TestCase):
     def test_shared_native_wire_fixture(self):
         path = (
-            repository_root(__file__) / "Apple/Shared/Flyover/Tests/Fixtures/manifest-v1.json"
+            repository_root(__file__)
+            / "Apple/Shared/Flyover/Tests/Fixtures/manifest-v1.json"
         )
         validate_manifest(json.loads(path.read_text()))
 
