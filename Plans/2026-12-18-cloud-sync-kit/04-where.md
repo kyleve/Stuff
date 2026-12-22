@@ -210,6 +210,37 @@ Use the same outer commit boundary for synced changes across families. Keep devi
 | [Device attribution](../2026-11-20-where-device-attribution/README.md) | Preserve recorder and correction author independently, global removals and [each installation’s recording choice](#should-recording-preferences-sync). Show late GPS work cannot cross accounts or reset generations. |
 | [Access and launch](../../Where/Guidance/launch.md) | Check foreground and headless operation, stale share writes, widget reads, intent access and late publications after retirement. Reconcile reports and notifications after valid commits. |
 
+## Test a linked move from Where
+
+Use the [proposed test world](03-transport.md#simulate-sync-across-devices) from Where’s own tests. Where supplies two stays sharing March 10, the usual action that moves their shared day and its normal calendar calculation. CloudSyncKit supplies the devices and simulated delivery. The test should need no private CloudSyncKit imports or knowledge of record names.
+
+Illustrative Swift for [Q-08](README.md#q-08). Both devices start with the same verified history. In this scenario reconnecting starts a sync attempt and the service delivers notifications to online devices. The interruption loses the reply after acceptance and disconnects the phone again. The tablet stays online. `settle()` lets that work finish without advancing time or initiating a fetch.
+
+A [slow observer can skip snapshots](02-local-contexts.md#observe-a-result-across-types). A tablet could publish 12 / 10 and then 12 / 12 before the observer runs. For this test, have the world capture each committed root snapshot before observers can skip it. Where records the initial calendar pair and each change to that pair from those snapshots. Here `.shared(.march10)` means the first departure and next arrival both fall on March 10.
+
+```swift
+try await SyncTestWorld.run(.linkedStays) { world in
+    let phone = world.phone
+    let tablet = world.tablet
+    try await phone.goOffline()
+    try await phone.moveSharedDay(to: .march12)
+
+    let interruption = try phone.interruptNextPublication(.loseReply)
+    try await phone.reconnect()
+    try await world.settle()
+    #expect(interruption.triggered)
+    #expect(phone.hasPendingChanges)
+    #expect(tablet.calendar.history == [.shared(.march10), .shared(.march12)])
+
+    try await phone.reconnect()
+    try await world.settle()
+    #expect(!phone.hasPendingChanges)
+    #expect(tablet.calendar.history == [.shared(.march10), .shared(.march12)])
+}
+```
+
+Repeat with `.loseRequest`. Only the starting pair should be visible at the first check. Also check the actual calendar and forecast observers on both devices after recovery. Both should show March 12 on each side of the move. The [library test](03-transport.md#simulate-sync-across-devices) can also inspect the accepted commit ID and the exact queue entry.
+
 ## Start one history from one verified export
 
 The owner controls the participating phones. For the first transition, one device supplies the verified Where export and the others join by downloading the resulting history. An export is a snapshot of **one** installation. A phone with Spain through March 10 and a tablet with a pending extension to March 12 would otherwise start the new history without the extension.
@@ -340,6 +371,8 @@ Require an independently verified restore, a trustworthy first read, a way to pr
 
 ## Refinement and resume point
 
+December 21 · use [one linked move](#test-a-linked-move-from-where) to judge how much a consumer needs to know about simulated delivery. The test API is open.
+
 December 21 · [exercise a busy upgrade](#when-an-upgrade-keeps-losing-the-race) with uninterrupted recording on v6 while publication is pending.
 
 December 21 · [test automatic recording on return](#should-recording-preferences-sync) against a new installation, a switch to B and a forced resync without signing out. Identity matching and the timing of GPS access remain unverified.
@@ -352,4 +385,4 @@ December 21 · after 02 and 03, verify that the [stay workflow](#prove-one-workf
 
 December 20 · the owner chose [one verified export](#start-one-history-from-one-verified-export) for the first transition. No integration started. After local and transport evidence, resolve [first-read safety](README.md#q-04) and [commit coverage](README.md#q-06) and review the rehearsal with the owner. Extend existing tests and [architecture enforcement](../../.agents/references/build-system.md#architecture-lint) for the actual dependency. Require `./test --architecture-only`, affected suites and device evidence for the selected paths. Review new dependencies for attribution. This plan does not authorize a release.
 
-[US-01–04 · R-01–10](README.md#requirements) · [X-01–04](README.md#exclusions)
+[US-01–04 · R-01–11](README.md#requirements) · [X-01–04](README.md#exclusions)

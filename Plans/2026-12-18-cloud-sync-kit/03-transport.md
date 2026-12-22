@@ -290,6 +290,27 @@ Start with **local-only SwiftData and [CKSyncEngine](https://developer.apple.com
 - [Automatic SwiftData mirroring](https://developer.apple.com/documentation/swiftdata/syncing-model-data-across-a-persons-devices) reduces integration work. [Apple engineering describes removal of unexported data on sign-out](https://developer.apple.com/forums/thread/811294). Test that any purge matches the confirmed account boundary and that ordinary offline work survives a temporary loss of identity.
 - A mutable record per stay would need separate evidence linking the two ends of a move. Revisit that alternative if the [commit encoding](#send-one-outer-commit) fails the cost or delivery checks. Consider lower-level CloudKit operations only for a demonstrated API gap.
 
+## Simulate sync across devices
+
+[Q-08](README.md#q-08) asks how CloudSyncKit and its consumers can write a test that controls several installations. In [Mr. Review #742](https://github.com/kyleve/Stuff/blob/ea837fa68f857428102e0198d7bbe3ba17829980/MrReview/Tools/Tests/MrReviewServiceCoreTests/ReviewTestWorldTests.swift#L8-L89), a phone sends a comment offline. Once it reconnects, the test can lose the request or lose the reply. Both leave the phone waiting. Only one leaves a saved comment on the mini.
+
+**Proposed starting point.** Try one test support module, `CloudSyncKitTesting`, for both suites. Each run creates isolated devices and one simulated CloudKit service, then cleans up the stores and pending tasks on success or failure. Each device runs CloudSyncKit’s actual save, queue, import, validation and merge paths against its own store.
+
+The test controls request delivery, failures and the order of responses, records and notifications. The simulated service enforces the [publication conditions](#when-two-writers-want-the-same-number) and records what it accepted. It must never compute the expected merge or write directly into another device’s store. The simulation boundary with [the eventual adapter](#which-work-belongs-to-the-library) is open.
+
+Start with two devices sharing a verified history and one offline save on the phone. Bring it online and disconnect it at the indicated point. Leave the tablet online and deliver all available changes to it. Compare the same save before the phone can check for acceptance.
+
+| Interruption | Phone | Service publications for this save | Tablet |
+| --- | --- | ---: | --- |
+| Lose the publication request before acceptance | Pending | 0 | Previous values |
+| Accept publication and lose the reply | Pending | 1 | New values |
+
+Require evidence that the interruption actually happened. On reconnect, withhold evidence of acceptance from the phone and check that the save remains queued. Resume delivery and require the phone to [verify publication of the original ID](#which-commits-were-published) before clearing the entry. In both runs require one publication of that commit, eventual removal of the entry and one visible change on the tablet. Count publications separately from attempts and staged parts.
+
+Borrow [Mr. Review’s control over time](https://github.com/kyleve/Stuff/blob/ea837fa68f857428102e0198d7bbe3ba17829980/MrReview/Tools/README.md#run-a-review-on-two-devices). Let `settle()` drain runnable work without advancing clocks, reconnecting a device or forcing a fetch. A settled device may still be out of date. Advance one device’s clock explicitly to exercise a retry. Bound the wait. If it stalls, report outstanding work and the sequence of actions, clock advances and deliveries so a developer can replay the failure. Read saved state and recorded changes in assertions. A check that triggers its own fetch can hide a missed notification.
+
+Use the same controls to delay, duplicate or reorder [parts of one save](#send-one-outer-commit) and restart a receiver. Decide which controls to offer [consumer tests](04-where.md#test-a-linked-move-from-where). Keep the live adapter checks below. A simulated service exercises our handling of a schedule and cannot establish which schedules CloudKit will actually produce.
+
 ## Compare the same outcomes
 
 Use the same linked moves, split deliveries, repeated acknowledgements, incompatible writes and account changes for any candidate. Race two independent commits editing the same stay. Retry a rejected publication against the current history with the same authored inputs. Preserve unfamiliar fields, timestamps and newer edits. Verify per-record outcomes, then read a tagged edit in both directions and on a clean installation. Inspect values and identities independently of [sync activity](../2026-12-02-where-cloudkit-diagnostics/README.md#what-a-timeline-can-tell-us).
@@ -641,6 +662,8 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 
 ## Refinement and resume point
 
+December 21 · discuss [the test world](#simulate-sync-across-devices) before settling the simulation boundary and the controls consumers can use.
+
 December 21 · use [one document per outer commit](#send-one-outer-commit). Verify that both layouts recover the same tree on retry and that a checkpoint preserves its observable effects after retirement.
 
 December 21 · [check upgrade retries](#when-recording-keeps-changing-the-history) under sustained writes, through budget exhaustion and a later quiet interval.
@@ -673,4 +696,4 @@ December 19 · outline only. No adapter or trial yet. Try [the clock orders](exp
 
 After 01, bound the comparison and define rejection criteria before implementation. When live work resumes, use Development Simulator trials before arranging signed physical checks. The existing pause on live work stands. If no viable design protects the same history, return the smallest failing sequence and leave [Q-04](README.md#q-04) unresolved.
 
-[US-01–04 · R-02–10](README.md#requirements) · [X-01–04](README.md#exclusions)
+[US-01–04 · R-02–11](README.md#requirements) · [X-01–04](README.md#exclusions)
