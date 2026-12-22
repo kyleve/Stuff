@@ -150,7 +150,7 @@ def _literal(node):
 def _python(path, source, files):
     modules, paths, errors = set(), set(), set()
     tree = ast.parse(source, filename=path)
-    constants, aliases = {}, {}
+    constants, aliases, directories = {}, {}, {}
     dynamic = set()
 
     def file_path(node):
@@ -169,6 +169,18 @@ def _python(path, source, files):
                 if parts and parts[-1]:
                     return posixpath.join(*parts)
         return _literal(node)
+
+    def unresolved_directory(node):
+        # A computed filename still reads from a known directory. Keep that
+        # prefix across assignments, but only expand it at a read site.
+        if isinstance(node, ast.Name):
+            return directories.get(node.id, "")
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+            prefix = unresolved_directory(node.left)
+            if not prefix and not file_path(node.right):
+                prefix = file_path(node.left)
+            return prefix
+        return ""
 
     def dynamic_tool(node):
         return (
@@ -225,6 +237,7 @@ def _python(path, source, files):
         elif isinstance(node, ast.Assign):
             for target in node.targets:
                 if isinstance(target, ast.Name):
+                    directories[target.id] = unresolved_directory(node.value)
                     constants[target.id] = file_path(node.value)
                     if dynamic_tool(node.value):
                         dynamic.add(target.id)
@@ -259,6 +272,26 @@ def _python(path, source, files):
         elif isinstance(node, ast.Call):
             name = getattr(node.func, "attr", "") or getattr(node.func, "id", "")
             name = aliases.get(name, name)
+            if name in ("system", "popen", "getoutput", "getstatusoutput") or any(
+                arg.arg == "shell" for arg in node.keywords
+            ):
+                # A shell command can pass the entire invocation in one string.
+                command = (
+                    node.args[0]
+                    if node.args
+                    else next(
+                        (
+                            arg.value
+                            for arg in node.keywords
+                            if arg.arg in ("args", "cmd", "command")
+                        ),
+                        None,
+                    )
+                )
+                for module in re.findall(
+                    r"""(?:^|\s)-m\s+['"]?(Tools(?:\.\w+)+)""", file_path(command)
+                ):
+                    add_import(module)
             if name in (
                 "glob",
                 "rglob",
@@ -316,10 +349,13 @@ def _python(path, source, files):
             ):
                 if any(dynamic_tool(arg) for arg in node.args):
                     errors.add("dynamic tool path")
-                if name in ("read_text", "read_bytes") and isinstance(
+                if name in ("read_text", "read_bytes", "open") and isinstance(
                     node.func, ast.Attribute
                 ):
                     paths.add(file_path(node.func.value))
+                    subtree(unresolved_directory(node.func.value))
+                if name in ("open", "copy", "copyfile") and node.args:
+                    subtree(unresolved_directory(node.args[0]))
                 paths.update(file_path(arg) for arg in node.args)
                 if parts := [_literal(arg) for arg in node.args if _literal(arg)]:
                     paths.add(posixpath.join(*parts))
