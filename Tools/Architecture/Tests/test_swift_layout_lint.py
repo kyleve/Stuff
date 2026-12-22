@@ -7,13 +7,15 @@ import sys
 import tempfile
 import unittest
 
+from Tools.repository import repository_root
+
 
 @unittest.skipUnless(shutil.which("xcrun"), "requires Xcode's SwiftSyntax")
 class SwiftLayoutLintTests(unittest.TestCase):
     def test_tracked_swift_files_follow_repository_layout(self):
         subprocess.run(
-            [sys.executable, "-m", "Tools.swift_layout_lint"],
-            cwd=Path(__file__).resolve().parents[2],
+            [sys.executable, "-m", "Tools.Architecture.swift_layout_lint"],
+            cwd=repository_root(__file__),
             check=True,
         )
 
@@ -42,8 +44,13 @@ enum Node {
 """
             )
             result = subprocess.run(
-                [sys.executable, "-m", "Tools.swift_layout_lint", str(source)],
-                cwd=Path(__file__).resolve().parents[2],
+                [
+                    sys.executable,
+                    "-m",
+                    "Tools.Architecture.swift_layout_lint",
+                    str(source),
+                ],
+                cwd=repository_root(__file__),
                 capture_output=True,
                 text=True,
             )

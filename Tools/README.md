@@ -14,7 +14,7 @@ the model factory is a closure literal, write it as the first trailing closure
 and label the view closure `content:`. A named factory stays inside parentheses.
 
 The macOS Tool Tests job checks those additional conventions with Xcode's SwiftSyntax. Run
-`python3 -m Tools.swift_layout_lint` to check tracked Swift files or pass paths
+`python3 -m Tools.Architecture.swift_layout_lint` to check tracked Swift files or pass paths
 to check individual files.
 
 ## Python and web lint

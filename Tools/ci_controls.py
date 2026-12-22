@@ -151,8 +151,8 @@ def _circle(worker, root, jobs, decision):
             "python3 .circleci/selection.py prepare",
         )
     for command in (
-        "python3 -m unittest Tools.Tests.test_direct_imports",
-        "python3 -m Tools.swift_layout_lint",
+        "python3 -m unittest Tools.Architecture.Tests.test_direct_imports",
+        "python3 -m Tools.Architecture.swift_layout_lint",
         "mise exec -- tuist inspect dependencies --only implicit",
     ):
         build(

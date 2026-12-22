@@ -4,14 +4,12 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
-import sys
 import tempfile
 import unittest
 
 from Tools.repository import repository_root
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from test_selection import (
+from Tools.test_selection import (
     Graph,
     declarations,
     read_package,

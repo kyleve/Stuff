@@ -163,8 +163,8 @@ commands:
       - run:
           name: Check Swift imports, layout and implicit project dependencies
           command: |
-            python3 -m unittest Tools.Tests.test_direct_imports
-            python3 -m Tools.swift_layout_lint
+            python3 -m unittest Tools.Architecture.Tests.test_direct_imports
+            python3 -m Tools.Architecture.swift_layout_lint
             mise exec -- tuist inspect dependencies --only implicit
 
   install_mise:

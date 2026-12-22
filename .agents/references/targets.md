@@ -25,7 +25,7 @@ also uses it. For example, `WhereUITests` imports both `WhereUI` and
 After generation, `mise exec -- tuist inspect dependencies --only implicit`
 checks the project graph. Tuist accepts transitive imports through external
 packages, including this repository's package. Run
-`python3 -m unittest Tools.Tests.test_direct_imports` on macOS to check direct
+`python3 -m unittest Tools.Architecture.Tests.test_direct_imports` on macOS to check direct
 imports against both project manifests and the package. CI runs both checks.
 
 When changing linkage, check whether separate binaries in the same process
