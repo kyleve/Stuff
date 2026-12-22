@@ -1993,9 +1993,30 @@ fi
         self.assertEqual(parent["permissions"]["actions"], "read")
         self.assertEqual(parent["permissions"]["contents"], "read")
         self.assertNotIn("permissions", jobs["plan"])
-        for name, action in (("retire", "retire"), ("distribute", "publish")):
+        for name in ("retire", "distribute"):
             self.assertEqual(jobs[name]["needs"], "plan")
-            self.assertIn(f"needs.plan.outputs.action == '{action}'", jobs[name]["if"])
+        self.assertEqual(
+            jobs["plan"]["outputs"]["retire"], "${{ steps.plan.outputs.retire }}"
+        )
+        # A sibling may still be publishing or have a merge conflict. Cleanup
+        # must run independently of both the matrix and the planner result.
+        retire = jobs["retire"]["if"]
+        self.assertIn("!cancelled()", retire)
+        for value, cancelled, expected in (
+            ("true", False, True),
+            ("true", True, False),
+            ("", False, False),
+        ):
+            self.assertEqual(
+                self.condition(
+                    retire,
+                    {
+                        "needs.plan.outputs.retire": value,
+                        "cancelled()": cancelled,
+                    },
+                ),
+                expected,
+            )
         # Without an explicit status function GitHub silently requires success()
         # and a blocked sibling prevents every otherwise valid archive.
         gate = jobs["distribute"]["if"]

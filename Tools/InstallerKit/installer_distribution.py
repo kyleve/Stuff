@@ -18,7 +18,7 @@ import zipfile
 
 from Tools.InstallerKit.github_api import API_VERSION, request_json
 from Tools.InstallerKit.github_releases import GitHubReleases
-from Tools.InstallerKit.installer_apps import enabled_apps, load_app
+from Tools.InstallerKit.installer_apps import enabled_apps, load_app, load_apps
 from Tools.InstallerKit.installer_installation import (
     manifest_url,
     site_url,
@@ -26,16 +26,17 @@ from Tools.InstallerKit.installer_installation import (
     validate_bundle_version,
     validate_channel,
 )
+from Tools.InstallerKit.installer_requests import LABEL, pr_labels, requested
 from Tools.repository import repository_root
-
-
-LABEL = "installable"
 
 
 @dataclass(frozen=True)
 class Publication:
     sha: str
     pull_request: Optional[int]
+    # A queued event cannot expand to apps first requested by a later event.
+    # Receipts and CircleCI already identify one app and still check live labels.
+    app_ids: Optional[frozenset[str]] = None
 
     @property
     def channel(self):
@@ -58,16 +59,6 @@ Plan = Optional[Union[Publication, Retirement]]
 class DistributionResult:
     summary: str
     receipt: Optional[dict]
-
-
-def eligible(pr: dict, repository: str) -> bool:
-    return (
-        pr["state"] == "open"
-        and pr["head"]["repo"] is not None
-        and pr["head"]["repo"]["full_name"] == repository
-        and pr["base"]["repo"]["full_name"] == repository
-        and any(label["name"] == LABEL for label in pr["labels"])
-    )
 
 
 def select_plan(
@@ -102,34 +93,35 @@ def select_plan(
     if not isinstance(number, int) or isinstance(number, bool) or number < 1:
         raise ValueError("Invalid pull request number")
     # Check the PR's full label set even when another label caused the event.
-    if not eligible(pr, repository):
-        return Retirement(number)
+    labels = pr_labels(pr, repository, number)
+    app_ids = None
+    if LABEL not in labels:
+        app_ids = frozenset(app for app in load_apps() if requested(labels, app))
+        if not app_ids:
+            return Retirement(number)
     revision = pr["head"]["sha"]
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError("Invalid pull request commit SHA")
-    return Publication(revision, number)
+    return Publication(revision, number, app_ids)
 
 
-def is_current(plan: Plan, repository: str, fetch) -> bool:
-    if plan is None:
-        return False
-    if isinstance(plan, Publication) and plan.pull_request is None:
-        head = fetch(f"repos/{repository}/git/ref/heads/main")["object"]["sha"]
-        if not isinstance(head, str) or not re.fullmatch(r"[0-9a-f]{40}", head):
-            raise ValueError("GitHub returned an invalid main commit SHA")
-        return head == plan.sha
+def confirmed_apps(plan, repository, fetch, apps, pr=None):
+    """Confirm a single head for the matrix, dropping any withdrawn requests."""
+    if plan.app_ids is not None:
+        apps = [app for app in apps if app in plan.app_ids]
     # GitHub computes mergeability asynchronously. Retry delays total 30
     # seconds; recheck identity/eligibility after every wait.
     for delay in (0, 2, 4, 8, 16):
         if delay:
             time.sleep(delay)
-        pr = fetch(f"repos/{repository}/pulls/{plan.pull_request}")
-        if isinstance(plan, Retirement):
-            return not eligible(pr, repository)
-        if not eligible(pr, repository) or pr["head"]["sha"] != plan.sha:
-            return False
+        if pr is None or delay:
+            pr = fetch(f"repos/{repository}/pulls/{plan.pull_request}")
+        labels = pr_labels(pr, repository, plan.pull_request)
+        apps = [app for app in apps if requested(labels, app)]
+        if not apps or pr["head"]["sha"] != plan.sha:
+            return None, []
         if pr["mergeable"] is True:
-            return True
+            return pr, apps
         if pr["mergeable"] is False:
             raise ValueError(
                 f"PR #{plan.pull_request} has merge conflicts. Resolve the conflicts and push again."
@@ -139,6 +131,25 @@ def is_current(plan: Plan, repository: str, fetch) -> bool:
     raise ValueError(
         f"GitHub has not finished checking merge conflicts for PR #{plan.pull_request}. Rerun this workflow."
     )
+
+
+def current_pr(plan, repository, fetch, app_id):
+    pr, _ = confirmed_apps(plan, repository, fetch, [app_id])
+    return pr
+
+
+def is_current(plan: Plan, repository: str, fetch, app_id) -> bool:
+    if plan is None:
+        return False
+    if isinstance(plan, Retirement):
+        pr = fetch(f"repos/{repository}/pulls/{plan.pull_request}")
+        return not requested(pr_labels(pr, repository, plan.pull_request), app_id)
+    if plan.pull_request is not None:
+        return current_pr(plan, repository, fetch, app_id) is not None
+    head = fetch(f"repos/{repository}/git/ref/heads/main")["object"]["sha"]
+    if not isinstance(head, str) or not re.fullmatch(r"[0-9a-f]{40}", head):
+        raise ValueError("GitHub returned an invalid main commit SHA")
+    return head == plan.sha
 
 
 def github_fetch(path: str):
@@ -208,7 +219,7 @@ def finish(
         )
     # Recheck before upload or issuing a retirement receipt. The feed publisher
     # checks again before saving the catalog. Each channel is serialized.
-    if not is_current(plan, repository, fetch):
+    if not is_current(plan, repository, fetch, app.id):
         return DistributionResult(
             "Skipped: the branch, label, or pull request state changed.", None
         )
@@ -259,11 +270,7 @@ def event_plan(event_name, event, repository, ref, sha, fetch):
     if select_plan(event_name, event, repository, ref, sha) is None:
         return None
     pr = fetch(f"repos/{repository}/pulls/{number}")
-    if not eligible(pr, repository):
-        raise ValueError(
-            "Manual PR publication requires an open same-repository PR labeled installable"
-        )
-    return select_plan(
+    plan = select_plan(
         "pull_request_target",
         {
             "repository": event["repository"],
@@ -275,6 +282,11 @@ def event_plan(event_name, event, repository, ref, sha, fetch):
         ref,
         sha,
     )
+    if not isinstance(plan, Publication):
+        raise ValueError(
+            "Manual PR publication requires an open same-repository PR labeled installable or installable:<app>"
+        )
+    return plan
 
 
 def completion_plan(event_name, event, repository, ref, sha, source_sha):
@@ -399,35 +411,58 @@ def missed_retirement(repository, fetch, run, attempt):
     return False
 
 
-def plan_distribution(args, event, plan, attempt):
+def needs_retirement(repository, channel, labels, attempt):
     from Tools.InstallerKit.installer_update_feed import (
         GitHubUpdateFeed,
         retirement_channels,
     )
 
+    if LABEL in labels:
+        return False
+    feed = GitHubUpdateFeed(repository, os.environ.get("GH_TOKEN", ""))
+    catalog = feed.load_for_deployment()
+    return any(retirement_channels(catalog, channel, labels)) or (
+        attempt > 1
+        and any(retirement_channels(catalog, channel, labels, retry=True))
+        and missed_retirement(
+            repository, github_fetch, os.environ["GITHUB_RUN_ID"], attempt
+        )
+    )
+
+
+def emit(output, text):
+    if output:
+        with output.open("a") as destination:
+            destination.write(text)
+    print(text, end="")
+
+
+def plan_distribution(args, event, plan, attempt):
     selected = []
     blocked = []
-    if not is_current(plan, args.repository, github_fetch):
+    retire = False
+    pr = None
+    if plan and plan.pull_request is not None:
+        pr = github_fetch(f"repos/{args.repository}/pulls/{plan.pull_request}")
+        labels = pr_labels(pr, args.repository, plan.pull_request)
+        if args.app:
+            retire = isinstance(plan, Retirement) and not requested(labels, args.app)
+        else:
+            retire = needs_retirement(args.repository, plan.channel, labels, attempt)
+            if retire:
+                # A conflict or a broken source lookup must not leave a sibling
+                # available. Expose cleanup before checking whether we can sign.
+                emit(args.output, "retire=true\n")
+    elif not is_current(plan, args.repository, github_fetch, None):
         plan = None
-    if isinstance(plan, Retirement) and not args.app:
-        feed = GitHubUpdateFeed(args.repository, os.environ.get("GH_TOKEN", ""))
-        catalog = feed.load_for_deployment()
-        if not any(retirement_channels(catalog, plan.channel)):
-            recover = (
-                attempt > 1
-                and any(retirement_channels(catalog, plan.channel, retry=True))
-                and missed_retirement(
-                    args.repository, github_fetch, os.environ["GITHUB_RUN_ID"], attempt
-                )
-            )
-            if not recover:
-                plan = None
     if isinstance(plan, Publication):
         apps = (
             [args.app]
             if args.app
             else enabled_apps(json.loads(os.environ["INSTALLER_VARIABLES"]))
         )
+        if pr is not None:
+            _, apps = confirmed_apps(plan, args.repository, github_fetch, apps, pr)
         # A tree SHA is immutable. App registrations often share a prefix.
         fetch_tree = cache(github_fetch)
         for app_id in apps:
@@ -461,12 +496,10 @@ def plan_distribution(args, event, plan, attempt):
         if args.event_name == "push":
             selected = affected_apps(selected, event, args.repository, args.sha)
         selected = [app.id for app in selected]
-        if not selected:
-            plan = None
-    action = "publish" if selected else "retire" if plan else "skip"
+    action = "publish" if selected else "retire" if retire else "skip"
     output = (
         f"action={action}\nsha={plan.sha if selected else ''}\n"
-        f"channel={plan.channel if plan else ''}\n"
+        f"channel={plan.channel if selected or retire else ''}\n"
     )
     # In-flight per-app controllers on main still consume the original outputs.
     if not args.app:
@@ -503,6 +536,24 @@ def main(argv=None):
     try:
         event = json.loads(args.event.read_text())
         if args.command in ("plan", "retire"):
+            attempt = int(os.environ.get("GITHUB_RUN_ATTEMPT", "1"))
+            if args.command == "retire":
+                from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
+
+                # A manual run can owe Pages a retry after the last label is
+                # removed. Validate the event, then let the feed read live grants
+                # on each write attempt without requiring a publishable build.
+                plan = select_plan(
+                    args.event_name, event, args.repository, args.ref, args.sha
+                )
+                number = manual_pr_number(args.event_name, event)
+                if not plan or not (number or plan.pull_request):
+                    raise ValueError("Retirement requires a same-repository PR")
+                feed = GitHubUpdateFeed(args.repository, os.environ.get("GH_TOKEN", ""))
+                feed.retire(
+                    number or plan.pull_request, github_fetch, retry=attempt > 1
+                )
+                return 0
             plan = event_plan(
                 args.event_name,
                 event,
@@ -511,20 +562,7 @@ def main(argv=None):
                 args.sha,
                 github_fetch,
             )
-            attempt = int(os.environ.get("GITHUB_RUN_ATTEMPT", "1"))
-            if args.command == "retire":
-                from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
-
-                feed = GitHubUpdateFeed(args.repository, os.environ.get("GH_TOKEN", ""))
-                if not isinstance(plan, Retirement):
-                    raise ValueError("Retirement requires an ineligible PR")
-                feed.retire(plan.pull_request, github_fetch, retry=attempt > 1)
-                return 0
-            output = plan_distribution(args, event, plan, attempt)
-            if args.output:
-                with args.output.open("a") as destination:
-                    destination.write(output)
-            print(output, end="")
+            emit(args.output, plan_distribution(args, event, plan, attempt))
         else:
             app = load_app(args.app)
             plan = completion_plan(

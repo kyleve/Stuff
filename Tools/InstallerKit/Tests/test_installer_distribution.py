@@ -41,6 +41,7 @@ def pr_event(
         "action": action,
         "label": {"name": "installable"},
         "pull_request": {
+            "number": 42,
             "state": state,
             "mergeable": mergeable,
             "labels": [{"name": "installable"}] if labeled else [],
@@ -55,6 +56,193 @@ def pr_event(
 
 def plan(event):
     return select_plan("pull_request_target", event, REPO, "refs/heads/main", "b" * 40)
+
+
+def labeled(*names):
+    event = pr_event()
+    event["pull_request"]["labels"] = [{"name": name} for name in names]
+    return event
+
+
+class ScopedInstallationTests(unittest.TestCase):
+    def run_plan(
+        self,
+        event,
+        live=None,
+        *,
+        enabled=("where", "throw"),
+        conflict=False,
+        manual=False,
+    ):
+        from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
+
+        pr = dict((live or event)["pull_request"], mergeable=not conflict)
+        # Model each registered component so the same test covers a nested reader
+        # after its path moves, including a branch with Where and the reader.
+        trees = {SHA: [{"path": "Throw", "type": "tree"}]}
+        revision = SHA
+        for index, part in enumerate(load_app("mrreview").source_directory.split("/")):
+            child = f"{index:040x}"
+            trees[revision].append({"path": part, "type": "tree", "sha": child})
+            trees[child] = []
+            revision = child
+
+        def fetch(path):
+            if path == f"repos/{REPO}/pulls/42":
+                return pr
+            prefix = f"repos/{REPO}/git/trees/"
+            self.assertTrue(path.startswith(prefix))
+            return {"truncated": False, "tree": trees[path[len(prefix) :]]}
+
+        catalog = {
+            "apps": [
+                {"id": "where", "channels": [{"name": "pr-42", "active": True}]},
+                {
+                    "id": "throw",
+                    "channels": [{"name": "pr-42", "active": False, "buildStatus": {}}],
+                },
+            ]
+        }
+        variables = {f"{app.upper()}_DISTRIBUTION_ENABLED": "true" for app in enabled}
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.dict(
+                os.environ,
+                GH_TOKEN="fixture",
+                INSTALLER_VARIABLES=json.dumps(variables),
+                GITHUB_RUN_ATTEMPT="1",
+            ),
+            patch.object(GitHubUpdateFeed, "load_for_deployment", return_value=catalog),
+            patch(
+                "Tools.InstallerKit.installer_distribution.github_fetch",
+                side_effect=fetch,
+            ) as api,
+            redirect_stdout(io.StringIO()) as stdout,
+            redirect_stderr(io.StringIO()) as stderr,
+        ):
+            path = Path(tmp) / "event"
+            output = Path(tmp) / "output"
+            if manual:
+                event = {
+                    "repository": event["repository"],
+                    "inputs": {"pull_request": "42"},
+                }
+            path.write_text(json.dumps(event))
+            result = main(
+                [
+                    "plan",
+                    "--event",
+                    str(path),
+                    "--event-name",
+                    "workflow_dispatch" if manual else "pull_request_target",
+                    "--repository",
+                    REPO,
+                    "--ref",
+                    "refs/heads/main",
+                    "--sha",
+                    "b" * 40,
+                    "--output",
+                    str(output),
+                ]
+            )
+            self.assertEqual(result, int(conflict), stderr.getvalue())
+            if conflict:
+                self.assertIn("merge conflicts", stderr.getvalue())
+            self.assertEqual(output.read_text(), stdout.getvalue())
+            self.tree_reads = sum(
+                "/git/trees/" in call.args[0] for call in api.call_args_list
+            )
+            return dict(line.split("=", 1) for line in output.read_text().splitlines())
+
+    def test_matrix_combines_exact_grants_and_batches_only_withdrawn_channels(self):
+        for names, apps, retire in (
+            (["installable:where"], ["where"], True),
+            (["installable:throw"], ["throw"], True),
+            (["installable:where", "installable:throw"], ["where", "throw"], False),
+            (["installable", "installable:where"], ["where", "throw"], False),
+            (
+                [
+                    "installable:where-dev",
+                    "installable:WHERE",
+                    "installable:",
+                    "installable:throw ",
+                ],
+                [],
+                True,
+            ),
+        ):
+            with self.subTest(names=names):
+                outputs = self.run_plan(labeled(*names))
+                self.assertEqual(json.loads(outputs["apps"]), apps)
+                self.assertEqual(outputs.get("retire"), "true" if retire else None)
+                self.assertEqual(self.tree_reads, int("throw" in apps))
+                self.assertEqual(outputs["sha"], SHA if apps else "")
+
+    def test_request_mr_review_alone_even_when_all_registered_apps_are_available(self):
+        outputs = self.run_plan(
+            labeled("installable:mrreview"), enabled=("mrreview", "where", "throw")
+        )
+        self.assertEqual(outputs["apps"], '["mrreview"]')
+        self.assertEqual(outputs["retire"], "true")
+
+    def test_event_and_live_requests_must_both_authorize_the_app(self):
+        where, throw = labeled("installable:where"), labeled("installable:throw")
+        for event, live, expected in (
+            (where, throw, []),
+            (where, pr_event(), ["where"]),
+            (pr_event(), throw, ["throw"]),
+        ):
+            outputs = self.run_plan(event, live)
+            self.assertEqual(json.loads(outputs["apps"]), expected)
+        manual = self.run_plan(throw, manual=True)
+        self.assertEqual(json.loads(manual["apps"]), ["throw"])
+        self.assertEqual(manual["retire"], "true")
+
+    def test_withdrawal_survives_a_conflict_or_empty_matrix(self):
+        where = labeled("installable:where")
+        self.assertEqual(self.run_plan(where, conflict=True), {"retire": "true"})
+        disabled = self.run_plan(where, enabled=("throw",))
+        self.assertEqual(disabled["apps"], "[]")
+        self.assertEqual(disabled["retire"], "true")
+        self.assertEqual(self.tree_reads, 0)
+
+    def test_another_pr_at_the_same_head_cannot_authorize_a_build_or_retirement(self):
+        wrong_pr = {**labeled("installable:where")["pull_request"], "number": 43}
+        for event_plan in (Publication(SHA, 42), Retirement(42)):
+            with (
+                self.subTest(plan=event_plan),
+                self.assertRaisesRegex(ValueError, "number"),
+            ):
+                is_current(event_plan, REPO, lambda _: wrong_pr, "where")
+
+    def test_bad_api_data_never_means_every_label_was_removed(self):
+        for labels in (None, [None], [{}], [{"name": 1}], [{"name": ""}]):
+            with self.subTest(labels=labels), self.assertRaises(ValueError):
+                event = pr_event()
+                event["pull_request"]["labels"] = labels
+                plan(event)
+
+    def test_mergeability_wait_and_completed_archive_cannot_borrow_a_sibling_label(
+        self,
+    ):
+        where, throw = labeled("installable:where"), labeled("installable:throw")
+        fetch = Mock(
+            side_effect=[
+                pr_event(mergeable=None)["pull_request"],
+                throw["pull_request"],
+            ]
+        )
+        with patch("Tools.InstallerKit.installer_distribution.time.sleep"):
+            self.assertFalse(is_current(plan(where), REPO, fetch, "where"))
+        with tempfile.TemporaryDirectory() as tmp:
+            ipa = Path(tmp) / "Where.ipa"
+            write_ipa(ipa)
+            service = Mock()
+            result = finish(
+                plan(where), REPO, ipa, lambda _: throw["pull_request"], service
+            )
+            self.assertIsNone(result.receipt)
+            service.publish.assert_not_called()
 
 
 class InstallerDistributionTests(unittest.TestCase):
@@ -99,17 +287,20 @@ class InstallerDistributionTests(unittest.TestCase):
     def test_late_publish_and_retirement_are_rechecked_against_live_state(self):
         publication = Publication(SHA, 42)
         current = pr_event()["pull_request"]
-        self.assertTrue(is_current(publication, REPO, lambda _: current))
+        self.assertTrue(is_current(publication, REPO, lambda _: current, APP.id))
         for live in (
             pr_event(labeled=False)["pull_request"],
             pr_event(state="closed")["pull_request"],
             {**current, "head": {**current["head"], "sha": "c" * 40}},
         ):
-            self.assertFalse(is_current(publication, REPO, lambda _: live))
-        self.assertFalse(is_current(Retirement(42), REPO, lambda _: current))
+            self.assertFalse(is_current(publication, REPO, lambda _: live, APP.id))
+        self.assertFalse(is_current(Retirement(42), REPO, lambda _: current, APP.id))
         self.assertFalse(
             is_current(
-                Publication(SHA, None), REPO, lambda _: {"object": {"sha": "c" * 40}}
+                Publication(SHA, None),
+                REPO,
+                lambda _: {"object": {"sha": "c" * 40}},
+                APP.id,
             )
         )
 
@@ -118,7 +309,7 @@ class InstallerDistributionTests(unittest.TestCase):
         ready = {**pr_event()["pull_request"], "mergeable_state": "blocked"}
         fetch = Mock(side_effect=[pending, ready])
         with patch("Tools.InstallerKit.installer_distribution.time.sleep") as sleep:
-            self.assertTrue(is_current(Publication(SHA, 42), REPO, fetch))
+            self.assertTrue(is_current(Publication(SHA, 42), REPO, fetch, APP.id))
         self.assertEqual(fetch.call_count, 2)
         sleep.assert_called_once()
 
@@ -136,7 +327,7 @@ class InstallerDistributionTests(unittest.TestCase):
                 patch("Tools.InstallerKit.installer_distribution.time.sleep"),
             ):
                 fetch = Mock(side_effect=[pending, live])
-                self.assertFalse(is_current(Publication(SHA, 42), REPO, fetch))
+                self.assertFalse(is_current(Publication(SHA, 42), REPO, fetch, APP.id))
                 self.assertEqual(fetch.call_count, 2)
 
     def test_pending_mergeability_can_resolve_to_a_conflict(self):
@@ -150,7 +341,7 @@ class InstallerDistributionTests(unittest.TestCase):
             patch("Tools.InstallerKit.installer_distribution.time.sleep"),
             self.assertRaisesRegex(ValueError, "has merge conflicts"),
         ):
-            is_current(Publication(SHA, 42), REPO, fetch)
+            is_current(Publication(SHA, 42), REPO, fetch, APP.id)
 
     def test_retirement_ignores_conflicts_and_pending_mergeability(self):
         for mergeable in (False, None):
@@ -334,7 +525,8 @@ class InstallerDistributionTests(unittest.TestCase):
                             self.assertEqual(output, skip)
                 channel["active"] = True
                 self.assertEqual(
-                    run(closed), "action=retire\nsha=\nchannel=pr-42\napps=[]\n"
+                    run(closed),
+                    "retire=true\naction=retire\nsha=\nchannel=pr-42\napps=[]\n",
                 )
                 retire.assert_not_called()
                 run(closed, command="retire")
@@ -351,10 +543,10 @@ class InstallerDistributionTests(unittest.TestCase):
 import runpy
 from unittest.mock import Mock
 from Tools.InstallerKit import github_api
-github_api.request_json = Mock(return_value={"state": "closed"})
+github_api.request_json = Mock(return_value={"number": 42, "state": "closed"})
 from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
 channel = {"name": "pr-42", "active": True, "releases": []}
-GitHubUpdateFeed.load = Mock(return_value=({"apps": [{"channels": [channel]}]}, "revision"))
+GitHubUpdateFeed.load = Mock(return_value=({"apps": [{"id": "where", "channels": [channel]}]}, "revision"))
 try:
     runpy.run_module("Tools.InstallerKit.installer_distribution", run_name="__main__")
 finally:
@@ -385,6 +577,59 @@ finally:
                 cwd=repository_root(__file__),
                 check=True,
             )
+
+    def test_manual_retirement_can_redeploy_after_the_final_request_is_removed(self):
+        from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
+
+        catalog = {
+            "apps": [
+                {
+                    "id": "where",
+                    "channels": [{"name": "pr-42", "active": False, "releases": []}],
+                }
+            ]
+        }
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.dict(os.environ, GH_TOKEN="fixture", GITHUB_RUN_ATTEMPT="2"),
+            patch.object(GitHubUpdateFeed, "load", return_value=(catalog, "saved")),
+            patch.object(GitHubUpdateFeed, "request") as request,
+            patch("Tools.InstallerKit.installer_distribution.github_fetch") as fetch,
+            redirect_stderr(io.StringIO()) as stderr,
+        ):
+            event = Path(tmp) / "event.json"
+            event.write_text(
+                json.dumps(
+                    {
+                        "repository": {"full_name": REPO},
+                        "inputs": {"pull_request": "42"},
+                    }
+                )
+            )
+            args = [
+                "retire",
+                "--event",
+                str(event),
+                "--event-name",
+                "workflow_dispatch",
+                "--repository",
+                REPO,
+                "--sha",
+                SHA,
+                "--ref",
+            ]
+            self.assertEqual(main([*args, "refs/heads/other"]), 1)
+            fetch.assert_not_called()
+            request.assert_not_called()
+            for live in (pr_event(state="closed"), labeled()):
+                fetch.return_value = live["pull_request"]
+                self.assertEqual(main([*args, "refs/heads/main"]), 0, stderr.getvalue())
+                request.assert_called_once_with(
+                    "POST",
+                    "actions/workflows/installer-pages.yml/dispatches",
+                    {"ref": "main"},
+                )
+                request.reset_mock()
 
     def test_cli_writes_action_outputs_and_fails_closed_on_api_errors(self):
         with tempfile.TemporaryDirectory() as temporary:

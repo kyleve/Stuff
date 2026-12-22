@@ -50,6 +50,7 @@ def write_archive(path, changes=None):
 
 def pull_request():
     return {
+        "number": 42,
         "state": "open",
         "labels": [{"name": "installable"}],
         "mergeable": True,

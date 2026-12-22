@@ -109,7 +109,7 @@ def main(argv=None):
         artifact = wait_for_archive(client, pipeline)
         if artifact == SUPERSEDED_MAIN:
             if request.channel != "main" or is_current(
-                request.plan, request.repository, public_github_fetch
+                request.plan, request.repository, public_github_fetch, request.app_id
             ):
                 raise ValueError("Unexpected superseded marker for the archive request")
             outcome = "superseded"

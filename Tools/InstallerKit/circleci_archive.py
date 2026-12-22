@@ -121,7 +121,7 @@ def prepare(request, source, fetch=public_github_fetch, run=subprocess.run):
         or repository.get("full_name") != request.repository
     ):
         raise ValueError("Archives require the registered public repository")
-    if not is_current(request.plan, request.repository, fetch):
+    if not is_current(request.plan, request.repository, fetch, request.app_id):
         if request.channel == "main":
             return False
         raise ValueError("Archive request is no longer current and installable")

@@ -38,6 +38,7 @@ jobs:
       apps: ${{ steps.plan.outputs.apps }}
       blocked: ${{ steps.plan.outputs.blocked }}
       action: ${{ steps.plan.outputs.action }}
+      retire: ${{ steps.plan.outputs.retire }}
       sha: ${{ steps.plan.outputs.sha }}
       channel: ${{ steps.plan.outputs.channel }}
     steps:
@@ -68,7 +69,7 @@ jobs:
 
   retire:
     needs: plan
-    if: needs.plan.outputs.action == 'retire'
+    if: ${{ !cancelled() && needs.plan.outputs.retire == 'true' }}
     permissions:
       contents: write
       pull-requests: read

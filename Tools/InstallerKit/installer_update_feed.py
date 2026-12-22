@@ -20,6 +20,7 @@ from Tools.InstallerKit.installer_installation import (
     validate_release,
 )
 from Tools.InstallerKit.installer_apps import load_app, validate_metadata
+from Tools.InstallerKit.installer_requests import pr_labels, requested
 
 
 BRANCH = "installer-update-feed"
@@ -131,10 +132,12 @@ def read_catalog(value):
     return value
 
 
-def retirement_channels(catalog, name, *, retry=False):
+def retirement_channels(catalog, name, labels, *, retry=False):
     # Removed or disabled apps can still have a live PR page or pending status.
     # On a workflow retry the write may have succeeded but dispatch failed.
     for app in catalog["apps"]:
+        if requested(labels, app["id"]):
+            continue
         for channel in app["channels"]:
             if channel["name"] == name and (
                 channel["active"] or "buildStatus" in channel or retry
@@ -312,6 +315,8 @@ class GitHubUpdateFeed:
 
     def save(self, app, channel, make_release, is_current):
         def update(catalog):
+            if not is_current():
+                return catalog, False
             current = channel_in(catalog, app.id, channel)
             previous = (
                 current["releases"][0] if current and current["releases"] else None
@@ -326,36 +331,36 @@ class GitHubUpdateFeed:
             return updated, retry
 
         self.ensure_branch()
-        return self._update(f"Update {app.id} channel {channel}", update, is_current)
+        return self._update(f"Update {app.id} channel {channel}", update)
 
     def retire(self, number, fetch, *, retry=False):
-        from Tools.InstallerKit.installer_distribution import Retirement, is_current
+        from Tools.InstallerKit.installer_distribution import Retirement
 
         if type(number) is not int or number < 1:
             raise ValueError("Expected a PR number")
         plan = Retirement(number)
 
         def update(catalog):
+            # A reviewer can restore one request while a concurrent write forces
+            # a retry. Recompute the withdrawn apps against each fresh catalog.
+            pr = fetch(f"repos/{self.repository}/pulls/{number}")
+            labels = pr_labels(pr, self.repository, number)
             updated = deepcopy(catalog)
             deploy = False
-            for channel in retirement_channels(updated, plan.channel, retry=retry):
+            for channel in retirement_channels(
+                updated, plan.channel, labels, retry=retry
+            ):
                 channel["active"] = False
                 channel.pop("buildStatus", None)
                 deploy = True
             return updated, deploy
 
-        if self._update(
-            f"Retire {plan.channel}",
-            update,
-            lambda: is_current(plan, self.repository, fetch),
-        ):
+        if self._update(f"Retire {plan.channel}", update):
             self.deploy()
 
-    def _update(self, message, update, is_current):
+    def _update(self, message, update):
         for _ in range(5):
             catalog, revision = self.load()
-            if not is_current():
-                return False
             updated, deploy_unchanged = update(catalog)
             if updated == catalog:
                 return deploy_unchanged
@@ -393,6 +398,7 @@ def publish_receipt(receipt, feed, fetch, feed_url, run=subprocess.run):
     from Tools.InstallerKit.installer_distribution import (
         Publication,
         Retirement,
+        current_pr,
         is_current,
     )
 
@@ -401,6 +407,18 @@ def publish_receipt(receipt, feed, fetch, feed_url, run=subprocess.run):
     if not re.fullmatch(r"main|pr-[1-9][0-9]*", channel):
         raise ValueError("Invalid distribution channel")
     number = None if channel == "main" else int(channel[3:])
+    title = {}
+
+    def current():
+        if not isinstance(plan, Publication) or number is None:
+            return is_current(plan, feed.repository, fetch, app.id)
+        # Use the same live PR for the label check and title on every retry.
+        pr = current_pr(plan, feed.repository, fetch, app.id)
+        if pr is None:
+            return False
+        title["pullRequestTitle"] = validate_pull_request_title(pr["title"])
+        return True
+
     if receipt["action"] == "publish":
         plan = Publication(receipt["sha"], number)
         identifier = build_id(receipt["run"], receipt["attempt"])
@@ -411,17 +429,6 @@ def publish_receipt(receipt, feed, fetch, feed_url, run=subprocess.run):
         )
 
         def make_release(previous):
-            # Record GitHub's current display title, not untrusted receipt metadata.
-            # Each CAS retry reads it again after the existing eligibility check.
-            title = (
-                {}
-                if number is None
-                else {
-                    "pullRequestTitle": validate_pull_request_title(
-                        fetch(f"repos/{feed.repository}/pulls/{number}")["title"]
-                    )
-                }
-            )
             return {
                 "id": identifier,
                 "sha": plan.sha,
@@ -446,16 +453,12 @@ def publish_receipt(receipt, feed, fetch, feed_url, run=subprocess.run):
             return None
     else:
         raise ValueError("Invalid publication receipt")
-    if feed.save(
-        app, channel, make_release, lambda: is_current(plan, feed.repository, fetch)
-    ):
+    if feed.save(app, channel, make_release, current):
         feed.deploy()
 
 
 def publish_status(app_id, channel, status, feed, fetch):
     """Expose progress without granting installability or weakening archive checks."""
-    from Tools.InstallerKit.installer_distribution import eligible
-
     app = load_app(app_id)
     status.metadata()
     if not re.fullmatch(r"main|pr-[1-9][0-9]*", channel):
@@ -467,8 +470,12 @@ def publish_status(app_id, channel, status, feed, fetch):
                 fetch(f"repos/{feed.repository}/git/ref/heads/main")["object"]["sha"]
                 == status.sha
             )
-        pr = fetch(f"repos/{feed.repository}/pulls/{int(channel[3:])}")
-        return eligible(pr, feed.repository) and pr["head"]["sha"] == status.sha
+        number = int(channel[3:])
+        pr = fetch(f"repos/{feed.repository}/pulls/{number}")
+        return (
+            requested(pr_labels(pr, feed.repository, number), app_id)
+            and pr["head"]["sha"] == status.sha
+        )
 
     if feed.save(app, channel, lambda _: status, current):
         feed.deploy()
@@ -514,7 +521,7 @@ def main(argv=None):
                 load_app(args.app),
                 args.channel,
                 lambda _: clearing,
-                lambda: not is_current(plan, args.repository, github_fetch),
+                lambda: not is_current(plan, args.repository, github_fetch, args.app),
             ):
                 feed.deploy()
         elif args.status:

@@ -24,6 +24,7 @@ from Tools.InstallerKit.installer_update_feed import (
 )
 from Tools.Tests.Fixtures.where_distribution_fixtures import SHA
 from Tools.Tests.Fixtures.installer_update_fixtures import catalog as app_catalog
+from Tools.Tests.Fixtures.installer_update_fixtures import multiple_apps
 from Tools.InstallerKit.installer_installation import manifest_url
 from Tools.InstallerKit.github_releases import asset_url
 from Tools.InstallerKit.installer_update_site import render_site
@@ -51,6 +52,18 @@ def release(run, sha=SHA, attempt=1, channel="pr-42"):
 
 def empty():
     return {"schemaVersion": 3, "apps": []}
+
+
+def open_pr(*labels):
+    return {
+        "number": 42,
+        "title": "A scoped install",
+        "state": "open",
+        "mergeable": True,
+        "labels": [{"name": label} for label in labels],
+        "head": {"sha": SHA, "repo": {"full_name": REPO}},
+        "base": {"repo": {"full_name": REPO}},
+    }
 
 
 class InstallerUpdateFeedTests(unittest.TestCase):
@@ -373,15 +386,11 @@ class InstallerUpdateFeedTests(unittest.TestCase):
         )
 
     def test_stale_progress_cannot_revive_closed_unlabeled_or_changed_prs(self):
-        pr = {
-            "state": "open",
-            "labels": [{"name": "installable"}],
-            "head": {"sha": SHA, "repo": {"full_name": REPO}},
-            "base": {"repo": {"full_name": REPO}},
-        }
+        pr = open_pr("installable")
         invalid = [
             {**pr, "state": "closed"},
             {**pr, "labels": []},
+            open_pr("installable:mrreview"),
             {**pr, "head": {**pr["head"], "sha": "b" * 40}},
             {**pr, "head": {**pr["head"], "repo": {"full_name": "other/Stuff"}}},
         ]
@@ -396,6 +405,72 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                 lambda _: value,
             )
             feed.deploy.assert_not_called()
+
+    def test_scoped_publication_and_status_commands_recheck_the_app_after_a_conflict(
+        self,
+    ):
+        receipt = {
+            **release(2),
+            "action": "publish",
+            "appID": "where",
+            "channel": "pr-42",
+            "run": "2",
+            "attempt": "1",
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "receipt.json"
+            path.write_text(json.dumps(receipt))
+            for action in ("preparing", "failed", "publish"):
+                args = (
+                    ["--receipt", str(path)]
+                    if action == "publish"
+                    else [
+                        "--status",
+                        action,
+                        "--app",
+                        "where",
+                        "--channel",
+                        "pr-42",
+                        "--sha",
+                        SHA,
+                        "--run",
+                        "2",
+                        "--attempt",
+                        "1",
+                    ]
+                )
+                feed = GitHubUpdateFeed(REPO, "fixture-token")
+                feed.ensure_branch = Mock()
+                feed.load = Mock(return_value=(empty(), "before"))
+                feed.deploy = Mock()
+                with (
+                    self.subTest(action=action),
+                    HTTPError("fixture", 409, "conflict", {}, io.BytesIO()) as conflict,
+                    patch(
+                        "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed",
+                        return_value=feed,
+                    ),
+                    patch(
+                        "Tools.InstallerKit.installer_distribution.github_fetch",
+                        side_effect=[
+                            open_pr("installable:where"),
+                            open_pr("installable:mrreview"),
+                        ],
+                    ) as fetch,
+                    redirect_stdout(io.StringIO()) as stdout,
+                    redirect_stderr(io.StringIO()) as stderr,
+                ):
+                    error = ValueError("conflict")
+                    error.__cause__ = conflict
+                    feed.request = Mock(side_effect=error)
+                    self.assertEqual(
+                        main([*args, "--repository", REPO, "--feed-url", FEED_URL]), 0
+                    )
+                    self.assertEqual((stdout.getvalue(), stderr.getvalue()), ("", ""))
+                    self.assertEqual(fetch.call_count, 2)
+                    feed.request.assert_called_once()
+                    self.assertEqual(feed.request.call_args.args[0], "PUT")
+                    feed.deploy.assert_not_called()
 
     def test_status_command_publishes_progress_without_advertising_an_install(self):
         saved = []
@@ -523,7 +598,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
         feed.load = Mock(return_value=(catalog, "before"))
         feed.request = Mock()
         feed.deploy = Mock(side_effect=[ValueError("missed dispatch"), None])
-        closed = Mock(return_value={"state": "closed"})
+        closed = Mock(return_value={"number": 42, "state": "closed"})
         with self.assertRaisesRegex(ValueError, "missed dispatch"):
             feed.retire(42, closed)
         feed.request.assert_called_once()
@@ -541,7 +616,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
         self.assertEqual(saved["apps"][-1]["channels"][1]["releases"], [release(1)])
         feed.load.return_value = saved, "after"
         feed.retire(42, closed)
-        feed.retire(43, closed, retry=True)
+        feed.retire(43, lambda _: {"number": 43, "state": "closed"}, retry=True)
         feed.deploy.assert_called_once()
         feed.retire(42, closed, retry=True)
         self.assertEqual(feed.deploy.call_count, 2)
@@ -557,18 +632,64 @@ class InstallerUpdateFeedTests(unittest.TestCase):
             error = ValueError("conflict")
             error.__cause__ = conflict
             feed.request = Mock(side_effect=error)
-            repo = {"repo": {"full_name": REPO}}
-            relabeled = {
-                "state": "open",
-                "labels": [{"name": "installable"}],
-                "head": repo,
-                "base": repo,
-            }
-            fetch = Mock(side_effect=[{"state": "closed"}, relabeled])
+            fetch = Mock(
+                side_effect=[{"number": 42, "state": "closed"}, open_pr("installable")]
+            )
             feed.retire(42, fetch)
         self.assertEqual(fetch.call_count, 2)
         feed.request.assert_called_once()
         feed.deploy.assert_not_called()
+
+    def test_retry_preserves_relabeled_pages_and_retires_only_unrequested_apps(self):
+        catalog = multiple_apps()
+        removed = replace(APP, id="removed", bundle_identifier="com.example.removed")
+        pending = BuildStatus("preparing", {"run": 3, "attempt": 1}, SHA)
+        catalog = apply_change(catalog, removed, "pr-42", pending)
+        feed = GitHubUpdateFeed(REPO, "fake")
+        feed.load = Mock(return_value=(catalog, "before"))
+        feed.deploy = Mock()
+        with HTTPError("fixture", 409, "conflict", {}, io.BytesIO()) as conflict:
+            error = ValueError("conflict")
+            error.__cause__ = conflict
+            feed.request = Mock(side_effect=[error, None])
+            # "example" isn't registered here. Its label still protects its page.
+            fetch = Mock(
+                side_effect=[
+                    open_pr("installable:example"),
+                    open_pr("installable:where", "installable:example"),
+                ]
+            )
+            feed.retire(42, fetch)
+        first, saved = [
+            json.loads(base64.b64decode(call.args[2]["content"]))
+            for call in feed.request.call_args_list
+        ]
+        self.assertEqual(
+            first,
+            apply_change(
+                apply_change(catalog, APP, "pr-42", None), removed, "pr-42", None
+            ),
+        )
+        self.assertEqual(saved, apply_change(catalog, removed, "pr-42", None))
+        feed.deploy.assert_called_once()
+        feed.load.return_value = saved, "after"
+        feed.retire(42, lambda _: open_pr("installable"), retry=True)
+        feed.deploy.assert_called_once()
+        feed.retire(
+            42,
+            lambda _: open_pr("installable:where", "installable:example"),
+            retry=True,
+        )
+        self.assertEqual(feed.deploy.call_count, 2)
+        self.assertEqual(feed.request.call_count, 2)
+
+    def test_missing_label_name_cannot_retire_live_pages(self):
+        feed = GitHubUpdateFeed(REPO, "fake")
+        feed.load = Mock(return_value=(multiple_apps(), "before"))
+        feed.request = Mock()
+        with self.assertRaisesRegex(ValueError, "labels"):
+            feed.retire(42, lambda _: {**open_pr(), "labels": [{}]})
+        feed.request.assert_not_called()
 
     def test_commit_history_keeps_skipped_commits_and_identifies_rewrites(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -678,14 +799,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
     def test_pr_publication_uses_live_title_and_preserves_it_through_retirement(self):
         catalog = empty()
         title = "Fix **refresh** & keep <older builds> working — 更新"
-        pr = {
-            "title": title,
-            "state": "open",
-            "mergeable": True,
-            "labels": [{"name": "installable"}],
-            "head": {"sha": SHA, "repo": {"full_name": REPO}},
-            "base": {"repo": {"full_name": REPO}},
-        }
+        pr = {**open_pr("installable"), "title": title}
         fetch = Mock(return_value=pr)
         feed = Mock(repository=REPO)
 
@@ -711,20 +825,15 @@ class InstallerUpdateFeedTests(unittest.TestCase):
         )
         published = catalog["apps"][0]["channels"][0]["releases"][0]
         self.assertEqual(published["pullRequestTitle"], title)
-        self.assertTrue(
-            all(
-                call.args == (f"repos/{REPO}/pulls/42",)
-                for call in fetch.call_args_list
-            )
-        )
+        fetch.assert_called_once_with(f"repos/{REPO}/pulls/42")
         feed.deploy.assert_called_once()
-        pr["state"] = "closed"
-        publish_receipt(
-            {"action": "retire", "appID": "where", "channel": "pr-42"},
-            feed,
-            fetch,
-            FEED_URL,
-        )
+        retirement = {"action": "retire", "appID": "where", "channel": "pr-42"}
+        pr["labels"] = [{"name": "installable:where"}]
+        publish_receipt(retirement, feed, fetch, FEED_URL)
+        self.assertTrue(catalog["apps"][0]["channels"][0]["active"])
+        feed.deploy.assert_called_once()
+        pr["labels"] = [{"name": "installable:mrreview"}]
+        publish_receipt(retirement, feed, fetch, FEED_URL)
         self.assertFalse(catalog["apps"][0]["channels"][0]["active"])
         self.assertEqual(catalog["apps"][0]["channels"][0]["releases"][0], published)
 

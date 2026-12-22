@@ -36,7 +36,7 @@ class CircleCIArchiveTests(unittest.TestCase):
         fetch = Mock(
             side_effect=[
                 {"private": False, "full_name": request.repository},
-                pull_request(),
+                {**pull_request(), "labels": [{"name": "installable:where"}]},
             ]
         )
         run = Mock(
@@ -78,6 +78,7 @@ class CircleCIArchiveTests(unittest.TestCase):
         original = pull_request()
         for value in (
             {**original, "labels": []},
+            {**original, "labels": [{"name": "installable:mrreview"}]},
             {**original, "state": "closed"},
             {**original, "mergeable": False},
             {
