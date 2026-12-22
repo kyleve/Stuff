@@ -181,6 +181,7 @@ def validated_pr(root, repository, revision, tree, get, before, classify_push):
         "review": " (Mr Review push)",
         "mosaic": " (Subway Mosaic push)",
         "independent": " (TLA+ push)",
+        "tools": " (tooling push)",
     }.get(landed.selection, "")
     native = validated_native_run(
         get,

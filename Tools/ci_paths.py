@@ -12,6 +12,8 @@ DOCUMENTATION_SUFFIXES = {".md", ".markdown"}
 # Markdown here can be rendered content or a test/build input. Add new
 # consumers before allowing their documentation to skip validation.
 INPUT_DIRECTORIES = {"resources", "fixtures", "__snapshots__", "src", "public"}
+REPORTS_ROOT = "Tools/Reports"
+TOOL_TESTS_ROOT = "Tools/Tests"
 TLA_ROOT = "Where/Specifications/"
 # These names also cross the GitHub output and ./tla-check argument boundaries.
 TLA_SPEC_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]*")
@@ -54,6 +56,17 @@ def documentation_path(path: str) -> bool:
     file = PurePosixPath(path)
     return file.suffix.lower() in DOCUMENTATION_SUFFIXES and not any(
         part.lower() in INPUT_DIRECTORIES for part in file.parts[:-1]
+    )
+
+
+def tooling_path(path: str) -> bool:
+    # The rest of Tools includes build logic, publication and snapshot inputs.
+    # Match only direct children covered by the reports or test conventions.
+    parent, _, name = path.rpartition("/")
+    if parent == REPORTS_ROOT:
+        return bool(re.fullmatch(r"[a-zA-Z]\w*\.py", name, re.ASCII))
+    return parent == TOOL_TESTS_ROOT and bool(
+        re.fullmatch(r"test_\w+\.py|\w+_test\.rb", name, re.ASCII)
     )
 
 

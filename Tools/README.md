@@ -218,7 +218,7 @@ Tool Tests runs the offline RegionKit boundary fixtures when a PR changes `Where
 
 CircleCI starts with [`.circleci/config.yml`](../.circleci/config.yml) on Linux.
 [`ci_circleci.py`](ci_circleci.py) passes the decision to [`.circleci/continue.yml`](../.circleci/continue.yml) through the continuation API.
-Documentation-only PRs, verified documentation updates, Where specification-only PRs, Subway Mosaic PRs and verified merges complete the existing `iOS CI` workflow with a small Linux job.
+Documentation-only PRs, verified documentation updates, [standalone tooling changes](#standalone-tooling-changes), Where specification-only PRs, Subway Mosaic PRs and verified merges complete the existing `iOS CI` workflow with a small Linux job.
 Mr Review keeps its focused path when the reader is available. For ordinary native PRs the existing macOS builder can narrow execution for tests, production code or a mix of both.
 Installer and Flyover publication retain their event gates, parameters, and signing boundaries.
 If setup fails before publication starts, both controllers stop on the next poll and report failure.
@@ -262,6 +262,14 @@ python3 .circleci/compare_selection.py "$sample/selection.json" "$sample/run.jso
 GitHub can build a prospective merge after main has advanced beyond the PR event base. In that case, read the exact checkout SHA from the classifier job's checkout log for this attempt. Fetch that commit with `git fetch --no-tags origin "$checkout"` and append `--github-checkout "$checkout"` to the comparison command. The first parent must contain the event base, the second must be the PR head, and the merge base and classification must still match. The diagnostic checks the reconstructed tree against both the commit and the job marker. Never substitute today's main tip.
 
 The report separates proposed, actual and omitted coverage and identifies any failures. It checks the GitHub merge tree and required steps. A missing report or failed check invalidates the sample. This diagnostic cannot grant a skip or replace a successful workflow.
+
+### Standalone tooling changes
+
+GitHub runs **Lint & Formatting** and **Tool Tests** when every input outside documentation and named TLA+ models is a regular, non-executable Python report directly under [Reports/](Reports/) or a discoverable `test_*.py` or `*_test.rb` directly under [Tests/](Tests/). Use module names made of letters, digits and underscores. A report module starts with a letter. The classifier checks the named models too. CircleCI records **Validation skipped** on Linux without starting its Mac workers.
+
+This boundary follows consumers. Changes to [the weekly audit](Reports/ci_cost.py) and its tests can use it. Changes to the test runner, shared CI logic, nested fixtures or other product inputs keep normal validation. In particular, [installer fixtures](Tests/Fixtures/) feed native snapshots. The [shared path rules](ci_paths.py) and the native graph’s overlap check protect the boundary. A main push still needs matching validation on the landed tree to skip work.
+
+For a standalone tooling change, `./test` runs the [Python or Ruby tool suite](#testing) for each language touched. Use `./test --dry-run` to preview the checks. `--skip-host-tests` omits those suites.
 
 ### Independent model checks
 

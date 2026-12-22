@@ -18,12 +18,15 @@ if not __package__:
     sys.path.insert(0, str(repository_root(__file__)))
 
 from Tools.ci_paths import (
+    REPORTS_ROOT,
     TLA_ROOT,
+    TOOL_TESTS_ROOT,
     documentation_path,
     mr_review_path,
     raw_changes,
     regular_modes,
     subway_mosaic_path,
+    tooling_path,
     where_tla_spec,
 )
 from Tools.repository import PROJECT_MANIFESTS
@@ -366,6 +369,9 @@ class Graph:
                 or prefix.startswith(TLA_ROOT)
                 or owns_path(pattern, "SubwayMosaic")
                 or prefix.startswith("SubwayMosaic/")
+                or owns_path(pattern, REPORTS_ROOT)
+                or owns_path(pattern, TOOL_TESTS_ROOT)
+                or tooling_path(prefix)
                 or owns_path(pattern, "Plans")
                 or prefix.startswith("Plans/")
                 or documentation_path(pattern)
@@ -409,6 +415,7 @@ class Graph:
         }
         ordinary = {path for path in non_docs if not where_tla_spec(path)}
         mosaic_only = bool(ordinary) and all(map(subway_mosaic_path, ordinary))
+        tools_only = bool(ordinary) and all(map(tooling_path, ordinary))
         test_nodes = set(self.bundles.values())
         tests_only = bool(ordinary)
         for path in sorted(set(changed)):
@@ -439,9 +446,8 @@ class Graph:
                 continue
             if not owners or not owners.issubset(test_nodes) or generated:
                 tests_only = False
-            # Only waive the unowned-input fallback for a standalone editor
-            # change. Declared native consumers still take precedence.
-            if not owners and mosaic_only:
+            # A declared native consumer takes precedence over path shortcuts.
+            if not owners and (mosaic_only or tools_only):
                 continue
             if review_available and (
                 mr_review_path(path) or path in {"package.json", "package-lock.json"}
@@ -488,8 +494,17 @@ class Graph:
             and any(map(mr_review_path, changed))
             and all(map(mr_review_path, ordinary))
         )
-        if (mosaic_only or (models and not ordinary)) and not fallback and not selected:
+        if (
+            (mosaic_only or tools_only or (models and not ordinary))
+            and not fallback
+            and not selected
+        ):
             independent = []
+            if tools_only:
+                if any(path.endswith(".py") for path in ordinary):
+                    independent.append("Python tool tests")
+                if any(path.endswith(".rb") for path in ordinary):
+                    independent.append("Ruby tool tests")
         elif fallback or not review_only:
             independent.extend(
                 [

@@ -75,6 +75,7 @@ class ActionsEvidenceTests(unittest.TestCase):
         ordinary = decision.selection == "native"
         reader = decision.selection == "review"
         editor = decision.selection == "mosaic"
+        tools = decision.selection == "tools"
         active = set(self.config["workers"]) if ordinary else set()
         if reader:
             active.update(
@@ -82,12 +83,14 @@ class ActionsEvidenceTests(unittest.TestCase):
             )
         if editor:
             active.add("Web Checks & Tests")
+        if tools:
+            active.update(["Lint & Formatting", "Tool Tests"])
         for job in set(self.config["workers"]) - active:
             self.jobs[job]["conclusion"] = "skipped"
         selected = {
-            "run_lint": ordinary or reader,
-            "run_tools": ordinary,
-            "run_lint_rules": ordinary,
+            "run_lint": ordinary or reader or tools,
+            "run_tools": ordinary or tools,
+            "run_lint_rules": ordinary or tools,
             "run_architecture_rules": ordinary,
             "run_host_tests": ordinary,
             "run_review_tests": decision.review_available,
@@ -169,6 +172,7 @@ class ActionsEvidenceTests(unittest.TestCase):
         for decision in (
             Decision("documentation", ""),
             Decision("independent", "", ("Run",)),
+            Decision("tools", "", ("Run",)),
             Decision("native", ""),
             Decision(
                 "native",

@@ -518,6 +518,20 @@ class CIWorkflowTests(unittest.TestCase):
     def test_workflow_selects_workers_and_steps_for_pinned_changes(self):
         all_workers = self.github_workers
         review = {"format", "architecture", "test-macos"}
+        tools = {"format", "test-tools"}
+        # Replay the full #806 diff with its Python modules under Reports.
+        audit = [
+            "CI_COST.md",
+            "Tools/README.md",
+            "Tools/Reports/ci_cost.py",
+            "Tools/Reports/ci_cost_actions.py",
+            "Tools/Reports/ci_cost_circleci.py",
+            "Tools/Reports/ci_cost_selection.py",
+            "Tools/Tests/test_ci_cost.py",
+            "Tools/Tests/test_ci_cost_actions.py",
+            "Tools/Tests/test_ci_cost_circleci.py",
+            "Tools/Tests/test_ci_cost_selection.py",
+        ]
         editor = "SubwayMosaic/src/sign.ts"
         model = "Where/Specifications/Lifecycle/Lifecycle.tla"
         production = "Where/WhereCore/Sources/Core.swift"
@@ -526,6 +540,14 @@ class CIWorkflowTests(unittest.TestCase):
         cases = (
             ("pull_request", ["README.md"], set(), ""),
             ("pull_request", [model], set(), "Lifecycle"),
+            ("pull_request", audit, tools, ""),
+            (
+                "pull_request",
+                ["Tools/Tests/command_test.rb", model],
+                tools,
+                "Lifecycle",
+            ),
+            ("pull_request", [*audit, production], all_workers, ""),
             ("pull_request", [test, model], all_workers, "Lifecycle"),
             ("pull_request", [production], all_workers, ""),
             ("pull_request", [editor], {"test-web"}, ""),
@@ -771,6 +793,21 @@ class CIWorkflowTests(unittest.TestCase):
                 for step in steps
             )
         )
+
+    def test_named_tool_tests_still_resolve_in_skipped_workers(self):
+        # Discovery follows a rename, but jobs that invoke a particular module
+        # or method by name would break on their next run.
+        for workflow in (self.github, self.continued):
+            targets = re.findall(
+                r"\bTools\.Tests\.test_\w+(?:\.\w+)*", json.dumps(workflow)
+            )
+            self.assertTrue(targets)
+            for target in targets:
+                with self.subTest(target=target):
+                    loader = unittest.TestLoader()
+                    suite = loader.loadTestsFromName(target)
+                    self.assertEqual(loader.errors, [])
+                    self.assertGreater(suite.countTestCases(), 0)
 
     def test_focused_ios_jobs_keep_swift_checks_from_tool_tests_and_builder(self):
         checks = self.continued["commands"]["check_swift_inputs"]["steps"]

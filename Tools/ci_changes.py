@@ -19,6 +19,7 @@ from Tools.ci_paths import (
     raw_changes,
     regular_modes,
     subway_mosaic_path,
+    tooling_path,
     where_tla_spec,
 )
 from Tools.repository import repository_root
@@ -93,18 +94,19 @@ class Decision:
 
     @property
     def can_reuse(self):
-        return self.selection in {"native", "mosaic", "review", "independent"}
+        return self.selection in {"native", "mosaic", "review", "independent", "tools"}
 
     def outputs(self):
         ordinary = self.selection in {"native", "full", "nightly"}
+        tools = ordinary or self.selection == "tools"
         flags = {
-            "run_lint": self.run_native,
-            "run_tools": ordinary,
+            "run_lint": self.run_native or tools,
+            "run_tools": tools,
             "run_web": ordinary or self.selection == "mosaic",
             "run_architecture": self.run_native,
             "run_macos": self.run_native,
             "run_native": self.run_native,
-            "run_lint_rules": ordinary,
+            "run_lint_rules": tools,
             "run_architecture_rules": ordinary,
             "run_host_tests": ordinary,
             "run_web_checks": ordinary,
@@ -155,7 +157,14 @@ def consistent_outputs(outputs):
             run_installer_preflight=outputs["run_installer_preflight"] == "true",
             run_mosaic_browser=outputs["run_mosaic_browser"] == "true",
         )
-    elif selection in {"documentation", "reused", "review", "mosaic", "independent"}:
+    elif selection in {
+        "documentation",
+        "reused",
+        "review",
+        "mosaic",
+        "independent",
+        "tools",
+    }:
         if (selection in {"documentation", "reused"} and names) or (
             selection == "independent" and not names
         ):
@@ -193,6 +202,8 @@ def diff_inputs(raw_diff, scope="PR"):
         return Decision(
             "documentation", f"The complete {scope} diff changes only documentation."
         )
+    if all(tooling_path(path) and regular_modes(modes) for path, modes in ordinary):
+        return Decision("tools", f"Running lint and tool tests for the {scope}.", specs)
     if all(
         mr_review_path(path)
         and all(mode in (b"000000", b"100644", b"100755") for mode in modes)

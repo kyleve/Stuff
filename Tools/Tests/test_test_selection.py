@@ -490,6 +490,37 @@ class SelectionCommandTests(SelectionCommandFixture):
         self.assertEqual([], report["host_tests"])
         self.assertIsNone(report["fallback_reason"])
 
+    def test_standalone_tooling_runs_the_previewed_suites_without_a_simulator(self):
+        self.write("Tools/Reports/report.py", "report")
+        self.write("CI_COST.md", "weekly report")
+        report = self.preview()
+        self.assertEqual(["Python tool tests"], report["independent_checks"])
+        self.assertFalse(report["selected"] or report["host_tests"])
+        self.assertIsNone(report["fallback_reason"])
+        self.write("Tools/Tests/report_test.rb", "test")
+        self.write("Tools/Tests/test_report.py", "print('discovered report tests')\n")
+        self.assertEqual(
+            ["Python tool tests", "Ruby tool tests"],
+            self.preview()["independent_checks"],
+        )
+        self.assertEqual([], self.preview("--skip-host-tests")["independent_checks"])
+        result = self.fixture.run("test", "--base", "base")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("discovered report tests", result.stdout)
+        self.assertIn("No iOS bundles selected", result.stdout)
+        commands = self.fixture.command_log()
+        self.assertIn("mise exec -- ruby -I Tools/Tests", commands)
+        for unrelated in ("bumper", "xcodebuild", "xcrun", "prototype"):
+            self.assertNotIn(unrelated, commands)
+        result = self.fixture.run("test", "--base", "base", MISE_STATUS="47")
+        self.assertEqual(47, result.returncode)
+        self.write(
+            "Tools/Tests/test_report.py", "raise RuntimeError('broken report')\n"
+        )
+        result = self.fixture.run("test", "--base", "base")
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("broken report", result.stderr)
+
     def test_mosaic_changes_run_only_the_previewed_web_checks(self):
         self.write("SubwayMosaic/src/sign.ts", "sign")
         self.write("SubwayMosaic/docs/screenshots/arrivals.jpg", "example")
