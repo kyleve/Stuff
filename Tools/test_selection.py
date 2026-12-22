@@ -18,15 +18,13 @@ if not __package__:
     sys.path.insert(0, str(repository_root(__file__)))
 
 from Tools.ci_paths import (
-    REPORTS_ROOT,
+    INDEPENDENT_INPUTS,
     TLA_ROOT,
-    TOOL_TESTS_ROOT,
     documentation_path,
+    independent_input,
     mr_review_path,
     raw_changes,
     regular_modes,
-    subway_mosaic_path,
-    tooling_path,
     where_tla_spec,
 )
 from Tools.repository import PROJECT_MANIFESTS
@@ -368,11 +366,12 @@ class Graph:
             if (
                 owns_path(pattern, TLA_ROOT.rstrip("/"))
                 or prefix.startswith(TLA_ROOT)
-                or owns_path(pattern, "SubwayMosaic")
-                or prefix.startswith("SubwayMosaic/")
-                or owns_path(pattern, REPORTS_ROOT)
-                or owns_path(pattern, TOOL_TESTS_ROOT)
-                or tooling_path(prefix)
+                or any(
+                    owns_path(pattern, rule.root)
+                    or rule.matches(prefix)
+                    or (rule.recursive and prefix.startswith(rule.root + "/"))
+                    for rule in INDEPENDENT_INPUTS
+                )
                 or owns_path(pattern, "Plans")
                 or prefix.startswith("Plans/")
                 or documentation_path(pattern)
@@ -419,15 +418,17 @@ class Graph:
             or any(owns_path(pattern, path) for pattern in self.resources)
         }
         ordinary = {path for path in non_docs if not where_tla_spec(path)}
-        mosaic_only = bool(ordinary) and all(map(subway_mosaic_path, ordinary))
-        tools_only = bool(ordinary) and all(map(tooling_path, ordinary))
+        checks = set()
         test_nodes = set(self.bundles.values())
         tests_only = bool(ordinary)
         for path in sorted(set(changed)):
             if path not in non_docs:
                 ignored.append(path)
                 continue
-            if path != SNAPSHOT_PLAN and (
+            rule = independent_input(path)
+            if rule:
+                checks.update(rule.checks)
+            elif path != SNAPSHOT_PLAN and (
                 path in GLOBAL_PATHS or path.startswith(GLOBAL_DIRECTORIES)
             ):
                 fallback = fallback or f"global test/build input: {path}"
@@ -459,7 +460,7 @@ class Graph:
             if not owners or not owners.issubset(test_nodes) or generated:
                 tests_only = False
             # A declared native consumer takes precedence over path shortcuts.
-            if not owners and (mosaic_only or tools_only):
+            if not owners and rule:
                 continue
             if review_available and (
                 mr_review_path(path) or path in {"package.json", "package-lock.json"}
@@ -506,17 +507,8 @@ class Graph:
             and any(map(mr_review_path, changed))
             and all(map(mr_review_path, ordinary))
         )
-        if (
-            (mosaic_only or tools_only or (models and not ordinary))
-            and not fallback
-            and not selected
-        ):
+        if (checks or models) and not fallback and not selected:
             independent = []
-            if tools_only:
-                if any(path.endswith(".py") for path in ordinary):
-                    independent.append("Python tool tests")
-                if any(path.endswith(".rb") for path in ordinary):
-                    independent.append("Ruby tool tests")
         elif fallback or not review_only:
             independent.extend(
                 [
@@ -532,7 +524,8 @@ class Graph:
         ):
             independent.append("attribution")
         if any(path.startswith("SubwayMosaic/") for path in non_docs):
-            independent.append("subway mosaic")
+            checks.add("subway mosaic")
+        independent.extend(sorted(checks.difference(independent)))
         return {
             "format_version": 2,
             "mode": "full"

@@ -267,11 +267,22 @@ The report separates proposed, actual and omitted coverage and identifies any fa
 
 ### Standalone tooling changes
 
-GitHub runs **Lint & Formatting** and **Tool Tests** when every input outside documentation and named TLA+ models is a regular, non-executable Python report directly under [Reports/](Reports/) or a discoverable `test_*.py` or `*_test.rb` directly under [Tests/](Tests/). Use module names made of letters, digits and underscores. A report module starts with a letter. The classifier checks the named models too. CircleCI records **Validation skipped** on Linux without starting its Mac workers.
+The [input table](ci_paths.py) pairs each path with the local checks and CI workers that consume it. For these changes GitHub runs **Lint & Formatting** and **Tool Tests**, plus any extra worker below. CircleCI records **Validation skipped** on Linux. Eligible documentation and named TLA+ models can accompany any row. GitHub still checks the models.
 
-This boundary follows consumers. Changes to [the weekly audit](Reports/ci_cost.py) and its tests can use it. Changes to the test runner, shared CI logic, nested fixtures or other product inputs keep normal validation. In particular, [installer fixtures](Tests/Fixtures/) feed native snapshots. The [shared path rules](ci_paths.py) and the native graph’s overlap check protect the boundary. A main push still needs matching validation on the landed tree to skip work.
+| Input | Local `./test` | Extra GitHub worker |
+| --- | --- | --- |
+| Python modules in [Reports/](Reports/) | Python tool tests | None |
+| `test_*.py` in [Tests/](Tests/) | Python tool tests and CircleCI helper tests that share their fixtures | None |
+| `*_test.rb` in [Tests/](Tests/) and skill metadata at `.agents/skills/<name>/agents/openai.yaml` | Ruby tool tests | None |
+| `test_*.py` in [.circleci/Tests/](../.circleci/Tests/) | CircleCI helper tests | None |
+| `BumperBowling.swift` and Swift files in `.bumper/Sources` and `.bumper/Tests` | Configuration, rule tests and lint | Bumper Bowling |
+| [Flyover Web](../Shared/Flyover/Web/) source, public assets, tests and Astro, TypeScript or Playwright configuration | Flyover command tests | Web Checks & Tests, including browser and command regressions |
 
-For a standalone tooling change, `./test` runs the [Python or Ruby tool suite](#testing) for each language touched. Use `./test --dry-run` to preview the checks. `--skip-host-tests` omits those suites.
+Report modules and test files must be direct children with names made of letters, digits and underscores before the extension. Report names start with a letter. Both Git modes must describe regular, non-executable files or an absent file. The native graph rejects overlapping ownership when a new build input would bypass the Mac builder.
+
+Tool changes can accompany a change to either Flyover Web or Bumper. Changes that require both extra workers, touch another product or include an unknown path keep the normal CI workers. In mixed changes the Mac combines known native owners with independent checks. For example, a Bumper rule and a unit test select the architecture checks and the affected test bundle. Unknown inputs, unsafe modes and shared build scripts still select full coverage. [Installer fixtures](Tests/Fixtures/) feed native snapshots and have their own owners.
+
+Use `./test --dry-run` to preview local checks. The host job normally exercises the Flyover command, so the web worker runs it only when the host job is skipped. A main push still needs matching validation on the landed tree to skip work.
 
 ### Independent model checks
 

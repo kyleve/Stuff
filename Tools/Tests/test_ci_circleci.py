@@ -90,6 +90,25 @@ class CICircleCITests(unittest.TestCase):
             self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], CANDIDATE
         )
 
+    def test_independent_workers_skip_ios_but_never_hide_another_input(self):
+        for path in (
+            "Shared/Flyover/Web/src/app.ts",
+            ".bumper/Tests/Rules.swift",
+            ".circleci/Tests/test_worker.py",
+        ):
+            with self.subTest(path=path):
+                self.repo.write(path, "input")
+                self.assertEqual(
+                    self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], SKIP
+                )
+                self.repo.write("Shared/Flyover/Sources/View.swift", "native")
+                self.assertEqual(
+                    self.request(CI_HEAD_SHA=self.repo.commit())["parameters"],
+                    CANDIDATE,
+                )
+                self.repo.git("rm", path, "Shared/Flyover/Sources/View.swift")
+                self.repo.commit()
+
     def test_subway_mosaic_requires_no_mac_until_another_input_changes(self):
         self.repo.write("SubwayMosaic/src/sign.ts", "sign")
         head = self.repo.commit()

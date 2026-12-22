@@ -14,6 +14,10 @@ class ShortcutTests(unittest.TestCase):
             ("SubwayMosaic/src", "SubwayMosaic/src/preview.ts"),
             ("Tools/Reports", "Tools/Reports/cost.py"),
             ("Tools/Tests", "Tools/Tests/test_report.py"),
+            (".circleci/Tests", ".circleci/Tests/test_worker.py"),
+            (".bumper/Tests", ".bumper/Tests/Rules.swift"),
+            (".agents/skills/new", ".agents/skills/new/agents/openai.yaml"),
+            ("Shared/Flyover/Web/src", "Shared/Flyover/Web/src/app.ts"),
         ):
             with self.subTest(root=root):
                 graph = Graph.read(
@@ -46,6 +50,10 @@ class ShortcutTests(unittest.TestCase):
             "Tools/**",
             "Tools/Reports/*.py",
             "Tools/Tests/example_test.rb",
+            ".circleci/Tests/*.py",
+            "Shared/Flyover/Web/src/assets/*.png",
+            "BumperBowling.swift",
+            ".agents/skills/demo/agents/**",
             "SubwayMosaic/src/*.swift",
             "Plans/**",
             "Shared/Copy.md",
@@ -72,8 +80,11 @@ class ShortcutTests(unittest.TestCase):
         )
         self.assertFalse(report["tests_only"])
         self.assertEqual("full", graph.select([path], unsafe={path})["mode"])
-        for other in ("Tools/ci_changes.py", "Shared/UI/Sources/View.swift"):
-            self.assertEqual("full", graph.select([path, other])["mode"])
+        self.assertEqual("full", graph.select([path, "Tools/ci_changes.py"])["mode"])
+        mixed = graph.select([path, "Shared/UI/Sources/View.swift"])
+        self.assertEqual(["UISnapshotTests", "UITests"], mixed["selected"])
+        self.assertIn("Python tool tests", mixed["independent_checks"])
+        self.assertIn("architecture", mixed["independent_checks"])
 
     def test_markdown_in_a_declared_resource_cannot_be_ignored(self):
         package, project = manifests()

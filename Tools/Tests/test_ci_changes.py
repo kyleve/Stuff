@@ -61,9 +61,38 @@ class CIChangesTests(unittest.TestCase):
             "Tools/Tests/lint_rules.test.mjs",
             "Tools/ci_changes.py",
             "Tools/InstallerKit/installer_update_site.py",
+            ".circleci/Tests/Helpers/test_input.py",
+            ".circleci/selection.py",
+            ".agents/skills/example/other/openai.yaml",
+            ".agents/skills/example/agents/other.yaml",
+            ".bumper/Tests/Fixtures/Example.swift",
+            "Shared/Flyover/Web/package.json",
+            "Shared/Flyover/Web/.npmrc",
+            "Shared/Flyover/WebExtra/src/App.ts",
         ):
             with self.subTest(path=path):
-                self.assertFalse(ci_paths.tooling_path(path))
+                self.assertIsNone(ci_paths.independent_input(path))
+
+    def test_independent_paths_require_unambiguous_ownership_and_regular_modes(self):
+        for path, selection in (
+            ("Shared/Flyover/Web/src/pages/index.astro", "web"),
+            ("Shared/Flyover/Web/playwright.config.ts", "web"),
+            ("Shared/Flyover/Web/tests/browser/quality.spec.ts", "web"),
+            (".bumper/Sources/Rules.swift", "architecture"),
+            (".circleci/Tests/test_worker.py", "tools"),
+            (".agents/skills/demo/agents/openai.yaml", "tools"),
+        ):
+            with self.subTest(path=path):
+                base = self.repo.git("rev-parse", "HEAD")
+                self.repo.write(path, "input")
+                head = self.repo.commit()
+                self.assertEqual(selection, self.decision(base=base).selection)
+                (self.repo.root / path).chmod(0o755)
+                executable = self.repo.commit()
+                self.assertEqual("native", self.decision(base=head).selection)
+                self.repo.git("rm", path)
+                self.repo.commit()
+                self.assertEqual("native", self.decision(base=executable).selection)
 
     def test_tooling_rename_and_unsafe_modes_keep_native_coverage(self):
         self.repo.write("Tools/Reports/summary.py", "report")
@@ -718,6 +747,8 @@ class CIChangesTests(unittest.TestCase):
             ci_changes.Decision("native", "", ("A", "B")),
             ci_changes.Decision("mosaic", "", run_mosaic_browser=True),
             ci_changes.Decision("tools", ""),
+            ci_changes.Decision("web", ""),
+            ci_changes.Decision("architecture", ""),
             ci_changes.Decision("tools", "", ("Run",)),
             ci_changes.Decision("independent", "", ("Run",)),
             ci_changes.Decision("review", ""),

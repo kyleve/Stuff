@@ -455,6 +455,7 @@ class CIWorkflowTests(unittest.TestCase):
         values["hashFiles('MrReview/Tools/test.rb')"] = "present"
         expected = {
             **decision,
+            "run_flyover_command": str(decision["selection"] == "web").lower(),
             "run_review_tests": str("test-macos" in workers).lower(),
             "run_review_architecture": str(decision["selection"] == "review").lower(),
         }
@@ -541,6 +542,27 @@ class CIWorkflowTests(unittest.TestCase):
             ("pull_request", ["README.md"], set(), ""),
             ("pull_request", [model], set(), "Lifecycle"),
             ("pull_request", audit, tools, ""),
+            ("pull_request", [".circleci/Tests/test_worker.py"], tools, ""),
+            ("pull_request", [".agents/skills/demo/agents/openai.yaml"], tools, ""),
+            (
+                "pull_request",
+                ["Shared/Flyover/Web/src/app.ts", "Tools/Tests/test_flyover.py", model],
+                tools | {"test-web"},
+                "Lifecycle",
+            ),
+            (
+                "pull_request",
+                ["BumperBowling.swift", ".bumper/Tests/Rules.swift"],
+                tools | {"architecture"},
+                "",
+            ),
+            ("pull_request", [".circleci/snapshot-shards.json"], all_workers, ""),
+            (
+                "pull_request",
+                [".bumper/Sources/Rules.swift", production],
+                all_workers,
+                "",
+            ),
             (
                 "pull_request",
                 ["Tools/Tests/command_test.rb", model],

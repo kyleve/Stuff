@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
 import os
 from pathlib import PurePosixPath
 import re
@@ -12,8 +13,6 @@ DOCUMENTATION_SUFFIXES = {".md", ".markdown"}
 # Markdown here can be rendered content or a test/build input. Add new
 # consumers before allowing their documentation to skip validation.
 INPUT_DIRECTORIES = {"resources", "fixtures", "__snapshots__", "src", "public"}
-REPORTS_ROOT = "Tools/Reports"
-TOOL_TESTS_ROOT = "Tools/Tests"
 TLA_ROOT = "Where/Specifications/"
 # These names also cross the GitHub output and ./tla-check argument boundaries.
 TLA_SPEC_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]*")
@@ -59,15 +58,73 @@ def documentation_path(path: str) -> bool:
     )
 
 
-def tooling_path(path: str) -> bool:
-    # The rest of Tools includes build logic, publication and snapshot inputs.
-    # Match only direct children covered by the reports or test conventions.
-    parent, _, name = path.rpartition("/")
-    if parent == REPORTS_ROOT:
-        return bool(re.fullmatch(r"[a-zA-Z]\w*\.py", name, re.ASCII))
-    return parent == TOOL_TESTS_ROOT and bool(
-        re.fullmatch(r"test_\w+\.py|\w+_test\.rb", name, re.ASCII)
-    )
+@dataclass(frozen=True)
+class IndependentInput:
+    """One owner outside the native graph. Patterns match a whole relative path."""
+
+    root: str
+    pattern: str
+    selection: str
+    checks: tuple[str, ...]
+    recursive: bool = False
+
+    def matches(self, path: str) -> bool:
+        if not self.pattern:
+            return path == self.root
+        if not path.startswith(self.root + "/"):
+            return False
+        relative = path[len(self.root) + 1 :]
+        return (self.recursive or "/" not in relative) and bool(
+            re.fullmatch(self.pattern, relative, re.ASCII)
+        )
+
+
+# Source and test trees are site-specific. Workspace manifests, lock files
+# and unfamiliar configuration can affect other consumers.
+SITE_FILES = r"(?:(?:src|public|tests)/.+|astro\.config\.mjs|playwright\.config\.ts|tsconfig\.json)"
+PYTHON_TEST = r"test_\w+\.py"
+RULE_CHECKS = ("architecture", "architecture rules")
+INDEPENDENT_INPUTS = (
+    IndependentInput(
+        "Tools/Reports", r"[a-zA-Z]\w*\.py", "tools", ("Python tool tests",)
+    ),
+    # CircleCI's comparison tests import the Actions evidence fixture from
+    # Tools/Tests. Run both discovery roots so a move cannot strand that import.
+    IndependentInput(
+        "Tools/Tests",
+        PYTHON_TEST,
+        "tools",
+        ("Python tool tests", "CircleCI helper tests"),
+    ),
+    IndependentInput("Tools/Tests", r"\w+_test\.rb", "tools", ("Ruby tool tests",)),
+    IndependentInput(
+        ".circleci/Tests", PYTHON_TEST, "tools", ("CircleCI helper tests",)
+    ),
+    IndependentInput(
+        ".agents/skills",
+        r"[\w-]+/agents/openai\.yaml",
+        "tools",
+        ("Ruby tool tests",),
+        recursive=True,
+    ),
+    IndependentInput("BumperBowling.swift", "", "architecture", RULE_CHECKS),
+    IndependentInput(".bumper/Sources", r"\w+\.swift", "architecture", RULE_CHECKS),
+    IndependentInput(".bumper/Tests", r"\w+\.swift", "architecture", RULE_CHECKS),
+    IndependentInput(
+        "Shared/Flyover/Web", SITE_FILES, "web", ("flyover command",), recursive=True
+    ),
+    IndependentInput(
+        "SubwayMosaic",
+        SITE_FILES + r"|(?:docs/screenshots/)?[^/]+\.jpg",
+        "mosaic",
+        ("subway mosaic",),
+        recursive=True,
+    ),
+)
+
+
+def independent_input(path: str) -> IndependentInput | None:
+    return next((rule for rule in INDEPENDENT_INPUTS if rule.matches(path)), None)
 
 
 def mr_review_path(path: str) -> bool:
@@ -77,16 +134,3 @@ def mr_review_path(path: str) -> bool:
 def where_tla_spec(path: str) -> str | None:
     match = TLA_INPUT.fullmatch(path)
     return match[1] if match else None
-
-
-def subway_mosaic_path(path: str) -> bool:
-    # Workspace manifests can change dependency resolution for all three sites.
-    # Keep unfamiliar top-level inputs on the full path as well.
-    directory, _, relative = path.partition("/")
-    # Git reports both the old and new paths when a screenshot moves.
-    parent, _, filename = relative.rpartition("/")
-    return directory == "SubwayMosaic" and (
-        relative.startswith(("src/", "public/", "tests/"))
-        or relative in {"astro.config.mjs", "playwright.config.ts", "tsconfig.json"}
-        or (parent in {"", "docs/screenshots"} and filename.endswith(".jpg"))
-    )

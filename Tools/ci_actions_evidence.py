@@ -20,6 +20,7 @@ def completed_step(steps, name, *, required=True, prefix=None):
 
 def matches_workers(by_name, jobs_config, decision):
     flags = decision.outputs()
+    flags["run_flyover_command"] = str(decision.selection == "web").lower()
     flags["run_review_tests"] = str(decision.review_available).lower()
     flags["run_review_architecture"] = str(decision.selection == "review").lower()
     for name, flag in jobs_config["workers"].items():

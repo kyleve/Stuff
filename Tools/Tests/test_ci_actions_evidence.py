@@ -75,14 +75,18 @@ class ActionsEvidenceTests(unittest.TestCase):
         ordinary = decision.selection == "native"
         reader = decision.selection == "review"
         editor = decision.selection == "mosaic"
-        tools = decision.selection == "tools"
+        web = decision.selection == "web"
+        architecture = decision.selection == "architecture"
+        tools = decision.selection == "tools" or web or architecture
         active = set(self.config["workers"]) if ordinary else set()
         if reader:
             active.update(
                 ["Lint & Formatting", "Build & Test (macOS)", "Bumper Bowling"]
             )
-        if editor:
+        if editor or web:
             active.add("Web Checks & Tests")
+        if architecture:
+            active.add("Bumper Bowling")
         if tools:
             active.update(["Lint & Formatting", "Tool Tests"])
         for job in set(self.config["workers"]) - active:
@@ -91,11 +95,12 @@ class ActionsEvidenceTests(unittest.TestCase):
             "run_lint": ordinary or reader or tools,
             "run_tools": ordinary or tools,
             "run_lint_rules": ordinary or tools,
-            "run_architecture_rules": ordinary,
+            "run_architecture_rules": ordinary or architecture,
             "run_host_tests": ordinary,
             "run_review_tests": decision.review_available,
             "run_review_architecture": reader,
-            "run_web_checks": ordinary,
+            "run_web_checks": ordinary or web,
+            "run_flyover_command": web,
             "run_mosaic_checks": editor,
             "run_mosaic_browser": decision.run_mosaic_browser,
             "run_boundary_tests": decision.run_boundary_tests,
@@ -173,6 +178,8 @@ class ActionsEvidenceTests(unittest.TestCase):
             Decision("documentation", ""),
             Decision("independent", "", ("Run",)),
             Decision("tools", "", ("Run",)),
+            Decision("web", "", ("Run",)),
+            Decision("architecture", ""),
             Decision("native", ""),
             Decision(
                 "native",
