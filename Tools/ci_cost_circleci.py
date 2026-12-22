@@ -1,11 +1,16 @@
 """Read complete CircleCI Insights workflow runs for the weekly cost audit."""
 
-from datetime import datetime, timezone
+from collections import defaultdict
+from dataclasses import dataclass, replace
+from datetime import date, datetime, timezone
 import json
 import re
+from statistics import median
 import subprocess
+from typing import Optional
 from urllib.parse import quote, urlencode
 
+from Tools.ci_cost_selection import selection
 from Tools.circleci_pipeline import uuid
 
 
@@ -126,6 +131,120 @@ def _pipeline_workflows(pipeline, group):
     return items
 
 
+@dataclass(frozen=True)
+class Check:
+    day: date
+    number: int
+    credits: int
+    elapsed: float
+    success: Optional[float]
+    selection: str
+    canceled: int = 0
+    failed: int = 0
+    control: Optional[float] = None
+
+
+def _runs(scope, event_type):
+    expression = f'pipeline.event.name == "{event_type}"'
+    if event_type == "api":
+        expression += ' and pipeline.parameters.manual_full_gate == "true"'
+
+    def search(cursor):
+        query = {
+            "scope": scope,
+            "filter": expression,
+            "include": ["workflows.jobs"],
+            "page": {"limit": 20},
+        }
+        if cursor:
+            query["page"]["cursor"] = cursor
+        return _api("runs/search", "--data", json.dumps(query))
+
+    seen = set()
+    for run in _pages(search):
+        pipeline = uuid(run["id"])
+        event = run["references"]["event"]["attributes"]
+        attrs = run["attributes"]
+        started = _time(attrs["created_at"])
+        if (
+            run["references"]["project"]["id"] not in scope["project_ids"]
+            or event["type"] != event_type
+            or pipeline in seen
+            or not _time(scope["from"]) <= started < _time(scope["to"])
+        ):
+            raise ValueError(f"Unexpected CircleCI {event_type} pipeline {pipeline}")
+        seen.add(pipeline)
+        if attrs.get("current_outcome") == "not_run" and "workflows" not in attrs:
+            continue
+        yield run, event["vcs"], started
+
+
+def _charges(run, prices, end):
+    group = run["attributes"]["workflows"]
+    for item in _pipeline_workflows(run["id"], group):
+        if item["name"] not in PR_WORKFLOWS or _time(item["created_at"]).date() >= end:
+            continue
+        key = uuid(item["id"])
+        price = prices.pop(key, None)
+        if price is None or price[0] != item["name"]:
+            raise ValueError(f"Missing or duplicate CircleCI charge for {key}")
+        yield item, price[1], price[2]
+
+
+def _clean(charges):
+    # A second setup or test attempt would make retries look like savings.
+    return (
+        len(charges) == 2
+        and {item["name"] for item, _, status in charges if status == "success"}
+        == PR_WORKFLOWS
+    )
+
+
+def _controls(scope, prices, end, revisions):
+    controls = defaultdict(list)
+    for run, vcs, _ in _runs(scope, "api"):
+        revision = vcs["revision"]
+        if revision not in revisions:
+            continue
+        charges = list(_charges(run, prices, end))
+        if _clean(charges):
+            native = next(item for item, _, _ in charges if item["name"] == "iOS CI")
+            if selection(run, native) == "Full":
+                controls[revision].append(sum(credits for _, credits, _ in charges))
+    return {revision: median(amounts) for revision, amounts in controls.items()}
+
+
+def _check(run, started, number, charges):
+    elapsed = []
+    passed = []
+    modes = set()
+    canceled = failed = total = 0
+    for item, credits, status in charges:
+        total += credits
+        seconds = (_time(item["ended_at"]) - started).total_seconds()
+        if seconds < 0:
+            raise ValueError("CircleCI workflow finished before its pipeline started")
+        elapsed.append(seconds)
+        if status == "canceled":
+            canceled += credits
+        elif status != "success":
+            failed += credits
+        if item["name"] == "iOS CI":
+            modes.add(selection(run, item))
+            if status == "success":
+                passed.append(seconds)
+    return Check(
+        started.date(),
+        number,
+        total,
+        max(elapsed),
+        min(passed, default=None),
+        modes.pop() if len(modes) == 1 else "Unknown",
+        canceled,
+        failed,
+    )
+
+
 def pr_checks(start, end, project, workflows):
     """Charge setup and native work once per PR pipeline, including retries."""
     project_id = uuid(_api(f"api/v2/project/{project}")["id"])
@@ -134,50 +253,28 @@ def pr_checks(start, end, project, workflows):
         "from": f"{start}T00:00:00Z",
         "to": f"{end}T00:00:00Z",
     }
-
-    def search(cursor):
-        query = {
-            "scope": scope,
-            "filter": 'pipeline.event.name == "pull_request"',
-            "include": ["workflows"],
-            "page": {"limit": 20},
-        }
-        if cursor:
-            query["page"]["cursor"] = cursor
-        return _api("runs/search", "--data", json.dumps(query))
-
     # A branch may also have manual runs. Only the trigger identifies a PR.
-    prices = {key: (name, amount) for _, name, amount, _, key in workflows}
-    seen = set()
-    for run in _pages(search):
-        pipeline = uuid(run["id"])
-        event = run["references"]["event"]["attributes"]
-        attrs = run["attributes"]
-        day = _time(attrs["created_at"]).date()
-        if (
-            run["references"]["project"]["id"] != project_id
-            or event["type"] != "pull_request"
-            or pipeline in seen
-            or not start <= day < end
-        ):
-            raise ValueError(f"Unexpected CircleCI PR pipeline {pipeline}")
-        seen.add(pipeline)
-        if attrs.get("current_outcome") == "not_run" and "workflows" not in attrs:
-            continue
-        [pr] = event["vcs"]["pull_requests"]
+    prices = {key: (name, amount, status) for _, name, amount, status, key in workflows}
+    checks = []
+    eligible = {}
+    for run, vcs, started in _runs(scope, "pull_request"):
+        [pr] = vcs["pull_requests"]
         number = pr["number"]
         if type(number) is not int or number < 1:
-            raise ValueError(f"Invalid PR for pipeline {pipeline}")
-        charges = []
-        for item in _pipeline_workflows(pipeline, attrs["workflows"]):
-            if item["name"] not in PR_WORKFLOWS:
-                continue
-            if _time(item["created_at"]).date() >= end:
-                continue
-            key = uuid(item["id"])
-            price = prices.pop(key, None)
-            if price is None or price[0] != item["name"]:
-                raise ValueError(f"Missing or duplicate CircleCI charge for {key}")
-            charges.append(price[1])
-        if charges:
-            yield day, number, sum(charges)
+            raise ValueError(f"Invalid PR for pipeline {run['id']}")
+        charges = list(_charges(run, prices, end))
+        if not charges:
+            continue
+        check = _check(run, started, number, charges)
+        if check.selection == "Affected" and _clean(charges):
+            revision = vcs["revision"]
+            if not re.fullmatch("[a-f0-9]{40}", revision):
+                raise ValueError("Invalid CircleCI PR revision")
+            eligible[len(checks)] = revision
+        checks.append(check)
+
+    if eligible:
+        controls = _controls(scope, prices, end, set(eligible.values()))
+        for index, revision in eligible.items():
+            checks[index] = replace(checks[index], control=controls.get(revision))
+    yield from checks

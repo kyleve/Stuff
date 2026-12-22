@@ -5,8 +5,10 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from math import ceil
 from pathlib import Path
 import re
+from statistics import median
 import subprocess
 import sys
 import tempfile
@@ -89,6 +91,113 @@ def drivers(current, previous, unit, average, count_label):
     return rows
 
 
+SELECTIONS = ("Full", "Affected", "Skipped", "Mr Review", "Unknown")
+
+
+def _distribution(values, unit):
+    if not values:
+        return "— | —"
+    # Nearest rank keeps P90 at an observed result, even for small samples.
+    ordered = sorted(values)
+    return f"{unit(median(ordered))} | {unit(ordered[ceil(0.9 * len(ordered)) - 1])}"
+
+
+def _share(amount, total):
+    return f"{amount / total:.1%}" if total else "—"
+
+
+def _means_by_selection(checks, name):
+    selected = [c for c in checks if c.selection == name]
+    total = sum(c.credits for c in selected)
+    count = len(selected)
+    if not count:
+        return count, total, "—", "—"
+    return (
+        count,
+        total,
+        dollars(total / count),
+        minutes(sum(c.elapsed for c in selected) / count),
+    )
+
+
+def _pr_details(start, weeks, groups):
+    economics = [
+        "### PR economics",
+        "",
+        "| Week starting | Checks per PR | Median per PR | Median per check | P90 per check | Canceled | Failed |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    selection = [
+        "### Test selection and time to success",
+        "",
+        "| Week starting | Full | Affected | Skipped | Mr Review | Unknown | Passed | Median | P90 |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    savings = []
+    for i in reversed(range(len(weeks))):
+        monday, week, checks = start + i * WEEK, weeks[i], groups[i]
+        rates = (
+            f"{week.count / len(week.runs):.2f} | {dollars(median(week.amount.values()))}"
+            if checks
+            else "— | —"
+        )
+        canceled = sum(c.canceled for c in checks)
+        failed = sum(c.failed for c in checks)
+        economics.append(
+            f"| {monday} | {rates} | {_distribution([c.credits for c in checks], dollars)} "
+            f"| {dollars(canceled)} ({_share(canceled, week.total)}) "
+            f"| {dollars(failed)} ({_share(failed, week.total)}) |"
+        )
+        counts = Counter(c.selection for c in checks)
+        shares = " | ".join(_share(counts[key], week.count) for key in SELECTIONS)
+        passed = [c.success for c in checks if c.success is not None]
+        selection.append(
+            f"| {monday} | {shares} | {len(passed):,} | {_distribution(passed, minutes)} |"
+        )
+        matched = [c for c in checks if c.control is not None]
+        if matched:
+            baseline = sum(c.control for c in matched)
+            actual = sum(c.credits for c in matched)
+            delta = baseline - actual
+            saved = ("−" if delta < 0 else "") + dollars(abs(delta))
+            savings.append(
+                f"| {monday} | {len(matched)} of {counts['Affected']} | {dollars(baseline)} "
+                f"| {dollars(actual)} | {saved} ({_share(delta, baseline)}) |"
+            )
+
+    selection += [
+        "",
+        "#### Cost and elapsed time by selection",
+        "",
+        "| Selection | Checks this week | Total this week | Mean cost before | Mean cost now | Mean time before | Mean time now |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for name in SELECTIONS:
+        _, _, old_cost, old_time = _means_by_selection(groups[-2], name)
+        count, total, cost, elapsed = _means_by_selection(groups[-1], name)
+        selection.append(
+            f"| {name} | {count:,} | {dollars(total)} | {old_cost} | {cost} | {old_time} | {elapsed} |"
+        )
+
+    if savings:
+        selection += [
+            "",
+            "#### Estimated savings for matched checks only",
+            "",
+            "| Week starting | Matched affected checks | Full baseline | Affected cost | Estimated savings |",
+            "| --- | ---: | ---: | ---: | ---: | ---: |",
+            *savings,
+        ]
+    else:
+        selection += [
+            "",
+            "Savings estimate unavailable. No affected check had a comparable successful full run on the same commit in these five weeks."
+            if any(c.selection == "Affected" for group in groups for c in group)
+            else "No verified affected checks in these five weeks. Savings cannot be estimated yet.",
+        ]
+    return [*economics, "", *selection]
+
+
 def _pr_means(week):
     if not week or not week.count:
         return None, None
@@ -97,8 +206,11 @@ def _pr_means(week):
 
 def pr_summary(start, checks):
     weeks = [Week() for _ in range(5)]
-    for day, number, credits in checks:
-        weeks[(day - start) // WEEK].add(number, credits)
+    groups = [[] for _ in weeks]
+    for check in checks:
+        index = (check.day - start) // WEEK
+        groups[index].append(check)
+        weeks[index].add(check.number, check.credits)
 
     latest = weeks[-1]
     if latest.count:
@@ -131,9 +243,12 @@ def pr_summary(start, checks):
         rows.append(row)
     if latest.count:
         top = sorted(latest.amount, key=lambda n: (-latest.amount[n], n))[:3]
+        share = _share(sum(latest.amount[n] for n in top), latest.total)
         rows += [
             "",
-            "Highest PR costs this week",
+            f"Highest PR costs this week ({share} of PR spend)"
+            if latest.total
+            else "Highest PR costs this week",
             "",
             *(
                 f"- [#{n}](https://github.com/kyleve/Stuff/pull/{n}) · "
@@ -142,7 +257,7 @@ def pr_summary(start, checks):
                 for n in top
             ),
         ]
-    return rows
+    return [*rows, "", *_pr_details(start, weeks, groups)]
 
 
 def render(end, circle, github, checks):

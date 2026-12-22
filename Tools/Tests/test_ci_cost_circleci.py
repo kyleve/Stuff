@@ -4,8 +4,10 @@ import subprocess
 import unittest
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
+from uuid import uuid4
 
 from Tools import ci_cost_circleci
+from Tools.ci_cost_circleci import Check
 
 
 def page(*items, token=None):
@@ -122,30 +124,34 @@ class CircleCICostTests(unittest.TestCase):
 class PullRequestCostTests(unittest.TestCase):
     start, end = date(2026, 11, 16), date(2026, 12, 21)
     project = {"id": "11111111-1111-4111-8111-111111111111"}
-    pipeline = "22222222-2222-4222-8222-222222222222"
     created = "2026-11-16T00:00:00Z"
-    prices = [
-        (
-            start,
-            "Select workflows",
-            1,
-            "success",
-            "33333333-3333-4333-8333-333333333333",
-        ),
-        (start, "iOS CI", 43, "failed", "44444444-4444-4444-8444-444444444444"),
-        (start, "iOS CI", 17, "success", "55555555-5555-4555-8555-555555555555"),
-        (start, "Archive", 500, "success", "66666666-6666-4666-8666-666666666666"),
-    ]
 
-    def workflow(self, index):
-        _, name, _, _, key = self.prices[index]
-        return {"id": key, "name": name, "created_at": self.created}
+    def setUp(self):
+        self.prices = []
 
-    def run_record(self, *items, number=806, event="pull_request"):
-        trigger = {"type": event, "vcs": {"pull_requests": [{"number": number}]}}
+    def workflow(self, credits, *, name="iOS CI", status="success", seconds=30):
+        key = str(uuid4())
+        self.prices.append((self.start, name, credits, status, key))
         return {
-            "id": self.pipeline,
-            "references": {"project": self.project, "event": {"attributes": trigger}},
+            "id": key,
+            "name": name,
+            "created_at": self.created,
+            "ended_at": f"2026-11-16T00:00:{seconds:02d}Z",
+        }
+
+    def setup_workflow(self):
+        return self.workflow(1, name="Select workflows", seconds=7)
+
+    def run_record(self, *items, number=806, event="pull_request", revision="a" * 40):
+        vcs = {"revision": revision}
+        if event == "pull_request":
+            vcs["pull_requests"] = [{"number": number}]
+        return {
+            "id": str(uuid4()),
+            "references": {
+                "project": self.project,
+                "event": {"attributes": {"type": event, "vcs": vcs}},
+            },
             "attributes": {
                 "created_at": self.created,
                 "workflows": {
@@ -168,17 +174,29 @@ class PullRequestCostTests(unittest.TestCase):
 
     def test_one_check_includes_setup_and_retries_within_the_window(self):
         skipped = self.run_record()
-        skipped["id"] = "77777777-7777-4777-8777-777777777777"
         skipped["attributes"] = {
             "created_at": self.created,
             "current_outcome": "not_run",
         }
-        later = dict(self.workflow(2), created_at="2026-12-21T00:00:00Z")
-        run = self.run_record(*(self.workflow(i) for i in range(4)), later)
+        run = self.run_record(
+            self.setup_workflow(),
+            self.workflow(43, status="failed", seconds=15),
+            self.workflow(8, status="canceled", seconds=40),
+            self.workflow(17),
+            self.workflow(500, name="Archive", seconds=55),
+            dict(
+                self.workflow(30),
+                created_at="2026-12-21T00:00:00Z",
+                ended_at="2026-12-21T00:00:30Z",
+            ),
+        )
         rows, (lookup, first, second) = self.read(
             {"data": [skipped], "page": {"next": "more"}}, {"data": [run]}
         )
-        self.assertEqual(rows, [(self.start, 806, 61)])
+        self.assertEqual(
+            rows,
+            [Check(self.start, 806, 69, 40, 30, "Unknown", canceled=8, failed=43)],
+        )
         self.assertEqual(lookup, ["api/v2/project/circleci/org/project"])
         self.assertEqual(first[:2], ["runs/search", "--data"])
         query = json.loads(first[2])
@@ -191,37 +209,101 @@ class PullRequestCostTests(unittest.TestCase):
             },
         )
         self.assertEqual(query["filter"], 'pipeline.event.name == "pull_request"')
-        self.assertEqual(query["include"], ["workflows"])
+        self.assertEqual(query["include"], ["workflows.jobs"])
         self.assertEqual(json.loads(second[2])["page"]["cursor"], "more")
 
+    def test_setup_alone_has_no_native_success(self):
+        rows, _ = self.read({"data": [self.run_record(self.setup_workflow())]})
+        self.assertEqual(rows, [Check(self.start, 806, 1, 7, None, "Unknown")])
+
+    def test_mixed_retries_use_first_success_and_have_no_comparable_scope(self):
+        run = self.run_record(
+            self.setup_workflow(), self.workflow(17, seconds=50), self.workflow(5)
+        )
+        with patch.object(
+            ci_cost_circleci, "selection", side_effect=["Full", "Affected"]
+        ):
+            rows, _ = self.read({"data": [run]})
+        self.assertEqual(rows, [Check(self.start, 806, 23, 50, 30, "Unknown")])
+
+    def test_only_clean_full_controls_at_same_revision_contribute_to_median(self):
+        run = self.run_record(self.setup_workflow(), self.workflow(17))
+
+        def control(credits, *extra, **kwargs):
+            return self.run_record(
+                self.setup_workflow(),
+                self.workflow(credits),
+                *extra,
+                event="api",
+                **kwargs,
+            )
+
+        unverified = control(400)
+        controls = [
+            control(30),
+            control(50),
+            control(200),
+            unverified,
+            control(500, revision="b" * 40),
+            control(600, self.workflow(1, status="failed")),
+        ]
+        modes = {run["id"]: "Affected", unverified["id"]: "Unknown"}
+        with patch.object(
+            ci_cost_circleci, "selection", lambda r, w: modes.get(r["id"], "Full")
+        ):
+            rows, calls = self.read({"data": [run]}, {"data": controls})
+        self.assertEqual(
+            rows,
+            [Check(self.start, 806, 18, 30, 30, "Affected", control=51)],
+        )
+        self.assertEqual(
+            json.loads(calls[-1][2])["filter"],
+            'pipeline.event.name == "api" and pipeline.parameters.manual_full_gate == "true"',
+        )
+
+    def test_unmatched_or_retried_affected_check_has_no_savings_estimate(self):
+        run = self.run_record(self.setup_workflow(), self.workflow(17))
+        retry = self.run_record(
+            self.setup_workflow(), self.workflow(17), self.workflow(2, status="failed")
+        )
+        with patch.object(ci_cost_circleci, "selection", return_value="Affected"):
+            unmatched, _ = self.read({"data": [run]}, {"data": []})
+            retried, _ = self.read({"data": [retry]})
+        self.assertIsNone(unmatched[0].control)
+        self.assertIsNone(retried[0].control)
+
     def test_truncated_workflows_are_replaced_by_the_full_paginated_list(self):
-        run = self.run_record(self.workflow(0))
+        setup = self.setup_workflow()
+        run = self.run_record(setup)
         run["attributes"]["workflows"].update(is_truncated=True, total_count=2)
 
-        def item(index):
-            attrs = self.workflow(index)
+        def item(attrs):
             return {
                 "id": attrs.pop("id"),
                 "attributes": attrs,
-                "references": {"run": {"id": self.pipeline}},
+                "references": {"run": {"id": run["id"]}},
             }
 
         rows, calls = self.read(
             {"data": [run]},
-            {"data": [item(0)], "page": {"next": "/t+"}},
-            {"data": [item(1)]},
+            {"data": [item(setup.copy())], "page": {"next": "/t+"}},
+            {"data": [item(self.workflow(43, status="failed"))]},
         )
-        self.assertEqual(rows, [(self.start, 806, 44)])
+        self.assertEqual(
+            rows,
+            [Check(self.start, 806, 44, 30, None, "Unknown", failed=43)],
+        )
         query = parse_qs(urlsplit(calls[-1][0]).query)
-        self.assertEqual(query["filter[run_id]"], [self.pipeline])
+        self.assertEqual(query["filter[run_id]"], [run["id"]])
         self.assertEqual(query["page[cursor]"], ["/t+"])
 
     def test_invalid_trigger_or_unmatched_charges_fail_the_audit(self):
-        setup = self.workflow(0)
+        setup = self.setup_workflow()
         for run in [
             self.run_record(setup, number=True),
             self.run_record(setup, event="push"),
             self.run_record(setup, setup),
+            self.run_record(dict(setup, ended_at="2026-11-15T23:59:59Z")),
             self.run_record(dict(setup, name="iOS CI")),
             self.run_record(dict(setup, id="88888888-8888-4888-8888-888888888888")),
         ]:

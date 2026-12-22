@@ -15,11 +15,43 @@ CircleCI validation averaged **$2.80 per PR check** and **$8.26 per active PR** 
 | 2026-11-23 | 38 | 101 | $264.54 | $2.62 | -37.4% | $6.96 | -33.1% |
 | 2026-11-16 | 39 | 97 | $406.13 | $4.19 | — | $10.41 | — |
 
-Highest PR costs this week
+Highest PR costs this week (42.8% of PR spend)
 
 - [#714](https://github.com/kyleve/Stuff/pull/714) · $117.01 across 48 checks
 - [#754](https://github.com/kyleve/Stuff/pull/754) · $58.64 across 19 checks
 - [#656](https://github.com/kyleve/Stuff/pull/656) · $36.53 across 10 checks
+
+### PR economics
+
+| Week starting | Checks per PR | Median per PR | Median per check | P90 per check | Canceled | Failed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2026-12-14 | 2.95 | $4.94 | $2.50 | $5.58 | $83.83 (16.9%) | $70.03 (14.1%) |
+| 2026-12-07 | 2.88 | $4.60 | $0.67 | $4.97 | $5.66 (5.1%) | $9.51 (8.5%) |
+| 2026-11-30 | 2.76 | $4.83 | $4.50 | $4.85 | $35.42 (11.8%) | $28.86 (9.6%) |
+| 2026-11-23 | 2.66 | $4.63 | $3.84 | $4.76 | $40.65 (15.4%) | $18.19 (6.9%) |
+| 2026-11-16 | 2.49 | $6.96 | $4.87 | $7.31 | $53.66 (13.2%) | $43.21 (10.6%) |
+
+### Test selection and time to success
+
+| Week starting | Full | Affected | Skipped | Mr Review | Unknown | Passed | Median | P90 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2026-12-14 | 56.5% | 0.0% | 25.4% | 18.1% | 0.0% | 135 | 7.80 min | 14.37 min |
+| 2026-12-07 | 27.5% | 0.0% | 24.6% | 47.8% | 0.0% | 65 | 5.71 min | 13.57 min |
+| 2026-11-30 | 73.5% | 0.0% | 26.5% | 0.0% | 0.0% | 78 | 12.54 min | 13.74 min |
+| 2026-11-23 | 67.3% | 0.0% | 32.7% | 0.0% | 0.0% | 78 | 11.87 min | 13.25 min |
+| 2026-11-16 | 89.7% | 0.0% | 10.3% | 0.0% | 0.0% | 63 | 13.40 min | 16.26 min |
+
+#### Cost and elapsed time by selection
+
+| Selection | Checks this week | Total this week | Mean cost before | Mean cost now | Mean time before | Mean time now |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Full | 100 | $467.99 | $4.71 | $4.68 | 13.54 min | 12.63 min |
+| Affected | 0 | $0.00 | — | — | — | — |
+| Skipped | 45 | $0.06 | $0.0014 | $0.0013 | 0.34 min | 0.28 min |
+| Mr Review | 32 | $27.59 | $0.67 | $0.86 | 5.98 min | 7.48 min |
+| Unknown | 0 | $0.00 | — | — | — | — |
+
+No verified affected checks in these five weeks. Savings cannot be estimated yet.
 
 ### All workflows
 
@@ -71,6 +103,9 @@ The tables cover the last five complete Monday–Sunday weeks in UTC. Each chang
 
 - **Mean per PR check** divides CircleCI validation spend by the number of PR-triggered pipelines that ran setup or iOS validation. Each check belongs to the week its pipeline started. Its cost includes retries, skips, failures and cancellations through the reporting cutoff. A push that starts another pipeline counts as another check.
 - **Mean per active PR** divides the same spend by the number of distinct PRs checked that week. A long-running PR can appear in multiple weeks. Both PR averages exclude manual runs, main pushes, schedules and publication.
+- **PR economics** shows the median weekly total per active PR and the distribution of check costs. P90 is the smallest observed value that covers at least 90% of observations. Canceled and failed spend includes only the charges for those workflow attempts, even when a retry passed. Failed includes errors and unauthorized attempts. Both percentages use all PR spend.
+- **Test selection** shows the share of all PR checks in each category. Full includes the earlier full-suite jobs. After rollout, the verifier’s coverage record identifies full and affected checks. Mr Review uses a dedicated product check. Skipped checks still run setup. Unknown includes missing evidence and retries with conflicting selections. [Selection evidence and controls](Tools/README.md#weekly-ci-cost-audit) explain when savings can be measured.
+- **Time to success** runs from CircleCI pipeline creation to the first successful iOS workflow, including waits, retries and successful skip decisions. Only checks that passed contribute to the median and P90. Mean time by selection runs through the last workflow attempt and includes failed and canceled checks. Before and now compare the two latest complete weeks.
 - **CircleCI** counts each workflow ID once across all branches, including setup, skips, retries and publication workflows. The estimate uses [the report’s historical rate](#machines-and-rates) of $0.0006 per compute credit. The unsuccessful column covers failed, canceled, errored and unauthorized workflows. These credits are included in the total. Storage, plan fees and GitHub charges are excluded. The mean is per workflow, so a shift toward inexpensive setup jobs can lower it even when iOS validation costs more.
 - **GitHub Actions** counts completed attempts, including retries and cancellations, in the original run’s creation week. Elapsed time is the interval from `run_started_at` to `updated_at`. It includes waiting and overlapping workflows. It cannot establish billed runner minutes or dollars. Unfinished attempts are excluded from the totals and means.
 
