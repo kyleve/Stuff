@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools.astro_site import astro_command, resolve_mise, stage_workspace
+from Tools.Web.astro_site import astro_command, resolve_mise, stage_workspace
 
 
 class AstroMiseResolutionTests(unittest.TestCase):
@@ -19,8 +19,8 @@ class AstroMiseResolutionTests(unittest.TestCase):
         )
         for replacement in (
             patch.dict(os.environ, {"PATH": "/usr/bin:/bin"}, clear=True),
-            patch("Tools.astro_site.Path.home", return_value=self.home),
-            patch("Tools.astro_site.SYSTEM_MISE_PATHS", self.system_paths),
+            patch("Tools.Web.astro_site.Path.home", return_value=self.home),
+            patch("Tools.Web.astro_site.SYSTEM_MISE_PATHS", self.system_paths),
         ):
             replacement.start()
             self.addCleanup(replacement.stop)
@@ -106,8 +106,8 @@ class AstroWorkspaceTests(unittest.TestCase):
             for name in ("package.json", "tsconfig.json", "astro.config.mjs"):
                 (site / name).write_text("{}")
             with (
-                patch("Tools.astro_site.SOURCE_ROOT", root),
-                patch("Tools.astro_site.resolve_mise", return_value="/pinned/mise"),
+                patch("Tools.Web.astro_site.SOURCE_ROOT", root),
+                patch("Tools.Web.astro_site.resolve_mise", return_value="/pinned/mise"),
             ):
                 for name in ("first", "second"):
                     workspace = root / name
@@ -130,7 +130,7 @@ class AstroWorkspaceTests(unittest.TestCase):
     def test_missing_dependencies_report_the_shared_install_command(self):
         with (
             tempfile.TemporaryDirectory() as temporary,
-            patch("Tools.astro_site.SOURCE_ROOT", Path(temporary)),
+            patch("Tools.Web.astro_site.SOURCE_ROOT", Path(temporary)),
         ):
             with self.assertRaisesRegex(ValueError, "mise exec -- npm ci"):
                 astro_command(Path(temporary), Path(temporary), "build")

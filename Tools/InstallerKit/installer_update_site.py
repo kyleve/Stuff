@@ -12,7 +12,7 @@ from Tools.InstallerKit.installer_installation import site_url
 from Tools.InstallerKit.installer_site_data import prepare_site
 from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
 from Tools.repository import INSTALLER_WORKSPACE, MOSAIC_WORKSPACE, repository_root
-from Tools.astro_site import astro_command as site_command, stage_workspace
+from Tools.Web.astro_site import astro_command as site_command, stage_workspace
 
 
 SOURCE_ROOT = repository_root(__file__)

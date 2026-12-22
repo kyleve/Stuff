@@ -197,7 +197,7 @@ class CIChangesTests(unittest.TestCase):
             "Tools/Tests/helper.py",
             "Tools/Reports/unknown.sh",
             "Tools/ReportsExtra/analysis.py",
-            "Tools/Tests/lint_rules.test.mjs",
+            "Tools/Web/Tests/lint_rules.test.mjs",
             "Tools/ci_changes.py",
             "Tools/InstallerKit/installer_update_site.py",
             ".circleci/Tests/Helpers/test_input.py",
@@ -515,7 +515,7 @@ class CIChangesTests(unittest.TestCase):
         for path in (
             "package-lock.json",
             "Web/Flyover/package.json",
-            "Tools/astro_site.py",
+            "Tools/Web/astro_site.py",
             ".github/workflows/ci.yml",
         ):
             with self.subTest(path=path):

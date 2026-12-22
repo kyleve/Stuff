@@ -40,8 +40,8 @@ MOSAIC_BROWSER_INPUTS = {
     ".github/workflows/ci.yml",
     "Tools/ci_changes.py",
     "Tools/ci_paths.py",
-    "Tools/astro_site.py",
-    "Tools/prototype.py",
+    "Tools/Web/astro_site.py",
+    "Tools/Web/prototype.py",
     "prototype",
 }
 

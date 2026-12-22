@@ -23,7 +23,7 @@ INPUT_PATHS = (
     ":(exclude)Tools/InstallerKit/Tests",
     INSTALLER_WORKSPACE.as_posix(),
     "Tools/Tests/Fixtures",
-    "Tools/astro_site.py",
+    "Tools/Web/astro_site.py",
     "Tools/repository.py",
     "Tools/circleci_pipeline.py",
     ".circleci/installer_snapshot_fixture.py",

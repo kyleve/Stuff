@@ -30,10 +30,11 @@ class PrototypeCommandTests(unittest.TestCase):
         (self.checkout / ".git").touch()
         for source in (
             "prototype",
-            "Tools/prototype.py",
-            "Tools/astro_site.py",
+            "Tools/Web/prototype.py",
+            "Tools/Web/astro_site.py",
             "Tools/repository.py",
         ):
+            (self.checkout / source).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(REPOSITORY / source, self.checkout / source)
         (self.project / "astro.config.mjs").touch()
         (self.bin / "python3").symlink_to(sys.executable)

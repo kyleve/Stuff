@@ -83,7 +83,7 @@ Use Astro's own background lifecycle and the shared `astro_site.py` launcher.
 Keep status read-only; distinguish missing or dead processes from inspection errors.
 Before reuse or stop, require the Astro command, absolute project argument, and working directory to agree.
 Discover and HTTP-check current network addresses at handoff; cached startup URLs are not current evidence.
-Guards: [test_prototype.py](Tests/test_prototype.py) and [test_prototype_command.py](Tests/test_prototype_command.py).
+Guards: [test_prototype.py](Web/Tests/test_prototype.py) and [test_prototype_command.py](Web/Tests/test_prototype_command.py).
 
 ## Installer publication
 

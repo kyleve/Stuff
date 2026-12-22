@@ -38,7 +38,7 @@ class InstallerSnapshotFixtureCacheTests(unittest.TestCase):
         self.write(".github/installer-apps.json", json.dumps(registry))
         self.write("art/main.png", "light")
         self.write("art/dark.png", "dark")
-        self.write("Tools/astro_site.py", "# renderer")
+        self.write("Tools/Web/astro_site.py", "# renderer")
         self.write("Tests/Project.swift", "// installer fixture script")
         self.write(".gitignore", ".build/\nnode_modules/\n")
         self.write(
@@ -101,7 +101,7 @@ if os.environ.get('FAIL_GENERATOR'):
         for name in (
             "art/main.png",
             "art/dark.png",
-            "Tools/astro_site.py",
+            "Tools/Web/astro_site.py",
             "Tests/Project.swift",
         ):
             with self.subTest(name=name):

@@ -65,7 +65,7 @@ SITE_INPUTS = (
     INSTALLER_SITE,
     "Tools/InstallerKit/installer_update_site.py",
     "Tools/InstallerKit/installer_site_data.py",
-    "Tools/astro_site.py",
+    "Tools/Web/astro_site.py",
     "Tools/Tests/Fixtures/installer_update_fixtures.py",
     "Tools/Tests/Fixtures/installer_update_site_snapshots.py",
     "package.json",

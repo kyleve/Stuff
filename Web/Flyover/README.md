@@ -29,7 +29,7 @@ Direct `file://` viewing is unsupported. Viewers need no Node installation.
 ## Ownership
 
 The root npm workspace supplies the locked Astro, TypeScript, and Node type dependencies for all three websites.
-`Tools/astro_site.py` resolves the pinned Node runtime and isolates generated Astro state.
+`Tools/Web/astro_site.py` resolves the pinned Node runtime and isolates generated Astro state.
 `Tools/Flyover/flyover_site.py` builds the shell and starts Astro dev or preview.
 `Tools/Flyover/flyover_manifest.py` validates captures and the generated `web-assets.json` inventory.
 The root `flyover` launcher delegates to `Tools/Flyover/flyover_cli.py`.
