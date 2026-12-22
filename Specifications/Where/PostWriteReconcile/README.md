@@ -1,6 +1,6 @@
 # Post-write reconcile
 
-Models the intended contract in [`DayJournal.reconcileAfterDayDataChange()`](../../WhereCore/Sources/Journal/DayJournal.swift):
+Models the intended contract in [`DayJournal.reconcileAfterDayDataChange()`](../../../Where/WhereCore/Sources/Journal/DayJournal.swift):
 commit, then full fan-out (invalidate → reminders → issue alerts → widgets), then
 `changes()` readers observe applied side effects.
 
@@ -25,9 +25,9 @@ commit, then full fan-out (invalidate → reminders → issue alerts → widgets
 **Verified for these model bounds and assumptions** on `Current.cfg` for the
 canonical manual-day path. `Broken.cfg` falsifies `BrokenNoEarlyPing`.
 
-Swift guards: [`DayJournalTests.addManualDayReconcilesAndPublishes`](../../WhereCore/Tests/DayJournalTests.swift),
-[`DayJournalTests.ingestPersistsAndFansOutOnce`](../../WhereCore/Tests/DayJournalTests.swift),
-[`WhereServicesTests.redundantGPSSamplesSkipRepublishingButNewRegionsStillPublish`](../../WhereCore/Tests/WhereServicesTests.swift).
+Swift guards: [`DayJournalTests.addManualDayReconcilesAndPublishes`](../../../Where/WhereCore/Tests/DayJournalTests.swift),
+[`DayJournalTests.ingestPersistsAndFansOutOnce`](../../../Where/WhereCore/Tests/DayJournalTests.swift),
+[`WhereServicesTests.redundantGPSSamplesSkipRepublishingButNewRegionsStillPublish`](../../../Where/WhereCore/Tests/WhereServicesTests.swift).
 
 Single-sample ingest routes through `reconcileIssueState()` plus
 `publishAfterIngest(of:)` (skips redundant widget rebuilds). bulk ingest uses

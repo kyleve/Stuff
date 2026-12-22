@@ -257,15 +257,15 @@ class SelectionPolicyTests(unittest.TestCase):
         self.assertEqual(15, len(report["selected"]))
 
     def test_equivalent_roots_cannot_bypass_native_consumers(self):
-        model = "Where/Specifications/Future/Case.tla"
+        model = "Specifications/Where/Future/Case.tla"
         project = self.project.replace(
-            "Shared/UI/Tests/**", "Where/./Specifications//Future/**"
+            "Shared/UI/Tests/**", "Specifications/./Where//Future/**"
         )
         graph = Graph.read(self.package, project)
         self.assertEqual(["UITests"], graph.select([model])["selected"])
         with self.assertRaisesRegex(ValueError, "shortcut"):
             graph.validate_shortcuts(set())
-        for path in ("Where/./Specifications/", "."):
+        for path in ("Specifications/./Where/", "."):
             self.package["targets"][0]["path"] = path
             graph = Graph.read(self.package, self.project)
             self.assertIn("CoreTests", graph.select([model])["selected"])
@@ -519,14 +519,14 @@ class SelectionCommandTests(SelectionCommandFixture):
         for path, expected in (
             ("tla-check", ["Capture", "Replay"]),
             ("Tools/TLA/tla_selection.py", ["Capture", "Replay"]),
-            ("Where/Specifications/NoSuchModel/Model.tla", []),
+            ("Specifications/Where/NoSuchModel/Model.tla", ["Capture", "Replay"]),
         ):
             with self.subTest(path=path):
                 result = self.fixture.run("test", "--explain", path, "--json")
                 self.assertEqual(result.returncode, 0, result.stderr)
                 report = json.loads(result.stdout)
                 self.assertEqual(expected, report["tla_specs"])
-                if not expected:
+                if "NoSuchModel" in path:
                     self.assertEqual(report["mode"], "full")
                     self.assertNotIn("model", report["explanation"]["paths"][path])
         self.assertFalse(self.fixture.test_work.exists())
@@ -551,7 +551,9 @@ class SelectionCommandTests(SelectionCommandFixture):
         self.assertIsNone(report["fallback_reason"])
 
     def test_independent_paths_run_their_checks_once_and_propagate_failures(self):
-        self.write("Apple/Shared/Flyover/Tools/Tests/flyover_test.sh", "echo built-shell\n")
+        self.write(
+            "Apple/Shared/Flyover/Tools/Tests/flyover_test.sh", "echo built-shell\n"
+        )
         self.git("add", ".")
         self.git("commit", "-qm", "install command fixture")
         self.write("Web/Flyover/src/main.ts", "app")
@@ -817,7 +819,7 @@ class SelectionCommandTests(SelectionCommandFixture):
 
     def test_missing_history_falls_back_to_all_bundles_and_models(self):
         write_model(self.root, "Replay")
-        self.git("add", "Where")
+        self.git("add", "Specifications")
         self.git("commit", "-qm", "Add existing model")
         write_model(self.root, "Capture")
         report = self.preview("--base", "missing-branch")

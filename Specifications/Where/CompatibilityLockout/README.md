@@ -33,14 +33,14 @@ launch, including detached work.
 
 | Model state | Production fact |
 | --- | --- |
-| `accountEpoch`, `decision`, `decisionEpoch` | [DataCompatibilityCoordinator](../../WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift): account invalidation, access state, and verification epoch. Allowed includes a valid offline decision. |
+| `accountEpoch`, `decision`, `decisionEpoch` | [DataCompatibilityCoordinator](../../../Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift): account invalidation, access state, and verification epoch. Allowed includes a valid offline decision. |
 | `admissionGeneration`, `openingAdmission` | Admission token invalidation on account changes and every allowed-to-blocked withdrawal, captured when opening begins. Numeric increments abstract token inequality; the Swift counter may advance more than once per notification. |
 | `checks`, `currentCheck`, `checkPhase`, `checkEpoch` | Coalesced verification task plus canceled tasks whose async work can still return. Bounded slots represent task identities. |
-| `scopeEpoch`, `scopes`, `opening`, `active`, `scopePhase`, `openingEpoch` | [WhereModel.resolveScope/retireScope](../../WhereUI/Sources/Model/WhereModel.swift), [WhereStartupState](../../WhereUI/Sources/Model/WhereStartupState.swift), and [WhereBootstrap.prepareStore](../../WhereUI/Sources/Launch/WhereLaunch.swift): one identified opening, active scope/session, retired owner, discarded results, and release. The numeric epoch abstracts equality of the current opening object; it is no longer a stored Swift counter. Every coalesced waiter checks access before returning. The domain/epoch token additionally rejects pre-invalidation work after the same account recovers; an active stale scope remains masked until retirement. An `opening` counts conservatively as a live container. |
+| `scopeEpoch`, `scopes`, `opening`, `active`, `scopePhase`, `openingEpoch` | [WhereModel.resolveScope/retireScope](../../../Where/WhereUI/Sources/Model/WhereModel.swift), [WhereStartupState](../../../Where/WhereUI/Sources/Model/WhereStartupState.swift), and [WhereBootstrap.prepareStore](../../../Where/WhereUI/Sources/Launch/WhereLaunch.swift): one identified opening, active scope/session, retired owner, discarded results, and release. The numeric epoch abstracts equality of the current opening object; it is no longer a stored Swift counter. Every coalesced waiter checks access before returning. The domain/epoch token additionally rejects pre-invalidation work after the same account recovers; an active stale scope remains masked until retirement. An `opening` counts conservatively as a live container. |
 | `owner`, `callerDone` | Launch or process-owned onboarding work retaining the scope across awaits. Joining coalesced callers is abstracted into the last caller's completion. |
 | `retirement` | Stop, serialized launch drain, replacing startup with retiring, onboarding shutdown/drain, and release. |
-| `tasks`, `taskOwner`, `taskPhase` | [WhereCompatibilityModel.retirement](../../WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift): latest task, canceled predecessors, and a task still awaiting recovery after scope release. |
-| `retired`, `commandedGPS`, `physicalGPS`, `pendingStop`, `gpsPhase` | [DeviceRecordingController.shutdown](../../WhereCore/Sources/Devices/DeviceRecordingController.swift), [LocationIngestor.start/retire](../../WhereCore/Sources/Location/LocationIngestor.swift): terminal retirement, `isMonitoring`, actual location-source effect, pending stop, and suspended authorization/start. |
+| `tasks`, `taskOwner`, `taskPhase` | [WhereCompatibilityModel.retirement](../../../Where/WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift): latest task, canceled predecessors, and a task still awaiting recovery after scope release. |
+| `retired`, `commandedGPS`, `physicalGPS`, `pendingStop`, `gpsPhase` | [DeviceRecordingController.shutdown](../../../Where/WhereCore/Sources/Devices/DeviceRecordingController.swift), [LocationIngestor.start/retire](../../../Where/WhereCore/Sources/Location/LocationIngestor.swift): terminal retirement, `isMonitoring`, actual location-source effect, pending stop, and suspended authorization/start. |
 | `badOpen`, `badInstall`, `badGPS` | Ghost history of forbidden admissions. They retain a bad event even if a later operation repairs the state. |
 | `staleCheckRejected`, `staleOpenRejected`, `staleScopeEpochRejected`, `blockedOpening`, `pendingRetiredGPS`, `didRelease`, `recovered`, `failedOpen`, `repeatedLockout` | Ghost reachability witnesses. `didRelease` requires an actual active scope; recovery witnesses cannot pass by retiring an empty launch. |
 
@@ -113,7 +113,7 @@ scope release, not instantaneous hardware stop at notification delivery.
 The recovery counterexample retains a task in `relaunch`, opens a new scope,
 then observes another block. The old `retirement == nil` guard suppresses a
 new retirement, violating `BlockedScopeHasRetirement` with an active scope.
-In source, [the callback](../../WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift#L46)
+In source, [the callback](../../../Where/WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift#L46)
 held its task until `launcher.teardown` returned; [the runner](../../../Apple/Shared/LifecycleKit/Sources/LifecycleRunner.swift#L189)
 awaited the entire recovery launch. The fix cancels/supersedes that task on
 every allowed-to-blocked transition. Cancellation checks at task entry, before

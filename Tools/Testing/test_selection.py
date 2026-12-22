@@ -15,7 +15,7 @@ from Tools.CI.ci_paths import (
     INDEPENDENT_INPUTS,
     INSTALLER_SITE,
     MOSAIC_SITE,
-    TLA_ROOT,
+    TLA_ROOTS,
     documentation_path,
     independent_input,
     mr_review_path,
@@ -380,8 +380,10 @@ class Graph:
                     and re.fullmatch(r"Tools/[A-Za-z]\w*", prefix)
                 )
                 or independent_input(prefix)
-                or owns_path(pattern, TLA_ROOT.rstrip("/"))
-                or prefix.startswith(TLA_ROOT)
+                or any(
+                    owns_path(pattern, path.rstrip("/")) or prefix.startswith(path)
+                    for path in TLA_ROOTS
+                )
                 or any(
                     owns_path(pattern, rule.root)
                     or rule.matches(prefix)
@@ -788,7 +790,11 @@ def _select(
         models, model_fallback = None, ""
     else:
         models, model_fallback = affected_models(
-            root, revision, changed, full=bool(fallback)
+            root,
+            revision,
+            changed,
+            base=comparison.get("merge_base"),
+            full=bool(fallback),
         )
     graph = Graph.read(read_package(root), *read_projects(root))
     graph_time = time.monotonic()

@@ -228,7 +228,7 @@ class MergedValidationTests(unittest.TestCase):
 
     def test_specification_push_requires_checked_models_and_native_skip(self):
         write_model(self.repo.root, "Compaction")
-        self.squash("model", "Where/Specifications/Compaction/Current.cfg", "cfg")
+        self.squash("model", "Specifications/Where/Compaction/Current.cfg", "cfg")
         self.require_proof("independent", ("Compaction",))
         self.responses["activity?ref=refs/heads/main&per_page=1"] = [self.main_update()]
         self.assert_merge_command("TLA+ push", base="")

@@ -28,7 +28,7 @@ The private CloudKit control record lives outside SwiftData's zone. Conditional 
 Only a locally enabled installation with Always location permission can advance the version. A known removed installation cannot advance it.
 Other devices wait for their recording device when the shared version is older. Any device can use an equal version.
 A newer shared version requires an app update. The publishing device includes every bundled translation of the reason in the same CloudKit save. The lockout screen matches the reader’s preferred languages, falls back to English, and uses the standard update instructions when no reason is available.
-The [publication model](../Specifications/CompatibilityPublication/README.md) checks bounded competing writes, recording eligibility, and receipt-based admission.
+The [publication model](../../Specifications/Where/CompatibilityPublication/README.md) checks bounded competing writes, recording eligibility, and receipt-based admission.
 
 The atomic App Group receipt preserves the highest observed version and its reason so the lockout can explain the change on relaunch. The receipt is excluded from backups.
 When several launch steps need the same decision, the coordinator can reuse a successful check completed since the caller’s cutoff. It always waits for a newer check in progress because that check may revoke access. The completion time lives only in memory.

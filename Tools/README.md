@@ -294,7 +294,7 @@ Use `./test --dry-run` to preview local checks. The host job normally exercises 
 
 ### Independent model checks
 
-GitHub checks affected concerns on Linux for changes to `.tla`, `.cfg` and `manifest.json` directly under `Where/Specifications/<Concern>/`. This applies alongside other changes, including production code. Model-only PRs need no native workers. The classifier checks the event tree and rechecks the prospective merge before passing names to `./tla-check`. The shared checker and unavailable comparisons require the safe inventory. A completely deleted concern widens coverage while surviving concerns still run. Unsafe or incomplete inputs fail validation. Required lint fails if the classifier cannot confirm the model obligation.
+GitHub checks affected concerns on Linux for changes to `.tla`, `.cfg` and `manifest.json` directly under `Specifications/Where/<Concern>/`. This applies alongside other changes, including production code. Model-only PRs need no native workers. The classifier checks the event tree and rechecks the prospective merge before passing names to `./tla-check`. The shared checker and unavailable comparisons require the safe inventory. A completely deleted concern widens coverage while surviving concerns still run. Unsafe or incomplete inputs fail validation. Required lint fails if the classifier cannot confirm the model obligation.
 
 ### Subway Mosaic changes
 
@@ -513,7 +513,7 @@ Selection limits test execution. Builds still compile the chosen schemes. Once t
 
 For [Subway Mosaic changes](#subway-mosaic-changes), local affected selection runs the editor’s Astro check and unit tests. Editor-only changes need no simulator. Mixed changes retain the editor checks alongside native validation. CI also verifies publication and runs both browsers.
 
-Plain `./test` runs [TLA+ models](../Where/Specifications/README.md) alongside the tests selected for the other files. A change to LaunchLifecycle alone runs `./tla-check -- LaunchLifecycle` without a simulator. The first run downloads about 350 MB. A change to the shared checker or missing Git history selects the full model catalog. A pinned preview reads the models at that revision, even when they no longer exist locally.
+Plain `./test` runs [TLA+ models](../Specifications/Where/README.md) alongside the tests selected for the other files. A change to LaunchLifecycle alone runs `./tla-check -- LaunchLifecycle` without a simulator. The first run downloads about 350 MB. A change to the shared checker or missing Git history selects the full model catalog. A pinned preview reads the models at that revision, even when they no longer exist locally.
 
 Explicit bundles, filters, suite scopes including `--everything`, architecture checks alone and artifact commands leave models to `./tla-check`. Run that command with no arguments to check all concerns.
 

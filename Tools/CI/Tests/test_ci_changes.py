@@ -35,7 +35,7 @@ class CIChangesTests(unittest.TestCase):
             "Tests/Project.swift",
             'unitTests(name: "ToolsSnapshotTests", sources: .paths(["//Tools/**"]))',
         )
-        for directory in ("Where", "Web/SubwayMosaic", "MrReview", "Tools"):
+        for directory in ("Specifications", "Web/SubwayMosaic", "MrReview", "Tools"):
             self.repo.write(
                 f"{directory}/.ciconfig",
                 '{"version":1,"alsoTests":["ToolsSnapshotTests"]}',
@@ -44,12 +44,12 @@ class CIChangesTests(unittest.TestCase):
         self.assertEqual(self.decision().reason_code, "global_input")
         write_model(self.repo.root, "Model")
         for path in (
-            "Where/Specifications/Model/Current.cfg",
+            "Specifications/Where/Model/Current.cfg",
             "Web/SubwayMosaic/src/file.ts",
             "MrReview/App/Scene.swift",
             "Tools/Tests/test_new.py",
         ):
-            if not path.startswith("Where/"):
+            if not path.startswith("Specifications/"):
                 self.repo.write(path, "content")
             head = self.repo.commit()
             with self.subTest(path=path):
@@ -58,7 +58,7 @@ class CIChangesTests(unittest.TestCase):
                 self.assertEqual(result.reason_code, "declared_consumer")
                 self.assertFalse(result.violation)
                 self.assertIn("ToolsSnapshotTests", result.reason)
-                if path.startswith("Where/"):
+                if path.startswith("Specifications/"):
                     self.assertEqual(("Model",), result.tla_specs)
                 else:
                     self.assertTrue(result.run_mosaic_browser)
@@ -327,11 +327,11 @@ class CIChangesTests(unittest.TestCase):
 
     def test_unsafe_names_or_files_fail_without_exposing_github_outputs(self):
         for path in (
-            "Where/Specifications/Run/test.py",
-            "Where/Specifications/Run/nested/Foo.cfg",
-            "Where/Specifications/Run\nrun_lint=false/Foo.cfg",
-            "Where/Specifications/--list/manifest.json",
-            "Where/Specifications/Run Other/Foo.cfg",
+            "Specifications/Where/Run/test.py",
+            "Specifications/Where/Run/nested/Foo.cfg",
+            "Specifications/Where/Run\nrun_lint=false/Foo.cfg",
+            "Specifications/Where/--list/manifest.json",
+            "Specifications/Where/Run Other/Foo.cfg",
         ):
             with self.subTest(path=path):
                 self.repo.write(path, "input")
@@ -351,7 +351,7 @@ class CIChangesTests(unittest.TestCase):
         )
         write_model(self.repo.root, "Model")
         base = self.repo.commit()
-        directory = "Where/Specifications/Model"
+        directory = "Specifications/Where/Model"
         config = f"{directory}/.ciconfig"
         self.repo.write(config, '{"version":1,"alsoTests":["ToolsSnapshotTests"]}')
         head = self.repo.commit()
@@ -376,7 +376,7 @@ class CIChangesTests(unittest.TestCase):
         self.assertTrue(self.decision(base=base).model_error)
         (directory / "manifest.json").symlink_to("../../../app.py")
         link = self.repo.commit()
-        self.repo.write("Where/Specifications/Run/Run.tla", "new module")
+        self.repo.write("Specifications/Where/Run/Run.tla", "new module")
         self.repo.commit()
         self.assertTrue(self.decision(base=link).model_error)
         self.repo.git("rm", "-r", str(directory))
@@ -409,7 +409,7 @@ class CIChangesTests(unittest.TestCase):
         write_model(self.repo.root, "Remove")
         self.repo.commit()
         self.repo.git("switch", "-c", "checker")
-        self.repo.git("rm", "-r", "Where/Specifications/Remove")
+        self.repo.git("rm", "-r", "Specifications/Where/Remove")
         self.repo.write("tla-check", "checker")
         head = self.repo.commit()
         self.repo.git("switch", "main")
@@ -424,13 +424,14 @@ class CIChangesTests(unittest.TestCase):
 
     def test_branch_deletion_cannot_hide_an_incomplete_concern_in_the_merge(self):
         self.repo.git("switch", "main")
+        write_model(self.repo.root, "Keep")
         write_model(self.repo.root, "Removed")
         self.repo.commit()
         self.repo.git("switch", "-c", "remove")
-        self.repo.git("rm", "-r", "Where/Specifications/Removed")
+        self.repo.git("rm", "-r", "Specifications/Where/Removed")
         head = self.repo.commit()
         self.repo.git("switch", "main")
-        self.repo.write("Where/Specifications/Removed/New.cfg", "new case")
+        self.repo.write("Specifications/Where/Removed/New.cfg", "new case")
         base = self.repo.commit()
         self.repo.git("merge", "remove", "--no-edit")
         checkout = self.repo.git("rev-parse", "HEAD")
@@ -438,7 +439,7 @@ class CIChangesTests(unittest.TestCase):
         unsafe = self.command(head, base=base, checkout=checkout, status=1)
         self.assertEqual(unsafe.stdout, "")
         self.assertIn(
-            "Missing Where/Specifications/Removed/manifest.json", unsafe.stderr
+            "Missing Specifications/Where/Removed/manifest.json", unsafe.stderr
         )
 
     def test_merge_rechecks_unchanged_siblings_and_blocks_unsafe_inputs(self):

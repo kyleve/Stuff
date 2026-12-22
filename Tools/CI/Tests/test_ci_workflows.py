@@ -1079,7 +1079,7 @@ fi
             "Tools/Reports/Tests/test_ci_cost_selection.py",
         ]
         editor = "Web/SubwayMosaic/src/sign.ts"
-        model = "Where/Specifications/Lifecycle/Lifecycle.tla"
+        model = "Specifications/Where/Lifecycle/Lifecycle.tla"
         production = "Where/WhereCore/Sources/Core.swift"
         test = "Where/WhereCore/Tests/Replica.swift"
         reader = "MrReview/App/Sources/Scene.swift"

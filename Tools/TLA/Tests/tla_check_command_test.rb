@@ -70,6 +70,24 @@ class TlaCheckCommandTest < Minitest::Test
     end
   end
 
+  def test_invalid_model_inputs_stop_named_and_full_runs_before_download
+    with_fixture do |fixture|
+      stdout, stderr, status = fixture.run("--list")
+      assert status.success?, stderr
+      assert_equal "Example\n", stdout
+      inputs = fixture.root / "Specifications" / "Where" / "Example"
+      File.symlink("Example.tla", inputs / "Other.tla")
+      [[], ["Example"], ["--list"]].each do |arguments|
+        stdout, stderr, status = fixture.run(*arguments)
+        refute status.success?
+        assert_empty stdout
+        assert_includes stderr, "Unsafe model input"
+        refute_path_exists fixture.jar
+      end
+      assert_empty fixture.python_calls
+    end
+  end
+
   private
 
   Fixture = Struct.new(:root, :command, :outside, :jar, :log, :bin, keyword_init: true) do
@@ -89,7 +107,7 @@ class TlaCheckCommandTest < Minitest::Test
       overrides = arguments.last.is_a?(Hash) ? arguments.pop : {}
       Open3.capture3(
         environment(overrides),
-        command,
+        [command, command],
         *arguments,
         chdir: outside,
         unsetenv_others: true,
@@ -110,8 +128,11 @@ class TlaCheckCommandTest < Minitest::Test
       FileUtils.mkdir_p([bin, outside, root / "home", root / "temporary files"])
       FileUtils.cp(File.join(REPOSITORY, "tla-check"), root / "tla-check")
       FileUtils.chmod(0o755, root / "tla-check")
-      FileUtils.mkdir_p(root / "Tools/TLA")
-      FileUtils.cp(File.join(REPOSITORY, "Tools/TLA", "tla_check.py"), root / "Tools/TLA" / "tla_check.py")
+      %w[TLA/tla_check.py TLA/tla_selection.py CI/ci_paths.py repository.py].each do |file|
+        target = root / "Tools" / file
+        FileUtils.mkdir_p(target.dirname)
+        FileUtils.cp(File.join(REPOSITORY, "Tools", file), target)
+      end
       write_spec(root)
       log = root / "commands.log"
       write_fake_tools(bin)
@@ -129,7 +150,7 @@ class TlaCheckCommandTest < Minitest::Test
   end
 
   def write_spec(root)
-    spec = root / "Where" / "Specifications" / "Example"
+    spec = root / "Specifications" / "Where" / "Example"
     FileUtils.mkdir_p(spec)
     File.write(spec / "Example.tla", "---- MODULE Example ----\n")
     File.write(spec / "Current.cfg", "SPECIFICATION Spec\n")
@@ -165,6 +186,9 @@ class TlaCheckCommandTest < Minitest::Test
     BASH
     write_executable(bin / "python3", <<~'BASH')
       #!/bin/bash
+      if [[ "$1" == "-m" && "$2" == "Tools.TLA.tla_selection" ]]; then
+        exec /usr/bin/python3 "$@"
+      fi
       printf 'python %s\n' "$*" >>"$TOOL_LOG"
       exit 0
     BASH

@@ -18,14 +18,14 @@ class ModelSelectionTests(unittest.TestCase):
         self.root = Path(temporary.name)
         self.spec = write_model(self.root, "Lifecycle")
         self.manifest = self.spec / "manifest.json"
-        self.module = "Where/Specifications/Lifecycle/Lifecycle.tla"
+        self.module = "Specifications/Where/Lifecycle/Lifecycle.tla"
 
     def test_local_models_are_independent_and_reasons_are_sorted(self):
         write_model(self.root, "Another")
-        config = "Where/Specifications/Lifecycle/Current.cfg"
+        config = "Specifications/Where/Lifecycle/Current.cfg"
         changed = {
             self.module: True,
-            "Where/Specifications/Another/README.md": True,
+            "Specifications/Where/Another/README.md": True,
             "Where/WhereCore/Sources/Whatever.swift": True,
             "Package.swift": True,
             config: True,
@@ -58,8 +58,8 @@ class ModelSelectionTests(unittest.TestCase):
 
     def test_cross_concern_move_preserves_both_owners_and_reports_removal(self):
         write_model(self.root, "New")
-        old = "Where/Specifications/Lifecycle/Extra.cfg"
-        new = "Where/Specifications/New/Extra.cfg"
+        old = "Specifications/Where/Lifecycle/Extra.cfg"
+        new = "Specifications/Where/New/Extra.cfg"
         (self.root / new).write_text("New location")
         changed = {old: True, new: True}
         self.assertEqual(
@@ -114,7 +114,7 @@ class ModelSelectionTests(unittest.TestCase):
         for name in ("--list", "Run\ninject", "Run other"):
             with self.subTest(name=name):
                 write_model(self.root, name)
-                path = f"Where/Specifications/{name}/manifest.json"
+                path = f"Specifications/Where/{name}/manifest.json"
                 with self.assertRaisesRegex(ValueError, "Unsafe model name"):
                     affected_models(self.root, None, {path: True})
         for directory in (self.spec, self.spec.parent, self.spec.parent.parent):
@@ -141,3 +141,81 @@ class ModelSelectionTests(unittest.TestCase):
             affected_models(self.root, unsafe_head, {self.module: True})
         with self.assertRaisesRegex(ValueError, "Missing"):
             validate_models(self.root, ["Lifecycle"])
+
+    def test_pinned_move_reads_both_inventories_without_the_worktree(self):
+        write_model(self.root, "Unchanged")
+        legacy = self.root / "Where/Specifications"
+        legacy.parent.mkdir()
+        self.spec.parent.rename(legacy)
+        repo = GitRepository(self.root)
+        legacy.rename(self.spec.parent)
+        moved = repo.commit()
+        repo.git("sparse-checkout", "set", "Tools")
+        self.assertFalse(self.spec.exists())
+        old = "Where/Specifications/Lifecycle/Lifecycle.tla"
+        self.assertEqual(
+            ({"Lifecycle": [old]}, ""),
+            affected_models(self.root, repo.base, {old: True}),
+        )
+        names, fallback = affected_models(
+            self.root, moved, {old: True, self.module: True}, base=repo.base
+        )
+        self.assertEqual(sorted([self.module, old]), names["Lifecycle"])
+        self.assertIn("Unchanged", names)
+        self.assertIn("root moved", fallback)
+        self.assertEqual(
+            ({"Lifecycle": [self.module]}, ""),
+            affected_models(self.root, moved, {self.module: True}),
+        )
+
+    def test_deleted_inputs_widen_to_every_survivor_and_empty_inventory_fails(self):
+        write_model(self.root, "Unchanged")
+        extra = self.spec / "Extra.cfg"
+        extra.write_text("SPECIFICATION Spec")
+        repo = GitRepository(self.root)
+        extra.unlink()
+        deleted = repo.commit()
+        selected, fallback = affected_models(
+            self.root,
+            deleted,
+            {extra.relative_to(self.root).as_posix(): True},
+            base=repo.base,
+        )
+        self.assertEqual(["Lifecycle", "Unchanged"], list(selected))
+        self.assertIn("Removed model input", fallback)
+        shutil.rmtree(self.spec.parent)
+        empty = repo.commit()
+        for revision in (empty, None):
+            with (
+                self.subTest(revision=revision),
+                self.assertRaisesRegex(ValueError, "No models found"),
+            ):
+                affected_models(self.root, revision, {self.module: True}, base=deleted)
+
+    def test_ambiguous_or_unsafe_layout_cannot_be_resolved_using_local_files(self):
+        legacy = self.root / "Where/Specifications"
+        shutil.copytree(self.spec.parent, legacy)
+        repo = GitRepository(self.root)
+        with self.assertRaisesRegex(ValueError, "Ambiguous"):
+            affected_models(self.root, None, {self.module: True})
+        shutil.rmtree(legacy)
+        legacy.symlink_to(self.spec.parent)
+        unsafe_root = repo.commit()
+        legacy.unlink()
+        legacy.parent.rmdir()
+        legacy.parent.symlink_to(self.root)
+        unsafe_parent = repo.commit()
+        legacy.parent.unlink()
+        current = repo.commit()
+        for revision, message in (
+            (repo.base, "Ambiguous"),
+            (unsafe_root, "Unsafe model directory"),
+            (unsafe_parent, "Unsafe model directory"),
+        ):
+            with self.subTest(revision=revision):
+                with self.assertRaisesRegex(ValueError, message):
+                    affected_models(self.root, revision, {self.module: True})
+                with self.assertRaisesRegex(ValueError, message):
+                    affected_models(
+                        self.root, current, {self.module: True}, base=revision
+                    )

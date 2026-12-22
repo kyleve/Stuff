@@ -19,7 +19,7 @@ from Tools.CI.ci_followup import validated_followup
 from Tools.CI.ci_merge_validation import MissingMergeEvidence, validated_merge
 from Tools.CI.ci_paths import (
     MOSAIC_SITE,
-    TLA_ROOT,
+    TLA_ROOTS,
     TLA_SPEC_NAME,
     documentation_path,
     independent_input,
@@ -502,12 +502,12 @@ def classify_diff(root, base, head, *, pull_request, checkout=None):
                 return checked
         return decision
     try:
-        models, fallback = affected_models(root, head, changed)
+        models, fallback = affected_models(root, head, changed, base=start)
         if fallback and checkout is not None and checkout != head:
             # A concern deleted on the branch can survive in the merge if
             # main added a sibling. Reject a partial concern and check any
             # restored one alongside the surviving branch models.
-            merged, _ = affected_models(root, checkout, changed)
+            merged, _ = affected_models(root, checkout, changed, base=base)
             models.update(merged)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         if decision.violation:
@@ -575,7 +575,9 @@ def check_checkout(root, head, checkout, decision):
         and (
             names != decision.tla_specs
             or raw_diff(
-                root, f"{head}..{checkout}", *(TLA_ROOT + name for name in names)
+                root,
+                f"{head}..{checkout}",
+                *(prefix + name for prefix in TLA_ROOTS for name in names),
             )
         )
     ):

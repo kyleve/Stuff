@@ -23,11 +23,13 @@ DOCUMENTATION_SUFFIXES = {".md", ".markdown"}
 INPUT_DIRECTORIES = {"resources", "fixtures", "__snapshots__", "src", "public"}
 INSTALLER_SITE = INSTALLER_WORKSPACE.as_posix() + "/"
 MOSAIC_SITE = MOSAIC_WORKSPACE.as_posix() + "/"
-TLA_ROOT = "Where/Specifications/"
+TLA_ROOT = "Specifications/Where/"
+# A comparison can include the same concern under both old and new names.
+TLA_ROOTS = (TLA_ROOT, "Where/Specifications/")
 # These names also cross the GitHub output and ./tla-check argument boundaries.
 TLA_SPEC_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]*")
 TLA_INPUT = re.compile(
-    TLA_ROOT + rf"({TLA_SPEC_NAME.pattern})/"
+    "(?:" + "|".join(map(re.escape, TLA_ROOTS)) + rf")({TLA_SPEC_NAME.pattern})/"
     r"(?:manifest\.json|[A-Za-z0-9_][A-Za-z0-9_.-]*\.(?:tla|cfg))"
 )
 

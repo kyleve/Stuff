@@ -9,9 +9,11 @@ from pathlib import Path
 import re
 import stat
 import subprocess
+import sys
 
 from Tools.CI.ci_paths import (
     TLA_ROOT,
+    TLA_ROOTS,
     TLA_SPEC_NAME,
     documentation_path,
     where_tla_spec,
@@ -24,22 +26,47 @@ CHECKER_INPUTS = {"tla-check", "Tools/TLA/tla_check.py", "Tools/TLA/tla_selectio
 
 def _git(root: Path, *args: str) -> bytes:
     return subprocess.check_output(
-        ["git", *args], cwd=root, stderr=subprocess.PIPE, timeout=15
+        ["git", "--no-replace-objects", *args],
+        cwd=root,
+        stderr=subprocess.PIPE,
+        timeout=15,
     )
 
 
-def _checkout_files(root: Path) -> Iterator[tuple[str, bool]]:
-    # The runner copies every sibling, including files the diff didn't touch.
-    # Inspect each component before descending, including the spec root itself.
-    directory = root
-    for part in Path(TLA_ROOT).parts:
-        directory /= part
-        try:
-            mode = directory.lstat().st_mode
-        except FileNotFoundError:
-            return
-        if not stat.S_ISDIR(mode):
-            raise ValueError(f"Unsafe model directory {directory}")
+def model_root(root: Path, head: str | None) -> str:
+    """Resolve a single layout from the requested tree, even in a sparse checkout."""
+    if head is not None and not re.fullmatch("[a-f0-9]{40}", head):
+        raise ValueError("Expected the pinned model revision")
+    found = []
+    for prefix in TLA_ROOTS:
+        directory = Path()
+        for part in Path(prefix).parts:
+            directory /= part
+            if head:
+                record = _git(root, "ls-tree", "-z", head, "--", directory.as_posix())
+                if not record:
+                    break
+                safe = record.startswith(b"040000 tree ")
+            else:
+                try:
+                    safe = stat.S_ISDIR((root / directory).lstat().st_mode)
+                except FileNotFoundError:
+                    break
+            if not safe:
+                raise ValueError(f"Unsafe model directory {directory}")
+        else:
+            found.append(prefix)
+    if len(found) > 1:
+        raise ValueError("Ambiguous model inventory under both specification roots")
+    if not head and found and found[0] != TLA_ROOT:
+        raise ValueError(f"Missing current specification root {TLA_ROOT}")
+    return found[0] if found else TLA_ROOT
+
+
+def _checkout_files(root: Path, prefix: str) -> Iterator[tuple[str, bool]]:
+    directory = root / prefix
+    if not directory.exists():
+        return
     for entry in directory.iterdir():
         files = (entry,)
         if stat.S_ISDIR(entry.lstat().st_mode):
@@ -52,16 +79,8 @@ def _checkout_files(root: Path) -> Iterator[tuple[str, bool]]:
             )
 
 
-def _tree_files(root: Path, head: str) -> Iterator[tuple[str, bool]]:
-    if not re.fullmatch("[a-f0-9]{40}", head):
-        raise ValueError("Expected the pinned model revision")
-    # A sparse checkout can omit the entire tree. Query Git, including the
-    # parent, so replacing a directory with a link cannot look like deletion.
-    parent = Path(TLA_ROOT).parent.as_posix()
-    entry = _git(root, "ls-tree", "-z", head, "--", parent)
-    if entry and not entry.startswith(b"040000 tree "):
-        raise ValueError(f"Unsafe model directory {parent}")
-    tree = _git(root, "ls-tree", "-rz", head, "--", TLA_ROOT.rstrip("/"))
+def _tree_files(root: Path, head: str, prefix: str) -> Iterator[tuple[str, bool]]:
+    tree = _git(root, "ls-tree", "-rz", head, "--", prefix.rstrip("/"))
     for record in tree.split(b"\0"):
         if record:
             metadata, path = record.split(b"\t", 1)
@@ -73,35 +92,39 @@ def _non_model_input(path: str, regular: bool) -> bool:
     # A symlink or executable in the model directory is still an unsafe sibling.
     if not regular:
         return False
-    relative = path.removeprefix(TLA_ROOT)
     return documentation_path(path) or (
-        path.startswith(TLA_ROOT)
-        and relative.count("/") <= 1
-        and relative.rpartition("/")[2] == ".ciconfig"
+        path.endswith("/.ciconfig")
+        and any(
+            path.startswith(prefix) and path.removeprefix(prefix).count("/") <= 1
+            for prefix in TLA_ROOTS
+        )
     )
 
 
-def _inventory(root: Path, head: str | None) -> dict[str, dict[str, bool]]:
-    files = _tree_files(root, head) if head else _checkout_files(root)
+def _inventory(root: Path, head: str | None) -> tuple[str, dict[str, dict[str, bool]]]:
+    prefix = model_root(root, head)
+    files = _tree_files(root, head, prefix) if head else _checkout_files(root, prefix)
     inventory: dict[str, dict[str, bool]] = {}
     for path, regular in files:
-        if not path.startswith(TLA_ROOT):
+        if not path.startswith(prefix):
             raise ValueError(f"Unsafe model directory {path!r}")
-        name, _, filename = path.removeprefix(TLA_ROOT).partition("/")
+        name, _, filename = path.removeprefix(prefix).partition("/")
         if _non_model_input(path, regular):
             continue
         inventory.setdefault(name, {})[filename] = regular
-    return inventory
+    return prefix, inventory
 
 
-def _validate(root: Path, head: str | None, name: str, files: dict[str, bool]) -> None:
+def _validate(
+    root: Path, head: str | None, prefix: str, name: str, files: dict[str, bool]
+) -> None:
     if not TLA_SPEC_NAME.fullmatch(name):
         raise ValueError(f"Unsafe model name {name!r}")
     for filename, regular in files.items():
-        path = f"{TLA_ROOT}{name}/{filename}"
+        path = f"{prefix}{name}/{filename}"
         if not regular or not where_tla_spec(path):
             raise ValueError(f"Unsafe model input {path!r}")
-    manifest = Path(TLA_ROOT) / name / "manifest.json"
+    manifest = Path(prefix) / name / "manifest.json"
     if "manifest.json" not in files:
         raise ValueError(f"Missing {manifest}")
     data = (
@@ -125,13 +148,18 @@ def _validate(root: Path, head: str | None, name: str, files: dict[str, bool]) -
 
 def validate_models(root: Path, names: Iterable[str], head: str | None = None) -> None:
     """Recheck the named inputs against the tree that will actually run TLC."""
-    inventory = _inventory(root, head)
+    prefix, inventory = _inventory(root, head)
     for name in names:
-        _validate(root, head, name, inventory.get(name, {}))
+        _validate(root, head, prefix, name, inventory.get(name, {}))
 
 
 def affected_models(
-    root: Path, head: str | None, changed: dict[str, bool], *, full: bool = False
+    root: Path,
+    head: str | None,
+    changed: dict[str, bool],
+    *,
+    base: str | None = None,
+    full: bool = False,
 ) -> tuple[dict[str, list[str]], str]:
     """Return sorted model reasons and any reason to widen native coverage."""
     shared = sorted(CHECKER_INPUTS.intersection(changed))
@@ -139,27 +167,62 @@ def affected_models(
         shared.append("Git comparison unavailable")
     affected: dict[str, list[str]] = {}
     fallback = ""
+    roots = set()
     for path, regular in sorted(changed.items()):
         if _non_model_input(path, regular):
             continue
-        if path.startswith(TLA_ROOT):
-            name = path.removeprefix(TLA_ROOT).partition("/")[0]
-            affected.setdefault(name, []).append(path)
-            if not regular or not where_tla_spec(path):
-                fallback = fallback or f"Unsafe model change: {path}"
+        for prefix in TLA_ROOTS:
+            if path.startswith(prefix):
+                roots.add(prefix)
+                name = path.removeprefix(prefix).partition("/")[0]
+                affected.setdefault(name, []).append(path)
+                if not regular or not where_tla_spec(path):
+                    fallback = fallback or f"Unsafe model change: {path}"
     if not shared and not affected:
         return {}, ""
-    inventory = _inventory(root, head)
-    if shared:
-        if not inventory:
-            raise ValueError(f"No models found under {TLA_ROOT}")
+    prefix, inventory = _inventory(root, head)
+    if not inventory:
+        raise ValueError(f"No models found under {prefix}")
+
+    # Git reports a move as deletion plus addition. A changed path alone cannot
+    # tell us whether its former owner survived. Compare the two inventories,
+    # including siblings that were unchanged in the diff.
+    if base and affected:
+        old_prefix, old = _inventory(root, base)
+        removed = sorted(old.keys() - inventory.keys())
+        if removed:
+            fallback = fallback or f"Removed model: {removed[0]}"
+        if old and old_prefix != prefix:
+            fallback = fallback or "Model root moved"
+        for name, files in old.items():
+            if files.keys() - inventory.get(name, {}).keys():
+                fallback = fallback or f"Removed model input in {name}"
+        if fallback:
+            for name, files in old.items():
+                _validate(root, base, old_prefix, name, files)
+    if roots - {prefix}:
+        fallback = fallback or "Model root moved"
+    for name in sorted(affected.keys() - inventory.keys()):
+        fallback = fallback or f"Removed model: {name}"
+    if shared or fallback:
         for name in inventory:
-            affected.setdefault(name, []).extend(shared)
+            affected.setdefault(name, [fallback] if fallback else []).extend(shared)
     selected = {}
     for name, reasons in sorted(affected.items()):
-        if name not in inventory:
-            fallback = fallback or f"Removed model: {name}"
-            continue
-        _validate(root, head, name, inventory[name])
-        selected[name] = sorted(reasons)
+        if name in inventory:
+            _validate(root, head, prefix, name, inventory[name])
+            selected[name] = sorted(reasons)
     return selected, fallback
+
+
+if __name__ == "__main__":
+    root = Path.cwd()
+    try:
+        if sys.argv[1:]:
+            validate_models(root, sys.argv[1:])
+        else:
+            models, _ = affected_models(root, None, {}, full=True)
+            for model in models:
+                print(model)
+    except (OSError, ValueError) as error:
+        sys.exit(f"error: {error}")

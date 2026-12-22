@@ -6,6 +6,8 @@ import tempfile
 import unittest
 
 from Tools.TLA import tla_capture, tla_check, tla_trace
+from Tools.CI.Tests.ci_test_support import GitRepository
+from Tools.Tests.model_fixture import write_model
 
 
 class ProtocolCaptureTests(unittest.TestCase):
@@ -168,3 +170,47 @@ class ProtocolCaptureTests(unittest.TestCase):
                 tla_capture.checked_manifest(root)
             (root / "X.tla").write_text("---- MODULE X ----")
             self.assertEqual(tla_capture.checked_manifest(root).source, "tla")
+
+    def test_short_review_name_uses_the_pinned_layout_and_rejects_unsafe_files(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            spec = write_model(root, "Traffic")
+            legacy = root / "Where/Specifications"
+            legacy.parent.mkdir()
+            spec.parent.rename(legacy)
+            repo = GitRepository(root)
+            legacy.rename(spec.parent)
+            current = repo.commit()
+            (spec / "Current.cfg").chmod(0o755)
+            executable = repo.commit()
+            (spec / "Current.cfg").chmod(0o644)
+            (spec / "README.md").symlink_to("Current.cfg")
+            linked = repo.commit()
+            repo.git("sparse-checkout", "set", "Tools")
+            for revision, folder in (
+                (repo.base, "Where/Specifications/Traffic"),
+                (current, "Specifications/Where/Traffic"),
+            ):
+                with self.subTest(revision=revision):
+                    self.assertEqual(
+                        tla_capture.review_folder(root, revision, "Traffic"), folder
+                    )
+                    self.assertEqual(
+                        tla_capture.review_folder(root, revision, folder), folder
+                    )
+                    inputs = tla_capture.capture_inputs(
+                        root, revision, folder, root / revision
+                    )
+                    self.assertIn("Traffic.tla", inputs)
+            with self.assertRaisesRegex(ValueError, "pinned revision"):
+                tla_capture.review_folder(
+                    root, repo.base, "Specifications/Where/Traffic"
+                )
+            for revision in (linked, executable):
+                with (
+                    self.subTest(revision=revision),
+                    self.assertRaisesRegex(ValueError, "non-executable"),
+                ):
+                    tla_capture.capture_inputs(
+                        root, revision, "Specifications/Where/Traffic", root / revision
+                    )

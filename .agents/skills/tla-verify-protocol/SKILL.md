@@ -11,7 +11,7 @@ proof that the implementation is correct.
 
 Read the repository and affected module instructions before modeling. In this
 repository, use
-[`Where/Specifications/TrackingReconciliation`](../../../Where/Specifications/TrackingReconciliation/README.md)
+[`Specifications/Where/TrackingReconciliation`](../../../Specifications/Where/TrackingReconciliation/README.md)
 as the worked tooling and documentation reference. Do not copy its state
 mapping into unrelated protocols.
 
@@ -114,7 +114,7 @@ convention. In this repository, prefer a feature-level
 - a short README with the question, correspondence table, bounds, assumptions,
   exclusions, properties, results, and run command.
 
-For models under `Where/Specifications/`, use `./tla-check --list` to confirm
+For models under `Specifications/Where/`, use `./tla-check --list` to confirm
 discovery and run `./tla-check <Concern> ...` from the repository root.
 The root script owns PlusCal translation, TLC/JDK download and pinning, isolated
 run directories, and summary output. It translates a copy of the source and

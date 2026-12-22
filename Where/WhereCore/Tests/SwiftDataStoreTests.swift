@@ -774,7 +774,7 @@ struct SwiftDataStoreTests {
     }
 
     /// Guards TLC property `AtMostOneOutermost` in
-    /// `Where/Specifications/StorePerformSerialization`. Two outermost
+    /// `Specifications/Where/StorePerformSerialization`. Two outermost
     /// `perform` calls on different tasks must be serialized. Because
     /// `perform`'s block is `async` and the store is an `actor`, naive
     /// reentrancy once let a concurrent top-level `perform` observe the

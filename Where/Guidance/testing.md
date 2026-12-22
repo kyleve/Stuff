@@ -4,7 +4,7 @@
 
 Root [testing conventions](../../.agents/references/swift-conventions.md#testing) apply. What is specific here:
 
-- **Formal protocol specs** live under [`Specifications/`](../Specifications/README.md). Run them locally with [`./tla-check`](../../tla-check) (opt-in, not CI). PlusCal is the editable model source. The checker translates an isolated copy under `.build/tla/runs/` before running TLC. Each concern also holds TLC configs, a `manifest.json`, and a README tying the model to production code and cited Swift tests.
+- **Formal protocol specs** live under [`Specifications/`](../../Specifications/Where/README.md). Run them locally with [`./tla-check`](../../tla-check) or let plain `./test` and CI select the affected concerns. PlusCal is the editable model source. The checker translates an isolated copy under `.build/tla/runs/` before running TLC. Each concern also holds TLC configs, a `manifest.json`, and a README tying the model to production code and cited Swift tests.
 - Library and snapshot tests run in `StuffTestHost` via the `unitTests` helper in
   [Tests/Project.swift](../../Tests/Project.swift). They link `TestHostSupport` (`show(_:perform:)`, `waitFor`).
   The Where app hosts `WhereTests` in [Apps/Project.swift](../../Apps/Project.swift).

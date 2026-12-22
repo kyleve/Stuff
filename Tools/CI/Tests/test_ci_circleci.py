@@ -315,7 +315,7 @@ class CICircleCITests(unittest.TestCase):
                 self.assertEqual(
                     self.request(CI_HEAD_SHA=head, **override)["parameters"], FULL
                 )
-        self.repo.write("Where/Specifications/Model/manifest.json", "{}")
+        self.repo.write("Specifications/Where/Model/manifest.json", "{}")
         self.assertEqual(
             self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], FULL
         )

@@ -80,7 +80,7 @@ These indicators have no separate action and remain visible after correction dis
   If access is blocked, `RootView` replaces the launch or session with the recovery screen. The compatibility monitor stops recording and retires the old scope through the launch runner. If access returns during shutdown, the splash keeps the old history hidden until the scope is gone.
   Recovery passes the compatibility gate and creates one fresh scope. Store openings and real scopes retain their admission domain/epoch, so recovery cannot revive a result from before an account change. The installation's consent and onboarding state remain intact.
   A second lockout also retires a replacement scope while its recovery launch is still draining.
-  The [lockout model](../Specifications/CompatibilityLockout/README.md) checks admission and retirement ordering, including this repeated-lockout case.
+  The [lockout model](../../Specifications/Where/CompatibilityLockout/README.md) checks admission and retirement ordering, including this repeated-lockout case.
   New installations can choose recording before opening history. Established viewers cannot enable recording from the lockout screen. Demo has no lockout bypass; injected no-op scope events and installation-owned permission keep its simulated recording out of CloudKit publication.
   `InstallationLocation` exists before history, buffers launch events, and shares the real source with bootstrap assembly. It releases that source after retirement; the next scope gets a fresh stream.
 

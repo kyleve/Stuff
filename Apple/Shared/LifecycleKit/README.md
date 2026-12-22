@@ -252,4 +252,4 @@ The engine is exercised with Swift Testing.
 Targeted suites cover ordering, value threading, mode gating, gates, detached isolation, promotion (memo run-once), terminal failure, and teardown (including reusing launch node IDs).
 A seeded fuzz suite drives randomized plans against an independent model (200 seeds).
 Because a real gate suspends, drive the runner from a `Task` and poll `runner.phase` until it parks, then resolve the handle.
-The [launch lifecycle model](../../../Where/Specifications/LaunchLifecycle/README.md) checks scene activation racing with launch failure, cleanup and relaunch.
+The [launch lifecycle model](../../../Specifications/Where/LaunchLifecycle/README.md) checks scene activation racing with launch failure, cleanup and relaunch.

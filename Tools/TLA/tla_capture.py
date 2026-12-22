@@ -14,6 +14,8 @@ from zipfile import ZipFile
 from pathlib import Path
 
 from Tools.TLA import tla_check, tla_trace
+from Tools.CI.ci_paths import TLA_ROOTS
+from Tools.TLA.tla_selection import model_root
 
 SAFE_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}")
 MAX_BYTES = 2 * 1024 * 1024
@@ -22,6 +24,18 @@ MAX_RECEIPT = 224 * 1024
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def review_folder(repository, revision, spec):
+    # Explicit paths in other repositories need no Where convention.
+    if "/" in spec and not spec.startswith(TLA_ROOTS):
+        return spec
+    prefix = model_root(repository, revision)
+    if "/" not in spec:
+        return prefix + spec
+    if not spec.startswith(prefix):
+        raise ValueError("The specification folder does not match the pinned revision.")
+    return spec
 
 
 def capture_inputs(repository, revision, folder, target):
@@ -42,8 +56,13 @@ def capture_inputs(repository, revision, folder, target):
         != revision
     ):
         raise ValueError("The requested object must be a commit.")
-    prefix = folder
-    raw = git("ls-tree", "-z", "-l", revision + ":" + prefix)
+    prefix = Path()
+    for component in folder.split("/"):
+        prefix /= component
+        directory = git("ls-tree", "-z", revision, "--", prefix.as_posix())
+        if not directory.startswith(b"040000 tree "):
+            raise ValueError(f"Missing or unsafe model directory {prefix}")
+    raw = git("ls-tree", "-z", "-l", revision + ":" + folder)
     result = {}
     size = 0
     target.mkdir()
@@ -52,14 +71,13 @@ def capture_inputs(repository, revision, folder, target):
             continue
         fields, name = record.split(b"\t", 1)
         mode, kind, oid, length = fields.split()
-        if name.endswith(b".md") and kind == b"blob":
+        if mode != b"100644" or kind != b"blob":
+            raise ValueError("Recording requires regular, non-executable model inputs.")
+        if name.lower().endswith((b".md", b".markdown")) or name == b".ciconfig":
             continue
         name = name.decode("utf-8")
-        if (
-            mode not in (b"100644", b"100755")
-            or kind != b"blob"
-            or not SAFE_NAME.fullmatch(name)
-            or not (name == "manifest.json" or name.endswith((".tla", ".cfg")))
+        if not SAFE_NAME.fullmatch(name) or not (
+            name == "manifest.json" or name.endswith((".tla", ".cfg"))
         ):
             raise ValueError(
                 "Recording supports flat folders of regular model files, configs, a manifest and Markdown."
@@ -70,6 +88,8 @@ def capture_inputs(repository, revision, folder, target):
         data = git("cat-file", "blob", oid.decode("ascii"))
         (target / name).write_bytes(data)
         result[name] = sha(data)
+    if "manifest.json" not in result:
+        raise ValueError("The selected folder has no manifest.json.")
     return result
 
 
@@ -242,6 +262,7 @@ def publish(evidence, folder):
 
 def capture(repository, run, jar, revision, spec, witness, condition):
     snapshot = run / "snapshot"
+    spec = review_folder(repository, revision, spec)
     inputs = capture_inputs(repository, revision, spec, snapshot)
     manifest = checked_manifest(snapshot)
     case_by_name = {case.name: case for case in manifest.cases}

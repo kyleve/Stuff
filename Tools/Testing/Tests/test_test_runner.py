@@ -518,14 +518,14 @@ class ModuleSelectionTests(SelectionCommandFixture):
 class AffectedModelCommandTests(SelectionCommandFixture):
     def test_pinned_preview_reads_historical_models_without_executing_them(self):
         old = write_model(self.root, "Archived")
-        self.git("add", "Where")
+        self.git("add", "Specifications")
         self.git("commit", "-qm", "Add a model at a historical revision")
         shutil.rmtree(old)
         write_model(self.root, "Local")
         report = self.preview("--head", "HEAD")
         self.assertEqual(["Archived"], report["tla_specs"])
         self.assertIn(
-            "Where/Specifications/Archived/Archived.tla",
+            "Specifications/Where/Archived/Archived.tla",
             report["tla_reasons"]["Archived"],
         )
         self.assertEqual(["Local"], self.preview()["tla_specs"])
@@ -540,7 +540,7 @@ class AffectedModelCommandTests(SelectionCommandFixture):
     def test_edited_checker_selects_every_existing_model_even_on_a_full_run(self):
         for name in ("Replay", "Capture"):
             write_model(self.root, name)
-        self.git("add", "Where")
+        self.git("add", "Specifications")
         self.git("commit", "-qm", "Two unchanged models")
         with (self.root / "tla-check").open("a") as checker:
             checker.write("# edited runner\n")
@@ -633,7 +633,7 @@ class AffectedModelCommandTests(SelectionCommandFixture):
 
     def test_empty_model_selection_never_invokes_an_unfiltered_checker(self):
         write_model(self.root, "Replay")
-        self.git("add", "Where")
+        self.git("add", "Specifications")
         self.git("commit", "-qm", "Add unrelated model")
         self.write("Shared/UI/Tests/Other.swift", "new")
         result = self.fixture.run("test", "--base", "HEAD")

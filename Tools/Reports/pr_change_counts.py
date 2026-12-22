@@ -114,8 +114,10 @@ def file_category(path, original, status):
     ):
         return "Tests"
     if path.suffix == ".tla" or (
-        len(directories) >= 2
-        and directories[-2] == "specifications"
+        (
+            directories[-2:-1] == ("specifications",)
+            or (len(directories) == 3 and directories[0] == "specifications")
+        )
         and (path.suffix == ".cfg" or path.name == "manifest.json")
     ):
         return "TLA+"

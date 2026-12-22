@@ -9,9 +9,9 @@ through activation. Recheck the mapping and results if these boundaries change.
 
 ## Correspondence
 
-[RegularApplicationRuntime](../../Where/Sources/RegularApplicationRuntime.swift)
+[RegularApplicationRuntime](../../../Where/Where/Sources/RegularApplicationRuntime.swift)
 promotes the runner when a scene activates. A compatibility lockout can request
-[teardown](../../WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift)
+[teardown](../../../Where/WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift)
 while still headless. The shared ID and teardown gate exercise legal LifecycleKit
 plans, independent of the IDs and gates in Where's current plans.
 
@@ -21,7 +21,7 @@ plans, independent of the IDs and gates in Where's current plans.
 | `drive`, `pending` | The task owning the plan and its suspended work. `ready` and `failed` distinguish the published phase. `draining` waits for a superseded operation before running the replacement. |
 | `Walk`, `CompleteLaunchStep` | Start or skip a launch step, then separately handle its return or throw. A late success can reach the same attempt's memo during cancellation. A superseded throw cannot publish failure. |
 | `memo`, `runs`, `result`, `failed` | Two output origins, successful run counts per attempt, the origin of the value published in `.ready`, and a record that a current node has thrown. The second launch step passes the first value through. |
-| `capture`, `FinishCapture` | [WhereLaunch](../../WhereUI/Sources/Launch/WhereLaunch.swift) schedules [CaptureTodayStep](../../WhereUI/Sources/Launch/WhereLaunchSteps.swift) only in the foreground. Scheduling and ready publication share a model step. The detached child can still be pending at ready. |
+| `capture`, `FinishCapture` | [WhereLaunch](../../../Where/WhereUI/Sources/Launch/WhereLaunch.swift) schedules [CaptureTodayStep](../../../Where/WhereUI/Sources/Launch/WhereLaunchSteps.swift) only in the foreground. Scheduling and ready publication share a model step. The detached child can still be pending at ready. |
 | `BeginTeardown`, `teardowns` | From a drained ready launch, `teardownErased` takes ownership and starts an erase that shares the first launch step's ID. The counter bounds reset requests. |
 | `CompleteTeardownWork` | Separate returns for erase, a gate resolution and child drainage. On success the same task becomes a launch with a new memo and the latest reason. Activation leaves teardown's gate and remaining work in place. |
 | `Idle` | A ready or failed runner can rest indefinitely. |
@@ -88,7 +88,7 @@ checks the original error identity, run counts, late throws and detached readine
 [LifecycleRunnerResetTests](../../../Apple/Shared/LifecycleKit/Tests/LifecycleRunnerResetTests.swift)
 pauses a shared-ID erase and a gate across promotion, then checks cleanup,
 result ownership, terminal teardown failure and a promotable fresh launch.
-[WhereLaunchTests](../../WhereUI/Tests/WhereLaunchTests.swift) checks the foreground work.
+[WhereLaunchTests](../../../Where/WhereUI/Tests/WhereLaunchTests.swift) checks the foreground work.
 
 Run `./tla-check LaunchLifecycle` from the repository root. The [manifest](manifest.json)
 uses PlusCal 1.11 and TLC2 2.19 (`5a47802`) from tla2tools 1.7.4, SHA-256

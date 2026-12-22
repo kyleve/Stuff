@@ -14,7 +14,7 @@ class ShortcutTests(unittest.TestCase):
     def test_native_owners_survive_independent_routing(self):
         package, project = manifests()
         for root, path in (
-            ("Where/Specifications", "Where/Specifications/NewCase/NewCase.tla"),
+            ("Specifications/Where", "Specifications/Where/NewCase/NewCase.tla"),
             ("Web/SubwayMosaic/src", "Web/SubwayMosaic/src/preview.ts"),
             ("Tools/Reports", "Tools/Reports/cost.py"),
             ("Tools/Tests", "Tools/Tests/test_report.py"),
@@ -31,7 +31,7 @@ class ShortcutTests(unittest.TestCase):
                 report = graph.select([path])
                 self.assertEqual(["UITests"], report["selected"])
                 self.assertEqual([path], report["reasons"]["UITests"])
-                if root.startswith("Where/"):
+                if root.startswith("Specifications/"):
                     self.assertEqual(["NewCase"], report["tla_specs"])
                 elif root.startswith("Web/SubwayMosaic/"):
                     self.assertIn("subway mosaic", report["independent_checks"])
@@ -51,7 +51,7 @@ class ShortcutTests(unittest.TestCase):
             with self.subTest(path=path), self.assertRaises(ValueError):
                 graph.validate_shortcuts({path})
         for pattern in (
-            "Where/**",
+            "Specifications/**",
             "Tools/**",
             "Tools/Reports/*.py",
             "Tools/Tests/example_test.rb",
@@ -68,7 +68,7 @@ class ShortcutTests(unittest.TestCase):
                     package, project.replace("Shared/UI/Tests/**", pattern)
                 ).validate_shortcuts(set())
 
-        package["targets"][0]["path"] = "Where/Specifications/NewCase"
+        package["targets"][0]["path"] = "Specifications/Where/NewCase"
         with self.assertRaises(ValueError):
             Graph.read(package, project).validate_shortcuts(set())
 
@@ -76,7 +76,7 @@ class ShortcutTests(unittest.TestCase):
         graph = Graph.read(*manifests())
         path = "Tools/Reports/example.py"
         report = graph.select(
-            [path, "Where/Specifications/Sync/Sync.tla", "CI_COST.md"]
+            [path, "Specifications/Where/Sync/Sync.tla", "CI_COST.md"]
         )
         self.assertEqual(["Sync"], report["tla_specs"])
         self.assertEqual(["Python tool tests"], report["independent_checks"])

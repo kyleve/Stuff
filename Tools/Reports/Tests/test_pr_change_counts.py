@@ -262,6 +262,8 @@ class PRChangeCountsTests(unittest.TestCase):
         self.write(f"{model}/Check.cfg", "SPECIFICATION Spec\n")
         self.write(f"{model}/manifest.json", "{}\n")
         self.write(f"{model}/README.md", "Model assumptions\n")
+        self.write("Specifications/Where/Sync/manifest.json", "{}\n")
+        self.write("Specifications/Where/Sync/Check.cfg", "SPECIFICATION Spec\n")
         self.write("Standalone.tla", "---- MODULE Standalone ----\n====\n")
         self.write("Config/app.cfg", "setting = value\n")
         self.write("Config/manifest.json", "{}\n")
@@ -271,12 +273,12 @@ class PRChangeCountsTests(unittest.TestCase):
         self.assert_report(
             "| Category | Files | Lines added | Lines deleted | Binary files |\n"
             "| --- | ---: | ---: | ---: | ---: |\n"
-            "| TLA+ | 6 | 6 | 1 | 0 |\n"
+            "| TLA+ | 8 | 8 | 1 | 0 |\n"
             "| Plans | 1 | 1 | 0 | 0 |\n"
             "| Markdown | 1 | 1 | 0 | 0 |\n"
             "| Configuration | 1 | 1 | 0 | 0 |\n"
             "| Other | 1 | 1 | 0 | 0 |\n"
-            "| **Total** | 10 | 10 | 1 | 0 |\n",
+            "| **Total** | 12 | 12 | 1 | 0 |\n",
             "--base",
             base,
         )
