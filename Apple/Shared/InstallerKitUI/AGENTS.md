@@ -1,7 +1,7 @@
 # InstallerKitUI
 
 InstallerKitUI owns the reusable native update screen for InstallerKit.
-See [README.md](README.md) and the [repository rules](../../AGENTS.md).
+See [README.md](README.md) and the [repository rules](../../../AGENTS.md).
 
 - Depend on InstallerKit, Broadway, SnapshotKit, and SFSafeSymbols. Never import an app module or persist update state here.
 - Receive the host's process-owned `UpdateModel` and branding. Hosts own audience, demo, foreground, and navigation eligibility.

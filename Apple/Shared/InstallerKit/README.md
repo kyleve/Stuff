@@ -72,7 +72,7 @@ The decoder accepts older releases without this block and validates present valu
 PR releases can also carry an optional `pullRequestTitle`, recorded from GitHub at publication time.
 Older releases omit the title. Channel and build identities do not depend on this display text.
 
-Publication and app registration are documented in [the installer guide](../../Tools/InstallerKit/README.md).
+Publication and app registration are documented in [the installer guide](../../../Tools/InstallerKit/README.md).
 The existing Where integration lives in `RegularApplicationRuntime` and `DevelopmentUpdatesView`.
 
 ## Tests

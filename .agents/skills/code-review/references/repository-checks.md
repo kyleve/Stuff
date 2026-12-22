@@ -11,7 +11,7 @@ Choose only the examples that could expose a mistake in this diff. Linked owners
 ## Domain types and state
 
 - **[Value semantics](../../../../.agents/references/swift-conventions.md#types-state-and-api-design).** Mutate a copy with reference-backed storage. Does the original still read the old value? See [BTraits copy independence](../../../../Apple/Shared/Broadway/BroadwayCore/Tests/BTraitsTests.swift).
-- **[State transitions](../../../../.agents/references/swift-conventions.md#modeling-state).** Can a superseded request replace newer data for the same entity? Can a failed refresh lose the last result or original error? [UpdateModelTests](../../../../Shared/InstallerKit/Tests/UpdateModelTests.swift) exercises both orderings.
+- **[State transitions](../../../../.agents/references/swift-conventions.md#modeling-state).** Can a superseded request replace newer data for the same entity? Can a failed refresh lose the last result or original error? [UpdateModelTests](../../../../Apple/Shared/InstallerKit/Tests/UpdateModelTests.swift) exercises both orderings.
 
 ## Mounted views and interrupted transitions
 
@@ -50,7 +50,7 @@ Compare [Bumper coverage](../../../../.bumper/RULES.md) with the [architecture](
 ## Rendering and fixtures
 
 - For [snapshot readiness](../../../../Apple/Shared/SnapshotKit/AGENTS.md), trace a lazy descriptor through [hosted capture](../../../../Apple/Shared/SnapshotKitTesting/AGENTS.md). See [HTML capture](../../../../Apple/Shared/SnapshotKitTesting/Sources/AssertHTMLSnapshots.swift) and its [constraint and cancellation tests](../../../../Apple/Shared/SnapshotKitTesting/Tests/AssertHTMLSnapshotsTests.swift).
-- Does a [service-backed preview](../../../../Shared/InstallerKitUI/Sources/InstallerPreview.swift) exercise the production path? Raw wire fixtures still suit serialization tests.
+- Does a [service-backed preview](../../../../Apple/Shared/InstallerKitUI/Sources/InstallerPreview.swift) exercise the production path? Raw wire fixtures still suit serialization tests.
 
 ## Classified logging
 

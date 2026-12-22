@@ -27,10 +27,10 @@ let bumper = BumperProject {
         "Shared/Periscope/PeriscopeMacros/Tests"
         "Shared/Periscope/PeriscopeTools/Tests"
         "Shared/Periscope/PeriscopeUI/Tests"
-        "Shared/InstallerKit/Sources"
-        "Shared/InstallerKit/Tests"
-        "Shared/InstallerKitUI/Sources"
-        "Shared/InstallerKitUI/Tests"
+        "Apple/Shared/InstallerKit/Sources"
+        "Apple/Shared/InstallerKit/Tests"
+        "Apple/Shared/InstallerKitUI/Sources"
+        "Apple/Shared/InstallerKitUI/Tests"
         "Where/RegionKit/Sources"
         "Where/RegionKit/Tests"
         "Where/WhereCore/Sources"
@@ -66,14 +66,14 @@ let bumper = BumperProject {
         }
 
         Component(.installerKit) {
-            Owns("Shared/InstallerKit/Sources")
+            Owns("Apple/Shared/InstallerKit/Sources")
             Modules("InstallerKit")
             MayDependOn(.periscope)
             Applies(.whereFoundationLayer)
         }
 
         Component(.installerKitUI) {
-            Owns("Shared/InstallerKitUI/Sources")
+            Owns("Apple/Shared/InstallerKitUI/Sources")
             Modules("InstallerKitUI")
             MayDependOn(.installerKit)
             Applies(.wherePresentationLayer)
@@ -84,8 +84,8 @@ let bumper = BumperProject {
             Owns("Shared/Periscope/PeriscopeMacros/Tests")
             Owns("Shared/Periscope/PeriscopeTools/Tests")
             Owns("Shared/Periscope/PeriscopeUI/Tests")
-            Owns("Shared/InstallerKit/Tests")
-            Owns("Shared/InstallerKitUI/Tests")
+            Owns("Apple/Shared/InstallerKit/Tests")
+            Owns("Apple/Shared/InstallerKitUI/Tests")
             Owns("Where/RegionKit/Tests")
             Owns("Where/WhereCore/Tests")
             Owns("Where/WherePresentation/Tests")

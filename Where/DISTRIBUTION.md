@@ -1,6 +1,6 @@
 # Install Where Dev through GitHub
 
-[InstallerKit](../Shared/InstallerKit/README.md) supplies the shared update engine.
+[InstallerKit](../Apple/Shared/InstallerKit/README.md) supplies the shared update engine.
 The [installer guide](../Tools/InstallerKit/README.md) covers adding apps to the common site.
 GitHub Releases hosts signed IPAs. GitHub Pages hosts the install site, OTA manifests, and update catalog.
 The [distribution workflow](../.github/workflows/installer-distribution.yml) publishes these channels:

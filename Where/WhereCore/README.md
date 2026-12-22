@@ -437,7 +437,7 @@ one it belongs to rather than to a god-object:
   `InstalledBuild` only for the Development audience, including explicitly configured local builds.
   `WherePreferences` implements
   `UpdatePreferencesStoring` with a device-local `installerUpdates` value.
-  [InstallerKit](../../Shared/InstallerKit/README.md) owns catalog validation,
+  [InstallerKit](../../Apple/Shared/InstallerKit/README.md) owns catalog validation,
   update selection, request throttling, and cache policy.
 - **`BuildInfo`** + **`AppAttribution`** — what Settings > About says about the
   bundle it is running in. `BuildInfo.current(bundle:)` reads the marketing

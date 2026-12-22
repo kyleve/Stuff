@@ -2,7 +2,7 @@
 
 InstallerKit owns app-neutral ad hoc update identity, catalog validation,
 fetching, cache policy, and observable presentation state. See [README.md](README.md).
-The [repository rules](../../AGENTS.md) apply.
+The [repository rules](../../../AGENTS.md) apply.
 
 - Depend only on Foundation, Observation, and PeriscopeCore. Never import app
   modules, InstallerKitUI, SwiftUI, or UIKit. Hosts own audience gates, storage, and lifecycle.

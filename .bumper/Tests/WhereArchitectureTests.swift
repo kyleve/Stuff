@@ -211,7 +211,7 @@ func `InstallerKit rejects app and UI dependencies`() throws {
         let report = try bumper.evaluate(RepositoryInput(
             architecture: bumper.architecture,
             files: [SourceInput(
-                path: "Shared/InstallerKit/Sources/UpdateService.swift",
+                path: "Apple/Shared/InstallerKit/Sources/UpdateService.swift",
                 component: ComponentID(WhereComponent.installerKit.rawValue),
                 source: source,
             )],
@@ -226,7 +226,7 @@ func `InstallerKitUI can use the engine but rejects host dependencies`() throws 
         let report = try bumper.evaluate(RepositoryInput(
             architecture: bumper.architecture,
             files: [SourceInput(
-                path: "Shared/InstallerKitUI/Sources/AppUpdatesView.swift",
+                path: "Apple/Shared/InstallerKitUI/Sources/AppUpdatesView.swift",
                 component: ComponentID(WhereComponent.installerKitUI.rawValue),
                 source: source,
             )],

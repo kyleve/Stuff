@@ -64,7 +64,7 @@ let package = Package(
         .target(
             name: "InstallerKit",
             dependencies: [.target(name: "PeriscopeCore")],
-            path: "Shared/InstallerKit/Sources",
+            path: "Apple/Shared/InstallerKit/Sources",
         ),
         .target(
             name: "InstallerKitUI",
@@ -75,7 +75,7 @@ let package = Package(
                 .target(name: "SnapshotKit"),
                 .product(name: "SFSafeSymbols", package: "SFSafeSymbols"),
             ],
-            path: "Shared/InstallerKitUI/Sources",
+            path: "Apple/Shared/InstallerKitUI/Sources",
             resources: [.process("Resources")],
         ),
         .target(

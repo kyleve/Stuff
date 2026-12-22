@@ -134,7 +134,7 @@ struct WhereProjectRulesTests {
             source: source,
         )
         let shared = try evaluate(
-            path: "Shared/InstallerKit/Sources/Fixture.swift",
+            path: "Apple/Shared/InstallerKit/Sources/Fixture.swift",
             component: .installerKit,
             source: source,
         )

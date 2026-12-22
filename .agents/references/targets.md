@@ -52,8 +52,8 @@ For remote installs, [`./Where/archive`](../../Where/archive) exports a signed W
 Development IPA. The opt-in [GitHub distribution workflow](../../.github/workflows/installer-distribution.yml)
 publishes enabled registered apps on `main` and PRs labeled `installable` through a controller from `main`.
 The app registry selects identities; the signing registry selects schemes, products, and targets.
-[`InstallerKit`](../../Shared/InstallerKit/README.md) owns the reusable update engine.
-[`InstallerKitUI`](../../Shared/InstallerKitUI/README.md) owns its native update page.
+[`InstallerKit`](../../Apple/Shared/InstallerKit/README.md) owns the reusable update engine.
+[`InstallerKitUI`](../../Apple/Shared/InstallerKitUI/README.md) owns its native update page.
 Apps inject their model, branding, and optional section modifiers for host search.
 Configured local Development builds can browse remote builds. Reinstall through Xcode or the app's local installer to return to Local.
 All registered iOS apps share one catalog and install site. Main builds appear on

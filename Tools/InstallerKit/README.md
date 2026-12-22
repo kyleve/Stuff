@@ -162,11 +162,11 @@ Existing IPAs retain their embedded profiles and device lists.
 
 ### Optional in-app updates
 
-Link [InstallerKit](../../Shared/InstallerKit/README.md) and implement `UpdatePreferencesStoring` with device-local storage.
+Link [InstallerKit](../../Apple/Shared/InstallerKit/README.md) and implement `UpdatePreferencesStoring` with device-local storage.
 Construct one `UpdateService` and `UpdateModel` at the composition root.
 Gate permitted audiences, tests, demo mode, and foreground requests in the host.
 Bind the Settings badge to `needsAttention`.
-Link [InstallerKitUI](../../Shared/InstallerKitUI/README.md) and present `AppUpdatesView(model:branding:)` in the app's navigation stack.
+Link [InstallerKitUI](../../Apple/Shared/InstallerKitUI/README.md) and present `AppUpdatesView(model:branding:)` in the app's navigation stack.
 Supply an `AppUpdateBranding` with the localized name, subtitle, and an optional icon from the app's asset bundle.
 Custom presentations can render `state` and use the validated `installURL` directly.
 
