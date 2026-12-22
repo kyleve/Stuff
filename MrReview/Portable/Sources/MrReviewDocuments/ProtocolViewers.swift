@@ -283,17 +283,18 @@ private struct ViewerDiscovery {
         }
     }
 
+    /// The temporary viewer also opens comparisons from before the models moved.
     static let sample = #"""
     [[visualizations]]
     name = "Protocol folder"
     target = "folder"
-    path = '^Where/Specifications/[^/]+$'
+    path = '^(Specifications/Where|Where/Specifications)/[^/]+$'
     viewer = "tla"
 
     [[visualizations]]
     name = "Protocol source"
     target = "file"
-    path = '^Where/Specifications/[^/]+/([^/]+\.(tla|cfg)|manifest\.json)$'
+    path = '^(Specifications/Where|Where/Specifications)/[^/]+/([^/]+\.(tla|cfg)|manifest\.json)$'
     viewer = "tla"
     """#
 

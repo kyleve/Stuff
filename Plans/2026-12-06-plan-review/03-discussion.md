@@ -235,7 +235,7 @@ Advice can change without a word of the plan changing. Show guidance then and no
 
 Keep notes outside the prose and named content inventory. Extend [prepare and record](../../MrReview/Portable/Sources/MrReviewDocuments/Recording.swift) to capture references to the last expected guidance events and their digests. Recheck under the series lock and store those references in the revision inventory. Preserve decoding of existing format 1 entries.
 
-On replay and export, validate each note’s history through the referenced event. Include referenced guidance and evidence in [Git export](../../Tools/ci_review_history.py). Before reusing a cached [archive check](../../MrReview/Portable/Sources/MrReviewDocuments/Archive.swift), verify those histories and evidence files even if `review/versions/` is unchanged. A later append is safe. Removing or rewriting captured material invalidates affected history and blocks sign-off.
+On replay and export, validate each note’s history through the referenced event. Include referenced guidance and evidence in [Git export](../../Tools/CI/ci_review_history.py). Before reusing a cached [archive check](../../MrReview/Portable/Sources/MrReviewDocuments/Archive.swift), verify those histories and evidence files even if `review/versions/` is unchanged. A later append is safe. Removing or rewriting captured material invalidates affected history and blocks sign-off.
 
 Suppose the Mac records a revision, loses its receipt and then receives another note. An identical retry must still return the installed revision. Compare the request with the saved guidance references before checking today's notes. Reject a changed request or damage to the captured history.
 

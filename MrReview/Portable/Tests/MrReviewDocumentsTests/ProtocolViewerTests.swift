@@ -69,7 +69,8 @@ viewer = "tla"
     #expect(!index.protocolOverride)
 }
 
-@Test func historicalModelsNeedExplicitViewerSettings() {
+@Test(arguments: [folder, "Specifications/Where/Example"])
+func historicalModelsNeedExplicitViewerSettings(folder: String) {
     let path = folder + "/M.tla"
     let diff = comparison([exampleFile("file", old: path, new: path)])
     let ordinary = ProtocolViewers.discover(diff: diff) { _ in nil }

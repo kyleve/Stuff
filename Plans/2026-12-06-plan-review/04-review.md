@@ -231,7 +231,7 @@ During that last GitHub check, a phone can post a new local comment without movi
 
 ### What survives later changes?
 
-Extend [the Git history guard](../../Tools/ci_review_history.py) and [portable validator](../../MrReview/Portable/README.md#independent-publication-check). Export the discussion, guidance, referenced evidence and check records alongside the relevant plan inputs. Compare each changed tree to its predecessor, including a squash. Reject edited history, lost events, changed immutable evidence or invalid transitions. Deleting an open file cannot resolve a thread. Archiving a page cannot exempt it from review.
+Extend [the Git history guard](../../Tools/CI/ci_review_history.py) and [portable validator](../../MrReview/Portable/README.md#independent-publication-check). Export the discussion, guidance, referenced evidence and check records alongside the relevant plan inputs. Compare each changed tree to its predecessor, including a squash. Reject edited history, lost events, changed immutable evidence or invalid transitions. Deleting an open file cannot resolve a thread. Archiving a page cannot exempt it from review.
 
 A discussion can start before the first named revision. Today the history checker looks for `review/versions/`. Extend discovery and export to include series with review records even when that directory is absent. Check **new** claims against that tree. Accept ordinary open reviews and later reopenings. Only a live check can assess unpublished changes and current GitHub feedback.
 
@@ -309,8 +309,8 @@ Include a draft with an open thread and no named revisions. It should pass valid
 
 ```sh
 ./sync-agents --check
-python3 -m unittest Tools.Tests.test_ci_review_history Tools.Tests.test_ci_workflows
-python3 -m Tools.ci_review_history --staged
+python3 -m unittest Tools.CI.Tests.test_ci_review_history Tools.CI.Tests.test_ci_workflows
+python3 -m Tools.CI.ci_review_history --staged
 ```
 
 Record evidence, review and publish. Keep the existing review process until the complete workflow passes.

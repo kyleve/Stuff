@@ -29,7 +29,7 @@ import Testing
 func compatibilityPublicationTracksVariablesAcrossMultilineInitializers(
     inlineDeclaration: Bool,
 ) throws {
-    // Reduced from Where/Specifications/CompatibilityPublication/CompatibilityPublication.tla.
+    // Reduced from Specifications/Where/CompatibilityPublication/CompatibilityPublication.tla.
     let source = #"""
     (* --algorithm CompatibilityPublicationAlgorithm {
     variables server = [a \in Accounts |-> InitialServer],

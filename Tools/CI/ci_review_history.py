@@ -258,9 +258,9 @@ def verify_lineage(root, event, payload, token=None, replaced=(), inspect=None):
             replaced = replaced_heads(
                 {"repository": payload["repository"], "number": squash["number"]}, token
             )
-    elif event == "workflow_dispatch":
-        # A manual run may check a historical commit. Compare only its own
-        # parents and branch history, never a newer unrelated mainline tree.
+    elif event in {"workflow_dispatch", "schedule"}:
+        # A nightly or manual run can start after main moves. Check the chosen
+        # commit and its parents without comparing it to newer changes.
         base = git(root, "merge-base", "origin/main", current).decode().strip()
         parents = git(root, "rev-list", "-1", "--parents", current).decode().split()[1:]
         edges.update((parent, current) for parent in parents)

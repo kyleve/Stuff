@@ -8,8 +8,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools import ci_review_history as history
-from Tools.Tests.ci_test_support import GitRepository
+from Tools.CI import ci_review_history as history
+from Tools.CI.Tests.ci_test_support import GitRepository
 
 
 SERIES = "Plans/2026-12-06-example"
@@ -53,11 +53,11 @@ class ReviewHistoryTests(unittest.TestCase):
         }
 
     def run_command(self, *args, event="pull_request", payload=None):
-        shutil.copyfile(history.__file__, self.root / "Tools/ci_review_history.py")
+        shutil.copyfile(history.__file__, self.root / "Tools/CI/ci_review_history.py")
         event_file = self.root / ".git/event.json"
         event_file.write_text(json.dumps(payload or self.pr(self.first)))
         return subprocess.run(
-            [sys.executable, "-m", "Tools.ci_review_history", *args],
+            [sys.executable, "-m", "Tools.CI.ci_review_history", *args],
             cwd=self.root,
             env={
                 **os.environ,
@@ -99,6 +99,30 @@ class ReviewHistoryTests(unittest.TestCase):
         result = self.run_command(payload=self.pr(self.repo.base))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("empty baseline", result.stdout)
+
+    def test_schedule_checks_the_triggering_commit_when_main_has_advanced(self):
+        self.repo.write(SOURCE, "Overwritten")
+        latest = self.repo.commit()
+        self.repo.git("update-ref", "refs/remotes/origin/main", latest)
+        self.executable(
+            "swift",
+            f"""
+from pathlib import Path
+import sys
+assert sys.argv[-2] == "check-all"
+assert (Path(sys.argv[-1]) / "{SOURCE}").read_text() == "Archived bytes"
+print("verified the original archive")
+""",
+        )
+        payload = {"schedule": "0 5 * * *"}
+        self.repo.git("switch", "--detach", self.first)
+        earlier = self.run_command(event="schedule", payload=payload)
+        self.assertEqual(earlier.returncode, 0, earlier.stderr)
+        self.assertIn("verified the original archive", earlier.stdout)
+        self.repo.git("switch", "--detach", latest)
+        rewritten = self.run_command(event="schedule", payload=payload)
+        self.assertNotEqual(rewritten.returncode, 0)
+        self.assertIn("removed or rewritten", rewritten.stderr)
 
     def test_discussion_without_versions_exports_and_only_allows_appends(self):
         self.repo.git("switch", "-c", "discussion", self.repo.base)
