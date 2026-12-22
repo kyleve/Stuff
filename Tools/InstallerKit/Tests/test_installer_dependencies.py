@@ -25,24 +25,29 @@ class ArchiveDependenciesTests(unittest.TestCase):
         cls.addClassCleanup(temp.cleanup)
         cls.root = Path(temp.name)
         cls.repo = repo = GitRepository(cls.root)
-        apps, signing = [], {}
+
+        def target(name):
+            return {
+                "name": name,
+                "environment_key": f"TUIST_{name.upper()}_ADHOC_APP_PROFILE",
+            }
+
+        apps = []
         for name, extensions in (("One", ["Widget"]), ("Two", []), ("Unmerged", [])):
             apps.append(
                 {
                     "id": name.lower(),
                     "name": name,
                     "bundleIdentifier": "com.example." + name,
-                    "bundlePath": "Payload/" + name + ".app",
-                    "signedExtensions": extensions,
-                    "requiredInfo": {},
+                    "sourceDirectory": f"Apple/Apps/{name}/Sources",
+                    "optionalSource": name == "Unmerged",
+                    "signing": {
+                        "host": target(name),
+                        "extensions": [target(extension) for extension in extensions],
+                    },
                 }
             )
-            signing[name.lower()] = {
-                "product": name,
-                "targets": [{"name": target} for target in [name, *extensions]],
-            }
         repo.write(".github/installer-apps.json", json.dumps(apps))
-        repo.write(".github/installer-signing-apps.json", json.dumps(signing))
         repo.write("Package.swift", "// trusted main")
         repo.write(
             "Apps/Project.swift",
@@ -194,7 +199,7 @@ class ArchiveDependenciesTests(unittest.TestCase):
             ("Unit1/Tests/Suite.swift", {"one", "two"}),
             ("Apps/Project.swift", set()),
             ("Package.resolved", set()),
-            (".github/installer-signing-apps.json", set()),
+            (".github/installer-apps.json", set()),
             ("Web/SubwayMosaic/src/.ciconfig", set()),
             ("Tools/InstallerKit/stamp-installer-info.sh", set()),
             ("Unknown/Directory.swift", set()),

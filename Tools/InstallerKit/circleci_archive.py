@@ -2,7 +2,6 @@
 
 import argparse
 from dataclasses import dataclass
-import json
 import os
 from pathlib import Path
 import plistlib
@@ -14,11 +13,7 @@ from urllib.request import Request
 import zipfile
 
 from Tools.InstallerKit.github_api import API_VERSION, request_json
-from Tools.InstallerKit.installer_apps import (
-    SIGNING_REGISTRY,
-    load_app,
-    archive_product,
-)
+from Tools.InstallerKit.installer_apps import load_app
 from Tools.InstallerKit.installer_distribution import (
     Publication,
     is_current,
@@ -48,7 +43,7 @@ class ArchiveRequest:
             raise ValueError("Invalid GitHub repository")
         if not re.fullmatch(r"[0-9a-f]{40}", self.sha):
             raise ValueError("An exact source commit is required")
-        archive_product(self.app_id)
+        load_app(self.app_id)
         manifest_url(
             self.feed_url, self.app_id, self.channel, build_id(self.run, self.attempt)
         )
@@ -89,12 +84,12 @@ class ArchiveRequest:
 
 def stage(request, output):
     """Validate the selected product before exposing a stable transport filename."""
-    product = archive_product(request.app_id)
+    app = load_app(request.app_id)
+    product = app.product
     source = output / "export" / f"{product}.ipa"
     request.validate_ipa(source)
-    descriptor = json.loads(SIGNING_REGISTRY.read_text())[request.app_id]
-    if "icloud_environment" in descriptor:
-        validate_icloud_environment(source, product, descriptor["icloud_environment"])
+    if "icloud_environment" in app.signing:
+        validate_icloud_environment(source, product, app.signing["icloud_environment"])
     # Exclusive creation keeps retries from replacing another archive's bytes.
     os.link(source, output / "app.ipa")
 

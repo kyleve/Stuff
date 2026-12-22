@@ -2,6 +2,7 @@
 
 require 'json'
 require_relative '../repository'
+require_relative 'signing_targets'
 require 'open3'
 require 'tmpdir'
 require 'fileutils'
@@ -11,15 +12,21 @@ module InstallerSigning
   # Trusted orchestration. The selected source supplies project/build scripts only.
   class Workflow
     ROOT = Repository.root(__FILE__)
-    DESCRIPTORS = File.join(ROOT, '.github/installer-signing-apps.json')
     STORE = 'git@github.com:kyleve/Stuff-Signing.git'
+
+    def self.descriptors
+      output, status = Open3.capture2('python3', '-m', 'Tools.InstallerKit.installer_apps', '--descriptors', chdir: ROOT)
+      raise ArgumentError, 'Invalid installer app registration' unless status.success?
+
+      JSON.parse(output)
+    end
 
     def initialize(actions, options)
       @actions = actions
       @app = options.fetch(:app) { options.fetch('app') }
       @source = File.realpath(options.fetch(:source) { options.fetch('source') })
       @options = options
-      @descriptor = JSON.parse(File.read(DESCRIPTORS)).fetch(@app)
+      @descriptor = self.class.descriptors.fetch(@app)
     end
 
     def refresh
@@ -130,26 +137,15 @@ module InstallerSigning
 
     def with_project
       team
+      host = File.join(@source, @descriptor.fetch('sourceDirectory'))
+      raise "Missing app source directory: #{host}" unless File.directory?(host) && File.realpath(host) == host
       raise 'Set MATCH_PASSWORD to the signing repository encryption password' if ENV.fetch('MATCH_PASSWORD', '').empty?
       Dir.chdir(ROOT) do
         # Resolve identities from Apps/Project.swift, without stale manual-profile overrides.
         reset = @descriptor.fetch('targets').to_h { |target| [target.fetch('environment_key'), nil] }
         with_environment(reset) do
           run(File.join(@source, 'ide'), '--no-open')
-          settings = build_settings
-          identifiers = @descriptor.fetch('targets').map do |target|
-            matches = settings.select { |item| item['target'] == target.fetch('name') }
-            raise "Expected one build-settings entry for #{target.fetch('name')}" unless matches.length == 1
-            values = matches.first.fetch('buildSettings')
-            @descriptor.fetch('required_settings').merge('DEVELOPMENT_TEAM' => team).each do |key, value|
-              raise "#{target.fetch('name')}: unexpected #{key}" unless values[key] == value
-            end
-            value = values.fetch('PRODUCT_BUNDLE_IDENTIFIER')
-            raise 'Expected an explicit bundle identifier' unless /\A[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+\z/.match?(value)
-            value
-          end
-          raise 'Targets must have distinct bundle identifiers' unless identifiers.uniq == identifiers
-          yield identifiers
+          yield Targets.identifiers(@app, @descriptor, build_settings, team: team)
         end
       end
     end
@@ -163,7 +159,7 @@ module InstallerSigning
 
     def policy(*arguments)
       run('python3', '-m', 'Tools.InstallerKit.signing_profiles', *arguments,
-          '--descriptor', DESCRIPTORS, '--app', @app, directory: ROOT)
+          '--app', @app, directory: ROOT)
     end
 
     def capture(*arguments)

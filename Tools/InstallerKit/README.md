@@ -6,9 +6,9 @@ InstallerKitUI supplies the reusable native update page.
 Each app selects its signing configuration, audience gate, branding, and Settings navigation.
 The shared `./signing` command owns Match maintenance and Fastlane archives.
 Local maintenance renews expired certificates and regenerates profiles. Archives only download existing assets.
-Register the scheme, configuration, targets, and profile override keys in `.github/installer-signing-apps.json` in the trusted checkout.
-Bundle identifiers come from generated Xcode settings, not the descriptor.
-Where Dev sets `icloud_environment` to `Development` in that signing registration.
+The trusted controller reads identity, publication and signing policy from [one registration per app](../../.github/installer-apps.json).
+Before Match runs, the signing workflow reads each target’s generated bundle identifier and verifies that the host matches the registration.
+Where Dev sets `signing.icloud_environment` to `Development` in that registration.
 Ad hoc distribution can otherwise select Production even when building the Debug scheme.
 The archive command supplies `iCloudContainerEnvironment` to Xcode at export.
 Before CircleCI stages the IPA for upload, it checks the host executable’s signed iCloud environment.
@@ -46,14 +46,31 @@ The in-app update page is optional and can be added separately.
    If an identifier or capability is missing, configure it in Xcode or [Apple Developer](https://developer.apple.com/help/account/identifiers/register-an-app-id/).
    A local install alone does not prove that every explicit identifier exists; development signing can use a wildcard App ID.
    Add the app to [`.github/installer-apps.json`](../../.github/installer-apps.json).
-   Use a stable lowercase app ID and a unique Development bundle identifier.
-   Declare its IPA app path, signed extension bundle names, and required Info.plist values.
-   The verifier derives each extension path from the app path and always verifies the app signature.
-   The trusted controller uses this registration to validate the exported IPA.
-   Register its scheme, configuration, product, targets, and profile override keys in `.github/installer-signing-apps.json`.
-   The product must match the registered app bundle name.
-   For apps that exist only on a PR branch, set `sourceDirectory` to a repository-relative directory such as `Apple/Apps/MrReview/App`. A missing component means the app is absent. Links and traversal are invalid.
-   The controller skips publication when that directory is absent from the selected commit. Retirement still runs.
+   Use a stable lowercase ID, a unique Development bundle identifier and an explicit profile override for each signed target.
+   A conventional app needs only the following fields.
+
+   ```json
+   {
+     "id": "example",
+     "name": "Example Dev",
+     "bundleIdentifier": "com.stuff.example.development",
+     "signing": {
+       "host": {
+         "name": "Example",
+         "environment_key": "TUIST_EXAMPLE_ADHOC_APP_PROFILE"
+       }
+     }
+   }
+   ```
+
+   The host target supplies the product, default scheme and source directory.
+   This example uses `Apple/Apps/Example/App`, scheme `Example` and configuration `Debug`. It exports `Example.ipa` containing `Payload/Example.app`.
+   Each additional target in `signing.extensions` uses the same fields as `signing.host` and must produce `PlugIns/<name>.appex` in that app.
+   Where’s entry shows how to override `signing.scheme`, require Xcode settings with `signing.required_settings` and verify the IPA’s Info.plist with `requiredInfo`.
+   Override `signing.configuration` or `sourceDirectory` only when the defaults differ.
+   The directory must be repository-relative, without links or traversal.
+   Missing hosts block publication unless `optionalSource` is `true` for a branch-only app.
+   In that case the controller skips absent hosts while still handling retirement. A server directory alone cannot make a reader available.
    For artwork, set `site.subtitle` and `site.icon`; optionally add `site.darkIcon`.
    Use repository-relative PNG paths that already exist on trusted `main`.
    Apps without artwork use their first letter. Missing registered artwork fails the site build.
@@ -77,8 +94,8 @@ The in-app update page is optional and can be added separately.
    Keep local binaries out of the public catalog. Return to Local through Xcode or the app's Mac installer.
    The stamp reads the commit and clean status from Git. Missing values become `unknown`.
    `InstalledBuild` also reads the actual `CFBundleIdentifier` from the signed bundle.
-3. **Merge the configuration.** Merge both registrations and the shared controller into `main`.
-   The app source can remain on its PR branch if the registration declares `sourceDirectory`.
+3. **Merge the configuration.** Merge the complete registration into `main`.
+   The app source can remain on its PR branch if the registration declares `"optionalSource": true`.
    The source selected for signing must contain the target integration from phase 2.
    Create the repository label `installable:<id>` using the exact registered ID, for example `gh label create installable:mrreview --color 0969DA --description "Request a signed Mr Review build for this PR"`.
 4. **Prepare signing and enable distribution.** Run `./signing setup --app <id>` as described below.
@@ -89,7 +106,7 @@ The in-app update page is optional and can be added separately.
    Verify each app's install page, signed identity, and installation on a registered physical device.
 
 No app-specific workflow or CircleCI job is required.
-The shared workflow derives the IPA filename from the trusted signing descriptor.
+The shared workflow derives the IPA filename from the registered host.
 It validates the signed app identity before uploading a transport artifact named `app.ipa`.
 Each app has a separate GitHub artifact. All apps for one PR or main share a workflow queue.
 
@@ -144,7 +161,9 @@ For an existing source checkout, use:
 Omit both `--source` and `--pr` to use the current controller checkout.
 Without `--pr`, setup prepares profiles and enables distribution; it does not request publication.
 Do not combine `--source` and `--pr`.
-Setup checks that both app registrations match `main` before it refreshes signing.
+Setup compares the complete local registration with the one on `main` before it refreshes signing.
+Refresh older checkouts from `main` before setup, including branches that still have separate signing and publication files.
+A branch with the old Where host path must also pick up the move to `Apple/Apps/Where/App` before requesting an installable build.
 It delegates profile preparation to `./signing refresh`, using the controller's locked Fastlane dependencies.
 It checks `main` again after refresh, then sets `<APP_ID>_DISTRIBUTION_ENABLED=true` in the controller's GitHub repository.
 The variable uses uppercase app IDs with hyphens replaced by underscores.
@@ -187,7 +206,7 @@ Manual dispatches and labeled PRs keep their normal behavior. Pages publishes th
 The CircleCI API token stays on the GitHub controller. Signing secrets stay in the restricted CircleCI context.
 The installer uses the shared CircleCI transport, which preserves HTTP errors for discovery retries.
 Pipeline and workflow discovery retry HTTP 404 responses within the polling deadline.
-The selected source supplies build code, but never the signing descriptor, Fastfile, Gemfile, or controller.
+The selected source supplies build code. The trusted checkout supplies the app registration, Fastfile, Gemfile and controller.
 
 [Where's setup guide](../../Apple/Apps/Where/DISTRIBUTION.md) lists its signing secrets and device checks.
 New apps reuse publication and update logic. They do not need another site or a copy of the Swift engine.

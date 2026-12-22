@@ -1,7 +1,6 @@
 """Prove when an automatic main archive would contain no affected inputs."""
 
 from functools import cached_property
-import json
 from pathlib import Path
 import re
 import subprocess
@@ -24,7 +23,6 @@ from Tools.Testing.test_selection import (
 
 
 APPS = Path(".github/installer-apps.json")
-SIGNING = Path(".github/installer-signing-apps.json")
 
 
 def _remote_products(package):
@@ -87,7 +85,7 @@ class ArchiveDependencies:
 
         # SwiftPM executes Package.swift. Never read it from another checkout
         # or evaluate a manifest from a historical release to compute its diff.
-        inputs = (Path("Package.swift"), *PROJECT_MANIFESTS, APPS, SIGNING)
+        inputs = (Path("Package.swift"), *PROJECT_MANIFESTS, APPS)
         if (
             git("rev-parse", "HEAD").decode() != self.sha
             or any(self.root.glob("Package@*.swift"))
@@ -104,14 +102,7 @@ class ArchiveDependencies:
 
     def _dependencies(self, app_id, graph, remote):
         app = load_app(app_id, self.root / APPS)
-        descriptor = json.loads((self.root / SIGNING).read_text())[app_id]
-        targets = [item["name"] for item in descriptor["targets"]]
-        bundles = sorted(Path(bundle).stem for bundle in app.signed_bundles)
-        if (
-            app.bundle_path != f"Payload/{descriptor['product']}.app"
-            or sorted(targets) != bundles
-        ):
-            raise ValueError("Cannot map the signed bundles to app targets")
+        targets = [item["name"] for item in app.signing["targets"]]
         pending = {"target:" + name for name in targets}
         visited = set()
         while pending:

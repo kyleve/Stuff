@@ -44,14 +44,16 @@ class SigningWorkflowTest < Minitest::Test
     @output = File.join(@root, 'output')
     @actions = SigningActions.new
     @options = { app: 'where', source: @root, output: @output, name: 'Phone', udid: '00008110-00123456789ABCDE' }
+    FileUtils.mkdir_p(File.join(@root, 'Apple/Apps/Where/App'))
     @workflow = InstallerSigning::Workflow.new(@actions, @options)
-    @targets = JSON.parse(File.read(InstallerSigning::Workflow::DESCRIPTORS)).fetch('where').fetch('targets')
+    @targets = InstallerSigning::Workflow.descriptors.fetch('where').fetch('targets')
     @profiles = @targets.each_with_index.map do |target, index|
-      { 'target' => target.fetch('name'), 'bundle_id' => "example.app.target#{index}", 'team' => 'TESTTEAM01',
+      { 'target' => target.fetch('name'), 'bundle_id' => index.zero? ? 'com.stuff.where.development' : "example.app.target#{index}", 'team' => 'TESTTEAM01',
         'uuid' => "#{(index + 1).to_s * 8}-1111-1111-1111-111111111111" }
     end
     @settings = @profiles.map do |p|
       { 'target' => p.fetch('target'), 'buildSettings' => {
+        'FULL_PRODUCT_NAME' => p.fetch('target') == 'Where' ? 'Where.app' : "#{p.fetch('target')}.appex",
         'PRODUCT_BUNDLE_IDENTIFIER' => p.fetch('bundle_id'), 'DEVELOPMENT_TEAM' => p.fetch('team'),
         'PROVISIONING_PROFILE_SPECIFIER' => p.fetch('uuid'), 'CODE_SIGN_STYLE' => 'Manual', 'WHERE_AUDIENCE' => 'development'
       } }
@@ -84,13 +86,25 @@ class SigningWorkflowTest < Minitest::Test
     end
     plan = File.join(@root, 'plan')
     raise 'fixture plan failure' unless system('python3', '-m', 'Tools.InstallerKit.signing_profiles', 'prepare',
-      '--profiles', @root, '--output', plan, '--descriptor', InstallerSigning::Workflow::DESCRIPTORS, '--app', 'where', chdir: ROOT)
+      '--profiles', @root, '--output', plan, '--app', 'where', chdir: ROOT)
     @export_options = File.join(plan, 'ExportOptions.plist')
   end
 
   def teardown
     ENV.replace(@env)
     FileUtils.remove_entry(@root)
+  end
+
+  def test_wrong_host_stops_signing_before_match
+    @settings.first.fetch('buildSettings')['PRODUCT_BUNDLE_IDENTIFIER'] = 'com.example.different'
+    assert_match(/unexpected host bundle/, assert_raises(ArgumentError) { @workflow.refresh }.message)
+    assert_empty @actions.calls
+  end
+
+  def test_unexpected_extension_product_stops_before_match
+    @settings.last.fetch('buildSettings')['FULL_PRODUCT_NAME'] = 'Other.appex'
+    assert_match(/unexpected FULL_PRODUCT_NAME/, assert_raises(ArgumentError) { @workflow.refresh }.message)
+    assert_empty @actions.calls
   end
 
   def test_readonly_archive_validates_all_targets_and_preserves_local_metadata
@@ -204,7 +218,7 @@ class SigningWorkflowTest < Minitest::Test
       options = JSON.parse(File.read(ARGV[0]), symbolize_names: true)
       # Exercise build_app's Match integration too: it must not substitute profile names.
       Fastlane::Actions.lane_context[Fastlane::Actions::SharedValues::MATCH_PROVISIONING_PROFILE_MAPPING] =
-        { 'example.app.target0' => 'match AdHoc wrong-profile' }
+        { 'com.stuff.where.development' => 'match AdHoc wrong-profile' }
       class Gym::Manager
         def work(values)
           abort 'export plist replaced' unless values[:export_options].is_a?(String)
@@ -221,7 +235,7 @@ class SigningWorkflowTest < Minitest::Test
       abort 'wrong export method' unless parsed['method'] == 'ad-hoc'
       abort 'wrong iCloud environment' unless parsed['iCloudContainerEnvironment'] == 'Development'
       abort 'missing profiles' unless parsed['provisioningProfiles'].length == 3
-      abort 'UUID replaced' unless parsed['provisioningProfiles']['example.app.target0'] == '11111111-1111-1111-1111-111111111111'
+      abort 'UUID replaced' unless parsed['provisioningProfiles']['com.stuff.where.development'] == '11111111-1111-1111-1111-111111111111'
       abort 'version changed' unless parsed['manageAppVersionAndBuildNumber'] == false
     RUBY
     stdout, status = Open3.capture2e({ 'BUNDLE_GEMFILE' => File.join(ROOT, 'Gemfile'), 'BUNDLE_PATH' => File.join(ROOT, 'vendor/bundle'), 'FASTLANE_SKIP_UPDATE_CHECK' => '1' },

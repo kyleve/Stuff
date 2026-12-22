@@ -310,7 +310,7 @@ def completion_plan(event_name, event, repository, ref, sha, source_sha):
 
 def source_available(app, plan, repository, fetch):
     """A registered app may exist only on an installable branch before its first merge."""
-    if not isinstance(plan, Publication) or app.source_directory is None:
+    if not isinstance(plan, Publication):
         return True
     revision = plan.sha
     parts = app.source_directory.split("/")
@@ -320,6 +320,10 @@ def source_available(app, plan, repository, fetch):
             raise ValueError("Could not determine app source availability")
         item = next((entry for entry in tree["tree"] if entry["path"] == name), None)
         if item is None:
+            if not app.optional_source:
+                raise ValueError(
+                    f"Missing required app source directory: {app.source_directory}"
+                )
             return False
         if item["type"] != "tree":
             raise ValueError("Registered app source must contain only directories")

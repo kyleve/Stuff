@@ -11,7 +11,7 @@ import subprocess
 import sys
 from urllib.parse import quote
 
-from Tools.InstallerKit.installer_apps import archive_product, load_app
+from Tools.InstallerKit.installer_apps import load_app
 from Tools.InstallerKit.installer_requests import LABEL, scoped_label
 from Tools.repository import repository_root
 from Tools.InstallerKit.installer_setup_credentials import signing_environment
@@ -45,39 +45,37 @@ def read_command(arguments, root, run):
     return result.stdout.strip()
 
 
-def check_main(root, repository, app_id, registration, signing, run):
-    """Compare both registrations at one exact main revision, including after refresh."""
+def check_main(root, repository, app_id, registration, run):
+    """Compare the entire trusted registration at an exact revision, including after refresh."""
     revision = read_command(
         ["gh", "api", f"repos/{repository}/commits/main", "--jq", ".sha"], root, run
     )
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise SetupFailure("GitHub did not return an exact main revision")
-    values = []
-    for name in ("installer-apps.json", "installer-signing-apps.json"):
-        content = read_command(
-            [
-                "gh",
-                "api",
-                f"repos/{repository}/contents/.github/{name}?ref={revision}",
-                "--jq",
-                ".content",
-            ],
-            root,
-            run,
-        )
-        values.append(
-            json.loads(base64.b64decode("".join(content.split()), validate=True))
-        )
-    if (
-        not isinstance(values[0], list)
-        or not all(isinstance(value, dict) for value in values[0])
-        or not isinstance(values[1], dict)
+    content = read_command(
+        [
+            "gh",
+            "api",
+            f"repos/{repository}/contents/.github/installer-apps.json?ref={revision}",
+            "--jq",
+            ".content",
+        ],
+        root,
+        run,
+    )
+    values = json.loads(base64.b64decode("".join(content.split()), validate=True))
+    if not isinstance(values, list) or not all(
+        isinstance(value, dict) for value in values
     ):
         raise SetupFailure("GitHub returned invalid app registrations")
-    matches = [value for value in values[0] if value.get("id") == app_id]
-    if matches != [registration] or values[1].get(app_id) != signing:
+    matches = [value for value in values if value.get("id") == app_id]
+    # Python treats 1 and True as equal. Compare JSON types as well as values
+    # so a malformed optionalSource on main cannot authorize setup.
+    if json.dumps(matches, sort_keys=True) != json.dumps(
+        [registration], sort_keys=True
+    ):
         raise SetupFailure(
-            "Merge this app's publication and signing registrations into main before setup."
+            "Merge this app's complete registration into main before setup."
         )
 
 
@@ -109,13 +107,12 @@ def setup(
     if pr_number is None and (source is None or not (source / "ide").is_file()):
         raise SetupFailure("Source directory does not contain ide")
     apps_path = root / ".github/installer-apps.json"
-    signing_path = root / ".github/installer-signing-apps.json"
     app = load_app(app_id, apps_path)
-    archive_product(app_id, apps_path, signing_path)
+    if source is not None:
+        app.require_source(source)
     registration = next(
         value for value in json.loads(apps_path.read_text()) if value["id"] == app_id
     )
-    signing = json.loads(signing_path.read_text())[app_id]
     repository = read_command(
         ["gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"],
         root,
@@ -125,7 +122,7 @@ def setup(
         r"[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*", repository
     ):
         raise SetupFailure("GitHub did not identify this controller's repository")
-    check_main(root, repository, app_id, registration, signing, run)
+    check_main(root, repository, app_id, registration, run)
     variable = f"{app.id.upper().replace('-', '_')}_DISTRIBUTION_ENABLED"
 
     def command(arguments, cwd=root):
@@ -209,7 +206,7 @@ def setup(
                 refreshed.returncode,
             )
         try:
-            check_main(root, repository, app_id, registration, signing, run)
+            check_main(root, repository, app_id, registration, run)
             if pr:
                 pr = recheck_pull_request(pr, command)
                 check_request_label(pr, command)

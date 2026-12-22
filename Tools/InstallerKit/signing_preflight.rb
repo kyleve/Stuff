@@ -2,6 +2,7 @@
 
 require 'json'
 require 'open3'
+require_relative 'signing_targets'
 
 module InstallerSigningPreflight
   def self.source_available?(source, directory)
@@ -20,42 +21,38 @@ module InstallerSigningPreflight
     true
   end
 
+  # During rollout the trusted main checkout can still use two files. Read
+  # both from that controller, never from the workspace under examination.
+  def self.descriptors(controller)
+    return InstallerSigning::Workflow.descriptors if InstallerSigning::Workflow.respond_to?(:descriptors)
+
+    apps = JSON.parse(File.read(File.join(controller, '.github/installer-apps.json')))
+    signing = JSON.parse(File.read(InstallerSigning::Workflow::DESCRIPTORS))
+    apps.to_h do |app|
+      id = app.fetch('id')
+      directory = app['sourceDirectory']
+      # A server-only checkout has the old family directory but no reader.
+      directory = 'Apple/Apps/MrReview/App' if id == 'mrreview' && directory == 'MrReview'
+      [id, signing.fetch(id).merge('bundleIdentifier' => app.fetch('bundleIdentifier'),
+                                   'sourceDirectory' => directory, 'optionalSource' => !directory.nil?)]
+    end
+  end
+
   def self.check(controller, source)
     require File.join(controller, 'Tools/InstallerKit/signing_workflow')
-    apps = JSON.parse(File.read(File.join(controller, '.github/installer-apps.json')))
-    descriptors = JSON.parse(File.read(InstallerSigning::Workflow::DESCRIPTORS))
+    descriptors(controller).each do |app_id, descriptor|
+      directory = descriptor.fetch('sourceDirectory')
+      unless source_available?(source, directory)
+        next if descriptor.fetch('optionalSource')
 
-    apps.each do |app|
-      app_id = app.fetch('id')
-      directory = app['sourceDirectory']
-      # CI also probes the deployed signing workflow. Its old registration
-      # would skip the moved reader and miss invalid build settings.
-      directory = 'Apple/Apps/MrReview/App' if app_id == 'mrreview' && directory == 'MrReview'
-      next unless source_available?(source, directory)
-
+        raise ArgumentError, "#{app_id}: missing required app source directory #{directory}"
+      end
       workflow = InstallerSigning::Workflow.new(nil, app: app_id, source: source)
-      descriptor = descriptors.fetch(app_id)
       expected = descriptor.fetch('targets').map { |target| target.fetch('name') }.sort
 
       # Use the controller's real Xcode query, including controllers that
       # already shipped without a public preflight entry point.
-      entries = workflow.send(:build_settings)
-      actual = entries.map { |entry| entry.fetch('target') }.sort
-      raise ArgumentError, "#{app_id}: expected targets #{expected}, found #{actual}" unless actual == expected
-
-      identifiers = entries.map do |entry|
-        target = entry.fetch('target')
-        settings = entry.fetch('buildSettings')
-        descriptor.fetch('required_settings').each do |key, value|
-          raise ArgumentError, "#{app_id}/#{target}: unexpected #{key}" unless settings[key] == value
-        end
-        identifier = settings.fetch('PRODUCT_BUNDLE_IDENTIFIER')
-        unless identifier.is_a?(String) && /\A[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+\z/.match?(identifier)
-          raise ArgumentError, "#{app_id}/#{target}: expected an explicit bundle identifier"
-        end
-        identifier
-      end
-      raise ArgumentError, "#{app_id}: targets must have distinct bundle identifiers" unless identifiers.uniq == identifiers
+      InstallerSigning::Targets.identifiers(app_id, descriptor, workflow.send(:build_settings))
 
       build = workflow.build_options(source, nil)
       workspace = build.fetch(:workspace)

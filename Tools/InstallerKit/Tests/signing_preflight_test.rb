@@ -17,6 +17,7 @@ class SigningPreflightTest < Minitest::Test
     @source = File.join(@directory, 'source')
     FileUtils.mkdir_p(File.join(@source, 'StuffApps.xcworkspace'))
     FileUtils.mkdir_p(File.join(@source, 'Apps', 'Stuff.xcodeproj'))
+    FileUtils.mkdir_p(File.join(@source, 'Apple/Apps/Where/App'))
     fake_mise = File.join(@directory, 'mise')
     File.write(fake_mise, <<~'RUBY')
       #!/usr/bin/env ruby
@@ -27,15 +28,16 @@ class SigningPreflightTest < Minitest::Test
         abort 'Where target missing from project' unless File.directory?(project)
         targets = ARGV.each_cons(2).filter_map { |argument, value| value if argument == '-target' }
         puts JSON.generate(targets.map do |name|
-          identifier = ENV['FIXTURE_BUNDLE_ID'] || "com.example.#{name}"
-          identifier = ENV.fetch('READER_ID', identifier) if name == 'MrReview'
+          identifier = ENV['FIXTURE_BUNDLE_ID'] || (name == 'Where' ? 'com.stuff.where.development' : "com.example.#{name}")
+          identifier = ENV.fetch('READER_ID', 'com.stuff.mrreview') if name == 'MrReview'
           { target: name, buildSettings: {
+            'FULL_PRODUCT_NAME' => name == targets.first ? "#{name}.app" : "#{name}.appex",
             'WHERE_AUDIENCE' => ENV.fetch('FIXTURE_AUDIENCE'),
             'PRODUCT_BUNDLE_IDENTIFIER' => identifier
           } }
         end)
       elsif ARGV.include?('-list')
-        puts JSON.generate({ workspace: { schemes: [ENV.fetch('FIXTURE_SCHEME')] } })
+        puts JSON.generate({ workspace: { schemes: [ENV.fetch('FIXTURE_SCHEME'), 'MrReview'] } })
       else
         abort 'unexpected command'
       end
@@ -70,12 +72,23 @@ class SigningPreflightTest < Minitest::Test
   def test_deployed_and_proposed_controllers_both_reject_invalid_reader_settings
     legacy = File.join(@directory, 'legacy')
     FileUtils.mkdir_p(File.join(legacy, '.github'))
-    FileUtils.ln_s(File.join(ROOT, 'Tools'), File.join(legacy, 'Tools'))
-    apps = JSON.parse(File.read(File.join(ROOT, '.github/installer-apps.json')))
-    reader = apps.find { |app| app['id'] == 'mrreview' }
-    registry = File.join(legacy, '.github/installer-apps.json')
-    reader['sourceDirectory'] = 'MrReview'
-    File.write(registry, JSON.generate(apps))
+    FileUtils.mkdir_p(File.join(legacy, 'Tools/InstallerKit'))
+    reader = { id: 'mrreview', bundleIdentifier: 'com.stuff.mrreview', sourceDirectory: 'MrReview' }
+    File.write(File.join(legacy, '.github/installer-apps.json'), JSON.generate([reader]))
+    signing = { mrreview: { targets: [{ name: 'MrReview' }], required_settings: {} } }
+    File.write(File.join(legacy, '.github/installer-signing-apps.json'), JSON.generate(signing))
+    # The deployed workflow exposes a descriptor path and an Xcode query.
+    File.write(File.join(legacy, 'Tools/InstallerKit/signing_workflow.rb'), <<~'RUBY')
+      module InstallerSigning
+        class Workflow
+          DESCRIPTORS = File.expand_path('../../.github/installer-signing-apps.json', __dir__)
+          def initialize(*); end
+          def build_settings
+            [{ 'target' => 'MrReview', 'buildSettings' => { 'FULL_PRODUCT_NAME' => 'MrReview.app', 'PRODUCT_BUNDLE_IDENTIFIER' => ENV.fetch('READER_ID') } }]
+          end
+        end
+      end
+    RUBY
 
     root = File.join(@source, 'Apple', 'Apps', 'MrReview')
     FileUtils.mkdir_p(File.join(root, 'Tools'))
@@ -90,7 +103,18 @@ class SigningPreflightTest < Minitest::Test
       _stdout, stderr, status = preflight({ 'READER_ID' => 'invalid' }, controller: controller)
       refute status.success?
       assert_includes stderr, 'mrreview/MrReview: expected an explicit bundle identifier'
+
+      _stdout, stderr, status = preflight({ 'READER_ID' => 'com.example.different' }, controller: controller)
+      refute status.success?
+      assert_includes stderr, 'unexpected host bundle identifier'
     end
+  end
+
+  def test_missing_required_host_is_fatal_even_when_a_sibling_directory_exists
+    FileUtils.mv(File.join(@source, 'Apple/Apps/Where/App'), File.join(@source, 'Apple/Apps/Where/Where'))
+    _stdout, stderr, status = preflight
+    refute status.success?
+    assert_includes stderr, 'missing required app source directory Apple/Apps/Where/App'
   end
 
   def test_rejects_an_unresolved_project_or_archive_scheme

@@ -8,8 +8,9 @@ Keep these modules private to the repository.
 Use qualified imports under `Tools.InstallerKit` and run commands with `python3 -m` from the repository root.
 Use `Tools.repository.repository_root` for checkout resources.
 Shared signing policy lives in `signing_profiles.py`; `signing_workflow.rb` orchestrates Match and Gym.
-`.github/installer-signing-apps.json` in the trusted checkout selects schemes and targets. Derive bundle IDs from generated build settings.
-Setup must match both app registrations on `main` before and after profile refresh. Enable distribution only after both checks and refresh succeed.
+`.github/installer-apps.json` in the trusted checkout selects schemes and signed targets.
+Read the normalized policy from `installer_apps.py`. Derive bundle IDs from generated build settings and verify the host against the registration.
+Setup must match the full app registration on `main` before and after profile refresh. Enable distribution only after both checks and refresh succeed.
 PR setup must validate the open same-repository head and mergeability before refresh, enablement, and publication. Preserve concurrent label removal.
 Carry each successful PR check into the next check so later removal of an observed label stops setup.
 Own temporary PR checkouts through failure cleanup. Preserve broad and scoped grants throughout setup. Add only the requested app’s label when uncovered.
@@ -25,7 +26,7 @@ Guards: `signing_workflow_test.rb`, `signing_state_test.rb`, and `test_signing_p
 ## Publication
 
 - Load app identities from the trusted controller's `.github/installer-apps.json`.
-  Derive the archive product from the matching trusted signing descriptor; pass the app ID through every CI handoff.
+  Derive the archive product from the signed host and pass the app ID through every CI handoff.
   Keep artifacts scoped by app. Queue all apps for a PR or main together so retirement can update every app under the same lock. Never infer the app from a PR title or IPA filename.
   Namespace release tags, manifest paths, catalog mutations, and channel pages by app ID.
   An app ID cannot change its bundle identifier. Preserve other apps and channels on writes.

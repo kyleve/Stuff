@@ -20,7 +20,7 @@ class WhereArchiveTests(unittest.TestCase):
             "signing",
             "Apple/Apps/Where/archive",
             "Tools/InstallerKit/signing_command.rb",
-            ".github/installer-signing-apps.json",
+            ".github/installer-apps.json",
             "Tools/repository.rb",
         ):
             destination = self.root / name

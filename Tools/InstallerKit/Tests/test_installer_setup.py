@@ -32,7 +32,6 @@ class InstallerSetupTests(unittest.TestCase):
             "Tools/InstallerKit/installer_setup_credentials.py",
             "Tools/InstallerKit/installer_setup_pr.py",
             ".github/installer-apps.json",
-            ".github/installer-signing-apps.json",
         ):
             destination = self.root / name
             destination.parent.mkdir(parents=True, exist_ok=True)
@@ -44,6 +43,9 @@ class InstallerSetupTests(unittest.TestCase):
         self.source = self.root / "source checkout ü"
         self.source.mkdir()
         (self.source / "ide").touch()
+        for checkout in (self.source, self.root):
+            (checkout / "Throw").mkdir()
+            (checkout / "Apple/Apps/Where/App").mkdir(parents=True)
         self.bin = self.root / "bin"
         self.bin.mkdir()
         (self.bin / "python3").symlink_to(sys.executable)
@@ -121,15 +123,23 @@ elif args[1].endswith('/commits/main'):
 else:
     name = args[1].split('/contents/.github/')[1].split('?')[0]
     value = json.loads((root / '.github' / name).read_text())
-    mismatch = os.environ.get('MISMATCH') == name
-    mismatch |= bool(os.environ.get('CHANGE_AFTER_REFRESH') and (root / 'refreshed').exists())
+    mismatch = os.environ.get('MISMATCH')
+    if os.environ.get('CHANGE_AFTER_REFRESH') and (root / 'refreshed').exists():
+        mismatch = 'settings'
     if os.environ.get('MALFORMED'):
-        value = {'invalid': True} if name == 'installer-apps.json' else []
+        value = {'invalid':True}
     elif mismatch:
-        if isinstance(value, list):
-            value = [app for app in value if app['id'] != 'throw']
+        app = next(app for app in value if app['id']=='throw')
+        if mismatch == 'legacy':
+            del app['signing']
+        elif mismatch == 'duplicate':
+            value.append(app)
+        elif mismatch == 'invalid':
+            app['optionalSource'] = 1
+        elif mismatch == 'settings':
+            app['signing']['scheme'] = 'Unexpected'
         else:
-            value.pop('throw', None)
+            app['name'] = 'New Name'
     print(base64.b64encode(json.dumps(value).encode()).decode())
 """,
         )
@@ -244,14 +254,57 @@ if 'refresh' in args:
         contents = [
             call["args"][1] for call in self.calls() if "/contents/" in call["args"][1]
         ]
-        self.assertEqual(len(contents), 2)
+        self.assertEqual(len(contents), 1)
         self.assertTrue(all(path.endswith(f"?ref={SHA}") for path in contents))
 
-    def test_both_registrations_must_be_merged_before_refresh(self):
-        for filename in ("installer-apps.json", "installer-signing-apps.json"):
-            with self.subTest(filename=filename):
+    def test_fourth_product_setup_and_refresh_use_only_its_registration(self):
+        path = self.root / ".github/installer-apps.json"
+        values = json.loads(path.read_text())
+        values.append(
+            {
+                "id": "example",
+                "name": "Example Dev",
+                "bundleIdentifier": "com.stuff.example.development",
+                "signing": {
+                    "host": {
+                        "name": "Example",
+                        "environment_key": "TUIST_EXAMPLE_ADHOC_APP_PROFILE",
+                    }
+                },
+            }
+        )
+        path.write_text(json.dumps(values))
+        host = self.root / "Apple/Apps/Example/App"
+        host.mkdir(parents=True)
+        result = self.command("setup", "--app", "example", "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("EXAMPLE_DISTRIBUTION_ENABLED=true", result.stdout)
+        self.assert_no_mutations()
+        result = self.command("setup", "--app", "example")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("app:example", json.loads((self.root / "refreshed").read_text()))
+        self.assertIn(
+            "EXAMPLE_DISTRIBUTION_ENABLED",
+            json.loads((self.root / "enabled").read_text()),
+        )
+
+    def test_missing_or_linked_host_stops_local_setup_before_refresh(self):
+        host = self.root / "Apple/Apps/Where/App"
+        host.rmdir()
+        for linked in (False, True):
+            if linked:
+                host.symlink_to(self.source / "Apple/Apps/Where/App")
+            with self.subTest(linked=linked):
+                result = self.command("setup", "--app", "where", "--dry-run")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Missing or linked app source", result.stderr)
+                self.assert_no_mutations()
+
+    def test_complete_registration_must_be_merged_before_refresh(self):
+        for mismatch in ("legacy", "duplicate", "invalid", "settings", "name"):
+            with self.subTest(mismatch=mismatch):
                 result = self.command(
-                    "setup", "--app", "throw", overrides={"MISMATCH": filename}
+                    "setup", "--app", "throw", overrides={"MISMATCH": mismatch}
                 )
                 self.assertEqual(result.returncode, 1)
                 self.assertIn("Merge this app", result.stderr)
@@ -344,7 +397,7 @@ if 'refresh' in args:
                         "/contents/" in call["args"][1]
                         for call in calls[refresh_index + 1 :]
                     ),
-                    2,
+                    1,
                 )
                 self.assertTrue(
                     all(
@@ -356,13 +409,15 @@ if 'refresh' in args:
                 self.log.unlink()
 
     def test_policy_validates_product_before_external_processes(self):
-        path = self.root / ".github/installer-signing-apps.json"
+        path = self.root / ".github/installer-apps.json"
         value = json.loads(path.read_text())
-        value["throw"]["product"] = "Where"
+        next(app for app in value if app["id"] == "throw")["signing"]["host"][
+            "name"
+        ] = "Where"
         path.write_text(json.dumps(value))
         with (
             patch.dict(os.environ, {}, clear=True),
-            self.assertRaisesRegex(ValueError, "does not match"),
+            self.assertRaisesRegex(ValueError, "Duplicate signing target"),
         ):
             setup(
                 self.root,

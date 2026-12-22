@@ -6,8 +6,22 @@ import tempfile
 import unittest
 import zipfile
 
-from Tools.InstallerKit.installer_apps import load_app, REGISTRY, validate_app_id
-from Tools.InstallerKit.installer_distribution import Publication, validate_ipa
+from Tools.InstallerKit.installer_apps import (
+    enabled_apps,
+    load_app,
+    load_site_apps,
+    REGISTRY,
+    validate_app_id,
+)
+from Tools.InstallerKit.installer_distribution import (
+    Publication,
+    source_available,
+    validate_ipa,
+)
+from Tools.InstallerKit.Tests.installer_source_fixtures import source_trees
+from Tools.InstallerKit.installer_requests import requested
+from Tools.InstallerKit.installer_site_data import prepare_site
+from Tools.Tests.Fixtures.installer_update_fixtures import catalog, FEED_URL, REPO
 
 
 class InstallerAppsTests(unittest.TestCase):
@@ -26,17 +40,55 @@ class InstallerAppsTests(unittest.TestCase):
         value = {
             "id": "example",
             "name": "Example Dev",
-            "bundleIdentifier": "com.example.development",
-            "bundlePath": "Payload/Example.app",
-            "signedExtensions": [],
+            "bundleIdentifier": "com.stuff.example.development",
+            "signing": {
+                "host": {
+                    "name": "Example",
+                    "environment_key": "TUIST_EXAMPLE_ADHOC_APP_PROFILE",
+                }
+            },
             "requiredInfo": {"ExampleAudience": "development"},
         }
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             registry = root / "apps.json"
-            registry.write_text(json.dumps([value]))
+            registry.write_text(json.dumps([*json.loads(REGISTRY.read_text()), value]))
             app = load_app("example", registry)
+            self.assertEqual(app.source_directory, "Apple/Apps/Example/App")
+            self.assertFalse(app.optional_source)
+            self.assertEqual(app.signing["scheme"], "Example")
+            self.assertEqual(app.signing["configuration"], "Debug")
+            self.assertEqual(app.signed_bundles, ("Payload/Example.app",))
+            self.assertEqual(
+                enabled_apps({"EXAMPLE_DISTRIBUTION_ENABLED": "true"}, registry),
+                ["example"],
+            )
+            self.assertTrue(requested({"installable:example"}, app.id))
+            self.assertFalse(requested({"installable:where"}, app.id))
+            site = prepare_site(
+                catalog(app.id, app.name, app.bundle_identifier),
+                REPO,
+                FEED_URL,
+                load_site_apps(registry),
+            )
+            self.assertEqual(site.data["apps"][0]["id"], app.id)
             sha = "a" * 40
+            trees = source_trees(sha, "Apple/Apps/Example/Tools")
+
+            def fetch(path):
+                return trees[path.rsplit("/", 1)[1]]
+
+            with self.assertRaisesRegex(ValueError, "Missing required app source"):
+                source_available(app, Publication(sha, 42), REPO, fetch)
+            registry.write_text(json.dumps([{**value, "optionalSource": True}]))
+            optional = load_app("example", registry)
+            self.assertFalse(
+                source_available(optional, Publication(sha, 42), REPO, fetch)
+            )
+            trees = source_trees(sha, app.source_directory)
+            self.assertTrue(
+                source_available(optional, Publication(sha, 42), REPO, fetch)
+            )
             info = {
                 "CFBundleIdentifier": app.bundle_identifier,
                 "InstallerAppID": app.id,
@@ -71,6 +123,33 @@ class InstallerAppsTests(unittest.TestCase):
                     "Apple/",
                     "App\n",
                     3,
+                )
+            ),
+            {"optionalSource": "true"},
+            {"signing": None},
+            {
+                "signing": {
+                    "host": {"name": "Where", "environment_key": "MATCH_PASSWORD"}
+                }
+            },
+            *(
+                {"signing": {**original[0]["signing"], **override}}
+                for override in (
+                    {"scheme": "../name"},
+                    {"configuration": ""},
+                    {"icloud_environment": "invalid"},
+                    {"required_settings": {"ENV": 123}},
+                    {"extensions": [original[0]["signing"]["host"]]},
+                    {
+                        "extensions": [
+                            {
+                                "name": "Extension",
+                                "environment_key": original[0]["signing"]["host"][
+                                    "environment_key"
+                                ],
+                            }
+                        ]
+                    },
                 )
             ),
             {"bundlePath": "../../outside.app"},
@@ -126,8 +205,6 @@ class InstallerAppsTests(unittest.TestCase):
         self.assertEqual(validate_app_id("sample-app2"), "sample-app2")
 
     def test_enabled_apps_are_explicit_and_export_names_come_from_signing(self):
-        from Tools.InstallerKit.installer_apps import archive_product, enabled_apps
-
         self.assertEqual(enabled_apps({}), [])
         self.assertEqual(
             enabled_apps({"WHERE_DISTRIBUTION_ENABLED": "true"}), ["where"]
@@ -142,13 +219,30 @@ class InstallerAppsTests(unittest.TestCase):
             ["where", "throw"],
         )
         self.assertEqual(enabled_apps({"THROW_DISTRIBUTION_ENABLED": "false"}), [])
-        self.assertEqual(archive_product("throw"), "Throw")
+        self.assertEqual(load_app("throw").product, "Throw")
         with tempfile.TemporaryDirectory() as temporary:
-            signing = Path(temporary) / "signing.json"
+            registry = Path(temporary) / "apps.json"
             for product in ("Where", "../Throw", "Throw\n"):
-                signing.write_text(json.dumps({"throw": {"product": product}}))
+                values = json.loads(REGISTRY.read_text())
+                next(value for value in values if value["id"] == "throw")["signing"][
+                    "host"
+                ]["name"] = product
+                registry.write_text(json.dumps(values))
                 with self.subTest(product=product), self.assertRaises(ValueError):
-                    archive_product("throw", signing_path=signing)
+                    load_app("throw", registry)
+
+    def test_historical_artwork_does_not_require_current_signing_authority(self):
+        value = json.loads(REGISTRY.read_text())[0]
+        del value["signing"]
+        value["bundlePath"] = "Payload/Where.app"
+        with tempfile.TemporaryDirectory() as temporary:
+            registry = Path(temporary) / "apps.json"
+            registry.write_text(json.dumps([value]))
+            site = load_site_apps(registry)["where"]
+            self.assertEqual(site.presentation.icon, value["site"]["icon"])
+            self.assertEqual(site.metadata, load_app("where").metadata)
+            with self.assertRaises(ValueError):
+                load_app("where", registry)
 
     def test_selection_command_outputs_multiple_apps_without_credentials(self):
         import subprocess

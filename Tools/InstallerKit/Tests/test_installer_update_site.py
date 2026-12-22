@@ -449,7 +449,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             source.write_text(json.dumps(catalog()))
             with (
                 patch(
-                    "Tools.InstallerKit.installer_site_data.load_apps",
+                    "Tools.InstallerKit.installer_site_data.load_site_apps",
                     return_value={"where": broken},
                 ),
                 redirect_stdout(io.StringIO()) as stdout,

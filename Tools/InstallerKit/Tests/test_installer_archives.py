@@ -10,6 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from Tools.InstallerKit import installer_distribution as distribution
+from Tools.InstallerKit.Tests.installer_source_fixtures import source_trees
 from Tools.InstallerKit.installer_dependencies import ArchiveDependencies
 from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
 from Tools.Tests.Fixtures.installer_update_fixtures import catalog, FEED_URL, REPO
@@ -41,12 +42,15 @@ class ArchivePlanTests(unittest.TestCase):
             "forced": forced,
         }
         variables = {"WHERE_DISTRIBUTION_ENABLED": "true"}
-        responses = [{"object": {"sha": self.head}}]
         if include_throw:
             variables["THROW_DISTRIBUTION_ENABLED"] = "true"
-            responses.append(
-                {"truncated": False, "tree": [{"path": "Throw", "type": "tree"}]}
-            )
+        trees = source_trees(self.head, "Apple/Apps/Where/App", "Throw")
+
+        def fetch(path):
+            if "/git/trees/" in path:
+                return trees[path.rsplit("/", 1)[1]]
+            return {"object": {"sha": self.head}}
+
         with (
             tempfile.TemporaryDirectory() as tmp,
             patch.dict(
@@ -55,7 +59,7 @@ class ArchivePlanTests(unittest.TestCase):
                 INSTALLER_FEED_URL=FEED_URL,
                 INSTALLER_VARIABLES=json.dumps(variables),
             ),
-            patch.object(distribution, "github_fetch", side_effect=responses),
+            patch.object(distribution, "github_fetch", side_effect=fetch),
             patch.object(
                 GitHubUpdateFeed,
                 "load",

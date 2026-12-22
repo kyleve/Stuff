@@ -7,7 +7,7 @@ import re
 from urllib.parse import urlsplit
 
 from Tools.repository import repository_root
-from Tools.InstallerKit.installer_apps import AppPresentation, load_apps
+from Tools.InstallerKit.installer_apps import AppPresentation, load_site_apps
 from Tools.InstallerKit.installer_installation import (
     install_url,
     manifest,
@@ -58,7 +58,7 @@ def prepare_site(catalog, repository, feed_url, registered_apps=None):
     read_catalog(catalog)
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
         raise ValueError("Invalid GitHub repository")
-    registered_apps = load_apps() if registered_apps is None else registered_apps
+    registered_apps = load_site_apps() if registered_apps is None else registered_apps
     files = {
         "updates.json": json.dumps(
             catalog, ensure_ascii=False, separators=(",", ":")

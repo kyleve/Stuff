@@ -62,15 +62,11 @@ def presentation(value):
 
 
 @dataclass(frozen=True)
-class InstallerApp:
+class SiteApp:
     id: str
     name: str
     bundle_identifier: str
-    bundle_path: str
-    signed_bundles: tuple
-    required_info: dict
     presentation: AppPresentation
-    source_directory: Optional[str] = None
 
     @property
     def metadata(self):
@@ -79,6 +75,39 @@ class InstallerApp:
             "name": self.name,
             "bundleIdentifier": self.bundle_identifier,
         }
+
+
+@dataclass(frozen=True)
+class InstallerApp(SiteApp):
+    signing: dict
+    source_directory: str
+    optional_source: bool
+    required_info: dict
+
+    def require_source(self, root):
+        """An explicit build or setup request needs the host even for branch-only apps."""
+        source = root.resolve() / self.source_directory
+        if source.resolve() != source or not source.is_dir():
+            raise ValueError(f"Missing or linked app source: {self.source_directory}")
+        return source
+
+    @property
+    def product(self):
+        return self.signing["product"]
+
+    @property
+    def bundle_path(self):
+        return f"Payload/{self.product}.app"
+
+    @property
+    def signed_bundles(self):
+        return (
+            self.bundle_path,
+            *(
+                f"{self.bundle_path}/PlugIns/{target['name']}.appex"
+                for target in self.signing["targets"][1:]
+            ),
+        )
 
 
 def registered_presentations(values):
@@ -100,48 +129,127 @@ def registered_presentations(values):
     return sites
 
 
+def load_site_apps(path=REGISTRY):
+    """Deployment needs branding and identity even if signing is unavailable."""
+    values = json.loads(path.read_text())
+    sites = registered_presentations(values)
+    return {
+        value["id"]: SiteApp(
+            value["id"], value["name"], value["bundleIdentifier"], sites[value["id"]]
+        )
+        for value in values
+    }
+
+
+def string_settings(value, field):
+    if not isinstance(value, dict) or not all(
+        isinstance(k, str) and k and isinstance(v, str) and v for k, v in value.items()
+    ):
+        raise ValueError(f"Expected {field} to contain string keys and values")
+    return value
+
+
+def signing_descriptor(signing):
+    """The host is the product. Each additional target signs one embedded extension."""
+    if not isinstance(signing, dict) or signing.keys() - {
+        "host",
+        "extensions",
+        "scheme",
+        "configuration",
+        "required_settings",
+        "icloud_environment",
+    }:
+        raise ValueError(
+            "Expected signing registration with a host and optional extensions"
+        )
+    extensions = signing.get("extensions", [])
+    if not isinstance(extensions, list):
+        raise ValueError("Expected a list of signed extensions")
+    targets = [signing.get("host"), *extensions]
+    for target in targets:
+        if (
+            not isinstance(target, dict)
+            or target.keys() != {"name", "environment_key"}
+            or not isinstance(target["name"], str)
+            or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_-]*", target["name"])
+            or not isinstance(target["environment_key"], str)
+            or not re.fullmatch(r"TUIST_[A-Z0-9_]+_PROFILE", target["environment_key"])
+        ):
+            raise ValueError(
+                "Expected a signing target name and profile environment key"
+            )
+    product = targets[0]["name"]
+    descriptor = {
+        "product": product,
+        "targets": targets,
+        "scheme": signing.get("scheme", product),
+        "configuration": signing.get("configuration", "Debug"),
+        "required_settings": string_settings(
+            signing.get("required_settings", {}), "required_settings"
+        ),
+    }
+    for key in ("configuration", "scheme"):
+        value = descriptor[key]
+        if (
+            not isinstance(value, str)
+            or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_ -]*", value)
+            or value != value.strip()
+        ):
+            raise ValueError(f"Invalid signing {key}")
+    if "icloud_environment" in signing:
+        if signing["icloud_environment"] not in ("Development", "Production"):
+            raise ValueError("Invalid signing iCloud environment")
+        descriptor["icloud_environment"] = signing["icloud_environment"]
+    return descriptor
+
+
 def load_apps(path=REGISTRY):
     """Load from the trusted controller checkout, never from the IPA or PR receipt."""
     values = json.loads(path.read_text())
     sites = registered_presentations(values)
     apps = {}
+    target_names = set()
+    profile_keys = set()
     for value in values:
-        bundle = value["bundlePath"]
-        if not re.fullmatch(r"Payload/[A-Za-z0-9_-]+\.app", bundle):
-            raise ValueError("Invalid IPA app bundle path")
-        extensions = value["signedExtensions"]
-        if (
-            not isinstance(extensions, list)
-            or not all(
-                isinstance(name, str) and re.fullmatch(r"[A-Za-z0-9_-]+", name)
-                for name in extensions
-            )
-            or len(extensions) != len(set(extensions))
-        ):
-            raise ValueError("Signed extensions require unique bundle names")
-        signed = (bundle, *(f"{bundle}/PlugIns/{name}.appex" for name in extensions))
-        source = value.get("sourceDirectory")
-        if source is not None and (
-            not isinstance(source, str)
-            or not re.fullmatch(r"[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*", source)
+        if value.keys() - {
+            "id",
+            "name",
+            "bundleIdentifier",
+            "signing",
+            "site",
+            "sourceDirectory",
+            "optionalSource",
+            "requiredInfo",
+        }:
+            raise ValueError("Unexpected installer registration fields")
+        signing = signing_descriptor(value.get("signing"))
+        for target in signing["targets"]:
+            if (
+                target["name"] in target_names
+                or target["environment_key"] in profile_keys
+            ):
+                raise ValueError(
+                    "Duplicate signing target name or profile environment key"
+                )
+            target_names.add(target["name"])
+            profile_keys.add(target["environment_key"])
+        source = value.get("sourceDirectory", f"Apple/Apps/{signing['product']}/App")
+        if not isinstance(source, str) or not re.fullmatch(
+            r"[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*", source
         ):
             raise ValueError("Source directory must be a safe repository-relative path")
-        info = value["requiredInfo"]
-        if not isinstance(info, dict) or not all(
-            isinstance(k, str) and isinstance(v, str) for k, v in info.items()
-        ):
-            raise ValueError(
-                "Expected app metadata must contain string keys and values"
-            )
+        optional = value.get("optionalSource", False)
+        if not isinstance(optional, bool):
+            raise ValueError("Expected optionalSource to be a boolean")
         apps[value["id"]] = InstallerApp(
             value["id"],
             value["name"],
             value["bundleIdentifier"],
-            bundle,
-            signed,
-            info,
             sites[value["id"]],
+            signing,
             source,
+            optional,
+            string_settings(value.get("requiredInfo", {}), "requiredInfo"),
         )
     return apps
 
@@ -154,37 +262,39 @@ def load_app(app_id, path=REGISTRY):
     return apps[app_id]
 
 
-SIGNING_REGISTRY = REGISTRY.with_name("installer-signing-apps.json")
-
-
-def archive_product(app_id, apps_path=REGISTRY, signing_path=SIGNING_REGISTRY):
-    """Resolve the exported filename from trusted signing configuration."""
-    app = load_app(app_id, apps_path)
-    descriptor = json.loads(signing_path.read_text())[app_id]
-    product = descriptor["product"]
-    if not isinstance(product, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", product):
-        raise ValueError("Invalid archive product name")
-    if app.bundle_path != f"Payload/{product}.app":
-        raise ValueError("Signing product does not match the registered IPA bundle")
-    return product
-
-
-def enabled_apps(variables, apps_path=REGISTRY, signing_path=SIGNING_REGISTRY):
+def enabled_apps(variables, apps_path=REGISTRY):
     """The label opts into enabled registrations, never infers an app from PR text."""
     selected = []
     for app in load_apps(apps_path).values():
         variable = f"{app.id.upper().replace('-', '_')}_DISTRIBUTION_ENABLED"
         if variables.get(variable) == "true":
-            archive_product(app.id, apps_path, signing_path)
             selected.append(app.id)
     return selected
 
 
+def descriptors():
+    """Expose the controller's validated signing policy to the Ruby workflow."""
+    return {
+        app.id: {
+            **app.signing,
+            "bundleIdentifier": app.bundle_identifier,
+            "sourceDirectory": app.source_directory,
+            "optionalSource": app.optional_source,
+        }
+        for app in load_apps().values()
+    }
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--output", type=Path)
+    mode.add_argument("--descriptors", action="store_true")
     args = parser.parse_args(argv)
     try:
+        if args.descriptors:
+            print(json.dumps(descriptors()))
+            return 0
         selected = enabled_apps(json.loads(os.environ.get("INSTALLER_VARIABLES", "{}")))
         output = f"apps={json.dumps(selected, separators=(',', ':'))}\n"
         with args.output.open("a") as destination:

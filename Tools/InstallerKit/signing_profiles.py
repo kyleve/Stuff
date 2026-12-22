@@ -14,6 +14,8 @@ import tempfile
 from typing import Optional
 import zipfile
 
+from Tools.InstallerKit.installer_apps import load_app
+
 
 @dataclass(frozen=True)
 class Target:
@@ -211,11 +213,10 @@ def main(argv=None) -> int:
     settings_parser.add_argument("--settings", type=Path, required=True)
     settings_parser.add_argument("--profiles", type=Path, required=True)
     for command_parser in (prepare_parser, settings_parser):
-        command_parser.add_argument("--descriptor", type=Path, required=True)
         command_parser.add_argument("--app", required=True)
     args = parser.parse_args(argv)
     try:
-        descriptor = json.loads(args.descriptor.read_text())[args.app]
+        descriptor = load_app(args.app).signing
         if args.command == "prepare":
             prepare(
                 args.profiles,

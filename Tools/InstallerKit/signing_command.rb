@@ -42,8 +42,8 @@ module InstallerSigning
         raise ArgumentError, '--pr and --source cannot be combined' if explicit_source
         raise ArgumentError, '--pr must be a positive integer' unless /\A[1-9][0-9]*\z/.match?(pull_request)
       end
-      apps = JSON.parse(File.read(File.join(ROOT_DIRECTORY, '.github/installer-signing-apps.json')))
-      raise ArgumentError, 'Select a registered app with --app' unless apps.key?(options['app'])
+      apps = JSON.parse(File.read(File.join(ROOT_DIRECTORY, '.github/installer-apps.json')))
+      raise ArgumentError, 'Select a registered app with --app' unless apps.any? { |app| app.fetch('id') == options['app'] }
       raise ArgumentError, 'Source directory does not contain ide' unless File.file?(File.join(options['source'], 'ide'))
       if command == 'archive'
         raise ArgumentError, '--output is required' unless options['output']

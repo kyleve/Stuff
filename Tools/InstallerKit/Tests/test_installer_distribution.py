@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from Tools.InstallerKit.installer_apps import load_app
+from Tools.InstallerKit.Tests.installer_source_fixtures import source_trees
 from Tools.InstallerKit.installer_distribution import (
     Publication,
     Retirement,
@@ -24,6 +25,11 @@ APP = load_app("where")
 REPO = "fixture/Stuff"
 FEED_URL = "https://fixture.github.io/Stuff/updates.json"
 IPA_URL = "https://github.com/fixture/Stuff/releases/download/installer-where-pr-42-2-1/app.ipa"
+
+
+def where_checkout(pr):
+    trees = source_trees(pr["head"]["sha"], APP.source_directory)
+    return lambda path: trees[path.rsplit("/", 1)[1]] if "/git/trees/" in path else pr
 
 
 def finish(plan, repository, ipa, fetch, service):
@@ -77,22 +83,16 @@ class ScopedInstallationTests(unittest.TestCase):
         from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
 
         pr = dict((live or event)["pull_request"], mergeable=not conflict)
-        # Model each registered component so the same test covers a nested reader
-        # after its path moves, including a branch with Where and the reader.
-        trees = {SHA: [{"path": "Throw", "type": "tree"}]}
-        revision = SHA
-        for index, part in enumerate(load_app("mrreview").source_directory.split("/")):
-            child = f"{index:040x}"
-            trees[revision].append({"path": part, "type": "tree", "sha": child})
-            trees[child] = []
-            revision = child
+        trees = source_trees(
+            SHA, APP.source_directory, "Throw", load_app("mrreview").source_directory
+        )
 
         def fetch(path):
             if path == f"repos/{REPO}/pulls/42":
                 return pr
             prefix = f"repos/{REPO}/git/trees/"
             self.assertTrue(path.startswith(prefix))
-            return {"truncated": False, "tree": trees[path[len(prefix) :]]}
+            return trees[path[len(prefix) :]]
 
         catalog = {
             "apps": [
@@ -175,7 +175,10 @@ class ScopedInstallationTests(unittest.TestCase):
                 outputs = self.run_plan(labeled(*names))
                 self.assertEqual(json.loads(outputs["apps"]), apps)
                 self.assertEqual(outputs.get("retire"), "true" if retire else None)
-                self.assertEqual(self.tree_reads, int("throw" in apps))
+                # Both apps use the same cached root tree.
+                self.assertEqual(
+                    self.tree_reads, 4 if "where" in apps else int("throw" in apps)
+                )
                 self.assertEqual(outputs["sha"], SHA if apps else "")
 
     def test_request_mr_review_alone_even_when_all_registered_apps_are_available(self):
@@ -445,12 +448,19 @@ class InstallerDistributionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             event = Path(tmp) / "event.json"
 
-            def run(action, *responses, command="plan"):
+            def run(action, *responses, command="plan", trees=None):
                 event.write_text(json.dumps(action))
+                pending = iter([action["pull_request"], *responses])
+
+                def fetch(path):
+                    if "/git/trees/" in path:
+                        return trees[path.rsplit("/", 1)[1]]
+                    return next(pending)
+
                 with (
                     patch(
                         "Tools.InstallerKit.installer_distribution.github_fetch",
-                        side_effect=[action["pull_request"], *responses],
+                        side_effect=fetch,
                     ),
                     redirect_stdout(io.StringIO()) as stdout,
                     redirect_stderr(io.StringIO()) as stderr,
@@ -490,18 +500,18 @@ class InstallerDistributionTests(unittest.TestCase):
                 patch.object(GitHubUpdateFeed, "load_for_deployment") as catalog,
                 patch.object(GitHubUpdateFeed, "retire") as retire,
             ):
-                tree = {"truncated": False, "tree": [{"path": "Throw", "type": "tree"}]}
+                trees = source_trees(SHA, "Throw", APP.source_directory)
                 self.assertEqual(
-                    run(pr_event(), tree, tree),
+                    run(pr_event(), trees=trees),
                     f'action=publish\nsha={SHA}\nchannel=pr-42\napps=["where","throw"]\n',
                 )
-                invalid = {
-                    "truncated": False,
-                    "tree": [{"path": "Throw", "type": "blob"}],
-                }
-                blocked = run(pr_event(), invalid)
+                trees[SHA]["tree"][0]["type"] = "blob"
+                blocked = run(pr_event(), trees=trees)
                 self.assertIn('apps=["where"]\n', blocked)
                 self.assertIn("blocked=throw\n", blocked)
+                missing = run(pr_event(), trees=source_trees(SHA, "Throw"))
+                self.assertIn('apps=["throw"]\n', missing)
+                self.assertIn("blocked=where\n", missing)
                 catalog.assert_not_called()
                 os.environ["INSTALLER_VARIABLES"] = "{}"
                 closed = pr_event("closed", state="closed")
@@ -657,7 +667,7 @@ finally:
             with (
                 patch(
                     "Tools.InstallerKit.installer_distribution.github_fetch",
-                    return_value=pr_event()["pull_request"],
+                    side_effect=where_checkout(pr_event()["pull_request"]),
                 ),
                 redirect_stdout(io.StringIO()),
             ):
@@ -903,16 +913,15 @@ finally:
         for app_id in ("throw", "mrreview"):
             with self.subTest(app=app_id):
                 app = load_app(app_id)
-                tree = [{"path": "Where", "type": "tree"}]
-                fetch = Mock(return_value={"truncated": False, "tree": tree})
+                trees = source_trees(SHA, "Apple/Apps/MrReview/Tools")
+                fetch = Mock(side_effect=lambda path: trees[path.rsplit("/", 1)[1]])
                 self.assertFalse(source_available(app, publication, REPO, fetch))
-                if app_id == "throw":
-                    tree.append({"path": "Throw", "type": "tree"})
-                    self.assertTrue(source_available(app, publication, REPO, fetch))
+                trees = source_trees(SHA, app.source_directory)
+                self.assertTrue(source_available(app, publication, REPO, fetch))
                 fetch.reset_mock()
                 self.assertTrue(source_available(app, Retirement(42), REPO, fetch))
                 fetch.assert_not_called()
-                fetch.return_value = {"truncated": True, "tree": []}
+                trees[SHA] = {"truncated": True, "tree": []}
                 with self.assertRaises(ValueError):
                     source_available(app, publication, REPO, fetch)
 
@@ -944,6 +953,9 @@ finally:
         )
         missing = Mock(side_effect=[first, {"truncated": False, "tree": []}])
         self.assertFalse(source_available(app, plan, REPO, missing))
+        missing = Mock(side_effect=[first, {"truncated": False, "tree": []}])
+        with self.assertRaisesRegex(ValueError, "Missing required app source"):
+            source_available(APP, plan, REPO, missing)
         for path in ([first, tree("Apps", "d" * 40, "blob")], [tree("Apple", "bad")]):
             with self.assertRaises(ValueError):
                 source_available(app, plan, REPO, Mock(side_effect=path))
@@ -1074,7 +1086,7 @@ finally:
             with (
                 patch(
                     "Tools.InstallerKit.installer_distribution.github_fetch",
-                    return_value=pr_event()["pull_request"],
+                    side_effect=where_checkout(pr_event()["pull_request"]),
                 ),
                 redirect_stdout(io.StringIO()) as stdout,
                 redirect_stderr(io.StringIO()) as stderr,
@@ -1146,7 +1158,7 @@ finally:
                 with (
                     patch(
                         "Tools.InstallerKit.installer_distribution.github_fetch",
-                        return_value=current,
+                        side_effect=where_checkout(current),
                     ),
                     redirect_stdout(io.StringIO()) as planned,
                 ):
