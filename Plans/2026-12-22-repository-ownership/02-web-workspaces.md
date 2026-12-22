@@ -2,7 +2,7 @@
 
 The sites are currently under a Swift library, a Python tool and the repository root. After the move a developer should find all three in `Web/`, run the same workspace scripts and see the same test consumers. A customer following an existing install link should see no change.
 
-- Status: executing
+- Status: complete
 - Depends on: [01 · Explain ownership](01-explain-ownership.md)
 - Shared context: [Overview](README.md)
 
@@ -95,7 +95,7 @@ Revert failed job changes with their evidence checks and restore the last comple
 - [x] Capture baseline and cache mutation evidence.
 - [x] Move each workspace with its consumers and verify it.
 - [x] Verify the web suite assignments and estimate the effect of splitting browser work.
-- [ ] Review and publish the migration with acceptance evidence.
+- [x] Review and publish the migration with acceptance evidence.
 
 ## Execution record
 
@@ -128,8 +128,10 @@ An illustrative split holds retry workloads fixed and assumes each Mac queues th
 
 ## Resume point
 
-Finish the retained tool run and the full diff review. Publish to the same PR and check the hosted workflow.
+Inspect the final hosted checks on #808 before merging. The phase 01 post-merge comparisons remain open. Use the suite and caller inventory when refining 03.
 
 ## Outcome
 
-Pending migration and verification.
+[Implementation PR #808](https://github.com/kyleve/Stuff/pull/808) contains separate commits for the [editor](https://github.com/kyleve/Stuff/commit/0da48e9ac76df07b7b02eb6e0f20d9ef178e3e03), [Flyover](https://github.com/kyleve/Stuff/commit/596ba4f45bbef2615d603f46533c3120207cf953), [InstallerKit](https://github.com/kyleve/Stuff/commit/e235fd78b77d7dd1b87869655e89da0f7f6337f7), [web checks](https://github.com/kyleve/Stuff/commit/0a51b006cb6077a22480f613e1ecddd901865047) and [preview corrections](https://github.com/kyleve/Stuff/commit/5be32829313520c526e5edd4fd15aaa475ca4b32).
+
+All 882 retained Python tests passed before the final [review corrections](01-explain-ownership.md#outcome), which have separate focused results. Compared the moved files against the old paths. Remaining old roots occur in historical evidence, the migration table and historical change-count fixtures. Independent review found no outstanding coverage issue. A clean local case-sensitive APFS checkout of `e235fd78b` passed all 141 workspace units and type checks, built all three sites, generated 12 installer scenarios and passed seven Flyover site tests. The hosted Mac filesystem format is unknown. The public URLs and artifact names stay unchanged. Hosted jobs still need to finish on the final revision.

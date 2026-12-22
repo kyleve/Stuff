@@ -66,7 +66,7 @@ The current classifier looks for a single category covering both edits. The prop
 - Updated 2026-12-22 against main `427dd0db6` and the classifier on #807 at `3df6e794e`, merged as `f1138923d`.
 - Revised the five-phase proposal from `8f1556edb` on [#808](https://github.com/kyleve/Stuff/pull/808). On December 22 the owner approved inventorying and reorganizing CI jobs and required iOS CI to stay on CircleCI. The owner authorized phases 01 and 02 on 2026-12-22.
 - Discovery, [policy answers](#questions-and-resolutions) and [review](#plan-review) are recorded. [STU-407](https://linear.app/kve/issue/STU-407) is selected.
-- Integrated [Q-03](#q-03) across all five phases. [01](01-explain-ownership.md#outcome) shipped on the branch at `a7e303a74`. Executing [02](02-web-workspaces.md#resume-point) on #808. The coordinator owns all moves and review on the same branch. The site_inventory agent prepares isolated job changes, and iosproof checks the fixture and timing evidence. Phases 03–05 await further authorization.
+- Integrated [Q-03](#q-03) across all five phases. [01](01-explain-ownership.md#outcome) and [02](02-web-workspaces.md#outcome) are implemented and reviewed on [#808](https://github.com/kyleve/Stuff/pull/808). The coordinator integrated all moves, the site_inventory agent prepared the web job changes, and iosproof checked the fixtures and timing. Check final hosted results before landing. The first ordinary PR and changed-main nightly still need inspection after merge. Phases 03–05 await refinement and authorization.
 
 ## User stories
 
@@ -172,4 +172,4 @@ Initial proposal **Repository layout and test ownership** · `ea1f0eb1-19a9-4f72
 
 ## Outcome
 
-Implementation in progress. The coordinating agent owns local selection, integration and reporting on `codex/repository-ownership-plan` in worktree `8a1a`. The declarations, jobs and iosproof agents contributed Linux policy, GitHub execution checks and CircleCI verification respectively on this same branch. The site_inventory and phase1check agents checked the job inventory and release gates.
+Phases 01 and 02 are complete on the PR branch. Hosted iOS stays on CircleCI. A full nightly now assigns each web suite once. Further reductions and weekly reporting changes remain in 05. The coordinating agent owned local selection, integration and reporting on `codex/repository-ownership-plan` in worktree `8a1a`. The declarations, jobs and iosproof agents contributed Linux policy, GitHub execution checks and CircleCI verification respectively on this same branch. The site_inventory and phase1check agents checked the job inventory and release gates.
