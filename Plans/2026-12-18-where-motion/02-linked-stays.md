@@ -1,0 +1,69 @@
+# 02 — Show which stay moves with a travel day
+
+- Status: ready
+- Depends on: None
+- Shared context: [Overview](README.md) · [STU-385](https://linear.app/kve/issue/STU-385/show-which-neighboring-stay-moves-with-an-edited-travel-day) · Audit idea 3
+
+## A change can affect two trips
+
+Move New York’s last day forward twice. The duration updates on each step, the airplane beside Travel day nudges forward and the “Also move” switch is on and draws attention to California. The person editing New York can now see that saving would move a second stay. Nothing has saved yet.
+
+This illustrative edit uses the [shared-day fixture](../../Where/WhereUI/Sources/Forecasting/PlannedStaysView.swift) with arrival July 15, 2026. The travel day belongs to both stays. The editor offers a link once there is an eligible change.
+
+| Draft | New York last day | Nights / inclusive days | California arrival | What to emphasize |
+| --- | --- | --- | --- | --- |
+| Open | Aug 15 | 31 / 32 | Aug 15 | Nothing |
+| Two steps later, linked | Aug 17 | 33 / 34 | Aug 17 | California and the Aug 17 travel day |
+| Turn off the link | Aug 17 | 33 / 34 | Aug 15 | Show the overlap warning. No California emphasis or nudge. |
+
+## Why the switch alone can mislead
+
+[PlannedStayEditor](../../Where/WhereUI/Sources/Forecasting/PlannedStayEditor.swift) shows a switch when a neighbor **can** move. It stays available when switched off. [PlannedStayEdit](../../Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift) already decides which exact shared boundaries are eligible. A flexible control can even describe a single exact day. Use the actual proposal and the switch together. Guessing from adjacent dates or control labels could suggest a change the save will never make.
+
+## Steps
+
+1. At the editor’s [boundary bindings](../../Where/WhereUI/Sources/Forecasting/PlannedStayBoundarySection.swift), compare the [model](../../Where/WhereUI/Sources/Forecasting/PlannedStayEditorModel.swift) before and after a user date, flexibility or link edit. Read the changed side, direction in calendar days, duration, proposed previous or next stay, switch state and resulting travel day. Arrival can move the previous departure. Last day can move the next arrival. Keep each side independent. Initial load and passive forecast updates produce no cue.
+2. Keep the native [picker and stepper](../../Where/WhereUI/Sources/Forecasting/PlannedStayDateRow.swift) immediate. Transition changed numbers in the formatted duration. When an edit moves a neighbor and its switch is on, emphasize that neighbor’s label once for that edit. Use an underline or weight on the intact localized label. In [overlap labels](../../Where/WhereUI/Sources/Forecasting/PlannedStayOverlapLabels.swift), accept an optional editor-only date and direction. Nudge only the matching airplane a few points toward earlier or later in reading order, then settle. Leave unrelated dates, itinerary labels and warning rows stationary.
+3. Drive all effects from the same edit. Replace in-flight feedback on repeat taps. Clear it on unlink, loss of the proposal, validation failure, passive replacement, save or dismissal. Preserve native focus, plural forms and one accessible label per control. Static motion uses immediate text and a stationary emphasis. Keep existing validation, stale-save checks and rollback.
+
+## Acceptance and verification
+
+For R-02 and R-08, exercise the table by stepper and picker, then reverse through Aug 15. Change an arrival with a previous neighbor and edit both ends with only one link enabled. Check that only a moving neighbor is emphasized and saving matches the visible proposal. Cancel preserves the original stays. Try an ambiguous neighbor, a flexible range, an invalid range and a failed save. No false link, stale airplane or suppressed warning may remain. Check a long localized region name and rapid input without moving focus.
+
+Use the shared-day preview only for appearance. For Save and Cancel, follow [PlannedStayEditorModelTests](../../Where/WhereUI/Tests/PlannedStayEditorModelTests.swift). Seed the stays in the in-memory store with `report.forecasts.create(stay:)`, refresh and compare the stored dates with the preview after submission. Extend the editor tests with mounted before/after edits and explicit link eligibility. Keep existing domain results unchanged (X-02).
+
+```sh
+./test --only WhereUITests/PlannedStayEditorModelTests \
+  --only WhereUITests/PlannedStayDateRowTests \
+  --only WhereUITests/PlannedStayEditorTests \
+  --only WhereCoreTests/PlannedStayEditTests
+./test --snapshots --only WhereUISnapshotTests/PlannedStayEditorSnapshotTests --review
+```
+
+## Recovery
+
+When displayed and saved effects diverge, remove the transient emphasis, compare the preview passed into Save with the same fixture and correct the cue in the editor. Leave the domain and save logic intact.
+
+## Scope and decisions
+
+[US-02](README.md#user-stories) · [R-02 and R-08](README.md#requirements) · [X-01 through X-04](README.md#not-required-and-explicitly-avoided). Apply the [shared checks](README.md#implementation-checks) alongside the checks above.
+
+The owner selected idea 3 on December 18, 2026. [Q-01](README.md#questions-and-resolutions) covers the planning horizon. The mechanics here are proposed [design decisions](README.md#shared-decisions).
+
+## Progress
+
+- [ ] Derive feedback at the edit boundary.
+- [ ] Connect duration, neighbor and travel-day feedback.
+- [ ] Verify acceptance, record evidence, review and publish.
+
+## Execution record
+
+No implementation or runtime checks yet.
+
+## Resume point
+
+After authorization, reproduce the table with the existing editor fixture.
+
+## Outcome
+
+Pending implementation.

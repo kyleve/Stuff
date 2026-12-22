@@ -16,6 +16,13 @@ Use `swiftui-pro` when a task needs additional API, performance, or platform gui
 - Previews and tests use protocol fakes or production-shaped fixtures, not DEBUG state or parallel refresh paths in product code.
 - Presentation work follows visibility. Key tasks by identity-relevant inputs; cancelled work must not publish late state, durable changes, or haptics.
 
+## Motion principles
+
+- **Match the motion to the meaning.** Give frequent actions brief feedback where they happen. Save a flourish for a meaningful change or accomplishment. Keep routine refreshes quiet.
+- **Keep the person in control.** Apply the user's choice immediately. Let a new action replace or interrupt the effect. A decorative animation must never hold up a save or navigation.
+- **Design the still version too.** Make the result clear through text, shape or position even with the animation removed. With Reduce Motion, show the settled state directly or use a brief fade. Never rely on motion, color or haptics alone.
+- **Preserve framing when the same data changes form.** Use spatial animation to carry a recognizable item from its old position to its new one. Match by identity and use the actual layout at both ends. If either the match or the geometry is uncertain, keep a stable reference in view or crossfade.
+
 ## State ownership and interrupted transitions
 
 - Give each editable value one owner. Pass read-only inputs directly and use `@Binding` when a child edits the parent's value. Pass an observable model through unchanged and use `@Bindable` where a control needs a binding.
