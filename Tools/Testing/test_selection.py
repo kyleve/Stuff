@@ -694,7 +694,9 @@ def _select(
             for path, entry in trace.items():
                 if path.startswith(data["path"] + "/"):
                     entry.setdefault("workspaces", []).append(site)
-        suites = assignments(root, report, trace, unsafe, audit=audit)
+        suites = assignments(
+            root, report, trace, unsafe, audit=audit, products=graph.products
+        )
         errors.extend(suites.pop("errors"))
         if tools is None:
             suites = {}

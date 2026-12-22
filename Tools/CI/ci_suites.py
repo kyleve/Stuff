@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import json
-from Tools.CI.ci_paths import MR_REVIEW_RUNNER
+from Tools.Testing.native_graph import family_bundles, read_projects
+from Tools.CI.ci_paths import MR_REVIEW_RUNNER, mr_review_path
 from Tools.CI.web_selection import (
     playwright_projects as playwright_projects,
     workspaces as workspaces,
@@ -52,12 +53,38 @@ def _command(suite: str) -> str:
     }[suite]
 
 
-def _github(root, decision, steps):
+def review_unaffected(report, trace, products):
+    """Only a complete graph for a present reader can discharge both Mac checks."""
+    if (
+        report.get("mode") != "affected"
+        or "MrReview" not in products
+        or not report.get("selected")
+        or not isinstance(report.get("host_tests"), list)
+        or "MrReviewHostTests" in report["host_tests"]
+        or not trace
+        or set(report.get("changed_paths", [])) != trace.keys()
+    ):
+        return False
+    for path, entry in trace.items():
+        if (
+            mr_review_path(path)
+            or path in {"package.json", "package-lock.json"}
+            or entry.get("kind") not in {"owned", "documentation"}
+            or entry.get("unsafe_mode")
+            or not isinstance(entry.get("products"), dict)
+            or "MrReview" in entry["products"]
+            or "MrReviewHostTests" in entry.get("chains", {})
+        ):
+            return False
+    return True
+
+
+def _github(root, decision, steps, *, skip_review):
     from Tools.CI.ci_observation import by_step
 
     flags = decision.outputs()
     flags["run_review_tests"] = str(
-        decision.run_native and (root / MR_REVIEW_RUNNER).is_file()
+        decision.run_native and not skip_review and (root / MR_REVIEW_RUNNER).is_file()
     ).lower()
     for step, children in by_step(root, flags).items():
         for suite in children:
@@ -93,7 +120,7 @@ def _native(names, catalog, review):
         }
 
 
-def assignment_errors(rows, required, ios, catalog):
+def assignment_errors(rows, required, ios, catalog, focused=()):
     """Check the proposal independently of any extra work the baseline runs."""
     seen = set()
     errors = []
@@ -104,9 +131,10 @@ def assignment_errors(rows, required, ios, catalog):
         seen.add(key)
         if key[0] in ios:
             expected = catalog["jobs"][2 if key[0].endswith("SnapshotTests") else 1]
-            eligible = {expected}
-            if key[0].startswith("MrReview"):
-                eligible.add(catalog["mr_review_job"])
+            if focused:
+                eligible = {catalog["mr_review_job"]} if key[0] in focused else set()
+            else:
+                eligible = {expected}
             if (
                 row["provider"] != "circleci"
                 or key[1] != "iOS simulator"
@@ -118,7 +146,7 @@ def assignment_errors(rows, required, ios, catalog):
     return errors
 
 
-def assignments(root, report, trace, unsafe, *, audit):
+def assignments(root, report, trace, unsafe, *, audit, products=()):
     from Tools.CI.ci_changes import full, path_inputs
     from Tools.CI.ci_controls import controls
     from Tools.CI.ci_declarations import ownership_input
@@ -137,7 +165,10 @@ def assignments(root, report, trace, unsafe, *, audit):
         baseline = full("Widened selection")
 
     def actions(decision):
-        return list(_github(root, decision, github["steps"]))
+        skip = decision.selection == "native" and review_unaffected(
+            report, trace, products
+        )
+        return list(_github(root, decision, github["steps"], skip_review=skip))
 
     effective = actions(baseline)
     models = [
@@ -153,9 +184,10 @@ def assignments(root, report, trace, unsafe, *, audit):
     ]
     all_ios = sorted(report["unit_bundles"] + report["snapshot_bundles"])
     review = baseline.selection == "review"
+    focused = family_bundles("MrReview", *read_projects(root)) if review else set()
     if baseline.run_native:
         if review:
-            actual = [name for name in all_ios if name.startswith("MrReview")]
+            actual = sorted(focused)
         elif (
             baseline.selection == "native"
             and report["mode"] == "affected"
@@ -186,7 +218,7 @@ def assignments(root, report, trace, unsafe, *, audit):
             )
     # A package fixture or a future host test without a registered CI command
     # cannot be represented by an arbitrary macOS job.
-    errors = assignment_errors(effective, required, set(all_ios), circle)
+    errors = assignment_errors(effective, required, set(all_ios), circle, focused)
     from collections import Counter
 
     repeats = Counter(row["suite"] for row in effective)
@@ -347,9 +379,17 @@ def native_omissions(report: dict) -> list[str]:
         and report["mode"] == "affected"
         and explanation.get("baseline") not in ("full", "nightly", "review")
     )
-    catalog = json.loads(
-        (repository_root(__file__) / "Tools/CI/ci-validation-jobs.json").read_text()
-    )["circleci"]
+    root = repository_root(__file__)
+    catalog = json.loads((root / "Tools/CI/ci-validation-jobs.json").read_text())[
+        "circleci"
+    ]
+    focused = set()
+    if explanation.get("baseline") == "review":
+        # Recompute from the pinned checkout. A serialized worker name alone
+        # cannot prove that the focused schemes cover the required bundles.
+        focused = family_bundles("MrReview", *read_projects(root))
+        if not focused or not selected <= focused <= native:
+            return ["Focused job does not cover the native selection"]
     for stage in ("proposed", "effective"):
         rows = explanation.get(stage)
         if not isinstance(rows, list):
@@ -372,7 +412,13 @@ def native_omissions(report: dict) -> list[str]:
         # excuse an ineligible provider or an omission proven elsewhere.
         incomplete |= not complete
         errors.extend(
-            assignment_errors(valid, selected if complete else (), native, catalog)
+            assignment_errors(
+                valid,
+                (selected | focused) if complete else (),
+                native,
+                catalog,
+                focused,
+            )
         )
         if filtered:
             for name in sorted({row["suite"] for row in valid} - selected):

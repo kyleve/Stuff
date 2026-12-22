@@ -353,11 +353,15 @@ jobs:
           TEST_WORKDIR: ${{ github.workspace }}/test-output-host
           CI_OBSERVE_SUITES: 'true'
         run: ./test --skip-architecture PeriscopeMacrosTests
+      - name: Verified unaffected Mr Review inputs
+        if: steps.ownership.outcome == 'success' && steps.ownership.outputs.review_unaffected == 'true'
+        id: review-skip
+        run: echo 'No changed input reaches Mr Review.'
       - name: Test Mr Review on the Mac
-        if: hashFiles('Apple/Apps/MrReview/Tools/test.rb') != ''
+        if: hashFiles('Apple/Apps/MrReview/Tools/test.rb') != '' && steps.review-skip.outcome != 'success'
         run: mise exec -- ruby Apple/Apps/MrReview/Tools/test.rb
       - name: Build the shared Mr Review app for Mac Catalyst
-        if: hashFiles('Apple/Apps/MrReview/Tools/test.rb') != ''
+        if: hashFiles('Apple/Apps/MrReview/Tools/test.rb') != '' && steps.review-skip.outcome != 'success'
         run: |
           ./ide --no-open
           mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace -scheme MrReview \

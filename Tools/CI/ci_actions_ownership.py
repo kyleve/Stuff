@@ -11,7 +11,7 @@ import sys
 
 from Tools.repository import repository_root
 from Tools.CI.ci_decision import record_actions
-from Tools.CI.ci_suites import native_omissions
+from Tools.CI.ci_suites import native_omissions, review_unaffected
 
 
 @dataclass(frozen=True)
@@ -110,6 +110,25 @@ def missing_consumers(root, env, info):
     return missing
 
 
+def allow_review_skip(root, env, report):
+    from Tools.CI.ci_paths import MR_REVIEW_RUNNER
+
+    changes = json.loads(env["CI_SELECTION"])
+    outputs = changes["outputs"]
+    info = report["explanation"]
+    if (
+        changes.get("result") == "success"
+        and outputs.get("verified") == "success"
+        and outputs.get("selection") == "native"
+        and not info.get("warnings")
+        and review_unaffected(report, info.get("paths", {}), info.get("products", []))
+        and (root / MR_REVIEW_RUNNER).is_file()
+        and env.get("GITHUB_OUTPUT")
+    ):
+        with open(env["GITHUB_OUTPUT"], "a") as output:
+            print("review_unaffected=true", file=output)
+
+
 def check(root, env, args):
     preview = "--dry-run" in args
     report = {}
@@ -123,6 +142,8 @@ def check(root, env, args):
             if failures:
                 print(f"Ownership violation: {json.dumps(failures)}", file=sys.stderr)
                 comparison = Comparison(True, "unsafe_omission")
+            else:
+                allow_review_skip(root, env, report)
     except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError):
         comparison = Comparison()
         print(f"Cannot read {args[0]} result.", file=sys.stderr)

@@ -2,6 +2,7 @@ import importlib.util
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 SCRIPT = Path(__file__).parents[1] / "mr_review_tests.py"
@@ -11,6 +12,31 @@ SPEC.loader.exec_module(MODULE)
 
 
 class FocusedCoverageTests(unittest.TestCase):
+    def test_runner_forwards_declared_bundles_and_all_test_options(self):
+        names = {"LibraryTests", "ReaderSnapshotTests"}
+        options = ["--shared", "--os", "27.2", "--record", "never", "--skip-host-tests"]
+        with (
+            patch.object(MODULE, "bundles", return_value=names),
+            patch.object(MODULE, "verified_schemes") as schemes,
+            patch.object(MODULE.os, "execv", side_effect=SystemExit) as execute,
+            patch.object(MODULE.sys, "argv", ["worker", "run", "--", *options]),
+            self.assertRaises(SystemExit),
+        ):
+            MODULE.main()
+        self.assertEqual(names, schemes.call_args[0][1])
+        execute.assert_called_once_with("./test", ["./test", *sorted(names), *options])
+
+    def test_snapshot_coverage_follows_the_declared_bundle_not_a_prefix(self):
+        inventory = {"ReaderSnapshotTests/Icons", "MrReviewOtherSnapshotTests/Icons"}
+        with (
+            patch.object(MODULE, "bundles", return_value={"ReaderSnapshotTests"}),
+            patch.object(MODULE, "load_plan"),
+            patch.object(MODULE, "execution_partition", return_value=(inventory, None)),
+        ):
+            self.assertEqual(
+                MODULE.snapshot_suites(Path.cwd()), {"ReaderSnapshotTests/Icons"}
+            )
+
     def test_new_consumers_or_unclassified_inputs_require_wider_validation(self):
         graph = MODULE.Graph(
             roots={"API": ["Apple/Apps/MrReview/API"]},

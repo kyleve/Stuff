@@ -39,6 +39,7 @@ class XcodeCommandFixture:
             "Testing/flaky_results.py",
             "Testing/grouped_tests.py",
             "Testing/native_graph.py",
+            "Testing/focused.py",
             "Testing/periscope_macro_package.py",
             "Testing/profile_results.py",
             "Testing/snapshot_reports.py",
@@ -97,6 +98,27 @@ class XcodeCommandFixture:
             'exec mise exec -- tuist generate "$@"\n',
         )
         self.expected_xcode_version = (self.root / ".xcode-version").read_text().strip()
+        (self.root / "Apps").mkdir(exist_ok=True)
+        ordinary = ("MrReviewCoreTests", "MrReviewUITests", "MrReviewTests")
+        (self.root / "Apps/Project.swift").write_text(
+            "".join(
+                f'.target(name: "{name}", sources: .paths(["//Apple/Apps/MrReview/{name}/**"])),\n'
+                for name in ordinary
+            )
+        )
+        schemes = self.root / "StuffApps.xcworkspace/xcshareddata/xcschemes"
+        schemes.mkdir(parents=True, exist_ok=True)
+        for scheme, names in [
+            ("MrReview-iOS-Tests", ordinary),
+            ("MrReviewSnapshotTests", ["MrReviewUISnapshotTests"]),
+        ]:
+            entries = "".join(
+                f'<TestableReference skipped="NO"><BuildableReference BlueprintName="{name}"/></TestableReference>'
+                for name in names
+            )
+            (schemes / f"{scheme}.xcscheme").write_text(
+                f"<Scheme><TestAction><Testables>{entries}</Testables></TestAction></Scheme>"
+            )
         (self.root / "Tests").mkdir()
         (self.root / "Tests/Project.swift").write_text(
             'unitTests(name: "ExampleSnapshotTests", sources: .paths(["//Example/SnapshotTests/**"])),\n'
@@ -564,6 +586,25 @@ class XcodeCommandContractTests(unittest.TestCase):
             fixture.command_log(),
         )
 
+    def test_mixed_host_and_ios_request_preserves_unrelated_checks(self):
+        fixture = self.fixture()
+        result = fixture.run(
+            "test",
+            "--skip-architecture",
+            "--no-generate",
+            "--no-build",
+            "WhereTests",
+            "MrReviewHostTests",
+        )
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        for expected in (
+            "Apple/Apps/MrReview/Tools/test.rb",
+            "upgrade_backup_test.rb",
+            "generate_attribution_test.rb",
+            "-only-testing:WhereTests",
+        ):
+            self.assertIn(expected, fixture.command_log())
+
     def test_last_scope_selector_controls_explicit_mr_review_host(self):
         for arguments, host in (
             (["MrReviewHostTests", "--snapshots"], False),
@@ -950,6 +991,26 @@ exec /usr/bin/python3 "$@"
             "Apple/Apps/MrReview/Tools/test.rb",
         ):
             self.assertNotIn(script, log)
+
+    def test_stale_focused_scheme_uses_the_aggregate_without_losing_filters(self):
+        fixture = self.fixture()
+        scheme = (
+            fixture.root
+            / "StuffApps.xcworkspace/xcshareddata/xcschemes/MrReview-iOS-Tests.xcscheme"
+        )
+        scheme.write_text(scheme.read_text().replace("MrReviewTests", "OtherTests"))
+        result = fixture.run(
+            "test",
+            "--skip-architecture",
+            "--skip-host-tests",
+            "--no-generate",
+            "--no-build",
+            "--only",
+            "MrReviewTests/Links",
+        )
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("-scheme Stuff-iOS-Tests ", fixture.command_log())
+        self.assertIn("MrReviewTests/Links", fixture.command_log())
 
     def test_mr_review_retry_preserves_filters_and_mixed_runs_keep_shared_schemes(self):
         for arguments, scheme, identifier in (

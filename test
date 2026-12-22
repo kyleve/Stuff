@@ -348,13 +348,11 @@ fi
 # producers and consumers must keep their shared aggregate scheme names.
 mr_review_selection() {
     [ -z "$BUILD_ARTIFACTS" ] && [ -z "$TEST_ARTIFACTS" ] || return 1
-    local identifier
-    for identifier in ${BUNDLES[@]+"${BUNDLES[@]}"} ${ONLY[@]+"${ONLY[@]}"}; do
-        case "${identifier%%/*}" in
-            MrReviewCoreTests|MrReviewUITests|MrReviewTests|MrReviewUISnapshotTests) ;;
-            *) return 1 ;;
-        esac
-    done
+    if [ "${#BUNDLES[@]}" -eq 0 ] && [ "${#ONLY[@]}" -eq 0 ]; then
+        [ "$RUN_MR_REVIEW" = true ]
+        return
+    fi
+    python3 -m Tools.Testing.focused ${BUNDLES[@]+"${BUNDLES[@]}"} ${ONLY[@]+"${ONLY[@]}"}
 }
 
 skip_default_checks() {

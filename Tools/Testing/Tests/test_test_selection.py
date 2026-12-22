@@ -694,6 +694,11 @@ class SelectionCommandTests(SelectionCommandFixture):
         self.assertEqual(47, result.returncode, result.stdout + result.stderr)
 
     def test_mr_review_app_execution_preserves_both_consumers(self):
+        from contextlib import redirect_stderr
+        from io import StringIO
+        from unittest.mock import patch
+        from Tools.CI.ci_actions_ownership import assess
+
         app = self.root / "Apps/Project.swift"
         # Match the generated unit and snapshot schemes in XcodeCommandFixture.
         siblings = "".join(
@@ -717,6 +722,17 @@ class SelectionCommandTests(SelectionCommandFixture):
         report = self.preview("--base", "HEAD")
         self.assertEqual(["MrReviewTests"], report["selected"])
         self.assertEqual(["MrReviewHostTests"], report["host_tests"])
+        self.assertEqual("review", report["explanation"]["baseline"])
+        with patch("Tools.repository.repository_root", return_value=self.root):
+            self.assertFalse(assess(report, True, 0).violation)
+            assigned = report["explanation"]["effective"]
+            row = next(item for item in assigned if item["suite"] == "MrReviewTests")
+            row["suite"] = "UITests"
+            with redirect_stderr(StringIO()) as errors:
+                self.assertTrue(assess(report, True, 0).violation)
+            self.assertIn(
+                "Expected CircleCI iOS execution for UITests", errors.getvalue()
+            )
         self.write(
             "Apple/Apps/MrReview/App/attribution-sources.json",
             '{"output":"Apple/Apps/MrReview/App/Resources/attribution.json"}',

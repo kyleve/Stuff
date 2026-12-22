@@ -46,7 +46,18 @@ def matches_workers(by_name, jobs_config, decision, *, unchanged_night=False):
     if unchanged_night and decision.selection != "reused":
         return False
     flags = step_flags(decision.outputs(), unchanged_night=unchanged_night)
-    flags["run_review_tests"] = str(decision.review_available).lower()
+    # Linux cannot evaluate SwiftPM. Require a positive result from this
+    # attempt's Mac comparison before accepting two skipped reader steps.
+    marker = "Verified unaffected Mr Review inputs"
+    mac = by_name[jobs_config["job_names"]["test-macos"]]
+    proofs = [s for s in mac.get("steps", []) if s["name"] == marker]
+    skipped = bool(proofs) and completed_step(proofs, marker)
+    if proofs and not (
+        completed_step(proofs, marker, required=False)
+        or (skipped and decision.selection == "native" and decision.review_available)
+    ):
+        return False
+    flags["run_review_tests"] = str(decision.review_available and not skipped).lower()
     for name, flag in jobs_config["workers"].items():
         expected = "success" if flags[flag] == "true" else "skipped"
         if by_name[name]["conclusion"] != expected or (

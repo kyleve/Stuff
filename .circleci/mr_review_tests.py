@@ -12,7 +12,9 @@ import xml.etree.ElementTree as ET
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from Tools.CI.ci_paths import MR_REVIEW_ROOT
-from Tools.repository import PROJECT_MANIFESTS, repository_root
+from Tools.repository import repository_root
+from Tools.Testing.focused import bundles, verified_schemes
+from Tools.Testing.native_graph import attribution_configs
 from Tools.Testing.snapshot_shards import (
     DEFAULT_PLAN,
     execution_partition,
@@ -22,24 +24,15 @@ from Tools.Testing.snapshot_shards import (
 from Tools.Testing.test_selection import (
     Graph,
     MR_REVIEW_HOST,
-    declarations,
     read_package,
     read_projects,
 )
 
 
-def bundles(root: Path) -> set[str]:
-    return {
-        name
-        for project in PROJECT_MANIFESTS
-        for name in declarations((root / project).read_text())
-        if name.startswith("MrReview") and name.endswith("Tests")
-    }
-
-
 def snapshot_suites(root):
     inventory, _ = execution_partition(load_plan(DEFAULT_PLAN), root)
-    suites = {suite for suite in inventory if suite.startswith("MrReview")}
+    expected = bundles(root)
+    suites = {suite for suite in inventory if suite.partition("/")[0] in expected}
     if not suites:
         raise ValueError("No Mr Review snapshot suites found")
     return suites
@@ -51,6 +44,7 @@ def validate_scope(root):
         ["git", "ls-files", "-z", "--", MR_REVIEW_ROOT + "/", "mr-review"], cwd=root
     )
     graph = Graph.read(read_package(root), *read_projects(root))
+    graph.add_attribution(attribution_configs(root))
     selection = graph.select([os.fsdecode(path) for path in paths.split(b"\0") if path])
     validate_selection(selection, bundles(root))
 
@@ -93,9 +87,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("hydrate")
+    commands.add_parser("run").add_argument("options", nargs=argparse.REMAINDER)
     commands.add_parser("verify").add_argument("junit", type=Path)
     args = parser.parse_args()
     root = repository_root(__file__)
+    if args.command == "run":
+        names = bundles(root)
+        verified_schemes(root, names)
+        os.execv("./test", ["./test", *sorted(names), *args.options[1:]])
     suites = snapshot_suites(root)
     if args.command == "hydrate":
         validate_scope(root)

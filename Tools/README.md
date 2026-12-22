@@ -334,8 +334,10 @@ This route is prepared for the reader. Until its host runner at `Apple/Apps/MrRe
 If every change outside eligible documentation is under `Apple/Apps/MrReview/` or is the root `mr-review` launcher, both providers select Mr Review. This includes a code change accompanied by a named plan revision. Documentation alone still gets the cheaper path. Symlinks, submodules, cross-product moves and shared code or build inputs require full CI. A change to the selection logic itself runs full CI.
 
 - GitHub checks guidance, lint, attribution and architecture. It runs the Mac checks, builds Catalyst and verifies the web assignment. Tool Tests and unrelated host and rule tests skip. A failed classifier restores the full jobs.
-- CircleCI uses one Mac to build the focused unit and snapshot schemes. It hydrates the product’s image references, checks the dependency graph and verifies the executed bundles and snapshot suites. Other apps, installer fixtures and snapshot shards stay out of this job.
+- CircleCI uses one Mac to build the focused unit and snapshot schemes. Literal target source paths identify the bundles. The generated schemes must list those exact tests. It hydrates the product’s image references, checks the dependency graph and verifies the executed bundles and snapshot suites. Other apps, installer fixtures and snapshot shards stay out of this job.
 - Manual full gates still exercise the whole repository. Use them when a change needs wider integration coverage.
+
+For a native edit outside the reader, the GitHub Mac checks the prospective merge. It can skip the reader’s package, renderer and Catalyst work together only when all inputs are accounted for and none reaches the reader. Shared dependencies, package metadata, missing graph evidence and full runs retain both steps. Reuse requires the successful skip marker or both checks on the same attempt.
 
 ### Reusing PR validation on main
 

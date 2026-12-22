@@ -719,7 +719,8 @@ fi
         commands = [
             s["run"]
             for s in steps
-            if s.get("if") == "hashFiles('Apple/Apps/MrReview/Tools/test.rb') != ''"
+            if s.get("if")
+            == "hashFiles('Apple/Apps/MrReview/Tools/test.rb') != '' && steps.review-skip.outcome != 'success'"
         ]
         self.assertIn("mise exec -- ruby Apple/Apps/MrReview/Tools/test.rb", commands)
         self.assertIn("-scheme MrReview", "\n".join(commands))
@@ -960,6 +961,7 @@ fi
         jobs = {job["name"]: (key, job) for key, job in self.github["jobs"].items()}
         # GitRepository includes the Mr Review runner in every checkout.
         values["hashFiles('Apple/Apps/MrReview/Tools/test.rb')"] = "present"
+        values["steps.review-skip.outcome"] = "skipped"
         expected = {
             **decision,
             "run_web": "true",
@@ -1471,21 +1473,16 @@ fi
             self.assertIn("check_swift_inputs", self.continued["jobs"][job]["steps"])
 
     def test_review_job_runs_all_and_only_product_bundles(self):
-        names = {
-            "MrReviewCoreTests",
-            "MrReviewUITests",
-            "MrReviewTests",
-            "MrReviewUISnapshotTests",
-        }
         steps = self.continued["jobs"]["mr-review-ios"]["steps"]
         command = next(
             step["run_with_timeout"]["command"]
             for step in steps
             if "run_with_timeout" in step
         )
-        self.assertEqual(command.split()[0], "./test")
-        self.assertTrue(names)
-        self.assertEqual(set(command.split(" --", 1)[0].split()[1:]), names)
+        self.assertTrue(
+            command.startswith("python3 .circleci/mr_review_tests.py run -- ")
+        )
+        self.assertNotIn("Tests", command)
         self.assertIn("--record never", command)
         self.assertIn("--skip-host-tests", command)
         for check in ("mr_review_tests.py hydrate", "mr_review_tests.py verify"):

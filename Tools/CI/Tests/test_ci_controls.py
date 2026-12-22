@@ -18,6 +18,62 @@ CIRCLE = JOBS["circleci"]
 
 
 class ControlTests(unittest.TestCase):
+    def test_skip_needs_a_complete_graph_and_unrelated_changes(self):
+        from Tools.CI.ci_actions_ownership import allow_review_skip
+        from Tools.CI.ci_paths import MR_REVIEW_RUNNER
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            runner = root / MR_REVIEW_RUNNER
+            runner.parent.mkdir(parents=True)
+            runner.touch()
+            output = root / "outputs"
+            path = "Apple/Apps/Fourth/App/Sources/View.swift"
+            entry = dict(
+                kind="owned", products={"Fourth": []}, chains={"ReaderTests": []}
+            )
+            info = dict(
+                paths={path: entry}, products=["MrReview", "Fourth"], warnings=[]
+            )
+            report = dict(
+                mode="affected",
+                selected=["ReaderTests"],
+                host_tests=[],
+                changed_paths=[path],
+                explanation=info,
+            )
+            for selection, change in [
+                ("native", {}),
+                ("native", dict(mode="full")),
+                ("native", dict(host_tests=["MrReviewHostTests"])),
+                ("native", dict(changed_paths=[path, "Unknown"])),
+                ("native", dict(explanation=dict(info, products=[]))),
+                (
+                    "native",
+                    dict(
+                        explanation=dict(
+                            info, paths={path: dict(entry, products={"MrReview": []})}
+                        )
+                    ),
+                ),
+                ("full", {}),
+                ("nightly", {}),
+                ("review", {}),
+            ]:
+                output.write_text("")
+                changes = dict(
+                    result="success",
+                    outputs=dict(selection=selection, verified="success"),
+                )
+                env = dict(CI_SELECTION=json.dumps(changes), GITHUB_OUTPUT=str(output))
+                allow_review_skip(root, env, dict(report, **change))
+                expected = (
+                    "review_unaffected=true\n"
+                    if selection == "native" and not change
+                    else ""
+                )
+                self.assertEqual(output.read_text(), expected)
+
     def test_dependency_setup_matches_consumers_and_preserves_lint(self):
         rows = controls(ROOT, JOBS, Decision("tools", ""))
         for groups, npm, bundler in (

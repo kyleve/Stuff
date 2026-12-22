@@ -116,6 +116,28 @@ class ActionsEvidenceTests(unittest.TestCase):
                 step("Verified tool groups " + decision.tool_groups)
             )
 
+    def test_skipped_reader_checks_need_a_native_mac_proof_in_the_same_attempt(self):
+        for mode in ("native", "review"):
+            self.populate(Decision(mode, "", review_available=True))
+            steps = self.jobs["Build & Test (macOS)"]["steps"]
+            reader = [step for step in steps if "Mr Review" in step["name"]]
+            self.assertEqual(len(reader), 2)
+            for step in reader:
+                step["conclusion"] = "skipped"
+            self.assertIsNone(self.select())
+            proof = dict(
+                name="Verified unaffected Mr Review inputs",
+                status="completed",
+                conclusion="success",
+            )
+            steps.append(proof)
+            self.assertEqual(self.select() is not None, mode == "native")
+            reader[0]["conclusion"] = "success"
+            self.assertIsNone(self.select())
+            reader[0]["conclusion"] = "skipped"
+            steps.append(proof)
+            self.assertIsNone(self.select())
+
     def test_reuse_rejects_another_group_or_invalid_pipeline(self):
         self.populate(Decision("tools", "", tool_groups="Reports Testing"))
         self.assertIsNotNone(self.select())
