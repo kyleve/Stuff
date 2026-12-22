@@ -1,6 +1,6 @@
 # 05 — Retire duplicated rules and investigate weekly fallbacks
 
-A Reports-only PR should run the Reports tests and any tests that consume the changed code, plus applicable lint and safety checks. It should keep the familiar required job names. If the selector cannot prove the boundary, run the broader checks and explain why. The weekly PR should show how often this happened and where a fix could help.
+A Reports-only PR should run the Reports tests and any tests that consume the changed code, plus applicable lint and safety checks. It should keep the familiar required job names. If the selector cannot prove the boundary, run the broader checks and explain why. For web changes, run the affected sites on CircleCI macOS. Skip the web worker when the changed inputs have no web consumers. The weekly PR should show what ran, how much it cost and where a fix could help.
 
 - Status: ready
 - Depends on: [04 · Apple and specifications](04-apple-and-specifications.md) and the [01 evidence contract](01-explain-ownership.md)
@@ -8,7 +8,7 @@ A Reports-only PR should run the Reports tests and any tests that consume the ch
 
 ## Deliverable
 
-Use verified suite assignments to remove redundant selection rules. Try one hosted comparison of the combined and split web job. Extend the existing [CI cost report](../../CI_COST.md) to distinguish checks that ran less work, intentional full runs, failures and missing evidence. Prepare a separate fix PR for a reproducible cause.
+Use verified suite assignments to remove redundant selection rules. Move web execution to CircleCI macOS behind **Web Checks & Tests**. Use a single web Mac per attempt, including when both Flyover and Mosaic run. Extend the existing [CI cost report](../../CI_COST.md) to distinguish checks that ran less work, intentional full runs, failures and missing evidence. Prepare a separate fix PR for a reproducible cause.
 
 Prepare comparisons and ship the collector even if the first ordinary PR or changed-main nightly after phase 01 has yet to run. Wait for both before enabling any reduction. Wait for the collector to reach main before changing the weekly automation. Record missing evidence beside each pending decision. Reject proposals that lose coverage.
 
@@ -27,7 +27,7 @@ Today's `ci_suites.assignments` can remove duplicate assignments after picking a
 | Illustrative edit after 04 | Coverage after proof | Why the result might widen |
 | --- | --- | --- |
 | `Tools/Reports/ci_cost_selection.py` | Reports plus all downstream tests under the existing tool check | A test importing the reader in another group adds that group. A dynamic caller with unknown scope keeps broad coverage. |
-| Flyover CSS and a Bumper rule test | Lint, tool consumers, web and Bumper | Adding a native consumer also requires CircleCI. |
+| Flyover CSS and a Bumper rule test | Lint, tool consumers, web and Bumper | An iOS consumer adds iOS tests on CircleCI. |
 | Installer site input | Web and affected native snapshots | A generated fixture crosses the platform boundary. |
 | `Tools/Testing/Tests/test_snapshot_shards.py` | Proven test group and all consumers | Missing mode evidence, a rename or a shared launcher keeps broad coverage. |
 
@@ -39,24 +39,52 @@ For executables, carry the old and new path and Git mode through the raw diff, l
 
 Remove a superseded branch only after matching the execution and evidence checks. Retain the independent safety checks including `Graph.validate_shortcuts`, audit costs on existing workers and a way to request full validation. Gaps warn and widen. Invalid declarations and unsafe omissions still block after full validation. A worker migration needs the same coverage on its required platforms and measured benefit. Leave unproven Linux candidates on the current workers.
 
-### 3. Try the web split once
+### 3. Run selected web suites on one CircleCI Mac
 
-On [the #807 retry](02-web-workspaces.md#browser-cost-on-807), the combined job finished 13 seconds before its timeout. A projection saved 3m53s of web elapsed time at a cost of 1m41s of extra Mac time. A longer queue could erase the gain. [Q-06](README.md#q-06) authorizes one actual matched comparison during execution.
+[The full run on #808](README.md#why-move-the-selected-web-work) took 5m 21s on CircleCI macOS. The owner accepts a longer job when both browser suites run. [Q-06](README.md#q-06) retires the proposed split experiment. Share checkout, installation and verification across the selected sites.
 
-Use a temporary read-only workflow limited to one marked push on a non-main branch before opening its PR. If the implementation PR is already open, point a temporary benchmark ref with no PR at that exact commit. Check the current triggers first. Keep the ordinary manual full gate, publication, secrets and iOS out of the benchmark. Restrict the trial to its first run attempt.
+#### Which sites should run?
 
-At that same SHA, run the grouped arm first. Once it finishes or times out, run both split jobs together unless canceled. Match Mac labels, pins, cache state, timeouts and broad web inputs. Isolate concurrency and output paths. Record any contention. No repeat to improve a result.
+Today an unrelated WhereCore edit still starts Flyover browsers. The same edit can safely skip all web execution once the selector proves there is no web consumer. A file under Apple code can also be a web fixture. Follow the consumer chain before making that decision.
 
-| Arm | Hosted Mac work | Measure |
+These are the expected results for isolated changes after 04. A site includes its type check, units and every configured browser project. Retain applicable lint, tools, native and publication checks separately.
+
+| Input | Sites on CircleCI macOS | Coverage to verify |
 | --- | --- | --- |
-| Current | One worker executes the combined sequence | Queue through final verification and total occupied runner time |
-| Proposed | One worker for checks, units and Flyover, another for Subway Mosaic build and browsers | Last completion including both queues and verification, plus summed runner time |
+| WhereCore `BuildInfo.swift` with no web consumer, or a Reports-only calculation | None | No web worker or browser run. Retain the owning tests and any dependencies needed for lint or host checks. |
+| `Web/Flyover/src/` or its browser tests | Flyover | Run the real shell and atlas loader once. |
+| `Web/SubwayMosaic/src/` or its rendering tests | Subway Mosaic | Editor lint, both publication layouts and the production build including rendering references. |
+| `Web/InstallerKit/src/pages/apps/index.astro` | InstallerKit | Include the generated HTML and `ToolsSnapshotTests` on the native path. Skip Playwright installation for this site. |
+| Flyover and Mosaic together | Both | Union their suites once. Retain native tests for any native consumers. |
+| Shared npm lockfile, workspace manifest, shared launcher or uncertain ownership | All | Preserve broader validation, including native work where required. Record the cause. |
 
-Keep actual loader and shell coverage consistent with the selected host route. Preserve additional workspace scripts, the editor Pages base `/Stuff/subway-tile/`, `--workers=2` and browser installation. Compare actual case IDs per project, skips, retries, failures, diagnostics and child results. Compare queue, repeated setup, run and cleanup, slowest worker's timeout margin and estimated effect on the whole PR using the same other job durations. Record runner availability and distinguish a measured web result from an estimated PR finish.
+Use the workspace roots and scripts from `package.json`, configured Playwright projects and the consumer walk from 03. Extend `ci_suites` and the selection outputs with a versioned list of required suites and environments. Distinguish a verified empty list from a missing list. Explain the path to each consumer and the proposed and effective provider in text and JSON. Discover a new workspace from registration. An unsupported script or project must never silently disappear from full coverage.
 
-Prefer a split only for equivalent coverage with a clear gain such as several minutes saved on the critical path or several minutes of restored timeout margin for a small increase comparable to the projection. A single comparison cannot establish long-term reliability. Keep the combined job for marginal, incomplete or conflicting results. Record both links, measurements, limitations and the decision. That completes the experiment even if inconclusive. Remove the temporary trigger, benchmark jobs and any temporary ref before final publication.
+Exercise both directions across roots. [Flyover’s catalog test](../../Web/Flyover/tests/catalog.test.ts) reads the shared `manifest-v1.json` under the Apple family after 04. Its [browser server](../../Web/Flyover/tests/browser/server.mjs) uses the Python site builder. [InstallerKit’s test](../../Web/InstallerKit/tests/site-data.test.ts) calls Python and reads shared fixtures. Change each dependency in turn. Add a second consumer and prove it joins the assignment. Recheck both sides of renames and model-only, docs-only and mixed changes.
 
-If adopted, preserve `Web Checks & Tests` as the required result. Verify each expected child and its attempt before passing or reusing it. Test cancellation, one failed or absent arm, a retry, focused editor coverage and the no-web route. Update the completion and reuse readers with the workflow. The experiment never counts as validation or a recurring weekly control.
+When Flyover is omitted, skip its host shell and loader too. For a selected Flyover site, run both on the host if assigned there, otherwise on the web worker. Suppress the shell’s nested units only when web CI owns them. Preserve local command behavior. Run the two Mosaic publication cases through tool discovery when selected there, otherwise in web. Remove unnecessary host npm setup only after checking other host consumers.
+
+#### Move execution without changing the required check
+
+Keep the required GitHub **Web Checks & Tests** result. For example, a Flyover stylesheet change can produce **Validation skipped** for iOS. CircleCI still runs Flyover on a Mac. GitHub verifies the web results for that merge tree and attempt. The iOS status and an older green web run cannot satisfy this check.
+
+1. **Select before allocating a web Mac.** In `ci_circleci`, carry web scope through the setup handoff independently of native `validation_scope`. Use pinned Git objects in the sparse checkout. A separate web workflow in [the continuation](../../.circleci/continue.yml) keeps the exact iOS job set intact. Skip the web worker for proven empty or reused work. Keep SwiftPM on an existing Mac. If a reduction requires unavailable graph evidence, retain broad web coverage. A Mac discovering a missing consumer must block success.
+2. **Test the right checkout.** For PRs, fetch the prospective merge, verify its base and head parents and record its tree. Require the GitHub merge tree to match. Bind main and manual runs to their exact source and configuration revisions. Resolve any missing input to full coverage on the correct tree before starting work. An unverifiable checkout cannot pass.
+3. **Run selected sites in one job.** Reuse `m4-pro-medium` (`m4pro.medium`), repository tool pins and a single `npm ci`. Enforce 30 minutes of wall time for the job, including setup. A silence timeout alone cannot bound a busy test. Budget for queueing separately in the verifier. Install browsers only for selected projects. Explicitly hydrate Mosaic’s Git LFS PNGs and reject pointers before rendering. The existing [fixture](../../Web/SubwayMosaic/tests/browser/renderings.spec.ts) fetches them only on GitHub. When both browser suites are selected, run Flyover then Mosaic on the same Mac. Keep two Playwright workers within each suite, the editor’s `/Stuff/subway-tile/` base, existing references and pixel tolerances. Retain failure images, traces and suite reports.
+4. **Prove coverage before switching.** Make `ci_observation`, the npm shell and job catalog understand real CircleCI identities. Check actual child results against independently expected suites. Compare test IDs per project, expected skips, retries, failures and artifacts. Record a versioned result even on failure where possible. The benchmark supplied synthetic GitHub variables to the recorder. Those records cannot validate a PR. Compare focused and full results against the current jobs on the same tree before replacing GitHub execution. Enable each site exclusion separately after verifying the [coverage floor](#1-establish-the-coverage-floor) and the new provider.
+
+#### What makes the required check pass?
+
+Keep the GitHub job as a Linux verifier. When web work is required, match it to one successful setup and web workflow using the CircleCI bot status and read-only API checks from `ci_native_evidence`. Verify access to the result from an unprivileged PR job before switching. Never expose controller credentials to PR code. Before cutover verify PRs including forks, `NO-CI`, main pushes, manual gates and the changed-main nightly. Preserve intentional skips. If a required route lacks a safe trigger or verifiable result, keep the current workflow in place until resolved.
+
+Bind the result to repository, event, PR and base/head where applicable, checkout tree, policy and config revisions, assigned suites, pipeline, setup job, workflow and worker IDs. Record the consuming GitHub run and attempt. Verify every expected project, worker and result exactly once. Bound polling and artifact reads. A delayed green result from an older attempt cannot override a failed retry. Fail on missing, stale, ambiguous, duplicate, canceled or incomplete proof. Link the jobs and failure artifacts. Do not silently switch runners after a failure.
+
+- On a PR or main push, require one fresh matching CircleCI setup for the triggering event. Pin its pipeline and workflow IDs before reading results. For fresh execution require the same pipeline for native and web evidence. A SHA match alone cannot identify an attempt. If a retry has no unique fresh match, fail and start a new paired validation. Never search back for an older green status.
+- For an empty assignment, compare the explicit empty set from the verified setup handoff against the independently computed GitHub expectation. A missing output, skipped job or absent web artifact proves nothing. Widen before dispatch if uncertain. Block a demonstrated omission.
+- For reuse, the new setup must reference the earlier validated head and tree, GitHub attempt and CircleCI pipeline with its native and web results. Recompute the assignments and recheck both providers’ original proof, including web even if iOS skipped. Preserve the [documentation and landed-tree rules](01-explain-ownership.md#keep-documentation-reuse-honest). Missing prior evidence requires fresh work.
+- For paired manual full gates, pass the fresh CircleCI pipeline ID to the GitHub dispatch and verify the manual trigger, full flag and pinned revision. For the changed-main nightly, extend `ci_nightly_native` to identify the web workflow from its single full CircleCI pipeline. Pass that identity to the GitHub verifier. Require both web and native results for **Nightly coverage**. Avoid a second dispatch or a dependency that waits for the verifier before releasing the pipeline ID. Keep daily audience builds, captures and archives independent.
+
+Update `ci_actions_evidence`, `ci_controls`, `ci_followup`, `ci_merge_validation` and the nightly readers together. Document the new manual gate order, pipeline ID and web result in [the CI guide](../../.agents/references/environments.md#full-build--test-macos-only) and [Tools](../../Tools/README.md). Compare immutable results only. Test reversed completion order, a superseded head and overlapping retries with deterministic fixtures. Reassess protocol verification if implementation introduces shared mutable state or new coordination.
 
 ## What counts as avoided work
 
@@ -66,10 +94,13 @@ Start with [the existing entry point](../../Tools/ci_cost.py) and `Tools/Reports
 
 | Evidence | Where to retain it | Use |
 | --- | --- | --- |
-| CircleCI workflows | In `ci_cost_circleci` retain pipeline, trigger, revision, PR, workflow and job IDs through `_charges` and `_check`. Join Insights by unique workflow ID. | Charge every setup, native workflow and retry once. Keep workflow creation weeks for totals and pipeline start weeks for PR cohorts. Explain boundary differences. |
+| CircleCI workflows | In `ci_cost_circleci` retain pipeline, trigger, revision, PR, workflow and job IDs through `_charges` and `_check`. Join Insights by unique workflow ID. | Charge each setup, native and web workflow attempt once. Keep workflow creation weeks for totals and pipeline start weeks for PR cohorts. Explain boundary differences. |
 | CircleCI diagnostics | Read `comparison/setup-decision.json` and `comparison/builder-decision.json` for the actual jobs, including failed attempts. | Setup and continuation have different workflow IDs. Match each to its own workflow, the same pipeline and the recorded setup job when available. |
+| Web execution | Match the web workflow and verified results to the setup assignment and the GitHub verifier. | Keep the declared sites, actual suites, worker IDs, credits and elapsed time. Separate empty scope from missing proof. |
 | Native execution | Extend `ci_cost_selection._verified` to retain verified `comparison/coverage.json` v3 inventory counts and actual lists. | Match event, setup, revision, provider, environment and all job IDs. Preserve historical scope labels for older records without awarding avoidance. |
 | GitHub | Keep run and attempt IDs in `ci_cost_actions`. Use immutable run and job SHAs plus the classifier's PR, base and tree markers from `ci_actions_evidence`. Historical PR associations can disappear or point to a newer head. Read `classification-<attempt>/classification.json`. | Match repository, PR, head, merge checkout, classifier and attempt separately. Show GitHub reasons with elapsed time and links. Never assign a CircleCI charge by matching SHA alone. |
+
+In `ci_cost_circleci` update workflow discovery, `PR_WORKFLOWS`, `_charges`, `_clean`, `_controls`, `_check` and `pr_checks` together. Count setup, iOS and every web attempt once per workflow ID under one PR pipeline. A successful iOS shortcut alone cannot establish time to success. Use the last required completion of the first compatible successful set. Preserve historical two-workflow runs and weeks with no web jobs. Check the expected workflows at that revision before accepting a control. Update [the report definitions](../../CI_COST.md#how-to-read-the-weekly-audit) once with the collector. Explain that a native skip can still incur web charges. Keep subsequent weekly writes inside the marked block.
 
 The GitHub Mac can find an unsafe omission in the prospective merge after Linux classification succeeds. In `ci_actions_ownership` record the preview and any inventory fallback with the existing decision writer. Pass the PR number to the step. Preserve both outcomes in bounded files under a separate attempt-specific artifact, uploaded even after failure when possible. Distinguish a proven violation, unavailable evidence and an unrelated host failure. Keep the existing final failure check independent of diagnostics. If the host was not assigned, expect no Mac result. Missing required diagnostics reduce reporting coverage only.
 
@@ -84,7 +115,8 @@ Show these trends with sample sizes and links to representative attempts. No spe
 | Selection mix | Count full, affected, skipped, focused and unknown once per PR pipeline. Show missing evidence and distinguish intentional full scope from a fault. |
 | Fallback rate | Count PR checks with at least one verified fallback divided by all PR checks. Show unknowns separately. Rank recurring stage, cause and path by distinct checks and associated credits. Avoid counting a builder echo of setup as another failure. |
 | Native avoidance | For unambiguous successful ordinary full and affected checks, divide summed full inventory minus summed actual coverage by summed full inventory. Report unit bundles and snapshot suites separately with mean executed counts and verified sample size. |
-| Monetary estimate | Retain the median of existing successful manual full controls at the same revision. Require one successful setup and one successful iOS workflow on each side. Report matched differences including losses and unmatched counts. |
+| Web avoidance | Count verified PR checks by number of sites selected and mark full runs. Separate full controls and unknowns. Compare verified executed suite identities with the same revision’s full web inventory. Show excluded samples. Among verified web jobs show how many ran both browser suites and their median elapsed time. Missing evidence stays unknown. |
+| Monetary estimate | Compare with the median of existing manual full controls at the same revision, web tree and policy. Both sides need one clean, verified set of expected workflows, including full web on the control and proof of any empty PR selection. Count unmatched checks separately and include losses. |
 
 These illustrative PR checks all appear to run full. Only the second has a recorded fallback.
 
@@ -119,14 +151,16 @@ Run from the repository root on each relevant commit. Use the full and named tes
 | --- | --- | --- |
 | R-01–04, R-09–10 | Run CI, Testing, Reports and affected consumer suites plus `python3 -m unittest discover -s .circleci/Tests -p 'test_*.py'`. Replay step 2, mixed native edits, invalid declarations, missing outputs, a docs follow-up, merge, manual and changed-main nightly. | Old and new decisions reconcile per consumer. Only proven omissions pass. Missing evidence prevents reuse. No iOS work leaves CircleCI. |
 | R-03, R-09 | Run `./test --audit-ownership --json` five times against the post-move baseline, `./test --dry-run --json`, `./test`, `./snapshot-shards check` and workflow fixtures for missing, wrong-attempt, repeated or canceled children. | Record median audit cost, gaps and job links. Required identities and forced full coverage survive. Defective proof cannot pass. |
-| R-10, X-05 | Evaluate step 3 once. Inspect grouped and split results and verify cleanup in the diff. | Evidence supports adopting or retaining the grouping. No ongoing experiment or new per-module job. |
-| R-04, R-08 | Use offline fixture providers for the retry above, setup failure, intentional full, Linux success with a Mac-only omission, comparison-only full, verified empty worker, missing report, bad ID, stale attempt, duplicate charge, week boundary, negative savings and failed pagination. | Exact denominators and totals. Unknown evidence stays visible. Incomplete required data leaves the prior file byte-identical. |
+| R-01, R-03, R-09–10 | Run `./test --explain <path> --json` for [each site and cross-root fixture](#which-sites-should-run). Compare pinned mixed diffs, `ci_suites` and both provider records. Remove a consumer, a browser project or a publication result in turn. | Exact verified union. Unrelated native edits allocate no web Mac. Each omission blocks. Shared and unknown inputs stay broad. |
+| R-03, R-09–10, X-05 | Exercise [the verifier](#what-makes-the-required-check-pass) on focused Flyover, Mosaic, installer, mixed, full and empty routes. Check the merge tree, setup and job IDs, failed setup, unprivileged read failure, conflicting empty scopes, missing LFS files, late success, cancellation, retry, reuse and one nightly pipeline. | Same cases, skips, environments and outputs before switching. No synthetic identities, stale success, duplicate host work or changed images. Required check and iOS proof remain intact. |
+| R-10, X-05 | Inspect the step 3 workflow and reports for no site, one site, both browser suites and a full run. Fail the second suite in a fixture. | Empty selections and verified reuse allocate no web Mac. Each fresh web attempt uses one CircleCI Mac, one install and every selected suite. Either browser failure blocks success. No split or benchmark trigger. |
+| R-04, R-08 | Use offline fixture providers for the retry above, setup failure, intentional full, Linux success with a Mac-only omission, comparison-only full, verified empty worker, missing report, bad ID, stale attempt, duplicate charge, same head with a different merge tree, web-only failure after an iOS skip, web retry, historical and no-web weeks, week boundary, negative savings and failed pagination. | Exact denominators and totals. Unknown evidence stays visible. Incomplete required data leaves the prior file byte-identical. |
 | R-08, X-04 | Preview `python3 -m Tools.ci_cost` with authenticated provider CLIs. In a disposable checkout run `python3 -m Tools.ci_cost --write` twice on frozen responses. Compare all workflow IDs and credits with the provider export. | Five complete weeks reconcile, stable repeated output, unchanged unmarked history, no dispatch or guessed GitHub rate. |
 | R-08, X-04 | Simulate clear, ambiguous, already-fixed, already-open and failed-fix branches with fake PR writes. Run `mise exec -- npm run lint`, `./shellcheck` and `mise exec -- ./sync-agents --check`. Inspect the draft and verify step 6 on main. | One report, at most one PR per distinct proven fix, no automatic merges. Pending deployment and first live audit remain explicit. |
 
 ## Recovery
 
-Restore a broader route and revert the affected routing, workflow and proof changes together. Recheck cancellation and reuse before trying again. If collection fails, keep the last valid report. Restore the previous automation settings if its update fails. On retry, reconcile both PRs and the week before editing. Never use a diagnostic to authorize a skip.
+If a site exclusion loses coverage, restore all sites. If provider verification fails, block the check and restore GitHub web execution with its matching catalog and readers in one revert. Disable the corresponding CircleCI web route at the same time. Keep iOS on CircleCI. For other reductions restore a broader route and revert the affected routing, workflow and proof changes together. Recheck cancellation and reuse before trying again. If collection fails, keep the last valid report. Restore the previous automation settings if its update fails. On retry, reconcile both PRs and the week before editing. Never use a diagnostic to authorize a skip.
 
 ## User stories and requirements
 
@@ -134,22 +168,25 @@ Restore a broader route and revert the affected routing, workflow and proof chan
 
 ## Not required and explicitly avoided
 
-[All exclusions](README.md#not-required-and-explicitly-avoided) apply. No second scheduler, automatic merge, speculative savings or recurring benchmark.
+[All exclusions](README.md#not-required-and-explicitly-avoided) apply. No second web Mac, split experiment, second scheduler, automatic merge, speculative savings or recurring benchmark.
 
 ## Decisions and revisions
 
-2026-12-22 — [Q-01](README.md#q-01) authorizes separate reproducible fixes. [Q-02](README.md#q-02) and [Q-03](README.md#q-03) protect coverage and hosted iOS. [Q-06](README.md#q-06) permits one comparison and modest overhead for a meaningful gain. [Q-07](README.md#q-07) sets the Reports boundary while preserving required checks.
+2026-12-22 — [Q-01](README.md#q-01) authorizes separate reproducible fixes. [Q-02](README.md#q-02) and [Q-03](README.md#q-03) protect coverage and hosted iOS. [Q-07](README.md#q-07) sets the Reports boundary while preserving required checks.
+
+2026-12-22 — [Q-09](README.md#q-09) selects CircleCI macOS and per-site execution in 05. The revised [Q-06](README.md#q-06) cancels the split comparison and keeps both browser suites on the same Mac.
 
 ## Progress
 
 - [ ] Reconcile live comparisons, current inventories and evidence for each rule.
-- [ ] Apply verified reductions and record the single web comparison and decision.
+- [ ] Verify the web worker and required check before changing providers. Adopt per-site selection and other reductions one proven rule at a time.
+- [ ] Verify combined and focused runs use one web Mac each and proven skips allocate none. Replay the new nightly in fixtures before cutover. After merge inspect the first live changed-main nightly under the new workflow, separately from the precondition in step 1.
 - [ ] Implement and reconcile weekly reporting. Exercise the remediation branches.
 - [ ] Review and publish with evidence. Update the existing automation after merge and verify the first live report.
 
 ## Execution record
 
-No implementation, hosted comparison or automation change yet. Record separate outcomes for each rule, experiment, collector and live follow-up.
+The provider measurements are planning evidence. No phase 05 implementation or automation change yet. Record separate outcomes for each rule, the web migration, collector and live follow-up.
 
 ## Resume point
 

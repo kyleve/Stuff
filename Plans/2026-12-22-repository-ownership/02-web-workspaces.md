@@ -54,7 +54,7 @@ Keep the path moves and job cleanup in separate commits. Use the [phase 01 inven
 
 The [Flyover command regression](../../Shared/Flyover/Tools/Tests/flyover_test.sh) also invokes the workspace unit suite. A broad web job can already run those units. Phase 01 records both calls. In 02, preserve the shell build and loader regressions and run the units once per required environment. Keep local unit coverage. Confirm that failure in either suite still fails CI. Check focused, mixed and nightly routes for the same overlap in Subway Mosaic and its publication tests. Compare identities, environments and results before removing any duplicate.
 
-The [first web attempt on #807](https://github.com/kyleve/Stuff/actions/runs/51087976300/job/157750950059) hit its 20-minute limit. [The retry](https://github.com/kyleve/Stuff/actions/runs/51087976300/job/157771263594) finished in 19m47s. Use the current workers in 02. Measure queue time, setup, each browser workload, runner minutes, elapsed time and timeout headroom. Estimate the effect of a split from those timings, labeling assumptions about queueing and repeated setup. [Phase 05](05-weekly-audit.md) owns any hosted comparison and decision to split. Leave the installer’s native snapshots on CircleCI throughout.
+The [first web attempt on #807](https://github.com/kyleve/Stuff/actions/runs/51087976300/job/157750950059) hit its 20-minute limit. [The retry](https://github.com/kyleve/Stuff/actions/runs/51087976300/job/157771263594) finished in 19m47s. Use the current workers in 02. Measure queue time, setup, each browser workload, runner minutes, elapsed time and timeout headroom. Estimate the effect of a split from those timings, labeling assumptions about queueing and repeated setup. The original proposal left any hosted comparison to 05. [Q-06](README.md#q-06) records the later decision to keep one web Mac. Leave the installer’s native snapshots on CircleCI throughout.
 
 ### 5. Check each boundary before proceeding
 
@@ -124,15 +124,15 @@ The [timeout](https://github.com/kyleve/Stuff/actions/runs/51087976300/job/15775
 
 The retry had 13 seconds of headroom. Both attempts used 40m15s of runner time combined. The [separate host command](https://github.com/kyleve/Stuff/actions/runs/51087976300/job/157750950234) took about 12 seconds including repeated Flyover units.
 
-An illustrative split holds retry workloads fixed and assumes each Mac queues three seconds and repeats setup and cleanup. Checks plus Flyover take 5m34s and the editor takes 15m54s. Web elapsed drops by 3m53s to 15m57s while runner time rises by 1m41s to 21m28s. Minimum timeout headroom rises to 4m06s. An extra 3m53s in the editor queue cancels the elapsed gain. No workers changed. Compare real runs in 05 before deciding.
+An illustrative split holds retry workloads fixed and assumes each Mac queues three seconds and repeats setup and cleanup. Checks plus Flyover take 5m34s and the editor takes 15m54s. Web elapsed drops by 3m53s to 15m57s while runner time rises by 1m41s to 21m28s. Minimum timeout headroom rises to 4m06s. An extra 3m53s in the editor queue cancels the elapsed gain. No workers changed. The [subsequent provider trial](README.md#why-move-the-selected-web-work) measured one worker per provider configuration.
 
 ### Combined web timeout on #808
 
-On 2026-12-22 the [combined web job at 29170c11c](https://github.com/kyleve/Stuff/actions/runs/51113209978/job/157841459052) exceeded 20 minutes during Subway Mosaic. Flyover's browser step had passed. The editor reported connection errors after the time limit and the final suite verification never ran. The owner requested 30 minutes for this job while retaining its tests and placement. A parsed workflow comparison against `5660a6b88` confirmed the timeout was the only workflow change across eight jobs and all 19 web steps. Workflow, Actions evidence and nightly tests passed (67). The [one matched comparison](05-weekly-audit.md#3-try-the-web-split-once) remains in 05 and must use the same current timeout for both arms.
+On 2026-12-22 the [combined web job at 29170c11c](https://github.com/kyleve/Stuff/actions/runs/51113209978/job/157841459052) exceeded 20 minutes during Subway Mosaic. Flyover's browser step had passed. The editor reported connection errors after the time limit and the final suite verification never ran. The owner requested 30 minutes for this job while retaining its tests and placement. A parsed workflow comparison against `5660a6b88` confirmed the timeout was the only workflow change across eight jobs and all 19 web steps. Workflow, Actions evidence and nightly tests passed (67). The [next full web run](https://github.com/kyleve/Stuff/actions/runs/51119186488/job/157863058042) passed in 12m 02s at `5dca58946`. On December 22 the owner canceled the split comparison. [Phase 05](05-weekly-audit.md#3-run-selected-web-suites-on-one-circleci-mac) keeps the 30-minute limit for one web Mac.
 
 ## Resume point
 
-Check the final hosted run with the longer timeout before merging #808. The phase 01 post-merge comparisons remain open. Phase 03 has an executable plan.
+The longer timeout is verified above. The phase 01 post-merge comparisons remain open. Phase 03 has an executable plan.
 
 ## Outcome
 
