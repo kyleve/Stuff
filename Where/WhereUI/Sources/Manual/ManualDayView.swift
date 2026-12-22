@@ -35,6 +35,7 @@ struct ManualDayView: View {
     let showsCancelButton: Bool
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.resolutionAction) private var resolutionAction
 
     /// Mode-specific editable state, each case carrying *exactly* the fields that
     /// mode needs — so add-only inputs (dates, span) can't be read in edit and
@@ -184,15 +185,29 @@ struct ManualDayView: View {
     private func save() {
         pending = .saving
         saveError.message = nil
+        let submission = backfillSubmission()
         Task {
             do {
                 try await performSave()
+                submission?.finish(success: true)
                 dismiss()
             } catch {
+                submission?.finish(success: false)
                 saveError.message = error.localizedDescription
                 pending = nil
             }
         }
+    }
+
+    private func backfillSubmission() -> ResolutionStamp.Submission? {
+        guard let resolutionAction, case let .add(add) = fields else { return nil }
+        let start = CalendarDay(from: add.startDate, in: report.calendar)
+        let end = switch add.dateSpan {
+            case .singleDay: start
+            case .range: CalendarDay(from: add.endDate, in: report.calendar)
+        }
+        guard start <= end else { return nil }
+        return resolutionAction.submit(backfill: start ... end)
     }
 
     private func performSave() async throws {

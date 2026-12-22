@@ -25,8 +25,11 @@ struct FlightReviewModelTests {
         #expect(model.isConfirmingPointCorrection)
         // SwiftUI dismisses a confirmation before its asynchronous action resumes.
         model.isConfirmingPointCorrection = false
-        await model.applyPointCorrection(include)
+        let stamp = ResolutionStamp(report: report)
+        let submission = try #require(stamp.action(for: review.id).submit())
+        await model.applyPointCorrection(include, submission: submission)
         #expect(model.saveState == .pointApplied)
+        #expect(stamp.ready == nil)
         #expect(model.review != nil)
         #expect(model.canEditPoints)
         let revisions = try await store.allSampleAttributionRevisions()
@@ -273,12 +276,19 @@ struct FlightReviewModelTests {
         let proposal = try #require(review.proposal)
         let model = FlightReviewModel(review: review, report: report)
 
-        await model.apply()
+        let stamp = ResolutionStamp(report: report)
+        let submission = try #require(stamp.action(for: review.id).submit())
+        await model.apply(submission: submission)
 
         #expect(model.saveState == .applied)
         #expect(!model.canApply)
         #expect(try await store.allSampleAttributionRevisions().count == proposal.edits.count)
         #expect(report.correctionReviews.allSatisfy { $0.proposal == nil })
+        // The March fixture still has missing days. A later passive clear
+        // cannot earn a stamp for the applied flight correction.
+        #expect(report.dataIssueCount > 0)
+        report.setDataIssueScan(ResolutionTestSupport.scan())
+        #expect(stamp.ready == nil)
     }
 
     @Test func failedApplyKeepsTheReviewedProposalVisible() async throws {
@@ -298,7 +308,11 @@ struct FlightReviewModelTests {
         let model = FlightReviewModel(review: review, report: report)
         await store.failSamples()
 
-        await model.apply()
+        let stamp = ResolutionStamp(report: report)
+        let submission = try #require(stamp.action(for: review.id).submit())
+        await model.apply(submission: submission)
+        report.setDataIssueScan(ResolutionTestSupport.scan())
+        #expect(stamp.ready == nil)
 
         guard case .failed = model.saveState else {
             Issue.record("Expected an observable correction failure")

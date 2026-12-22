@@ -77,7 +77,7 @@ private struct ResolutionFlightMonthSection: View {
             ForEach(month.rows) { row in
                 switch row {
                     case let .notice(review):
-                        FlightReviewLink(review: review, report: report)
+                        FlightReviewLink(review: review, report: report, resolve: resolve)
                     case let .issue(issue):
                         IssueRow(issue: issue, report: report, resolve: resolve)
                 }
@@ -110,6 +110,7 @@ private struct ResolutionFlightMonthSection: View {
 private struct FlightReviewLink: View {
     let review: GPSCorrectionReview
     let report: YearReportModel
+    let resolve: ResolveModel
     @Environment(\.stylesheet.flightStatus.motion) private var motion
 
     var body: some View {
@@ -117,6 +118,7 @@ private struct FlightReviewLink: View {
         let status = WhereFormat.flightStatus(review.state, flight: flight)
         NavigationLink {
             FlightDayDetailView(review: review, report: report)
+                .environment(\.resolutionAction, resolve.stamp?.action(for: review.id))
         } label: {
             ResolutionIssueLabel(
                 title: WhereFormat.resolutionReviewDate(review.day.day, calendar: report.calendar),
@@ -140,6 +142,7 @@ private struct IssueRow: View {
     var body: some View {
         NavigationLink {
             ResolutionIssueDestination(issue: issue, report: report, resolve: resolve)
+                .environment(\.resolutionAction, resolve.stamp?.action(for: issue.id))
         } label: {
             ResolutionIssueLabel(title: title, subtitle: subtitle)
         }
@@ -206,7 +209,8 @@ private struct DismissIssueButton: View {
 
     var body: some View {
         Button(role: .destructive) {
-            Task { await resolve.dismiss(issue) }
+            let submission = resolve.stamp?.action(for: issue.id).submit()
+            Task { await resolve.dismiss(issue, submission: submission) }
         } label: {
             Label(String(localized: .resolutionDismiss), systemSymbol: .xmark)
         }
