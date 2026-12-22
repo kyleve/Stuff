@@ -2,7 +2,7 @@
 
 A Reports-only PR should run the Reports tests and any tests that consume the changed code, plus applicable lint and safety checks. It should keep the familiar required job names. If the selector cannot prove the boundary, run the broader checks and explain why. For web changes, run the affected sites on CircleCI macOS. Skip the web worker when the changed inputs have no web consumers. The weekly PR should show what ran, how much it cost and where a fix could help.
 
-- Status: ready
+- Status: executing
 - Depends on: [04 · Apple and specifications](04-apple-and-specifications.md) and the [01 evidence contract](01-explain-ownership.md)
 - Shared context: [Overview](README.md)
 
@@ -186,11 +186,11 @@ If a site exclusion loses coverage, restore all sites. If provider verification 
 
 ## Execution record
 
-The provider measurements are planning evidence. No phase 05 implementation or automation change yet. Record separate outcomes for each rule, the web migration, collector and live follow-up.
+Phase 01 is on this same open PR. Neither post-merge sample can exist yet. Keep routing and provider placement unchanged while preparing the comparisons and weekly evidence on [#808](https://github.com/kyleve/Stuff/pull/808) under revision `af856041-013f-45b4-9067-2c58c75fd623`. No paid controls or additional scheduler.
 
 ## Resume point
 
-After authorization and acceptance of 04, inspect the post-merge evidence in step 1. Work on collection independently if a live comparison is missing.
+Integrate the rehearsed consumer projection, web worker checks, Mac diagnostics and collector. Keep the step 1 and step 6 deployment checks open.
 
 ## Outcome
 

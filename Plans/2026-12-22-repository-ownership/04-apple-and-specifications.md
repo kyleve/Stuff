@@ -108,8 +108,8 @@ On any unexplained mismatch stop the family, restore it and its consumers togeth
 
 ## Progress
 
-- [ ] Capture the full reference, move and verify shared families.
-- [ ] Move and replay specifications, then migrate the Where product and commands.
+- [x] Capture the full reference, move and verify shared families.
+- [x] Move and replay specifications, then migrate the Where product and commands.
 - [ ] Verify app presence, distribution, hosted routes and full test parity.
 - [ ] Review and publish with migration instructions and evidence.
 
@@ -117,9 +117,17 @@ On any unexplained mismatch stop the family, restore it and its consumers togeth
 
 Execution on [#808](https://github.com/kyleve/Stuff/pull/808) follows revision `af856041-013f-45b4-9067-2c58c75fd623`. Main at `f1138923d` still has no MrReview or Throw sources. At the grouped tools boundary, `./ide --no-open` generated the workspace. The reference contains 84 nodes, 30 test bundles, 153 grouped suite entries, 85 snapshot suites and 1,138 LFS objects by path. The comparison uses SwiftPM, both Tuist manifests, the shard reader and the generated Xcode project phases, settings and dependencies.
 
+The ten shared-family commits from `2eb6b6521` to `b531c4b85` each passed generation, graph and Xcode project membership comparison, shard inventory and affected iOS bundles. The paths printed by the profile command retain the Apple prefixes. Rehearsal found a relative import in the atlas loader and a potential collision between the two CreditKit suites. Both CreditKit suites ran separately. Flyover passed 99 tool tests and its real shell and loader checks.
+
+In `5dbb43240` all 134 model inputs retained their bytes. `./tla-check --list` retained 13 concerns. All 108 bounded cases ran, including the 73 expected failures. No protocol behavior changed. The two isolated `./tla-check --review-at` receipts for LaunchLifecycle at `e5ee6b57a` and `5dbb43240` contained nine cases and the same generated-model digest. A real model-only edit under `./test --base HEAD` ran that concern alone without a simulator. The TLA group and 140 classification, history, runner and graph tests passed.
+
+Where moved in `6fb3972c6`. The translated graph, generated project, icon and shard comparisons matched. The staged tree contained the original 1,138 LFS paths and object IDs. All 1,038 original tool cases survived. Rehearsal caught five product command tests widening to native validation. Restoring their ordinary tool route also required guarding ancestor globs against native overlap. Native host and GIS checks remain separate. From the clean candidate, deployed main and the candidate signing controller both found Where, WhereShareExtension and WhereWidgets in the Where Development scheme. No release was made.
+
+The architecture command passed 36 rule tests and lint. The tool rehearsal passed 34 Python and 35 Ruby checks for CreditKit, Where, RegionKit and TLA. The 17 GIS tests, 82 CircleCI helpers, attribution, icon dry run, symbols, 11 string catalogs, SwiftFormat, ShellCheck, npm lint and guidance checks passed. A formatting check caught a wrapped Flyover fixture path, corrected separately in `b7cb839e0`.
+
 ## Resume point
 
-Compare each shared family against the frozen graph, then verify the pinned model reader before moving Where.
+Check the full iOS run with recording disabled, replay ownership and review the complete diff. Confirm provider results on the published revision.
 
 ## Outcome
 
