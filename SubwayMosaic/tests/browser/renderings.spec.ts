@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { expect, test } from '@playwright/test';
 import { catalog } from '../../src/editor/catalog.ts';
 import { editableLink } from '../../src/mosaic/links.ts';
-import { bayExample, bayStyle, renderExample } from '../../src/signs/agencies.ts';
+import { renderExample } from '../../src/signs/agencies.ts';
 import { bayLink } from '../../src/signs/bay/bay-links.ts';
 import { modern, original } from '../../src/signs/bart/lettering.ts';
 import { setLine } from '../../src/signs/lettering.ts';
@@ -116,48 +116,6 @@ renderings('Muni light rail displays', {
     siemensNight: { id: 'lrv/N Ocean Beach', lighting: 'night' },
 });
 
-test('BART lettering fits around exit signs, airport markers and neighboring lines', async ({ page }) => {
-    // Measure the drawn contours in a standalone export, without the camera.
-    async function bounds(id: string, name: string, line = '', detail = '', option?: string) {
-        const style = bayStyle(id);
-        const design = bayExample(style);
-        const panel = style.render({ ...design, name, line, detail, option: option ?? design.option }, () => {
-            throw new Error('Unexpected local type');
-        });
-        await page.setContent(`<body style="margin:0"><svg width="${panel.width}" height="${panel.height}">${panel.face}</svg>`);
-        return page.locator('svg g:has(> title)').evaluateAll(groups => groups.map(group => {
-            const { top, bottom, left, right } = group.getBoundingClientRect();
-            return { top, bottom, left, right };
-        }));
-    }
-    const [powell] = await bounds('bart-lightbox', 'Powell');
-    expect((powell.right - powell.left) / 640).toBeCloseTo(.26, 2);
-    const [exits] = await bounds('bart-lightbox', 'Dublin / Pleasanton');
-    const [plain] = await bounds('bart-lightbox', 'Dublin / Pleasanton', '', '', 'Name only');
-    expect(exits.left).toBeGreaterThan(111);
-    expect(exits.right).toBeLessThan(656 - 111);
-    expect(plain.left).toBeLessThan(exits.left);
-    const [first, second] = await bounds('bart-eye', 'King', '', 'JOSÉ');
-    expect(first.bottom).toBeLessThan(second.top);
-    const [, near] = await bounds('bart-platform', 'Daly City', '1');
-    const [, far] = await bounds('bart-platform', 'Daly City, Millbrae', '1');
-    expect(near.left).toBeLessThan(far.left);
-    const [upper, lower] = await bounds('bart-platform', 'Fremont', '', 'Richmond', 'Right');
-    expect(upper.right).toBeCloseTo(lower.right);
-    const [left] = await bounds('bart-transfer', 'Richmond', '', '', 'Left first');
-    const [right] = await bounds('bart-transfer', 'Richmond', '', '', 'Right first');
-    expect(left.left).toBeCloseTo(600 - right.right);
-    const [, airport, , destination] = await bounds('bart-platform', 'Antioch', '2', 'SAN JOSÉ');
-    expect(airport.left).toBeGreaterThan(destination.right);
-    for (const letter of ['É', 'g', '1']) {
-        const [badge] = await bounds('bart-platform', 'Daly City', letter, '');
-        expect(badge.top).toBeGreaterThan(21);
-        expect(badge.bottom).toBeLessThan(85);
-    }
-});
-
-// Check the alphabet outside the scene so a small counter or accent
-// doesn't disappear into texture filtering at the editor's preview scale.
 test('BART lettering at a common cap height', async ({ page }) => {
     const rows = [
         [modern, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'],

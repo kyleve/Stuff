@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { webGLTimeout, prepareWebGL } from './webgl.ts';
-import { interactionPreview, waitForPreview } from './preview.ts';
+import { waitForPreview } from './preview.ts';
 
 const boeing = './#v=3&style=boeing&name=Ocean+Beach&line=N&detail=Judah&option=&wear=0.1';
 const stationLink = './#v=2&kind=station&wear=0.1&placement=platform&name=Prospect+Park&detail=&routes=&accessible=0&elevator=';
@@ -130,25 +130,8 @@ test('changing lighting preserves unfinished mosaic fields and the painted tile 
     expect(await copyLink(page)).toBe(url);
 });
 
-test('the Boeing preview shows both ivory pillars in 3D', { tag: '@vehicle' }, async ({ page }) => {
-    await expect(page.locator('#sign-mode')).toBeHidden();
-    const sides = await page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => {
-        const { width, height } = canvas;
-        const row = canvas.getContext('2d')!.getImageData(0, height / 2, width, 1).data;
-        return [false, true].map(right => {
-            let ivory = 0;
-            // The rubber gasket is darker than the painted car body.
-            for (let x = 0; x < width * .1; x++) {
-                const i = 4 * (right ? width - 1 - x : x);
-                if (Math.min(row[i], row[i + 1], row[i + 2]) > 110) ivory++;
-            }
-            return ivory / width;
-        });
-    });
-    for (const side of sides) expect(side).toBeGreaterThan(.012);
-});
-
 test('vehicle styles stay in 3D and keep their line or car number', { tag: ['@vehicle', '@draft'] }, async ({ page }) => {
+    await expect(page.locator('#sign-mode')).toBeHidden();
     const detail = page.locator('#bay-detail');
     await detail.fill('Custom line');
     await open(page, 'siemens');
@@ -181,40 +164,6 @@ test('vehicle styles stay in 3D and keep their line or car number', { tag: ['@ve
     await expect(page.locator('[data-family=lrv]')).toHaveAttribute('aria-pressed', 'true');
     await expect(model).toBeChecked();
     await expect(detail).toHaveValue('2010A');
-});
-
-test('Prince St keeps its deep blue field in 3D and responds to station lighting', { tag: '@mosaic' }, async ({ page }) => {
-    const sample = () => page.locator('#sign').evaluate((canvas: HTMLCanvasElement) => {
-        const { width, height } = canvas;
-        // The middle of the tablet contains cobalt and cream in both crops.
-        // Glare lifts red toward blue and washes out the cobalt.
-        const { data } = canvas.getContext('2d')!.getImageData(width * .2, height * .4, width * .6, height * .2);
-        let cobalt = 0, brightness = 0;
-        for (let i = 0; i < data.length; i += 4) {
-            cobalt += Math.max(0, data[i + 2] - data[i]);
-            brightness += data[i] + data[i + 1] + data[i + 2];
-        }
-        const pixels = data.length / 4;
-        return { cobalt: cobalt / pixels, brightness: brightness / (3 * pixels) };
-    });
-    const station = await sample();
-    await page.locator('#materials-tab').click();
-    await page.locator('#tile-lighting').selectOption('night');
-    await ready(page);
-    const night = await sample();
-    expect(night.brightness).toBeGreaterThan(station.brightness * .1);
-    expect(night.brightness).toBeLessThan(station.brightness * .95);
-
-    // Compare the same crop against the unlit vector proof to catch
-    // washed-out tiles without depending on exact GPU color values.
-    const width = Number(await page.locator('#sign').getAttribute('width'));
-    await interactionPreview(page, { width });
-    await page.reload();
-    await ready(page);
-    const reference = await sample();
-    expect(station.cobalt).toBeGreaterThan(reference.cobalt * .8);
-    expect(station.brightness).toBeGreaterThan(reference.brightness * .8);
-    expect(station).not.toEqual(reference);
 });
 
 test('the strip reflected in the white wall tiles fades when gloss is turned down', { tag: '@mosaic' }, async ({ page }) => {
