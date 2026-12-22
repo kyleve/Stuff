@@ -84,6 +84,25 @@ class VerificationTests(SelectionFixture):
         with self.assertRaisesRegex(ValueError, "Missing"):
             verify_coverage.verify(self.env)
 
+    @patch.object(selection, "POLICY", "production")
+    def test_production_coverage_requires_selected_consumers_and_matching_policy(self):
+        self.propose("AppTests", "OneSnapshotTests", tests_only=False)
+        self.attach()
+        proof = verify_coverage.verify(self.env)
+        self.assertEqual(proof["requested"], "affected")
+        self.assertEqual(proof["units"], ["AppTests"])
+        self.assertEqual(proof["snapshots"], ["OneSnapshotTests"])
+        self.assertEqual(proof["coverage"]["snapshots-1"]["actual"], 1)
+        self.reject_reports(self.intake, {"actual": []})
+        self.reject_reports(self.units, {"actual": self.full["units"]})
+        for policy in ("test-only", "compare"):
+            with (
+                self.subTest(policy=policy),
+                patch.object(selection, "POLICY", policy),
+                self.assertRaisesRegex(ValueError, "Stale builder"),
+            ):
+                verify_coverage.verify(self.env)
+
     def reject_reports(self, path, *edits):
         report = json.loads(path.read_text())
         for edit in edits:
@@ -112,6 +131,7 @@ class VerificationTests(SelectionFixture):
             {"event": {**report["event"], "pipeline": str(uuid4())}},
         )
 
+    @patch.object(selection, "POLICY", "compare")
     def test_reject_malformed_or_incomplete_reports(self):
         self.attach()
         self.reject_reports(
