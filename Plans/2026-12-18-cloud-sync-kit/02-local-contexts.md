@@ -39,11 +39,16 @@ After the outer save, keep its tree intact even when a later edit replaces one f
 
 The trip through March 10 is still on disk. [Where hides it](04-where.md#use-the-existing-launch-gate) until the tablet can safely open that history. Consumers own the lock screen and Retry action. CloudSyncKit reports the decision and enforces it even if the consumer misses an update.
 
-Illustrative Swift for a synced store. Here `store` is the library handle available before opening user history. Its access stream delivers the current decision and subsequent changes without a gap. This sketch omits account and compatibility failures, which still take precedence.
+[WhereDatabase.swift](WhereDatabase.swift) shows the proposed startup API. Construct a `SyncStore` once with its schema, configuration, upgrade policy and new-history policy. Construction checks registration. The optional discard callback is in place before recovery. The first `try await store.open()` starts preparation. Concurrent callers share that work. Each successful call returns the root context bound to the current admitted copy.
+
+The launch gate can observe `store.access` independently. Deliver the current decision and subsequent changes without a gap. This excerpt leaves out account and compatibility failures, which still take precedence.
 
 ```swift
 enum StoreAccess {
     case checking
+    case upgradeRequired(UpgradeRequest)
+    case waitingForAnotherDevice
+    case migrating
     case needsVerification
     case resyncRequired
     case ready
@@ -55,7 +60,9 @@ for await access in store.access {
 }
 ```
 
-Start in `.checking`. Only `.ready` permits consumers to read, observe or edit history. After loading the initial commits privately, [check again for new saves](03-transport.md#when-to-stop-catching-up). Before the first `.ready`, install a verified copy covering everything published through that second check and require the other access checks to pass. If the initial download or required catch-up is interrupted, report `.needsVerification` and support Retry. An unfinished optional pass can continue in the background without exposing partial results.
+Start in `.checking`. Keep the call suspended while downloading, verifying or migrating. A required migration must finish validation and local installation before `open()` succeeds. An interruption, failure or required user decision returns a typed `StoreOpenError` to every waiting caller, without exposing the root. The gate can retry `open()` on the same handle after recovery or a [decision](#who-authorizes-an-upgrade). A stored Wait keeps access closed. A shared upgrade completed by a different device still requires local verification and conversion.
+
+Only `.ready` permits consumers to read, observe or edit history. After loading the initial commits privately, [check again for new saves](03-transport.md#when-to-stop-catching-up). Before the first `.ready`, install a verified copy covering everything published through that second check and require the other access checks to pass. If the initial download or required catch-up is interrupted, report `.needsVerification` and support Retry. An unfinished optional pass can continue in the background without exposing partial results.
 
 Creating a synced history [requires a connection](03-transport.md#establish-an-empty-history). If the first phone starts offline, report `.needsVerification`. On Retry, join an existing history or [create one with its complete Account tree](03-transport.md#publish-the-first-account-tree) in a single atomic commit. Keep the user context closed during initialization. Verify the complete tree and perform the required catch-up before `.ready`. Local-only stores skip the online step.
 
@@ -171,7 +178,7 @@ The store owns infrastructure and exposes a root context. Keep reading, observat
 Illustrative Swift at the WhereCore boundary once access is ready. Omitted details include error presentation, cancellation and registration. The proposal leaves domain values immutable. An editor can expose ordinary mutable draft fields.
 
 ```swift
-let root = store.context
+let root = try await store.open()
 let editor = root.edit()
 var trip = try await editor.draft(PlannedStay.self, id: stayID)
 trip.region = spain
@@ -365,6 +372,10 @@ The [linked action](#which-fields-does-the-action-link) governs one earlier move
 For the linked stays, record the proposed release against the specific move it ends. It could then survive independently of the winning date.
 
 ## Describe the sync model
+
+[WhereDatabase.schema](WhereDatabase.swift) lists the persisted types, actions and migration steps for the current model. Run the same registration through the bundle check in CI and at store construction. Match by stable ID. Reject duplicates, missing owned models or relationship targets, missing actions, missing migration steps for supported transitions and disagreement with the model bundle. For example, omit `Device.Settings` and fail before creating a local copy. Validators and merge policies come from their declarations. Callers never register them individually.
+
+The initial proposal has no predecessors. The [illustrative visit conversion](#migrate-ordinary-domain-objects) belongs in the destination schema with `DayVisit` and `migrations: [ConvertSameDayStays.self]`. Registering a transition describes what the store can do. It grants no authority to advance the shared version.
 
 An older tablet can safely change a stay's departure without understanding its new display color if the edit preserves the color and its revision. Ignoring a new field that excludes the stay from day counts would show incorrect totals. Optionality alone cannot tell these cases apart.
 
@@ -801,6 +812,8 @@ Let the consumer register an optional callback on the [store](#check-access-befo
 **Proposed delivery.** Prepare the summary before retiring the queue. After installation, check that the replacement session still has access and dispatch outside the transaction. Drop a delayed callback on a switch, even if the original account returns. A crash before installation must produce no callback. If the process exits after installation, the consumer can miss the callback. Keep no durable notification queue or copies of the edits for this purpose.
 
 ## Refinement and resume point
+
+December 21 · [review the first read](WhereDatabase.swift) and the [scoped context](#which-context-does-a-model-method-use) with the editor. Keep [Q-09](README.md#q-09) open for the rest of the API review.
 
 December 21 · [review the caller interface](README.md#q-09) for ownership, validation and nested saves in [WhereModel.swift](WhereModel.swift).
 

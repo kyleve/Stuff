@@ -1,6 +1,6 @@
 # CloudSyncKit for Where
 
-**[Review the proposed Where model in Swift](WhereModel.swift)** · Follow the two dates a traveler moves together from the model declaration to Save and Undo. This file lives outside the build.
+**Review the proposed Swift API** · [Open the database](WhereDatabase.swift) and [follow a shared-day move from the model to Save and Undo](WhereModel.swift). Both examples live outside the build.
 
 A traveler changes the destination of a stay on their iPhone. Their offline iPad still shows the old destination when they extend the trip. Both saves succeed. Today, choosing either complete stay can discard a deliberate edit.
 
@@ -16,7 +16,7 @@ WhereCore declares what changes mean and reads current values through a context.
 
 | Decision | Evidence still needed |
 | --- | --- |
-| [Q-09 · Public API](#q-09) | Review [the Swift example](WhereModel.swift) against the preview and undo behavior in Where before committing to a caller interface. |
+| [Q-09 · Public API](#q-09) | Walk through [registration and startup](WhereDatabase.swift) and [the editor](WhereModel.swift). Can an interrupted migration or a late task expose the wrong context? |
 | [Q-06 · What a commit must retain](#q-06) | Verify [commit manifests](03-transport.md#verify-the-published-manifest) and [shared checkpoint parts](03-transport.md#reuse-unchanged-checkpoint-parts) through cleanup. Preserve [the revision behind an edit](02-local-contexts.md#when-a-later-edit-can-leave-a-gap) and the [unchanged values carried with a save](02-local-contexts.md#what-travels-with-an-edit) across retries, split delivery and retirement. |
 | [Q-04 · When a device can open history](#q-04) | Verify the [first download](03-transport.md#verify-the-first-download), [migrations of pending edits](03-transport.md#the-same-edit-on-either-side-of-an-upgrade), expiry and account changes across interrupted syncs and mixed app versions. |
 | [Q-03 · Which transport to use](#q-03) | Establish whether the [local store and CloudKit candidate](03-transport.md#which-work-belongs-to-the-library) deliver those guarantees before adoption. |
@@ -162,6 +162,9 @@ If the time since that sync exceeds the configured retention interval, [Where sh
 **Accepted risk.** The phone could push the database past its commit limit just after the tablet synced. The tablet can still edit offline. If compaction has made its starting state unusable, a forced resync can discard that new unpublished edit. CloudSyncKit promises no minimum time during which a device can still merge.
 
 ## Review focus
+
+- [Opening the store](02-local-contexts.md#check-access-before-editing) What happens to two callers waiting for a migration when the tablet needs an upgrade decision? Setup must wait for the verified copy.
+- [The current context](02-local-contexts.md#which-context-does-a-model-method-use) Which context does the preview see, and what prevents a late callback from editing the parent after the sheet closes?
 
 - [Where’s model and editor](#what-crosses-the-boundary) Which two dates are protected, which four windows are checked and what does Undo leave in the editor? A mistaken declaration could split a confirmed move.
 
@@ -367,11 +370,13 @@ December 21 · recorded [renewal with an eligible upload pending](#q-04) in outl
 
 December 21 · the owner requested a [Swift proposal](WhereModel.swift) on [#754](https://github.com/kyleve/Stuff/pull/754) for inline review. Discuss [Q-09](#q-09) before implementing the public API. Outlines 02 and 04 remain design work. Further execution awaits a request.
 
+December 21 · integrated the first five [public API comments](#q-09) on [#754](https://github.com/kyleve/Stuff/pull/754) into the [model](WhereModel.swift), [database](WhereDatabase.swift) and outlines 02 and 04. Review is still in progress. No implementation requested.
+
 ## What crosses the boundary?
 
 WhereCore owns the meaning of a trip, the rules for valid dates and what someone confirmed in a preview. It declares stable identities, field policies, validators and which relationships matter for a result. WhereCore also supplies [the upgrade policy](02-local-contexts.md#who-authorizes-an-upgrade). CloudSyncKit tracks changes, removes duplicates, checks compatibility and runs the rules at each commit. It also owns storage, transfer and observation. The app still chooses the account, store and recording authority through its existing services. Views continue to use [WhereServices](../../Where/WhereCore/Sources/WhereServices.swift).
 
-[WhereModel.swift](WhereModel.swift) follows the destination change and a shared-day move through one editor. Start at `Account` for ownership, `PlannedStay` for the merge rules or `editTrip` for the calls a coordinator makes. The example keeps the [existing immutable stay](../../Where/WhereCore/Sources/Forecasting/PlannedStay.swift) and assumes its nested types and throwing initializer are in scope. The proposed macros and collection types are [open for review](#q-09).
+[WhereModel.swift](WhereModel.swift) follows the destination change and a shared-day move through one editor. Start at `Account` for ownership, `PlannedStay` for the merge rules or `PlannedStayCoordinator.editTrip` for the calls a coordinator makes. The example keeps the [existing immutable stay](../../Where/WhereCore/Sources/Forecasting/PlannedStay.swift) and assumes its nested types and throwing initializer are in scope. The proposed macros and collection types are [open for review](#q-09).
 
 The three stay fields form an illustrative first version. Every synced field declares [what an older client can safely do](02-local-contexts.md#adding-a-synced-field). A later change to the meaning of an existing field can still raise the required version.
 
@@ -665,9 +670,13 @@ The [phase 01 replicas](../../Where/WhereCore/Tests/CloudSyncReplica.swift#L5-L8
 
 ### Q-09
 
-**Open · R-01–03, outlines [02](02-local-contexts.md#proposed-context-api) and [04](04-where.md#prove-one-workflow-before-moving-the-rest).** December 21 · the owner asked to review the public API as a Where model. The [Swift proposal](WhereModel.swift) uses typed collections and a context to read their contents. Does `snapshot.fetch(account.plannedStays.stays)` make it clear when reads happen and which edits the caller sees? Try the same shape with a large GPS history.
+**Open · R-01–06, outlines [02](02-local-contexts.md#proposed-context-api) and [04](04-where.md#prove-one-workflow-before-moving-the-rest).** December 21 · the owner asked to review the public API as a Where model. The [Swift proposal](WhereModel.swift) uses typed collections and a context to read their contents. Does `snapshot.fetch(account.plannedStays.stays)` make it clear when reads happen and which edits the caller sees? Try the same shape with a large GPS history.
 
 The draft puts the preview check in WhereCore and the rules for the resulting dates on the declarations. Can the sheet and a short transaction share that check without letting a changed neighbor slip through? Settle the caller interface before implementing it. [Transport selection](#q-03) can proceed independently.
+
+December 21 · in the first review the owner asked for [action conformance](https://github.com/kyleve/Stuff/pull/754#discussion_r5011017882), suggested a [task-local context](https://github.com/kyleve/Stuff/pull/754#discussion_r5011024940) and asked to [put the functions on a type](https://github.com/kyleve/Stuff/pull/754#discussion_r5011030820). The revised [example](WhereModel.swift) puts reads, observation and editing on `PlannedStayCoordinator`. It requires `SyncAction` and tries a [binding scoped to each operation](02-local-contexts.md#which-context-does-a-model-method-use). Is the sheet still obvious to someone reading the helper on its own?
+
+The [question about `Facts`](https://github.com/kyleve/Stuff/pull/754#discussion_r5011039517) exposed a second collection name with no explanation. Try `Members` with an explicit [append-only policy](02-local-contexts.md#who-owns-a-stay). The [database review](https://github.com/kyleve/Stuff/pull/754#discussion_r5011092788) asked how to register models, open a store and wait for migrations. [WhereDatabase.swift](WhereDatabase.swift) proposes explicit registration and one [awaited open](02-local-contexts.md#check-access-before-editing). Should every owned type be listed when the declarations already identify its owner?
 
 ## Plan review
 
@@ -882,6 +891,8 @@ December 21, 2026 · source `8f2dd97a2` on #754. Reviewed [offline renewal](03-t
 
 December 21, 2026 · source `6ea127048` on #754. Compared [the proposed API](WhereModel.swift) with WhereCore’s stay, editor, recording and region types and the behavior in 02 and 04. Independent review caught a broader edit losing an arrival, a preview with unchanged visible dates going stale and an observer dropping its result. Narrowed the example to one shared day, bound the preview to its participants and returned the observation. Kept the recording interval local and made saved appearances complete. Swift parsing and formatting check the example’s syntax and style. The macros, type checking and runtime behavior remain unverified.
 
+December 21, 2026 · [#754](https://github.com/kyleve/Stuff/pull/754) head `85dab78bd`, feedback read December 22 at 03:13 UTC. Matched all five threads to [Q-09](#q-09). Reviewed both Swift examples against the launch gate, service assembly, scoped transactions and correction identities. Independent review caught an unreachable join-only choice and service assembly before setup. Made the creation policy explicit and passed the admitted root through WhereServices. Swift parsing, formatting and plan checks cover only the proposals. Registration diagnostics, migration waits, revocation and task isolation still require executable evidence.
+
 ## Review and delivery
 
 [Planning PR #754](https://github.com/kyleve/Stuff/pull/754) carries these revisions for [STU-391](https://linear.app/kve/issue/STU-391). The [completed experiment](01-replay.md#progress-and-resume-point) retains its December 19 revision. The December 20 design revisions before compaction apply to outlines 02–04. The compaction revision covers 01a and updates outlines 02 and 03. Subsequent design decisions in 02–04 postdate 01a's checks. The equivalence revision covers 01b and adds the resulting checks to outlines 02 and 03. The whole-tree decision revises those two outlines. The commit transfer and validation input revisions cover outlines 02–04. The declaration revision covers outlines 02 and 03. Ownership, validation lifetime and shared revision history apply to outlines 02–04. The merge granularity decision covers outlines 02–04 and the roadmap. The decision about concurrent edits to one membership updates outlines 02 and 03. The explicit field declarations, two independent links and single reschedule action cover outlines 02–04. The shared publication point covers outlines 03 and 04. Online creation, the shared Account tree with independent region choices, initialization without recording, the starting data version, atomic initialization, upgrade authorization, waiting for an upgrade, honoring Wait after a permission change, model migrations, independent local conversion, validation before activation, migration failure policies and quarantine recovery cover outlines 02–04.
@@ -957,3 +968,4 @@ December 21, 2026 · source `6ea127048` on #754. Compared [the proposed API](Whe
 | [CloudSyncKit owns checkpoint placement in 03](03-transport.md#how-to-group-checkpoint-data) | `2dad0f06-d910-4be4-9d2c-54afc2b1db45` |
 | [Offline access with pending uploads in 02–04](03-transport.md#when-can-a-device-edit-offline) | `5a7ab9c1-a190-4bd9-be62-b9892ade4e76` |
 | [Where model and editor proposal in 02 and 04](WhereModel.swift) | `fa22dd01-f53e-4366-99fb-a31c264bd568` |
+| [First API review and database proposal in 02 and 04](WhereDatabase.swift) | `48c093be-6a3f-4409-95d3-72fb49a09032` |

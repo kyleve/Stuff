@@ -6,6 +6,10 @@ A traveler who upgrades should still recognize every trip, day entered by hand, 
 
 ## Use the existing launch gate
 
+[WhereDatabase.swift](WhereDatabase.swift) follows the proposed path from registration through `store.open()` to the first read for setup. Keep the [bootstrap](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift#L363-L385) responsible for opening one store. After setup pass the same admitted root to [WhereServices](../../Where/WhereCore/Sources/WhereServices.swift#L359), which supplies it to [the planning coordinator](WhereModel.swift). The coordinator uses the same query for a single read and observation. If access changes, the old context loses authority and the gate discards late results.
+
+Try two callers opening together during a migration. Pause after conversion but before installation. Neither can fetch a stay. Interrupt the conversion and confirm both receive a failure. Retry on the same handle, verify the converted copy and require the first forecast to include the migrated trip. Repeat with a tablet that must choose whether to upgrade. Show the choice immediately when required. Waiting for another device cannot strand a caller inside `open()`.
+
 On a replacement phone, keep [the first download](03-transport.md#verify-the-first-download) behind the gate. Show progress while syncing and a lock screen with Retry if the download cannot finish. Allow the sync work needed to recover. Withhold history, data-dependent setup choices, editing and recording across foreground and background launches. This rule applies to synced histories only.
 
 Today [onboarding discovery](../../Where/WhereUI/Sources/Launch/WhereLaunch.swift#L425-L445) waits for an import when mirroring is enabled. Test a successful import that contains trips but omits Ontario and another phone's recent recording activity. Never flash the [region picker](../../Where/WhereUI/Sources/Onboarding/OnboardingFlowModel.swift#L124-L145) or [recommend recording](../../Where/WhereCore/Sources/Devices/RecordingOnboardingRecommendation.swift#L15-L30) based on that partial result.
@@ -412,6 +416,8 @@ Keep the [two-phone trial](../2026-11-29-where-sync-rollout/01-two-phone-trial.m
 Require an independently verified restore, a trustworthy first read, a way to prevent obsolete writes and recovery after interruption. Rehearse with disposable data on supported builds. Compare stored facts, authors and derived results on two devices and a clean reader. For example, if the replacement writes a correction whose region the prior build would discard, restoring that binary could destroy the correction. Establish the last safe rollback point and rehearse recovery with a compatible reader beyond that point. Keep the old authority in force pending an approved transition.
 
 ## Refinement and resume point
+
+December 21 · [review opening and registration](WhereDatabase.swift) with the existing launch gate. Check a blocked upgrade, Retry and withdrawal during the first read.
 
 December 21 · [review the Swift proposal](README.md#q-09) against the shared-day preview and undo cases [above](#prove-one-workflow-before-moving-the-rest).
 

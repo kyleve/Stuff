@@ -4,7 +4,8 @@
 // The annotations are proposed macros. Where's existing value types, initializers
 // and services stay in scope. Storage, revision metadata and transport stay private.
 //
-// Follow one edit from PlannedStay through MoveSharedDay to the editor below.
+// See WhereDatabase.swift for model registration and opening the store.
+// Follow one edit from PlannedStay through MoveSharedDay to PlannedStayCoordinator.
 // March 1–10 and 10–20 become March 1–12 and 12–20 in a single Save.
 
 import CloudSyncKit
@@ -170,55 +171,22 @@ extension PlannedStays {
     }
 }
 
-/// One successful path through WhereCore after store access is ready. In the app
-/// the editor lives across UI events and stays open when a save needs a fresh preview.
-func editTrip(
-    store: SyncStore,
-    stayID: PlannedStay.ID,
-    destination: Region,
-    newDeparture: CalendarDay,
-    confirmBoth: (PlannedStayEdit) async -> Bool,
-    undoMove: Bool,
-) async throws {
-    let editor = store.context.edit()
-    var trip = try await editor.draft(PlannedStay.self, id: stayID)
-    trip.region = destination
-    try editor.update(trip)
+/// Excerpt from the proposed PlannedStayCoordinator. WhereServices injects the
+/// admitted root once. A caller reads with try await services.plannedStays.snapshot().
+struct PlannedStayCoordinator {
+    let root: RootContext
 
-    let sheet = editor.edit()
-    let account = try await sheet.fetch(Account.self, id: .primary)
-    let plan = account.plannedStays
-    // Bind a read-only view just for this call. No current sheet during the UI prompt.
-    let preview = try await sheet.preview {
-        try await plan.previewMove(for: stayID, movingTo: newDeparture)
+    func snapshot() async throws -> PlanningSnapshot {
+        try await root.read(Self.planningSnapshot)
     }
-    guard await confirmBoth(preview.value.edit) else { return }
 
-    let move = MoveSharedDay(
-        plan: plan,
-        first: preview.value.edit.original,
-        second: preview.value.originalNeighbor,
-        day: newDeparture,
-    )
-
-    // Through the outer Save, recheck the preview against the state just before
-    // the action. A new neighbor can change the preview. A new conflict can change
-    // a participant's revision even when the preview still looks identical.
-    try await sheet.apply(move, checking: preview)
-    let accepted = try await sheet.save()
-
-    // Undo both dates together and keep the parent's destination. A delayed Undo
-    // cannot pop a different child. An unchanged save returns no commit.
-    if undoMove, let accepted {
-        try await editor.rollbackLast(expecting: accepted)
+    /// A new member can change this result without changing its owner's revision.
+    /// Each update includes availability and origin.
+    func observePlanning() -> Observation<PlanningSnapshot> {
+        root.observe(Self.planningSnapshot)
     }
-    try await editor.save() // First durable publication. No change means no upload.
-}
 
-/// The coordinator subscribes once. Each update includes availability and origin.
-/// A new member changes this result even when the owner's own revision is unchanged.
-func observePlanning(in store: SyncStore) -> Observation<PlanningSnapshot> {
-    store.context.observe { snapshot in
+    private static func planningSnapshot(_ snapshot: ReadSnapshot) throws -> PlanningSnapshot {
         let account = try snapshot.fetch(Account.self, id: .primary)
         let stays = try snapshot.fetch(account.plannedStays.stays).sorted { lhs, rhs in
             if lhs.arrival.earliest != rhs.arrival.earliest {
@@ -227,6 +195,50 @@ func observePlanning(in store: SyncStore) -> Observation<PlanningSnapshot> {
             return lhs.id.rawValue.uuidString < rhs.id.rawValue.uuidString
         }
         return PlanningSnapshot(stays: stays, homeRegion: account.syncedSettings.forecastHome)
+    }
+
+    /// One successful path through WhereCore after store access is ready. In the app
+    /// the editor lives across UI events and stays open when a save needs a fresh preview.
+    func editTrip(
+        stayID: PlannedStay.ID,
+        destination: Region,
+        newDeparture: CalendarDay,
+        confirmBoth: (PlannedStayEdit) async -> Bool,
+        undoMove: Bool,
+    ) async throws {
+        let editor = root.edit()
+        var trip = try await editor.draft(PlannedStay.self, id: stayID)
+        trip.region = destination
+        try editor.update(trip)
+
+        let sheet = editor.edit()
+        let account = try await sheet.fetch(Account.self, id: .primary)
+        let plan = account.plannedStays
+        // Bind a read-only view just for this call. No current sheet during the UI prompt.
+        let preview = try await sheet.preview {
+            try await plan.previewMove(for: stayID, movingTo: newDeparture)
+        }
+        guard await confirmBoth(preview.value.edit) else { return }
+
+        let move = MoveSharedDay(
+            plan: plan,
+            first: preview.value.edit.original,
+            second: preview.value.originalNeighbor,
+            day: newDeparture,
+        )
+
+        // Through the outer Save, recheck the preview against the state just before
+        // the action. A new neighbor can change the preview. A new conflict can change
+        // a participant's revision even when the preview still looks identical.
+        try await sheet.apply(move, checking: preview)
+        let accepted = try await sheet.save()
+
+        // Undo both dates together and keep the parent's destination. A delayed Undo
+        // cannot pop a different child. An unchanged save returns no commit.
+        if undoMove, let accepted {
+            try await editor.rollbackLast(expecting: accepted)
+        }
+        try await editor.save() // First durable publication. No change means no upload.
     }
 }
 
@@ -301,4 +313,4 @@ struct RegionSettings {
 }
 
 // This example omits manual days, evidence files, device registration history,
-// generation changes, migrations and the store's launch gate.
+// generation changes and the implementation of migrations.
