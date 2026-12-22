@@ -253,8 +253,8 @@ jobs:
         if: env.RUN_MOSAIC_CHECKS == 'true'
         run: |
           python3 -m Tools.ci_observation unittest \
-            Tools.Tests.test_installer_update_site.InstallerUpdateSiteTests.test_published_catalog_command_builds_an_empty_site_before_first_publication \
-            Tools.Tests.test_installer_update_site.InstallerUpdateSiteTests.test_editor_uses_the_feed_directory_on_a_custom_domain
+            Tools.InstallerKit.Tests.test_installer_update_site.InstallerUpdateSiteTests.test_published_catalog_command_builds_an_empty_site_before_first_publication \
+            Tools.InstallerKit.Tests.test_installer_update_site.InstallerUpdateSiteTests.test_editor_uses_the_feed_directory_on_a_custom_domain
       - name: Flyover type check
         if: env.RUN_WEB_CHECKS == 'true'
         run: mise exec -- npm run check --workspace stuff-flyover-site

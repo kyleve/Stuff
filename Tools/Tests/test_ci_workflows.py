@@ -219,10 +219,11 @@ class CIWorkflowTests(unittest.TestCase):
     def test_publication_discovery_and_named_case_share_one_identity(self):
         with tempfile.TemporaryDirectory() as directory:
             repo = GitRepository(directory)
+            repo.write("Tools/Tests/README.md", "Shared tests")
             suite = ci_observation.PUBLICATION[0]
             name = suite.removeprefix("python:")
             repo.write(
-                "Tools/Tests/test_installer_update_site.py",
+                "Tools/InstallerKit/Tests/test_installer_update_site.py",
                 "import unittest\nclass InstallerUpdateSiteTests(unittest.TestCase):\n"
                 f"    def {name.split('.')[-1]}(self): pass\n",
             )

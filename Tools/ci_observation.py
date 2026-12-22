@@ -22,8 +22,8 @@ WORKSPACE_STEPS = {
 HOST = (*FLYOVER, "attribution:generator", "backup:upgrader", "PeriscopeMacrosTests")
 ARCHITECTURE = ("architecture:config", "architecture:rules", "architecture:lint")
 PUBLICATION = (
-    "python:Tools.Tests.test_installer_update_site.InstallerUpdateSiteTests.test_published_catalog_command_builds_an_empty_site_before_first_publication",
-    "python:Tools.Tests.test_installer_update_site.InstallerUpdateSiteTests.test_editor_uses_the_feed_directory_on_a_custom_domain",
+    "python:Tools.InstallerKit.Tests.test_installer_update_site.InstallerUpdateSiteTests.test_published_catalog_command_builds_an_empty_site_before_first_publication",
+    "python:Tools.InstallerKit.Tests.test_installer_update_site.InstallerUpdateSiteTests.test_editor_uses_the_feed_directory_on_a_custom_domain",
 )
 
 # A single command is already observed by Actions. Wrappers below additionally

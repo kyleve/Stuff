@@ -4,7 +4,7 @@ require 'fileutils'
 require 'minitest/autorun'
 require 'open3'
 require 'tmpdir'
-require_relative '../repository'
+require_relative '../../repository'
 
 class SigningPreflightTest < Minitest::Test
   ROOT = Repository.root(__FILE__)

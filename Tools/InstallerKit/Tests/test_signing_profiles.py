@@ -2,11 +2,9 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import plistlib
-import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from Tools.InstallerKit.signing_profiles import (
     Target,
     prepare,

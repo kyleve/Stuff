@@ -20,6 +20,7 @@ from Tools.repository import INSTALLER_WORKSPACE, TEST_PROJECT_MANIFEST, reposit
 ROOT = repository_root(__file__)
 INPUT_PATHS = (
     "Tools/InstallerKit",
+    ":(exclude)Tools/InstallerKit/Tests",
     INSTALLER_WORKSPACE.as_posix(),
     "Tools/Tests/Fixtures",
     "Tools/astro_site.py",

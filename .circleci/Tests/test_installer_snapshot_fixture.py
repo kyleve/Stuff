@@ -92,6 +92,8 @@ if os.environ.get('FAIL_GENERATOR'):
         before = self.command("key").stdout.strip()
         self.assertRegex(before, r"^[0-9a-f]{64}$")
         self.write("Unrelated.swift", "unrelated")
+        case = self.write("Tools/InstallerKit/Tests/test_site.py", "# tests only")
+        subprocess.run(["git", "add", case], cwd=self.root, check=True)
         self.write(
             "Web/InstallerKit/.build/render/package.json", "ignored Astro output"
         )

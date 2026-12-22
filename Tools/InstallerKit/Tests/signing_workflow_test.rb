@@ -1,9 +1,9 @@
 # frozen_string_literal: true
-require_relative '../repository'
+require_relative '../../repository'
 require 'minitest/autorun'
 require 'tmpdir'
 require 'ostruct'
-require_relative '../InstallerKit/signing_workflow'
+require_relative '../signing_workflow'
 
 # Fake action boundary: no network, keychain, Apple account, or device access.
 class SigningActions
