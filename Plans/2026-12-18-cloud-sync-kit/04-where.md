@@ -38,7 +38,8 @@ A phone records on v6. The tablet updates to v7 overnight. If merely launching t
 
 | Installation | Automatic upgrade | With explicit confirmation |
 | --- | --- | --- |
-| [Eligible recording device](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift#L250-L280) with no Wait choice for this upgrade | Yes | Yes |
+| [Eligible recording device](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityCoordinator.swift#L250-L280) on an established copy with no Wait choice for this upgrade | Yes | Yes |
+| [Rejoining after sign-out or a switch](#switching-icloud-accounts) with an upgrade pending, even if eligible (proposed) | No | Yes |
 | Eligible recording device after [choosing Wait](#when-the-tablet-becomes-eligible-to-record) | No | Yes |
 | Device without recorder eligibility | No | Yes |
 
@@ -70,7 +71,7 @@ Test a restart and a background launch while the tablet still has a recent v6 re
 
 The traveler has recording on but lacks Always location permission. They choose **Wait for Another Device** on the tablet, then restore permission in Settings. **The tablet keeps waiting.** Permission to record tells Where nothing about whether the traveler is ready to interrupt the older phone.
 
-Relaunch Where in the background, then bring it to the foreground and tap Retry. Verify that the tablet checks the shared version without requesting an upgrade. It stays locked with GPS stopped while the history requires v6. Repeat without choosing Wait. With all other checks satisfied, the eligible tablet can upgrade automatically.
+Relaunch Where in the background, then bring it to the foreground and tap Retry. Verify that the tablet checks the shared version without requesting an upgrade. It stays locked with GPS stopped while the history requires v6. Repeat on the same established copy without choosing Wait. With all other checks satisfied, the eligible tablet can upgrade automatically.
 
 Try both ways out of the wait. The traveler can confirm **Upgrade Now** on the tablet after the warning, or another device can upgrade independently. In both cases the tablet [verifies the result](03-transport.md#verify-the-upgrade-before-reopening) before reopening. Its recording preference stays on throughout.
 
@@ -89,6 +90,33 @@ Repeat the independent saves in both delivery orders, with a lost reply and afte
 
 Keep the existing [check for a change during the first save](../../Where/WhereCore/Tests/PrimaryRegionStoreTests.swift#L163-L193). It protects a stale draft. Once both edits are committed independently, upload order cannot decide which selection survives.
 
+### Switching iCloud accounts
+
+A traveler saves a change in A, switches to B and later returns to A. On evidence of a switch, mask A’s history and stop GPS before draining the old session. Revoke share, widget and intent access. A transient network error alone follows the [ordinary offline rules](03-transport.md#when-can-a-device-edit-offline).
+
+On [confirmed sign-out or switch](03-transport.md#when-the-icloud-account-changes), discard A’s local data, including unsent location samples, queued edits, cached outputs and pending import recovery for that copy. Never replay them into B or a new copy of A. Leave user-exported archives and published history alone. This changes [the earlier recovery proposal](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/03a-production-handoff.md#refinement-trigger-and-acceptance-evidence).
+
+Interrupt A’s backup import after it saves the [completion marker](../../Where/WhereUI/Sources/Launch/InstallationRecordingContextStore.swift#L139-L148) but before it saves the onboarding preference. With A still active, [repair onboarding](../../Where/WhereUI/Sources/Onboarding/OnboardingImportRecoveryModel.swift#L23-L31) as usual. Repeat with a confirmed switch before recovery. Clear A’s marker and onboarding preference along with any pending import. Neither may skip B’s setup. Leave an independent local-only store and its recovery state intact.
+
+Delay a location callback, a share save and a widget refresh across [interrupted cleanup](02-local-contexts.md#discarding-an-accounts-local-copy). After a fresh download, even the original account must reject all three. Verify that a trip extension already published to A returns once. One that never left the phone disappears.
+
+**Proposed safeguard.** A confirmed departure removes the saved Wait choice. To preserve its effect without keeping the old account’s data, require explicit confirmation here or an upgrade elsewhere when rejoining an existing history that needs an upgrade. Keep waiting across background launch and Retry even if recording eligibility returns. After admission, the ordinary rules apply to later upgrades.
+
+### Should recording preferences sync?
+
+**Open under [Q-04](README.md#q-04).** The owner proposed saving a recording preference with the [synced device profile](../../Where/WhereCore/Sources/Devices/RecordingDeviceProfile.swift#L3-L14). B must never inherit A’s choice. Today the [installation](../../Where/WhereCore/Sources/Devices/InstallationRecordingContext.swift#L3-L17) owns consent and its start time. Other devices can rename a profile. Only its installation writes its [advisory status](../../Where/WhereCore/Sources/Devices/RecordingDeviceCheckIn.swift#L3-L13).
+
+Suppose the profile stores the last published preference. Compare the same phone signing out and back in to A with Always location permission still granted.
+
+| Last choice on the phone | Downloaded preference | If the profile can start GPS |
+| --- | --- | --- |
+| Left recording On | On | Recording resumes as expected. |
+| Chose Off offline just before sign-out | On | Recording resumes against the traveler’s last choice. |
+
+Both downloads look identical. Asking again on return adds a prompt in the first case and protects the second. Compare [forced resync without signing out](02-local-contexts.md#replace-an-expired-copy), where the local Off must survive.
+
+One candidate keeps consent bound to this installation and the active account outside replaceable history. Clear it on confirmed departure. A synced preference could live under [Device → Settings](02-local-contexts.md#who-owns-a-stay). Let only the owning installation publish it so a nickname change elsewhere cannot restore an old preference. Try using it as a suggestion during setup. Test a rename from another phone, restore onto a new installation, removal, delayed samples and [eligibility before opening history](../../Where/WhereUI/Tests/WhereCompatibilityModelTests.swift#L167-L190). Keep the existing backup rule that importing a profile cannot grant consent.
+
 ### Returning to an existing copy
 
 A traveler starts Where on a tablet that has been offline for months. When CloudSyncKit requires a check-in, show a **lock screen with Retry** before revealing history. Keep the calendar and editor unavailable. A [recent successful sync](03-transport.md#when-can-a-device-edit-offline) permits ordinary offline launch under the usual access checks, even if the traveler has never edited a trip on this tablet.
@@ -99,7 +127,7 @@ Retry requests a sync. If unavailable, stay locked with the queue intact. A succ
 
 Test warm resume separately. Today the outer presentation keeps the session mounted during `.checking`. At cold launch there is no history to reveal. On resume the prior calendar may still be mounted. Wake when a check-in is overdue and delay verification. Mask that calendar before the first visible frame and keep recording paused while waiting.
 
-Exercise a background launch and a lock while an editor is open. Adapt [Where's retirement path](../../Where/WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift#L43-L106) to stop recording, block [intents](../../Where/Where/Sources/RegularApplicationRuntime.swift#L207-L215) and retire the old session. Preserve recording consent. Keep track of the old session through a pending check. Today retirement on a block depends on whether the previous decision allowed access, which an intervening check could obscure.
+Exercise a background launch and a lock while an editor is open. Adapt [Where's retirement path](../../Where/WhereUI/Sources/Compatibility/WhereCompatibilityModel.swift#L43-L106) to stop recording, block [intents](../../Where/Where/Sources/RegularApplicationRuntime.swift#L207-L215) and retire the old session. Preserve recording consent during an ordinary lock on the same account. Keep track of the old session through a pending check. Today retirement on a block depends on whether the previous decision allowed access, which an intervening check could obscure.
 
 Prevent new [widget history reads](../../Where/WhereCore/Sources/Compatibility/AppGroupDataAccess.swift#L76-L86) and share writes even without a foreground app. Hold a [share extension write](../../Where/WhereCore/Sources/Evidence/SharedEvidenceWriter.swift#L36-L53) across withdrawal before the [actual save](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L941-L963). It must fail even if access later recovers.
 
@@ -111,7 +139,7 @@ Propose starting with planned stays in an isolated copy. Keep the existing [Wher
 
 In the [independent edit example](README.md#what-should-survive-a-save), the phone changes France to Spain while the offline tablet extends the trip from March 10 to March 12. Choosing the tablet’s whole stay loses Spain. WhereCore must [opt `PlannedStay` into field merging](README.md#what-crosses-the-boundary) to preserve both Spain and March 12. Compare original authors and revision evidence after [retries and batched transfers](03-transport.md#send-one-outer-commit) as well as the dates on screen.
 
-Repeat that trip with [forced resync after expiry](03-transport.md#test-a-forced-resync). If the tablet saved March 12 while allowed to edit but never published it, the calendar can return to **Spain through March 10**. If the service accepted the extension but the receipt was lost, require **Spain through March 12**. Verify the calendar and reports agree after restart. Neither an upgrade nor an account switch proves expiry.
+Repeat that trip with [forced resync after expiry](03-transport.md#test-a-forced-resync). If the tablet saved March 12 while allowed to edit but never published it, the calendar can return to **Spain through March 10**. If the service accepted the extension but the receipt was lost, require **Spain through March 12**. Verify the calendar and reports agree after restart. An upgrade cannot establish expiry. [Confirmed account departure](#switching-icloud-accounts) independently discards the local copy.
 
 Replay [the two matching drafts](02-local-contexts.md#what-the-commit-tree-preserves) in the stay editor. Apply [the linked action](02-local-contexts.md#declaring-a-linked-move) in the sheet. Undo the newest sheet as a unit. Both dates revert together and a region chosen earlier in the parent survives. In the [separate single-stay example](02-local-contexts.md#rolling-back-a-child), save arrival and departure as two children. The editor can undo departure first and then arrival. On a second installation, verify that a canceled parent publishes nothing and that the surviving changes appear together only after the parent saves.
 
@@ -296,6 +324,8 @@ Keep the [two-phone trial](../2026-11-29-where-sync-rollout/01-two-phone-trial.m
 Require an independently verified restore, a trustworthy first read, a way to prevent obsolete writes and recovery after interruption. Rehearse with disposable data on supported builds. Compare stored facts, authors and derived results on two devices and a clean reader. For example, if the replacement writes a correction whose region the prior build would discard, restoring that binary could destroy the correction. Establish the last safe rollback point and rehearse recovery with a compatible reader beyond that point. Keep the old authority in force pending an approved transition.
 
 ## Refinement and resume point
+
+December 21 · [account cleanup](#switching-icloud-accounts) is settled in principle. Resolve [recording preferences](#should-recording-preferences-sync) before changing consent or onboarding.
 
 December 21 · exercise [migration checks](#check-migrations-before-merge) on independent copies of frozen synthetic inputs after 02 and 03 establish conversion and replay. Check [both failure policies](#when-one-record-cannot-migrate) and verify that failed validation prevents activation. Test [clear and rename intent](#what-does-clearing-a-nickname-save) through both Settings and WhereCore. No change to Where’s actual stay rules is proposed.
 

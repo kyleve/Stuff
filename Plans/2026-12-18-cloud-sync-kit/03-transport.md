@@ -2,7 +2,7 @@
 
 **Status** `outline` · **Depends on** [01 · Versioned objects](01-replay.md), [01a · Compaction](01a-compaction.md) and [01b · Equivalence](01b-equivalence.md) · [Overview](README.md) · [STU-391](https://linear.app/kve/issue/STU-391)
 
-A phone saves a correction underground and changes iCloud accounts before reconnecting. The correction must survive for the original account. It must never reach the new account.
+A phone saves a correction underground. A failed iCloud lookup must leave it queued. If the traveler [signs out or switches accounts](#when-the-icloud-account-changes) before it reaches iCloud, Where discards the local correction. No other account can receive it.
 
 A separate problem arises on first sync. A new tablet needs to know the minimum data version required to interpret the account. Compare two possible histories with the same first download.
 
@@ -106,7 +106,7 @@ Switch from account A to B and back to A while the confirmation is onscreen. Eve
 | The service accepts 7 but loses the reply | Verify the published version and reason before treating the request as successful. Retry cannot advance a second time. |
 | An offline v6 edit reaches the service after 7 takes effect | Reject the [stale write](#what-can-change-without-a-new-batch) without disturbing accepted data. Retain pending work under the usual recovery rules. |
 
-On account A, choose Wait for 6 → 7. Restart with recording permission restored. Check that no automatic request leaves this device. Switch to account B at 6, then return to the same history on A. B is unaffected and A still waits. Let another device publish 7 for A. The waiting tablet can [verify and reopen](#verify-the-upgrade-before-reopening) without publishing anything.
+On account A, choose Wait for 6 → 7. Restart with recording permission restored. Check that no automatic request leaves this device. Let another device publish 7 for A. The waiting tablet can [verify and reopen](#verify-the-upgrade-before-reopening) without publishing anything. Separately, exercise the [local reset on a confirmed account switch](#when-the-icloud-account-changes). B inherits no choice from A. Returning to A requires fresh admission. If the upgrade is still pending, A still waits for fresh authorization here or an upgrade elsewhere. Test that losing a local Wait flag cannot trigger an automatic upgrade on return.
 
 Test an account or generation change in flight. Condition acceptance on the intended history and current requirement. A stale reply cannot open a different history. Keep the accepted minimum and reason after a later rename or removal.
 
@@ -114,7 +114,7 @@ Repeat with a device removed during publication and a recorder losing permission
 
 Extend the [publication model](../../Where/Specifications/CompatibilityPublication/README.md#assumptions-properties-and-bounds) for the proposed protocol. It currently assumes fixed eligibility. Vary eligibility across Wait, restart and retry. Run `./tla-check CompatibilityPublication` after extending the model. Witness an eligible recorder upgrading automatically without a Wait choice. Separately, confirm an upgrade after Wait in a history with no recorder.
 
-Require a counterexample when an automatic request relies on an eligibility check that began before the traveler chose Wait and ignores the saved choice at dispatch. Also challenge automatic publication by a viewer, reuse of confirmation across histories and a late downgrade. Replay the schedules against the adapter. This evidence is still needed under [Q-04](README.md#q-04).
+Require a counterexample when an automatic request relies on an eligibility check that began before the traveler chose Wait and ignores the saved choice at dispatch. Exercise [rejoining after a reset](04-where.md#switching-icloud-accounts) in the same model. Restore eligibility after A → B → A with the local Wait choice gone. Require a failure if a background launch or Retry can trigger the pending upgrade. Also challenge automatic publication by a viewer, reuse of confirmation across histories and a late downgrade. Replay the schedules against the adapter. This evidence is still needed under [Q-04](README.md#q-04).
 
 ### Validate the history before publishing
 
@@ -261,12 +261,12 @@ Start with **local-only SwiftData and [CKSyncEngine](https://developer.apple.com
 | CKSyncEngine | Schedule sends and fetches, manage subscriptions, retry transient failures and report received records, send outcomes and account changes. |
 | CloudSyncKit | Persist engine state, recover pending commits independently, verify publication, merge complete inputs and acknowledge only confirmed work. |
 
-[An account change resets the engine's pending operations](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5/event/accountchange). It can also collapse several transitions while the app is closed into one event. Test removal of old access immediately on detection. Reconcile [Apple's guidance on previous-account data](https://developer.apple.com/documentation/cloudkit/cksyncengineaccountchangetype/switchaccounts) with protected recovery for the original account before choosing a retention mechanism. Pending GPS and trip data must remain inaccessible to another account.
+[CKSyncEngine can report several account transitions as one event](https://developer.apple.com/documentation/cloudkit/cksyncengine-5sie5/event/accountchange) and clears its own pending changes when the account changes. CloudSyncKit still owns [local cleanup](#when-the-icloud-account-changes). Apple recommends deleting the previous account’s local data on [sign-out](https://developer.apple.com/documentation/cloudkit/cksyncengineaccountchangetype/signout) and [switch](https://developer.apple.com/documentation/cloudkit/cksyncengineaccountchangetype/switchaccounts).
 
 ### Alternatives if the candidate fails
 
 - [SQLiteData](https://github.com/pointfreeco/sqlite-data/blob/1.13.0/Sources/SQLiteData/Documentation.docc/Articles/CloudKitSync.md) wraps CKSyncEngine and offers per-column conflict handling. Compare the work saved with adopting a different local database, its [account policy](https://github.com/pointfreeco/sqlite-data/blob/1.13.0/Sources/SQLiteData/CloudKit/SyncEngineDelegate.swift) and the remaining grouped-save requirements.
-- [Automatic SwiftData mirroring](https://developer.apple.com/documentation/swiftdata/syncing-model-data-across-a-persons-devices) reduces integration work. [Apple engineering describes removal of unexported data on sign-out](https://developer.apple.com/forums/thread/811294). A mirror alone cannot be our only durable copy of offline edits. Require independent protection and account isolation before reconsidering.
+- [Automatic SwiftData mirroring](https://developer.apple.com/documentation/swiftdata/syncing-model-data-across-a-persons-devices) reduces integration work. [Apple engineering describes removal of unexported data on sign-out](https://developer.apple.com/forums/thread/811294). Test that any purge matches the confirmed account boundary and that ordinary offline work survives a temporary loss of identity.
 - A mutable record per stay would need separate evidence linking the two ends of a move. Revisit that alternative if the [commit encoding](#send-one-outer-commit) fails the cost or delivery checks. Consider lower-level CloudKit operations only for a demonstrated API gap.
 
 ## Compare the same outcomes
@@ -538,6 +538,25 @@ The earlier [visibility model](../../Where/Specifications/CloudSyncKitCommitVisi
 
 Before relying on retirement, extend that model, [01a](01a-compaction.md#verification-and-limits) and [01b](01b-equivalence.md#what-the-comparison-showed) with a parent and children. Run `./tla-check CloudSyncKitCommitVisibility CloudSyncKitCompaction CloudSyncKitEquivalence`. Witness retirement with a surviving field and a later retry. Require failures for acknowledging a missing child from a newer move alone, removing a child before confirmation and losing the original tie-breaker during replacement. Replay the traces against the adapter.
 
+## When the iCloud account changes
+
+**A confirmed sign-out or switch discards the previous account’s local store and its unpublished work.** This supersedes the [earlier plan to recover that work on return](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Plans/2026-12-18-where-offline-compatibility/03a-production-handoff.md#what-the-first-experiments-rule-out). The device need not reach the staleness limit or obtain a replacement first. Send no deletions to iCloud. Leave unrelated local-only stores alone.
+
+Take the March 10 stay in A. The traveler saves March 12 locally. Compare the same save across these interruptions.
+
+| What the phone can establish | Required outcome |
+| --- | --- |
+| Identity temporarily unavailable, no evidence of a change | Preserve the queue. Apply the [offline checks](#when-can-a-device-edit-offline) to local use. Suspend transfer until identity matches. |
+| Evidence of a change or restriction, outcome uncertain | Revoke access, stop transfer and keep the copy closed and intact pending verification. |
+| Confirmed sign-out or switch to B before sending | Discard the queued extension. B never receives it. On a fresh download A still ends on March 10. |
+| A accepted March 12 but the reply was lost before the switch | Discard the same local files. A’s fresh download includes March 12 once. |
+
+Test a request already in flight separately. Local cancellation cannot establish whether A accepted it. Bind every request, including staged parts, to the intended account and history through acceptance. Stop scheduling retries on withdrawal. Deliver an old completion during B and again after returning to A. Neither session can use it to open a store, authorize a write or clear new work. Check A’s published history independently on return.
+
+Verify [interrupted cleanup](02-local-contexts.md#discarding-an-accounts-local-copy) and [Where’s recording and extension boundaries](04-where.md#switching-icloud-accounts) across a restart. A notification alone cannot prove every intermediate transition. Test a switch while Where is closed, including a return to A before launch. Verify the current account before transfer. Record what the adapter can actually detect. Do not infer a destructive reset from a failed lookup.
+
+Extend [CompatibilityLockout](../../Where/Specifications/CompatibilityLockout/README.md) and [CloudSyncKitCompaction](../../Where/Specifications/CloudSyncKitCompaction/README.md) with confirmed departure, uncertain identity, interrupted removal and fresh admission. Run `./tla-check CompatibilityLockout CloudSyncKitCompaction`. Require failures for deleting on timeout, accepting an old grant after A → B → A, routing A’s work to B and erasing an accepted save. Replay against the adapter before adoption. Existing results predate this exception.
+
 ## When can a device edit offline?
 
 For a returning installation, require a check-in when the time since `lastSuccessfulSyncAt` exceeds the configured retention interval. Check at launch and on resume. Enforce the same limit through commit. Keep the usual account, compatibility and recording checks. Only the service can confirm that the starting state has expired.
@@ -562,7 +581,7 @@ Extend the [compaction model](../../Where/Specifications/CloudSyncKitCompaction/
 
 ## Test a forced resync
 
-A tablet that can no longer merge from its last synced state can discard its unpublished edits and start from a verified current copy. The service must establish that this starting state has expired for the same account and history. A failed fetch, missing receipt, account switch or newer checkpoint alone cannot establish that. If expiry is uncertain, keep the queue. Never treat an incomplete download as a replacement.
+A tablet that can no longer merge from its last synced state can discard its unpublished edits and start from a verified current copy. The service must establish that this starting state has expired for the same account and history. A failed fetch, missing receipt, account switch or newer checkpoint alone cannot establish that. Keep the queue during uncertain expiry. A [confirmed account departure](#when-the-icloud-account-changes) has its own cleanup rule. Never treat an incomplete download as a replacement.
 
 While allowed to edit, the tablet [extends a trip from March 10 to March 12](README.md#when-a-device-must-start-fresh). It receives no reply. Replay these orders against a controllable transport. Check the tablet after [restart](02-local-contexts.md#replace-an-expired-copy) and compare a clean reader.
 
@@ -576,7 +595,7 @@ In the last case, start downloading March 10 **before** the service accepts Marc
 
 Also challenge [01’s assumption that a writer never reuses a sequence](experiment-results.md#when-a-lost-edit-matters). Restore local counter 4 after the original tablet already issued save 5. Complete a verified replacement before allowing a new save. Its identity must differ from the old 5, even if 5 never published. Replay the expired upload in the second case and the delayed receipt in the third. Neither can acknowledge, overwrite or establish coverage of the new save. Try a fresh writer identity when a restored copy cannot establish the next safe sequence.
 
-The [01a model](../../Where/Specifications/CloudSyncKitCompaction/README.md#proposed-correspondence) treats every refresh as recoverable. Its verification is stale for these paths. Extend the PlusCal model before relying on expiry. Separate evidence of expiry, an upload already in flight, downloaded data and local replacement. Test a restart during replacement. Keep `PublishedSurvives` unconditional and check installed coverage separately. Require each pending edit to remain queued or covered unless the device installed a verified replacement for that edit's copy after confirmed expiry or under the [development exception](#test-a-development-replacement). A discarded edit cannot subsequently publish.
+The [01a model](../../Where/Specifications/CloudSyncKitCompaction/README.md#proposed-correspondence) treats every refresh as recoverable. Its verification is stale for these paths. Extend the PlusCal model before relying on expiry. Separate evidence of expiry, an upload already in flight, downloaded data and local replacement. Test a restart during replacement. Keep `PublishedSurvives` unconditional and check installed coverage separately. Require each pending edit to remain queued or covered unless the device [confirmed sign-out or a switch](#when-the-icloud-account-changes) for that copy or installed a verified replacement for that edit's copy after confirmed expiry or under the [development exception](#test-a-development-replacement). After expiry, reject late attempts from the expired copy.
 
 Run `./tla-check CloudSyncKitCompaction CloudSyncKitCommitVisibility`. Require witnesses for all three orders. Keep `ForgetQueue` as a failing ordinary refresh. Require failures for accepting an expired upload and installing an outdated download. Carry the traces into adapter tests. If the transport cannot reject stale uploads, leave [Q-04](README.md#q-04) open and keep the old recovery path.
 
@@ -596,6 +615,8 @@ Simulate a compatible unknown field and an incompatible day-count rule. The latt
 - **On reconnect.** Show that older edits and deletes cannot destroy unseen incompatible data. Delayed required dependencies need recovery or an explicit unavailable result. Empty history and an incomplete download must remain distinguishable.
 
 ## Refinement and resume point
+
+December 21 · [separate confirmed account changes from identity failures](#when-the-icloud-account-changes). Test lost replies, transfers already in flight and fresh admission after returning to A.
 
 December 21 · [verify P17](#which-commits-were-published) with a lost reply, an independent later save and a missing batch. Check that expiry blocks delayed writes without erasing earlier publications.
 

@@ -67,6 +67,14 @@ Another device can cross the commit limit and trigger compaction just after this
 
 Bind root and child contexts to the admitted copy. Recheck on resume and enforce access through the actual save, including for transactions started before withdrawal. Pause a sheet save and a root save, withdraw access, then let both finish. Neither may succeed against the old copy, publish a change or enqueue an upload. After recovery a fresh context can save. The old one stays invalid.
 
+### Discarding an account’s local copy
+
+An ordinary lock preserves the store. A [confirmed sign-out or switch](03-transport.md#when-the-icloud-account-changes) ends that account’s local session and discards the copy, including pending commits, staged imports, sync state and access receipts. Cleanup is local. It creates no domain deletions or shared history reset.
+
+Revoke access before cleanup. Test a crash between withdrawal and removal, including failure to update an extension’s receipt. Keep the old files inaccessible and finish cleanup before reuse. Target the retired copy specifically. A delayed cleanup must never remove a new copy, even for the same account. Never reuse a writer sequence after losing its counter.
+
+On A → B → A, require [first sync](03-transport.md#verify-the-first-download) and fresh contexts for each newly opened account. Hold a sheet and its parent open across both switches. Neither may save into the new session, even with identical account, history and object IDs.
+
 ### Who authorizes an upgrade?
 
 WhereCore supplies the policy for raising an existing history’s minimum data version. Only an eligible recorder can upgrade automatically. [Where checks](../../Where/WhereUI/Sources/Model/WhereModel.swift#L96-L104) that recording is enabled for this installation and it has Always location permission. GPS stays stopped while the app is locked. An explicit [Wait choice](04-where.md#when-the-tablet-becomes-eligible-to-record) takes precedence.
@@ -77,7 +85,7 @@ CloudSyncKit checks the current history, requests the policy decision and [enfor
 
 If the traveler [chooses to wait](04-where.md#waiting-for-another-device) on a v7 tablet while the shared history still requires v6, keep the user context closed. Allow private downloads, verification and a later upgrade request. Keep pending edits queued while the versions differ. A successful check that still finds v6 cannot make the tablet ready. Once this installation verifies v7, apply the ordinary access checks again. The traveler need not confirm an upgrade that already happened.
 
-CloudSyncKit remembers Wait locally for this installation, account, history, generation and pending upgrade. Save it before acknowledging the choice so a background restart cannot turn restored location permission into an automatic upgrade. Check it [before dispatch](03-transport.md#authorize-a-data-version-upgrade), including on Retry. It has no effect on another device or account. Simply lacking permission does not record a choice.
+CloudSyncKit remembers Wait locally for this installation, account, history, generation and pending upgrade. Save it before acknowledging the choice so a background restart cannot turn restored location permission into an automatic upgrade. Check it [before dispatch](03-transport.md#authorize-a-data-version-upgrade), including on Retry. It has no effect on another device or account. Simply lacking permission does not record a choice. A [confirmed sign-out or switch](#discarding-an-accounts-local-copy) clears this local Wait choice. [Test requiring explicit confirmation on rejoining](04-where.md#switching-icloud-accounts) so the pending upgrade still waits for fresh authorization. Resolve [recording consent](04-where.md#should-recording-preferences-sync) separately.
 
 A fresh explicit confirmation can authorize that upgrade even while Wait applies. A failed attempt cannot silently enable automatic retries. Once the tablet verifies that the shared version has advanced past the old requirement, the choice has served its purpose. Reevaluate access against the verified version.
 
@@ -755,6 +763,8 @@ An [unsupported experimental development copy](04-where.md#replacing-an-experime
 Keep `.resyncRequired` across restart while a fresh download is needed. Stay locked with Retry while offline or while [an upload is uncertain](03-transport.md#test-a-development-replacement). Preserve device-only consent and account and version checks. Install the replacement and retire the old queue together only after [verifying the download](03-transport.md#verify-the-first-download). This local replacement sends no tombstones and never resets the shared history.
 
 ## Refinement and resume point
+
+December 21 · [interrupt account cleanup](#discarding-an-accounts-local-copy) and deliver stale saves after returning to the original account.
 
 December 21 · [measure publication history](#measure-local-costs) through restart and replacement. A later independent GPS sample must leave an unpublished stay queued.
 
