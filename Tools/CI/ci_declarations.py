@@ -42,6 +42,7 @@ def ownership_input(path: str) -> bool:
             ".circleci/installer_snapshot_fixture.py",
             ".circleci/verify_coverage.py",
             "Tools/CI/ci-validation-jobs.json",
+            "Tools/CI/tool_consumers.py",
             "Tools/repository.py",
             "Tools/Testing/test_runner.py",
             "Tools/Testing/tool_tests.py",

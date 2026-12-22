@@ -14,6 +14,13 @@ from unittest import mock
 import xml.etree.ElementTree as ET
 
 
+if __name__ == "__main__" and not __package__:
+    # Direct executable use from outside the checkout has no package search root.
+    for ancestor in pathlib.Path(__file__).resolve().parents:
+        if (ancestor / ".git").exists():
+            sys.path.insert(0, str(ancestor))
+            break
+
 from Tools.Testing import snapshot_shards as MODULE
 from Tools.repository import repository_root
 
@@ -21,6 +28,19 @@ COMMAND = repository_root(__file__) / "snapshot-shards"
 
 
 class ShardTests(unittest.TestCase):
+    def test_direct_executables_load_from_an_unrelated_directory(self):
+        with tempfile.TemporaryDirectory(prefix="shard command ü ") as outside:
+            for script in (__file__, MODULE.__file__):
+                with self.subTest(script=script):
+                    result = subprocess.run(
+                        [sys.executable, "-E", script, "--help"],
+                        cwd=outside,
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn("usage:", result.stdout.lower())
+
     def make_repo(self, directory):
         repo = pathlib.Path(directory)
         source = repo / "Module" / "SnapshotTests"

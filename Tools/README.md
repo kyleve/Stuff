@@ -280,8 +280,8 @@ The [input table](CI/ci_paths.py) pairs each path with the local checks and CI w
 | Input | Local `./test` | Extra GitHub worker |
 | --- | --- | --- |
 | Python modules in [Reports/](Reports/) | Python tool tests | None |
-| `test_*.py` in [Tests/](Tests/) | Python tool tests and CircleCI helper tests that share their fixtures | None |
-| `*_test.rb` in [Tests/](Tests/) and skill metadata at `.agents/skills/<name>/agents/openai.yaml` | Ruby tool tests | None |
+| `test_*.py` in [Tests/](Tests/) or an adjacent `Tools/<group>/Tests/` | Python tool tests and CircleCI helper tests that share their fixtures | None |
+| `*_test.rb` in [Tests/](Tests/) or an adjacent `Tools/<group>/Tests/` and skill metadata at `.agents/skills/<name>/agents/openai.yaml` | Ruby tool tests | None |
 | `test_*.py` in [.circleci/Tests/](../.circleci/Tests/) | CircleCI helper tests | None |
 | `BumperBowling.swift` and Swift files in `.bumper/Sources` and `.bumper/Tests` | Configuration, rule tests and lint | Bumper Bowling |
 | [Flyover Web](../Web/Flyover/) source, public assets, tests and Astro, TypeScript or Playwright configuration | Flyover command tests | Web Checks & Tests, including browser and command regressions |
@@ -502,6 +502,8 @@ A mismatch between the requested revision and local manifests forces full select
 `--explain` takes one normalized path from the repository root. It can describe a file that has not been created yet. For example, changing the installer’s site data affects the site tests and the HTML used by `ToolsSnapshotTests`. Look in `explanation.paths` for the dependency chain. The version 1 explanation inside the version 2 preview separates the proposed PR checks from the effective assignments under current policy. Both are predictions. The top-level fields continue to describe local execution. A mixed web and architecture edit can still require full native CI while the proposal combines the independent work.
 
 `--audit-ownership` reads the tracked inventory once and reuses one graph. Its version 1 JSON includes paths, global inputs, gaps, redundant declarations, repeated suites, job assignments and elapsed milliseconds. The separate `controls` list describes setup, verification and conditional work, including publication gates that a validation run alone cannot trigger. Both ownership queries support only `--json` as an additional option. They exit 0 with warnings for gaps, 1 for a detected violation and 2 for usage or input errors. A diff preview exposes violations in `explanation.violation` so CI can request full validation and retain the failure.
+
+The `tools` comparison lists discovered groups, downstream import and fixture chains, Git modes, and reasons to keep broader coverage. Run the proposed groups with repeated `--group` arguments. The comparison does not authorize omissions on its own.
 
 Prefer the SwiftPM and Tuist manifests, npm workspaces, model manifests and test discovery. When a directory has an additional iOS test consumer that inference misses, add a regular non-executable `.ciconfig` there. For example, `{"version":1,"alsoTests":["ToolsSnapshotTests"]}` adds that registered bundle to the directory and its descendants. Ancestors contribute cumulatively. A declaration cannot remove work or choose a runner. Declarations inside top-level `Plans/` are inert. Invalid declarations and proven omissions block. Uncertain changes retain full coverage and report the reason.
 

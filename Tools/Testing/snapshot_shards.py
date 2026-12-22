@@ -12,6 +12,13 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
+if __name__ == "__main__" and not __package__:
+    # Direct executable use from outside the checkout has no package search root.
+    for ancestor in pathlib.Path(__file__).resolve().parents:
+        if (ancestor / ".git").exists():
+            sys.path.insert(0, str(ancestor))
+            break
+
 from Tools.repository import TEST_PROJECT_MANIFEST, repository_root
 from Tools.Testing.test_selection import (
     declarations,

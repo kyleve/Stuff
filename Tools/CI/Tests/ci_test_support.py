@@ -28,6 +28,7 @@ class GitRepository:
             "CI/ci_nightly",
             "CI/ci_observation",
             "CI/ci_suites",
+            "CI/tool_consumers",
             "CI/ci_controls",
             "circleci_pipeline",
             "repository",

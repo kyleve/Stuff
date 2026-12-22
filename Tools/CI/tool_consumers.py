@@ -1,0 +1,514 @@
+"""Preview grouped tool tests. No path in this module authorizes a skip.
+
+Build the reverse index once, without executing the files being compared.
+Edges from earlier trees can add consumers, but only the final tree describes
+the groups that can actually run. The native graph still owns iOS bundles.
+"""
+
+from __future__ import annotations
+
+import ast
+from collections import Counter, defaultdict, deque
+from io import BytesIO
+import json
+import os
+from pathlib import Path
+import posixpath
+import re
+import stat
+import subprocess
+
+from Tools.CI.ci_declarations import ownership_input
+from Tools.CI.ci_paths import documentation_path
+from Tools.repository import test_group
+
+
+def _git(root, *args, data=None):
+    return subprocess.check_output(
+        ["git", *args], cwd=root, input=data, stderr=subprocess.PIPE, timeout=30
+    )
+
+
+def _source(path, mode):
+    if path.startswith(("Plans/", ".claude/")):
+        return False
+    return (
+        path.endswith(
+            (
+                ".py",
+                ".rb",
+                ".sh",
+                ".ts",
+                ".mjs",
+                ".js",
+                ".astro",
+                "/package.json",
+                "/Project.swift",
+            )
+        )
+        or path == "package.json"
+        or path.startswith((".circleci/", ".github/workflows/"))
+        and path.endswith(".yml")
+        or mode == "100755"
+        and "." not in posixpath.basename(path)
+    )
+
+
+def _read(root, revision, changed, blobs, problems):
+    """Read by object ID even in a sparse checkout. Include untracked local callers."""
+    modes, files = {}, {}
+    if revision == ":worktree":
+        names = _git(
+            root, "ls-files", "--cached", "--others", "--exclude-standard", "-z"
+        )
+        for raw in names.split(b"\0"):
+            path = os.fsdecode(raw)
+            if not path or path not in changed and not _source(path, "100755"):
+                continue
+            file = root / path
+            if file.parent.resolve() != file.parent:
+                modes[path] = "120000"
+                problems.add(f"Linked tool input: {path}")
+                continue
+            try:
+                mode = file.lstat().st_mode
+            except FileNotFoundError:
+                # Staged and committed snapshots still contribute removed edges.
+                problems.add(f"Missing tool input: {path}")
+                continue
+            modes[path] = (
+                "120000"
+                if not stat.S_ISREG(mode)
+                else "100755"
+                if mode & 0o111
+                else "100644"
+            )
+            if _source(path, modes[path]):
+                if modes[path] == "120000":
+                    problems.add(f"Linked tool input: {path}")
+                    continue
+                files[path] = file.read_text(encoding="utf-8")
+        return modes, files
+
+    if revision == ":index":
+        records = _git(root, "ls-files", "--stage", "-z")
+    elif re.fullmatch("[0-9a-f]{40}", revision):
+        records = _git(root, "ls-tree", "-rz", revision)
+    else:
+        raise ValueError("Expected a pinned input")
+    objects = {}
+    for record in records.split(b"\0"):
+        if not record:
+            continue
+        meta, name = record.split(b"\t", 1)
+        path = os.fsdecode(name)
+        mode, kind, oid = meta.split()
+        if revision == ":index":
+            if oid != b"0":
+                raise ValueError("Unmerged tool inventory")
+            oid = kind
+        modes[path] = mode.decode()
+        if _source(path, modes[path]):
+            if mode not in (b"100644", b"100755"):
+                problems.add(f"Unsafe tool input: {path}")
+                continue
+            objects[path] = oid
+    need = sorted(set(objects.values()) - blobs.keys())
+    if need:
+        stream = BytesIO(
+            _git(root, "cat-file", "--batch", data=b"\n".join(need) + b"\n")
+        )
+        for oid in need:
+            name, kind, size = stream.readline().split()
+            if name != oid or kind != b"blob":
+                raise ValueError("Unexpected tool object")
+            blobs[oid] = stream.read(int(size)).decode()
+            if stream.read(1) != b"\n":
+                raise ValueError("Incomplete tool object")
+    return modes, {path: blobs[oid] for path, oid in objects.items()}
+
+
+def _literal(node):
+    return (
+        node.value
+        if isinstance(node, ast.Constant) and isinstance(node.value, str)
+        else ""
+    )
+
+
+def _path(node):
+    """Recover the literal suffix in a Path expression, e.g. root / 'Tools' / 'x.py'."""
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+        name = _literal(node.right)
+        return posixpath.join(_path(node.left), name) if name else ""
+    return _literal(node)
+
+
+def _python(path, source, files):
+    modules, paths, errors = set(), set(), set()
+    tree = ast.parse(source, filename=path)
+    constants, aliases = {}, {}
+
+    def add_import(module):
+        modules.add(module)
+        if (
+            module.startswith("Tools.")
+            and module.replace(".", "/") + ".py" not in files
+        ):
+            errors.add(f"unknown Python import {module}")
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                add_import(alias.name)
+        elif isinstance(node, ast.ImportFrom):
+            parent = node.module or ""
+            if node.level:
+                prefix = path.split("/")[: -node.level]
+                parent = ".".join([*prefix, parent]).rstrip(".")
+            modules.add(parent)
+            # Importing from a module names symbols. Our namespace directories
+            # have no __init__.py, so their children must be actual modules.
+            namespace = parent.replace(".", "/") + ".py" not in files
+            for alias in node.names:
+                if parent.startswith("importlib") and alias.asname:
+                    aliases[alias.asname] = alias.name
+                if namespace:
+                    add_import(f"{parent}.{alias.name}")
+        elif isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    constants[target.id] = _path(node.value)
+        elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+            paths.add(_path(node))
+        elif isinstance(node, (ast.Tuple, ast.List)):
+            for i, arg in enumerate(node.elts[:-1]):
+                if _literal(arg) == "-m" and any(
+                    _literal(a).startswith("python")
+                    or isinstance(a, ast.Attribute)
+                    and a.attr == "executable"
+                    for a in node.elts[:i]
+                ):
+                    if name := _literal(node.elts[i + 1]):
+                        add_import(name)
+                    else:
+                        errors.add("dynamic Python command")
+            paths.update(
+                _literal(arg) for arg in node.elts if _literal(arg).startswith("./")
+            )
+        elif isinstance(node, ast.Call):
+            name = getattr(node.func, "attr", "") or getattr(node.func, "id", "")
+            name = aliases.get(name, name)
+            if name in ("__import__", "import_module", "run_module"):
+                if (
+                    node.args
+                    and (module := _literal(node.args[0]))
+                    and not module.startswith(".")
+                ):
+                    add_import(module)
+                # This exact invocation runs the groups returned by test_group.
+                elif not (
+                    path == "Tools/Testing/tool_tests.py"
+                    and name == "import_module"
+                    and node.args
+                    and isinstance(node.args[0], ast.Name)
+                    and node.args[0].id == "name"
+                ):
+                    errors.add("dynamic Python import")
+            if name in ("spec_from_file_location", "run_path"):
+                index = int(name == "spec_from_file_location")
+                arg = node.args[index] if index < len(node.args) else None
+                target = (
+                    constants.get(arg.id) if isinstance(arg, ast.Name) else _path(arg)
+                )
+                if target:
+                    paths.add(target)
+                else:
+                    errors.add("dynamic Python path")
+            if name in (
+                "Path",
+                "open",
+                "join",
+                "joinpath",
+                "read_text",
+                "read_bytes",
+                "copy",
+                "copyfile",
+            ):
+                if any(
+                    isinstance(arg, ast.JoinedStr)
+                    and arg.values
+                    and _literal(arg.values[0]).startswith(("Tools/", "Tools."))
+                    for arg in node.args
+                ):
+                    errors.add("dynamic tool path")
+                paths.update(_literal(arg) for arg in node.args)
+                if parts := [_literal(arg) for arg in node.args if _literal(arg)]:
+                    paths.add(posixpath.join(*parts))
+        elif isinstance(node, ast.Constant):
+            value = _literal(node)
+            if value.startswith("Tools."):
+                modules.add(value)
+    return modules, paths, errors
+
+
+def _scripts(path, source):
+    """Collect literal cross-language entry points, Ruby requires and fixture reads."""
+    modules = set(re.findall(r"\bTools(?:\.\w+)+", source))
+    paths, errors = set(), set()
+    paths.update(
+        re.findall(r"""(?:['"\x60]|\s)([\w./-]*/[\w./-]+)(?=['"\x60\s]|$)""", source)
+    )
+    paths.update(re.findall(r"""\$\{?ROOT\}?/([\w./-]+)""", source))
+    paths.update(re.findall(r"""File\.join\(\w+,\s*['"]([\w./-]+)['"]""", source))
+    for listing in re.findall(r"%w\[([^\]]+)\]", source):
+        paths.update(listing.split())
+    if path.endswith(".rb") or "ruby" in source.partition("\n")[0]:
+        for match in re.finditer(
+            r"(?m)^\s*(require_relative|require|load)\b\s*\(?\s*([^\n]+)", source
+        ):
+            method, argument = match.groups()
+            if path == "Tools/Testing/tool_tests.rb" and argument == "file":
+                # The language adapter requires the exact files from discovery.
+                continue
+            argument = argument.split(" unless ", 1)[0]
+            literal = re.fullmatch(r"""['"]([\w./-]+)['"]\)?\s*(?:#.*)?""", argument)
+            expanded = re.fullmatch(
+                r"""File\.expand_path\(['"]([\w./-]+)['"],\s*__dir__\)""", argument
+            )
+            joined = re.fullmatch(
+                r"""File\.join\((?:\w+|Repository\.root\(__FILE__\)),\s*['"]([\w./-]+)['"]\)""",
+                argument,
+            )
+            if expanded or literal and method == "require_relative":
+                target = posixpath.join(
+                    posixpath.dirname(path), (expanded or literal)[1]
+                )
+                paths.add(posixpath.normpath(target))
+            elif joined or literal:
+                paths.add((joined or literal)[1])
+            else:
+                errors.add("dynamic Ruby load")
+    if re.search(
+        r"""\bpython3?\s+-m\s+['"]?\$|(?m:^\s*(?:source|\.)\s+["']?\$(?!\{?ROOT\}?/))""",
+        source,
+    ):
+        errors.add("dynamic shell load")
+    return modules, paths, errors
+
+
+class _Consumers:
+    def __init__(self, snapshots):
+        self.callers = defaultdict(set)
+        self.labels = defaultdict(set)
+        self.problems = set()
+        self.inventory = defaultdict(set)
+        self.modes = [modes for modes, _ in snapshots]
+        self.paths = set().union(*self.modes)
+        self.names = defaultdict(set)
+        self._labels()
+        sites = self._workspaces(snapshots)
+        # During local selection most files are identical in all four trees.
+        seen = set()
+        for _, files in snapshots:
+            for path, source in files.items():
+                if (path, source) in seen:
+                    continue
+                seen.add((path, source))
+                self._add_source(path, source, sites)
+
+    def _labels(self):
+        # Index all known paths once. Multiple same-named matches add edges.
+        for path in self.paths:
+            self.names[posixpath.basename(path)].add(path)
+            if group := test_group(path):
+                if path in self.modes[-1]:
+                    self.inventory[group].add(
+                        "python" if path.endswith(".py") else "ruby"
+                    )
+                self.labels[path].add("group:" + group)
+                self.labels[path].add("test:" + group)
+            elif path.startswith(".circleci/Tests/"):
+                self.labels[path].add("circleci:helpers")
+            elif "/Tools/Tests/" in path and "/Fixtures/" not in path:
+                self.labels[path].add(f"host:{path}")
+            elif path.endswith("/Project.swift"):
+                self.labels[path].add(f"manifest:{path}")
+            elif path.startswith(".circleci/") and path.endswith(".py"):
+                self.labels[path].add(f"circleci:{path}")
+            elif "/" not in path and any(
+                tree.get(path) == "100755" for tree in self.modes
+            ):
+                self.labels[path].add(f"command:{path}")
+
+        for path in self.paths:
+            parts = path.split("/")
+            if len(parts) > 2 and parts[0] == "Tools" and parts[1] in self.inventory:
+                self.labels[path].add(f"group:{parts[1]}")
+
+    def _workspaces(self, snapshots):
+        sites = {}
+        for _, files in snapshots:
+            try:
+                for site in json.loads(files.get("package.json", "{}")).get(
+                    "workspaces", []
+                ):
+                    manifest = site + "/package.json"
+                    name = json.loads(files[manifest])["name"]
+                    sites[name] = site
+                    for path in self.paths:
+                        if path.startswith(site + "/"):
+                            self.labels[path].add("workspace:" + site)
+            except (KeyError, TypeError, ValueError, AttributeError):
+                self.problems.add("Invalid workspace inventory")
+
+        return sites
+
+    def _add_source(self, path, source, sites):
+        try:
+            if path.endswith(".py"):
+                modules, references, errors = _python(path, source, self.paths)
+            else:
+                modules, references, errors = _scripts(path, source)
+        except (SyntaxError, RecursionError):
+            self.problems.add(f"Unreadable input: {path}")
+            return
+        self.problems.update(f"{path}: {reason}" for reason in errors)
+        for module in modules:
+            name = module.replace(".", "/") + ".py"
+            if name in self.paths:
+                self.callers[name].add(path)
+            elif "/" not in name:
+                for candidate in self.names[name]:
+                    self.callers[candidate].add(path)
+        for reference in references - {""}:
+            relative = posixpath.normpath(
+                posixpath.join(posixpath.dirname(path), reference)
+            )
+            targets = {
+                reference,
+                relative,
+                reference.removeprefix("./"),
+                reference + ".rb",
+            }
+            if "/" not in reference and reference.endswith(".py"):
+                targets.update(self.names.get(reference, ()))
+            for target in targets & self.paths:
+                if target.endswith("/Project.swift"):
+                    continue
+                self.callers[target].add(path)
+                # A shell regression also owns the child suites it launches.
+                if "/Tools/Tests/" in path and "/Tools/Tests/" in target:
+                    self.callers[path].add(target)
+        if "/Tools/Tests/" in path:
+            for name in re.findall(r"--workspace[= ]([\w@/-]+)", source):
+                if name in sites:
+                    self.labels[path].add("workspace:" + sites[name])
+                else:
+                    self.problems.add(f"{path}: unknown workspace {name}")
+
+    def chains(self, path):
+        pending = deque([[path]])
+        visited = {path}
+        result = {}
+        while pending:
+            chain = pending.popleft()
+            for label in sorted(self.labels.get(chain[-1], ())):
+                if (
+                    label.startswith("test:")
+                    and result.get("group:" + label[5:]) == chain
+                ):
+                    continue
+                result.setdefault(label, chain)
+            for caller in sorted(self.callers.get(chain[-1], ())):
+                if caller not in visited:
+                    visited.add(caller)
+                    pending.append([*chain, caller])
+        return result
+
+
+def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
+    """Return the proposed groups and shortest path to each downstream consumer."""
+    changed = set(paths)
+    snapshots = []
+    problems = set()
+    blobs = {}
+    for revision in revisions or (":worktree",):
+        try:
+            snapshots.append(_read(root.resolve(), revision, changed, blobs, problems))
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            problems.add(
+                f"Unavailable tool inventory for {revision}: {type(error).__name__}"
+            )
+    consumers = _Consumers(snapshots)
+    inventory = {
+        group: sorted(languages)
+        for group, languages in sorted(consumers.inventory.items())
+    }
+    problems.update(consumers.problems)
+    if not inventory:
+        problems.add("No tool test groups found")
+    chains, modes, required = {}, {}, set()
+    for path in sorted(changed):
+        endpoints = consumers.chains(path)
+        if endpoints:
+            chains[path] = endpoints
+        groups = {
+            name.removeprefix("group:")
+            for name in endpoints
+            if name.startswith("group:")
+        }
+        required.update(groups)
+        if audit:
+            continue
+        history = [tree.get(path, "000000") for tree in consumers.modes]
+        if set(history) != {"100644"}:
+            modes[path] = history
+            if (
+                len(history) < 2
+                or revisions[0].startswith(":")
+                or set(history) != {"100755"}
+                or not test_group(path)
+            ):
+                problems.add(f"Unproven modes: {path}")
+        if ownership_input(path) or not (groups or documentation_path(path)):
+            problems.add(f"No independent tool owner: {path}")
+    if required - inventory.keys():
+        problems.add("A required test group disappeared")
+    if not required and not audit:
+        problems.add("No required group proven")
+    groups = sorted(inventory if audit or problems else required)
+    return {
+        "inventory": inventory,
+        "groups": groups,
+        "omitted": sorted(inventory.keys() - set(groups)),
+        "required": sorted(required),
+        "chains": chains,
+        "modes": modes,
+        "fallback": sorted(problems),
+    }
+
+
+def assignment_errors(preview, groups):
+    """Detect mistakes projecting a comparison onto the existing tool job."""
+    counts = Counter(groups)
+    errors = [f"Duplicate tool group: {name}" for name in counts if counts[name] > 1]
+    for name in sorted(counts.keys() - preview["inventory"].keys()):
+        errors.append(f"Unknown tool group: {name}")
+    required = preview["inventory"] if preview["fallback"] else preview["required"]
+    for name in sorted(set(required) - counts.keys()):
+        errors.append(f"Missing tool group: {name}")
+    return errors
+
+
+def comparison_lines(preview):
+    lines = ["Tool groups (preview): " + ", ".join(preview["groups"])]
+    for endpoints in preview["chains"].values():
+        for name, chain in endpoints.items():
+            lines.append(f"  {' -> '.join(chain)} -> {name}")
+    for path, history in preview["modes"].items():
+        lines.append(f"  {path} modes: {' -> '.join(history)}")
+    lines.extend(f"  Full tool suite: {reason}" for reason in preview["fallback"])
+    if preview["omitted"]:
+        lines.append("  Proposed group omissions: " + ", ".join(preview["omitted"]))
+    return lines

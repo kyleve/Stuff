@@ -776,6 +776,7 @@ def _select(
     audit: bool = False,
 ) -> dict:
     from Tools.CI.ci_suites import assignments, workspaces
+    from Tools.CI import tool_consumers
 
     started = time.monotonic()
     revision = (
@@ -877,6 +878,9 @@ def _select(
                     entry.setdefault("workspaces", []).append(site)
         suites = assignments(root, report, trace, unsafe, audit=audit)
         errors.extend(suites.pop("errors"))
+        tools = tool_consumers.tool_comparison(root, trace, *revisions, audit=audit)
+        suites["tools"] = tools
+        errors.extend(tool_consumers.assignment_errors(tools, tools["groups"]))
     except (KeyError, ValueError, OSError, TypeError) as error:
         # Missing input is not proof of a broken assignment. Keep the native
         # inventory usable and force a full run when the comparison is unavailable.
@@ -1011,6 +1015,10 @@ def ownership_lines(info: dict) -> list[str]:
             lines.append("  workspace: " + ", ".join(entry["workspaces"]))
         for source, name in entry.get("redundant", ()):
             lines.append(f"  redundant: {source} also names {name}")
+    if tools := info.get("tools"):
+        from Tools.CI.tool_consumers import comparison_lines
+
+        lines.extend(comparison_lines(tools))
     for suite, count in info.get("repeated", {}).items():
         lines.append(f"Repeated {count} times: {suite}")
     for suite in info.get("omitted", ()):
