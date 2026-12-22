@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { webGLTimeout, prepareWebGL, requireWebGL } from './webgl.ts';
 import { AxeBuilder } from '@axe-core/playwright';
-import { interactionPreview, waitForPreview } from './preview.ts';
+import { draftExportProof, interactionPreview, waitForPreview } from './preview.ts';
 
 async function ready(page: Page, timeout?: number) {
     await waitForPreview(page, timeout);
@@ -296,6 +296,7 @@ test('a canceled PNG cannot close a reopened export sheet', { tag: '@png' }, asy
 });
 
 test('layout and accessible controls at narrow and wide sizes', async ({ page }) => {
+    await draftExportProof(page);
     await page.waitForFunction(
         () => document.querySelector('canvas[data-style="ind"]')?.getAttribute('width') === '390',
     );
@@ -309,6 +310,7 @@ test('layout and accessible controls at narrow and wide sizes', async ({ page })
         if (width !== 390 && width !== 1280) continue;
         for (const id of ['', 'guide-button', 'export-button']) {
             if (id) await page.locator('#' + id).click();
+            if (id === 'export-button') await expect(page.locator('#proof')).toBeVisible();
             const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
             expect(result.violations.map((v) => [v.id, v.nodes.map((n) => n.target)])).toEqual([]);
             if (id) await page.keyboard.press('Escape');

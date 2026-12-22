@@ -1,15 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { requireWebGL, webGLTimeout } from './webgl.ts';
-import { interactionPreview } from './preview.ts';
+import { draftExportProof, interactionPreview } from './preview.ts';
 import { editableLink } from '../../src/mosaic/links.ts';
 import { initial } from '../../src/mosaic/design.ts';
 import type { PaintRequest } from '../../src/rendering/paint.worker.ts';
 
 async function openExport(page: Page, { hash = '', draft = false } = {}) {
     await page.goto('./' + hash);
-    // Crop controls use the same tile cuts without the WebGL lighting pass.
-    if (draft) await page.locator('#proof').evaluate(canvas => canvas.setAttribute('data-draft', ''));
+    if (draft) await draftExportProof(page);
     await page.getByRole('button', { name: 'Export', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Export mosaic' });
     await expect(sheet.locator('#proof')).toBeVisible({ timeout: webGLTimeout() });

@@ -21,7 +21,9 @@ test('the selected environment follows each draft and SVG previews omit photogra
     const station = await pixels(page);
     await page.locator('#tile-lighting').selectOption('night');
     await waitForPreview(page, webGLTimeout());
-    expect(await pixels(page)).toBeLessThan(station);
+    const night = await pixels(page);
+    expect(night).toBeGreaterThan(station * .1);
+    expect(night).toBeLessThan(station * .95);
     await page.locator('[data-agency=muni]').click();
     await page.locator('[data-family=lrv]').click();
     await page.locator('[data-vehicle=breda]').click();
