@@ -49,7 +49,7 @@ A root tells a reader where to start looking. It cannot prove that an input has 
 - Updated 2026-12-22 against main `427dd0db6` and the pending classifier on #807 at `3df6e794e`.
 - Operation is a new proposal requested by the owner on December 22. The request covers the five phases above, including explanations, failure recording, ownership audits and weekly follow-up. Implementation awaits a new request.
 - Discovery, [policy answers](#questions-and-resolutions) and [review](#plan-review) are recorded. [STU-407](https://linear.app/kve/issue/STU-407) is selected.
-- The proposal is in publication. Link the review to Linear, then wait for an execution request. [Phase 01 resume point](01-explain-ownership.md#resume-point) owns the first action.
+- Handoff at [planning PR #808](https://github.com/kyleve/Stuff/pull/808). Await an execution request. Begin with the [phase 01 resume point](01-explain-ownership.md#resume-point), reconciling the landed classifier, PR feedback and current checkout.
 
 ## User stories
 
@@ -139,7 +139,7 @@ During migration, keep the existing decision as a coverage floor and compare the
 
 ## Review and delivery
 
-Initial proposal **Repository layout and test ownership** · `ea1f0eb1-19a9-4f72-b0c3-49ebce3ae8ec` · phases 01, 02, 03, 04 and 05. Publication pending. Record the implementing PR and adopted revision with each phase. Continue this series in its open PR, linking back after merge.
+Initial proposal **Repository layout and test ownership** · `ea1f0eb1-19a9-4f72-b0c3-49ebce3ae8ec` · phases 01, 02, 03, 04 and 05. [Planning PR #808](https://github.com/kyleve/Stuff/pull/808) contains the [reviewed proposal](https://github.com/kyleve/Stuff/tree/1557ed770c36d0ccd8476fe089d7766f1c7e9f36/Plans/2026-12-22-repository-ownership). Record the implementing PR and adopted revision with each phase. Continue this series in its open PR, linking back after merge.
 
 ## Outcome
 
