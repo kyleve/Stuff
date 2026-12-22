@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { catalog } from '../src/editor/catalog.ts';
+import { inventory } from '../src/archive/inventory.ts';
+import { lines } from '../src/archive/paths.ts';
+import { atStop, coverage, findStops, stops, works } from '../src/archive/index.ts';
+import { photos } from '../src/archive/photos.ts';
+import { openingStops } from '../src/mosaic/opening.ts';
+
+void test('the map reaches all active platform groups and counts multi-level stations only once', () => {
+    assert.equal(inventory.length, 475);
+    assert.equal(new Set(inventory.map(s => s.complex)).size, 424);
+    assert.equal(new Set(inventory.map(s => s.id)).size, 472);
+    assert.equal(new Set(stops.map(s => s.gtfs)).size, stops.length);
+    assert.deepEqual(new Set(lines.flatMap(line => line.stops)), new Set(inventory.map(s => s.gtfs)));
+    for (const s of inventory) {
+        assert.ok(s.year >= 1885 && s.year <= 2017, s.name);
+        assert.ok(s.routes.every(route => lines.some(line => line.routes.includes(route) && line.stops.includes(s.gtfs))), s.gtfs);
+    }
+    const missing = findStops({ status: 'Still to model' });
+    assert.equal(new Set(missing.map(s => s.id)).size + coverage.modeled, coverage.total);
+    assert.ok(missing.every(s => !s.closed && !atStop(s, {}).length));
+});
+
+void test('every real subway example has a place and its own photo when sourced', () => {
+    const subway = catalog.filter(e => ['mosaic', 'station', 'wayfinding'].includes(e.family) && e.name !== 'Coney Island (concept)');
+    assert.deepEqual(works.map(w => w.entry.id), subway.map(e => e.id));
+    for (const { entry, code } of works) {
+        assert.ok(stops.some(stop => stop.gtfs === code), entry.name);
+        if (entry.source) assert.match(photos[entry.source], /^https:\/\//, entry.name);
+    }
+    const original = works.filter(w => w.entry.family === 'mosaic' && openingStops.includes(w.entry.name));
+    assert.equal(new Set(original.map(w => w.code)).size, 28);
+    for (const work of original) assert.equal(stops.find(s => s.gtfs === work.code)?.year, 1904, work.entry.name);
+});
+
+void test('filters use stop service, platform dates and the same design for both era and designer', () => {
+    assert.equal(findStops({ status: 'Closed' }).length, 5);
+    const result = findStops({ query: '72nd Street', borough: 'Manhattan', route: '3', year: '1904', designer: 'Heins & LaFarge' });
+    assert.deepEqual(result.map(s => s.gtfs), ['123']);
+    assert.equal(atStop(result[0], { era: 'Early IRT' }).length, 2);
+    assert.deepEqual(findStops({ query: '72', era: 'Modern signs', designer: 'Heins & LaFarge' }), []);
+    assert.deepEqual(findStops({ query: '79 St', route: '3' }), []);
+    assert.deepEqual(findStops({ query: 'Times Square', era: 'Early IRT' }).map(s => s.gtfs), ['902']);
+    assert.ok(findStops({ query: 'Jackson Heights' }).some(s => s.gtfs === 'G14'));
+    assert.ok(findStops({ query: '5th Avenue' }).some(s => s.gtfs === 'F12'));
+    assert.equal(findStops({ query: 'Columbus Circle', line: 'Broadway - 7Av' }).length, 1);
+});

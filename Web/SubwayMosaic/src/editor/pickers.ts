@@ -1,0 +1,104 @@
+import { colorsFor, initial, type Design, type Motif } from '../mosaic/design.ts';
+import { placeMotif } from '../mosaic/motifs.ts';
+import { stations } from '../mosaic/stations.ts';
+import { backgroundFor, backgrounds, plaqueText } from '../mosaic/walls/catalog.ts';
+import { searchTerms } from './catalog.ts';
+import { previews } from './previews.ts';
+import { byId } from '../rendering/painting.ts';
+
+function selectWall(key: keyof typeof backgrounds) {
+    // WebKit skips the entire radio group when its checked item is hidden.
+    // Keep the wall on the design and restore its check when it is visible.
+    for (const radio of document.querySelectorAll<HTMLInputElement>('[name="background"]')) {
+        radio.checked = radio.value === key && !radio.closest('label')!.hidden;
+    }
+}
+
+export function updateWall(design: Design) {
+    const key = backgroundFor(design);
+    const { title, photo } = backgrounds[key];
+    const badge = plaqueText(key);
+    byId('plaque-tools').hidden = !badge;
+    const field = byId<HTMLInputElement>('plaque');
+    field.placeholder = badge ?? '';
+    if (field.value !== (design.badge ?? '')) field.value = design.badge ?? '';
+    selectWall(key);
+    const link = byId<HTMLAnchorElement>('wall-photo');
+    link.hidden = !photo;
+    link.href = photo;
+    link.textContent = title + ' photo ↗';
+}
+
+function paintArtwork(design: Design) {
+    const colors = colorsFor(design);
+    for (const canvas of document.querySelectorAll<HTMLCanvasElement>('[data-art]')) {
+        const context = canvas.getContext('2d')!;
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        placeMotif(canvas.dataset.art as Motif, 128, 128, 244, (polygon, material) => {
+            context.beginPath();
+            for (const [x, y] of polygon) context.lineTo(x, y);
+            context.closePath();
+            context.fillStyle = colors[material];
+            context.fill();
+            context.strokeStyle = '#17150040';
+            context.stroke();
+        }, [design.text, design.line2].join(' '));
+    }
+}
+
+export function selectPanel(id: string, design: Design) {
+    byId('fields').scrollTop = 0;
+    for (const tab of document.querySelectorAll<HTMLButtonElement>('[role="tab"]')) {
+        const panel = byId(tab.getAttribute('aria-controls')!);
+        const selected = panel.id === id;
+        tab.setAttribute('aria-selected', String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+        panel.hidden = !selected;
+    }
+    const search = byId<HTMLInputElement>('wall-search');
+    if (id !== 'walls' && search.value) {
+        search.value = '';
+        search.dispatchEvent(new Event('input'));
+    }
+    if (id === 'art') paintArtwork(design);
+}
+
+export function setupPickers(getDesign: () => Design) {
+    const thumbs = previews(null);
+    const search = byId<HTMLInputElement>('wall-search');
+    const walls = Array.from(document.querySelectorAll<HTMLCanvasElement>('[data-wall]'), canvas => {
+        const id = canvas.dataset.wall as keyof typeof backgrounds;
+        const examples = stations.filter(s => s.design.background === id);
+        const thumbnail = examples.find(s => s.design.tablet !== 'panel');
+        thumbs.watch(canvas, thumbnail?.design ?? initial);
+        const names = examples.map(example => example.name);
+        const terms = searchTerms([backgrounds[id].title, ...names, plaqueText(id)].join(' ')).split(' ');
+        return { label: canvas.closest('label')!, terms };
+    });
+    const filter = () => {
+        const words = searchTerms(search.value).split(' ');
+        let matches = 0;
+        for (const { label, terms } of walls) {
+            label.hidden = !words.every(word => terms.some(term => term.startsWith(word)));
+            if (!label.hidden) matches++;
+        }
+        selectWall(backgroundFor(getDesign()));
+        byId('wall-count').textContent = matches === 0 ? 'No matching walls' : matches === 1 ? '1 wall' : matches + ' walls';
+    };
+    search.oninput = filter;
+    filter();
+    const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    tabs.forEach((tab, i) => {
+        tab.onclick = () => selectPanel(tab.getAttribute('aria-controls')!, getDesign());
+        tab.onkeydown = event => {
+            const index = new Map([
+                ['ArrowLeft', (i + tabs.length - 1) % tabs.length], ['ArrowRight', (i + 1) % tabs.length],
+                ['Home', 0], ['End', tabs.length - 1],
+            ]).get(event.key);
+            if (index === undefined) return;
+            event.preventDefault();
+            tabs[index].focus();
+            tabs[index].click();
+        };
+    });
+}

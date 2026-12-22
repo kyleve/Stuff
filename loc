@@ -52,8 +52,8 @@ Scope (pick one):
                         BumperBowling.swift)
 
 Area (repeatable; default is every area):
-  --where               Where/**
-  --shared              Shared/**
+  --where               Apple/Apps/Where/**
+  --shared              Apple/Shared/**
   --repo                Repo root manifests and dev scripts only
 
 Content:
@@ -86,10 +86,10 @@ matches_area() {
     for area in "${AREAS[@]}"; do
         case "$area" in
             where)
-                [[ "$path" == Where/* ]] && return 0
+                [[ "$path" == Apple/Apps/Where/* ]] && return 0
                 ;;
             shared)
-                [[ "$path" == Shared/* ]] && return 0
+                [[ "$path" == Apple/Shared/* ]] && return 0
                 ;;
             repo)
                 [[ "$path" == Package.resolved ]] && return 0

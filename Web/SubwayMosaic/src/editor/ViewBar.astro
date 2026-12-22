@@ -1,0 +1,40 @@
+---
+import { environments } from '../rendering/lighting.ts';
+import './view.css';
+---
+<div class="view-bar" role="group" aria-label="Preview controls">
+    <fieldset id="sign-mode" hidden aria-label="Sign rendering">
+        <div class="sign-placements">
+            <label><input id="mode-3d" type="radio" name="sign-mode" value="3d" checked />3D</label>
+            <label><input id="flat-mode" type="radio" name="sign-mode" value="flat" />Flat</label>
+        </div>
+    </fieldset>
+    {['tile', 'sign'].map(key => (
+        <label class="environment" id={key + '-environment'} hidden={key === 'sign'}>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.6"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>
+            <select id={key + '-lighting'} aria-label={key === 'tile' ? 'Mosaic environment' : 'Sign lighting'}>
+                {Object.entries(environments).map(([id, title]) => <option value={id}>{title}</option>)}
+            </select>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg>
+        </label>
+    ))}
+    <div class="view-actions">
+        <button id="copy-link" aria-label="Copy link" title="Copy editable link" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 14 4-4m-5-1 4-4a4.25 4.25 0 0 1 6 6l-4 4m0 0-1 1M9 9l-4 4a4.25 4.25 0 0 0 6 6l4-4"/></svg>
+            <svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>
+            <span>Copy link</span>
+        </button>
+        <button id="zoom" title="Zoom in" aria-label="Zoom in" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7.1"/><path d="m15.5 15.5 6 6M7 10h6"/><path id="plus" d="M10 7v6"/></svg>
+            <span>Zoom</span>
+        </button>
+        <button id="fullscreen" title="Full screen" aria-label="Full screen">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
+            <span>Full screen</span>
+        </button>
+        <button id="collapse" title="Hide controls" aria-label="Hide controls" aria-controls="editor-panel" aria-expanded="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>
+            <span>Hide controls</span>
+        </button>
+    </div>
+</div>

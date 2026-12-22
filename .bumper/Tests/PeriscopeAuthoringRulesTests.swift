@@ -92,7 +92,7 @@ struct PeriscopeAuthoringRulesTests {
         try RuleTestHarness(periscopeAuthoringRules).evaluate(
             VirtualRepository {
                 VirtualSourceFile.swift(
-                    "Shared/Periscope/Fixture.swift",
+                    "Apple/Shared/Periscope/Fixture.swift",
                     component: "periscope",
                     source: source,
                 )

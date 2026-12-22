@@ -26,4 +26,4 @@
   reveal, or navigation wrappers. A computed `some View` property still exposes
   its underlying generic value to the enclosing body. Use nominal child views
   to bound copies. Keep measured size budgets local to the guarded surfaces.
-  Guard: [FeatureGuidePageTests](../../../../Where/WhereUI/Tests/FeatureGuidePageTests.swift).
+  Guard: [FeatureGuidePageTests](../../../../Apple/Apps/Where/WhereUI/Tests/FeatureGuidePageTests.swift).

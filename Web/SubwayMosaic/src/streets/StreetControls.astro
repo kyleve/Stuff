@@ -1,0 +1,33 @@
+---
+import { streetEras } from './street.ts';
+import './street.css';
+---
+<div id="street-controls" hidden>
+    <div class="street-fields">
+        <label>Era
+            <select id="street-era">
+                {Object.entries(streetEras).map(([id, title]) => <option value={id}>{title}</option>)}
+            </select>
+        </label>
+        <label>Street name
+            <input id="street-name" maxlength="24" autocomplete="off" spellcheck="false" aria-describedby="validation" />
+        </label>
+        <label>Block number
+            <input id="street-block" maxlength="5" inputmode="numeric" placeholder="None" autocomplete="off" aria-describedby="validation" />
+        </label>
+        <label>Arrow
+            <select id="street-arrow">
+                <option value="right">→ Right</option>
+                <option value="left">← Left</option>
+            </select>
+        </label>
+    </div>
+    <div id="street-weathering" class="sign-wear">
+        <label for="street-wear">Surface wear</label>
+        <input type="range" id="street-wear" min="0" max="100" />
+        <output for="street-wear" id="street-amount"></output>
+    </div>
+    <p class="street-note"><span id="street-hint"></span>
+        <a href="https://opensfhistory.org/Display/wnp28.2826.jpg" target="_blank" rel="noreferrer">Scott at O’Farrell ↗</a>
+    </p>
+</div>

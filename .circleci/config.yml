@@ -46,12 +46,14 @@ jobs:
     resource_class: small
     environment:
       GIT_LFS_SKIP_SMUDGE: "1"
+      CI_PIPELINE_ID: << pipeline.id >>
       CI_EVENT: << pipeline.event.name >>
       CI_BRANCH: << pipeline.git.branch >>
       CI_CHECKOUT_SHA: << pipeline.git.revision >>
-      CI_REPOSITORY: "<< pipeline.event.github.repository.owner.login >>/<< pipeline.event.github.repository.name >>"
+      CI_REPOSITORY: << pipeline.config.repository.name >>
       CI_BASE_SHA: << pipeline.event.github.pull_request.base.sha >>
       CI_HEAD_SHA: << pipeline.event.github.pull_request.head.sha >>
+      CI_PR_NUMBER: "<< pipeline.event.github.pull_request.number >>"
       CI_MANUAL_FULL_GATE: << pipeline.parameters.manual_full_gate >>
     steps:
       - run:
@@ -59,7 +61,8 @@ jobs:
           command: |
             git clone --filter=blob:none --no-checkout \
               "<< pipeline.git.repo_url >>" .
-            git sparse-checkout set Tools .circleci
+            # Materialize HEAD in one fetch. A tools-only checkout makes
+            # Git fetch hundreds of individual blobs when tracing consumers.
             git checkout --detach "<< pipeline.git.revision >>"
             git config gc.auto 0
       - when:
@@ -71,12 +74,18 @@ jobs:
             - run:
                 name: Check whether Where audiences already built this revision
                 command: |
-                  if python3 -m Tools.ci_daily_audiences; then
+                  if python3 -m Tools.CI.ci_daily_audiences; then
                     circleci-agent step halt
                   fi
       - run:
           name: Select validation and continue
-          command: python3 -m Tools.ci_circleci
+          command: python3 -m Tools.CI.ci_circleci
+      - store_artifacts:
+          path: ci-web-assignment.json
+          destination: comparison/web-assignment.json
+      - store_artifacts:
+          path: ci-setup-decision.json
+          destination: comparison/setup-decision.json
 
 workflows:
   "Select workflows":

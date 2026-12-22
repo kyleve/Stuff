@@ -1,0 +1,259 @@
+"""Prove the tool comparison independently of current CI routing."""
+
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from Tools.CI.tool_consumers import assignment_errors, comparison_lines, tool_comparison
+
+
+REPORT = "Tools/Reports/amount.py"
+READER = "Tools/Reader/Tests/test_display.py"
+CASE = """
+import unittest
+from Tools.Reports.amount import cost
+
+class PriceTests(unittest.TestCase):
+    def test_single(self):
+        self.assertEqual(cost(), 42)
+"""
+
+
+class ToolComparisonTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name).resolve()
+        self.git("init", "-q")
+        self.write(REPORT, "def cost(): return 42")
+        self.write("Tools/Reports/Tests/test_amount.py", CASE)
+        self.write("Tools/Other/Tests/test_amount.py", "raise AssertionError()")
+
+    def git(self, *args):
+        return subprocess.check_output(
+            ["git", "-c", "core.hooksPath=/dev/null", *args],
+            cwd=self.root,
+            text=True,
+            stderr=subprocess.PIPE,
+        ).strip()
+
+    def write(self, path, source):
+        target = self.root / path
+        target.parent.mkdir(exist_ok=True, parents=True)
+        target.write_text(source)
+        return target
+
+    def tree(self):
+        self.git("add", "--all")
+        return self.git("write-tree")
+
+    def test_python_script_and_directory_reads_add_the_consumer(self):
+        for body in (
+            'subprocess.run([sys.executable, "Tools/Reports/amount.py"], check=True)',
+            'subprocess.run("python3 -m Tools.Reports.amount", shell=True)',
+            'command = "python3 -m Tools.Reports.amount"\nsubprocess.run(args=command, shell=True)',
+            'def check(name):\n    (Path("Tools/Reports") / name).read_text()\ncheck("amount.py")',
+            'directory = Path("Tools/Reports")\ntarget = directory / name\nopen(target)',
+            '(root / "Tools" / "Reports" / name).open("rb")',
+            'list(Path("Tools/Reports").glob("*.py"))',
+            'list(Path("Tools/Reports").iterdir())',
+            'from glob import glob as scan\nscan("Tools/Reports/*.py")',
+            'from glob import glob\nglob("Tools/Reports/*.py")',
+            'os.listdir("Tools/Reports")',
+            'os.walk("Tools/Reports")',
+            'directory = Path("Tools/Reports")\nlist(directory.glob("*.py"))',
+            '(Path("Tools") / "Reports" / "amount.py").read_text()',
+            'target = "Tools/Reports/amount.py"\nopen(target)',
+            'target = "Tools/Reports/amount.py"\nopen(target)\ntarget = "other"',
+            'def first():\n    path="Tools/Reports/amount.py"\n    open(path)\ndef second():\n    path="other"',
+            'directory = Path("Tools", "Reports")\n(directory / "amount.py").read_bytes()',
+            'directory = root / "Tools" / "Reports"\nlist(directory.rglob("*.py"))',
+        ):
+            with self.subTest(body=body):
+                self.write(READER, body)
+                result = tool_comparison(self.root, [REPORT])
+                self.assertEqual(["Reader", "Reports"], result["groups"])
+                self.assertEqual(
+                    [REPORT, READER], result["chains"][REPORT]["group:Reader"]
+                )
+
+    def test_qualified_import_adds_only_real_consumer_and_both_groups_run(self):
+        self.assertEqual(["Reports"], tool_comparison(self.root, [REPORT])["groups"])
+        self.write(READER, CASE)
+        preview = tool_comparison(self.root, [REPORT])
+        self.assertEqual(preview["fallback"], [])
+        self.assertEqual(preview["groups"], ["Reader", "Reports"])
+        self.assertEqual(preview["omitted"], ["Other"])
+        self.assertEqual(preview["chains"][REPORT]["group:Reader"], [REPORT, READER])
+        self.assertIn(READER, "\n".join(comparison_lines(preview)))
+        self.assertEqual([], assignment_errors(preview, preview["groups"]))
+        self.assertEqual(
+            ["Missing tool group: Reader"], assignment_errors(preview, ["Reports"])
+        )
+        self.assertEqual(
+            len(assignment_errors(preview, ["Reader", "Reader", "Other2"])), 3
+        )
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                "-m",
+                "unittest",
+                "-v",
+                "Tools.Reports.Tests.test_amount",
+                "Tools.Reader.Tests.test_display",
+            ],
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertIn("Ran 2 tests", result.stderr)
+
+    def test_helper_and_ruby_command_reach_tests_in_another_group(self):
+        launcher = self.write("report", "#!/bin/sh\npython3 -m Tools.Reports.amount")
+        launcher.chmod(0o755)
+        self.write("Tools/Ruby/call.rb", 'system("./report")')
+        target = "Tools/Reader/Tests/price_test.rb"
+        self.write(target, 'require_relative "../../Ruby/call"')
+        self.write(READER, "from .. import display")
+        self.write("Tools/Reader/display.py", "from Tools.Reports import amount")
+        self.write(
+            ".circleci/Tests/test_price.py",
+            "from Tools.Reader.Tests import test_display",
+        )
+        preview = tool_comparison(self.root, [REPORT])
+        self.assertEqual(preview["groups"], ["Reader", "Reports"])
+        self.assertEqual(preview["inventory"]["Reader"], ["python", "ruby"])
+        self.assertIn("circleci:helpers", preview["chains"][REPORT])
+        result = tool_comparison(self.root, ["report"])
+        self.assertEqual(
+            result["chains"]["report"]["group:Reader"],
+            ["report", "Tools/Ruby/call.rb", target],
+        )
+        self.assertFalse(result["omitted"])
+
+    def test_shared_fixture_reaches_site_generator_and_project(self):
+        fixture = "Tools/Tests/Fixtures/catalog.py"
+        self.write(fixture, "site = 'example'")
+        module = "from Tools.Tests.Fixtures.catalog import site"
+        self.write("Tools/Installer/Tests/test_site.py", module)
+        self.write("Tools/Tests/Fixtures/renderer.py", module)
+        self.write("Tests/Project.swift", "python3 -m Tools.Tests.Fixtures.renderer")
+        self.write(
+            ".circleci/fixture.py",
+            "argv = ['python3', '-m', 'Tools.Tests.Fixtures.renderer']",
+        )
+        self.write("package.json", '{"workspaces":["Web/Example"]}')
+        self.write("Web/Example/package.json", '{"name":"example"}')
+        self.write("Web/Example/tests/site.test.ts", module)
+        result = tool_comparison(self.root, [fixture])
+        self.assertEqual(
+            set(result["chains"][fixture]),
+            {
+                "workspace:Web/Example",
+                "manifest:Tests/Project.swift",
+                "circleci:.circleci/fixture.py",
+                "group:Installer",
+            },
+        )
+
+    def test_shell_invocation_covers_loader_and_site_and_cross_root_inputs(self):
+        base = "Apple/Shared/Example/"
+        runner = base + "Tools/Tests/example_test.sh"
+        loader = base + "Tools/Tests/loader.js"
+        manifest = base + "Tests/Fixtures/wire.json"
+        self.write(loader, "// standalone host test")
+        self.write(
+            runner,
+            'node --test "$ROOT/' + loader + '"\nnpm run test:unit --workspace example',
+        ).chmod(0o755)
+        self.write(manifest, "{}")
+        self.write("package.json", '{"workspaces":["Web/Example"]}')
+        self.write("Web/Example/package.json", '{"name":"example"}')
+        self.write(
+            "Web/Example/tests/site.ts",
+            f"new URL('../../../{manifest}', import.meta.url)",
+        )
+        result = tool_comparison(self.root, [runner, manifest])
+        self.assertIn("host:" + loader, result["chains"][runner])
+        for path in (runner, manifest):
+            self.assertIn("workspace:Web/Example", result["chains"][path])
+        self.assertFalse(result["omitted"])
+
+    def test_dynamic_import_missing_module_and_unreadable_input_widen(self):
+        for path, source in (
+            (READER, "from importlib import import_module as get\nget(name)"),
+            (READER, "from Tools.Unknown import module"),
+            (READER, "open(f'Tools/{name}/source.py')"),
+            (READER, "subprocess.run([sys.executable, f'Tools/Reports/{name}.py'])"),
+            (
+                READER,
+                "target = f'Tools/{name}.py'\nsubprocess.run(['python3', target])",
+            ),
+            (READER, "invalid syntax"),
+            ("Tools/Reader/Tests/price_test.rb", "require_relative name"),
+            ("Tools/Reader/run.sh", 'python3 -m "$module"'),
+        ):
+            with self.subTest(source=source):
+                file = self.write(path, source)
+                result = tool_comparison(self.root, [REPORT])
+                self.assertIn(path, "\n".join(result["fallback"]))
+                self.assertFalse(result["omitted"])
+                file.unlink()
+
+    def test_pinned_and_staged_callers_survive_removal_and_unrelated_local_edits(self):
+        self.write(READER, CASE)
+        before = self.tree()
+        self.write(READER, "# no longer imports amount")
+        after = self.tree()
+        self.write(READER, "__import__(name)")
+        result = tool_comparison(self.root, [REPORT], before, after)
+        self.assertEqual(result["groups"], ["Reader", "Reports"])
+        self.assertEqual(
+            tool_comparison(self.root, [REPORT], after)["groups"], ["Reports"]
+        )
+        self.assertTrue(
+            tool_comparison(self.root, [REPORT], after, ":index", ":worktree")[
+                "fallback"
+            ]
+        )
+        self.assertTrue(
+            tool_comparison(self.root, [REPORT], "bad-ref", after)["fallback"]
+        )
+
+    def test_executable_requires_same_path_and_mode_at_every_revision(self):
+        source = "Tools/Testing/Tests/test_shards.py"
+        file = self.write(source, "# original")
+        file.chmod(0o755)
+        before = self.tree()
+        file.write_text("# edited")
+        after = self.tree()
+        result = tool_comparison(self.root, [source], before, after)
+        self.assertEqual(result["groups"], ["Testing"])
+        self.assertEqual(result["modes"][source], ["100755", "100755"])
+        self.assertTrue(tool_comparison(self.root, [source])["fallback"])
+        file.chmod(0o644)
+        self.tree()
+        file.chmod(0o755)
+        staged = tool_comparison(self.root, [source], before, ":index", ":worktree")
+        self.assertEqual(staged["modes"][source], ["100755", "100644", "100755"])
+        self.assertFalse(staged["omitted"])
+        file.unlink()
+        file.symlink_to("other.py")
+        linked = tool_comparison(self.root, [source], before, self.tree())
+        self.assertEqual(linked["modes"][source], ["100755", "120000"])
+        self.assertFalse(linked["omitted"])
+
+    def test_audit_is_complete_and_deterministic(self):
+        self.write("Tools/Tests/test_contract.py", "import Tools.Reports.amount")
+        result = tool_comparison(self.root, [REPORT], audit=True)
+        self.assertEqual(["Other", "Reports", "Shared"], result["groups"])
+        self.assertFalse(result["omitted"])
+        self.assertEqual(
+            result,
+            json.loads(json.dumps(tool_comparison(self.root, [REPORT], audit=True))),
+        )

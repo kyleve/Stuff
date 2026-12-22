@@ -14,8 +14,8 @@ class PublicCommandContractTest < Minitest::Test
     flaky
     simulator
     icons
-    Where/install
-    Where/archive
+    Apple/Apps/Where/install
+    Apple/Apps/Where/archive
     tla-check
     ide
     swiftformat

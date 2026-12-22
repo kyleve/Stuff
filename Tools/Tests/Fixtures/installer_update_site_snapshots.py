@@ -83,13 +83,13 @@ def pages():
     """
     cases = {
         "full": [
-            ("Index", "index.html"),
+            ("Index", "apps/index.html"),
             ("App", "apps/where/index.html"),
             ("Channel", "apps/where/pr-42/index.html"),
         ],
         "unavailable-history": [("UnavailableHistory", "apps/where/pr-42/index.html")],
         "retired": [("Retired", "apps/where/pr-42/index.html")],
-        "empty": [("Empty", "index.html")],
+        "empty": [("Empty", "apps/index.html")],
         "missing-details": [("MissingDetails", "apps/example/pr-42/index.html")],
         "preparing": [
             ("Preparing", "apps/where/pr-42/index.html"),

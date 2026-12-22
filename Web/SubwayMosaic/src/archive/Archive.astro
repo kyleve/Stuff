@@ -1,0 +1,32 @@
+---
+import './archive.css';
+import './map.css';
+---
+<div id="archive" hidden>
+    <div class="archive-tools">
+        <input id="station-query" type="search" autocomplete="off" aria-label="Find a subway station" placeholder="Find a station" />
+        <button id="archive-filters" aria-expanded="false" aria-controls="archive-fields">Filters</button>
+        <button id="archive-reset">Clear</button>
+        <div id="archive-fields" hidden>
+            <select id="archive-borough" aria-label="Borough"><option value="">All boroughs</option></select>
+            <select id="archive-route" aria-label="Route"><option value="">All routes</option></select>
+            <select id="archive-line" aria-label="Subway line"><option value="">All lines</option></select>
+            <select id="archive-year" aria-label="Opening year"><option value="">Opened in…</option></select>
+            <select id="archive-era" aria-label="Design era"><option value="">All eras</option></select>
+            <select id="archive-designer" aria-label="Design tradition"><option value="">All designers</option></select>
+        </div>
+        <select id="archive-status" aria-label="Design coverage or collection"><option value="">All stations</option></select>
+        <button id="archive-list-toggle" aria-expanded="false" aria-controls="archive-list">List</button>
+    </div>
+    <p id="archive-count" role="status"></p>
+    <div class="archive-body">
+        <div id="archive-list" role="region" aria-label="Matching platforms"></div>
+        <div class="archive-chart">
+            <div id="archive-map"></div>
+            <div class="archive-key">
+                <span>● With designs</span><span>○ Still to model</span>
+            </div>
+        </div>
+        <section id="archive-detail" aria-label="Selected station" tabindex="0"></section>
+    </div>
+</div>

@@ -1,0 +1,139 @@
+---
+import { styles } from '../mosaic/design.ts';
+import { agencies, systems, systemFor, allFamilies, familyKeys } from '../signs/agencies.ts';
+import { bartPath, wormPath } from '../signs/bay/bay-art.ts';
+import BayControls from '../editor/BayControls.astro';
+import SignControls from '../editor/SignControls.astro';
+import StreetControls from '../streets/StreetControls.astro';
+import ViewBar from '../editor/ViewBar.astro';
+import Controls from '../editor/Controls.astro';
+import Library from '../editor/Library.astro';
+import Export from '../editor/Export.astro';
+import '../editor/studio.css';
+import '../editor/agency.css';
+import '../editor/fullscreen.css';
+
+const title = 'Station Type · Transit & Street Signs';
+const description = 'Make a New York subway mosaic, a Muni destination display, a BART station sign or a San Francisco street sign. Customize lettering from real signs and save a PNG or SVG.';
+const preview = new URL('station-type.jpg', Astro.site).href;
+const previewAlt = 'STATION TYPE in cream mosaic letters on blue tiles with a gold floral border.';
+---
+<!doctype html>
+<html lang="en" data-network="mta" prefix="og: https://ogp.me/ns#">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>{title}</title>
+        <meta name="description" content={description} />
+        <link rel="canonical" href={Astro.site} />
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content="Station Type" />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta property="og:url" content={Astro.site?.href} />
+        <meta property="og:image" content={preview} />
+        <meta property="og:image:type" content="image/jpeg" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:alt" content={previewAlt} />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={title} />
+        <meta name="twitter:description" content={description} />
+        <meta name="twitter:image" content={preview} />
+        <meta name="twitter:image:alt" content={previewAlt} />
+        <link rel="icon" href={import.meta.env.BASE_URL + 'tile.svg'} type="image/svg+xml" />
+    </head>
+    <body>
+        <header>
+            <div class="signboard">
+                <h1>
+                    <span class="routes" aria-hidden="true"><span>N</span><span>Y</span><span>C</span></span>
+                    <svg class="muni-mark" aria-hidden="true" viewBox="0 0 445 218"><path d={wormPath} /></svg>
+                    <svg class="bart-mark" aria-hidden="true" viewBox="0 0 100 64" set:html={bartPath} />
+                    <svg class="street-mark" aria-hidden="true" viewBox="0 0 38 38">
+                        <path d="M17 1h4v36h-4Z M1 4h31l6 6-6 6H1Z M37 19H6l-6 6 6 6h31Z"/>
+                        <path stroke="white" stroke-width="3" d="M6 10h21M11 25h21"/>
+                    </svg>
+                    Station Type
+                </h1>
+                <div class="systems">
+                    <div class="agencies sections" role="group" aria-label="Section">
+                        <button id="transit" aria-pressed="true">Transit</button>
+                        <button id="streets" aria-pressed="false">Streets</button>
+                    </div>
+                    <div class="agencies" id="networks" role="group" aria-label="Transit agency">
+                        {Object.entries(agencies).map(([key, title]) =>
+                            <button data-agency={key} aria-pressed={key === 'mta' ? 'true' : 'false'}>{title}</button>
+                        )}
+                    </div>
+                    <span id="city">{systems.sf}</span>
+                </div>
+                <select id="quick-family" aria-label="Agency and design type">
+                    {familyKeys.map(key => <option value={key}>{systems[systemFor(key)]} · {allFamilies[key]}</option>)}
+                </select>
+                <div class="actions">
+                    <button id="library-button" aria-label="Station library" aria-haspopup="dialog" title="Station library">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
+                        <span id="library-label">Station library</span><b>Library</b>
+                    </button>
+                    <button class="primary" id="export-button" aria-label="Export" aria-haspopup="dialog" disabled>
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+                        <span>Export</span>
+                    </button>
+                    <button id="exit-fullscreen" aria-label="Exit full screen" title="Exit full screen">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3"/></svg>
+                        <span>Exit full screen</span>
+                    </button>
+                </div>
+            </div>
+            <nav aria-label="Design type">
+                {familyKeys.map(key => (
+                    <button data-family={key} hidden={systemFor(key) !== 'mta'} aria-pressed={key === 'mosaic' ? 'true' : 'false'}>{allFamilies[key]}</button>
+                ))}
+            </nav>
+        </header>
+        <main>
+            <section aria-label="Design preview" class="stage">
+                <div id="preview" aria-busy="true">
+                    <canvas id="ambient" width="48" height="12" aria-hidden="true"></canvas>
+                    <div id="wall">
+                        <canvas id="sign" role="img" aria-label="Station name mosaic" hidden></canvas>
+                    </div>
+                    <p id="progress" class="progress" role="status">Laying tiles…</p>
+                    <p id="message" role="status"></p>
+                </div>
+                <ViewBar />
+            </section>
+
+            <Controls>
+                <SignControls />
+                <BayControls />
+                <StreetControls />
+            </Controls>
+        </main>
+        <Library />
+        <Export />
+        <dialog id="guide" aria-labelledby="guide-title">
+            <form method="dialog"><button aria-label="Close style guide" class="close">×</button></form>
+            <h2 id="guide-title">A guide to the styles</h2>
+            <p>Three interpretations of New York City’s subway name tablets. Each uses its own lettering, borders and tile patterns.</p>
+            <article>
+                <h3>Early IRT <small>{styles.irt.year}</small></h3>
+                <p>Narrow capitals sit inside a band of vines, flowers and geometric ornaments. Look for the rosettes at the top corners of <a href="https://commons.wikimedia.org/wiki/File:33rd_Street_IRT_003.JPG" target="_blank" rel="noreferrer">33rd Street</a>.</p>
+            </article>
+            <article>
+                <h3>Dual Contracts <small>{styles.dual.year}</small></h3>
+                <p>Flared serifs and tapering strokes recall <a href="https://commons.wikimedia.org/wiki/File:Prince_Street_BMT_002.JPG" target="_blank" rel="noreferrer">Prince Street</a>. A single row of dark tiles traces the curves before the staggered rows resume. A wedge marks each space.</p>
+            </article>
+            <article>
+                <h3>IND <small>{styles.ind.year}</small></h3>
+                <p>Broad sans-serif strokes and a solid border sit on an aligned grid. Type <b>23rd St.</b> to see the small underlined letters found at <a href="https://commons.wikimedia.org/wiki/File:IND_Eighth_23rd_Street_Mosaic_Name_Tablet.jpg" target="_blank" rel="noreferrer">23rd Street</a>.</p>
+            </article>
+            <a class="more" href="https://www.nytransitmuseum.org/wp-content/uploads/2019/12/Miles-of-TilesPreandPost_COMBINED.pdf#page=29" target="_blank" rel="noreferrer">New York Transit Museum · Miles of Tiles ↗</a>
+        </dialog>
+        <noscript>Enable JavaScript to create and download a sign.</noscript>
+        <script>
+            import '../editor/studio.ts';
+        </script>
+    </body>
+</html>

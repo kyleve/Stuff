@@ -472,7 +472,7 @@ Reuse the reader’s document map, stable relative IDs and conditional writes ac
 
 ### Where the PR diff comes from
 
-[GitHub compares from the merge base](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-comparing-branches-in-pull-requests). Its [changed-files endpoint](https://docs.github.com/en/rest/pulls/pulls#list-pull-requests-files) caps results at 3,000 files. The repository’s [change counter](../../Tools/pr_change_counts.py) already resolves both tips, uses a three-dot diff, recognizes renames and accounts for LFS snapshot pointers. Its totals alone cannot locate a comment. Preserve original paths, sides and lines before applying any display rule.
+[GitHub compares from the merge base](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/proposing-changes-to-your-work-with-pull-requests/about-comparing-branches-in-pull-requests). Its [changed-files endpoint](https://docs.github.com/en/rest/pulls/pulls#list-pull-requests-files) caps results at 3,000 files. The repository’s [change counter](../../Tools/Reports/pr_change_counts.py) already resolves both tips, uses a three-dot diff, recognizes renames and accounts for LFS snapshot pointers. Its totals alone cannot locate a comment. Preserve original paths, sides and lines before applying any display rule.
 
 The [code review skill](../../.agents/skills/code-review/SKILL.md) requires complete diff review or disclosure of unreviewed scope. The [GitHub feedback procedure](../../.agents/skills/planning/references/github-review.md) already reads paginated and outdated discussions. Filters must leave both inputs intact. An unavailable file, a folded file and a reviewed file mean different things.
 

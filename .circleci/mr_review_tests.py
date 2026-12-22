@@ -9,16 +9,16 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from repository import PROJECT_MANIFESTS, repository_root
-from snapshot_shards import (
+from Tools.repository import PROJECT_MANIFESTS, repository_root
+from Tools.Testing.snapshot_shards import (
     DEFAULT_PLAN,
     execution_partition,
     hydrate_references,
     load_plan,
 )
-from test_selection import (
+from Tools.Testing.test_selection import (
     Graph,
     MR_REVIEW_HOST,
     declarations,

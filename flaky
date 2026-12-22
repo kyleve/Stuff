@@ -162,7 +162,7 @@ echo
 echo "==> Analyzing suite runs"
 # Build the suspect set (tests that failed in >=1 suite run) and per-test suite
 # counts. Best-effort parse: warn and continue if the xcresult schema shifts.
-python3 Tools/flaky_results.py analyze-suite \
+python3 -m Tools.Testing.flaky_results analyze-suite \
     --suite-dir "$SUITE_DIR" --suspects "$SUSPECTS" --counts "$SUITE_COUNTS"
 
 # `grep -c` prints 0 *and* exits non-zero on no match, which would trip the
@@ -218,7 +218,7 @@ echo "FLAKY TEST REPORT"
 rule
 report_args=()
 [ "$UPDATE" = true ] && report_args+=(--update)
-python3 Tools/flaky_results.py report \
+python3 -m Tools.Testing.flaky_results report \
     --counts "$SUITE_COUNTS" --tight-dir "$TIGHT_DIR" \
     --suite-runs "$SUITE_RUNS" --iterations "$ITERATIONS" --top "$TOP" \
     --device "$DEVICE" --os "$OS" --relaunch "$RELAUNCH" \
