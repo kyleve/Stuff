@@ -3,6 +3,7 @@ import Foundation
 @_spi(Testing) import InstallerKitUI
 import LifecycleKit
 @_spi(Testing) import PeriscopeCore
+import RegionKit
 import SwiftUI
 import TestHostSupport
 import Testing
@@ -11,6 +12,505 @@ import Testing
 
 @MainActor
 struct WhereCompatibilityModelTests {
+    /// Current launch cannot make local progress with a good receipt until identity returns.
+    @Test(arguments: [LifecycleReason.userForeground, .background(.location)], [true, false])
+    func stalledIdentityPreventsColdLaunch(reason: LifecycleReason, fails: Bool) async throws {
+        let harness = CompatibilityLaunchHarness()
+        let transport = LaunchCompatibilityTransport(version: 6)
+        let receipts = LaunchCompatibilityReceipt()
+        receipts.value = try await .init(
+            domain: transport.domain(),
+            version: .init(rawValue: 6),
+            access: .verified,
+            removedDeviceID: nil,
+        )
+        let lookup = CompatibilityWorkHold()
+        await transport.holdIdentity(
+            lookup,
+            error: fails ? .unavailable(URLError(.notConnectedToInternet)) : nil,
+        )
+        let model = model(
+            currentVersion: 6,
+            context: .testing,
+            harness: harness,
+            transport: transport,
+            receipts: receipts,
+        )
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: reason)
+        let launch = Task { await launcher.run() }
+        defer {
+            lookup.release()
+            launcher.phase.gateHandle?.fail(CancellationError())
+            launch.cancel()
+        }
+        try await waitForAsync { lookup.isWaiting }
+        #expect(model.compatibility.isBlocking(model))
+        #expect(model.session == nil)
+        #expect(harness.opens == 0)
+        #expect(await transport.reads == 0)
+        #expect(receipts.value?.access == .verified)
+
+        lookup.release()
+        if fails {
+            try await waitForAsync { launcher.phase.isAwaitingGate(LaunchStepID.compatibility) }
+            #expect(receipts.value?.access == .blocked)
+            #expect(model.session == nil)
+            #expect(harness.opens == 0)
+            #expect(await transport.reads == 0)
+        } else {
+            try await waitForAsync { launcher.phase.isReady }
+            #expect(harness.opens == 1)
+            #expect(model.session?.syncsWithICloud == true)
+            #expect(model.session?.isTracking == true)
+            await launch.value
+            await model.shutdownForCompatibility()
+        }
+    }
+
+    /// The transport has only one suspended request. Counting all lookups makes a second
+    /// accidental verification fail the test even if it immediately returns the expected ID.
+    private func withLocalLaunch(
+        _ reason: LifecycleReason,
+        harness: CompatibilityLaunchHarness,
+        inspection: LocalLaunchInspection,
+        context: InstallationRecordingContext = .testing,
+        beforeRun: @MainActor (WhereModel) -> Void = { _ in },
+        check: @MainActor (WhereModel, LifecycleRunner<WhereSession>) async throws -> Void,
+    ) async throws {
+        let transport = LaunchCompatibilityTransport(version: 6)
+        let receipts = LaunchCompatibilityReceipt()
+        let model = model(
+            currentVersion: 6,
+            context: context,
+            harness: harness,
+            transport: transport,
+            receipts: receipts,
+        )
+        let clock = CompatibilityPollClock()
+        model.compatibility.setPollWait { try await clock.wait($0) }
+        let lookup = CompatibilityWorkHold()
+        await transport.holdIdentity(lookup, error: nil)
+        let pending = Task { try await transport.domain() }
+        defer {
+            lookup.release()
+            pending.cancel()
+        }
+        try await waitForAsync { lookup.isWaiting }
+        inspection.install(on: model.compatibility.coordinator, harness: harness)
+        let launcher = WhereLaunch.makeLauncherForTesting(model: model, reason: reason) {
+            harness.sessionStarts += 1
+        }
+        beforeRun(model)
+        let launch = Task { await launcher.run() }
+        defer {
+            model.compatibility.setForeground(false, model: model)
+            launcher.phase.gateHandle?.fail(CancellationError())
+            launch.cancel()
+            inspection.remote.finish()
+        }
+        try await check(model, launcher)
+        #expect(lookup.isWaiting)
+        #expect(await transport.lookups == 1)
+        #expect(await transport.reads == 0)
+        #expect(await transport.advances == 0)
+        #expect(receipts.saves == 0)
+        #expect(receipts.value == nil)
+        #expect(harness.source.permissionRequests == 0)
+        if let scope = model.activeScope {
+            #expect(!scope.compatibilityEvents.permitsVersionPublication)
+            #expect(!scope.compatibilityEvents.syncsWithICloud)
+            #expect(scope.services.cloudSync == nil)
+        }
+        lookup.release()
+        _ = try await pending.value
+        launcher.phase.gateHandle?.fail(CancellationError())
+        await launch.value
+        await model.shutdownForCompatibility()
+    }
+
+    @Test(arguments: [false, true])
+    func localLaunchAndActivationWhileIdentityWaits(permissionLost: Bool) async throws {
+        let harness = CompatibilityLaunchHarness()
+        let inspection = LocalLaunchInspection()
+        let day = CalendarDay(year: 2025, month: 1, day: 2)
+        inspection.seed = { store in
+            try await store.simulateRemoteDayImport(samples: [], manualDays: [
+                DayPresence(
+                    day: day,
+                    regions: [.newYork],
+                    changedByDeviceID: InstallationRecordingContext.testing.currentDevice.id,
+                ),
+            ])
+        }
+        try await withLocalLaunch(.userForeground, harness: harness, inspection: inspection) {
+            model, launcher in
+            try await waitForAsync { launcher.phase.isReady }
+            await launcher.run()
+            let session = try #require(model.session)
+            let coordinator = model.compatibility.coordinator
+            #expect(try coordinator.requireAccess().domain == LaunchCompatibilityTransport
+                .originalDomain)
+            #expect(!model.compatibility.isBlocking(model))
+            let before = try await session.services.reports.yearReport(for: day.year)
+            #expect(before.days == [DayPresence(day: day, regions: [.newYork])])
+            try await session.services.journal.overrideDay(
+                date: day.startOfDay(in: DayAggregator().calendar),
+                regions: [.france],
+                audit: nil,
+            )
+
+            // As in RegularApplicationRuntime, activation refreshes before running session work.
+            let previousScans = inspection.scans
+            let previousStarts = harness.source.starts
+            if permissionLost {
+                harness.source.polledAuthorization = .denied
+            }
+            model.compatibility.setForeground(true, model: model)
+            await launcher.enterForeground()
+            let rescan = CompatibilityWorkHold()
+            defer { rescan.release() }
+            inspection.afterScan = { await rescan.wait() }
+            let activation = Task { await model.compatibility.refresh(model: model) }
+            try await waitForAsync { rescan.isWaiting }
+            #expect(model.compatibility.isBlocking(model))
+            let sample = Self.passiveSample()
+            harness.source.emit(sample)
+            try await awaitConsumption(sample, by: session.services.ingestor)
+            #expect(await session.services.ingestor.retryQueueDepth == 0)
+            rescan.release()
+            await activation.value
+            try #require(!model.compatibility.isBlocking(model))
+            #expect(inspection.scans == previousScans + 1)
+            try #require(model.session === session)
+            await session.appBecameActive()
+            if permissionLost {
+                #expect(harness.source.starts == previousStarts)
+                #expect(!session.isTracking)
+            }
+            let after = try await session.services.reports.yearReport(for: day.year)
+            #expect(after.days == [DayPresence(day: day, regions: [.france])])
+            #expect(harness.opens == 1)
+            #expect(harness.sessionStarts == 1)
+        }
+    }
+
+    private static func passiveSample() -> LocationSample {
+        LocationSample(
+            timestamp: Date(timeIntervalSinceReferenceDate: 800_000_000),
+            coordinate: Coordinate(latitude: 40.7128, longitude: -74.0060),
+            horizontalAccuracy: 15,
+            source: .gpsSignificantChange,
+        )
+    }
+
+    private func awaitConsumption(
+        _ sample: LocationSample,
+        by ingestor: LocationIngestor,
+    ) async throws {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(10))
+        while await !ingestor.testingHasConsumedSample(id: sample.id) {
+            guard ContinuousClock.now < deadline else {
+                throw TestHostError("Timed out waiting for the location wake")
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
+    enum Wake: CaseIterable {
+        case authorized
+        case off
+        case permissionLost
+        case removed
+        case beforeReset
+    }
+
+    @Test(arguments: Wake.allCases)
+    func localLocationWakeWhileIdentityWaits(_ wake: Wake) async throws {
+        let harness = CompatibilityLaunchHarness()
+        let inspection = LocalLaunchInspection()
+        let sample = Self.passiveSample()
+        let context = InstallationRecordingContext.testing.settingAutomaticRecordingEnabled(
+            wake != .off,
+            at: sample.timestamp,
+        )
+        if wake == .permissionLost {
+            harness.initialAuthorization = .denied
+        }
+        inspection.seed = { store in
+            switch wake {
+                case .authorized, .off, .permissionLost: break
+                case .removed:
+                    try await store.perform {
+                        try await store.addRecordingDeviceRemoval(.init(
+                            id: .init(rawValue: UUID()),
+                            deviceID: context.currentDevice.id,
+                            removedAt: sample.timestamp,
+                            removedByDeviceID: .init(rawValue: UUID()),
+                        ))
+                    }
+                case .beforeReset:
+                    _ = try await store.perform {
+                        try await store.rotateDataGeneration(
+                            reason: .backupReplace,
+                            changedBy: context.currentDevice.id,
+                            at: sample.timestamp.addingTimeInterval(1),
+                        )
+                    }
+            }
+        }
+        try await withLocalLaunch(
+            .background(.location),
+            harness: harness,
+            inspection: inspection,
+            context: context,
+            beforeRun: { _ in harness.source.emit(sample) },
+        ) { model, launcher in
+            try await waitForAsync { launcher.phase.isReady }
+            let session = try #require(model.session)
+            let store = try #require(inspection.store)
+            let ingestor = session.services.ingestor
+            try await awaitConsumption(sample, by: ingestor)
+            let interval = DateInterval(start: sample.timestamp, duration: 60)
+            let samples = try await store.samples(in: interval)
+            #expect(samples.map(\.id) == (wake == .authorized ? [sample.id] : []))
+            #expect(session.isCurrentDeviceRemoved == (wake == .removed))
+            #expect(session.isTracking == (wake == .authorized || wake == .beforeReset))
+            #expect(harness.sessionStarts == 1)
+            #expect(harness.opens == 1)
+            if wake == .authorized {
+                #expect(samples.first?.recordingDeviceID == context.currentDevice.id)
+                let starts = harness.source.starts
+                await session.services.recording.shutdown()
+                harness.source.emit(Self.passiveSample())
+                await #expect(throws: CancellationError.self) {
+                    try await session.services.recording.register(authorization: .always)
+                }
+                #expect(harness.source.starts == starts)
+                #expect(try await store.samples(in: interval) == samples)
+            }
+        }
+    }
+
+    @Test func incompatibleLocalHistoryStopsBeforeServices() async throws {
+        let harness = CompatibilityLaunchHarness()
+        let inspection = LocalLaunchInspection()
+        inspection
+            .afterScan = { throw StoreRecordCompatibilityError.requiresUpdate(.init(rawValue: 7)) }
+        try await withLocalLaunch(.userForeground, harness: harness, inspection: inspection) {
+            model, launcher in
+            try await waitForAsync { launcher.phase.isAwaitingGate(LaunchStepID.compatibility) }
+            guard case let .blocked(.updateRequired(version, _)) = model.compatibility.coordinator
+                .state
+            else {
+                Issue.record("Expected an update requirement before service construction")
+                return
+            }
+            #expect(version.rawValue == 7)
+            #expect(model.compatibility.isBlocking(model))
+            #expect(model.activeScope == nil)
+            #expect(harness.opens == 1)
+            #expect(harness.serviceCreations == 0)
+            #expect(harness.sessionStarts == 0)
+            #expect(harness.source.starts == 0)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func heldImportSuspendsLocalUse(requiresUpdate: Bool) async throws {
+        let harness = CompatibilityLaunchHarness()
+        let inspection = LocalLaunchInspection()
+        let day = CalendarDay(year: 2025, month: 1, day: 2)
+        let sample = Self.passiveSample()
+        try await withLocalLaunch(
+            .background(.location),
+            harness: harness,
+            inspection: inspection,
+        ) {
+            model, launcher in
+            try await waitForAsync { launcher.phase.isReady }
+            await launcher.run()
+            weak let oldSession = model.session
+            try await exerciseHeldImport(
+                model: model,
+                harness: harness,
+                inspection: inspection,
+                day: day,
+                sample: sample,
+                requiresUpdate: requiresUpdate,
+            )
+            if requiresUpdate {
+                try await waitForAsync {
+                    launcher.phase.isAwaitingGate(LaunchStepID.compatibility)
+                        && oldSession == nil && inspection.store == nil
+                }
+                guard case .blocked(.updateRequired) = model.compatibility.coordinator.state else {
+                    Issue.record("A newer requirement must retire the old session")
+                    return
+                }
+                #expect(model.session == nil)
+                #expect(harness.source.stops > 0)
+            } else {
+                try await waitForAsync { !model.compatibility.isBlocking(model) }
+                let session = try #require(model.session)
+                #expect(session === oldSession)
+                let report = try await session.services.reports.yearReport(for: day.year)
+                #expect(report.days == [DayPresence(day: day, regions: [.newYork])])
+                let store = try #require(inspection.store)
+                let interval = DateInterval(start: sample.timestamp, duration: 60)
+                #expect(try await store.samples(in: interval).isEmpty)
+                try await waitForAsync { session.isTracking }
+                #expect(try await store.samples(in: interval).isEmpty)
+                let fresh = Self.passiveSample()
+                harness.source.emit(fresh)
+                try await awaitConsumption(fresh, by: session.services.ingestor)
+                #expect(try await store.samples(in: interval).map(\.id) == [fresh.id])
+            }
+            #expect(harness.opens == 1)
+            #expect(harness.sessionStarts == 1)
+        }
+    }
+
+    /// Release the retained services when this returns so retirement can drop the entire store.
+    private func exerciseHeldImport(
+        model: WhereModel,
+        harness: CompatibilityLaunchHarness,
+        inspection: LocalLaunchInspection,
+        day: CalendarDay,
+        sample: LocationSample,
+        requiresUpdate: Bool,
+    ) async throws {
+        let session = try #require(model.session)
+        let store = try #require(inspection.store)
+        try #require(session.isTracking)
+        let hold = CompatibilityWorkHold()
+        defer { hold.release() }
+        inspection.afterScan = {
+            await hold.wait()
+            if requiresUpdate {
+                throw StoreRecordCompatibilityError.requiresUpdate(.init(rawValue: 7))
+            }
+        }
+        let previousScans = inspection.scans
+        try await model.compatibility.prepareLocalImport(model: model)
+        #expect(model.compatibility.isBlocking(model))
+        // Exercise the interval before a change observer can stop or reconcile GPS.
+        let early = Self.passiveSample()
+        harness.source.emit(early)
+        try await awaitConsumption(early, by: session.services.ingestor)
+        #expect(await session.services.ingestor.retryQueueDepth == 0)
+        try await store.simulateRemoteDayImport(samples: [], manualDays: [
+            DayPresence(
+                day: day,
+                regions: [.newYork],
+                changedByDeviceID: InstallationRecordingContext.testing.currentDevice.id,
+            ),
+        ])
+        inspection.remote.yield()
+        try await waitForAsync { hold.isWaiting && !session.isTracking }
+        // Losing the observer at this point must neither abandon an update
+        // requirement nor prevent an eligible recorder from resuming.
+        model.compatibility.stopScopeObservation()
+        #expect(inspection.scans == previousScans + 1)
+        #expect(model.compatibility.isBlocking(model))
+        await #expect(throws: DataCompatibilityFailure.self) {
+            try await session.services.reports.yearReport(for: day.year)
+        }
+        await #expect(throws: DataCompatibilityFailure.self) {
+            try await session.services.journal.overrideDay(
+                date: day.startOfDay(in: DayAggregator().calendar),
+                regions: [.france],
+                audit: nil,
+            )
+        }
+        harness.source.emit(sample)
+        try await awaitConsumption(sample, by: session.services.ingestor)
+        #expect(await session.services.ingestor.retryQueueDepth == 0)
+        hold.release()
+    }
+
+    @Test func concurrentLaunchChecksShareTheOpening() async throws {
+        let harness = CompatibilityLaunchHarness()
+        let inspection = LocalLaunchInspection()
+        harness.holdNextOpen = true
+        defer { harness.releaseOpen() }
+        try await withLocalLaunch(.userForeground, harness: harness, inspection: inspection) {
+            model, launcher in
+            try await waitForAsync { harness.isOpening }
+            let refresh = Task { await model.compatibility.refresh(model: model) }
+            try await waitForAsync { inspection.requests == 2 }
+            harness.releaseOpen()
+            await refresh.value
+            try await waitForAsync { launcher.phase.isReady }
+            #expect(model.session != nil)
+            #expect(harness.opens == 1)
+            #expect(harness.sessionStarts == 1)
+            #expect(inspection.scans == 1)
+        }
+    }
+
+    enum HeldStage: CaseIterable {
+        case opening
+        case scan
+        case handoff
+    }
+
+    /// The same account can be re-admitted with a new store. A late result for the previous
+    /// opening must neither lock out the replacement nor publish services from the old one.
+    @Test(arguments: HeldStage.allCases)
+    func retiredLocalLaunchCannotStartSession(_ stage: HeldStage) async throws {
+        let harness = CompatibilityLaunchHarness()
+        let initial = LocalLaunchInspection()
+        let hold = CompatibilityWorkHold()
+        defer {
+            hold.release()
+            harness.releaseOpen()
+        }
+        try await withLocalLaunch(
+            .userForeground,
+            harness: harness,
+            inspection: initial,
+            beforeRun: { model in
+                switch stage {
+                    case .opening: harness.holdNextOpen = true
+                    case .scan:
+                        initial.afterScan = {
+                            await hold.wait()
+                            throw StoreRecordCompatibilityError.requiresUpdate(.init(rawValue: 7))
+                        }
+                    case .handoff:
+                        model.compatibility.beforeLocalSessionStart = { await hold.wait() }
+                }
+            },
+        ) { model, launcher in
+            try await waitForAsync { hold.isWaiting || harness.isOpening }
+            #expect(model.session == nil)
+            #expect(harness.sessionStarts == 0)
+            model.compatibility.beforeLocalSessionStart = nil
+            let replacement = LocalLaunchInspection()
+            defer { replacement.remote.finish() }
+            let coordinator = model.compatibility.coordinator
+            replacement.install(on: coordinator, harness: harness)
+            await model.compatibility.refresh(model: model)
+            let admission = try coordinator.requireAccess()
+            try #require(replacement.store != nil)
+            if stage == .handoff {
+                #expect(model.compatibility.isBlocking(model))
+            }
+
+            harness.releaseOpen()
+            hold.release()
+            try await waitForAsync { launcher.phase.isReady }
+            await launcher.run()
+            try await waitForAsync { harness.stores.first?.store == nil }
+            #expect(try coordinator.requireAccess() == admission)
+            #expect(!model.compatibility.isBlocking(model))
+            #expect(harness.opens == 2)
+            #expect(harness.sessionStarts == 1)
+            #expect(harness.stores.last?.store === replacement.store)
+            #expect(model.session != nil)
+        }
+    }
+
     @Test(arguments: [false, true])
     func sessionSyncModeFollowsTheAdmittedAccount(hasAccount: Bool) async throws {
         let transport: any DataCompatibilityTransport = if hasAccount {
@@ -519,22 +1019,26 @@ struct WhereCompatibilityModelTests {
         context: InstallationRecordingContext,
         harness: CompatibilityLaunchHarness,
         transport: any DataCompatibilityTransport,
+        receipts: LaunchCompatibilityReceipt? = nil,
         now: @escaping @Sendable () -> Date = { Date() },
     ) -> WhereModel {
         let preferences = makePreferences()
         preferences.hasOnboarded = true
         let compatibility = WhereCompatibilityModel(coordinator: DataCompatibilityCoordinator(
             transport: transport,
-            receipts: LaunchCompatibilityReceipt(),
+            receipts: receipts ?? LaunchCompatibilityReceipt(),
             version: .init(rawValue: currentVersion),
         ))
+        let location = InstallationLocation(makeSource: { harness.makeLocationSource() })
         return WhereModel.forTesting(
             preferences: preferences,
             installationContextStore: InMemoryInstallationRecordingContextStore(context: context),
-            makeBootstrap: { CompatibilityLaunchBootstrap(harness: harness, context: $0) },
+            makeBootstrap: {
+                CompatibilityLaunchBootstrap(harness: harness, context: $0, location: location)
+            },
             logSystem: .isolated(),
             compatibility: compatibility,
-            installationLocation: .init(makeSource: { harness.makeLocationSource() }),
+            installationLocation: location,
             now: now,
         )
     }

@@ -1,0 +1,52 @@
+{
+  "source": "pluscal",
+  "module": "CompatibilityCheckpoint.tla",
+  "cases": [
+    {
+      "name": "pinned",
+      "config": "Pinned.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "pinned-sibling",
+      "config": "PinnedSibling.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "broken-end",
+      "config": "EndCursor.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoSkippedImport is violated."
+    },
+    {
+      "name": "broken-adjacent",
+      "config": "Adjacent.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoStaleSave is violated."
+    },
+    {
+      "name": "broken-read",
+      "config": "UncheckedRead.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoStaleRead is violated."
+    },
+    {
+      "name": "broken-wait",
+      "config": "WaitForID.cfg",
+      "expect": "fail",
+      "outputContains": "Temporal properties were violated"
+    },
+    {
+      "name": "reach-offline",
+      "config": "Offline.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NeverRecordedOffline is violated."
+    },
+    {
+      "name": "reach-recovery",
+      "config": "Recovery.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NeverRecovered is violated."
+    }
+  ]
+}

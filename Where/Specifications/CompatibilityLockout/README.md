@@ -14,6 +14,13 @@ Run from the repository root:
 ./tla-check CompatibilityLockout
 ```
 
+The 2026-12-18 baseline rerun at `aff98d4b1fe823ac375ac4be0dd84813a98813bb`
+matched all 22 expectations and the recorded counts below
+(`.build/tla/runs/CompatibilityLockout.JOLj5e/`).
+[CompatibilityHandoff](../CompatibilityHandoff/README.md) extends this check
+to physical transfers, retained work and durable withdrawal. Run
+`./tla-check CompatibilityHandoff` separately.
+
 ## Boundary and source correspondence
 
 Original source baseline: `04cb13b2cf83b01e617f3f0bd569d2c7aec2dd6a`, with the

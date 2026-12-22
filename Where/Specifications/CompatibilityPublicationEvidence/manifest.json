@@ -1,0 +1,166 @@
+{
+  "source": "pluscal",
+  "module": "CompatibilityPublicationEvidence.tla",
+  "cases": [
+    {
+      "name": "broken-live",
+      "config": "BrokenLive.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant KnownMinimumNeverFalls is violated."
+    },
+    {
+      "name": "broken-profile",
+      "config": "BrokenProfile.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant KnownMinimumNeverFalls is violated."
+    },
+    {
+      "name": "broken-partial",
+      "config": "BrokenPartial.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant FreshReaderSafe is violated."
+    },
+    {
+      "name": "broken-guess",
+      "config": "BrokenGuess.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant AttributionHasEvidence is violated."
+    },
+    {
+      "name": "broken-unmarked",
+      "config": "BrokenUnmarked.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant FreshReaderSafe is violated."
+    },
+    {
+      "name": "broken-installed",
+      "config": "BrokenInstalled.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoUnpublishedWrite is violated."
+    },
+    {
+      "name": "broken-stale-permission",
+      "config": "BrokenStalePermission.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant OnlyEligiblePublisher is violated."
+    },
+    {
+      "name": "broken-replace",
+      "config": "BrokenReplace.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NewerPayloadSurvives is violated."
+    },
+    {
+      "name": "broken-delete",
+      "config": "BrokenDelete.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NewerPayloadSurvives is violated."
+    },
+    {
+      "name": "broken-mixed-payload",
+      "config": "BrokenMixedPayload.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NewerPayloadSurvives is violated."
+    },
+    {
+      "name": "broken-mixed-minimum",
+      "config": "BrokenMixedMinimum.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NewerPayloadSurvives is violated."
+    },
+    {
+      "name": "conditional2",
+      "config": "Conditional2.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "conditional3",
+      "config": "Conditional3.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "immutable2",
+      "config": "Immutable2.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "immutable3",
+      "config": "Immutable3.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "restricted2",
+      "config": "Restricted2.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "restricted3",
+      "config": "Restricted3.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "revisions2",
+      "config": "Revisions2.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "revisions3",
+      "config": "Revisions3.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "recovery",
+      "config": "Recovery.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoRecovery is violated."
+    },
+    {
+      "name": "payload-first",
+      "config": "PayloadFirst.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoPayloadFirst is violated."
+    },
+    {
+      "name": "duplicate-lower",
+      "config": "DuplicateLower.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoDuplicateLower is violated."
+    },
+    {
+      "name": "publisher-first",
+      "config": "PublisherFirst.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoPublisherFirst is violated."
+    },
+    {
+      "name": "retired-publisher",
+      "config": "RetiredPublisher.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoRetiredPublisher is violated."
+    },
+    {
+      "name": "named-publisher",
+      "config": "NamedPublisher.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoNamedPublisher is violated."
+    },
+    {
+      "name": "competition",
+      "config": "Competition.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoCompetition is violated."
+    },
+    {
+      "name": "offline-edit",
+      "config": "OfflineEdit.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoOfflineEdit is violated."
+    },
+    {
+      "name": "delivery",
+      "config": "Delivery.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoDelivery is violated."
+    }
+  ]
+}

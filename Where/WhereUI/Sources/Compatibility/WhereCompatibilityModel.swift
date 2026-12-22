@@ -1,7 +1,7 @@
 import Foundation
 import LifecycleKit
 import Observation
-import WhereCore
+@_spi(Testing) import WhereCore
 
 /// Keeps compatibility alive outside disposable data scopes. Recovery uses the existing launch
 /// gate; shutdown uses its serialized teardown, never a second store-owning runtime.
@@ -107,6 +107,25 @@ public final class WhereCompatibilityModel {
     }
 
     public func refresh(model: WhereModel, duringLaunch: Bool = false) async {
+        #if DEBUG
+            if coordinator.usesLocalInspection, let session = model.session,
+               let admission = coordinator.state.admission,
+               !duringLaunch || !coordinator.isLocalAccessActive
+            {
+                // Foreground checks need the same protection as imports. A transient
+                // save failure would otherwise put a suspended sample in the outbox.
+                await session.services.ingestor.pause()
+                guard session === model.session,
+                      coordinator.state.admission == admission else { return }
+                await coordinator.refresh { .disabled }
+                guard session === model.session, !isBlocking(model) else { return }
+                await session.syncAuthorization()
+                guard session === model.session, coordinator.state.admission == admission,
+                      !isBlocking(model) else { return }
+                await session.reconcileTracking()
+                return
+            }
+        #endif
         let earliest = duringLaunch ? ContinuousClock.now - Self.launchReuseWindow : nil
         await coordinator.refresh(reusingVerificationSince: earliest) { [weak model] in
             guard let model else { throw CancellationError() }
@@ -151,6 +170,12 @@ public final class WhereCompatibilityModel {
             for await _ in changes {
                 guard !Task.isCancelled else { break }
                 if let self, let model {
+                    #if DEBUG
+                        if coordinator.usesLocalInspection {
+                            await rescanLocalImport(model: model)
+                            continue
+                        }
+                    #endif
                     await refresh(model: model)
                 } else {
                     break
@@ -165,6 +190,36 @@ public final class WhereCompatibilityModel {
     }
 
     #if DEBUG
+        /// An event may arrive before the device observer sees the import. Close
+        /// recording first so it cannot queue that sample for replay on recovery.
+        func prepareLocalImport(model: WhereModel) async throws {
+            guard coordinator.usesLocalInspection, let session = model.session else {
+                throw CancellationError()
+            }
+            let admission = try coordinator.requireAccess()
+            await session.services.ingestor.pause()
+            try coordinator.requireAccess(admission)
+            guard model.session === session else { throw CancellationError() }
+            coordinator.suspendLocalAccess()
+        }
+
+        /// A change notification is just the trigger. Dropping the observer must
+        /// not cancel the inspection or leave a compatible recorder stopped.
+        private func rescanLocalImport(model: WhereModel) async {
+            guard let session = model.session,
+                  let admission = coordinator.state.admission else { return }
+            let rescan = Task { [weak session] in
+                guard let session, session === model.session,
+                      coordinator.state.admission == admission
+                else { return }
+                await refresh(model: model)
+            }
+            await rescan.value
+        }
+
+        @ObservationIgnored
+        @_spi(Testing) public var beforeLocalSessionStart: (@MainActor () async -> Void)?
+
         @_spi(Testing) public func setPollWait(
             _ wait: @escaping @Sendable (Duration) async throws -> Void,
         ) {

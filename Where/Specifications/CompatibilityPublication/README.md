@@ -3,6 +3,10 @@
 Can a viewer advance the shared version, a competing older writer lower it, or
 an offline receipt grant access for a different account or model version?
 
+For the v6/v7 cutover experiment, see [publication evidence](../CompatibilityPublicationEvidence/README.md).
+That companion checks changing permission, enrollment, removal, partial imports
+and disconnected edits. This baseline keeps the original fixed-eligibility cases.
+
 **Verified for these model bounds and assumptions.** All deliberately broken
 variants are **falsified** by the expected properties. No production defect was
 found in this publication model. This is bounded protocol evidence, not a
@@ -189,6 +193,9 @@ reachability failures below are expected and inspected.
 Local run: `.build/tla/runs/CompatibilityPublication.xUKzT9/`; generated module:
 `generated/CompatibilityPublication.tla`. Counts for expected failures are partial
 searches ending at their first counterexample.
+
+The December 18 rerun at `aff98d4b1fe823ac375ac4be0dd84813a98813bb` reproduced
+all 31 results and counts above in `.build/tla/runs/CompatibilityPublication.0SXyTZ/`.
 
 Tools: pinned `tla2tools` release 1.7.4 (TLC reports 2.19, revision `5a47802`),
 PlusCal 1.11, Temurin Java 21.0.8+9. TLC artifact SHA-256:

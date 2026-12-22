@@ -1,11 +1,52 @@
 import Foundation
 import RegionKit
+import SwiftData
 import Testing
 @testable import WhereCore
 
 /// Covers export/import round-trips and the post-commit lifecycle hook the
 /// coordinator invokes once new data lands.
 struct BackupCoordinatorTests {
+    @Test(arguments: [BackupCoordinator.ImportStrategy.merge, .replace])
+    func newerTargetSurvivesExportAndImport(_ strategy: BackupCoordinator
+        .ImportStrategy) async throws
+    {
+        let source = try Self.makeHarness()
+        let day = DayPresence(
+            day: CalendarDay(year: 2026, month: 12, day: 1),
+            regions: [.france],
+            changedByDeviceID: WhereCoreTestSupport.authorID,
+        )
+        try await source.store.perform { try await source.store.setManualDay(day) }
+        let url = try await source.coordinator.exportBackup()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+
+        let destination = try Self.makeHarness()
+        let container = destination.store.modelContainer
+        let sibling = ModelContext(container)
+        let row = SDManualDay(value: day, generationID: .initial)
+        row.minimumDataVersion = 7
+        row.note = "new format"
+        sibling.insert(row)
+        try sibling.save()
+
+        let future = StoreRecordCompatibilityError.requiresUpdate(.init(rawValue: 7))
+        await #expect(throws: future) { try await destination.coordinator.exportBackup() }
+        await #expect(throws: future) {
+            try await destination.coordinator.importAndAcknowledgeBackup(
+                from: url,
+                strategy: strategy,
+            )
+        }
+        #expect(await destination.didCommit.count == 0)
+        let check = ModelContext(container)
+        let days = try check.fetch(FetchDescriptor<SDManualDay>())
+        #expect(days.map(\.minimumDataVersion) == [7])
+        #expect(days.first?.note == "new format")
+        #expect(try check.fetch(FetchDescriptor<SDWhereDataGeneration>()).isEmpty)
+        #expect(try check.fetch(FetchDescriptor<SDBackupImportReceipt>()).isEmpty)
+    }
+
     @Test(arguments: [BackupCoordinator.ImportStrategy.merge, .replace])
     func manualCountriesAndSubdivisionsSurvivePortableBackup(_ strategy: BackupCoordinator
         .ImportStrategy) async throws
