@@ -3,6 +3,26 @@
 <!-- weekly-ci:start -->
 ## Week ending 2026-12-20
 
+CircleCI validation averaged **$2.80 per PR check** and **$8.26 per active PR** across 177 checks on 60 PRs.
+
+### CircleCI PR validation
+
+| Week starting | PRs | Checks | Estimate | Mean per check | Change | Mean per PR | Change |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2026-12-14 | 60 | 177 | $495.64 | $2.80 | +73.1% | $8.26 | +77.6% |
+| 2026-12-07 | 24 | 69 | $111.62 | $1.62 | -44.9% | $4.65 | -42.5% |
+| 2026-11-30 | 37 | 102 | $299.44 | $2.94 | +12.1% | $8.09 | +16.3% |
+| 2026-11-23 | 38 | 101 | $264.54 | $2.62 | -37.4% | $6.96 | -33.1% |
+| 2026-11-16 | 39 | 97 | $406.13 | $4.19 | — | $10.41 | — |
+
+Highest PR costs this week
+
+- [#714](https://github.com/kyleve/Stuff/pull/714) · $117.01 across 48 checks
+- [#754](https://github.com/kyleve/Stuff/pull/754) · $58.64 across 19 checks
+- [#656](https://github.com/kyleve/Stuff/pull/656) · $36.53 across 10 checks
+
+### All workflows
+
 CircleCI used **$717.29** in estimated compute (+233.6% from the previous week). The preceding four weeks averaged **$428.53** per week. GitHub Actions recorded **131.5 h** across completed attempts (+118.0%).
 
 ### CircleCI compute
@@ -49,6 +69,8 @@ CircleCI used **$717.29** in estimated compute (+233.6% from the previous week).
 
 The tables cover the last five complete Monday–Sunday weeks in UTC. Each change compares consecutive weeks. Workflow rows are ordered by the size of the change in spend or elapsed time. Compare the run count and the two means to distinguish higher traffic from more expensive runs. A dash means there is no comparable baseline.
 
+- **Mean per PR check** divides CircleCI validation spend by the number of PR-triggered pipelines that ran setup or iOS validation. Each check belongs to the week its pipeline started. Its cost includes retries, skips, failures and cancellations through the reporting cutoff. A push that starts another pipeline counts as another check.
+- **Mean per active PR** divides the same spend by the number of distinct PRs checked that week. A long-running PR can appear in multiple weeks. Both PR averages exclude manual runs, main pushes, schedules and publication.
 - **CircleCI** counts each workflow ID once across all branches, including setup, skips, retries and publication workflows. The estimate uses [the report’s historical rate](#machines-and-rates) of $0.0006 per compute credit. The unsuccessful column covers failed, canceled, errored and unauthorized workflows. These credits are included in the total. Storage, plan fees and GitHub charges are excluded. The mean is per workflow, so a shift toward inexpensive setup jobs can lower it even when iOS validation costs more.
 - **GitHub Actions** counts completed attempts, including retries and cancellations, in the original run’s creation week. Elapsed time is the interval from `run_started_at` to `updated_at`. It includes waiting and overlapping workflows. It cannot establish billed runner minutes or dollars. Unfinished attempts are excluded from the totals and means.
 

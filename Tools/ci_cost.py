@@ -89,11 +89,67 @@ def drivers(current, previous, unit, average, count_label):
     return rows
 
 
-def render(end, circle, github):
+def _pr_means(week):
+    if not week or not week.count:
+        return None, None
+    return week.total / week.count, week.total / len(week.runs)
+
+
+def pr_summary(start, checks):
+    weeks = [Week() for _ in range(5)]
+    for day, number, credits in checks:
+        weeks[(day - start) // WEEK].add(number, credits)
+
+    latest = weeks[-1]
+    if latest.count:
+        per_check, per_pr = _pr_means(latest)
+        headline = (
+            f"CircleCI validation averaged **{dollars(per_check)} per PR check** and "
+            f"**{dollars(per_pr)} per active PR** "
+            f"across {latest.count:,} checks on {len(latest.runs):,} PRs."
+        )
+    else:
+        headline = "No PR checks ran this week."
+    rows = [
+        headline,
+        "",
+        "### CircleCI PR validation",
+        "",
+        "| Week starting | PRs | Checks | Estimate | Mean per check | Change | Mean per PR | Change |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for i in reversed(range(5)):
+        week = weeks[i]
+        prior = weeks[i - 1] if i else None
+        row = f"| {start + i * WEEK} | {len(week.runs):,} | {week.count:,} | {dollars(week.total)} |"
+        for mean, before in zip(_pr_means(week), _pr_means(prior)):
+            row += (
+                " — | — |"
+                if mean is None
+                else f" {dollars(mean)} | {change(mean, before)} |"
+            )
+        rows.append(row)
+    if latest.count:
+        top = sorted(latest.amount, key=lambda n: (-latest.amount[n], n))[:3]
+        rows += [
+            "",
+            "Highest PR costs this week",
+            "",
+            *(
+                f"- [#{n}](https://github.com/kyleve/Stuff/pull/{n}) · "
+                f"{dollars(latest.amount[n])} across {latest.runs[n]} "
+                f"{'checks' if latest.runs[n] != 1 else 'check'}"
+                for n in top
+            ),
+        ]
+    return rows
+
+
+def render(end, circle, github, checks):
     start = end - 5 * WEEK
     circle_weeks = [Week() for _ in range(5)]
     actions = [Week() for _ in range(5)]
-    for day, name, credits, status in circle:
+    for day, name, credits, status, _ in circle:
         week = circle_weeks[(day - start) // WEEK]
         week.add(name, credits)
         if status != "success":
@@ -107,6 +163,10 @@ def render(end, circle, github):
     active = actions[-1]
     lines = [
         f"## Week ending {end - timedelta(days=1)}",
+        "",
+        *pr_summary(start, checks),
+        "",
+        "### All workflows",
         "",
         f"CircleCI used **{dollars(latest.total)}** in estimated compute "
         f"({change(latest.total, previous.total)} from the previous week). "
@@ -163,11 +223,9 @@ def collect(end):
     ).strip()
     if not re.fullmatch(r"circleci/[\w-]+/[\w-]+", project):
         raise ValueError("Invalid INSTALLER_CIRCLECI_PROJECT")
-    return render(
-        end,
-        ci_cost_circleci.workflows(start, end, project),
-        ci_cost_actions.workflows(start, end),
-    )
+    workflows = list(ci_cost_circleci.workflows(start, end, project))
+    checks = list(ci_cost_circleci.pr_checks(start, end, project, workflows))
+    return render(end, workflows, ci_cost_actions.workflows(start, end), checks)
 
 
 def main():

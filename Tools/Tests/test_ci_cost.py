@@ -20,7 +20,7 @@ START = date(2026, 11, 16)
 
 def fixtures():
     mondays = [START + i * cost.WEEK for i in range(5)]
-    circle = [(day, "iOS CI", 1000, "success") for day in mondays]
+    circle = [(day, "iOS CI", 1000, "success", str(day)) for day in mondays]
     actions = [(day, "CI", 1800) for day in mondays]
     return circle, actions
 
@@ -31,12 +31,12 @@ class CostTests(unittest.TestCase):
         sunday = date(2026, 12, 20)
         circle.extend(
             [
-                (sunday, "iOS CI", 500, "canceled"),
-                (sunday, "Archive", 1500, "failed"),
+                (sunday, "iOS CI", 500, "canceled", "retry"),
+                (sunday, "Archive", 1500, "failed", "archive"),
             ]
         )
         actions.extend([(sunday, "CI", 3600), (sunday, "Queued", None)])
-        report = cost.render(END, circle, actions)
+        report = cost.render(END, circle, actions, [])
         self.assertIn("Week ending 2026-12-20", report)
         self.assertIn("preceding four weeks averaged **$0.60**", report)
         self.assertIn(
@@ -48,14 +48,44 @@ class CostTests(unittest.TestCase):
             "iOS CI</code> | 2 | +1 | $0.90 | +$0.30 | $0.60 | $0.45 |", report
         )
         self.assertIn("| 2026-12-14 | 2 | 1.5 h | +200.0% | 45.00 min | 1 |", report)
-        self.assertEqual(report, cost.render(END, reversed(circle), reversed(actions)))
+        self.assertEqual(
+            report, cost.render(END, reversed(circle), reversed(actions), [])
+        )
+
+    def test_means_count_repeat_checks_and_distinct_prs_within_each_week(self):
+        monday = END - cost.WEEK
+        checks = [
+            (monday - cost.WEEK, 7, 1000),
+            (monday, 7, 2000),
+            (monday, 8, 1000),
+            (date(2026, 12, 20), 7, 3000),
+        ]
+        report = "\n".join(cost.pr_summary(START, checks))
+        self.assertIn("**$1.20 per PR check** and **$1.80 per active PR**", report)
+        self.assertIn(
+            "| 2026-12-14 | 2 | 3 | $3.60 | $1.20 | +100.0% | $1.80 | +200.0% |", report
+        )
+        self.assertIn("| 2026-12-07 | 1 | 1 | $0.60 | $0.60 | — | $0.60 | — |", report)
+        self.assertIn(
+            "[#7](https://github.com/kyleve/Stuff/pull/7) · $3.00 across 2 checks",
+            report,
+        )
+        self.assertLess(report.index("[#7]"), report.index("[#8]"))
+        self.assertEqual(report, "\n".join(cost.pr_summary(START, reversed(checks))))
+
+    def test_no_checks_and_a_free_check_have_different_means(self):
+        report = "\n".join(cost.pr_summary(START, [(END - 2 * cost.WEEK, 3, 0)]))
+        self.assertIn("No PR checks ran this week.", report)
+        self.assertNotIn("Highest PR costs", report)
+        self.assertIn("| 2026-12-14 | 0 | 0 | $0.00 | — | — | — | — |", report)
+        self.assertIn("| 2026-12-07 | 1 | 1 | $0.00 | $0.00 | — | $0.00 | — |", report)
 
     def test_workflow_names_cannot_insert_markdown_links_or_code(self):
         circle, actions = fixtures()
         actions.append(
             (END - cost.WEEK, "[CI](https://example.org) **changed** `code`", 10)
         )
-        report = cost.render(END, circle, actions)
+        report = cost.render(END, circle, actions, [])
         self.assertIn(
             "&#91;CI&#93;&#40;https&#58;&#47;&#47;example&#46;org&#41;", report
         )
@@ -64,14 +94,14 @@ class CostTests(unittest.TestCase):
 
     def test_no_division_by_zero_missing_week_or_table_injection(self):
         circle, actions = fixtures()
-        circle[-2] = (date(2026, 12, 7), "<old>|\nname", 0, "success")
-        report = cost.render(END, circle, actions)
+        circle[-2] = (date(2026, 12, 7), "<old>|\nname", 0, "success", "old")
+        report = cost.render(END, circle, actions, [])
         self.assertIn("&#60;old&#62;&#124; name</code> | 0 | -1", report)
         self.assertIn("| 2026-12-14 | 1 | 1,000 | $0.60 | — |", report)
         with self.assertRaisesRegex(ValueError, "Missing"):
-            cost.render(END, circle[1:], actions)
+            cost.render(END, circle[1:], actions, [])
         with self.assertRaisesRegex(ValueError, "Missing"):
-            cost.render(END, circle, actions[1:])
+            cost.render(END, circle, actions[1:], [])
 
 
 class CommandTests(unittest.TestCase):
@@ -120,12 +150,17 @@ class CommandTests(unittest.TestCase):
             patch.object(
                 cost.ci_cost_circleci, "workflows", return_value=circle
             ) as read,
+            patch.object(
+                cost.ci_cost_circleci, "pr_checks", return_value=[(START, 7, 1000)]
+            ) as checks,
             patch.object(cost.ci_cost_actions, "workflows", return_value=actions),
         ):
             clock.now.return_value.date.return_value = date(2026, 12, 27)
             status, output, error = self.invoke()
             self.assertEqual((status, error), (0, ""))
             read.assert_called_once_with(START, END, "circleci/org/repo")
+            checks.assert_called_once_with(START, END, "circleci/org/repo", circle)
+            self.assertIn("| 2026-11-16 | 1 | 1 | $0.60 |", output)
             self.assertEqual(self.path.read_text(), self.original)
             self.assertEqual(self.invoke("--write"), (0, "", ""))
             self.assertEqual(
