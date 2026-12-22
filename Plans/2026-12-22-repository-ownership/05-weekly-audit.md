@@ -2,7 +2,7 @@
 
 A Reports-only PR should run the Reports tests and any tests that consume the changed code, plus applicable lint and safety checks. It should keep the familiar required job names. If the selector cannot prove the boundary, run the broader checks and explain why. For web changes, run the affected sites on CircleCI macOS. Skip the web worker when the changed inputs have no web consumers. The weekly PR should show what ran, how much it cost and where a fix could help.
 
-- Status: blocked
+- Status: executing
 - Depends on: [04 · Apple and specifications](04-apple-and-specifications.md) and the [01 evidence contract](01-explain-ownership.md)
 - Shared context: [Overview](README.md)
 
@@ -10,13 +10,13 @@ A Reports-only PR should run the Reports tests and any tests that consume the ch
 
 Use verified suite assignments to remove redundant selection rules. Move web execution to CircleCI macOS behind **Web Checks & Tests**. Use a single web Mac per attempt, including when both Flyover and Mosaic run. Extend the existing [CI cost report](../../CI_COST.md) to distinguish checks that ran less work, intentional full runs, failures and missing evidence. Prepare a separate fix PR for a reproducible cause.
 
-Prepare comparisons and ship the collector even if the first ordinary PR or changed-main nightly after phase 01 has yet to run. Wait for both before enabling any reduction. Wait for the collector to reach main before changing the weekly automation. Record missing evidence beside each pending decision. Reject proposals that lose coverage.
+The owner requested immediate adoption on December 22 after reviewing the preparation on #808. The first ordinary PR and changed-main nightly now verify the rollout after it lands. Preserve full coverage when selection is uncertain and block invalid handoffs. The existing weekly audit now uses the merged collector.
 
 ## Retire one rule at a time
 
 ### 1. Establish the coverage floor
 
-Read the [CI contract](../../.agents/references/environments.md) and [tool rules](../../Tools/AGENTS.md). Refresh the 03 case lists and 04 native inventories from the accepted revision. Link the first ordinary PR and first full changed-main nightly after the 01 implementation lands. Check real attempts, both provider decisions, suite results and setup handoff against [01](01-explain-ownership.md#acceptance-and-verification). If the first PR is skipped, reused or focused, verify that route. It may have no shared builder or `coverage.json`. For a decision relying on ordinary native execution, inspect the first ordinary native PR as well as full nightly coverage. Keep each rule until the applicable evidence is available. Do not manufacture a PR or dispatch a paid full run to satisfy this condition.
+Read the [CI contract](../../.agents/references/environments.md) and [tool rules](../../Tools/AGENTS.md). Refresh the 03 case lists and 04 native inventories from the accepted revision. Link the first ordinary PR and first full changed-main nightly after the 01 implementation lands. Check real attempts, both provider decisions, suite results and setup handoff against [01](01-explain-ownership.md#acceptance-and-verification). If the first PR is skipped, reused or focused, verify that route. It may have no shared builder or `coverage.json`. For a decision relying on ordinary native execution, inspect the first ordinary native PR as well as full nightly coverage. Use these observations to catch regressions and roll fixes forward. Do not manufacture a PR or dispatch a paid full run to satisfy this condition.
 
 Replay the old and proposed paths at the same pinned base, head and merge checkout. Use retained representative diffs, translated to the current layout, plus fixtures for both sides of moves. For each reduction record the old jobs, proposed suites, reason for each omission, passing broader coverage on the same revision and observed cases for every retained consumer. Changes to discovery, inputs or environments invalidate that comparison. Keep a broader route when the evidence is unavailable.
 
@@ -71,7 +71,7 @@ Keep the required GitHub **Web Checks & Tests** result. For example, a Flyover s
 1. **Select before allocating a web Mac.** In `ci_circleci`, carry web scope through the setup handoff independently of native `validation_scope`. Use pinned Git objects in the sparse checkout. A separate web workflow in [the continuation](../../.circleci/continue.yml) keeps the exact iOS job set intact. Skip the web worker for proven empty or reused work. Keep SwiftPM on an existing Mac. If a reduction requires unavailable graph evidence, retain broad web coverage. A Mac discovering a missing consumer must block success.
 2. **Test the right checkout.** For PRs, fetch the prospective merge, verify its base and head parents and record its tree. Require the GitHub merge tree to match. Bind main and manual runs to their exact source and configuration revisions. Resolve any missing input to full coverage on the correct tree before starting work. An unverifiable checkout cannot pass.
 3. **Run selected sites in one job.** Reuse `m4-pro-medium` (`m4pro.medium`), repository tool pins and a single `npm ci`. Enforce 30 minutes of wall time for the job, including setup. A silence timeout alone cannot bound a busy test. Budget for queueing separately in the verifier. Install browsers only for selected projects. Explicitly hydrate Mosaic’s Git LFS PNGs and reject pointers before rendering. The existing [fixture](../../Web/SubwayMosaic/tests/browser/renderings.spec.ts) fetches them only on GitHub. When both browser suites are selected, run Flyover then Mosaic on the same Mac. Keep two Playwright workers within each suite, the editor’s `/Stuff/subway-tile/` base, existing references and pixel tolerances. Retain failure images, traces and suite reports.
-4. **Prove coverage before switching.** Make `ci_observation`, the npm shell and job catalog understand real CircleCI identities. Check actual child results against independently expected suites. Compare test IDs per project, expected skips, retries, failures and artifacts. Record a versioned result even on failure where possible. The benchmark supplied synthetic GitHub variables to the recorder. Those records cannot validate a PR. Compare focused and full results against the current jobs on the same tree before replacing GitHub execution. Enable each site exclusion separately after verifying the [coverage floor](#1-establish-the-coverage-floor) and the new provider.
+4. **Prove coverage before switching.** Make `ci_observation`, the npm shell and job catalog understand real CircleCI identities. Check actual child results against independently expected suites. Compare test IDs per project, expected skips, retries, failures and artifacts. Record a versioned result even on failure where possible. The benchmark supplied synthetic GitHub variables to the recorder. Those records cannot validate a PR. Compare focused and full results against the current jobs on the same tree before replacing GitHub execution. Verify the combined provider route on the cutover PR and inspect the first focused results as they become available.
 
 #### What makes the required check pass?
 
@@ -172,6 +172,8 @@ If a site exclusion loses coverage, restore all sites. If provider verification 
 
 ## Decisions and revisions
 
+2026-12-22 — After reviewing the work through #808, the owner authorized merging and cutting over directly. This changes the timing of live sampling. Missing proof still blocks reuse and a known omission still blocks a passing result.
+
 2026-12-22 — [Q-01](README.md#q-01) authorizes separate reproducible fixes. [Q-02](README.md#q-02) and [Q-03](README.md#q-03) protect coverage and hosted iOS. [Q-07](README.md#q-07) sets the Reports boundary while preserving required checks.
 
 2026-12-22 — [Q-09](README.md#q-09) selects CircleCI macOS and per-site execution in 05. The revised [Q-06](README.md#q-06) cancels the split comparison and keeps both browser suites on the same Mac.
@@ -181,9 +183,10 @@ If a site exclusion loses coverage, restore all sites. If provider verification 
 - [x] Refresh the inventory, compare tool and web consumers and exercise the proposed worker and verifier offline.
 - [x] Record Mac diagnostics and implement the collector. Reconcile billing and rehearse the weekly procedure.
 - [x] Review the integrated change and publish the preparation on [#808](https://github.com/kyleve/Stuff/pull/808).
-- [ ] Inspect the ordinary PR and changed-main nightly after 01 lands. Inspect an ordinary native PR too if the first PR lacks native evidence.
-- [ ] Verify the real provider handoff and required check, including empty, combined, retry, reuse, manual and nightly routes. Enable each proven reduction and retire its old rule.
-- [ ] After the collector lands, update the existing automation and inspect its first report. After switching providers inspect the first nightly under the new workflow.
+- [x] Connect the selectors, one CircleCI Mac and the required GitHub verifier. Exercise mixed edits, retries, reuse and the nightly controller offline.
+- [x] Verify the merged collector, update the existing Tuesday audit and confirm its saved settings.
+- [ ] Inspect the combined provider check on the cutover PR and the first focused PRs, including an empty web assignment.
+- [ ] Check the next changed-main nightly and the first scheduled report against provider records.
 
 ## Execution record
 
@@ -208,16 +211,28 @@ Five `./test --audit-ownership --json` runs at `d7543379a` took 1.37 seconds at 
 
 ### What we verified
 
-`34b1143a3` stages a single Mac worker and its attempt verifier. Workspace checks and 141 units passed locally. Playwright passed 199 Flyover cases with five expected skips and 160 Mosaic cases at the production subpath across nine projects. Offline tests reject a missing project, stale or synthetic identities, a failed second browser suite, absent LFS content and ambiguous setup. A read-only public download of the [setup artifact](https://app.circleci.com/workflow/286db10b-b064-425c-922d-67abb6709d9f) for job 8076 matched the pipeline and revision. The proposed web job has no live trigger or result yet.
+`34b1143a3` stages a single Mac worker and its attempt verifier. Workspace checks and 141 units passed locally. Playwright passed 199 Flyover cases with five expected skips and 160 Mosaic cases at the production subpath across nine projects. Offline tests reject a missing project, stale or synthetic identities, a failed second browser suite, absent LFS content and ambiguous setup. A read-only public download of the [setup artifact](https://app.circleci.com/workflow/286db10b-b064-425c-922d-67abb6709d9f) for job 8076 matched the pipeline and revision. At that revision the proposed web job had no live trigger.
 
 `2040d3f86` retains the Mac comparison per attempt. `82d5fb8ce` adds weekly reporting and the [remediation procedure](../../Tools/README.md#weekly-procedure). Across the five weeks ending December 20, the authenticated preview and frozen replay reconciled 2,357 CircleCI workflows and 4,052,357 credits. Of these, 1,097 workflows cost 2,628,940 credits across 546 PR checks. The last week averaged $2.80 per check and $8.26 per active PR across 177 checks and 60 PRs. Older records could not establish avoidance. Two writes in an isolated checkout matched byte for byte and preserved unmarked history. Seven simulated outcomes and their retries retained the report and issued at most one separate fix per reproducible cause. No PRs were created by the rehearsal.
 
 The [earlier full sample](README.md#why-did-808-run-full) verifies 24 of 24 unit bundles and 85 of 85 snapshot suites. Review found that missing builders, contradictory counts or empty affected work could inflate avoidance. Regression tests now deny credit for those cases and keep failed and retried charges. Missing evidence remains visible. Other fixes preserve mixed failure reasons, follow Python directory readers and check required groups against the assigned language steps. A failing Git batch read reproduced an aborted pinned preview. `412ac54f0` widens to full validation and discards partial assignments. The 72 focused checks passed. Following the failure through GitHub exposed a second problem. The Mac job could treat full scope as a complete comparison. `434bc30a8` requests the inventory when assignment evidence is missing. The 82 workflow, evidence, nightly and Actions reporting checks passed, including both a clean inventory and a blocking violation.
 
+### Cutover
+
+[#808](https://github.com/kyleve/Stuff/pull/808) merged on December 22 as `9e3c60df3` after the [final GitHub run](https://github.com/kyleve/Stuff/actions/runs/51145397307) and [CircleCI iOS workflow](https://app.circleci.com/workflow/07401ce4-80fd-4576-a8dd-955addfa35e0) passed. The follow-up activates the [reviewed revision](README.md#web-runner-revision) on that base. The worker, catalog and both providers’ evidence readers change together so neither provider can authorize a skip under the previous contract.
+
+Commit `3207c9040` adds the missing reader edges. Commit `163405e54` activates the [cutover](https://github.com/kyleve/Stuff/pulls?q=is%3Apr+head%3Acodex%2Fci-ownership-cutover). Verification included 82 CircleCI helper tests, 107 workflow, controller and verifier tests, 40 reuse tests and 36 site and ownership checks. The setup and continuation fixtures parse the rendered configuration and exercise its checkout commands. The separate CircleCI CLI validation request returned HTTP 403. The live setup is the remaining provider check.
+
+The Mac preview selected Reports alone for `Tools/Reports/ci_cost_selection.py`. A separate fixture required Reports and its downstream reader and excluded an unrelated group. Neither the report nor WhereCore’s `BuildInfo.swift` selected web execution. Isolated Flyover, Mosaic and InstallerKit edits selected their respective sites. The ownership audit found 181 gaps and no violations.
+
+Review reproduced missed consumers in computed directory reads, shell module launches and documentation read by a site. The first two now add the downstream group. The third prevents reuse of an unrelated earlier run. A generated installer fixture now shares its ownership rule with the Mac. A failed comparison requests the inventory again. Setup checks out the pinned source in one fetch to avoid hundreds of individual blob reads. The verifier also requires one stable iOS workflow in the same pipeline, even if iOS selected an explicit skip. Offline checks include an advanced merge ref with identical content, a missing or replaced workflow, and a skipped unchanged night.
+
+An authenticated, read-only preview on the merged revision reproduced the five complete weeks ending December 20. The latest week still averaged $2.80 per check and $8.26 per active PR. On December 22 the existing **Weekly CI cost audit** was saved and updated in place. Readback confirmed the revised procedure, active status, project, model, permissions and Tuesday 07:00 New York schedule. The report remains separate from any verified fixes. No additional controls were dispatched.
+
 ## Resume point
 
-After #808 lands, collect the [step 1 evidence](#1-establish-the-coverage-floor) and independently preview the collector on main before [updating the existing Tuesday audit](#6-extend-the-existing-audit-after-the-collector-lands). Link both samples and the first live audit. Verify the setup handoff and GitHub verifier with real PR access, same-tree case parity, retries, reuse, manual and nightly triggers before switching **Web Checks & Tests**. Retire only rules with matching execution evidence. Recheck the next changed-main nightly after the switch.
+Inspect the first cutover run for matching setup, web results and GitHub verification. Check an ordinary PR with no web work for a verified empty assignment, then check a selected site and the next changed-main nightly. Compare the first scheduled audit with the provider records and link any separate fixes. Keep [STU-407](https://linear.app/kve/issue/STU-407) in review until the outstanding evidence is recorded.
 
 ## Outcome
 
-The comparison, worker implementation, diagnostic records and collector are available for review. Live activation is blocked on the merge and provider evidence above. GitHub still runs web checks. CircleCI still owns hosted iOS. The weekly automation and all existing coverage requirements remain in place.
+The follow-up switches **Web Checks & Tests** to a Linux verifier. Zero or one CircleCI Mac executes the selected sites, and CircleCI retains all hosted iOS work. Tool Tests checks the required groups and their downstream consumers. The [manual full gate](../../Tools/README.md#manual-full-validation) starts on CircleCI and passes its pipeline ID to GitHub. Scheduled coverage and cost reports still need their first live inspection under this policy.

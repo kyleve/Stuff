@@ -69,11 +69,12 @@ The classifier on #807 looked for a single category covering both edits. The pro
 
 - On 2026-12-22 the owner authorized execution and a final correctness and architecture review for [03](03-developer-tools.md#resume-point), [04](04-apple-and-specifications.md#resume-point) and [05](05-weekly-audit.md#resume-point).
 - [01](01-explain-ownership.md#outcome) and [02](02-web-workspaces.md#outcome) are implemented and reviewed on [#808](https://github.com/kyleve/Stuff/pull/808). Planning baseline `29170c11c`, main `f1138923d`. [STU-407](https://linear.app/kve/issue/STU-407) remains in review.
-- On 2026-12-22 the owner requested a [phase 05](05-weekly-audit.md) revision on #808 after comparing full web jobs at `5dca58946`. [Q-09](#q-09) and the revised [Q-06](#q-06) are incorporated and reviewed. Per-site selection and one CircleCI web Mac are planned for 05. Current workers stay in place.
+- On 2026-12-22 the owner requested a [phase 05](05-weekly-audit.md) revision on #808 after comparing full web jobs at `5dca58946`. [Q-09](#q-09) and the revised [Q-06](#q-06) are incorporated and reviewed. That revision placed the provider switch and per-site selection in 05.
 - Execution resumed at `888f8a35b` on `codex/repository-ownership-plan` in worktree `8a1a/Stuff`. The lead owns integration, verification, reporting and publication on #808. `discovery03` prepared the runner and historical model reader. `reviewgroups` checked the callers. `pathreview` checked the migration in a separate rehearsal. The lead integrated those fixes through `6fb3972c6`.
 - For 05, `dependencies03`, `macdiagnostics` and `weekly05` prepared the group and web comparisons, Mac diagnostics and weekly collector in isolated scratch checkouts. They reported their patches and tests to the lead. `collector_review` supplied independent billing and coverage mutations. The lead integrated those changes and ran local and authenticated checks.
 - `native_final`, `selection_final` and `whole_final` independently checked the migration, selection, billing and workflow boundaries. `patch_check` rechecked the pinned-object failure through GitHub. The lead fixed the findings through `d891e06e7`, reviewed the changes against `f1138923d` and recorded the [tool](03-developer-tools.md#execution-record), [Apple](04-apple-and-specifications.md#execution-record) and [audit](05-weekly-audit.md#execution-record) evidence on #808.
-- The remaining [05 rollout](05-weekly-audit.md#resume-point) requires the merge, ordinary PR and changed-main nightly. Verify the collector on main before updating the Tuesday automation. Keep current workers until provider verification passes.
+- On 2026-12-22 the owner requested the merge of #808 and immediate [05 rollout](05-weekly-audit.md#resume-point). Inspect the next ordinary PR and changed-main nightly after cutover. Keep the checks that detect missing coverage and correct problems as they appear.
+- [#808](https://github.com/kyleve/Stuff/pull/808) landed as `9e3c60df3`. The [cutover PR](https://github.com/kyleve/Stuff/pulls?q=is%3Apr+head%3Acodex%2Fci-ownership-cutover) adopts [05](05-weekly-audit.md#outcome) at revision `af856041-013f-45b4-9067-2c58c75fd623`. The lead integrated the setup, verifier and grouped runner from `circle_cutover`, `web_verifier` and `tool_execution`. Independent review by `cutover_review` identified missed consumers and provider evidence gaps. The [execution record](05-weekly-audit.md#cutover) covers the fixes and remaining live checks.
 
 ## User stories
 
@@ -190,7 +191,7 @@ How often would both browser suites run? Among the 24 most recent successful PR 
 
 ## Planning horizon
 
-The owner requested executable detail for all remaining phases after the first suite inventory and Web migration. Start each in order after authorization and acceptance of its predecessor. The live comparisons in [01](01-explain-ownership.md#resume-point) gate rule retirement in 05. They do not prevent preparation, mechanical moves or report work. The first scheduled audit with the updated automation can only be verified after the collector lands.
+The five phases have implementation detail. On December 22 the owner authorized the switch immediately after merging #808. Check the first ordinary PR, changed-main nightly and scheduled report on the new model as they arrive. The [phase 05 resume point](05-weekly-audit.md#resume-point) owns this follow-up.
 
 ## Shared decisions
 
@@ -266,6 +267,4 @@ Initial proposal **Repository layout and test ownership** · `ea1f0eb1-19a9-4f72
 
 ## Outcome
 
-Phases 01–04 are implemented on [#808](https://github.com/kyleve/Stuff/pull/808). Use `./Apple/Apps/Where/install` and `./Apple/Apps/Where/archive` in private scripts. [Phase 05](05-weekly-audit.md#outcome) compares assignments and collects weekly evidence. The proposed skips, web provider switch and automation update remain blocked on live evidence. GitHub runs web checks. Hosted iOS stays on CircleCI.
-
-The coordinating agent owned local selection, integration and reporting on `codex/repository-ownership-plan` in worktree `8a1a`. The declarations, jobs and iosproof agents contributed Linux policy, GitHub execution checks and CircleCI verification respectively on this same branch. The site_inventory and phase1check agents checked the job inventory and release gates.
+Phases 01–04 landed in [#808](https://github.com/kyleve/Stuff/pull/808). Use `./Apple/Apps/Where/install` and `./Apple/Apps/Where/archive` in private scripts. [Phase 05](05-weekly-audit.md#outcome) activates tool groups, site selection and the weekly investigation procedure. CircleCI runs hosted iOS and the selected web suites. GitHub verifies the web assignment, including an empty one.
