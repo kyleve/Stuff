@@ -410,6 +410,27 @@ class OwnershipPreviewTests(SelectionCommandFixture):
                 self.assertFalse(report["explanation"]["violation"])
                 self.git("restore", path)
 
+    def test_missing_git_objects_in_pinned_comparison_keep_full_validation(self):
+        self.write("Web/Flyover/src/main.ts", "feature")
+        self.git("add", "Web")
+        self.git("commit", "-qm", "Web feature")
+        git = self.fixture.bin / "git"
+        git.unlink()
+        self.fixture._write_executable(
+            git,
+            f"""#!/bin/bash
+if [[ "$1" == cat-file && "$2" == --batch ]]; then exit 128; fi
+exec "{self.git_binary}" "$@"
+""",
+        )
+        report = self.preview("--head", "HEAD")
+        self.assertEqual("full", report["mode"])
+        self.assertEqual("unavailable", report["explanation"]["reason"])
+        self.assertIn("Suite comparison unavailable", report["fallback_reason"])
+        self.assertFalse(report["explanation"]["violation"])
+        self.assertNotIn("proposed", report["explanation"])
+        self.assertNotIn("effective", report["explanation"])
+
     def test_invalid_assignment_is_detected_before_combining_with_full_results(self):
         from Tools.CI.ci_suites import assignment_errors
 

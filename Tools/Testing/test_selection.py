@@ -890,9 +890,17 @@ def _select(
                 full=audit or bool(errors or fallback or model_fallback),
             )
         )
-    except (KeyError, ValueError, OSError, TypeError) as error:
-        # Missing input is not proof of a broken assignment. Keep the native
-        # inventory usable and force a full run when the comparison is unavailable.
+    except (
+        KeyError,
+        ValueError,
+        OSError,
+        TypeError,
+        subprocess.SubprocessError,
+    ) as error:
+        # Partial assignments describe the original selection. Comparing them
+        # with the widened inventory would report false omissions. Preserve any
+        # proven errors separately and let CI treat the comparison as missing.
+        suites = {}
         warnings.append(f"Suite comparison unavailable ({type(error).__name__})")
     if (errors or warnings) and not report["fallback_reason"]:
         report.update(
