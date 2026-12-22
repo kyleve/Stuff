@@ -1072,10 +1072,10 @@ fi
             "Tools/Reports/ci_cost_actions.py",
             "Tools/Reports/ci_cost_circleci.py",
             "Tools/Reports/ci_cost_selection.py",
-            "Tools/Tests/test_ci_cost.py",
-            "Tools/Tests/test_ci_cost_actions.py",
-            "Tools/Tests/test_ci_cost_circleci.py",
-            "Tools/Tests/test_ci_cost_selection.py",
+            "Tools/Reports/Tests/test_ci_cost.py",
+            "Tools/Reports/Tests/test_ci_cost_actions.py",
+            "Tools/Reports/Tests/test_ci_cost_circleci.py",
+            "Tools/Reports/Tests/test_ci_cost_selection.py",
         ]
         editor = "Web/SubwayMosaic/src/sign.ts"
         model = "Where/Specifications/Lifecycle/Lifecycle.tla"

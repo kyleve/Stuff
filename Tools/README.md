@@ -352,7 +352,7 @@ Estimate savings only for successful affected checks with a verified full contro
 
 The weekly Codex automation runs Tuesday at 07:00 New York time. [CircleCI’s workflow summary](https://circleci.com/docs/api/v2/index.html#operation/getProjectWorkflowMetrics) refreshes daily and can lag by 24 hours. Tuesday gives workflows first used on Sunday time to appear. The automation checks for an existing audit PR and refreshes the report. It leads with the means per check and per active PR, then explains the biggest changes in total cost and elapsed time. Review the diff against the previous audit. A change in the mix of workflow types can move the mean in either direction.
 
-Run `python3 -m unittest discover -s Tools/Tests -p 'test_ci_cost*.py'` for the offline checks.
+Run `python3 -m Tools.Testing.tool_tests --group Reports` for the offline checks.
 
 ### Nightly full validation on changed main
 

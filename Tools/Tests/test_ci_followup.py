@@ -219,7 +219,7 @@ class DocumentationFollowupTests(unittest.TestCase):
         self.assertEqual(self.classify().selection, "reused")
         self.assertEqual(self.matches.call_args.args[-1].selection, "tools")
         self.assertTrue(self.native.call_args.kwargs["skip_native"])
-        self.change("Tools/Tests/test_ci_cost.py", "# test")
+        self.change("Tools/Reports/Tests/test_ci_cost.py", "# test")
         self.assertEqual(self.classify().selection, "tools")
         self.actions.assert_called_once()
         self.assertEqual(self.actions.call_args.args[2], tested)
