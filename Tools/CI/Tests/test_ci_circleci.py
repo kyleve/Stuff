@@ -219,12 +219,12 @@ class CICircleCITests(unittest.TestCase):
                 self.assertEqual(
                     self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], SKIP
                 )
-                self.repo.write("Shared/Flyover/Sources/View.swift", "native")
+                self.repo.write("Apple/Shared/Flyover/Sources/View.swift", "native")
                 self.assertEqual(
                     self.request(CI_HEAD_SHA=self.repo.commit())["parameters"],
                     CANDIDATE,
                 )
-                self.repo.git("rm", path, "Shared/Flyover/Sources/View.swift")
+                self.repo.git("rm", path, "Apple/Shared/Flyover/Sources/View.swift")
                 self.repo.commit()
 
     def test_subway_mosaic_requires_no_mac_until_another_input_changes(self):

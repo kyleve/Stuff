@@ -452,9 +452,9 @@ if [ "$RUN_HOST_TESTS" = true ]; then
         ./prototype check Web/SubwayMosaic
         mise exec -- npm run test:unit --workspace stuff-subway-mosaic
     fi
-    if [ "$RUN_FLYOVER" = true ] && [ -f Shared/Flyover/Tools/Tests/flyover_test.sh ]; then
+    if [ "$RUN_FLYOVER" = true ] && [ -f Apple/Shared/Flyover/Tools/Tests/flyover_test.sh ]; then
         echo "==> Testing flyover command"
-        run_observed_suite flyover:command bash Shared/Flyover/Tools/Tests/flyover_test.sh
+        run_observed_suite flyover:command bash Apple/Shared/Flyover/Tools/Tests/flyover_test.sh
     fi
     if [ "$RUN_ATTRIBUTION" = true ]; then
         echo "==> Testing attribution generator"

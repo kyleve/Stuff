@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { openAtlas } from '../../../../Web/Flyover/src/scripts/load-atlas.ts';
+import { openAtlas } from '../../../../../Web/Flyover/src/scripts/load-atlas.ts';
 
 test('loader uses the hosted subdirectory and starts only after valid JSON arrives', async () => {
     const requested = [];

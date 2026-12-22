@@ -143,7 +143,7 @@ let package = Package(
                 .target(name: "SnapshotKit"),
                 .product(name: "SFSafeSymbols", package: "SFSafeSymbols"),
             ],
-            path: "Shared/Flyover/Sources",
+            path: "Apple/Shared/Flyover/Sources",
         ),
         .target(
             name: "SnapshotKit",

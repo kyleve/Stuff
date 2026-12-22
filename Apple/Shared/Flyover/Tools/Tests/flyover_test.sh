@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/../../../.." && pwd -P)"
+ROOT="$(cd "$(dirname "$0")/../../../../.." && pwd -P)"
 TEMP="$(mktemp -d "${TMPDIR:-/tmp}/flyover-command-tests.XXXXXX")"
 trap 'rm -rf "$TEMP"' EXIT INT TERM
 
@@ -602,7 +602,7 @@ observer=()
 if [ "${CI_OBSERVE_SUITES:-}" = true ]; then
     observer=(python3 -m Tools.CI.ci_observation run flyover:load-atlas)
 fi
-${observer[@]+"${observer[@]}"} mise exec node -- node --test "$ROOT/Shared/Flyover/Tools/Tests/load_atlas_test.js" \
+${observer[@]+"${observer[@]}"} mise exec node -- node --test "$ROOT/Apple/Shared/Flyover/Tools/Tests/load_atlas_test.js" \
     || fail "the manifest loading regressions failed"
 # CI verifies the same units in the web job. Keep standalone and local
 # invocations complete even when a caller enables result observation.

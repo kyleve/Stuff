@@ -279,7 +279,7 @@ jobs:
         env:
           CI_OBSERVE_SUITES: 'true'
           FLYOVER_UNITS_IN_WEB_JOB: 'true'
-        run: python3 -m Tools.CI.ci_observation run flyover:command bash Shared/Flyover/Tools/Tests/flyover_test.sh
+        run: python3 -m Tools.CI.ci_observation run flyover:command bash Apple/Shared/Flyover/Tools/Tests/flyover_test.sh
       - name: Flyover browser regressions
         if: env.RUN_WEB_CHECKS == 'true'
         env:

@@ -551,7 +551,7 @@ class SelectionCommandTests(SelectionCommandFixture):
         self.assertIsNone(report["fallback_reason"])
 
     def test_independent_paths_run_their_checks_once_and_propagate_failures(self):
-        self.write("Shared/Flyover/Tools/Tests/flyover_test.sh", "echo built-shell\n")
+        self.write("Apple/Shared/Flyover/Tools/Tests/flyover_test.sh", "echo built-shell\n")
         self.git("add", ".")
         self.git("commit", "-qm", "install command fixture")
         self.write("Web/Flyover/src/main.ts", "app")

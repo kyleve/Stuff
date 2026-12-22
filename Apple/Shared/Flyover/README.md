@@ -12,7 +12,7 @@ Its chrome resolves through Broadway's trait-aware `FlyoverStylesheet`.
 
 ## Daily web publication
 
-The daily workflow captures every app in [the export registry](../../.github/flyover-apps.json).
+The daily workflow captures every app in [the export registry](../../../.github/flyover-apps.json).
 Where is the first adapter. Add an app ID, title, and hosted test identifier to register another adapter.
 Use `./flyover export --app where` for a local export. Each app defaults to `.build/flyover/<app>`.
 
@@ -235,7 +235,7 @@ committed, cleanup restores the previous atlas. The exit status is 130 or 143.
 
 The shell launcher delegates to `Tools/Flyover/flyover_cli.py`.
 `Tools/Flyover/flyover_export.py` composes hosted capture and validation. `Tools/Flyover/flyover_publication.py` owns the directory replacement and recovery lifecycle.
-The [tooling guide](../../Tools/README.md) describes validation boundaries and recovery limits.
+The [tooling guide](../../../Tools/README.md) describes validation boundaries and recovery limits.
 
 Serve the default export on this computer:
 
@@ -336,7 +336,7 @@ mise exec -- npm ci
 
 Astro updates the viewer after source changes. Captured images remain fixed until the next export.
 Restart dev or preview after a new export. Both commands support `--lan` and `--port`.
-The [web project guide](../../Web/Flyover/README.md) describes the module boundaries and checks.
+The [web project guide](../../../Web/Flyover/README.md) describes the module boundaries and checks.
 The generated directory needs only a static HTTP host. It needs no Node runtime or backend.
 
 ### Native tests

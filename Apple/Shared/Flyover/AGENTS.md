@@ -2,13 +2,13 @@
 
 Flyover is an app-agnostic SwiftUI developer browser for registered screen states and their push/modal relationships. See [`README.md`](README.md) for the public API and integration guide.
 
-Read the root [`AGENTS.md`](../../AGENTS.md) first. That file owns build, formatting, and global conventions.
+Read the root [`AGENTS.md`](../../../AGENTS.md) first. That file owns build, formatting, and global conventions.
 
 ## Scope & dependencies
 
 - **Flyover may import SwiftUI, SFSafeSymbols, BroadwayCore/BroadwayUI, and SnapshotKit.** It must not import WhereCore, WhereUI, persistence frameworks, or any app module.
 - **Keep the static exporter generic over `ScreenID`.** Accept the hosted PNG operation as a closure. Never import SnapshotKitTesting.
-- **Keep the web shell under [`Web/Flyover/`](../../Web/Flyover).** Do not make it an app-bundle resource or add remote assets.
+- **Keep the web shell under [`Web/Flyover/`](../../../Web/Flyover).** Do not make it an app-bundle resource or add remote assets.
 - **Apps own their typed screen IDs, demo/synthetic state, catalog construction, and the DEBUG-only entry point** that hosts ``FlyoverView``.
 - **Use English literals for strings** in this developer-only shared tool. An app localizes the entry point it adds to its own UI.
 
@@ -16,7 +16,7 @@ Read the root [`AGENTS.md`](../../AGENTS.md) first. That file owns build, format
 
 - **Keep catalog registration explicit and typed.** Do not add source scanning, build scripts, or macros without revisiting the API and build-cost tradeoff.
 - **Present Flyover outside an ambient `NavigationStack`.** Use a separate presentation domain such as `fullScreenCover`.
-- **Route Flyover appearance through `FlyoverStylesheet`.** `FlyoverView` seeds its Broadway root so the tool renders independently of its host. Follow the repo [`building-ui`](../../.agents/skills/building-ui/SKILL.md) skill for the general stylesheet, layout, accessibility, preview, and snapshot rules.
+- **Route Flyover appearance through `FlyoverStylesheet`.** `FlyoverView` seeds its Broadway root so the tool renders independently of its host. Follow the repo [`building-ui`](../../../.agents/skills/building-ui/SKILL.md) skill for the general stylesheet, layout, accessibility, preview, and snapshot rules.
 - **Keep overview screen content inert.** Enable native interaction only in the focused inspector. Per-frame controls remain interactive in both modes.
 - **Frame trait-hosted content at its unscaled viewport before overview scaling.** Keep navigation titles, toolbars, and full preview content inside that viewport.
 - **Give every screen a `NavigationStack` by default** so its navigation chrome renders in the frame. Use `.none` only for self-contained navigation roots and non-screen surfaces.
