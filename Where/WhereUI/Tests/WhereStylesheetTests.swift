@@ -252,6 +252,8 @@ struct WhereStylesheetTests {
         let reduced = try context.stylesheets.get(WhereStylesheet.self)
         #expect(reduced.card.dayCount.transition(days: 148) == .opacity)
         #expect(reduced.locationsDetail.calendarScale == nil)
+        #expect(regular.regionPicker.preview.usesSpatialMotion)
+        #expect(!reduced.regionPicker.preview.usesSpatialMotion)
         #expect(regular.elsewherePanel.recessionScale != nil)
         #expect(reduced.elsewherePanel.recessionScale == nil)
         #expect(reduced.elsewherePanel.animation == reduced.motion.reducedReveal)
