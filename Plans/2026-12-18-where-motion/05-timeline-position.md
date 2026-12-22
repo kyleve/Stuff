@@ -1,6 +1,6 @@
 # 05 — Locate the stay you’re reading on the year ribbon
 
-- Status: ready
+- Status: complete
 - Depends on: None
 - Shared context: [Overview](README.md) · [STU-388](https://linear.app/kve/issue/STU-388/mark-the-stay-in-view-on-the-pinned-year-ribbon) · Audit idea 6
 
@@ -55,18 +55,30 @@ The owner selected idea 6 on December 18, 2026. [Q-01](README.md#questions-and-r
 
 ## Progress
 
-- [ ] Measure the pinned layout and derive the displayed range.
-- [ ] Draw the brackets and accent the corresponding rail marker.
-- [ ] Verify acceptance, record evidence, review and publish.
+- [x] Measure the pinned layout and derive the displayed range.
+- [x] Draw the brackets and accent the corresponding rail marker.
+- [x] Record simulator evidence, review and publish.
 
 ## Execution record
 
-No implementation or runtime checks yet.
+December 18, 2026 · implementing on `codex/motion-05-timeline-position` from [the reviewed plan](https://github.com/kyleve/Stuff/commit/9db30b3df920c3ca613d829e1fae09b90a29fd63).
+
+- `./test --only WhereUITests/YearRibbonLayoutTests --only WhereUITests/PresenceJourneyItemTests --only WhereUITests/PresenceTimelineListTests --only WhereUITests/WhereStylesheetTests --only WhereUITests/WhereFlyoverCatalogTests --skip-architecture --skip-host-tests` — 39 tests passed on iPhone 17 with iOS 27.2, including midpoint boundaries, joined and repeated stays, repinning, exact year edges, layout and restoration.
+- `./test --only 'WhereUITests/PresenceTimelineListTests/pinnedReadingFollowsSplitVisitsAndClearsOverFlightsPlansAndEstimates()' --skip-architecture --skip-host-tests --no-generate --no-build` — The recorded mounted scroll test passed again, including the checks for the band’s measured size and year.
+- `./test --snapshots --only WhereUISnapshotTests/PresenceTimelineListSnapshotTests --record missing --no-build --skip-architecture --skip-host-tests --no-generate` — Added the two reviewed Reading sheets with an eligible stay at the midpoint in both Standard and Flat.
+- `./test --snapshots --only WhereUISnapshotTests/PresenceTimelineListSnapshotTests --review --timings --record never --skip-architecture --skip-host-tests --no-generate --no-build` — All 49 captures passed. The new sheets matched pixel for pixel. Existing iPad differences near lower rows stayed within the suite tolerance and those references are unchanged.
+- `./swiftformat --lint (changed Swift files) and ./sf-symbols --lint` — Passed on the phase 05 changes.
+
+The reading follows the actual displayed card, including interruptions in a visit. It clears over padding, flights, plans and estimates. Only the identity of the displayed stay is observable. Review added a reset on layout loss and a same-host repinning test. On the light Standard sheet the bracket span measures 267 pixels for the 96 days from May 29 through September 1. The measured band excludes labels and brackets, which allows phase 06 to use it as a destination.
+
+Simulator coverage establishes the geometry and scroll behavior. Long-report frame pacing on hardware, a VoiceOver walkthrough and a matched Reduce Motion recording remain manual checks.
+
+Reviewed the changes against `codex/motion-04-all-clear` and published [`c021d274b`](https://github.com/kyleve/Stuff/commit/c021d274be942d1b0f4c55ddc77c2024ebf8b0c4) in [PR #751](https://github.com/kyleve/Stuff/pull/751). The linked issue remains in review.
 
 ## Resume point
 
-After authorization, verify the two-visit example and the pinned layout before adding measurement.
+Review the published change and follow up on the device checks above.
 
 ## Outcome
 
-Pending implementation.
+A traveler can visit the same place several times in one year. Bracket the recorded dates of the stay at the middle of the scrolling list and accent its matching rail marker. Leave a gap or flight unmarked and preserve the existing scroll position.

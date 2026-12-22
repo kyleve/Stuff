@@ -13,8 +13,10 @@ struct PresenceJourneyRail: View {
     let marker: Marker
     let isFirst: Bool
     let isLast: Bool
+    var recordedStay: RegionStint?
 
     @Environment(\.stylesheet) private var stylesheet
+    @Environment(\.timelineReading) private var reading
 
     var body: some View {
         let timeline = stylesheet.timeline
@@ -49,9 +51,29 @@ struct PresenceJourneyRail: View {
             }
 
             PresenceJourneyMarker(tint: tint, marker: marker, timeline: timeline)
+                .overlay {
+                    if let recordedStay, let reading {
+                        ReadingRing(stay: recordedStay, reading: reading, tint: tint)
+                    }
+                }
         }
         .frame(width: rail.nodeSize)
         .accessibilityHidden(true)
+    }
+}
+
+private struct ReadingRing: View {
+    let stay: RegionStint
+    let reading: TimelineReading
+    let tint: Color
+    @Environment(\.stylesheet) private var stylesheet
+
+    var body: some View {
+        let active = reading.current == stay
+        let width = stylesheet.timeline.reading.nodeStrokeWidth
+        TimelineReadingAccent(stay: active ? stay : nil) { _ in
+            Circle().stroke(tint, lineWidth: width)
+        }
     }
 }
 
