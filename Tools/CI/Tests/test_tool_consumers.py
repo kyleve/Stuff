@@ -58,6 +58,11 @@ class ToolComparisonTests(unittest.TestCase):
             'from glob import glob as scan\nscan("Tools/Reports/*.py")',
             'from glob import glob\nglob("Tools/Reports/*.py")',
             'os.listdir("Tools/Reports")',
+            'os.walk("Tools/Reports")',
+            'directory = Path("Tools/Reports")\nlist(directory.glob("*.py"))',
+            '(Path("Tools") / "Reports" / "amount.py").read_text()',
+            'target = "Tools/Reports/amount.py"\nopen(target)',
+            'directory = Path("Tools", "Reports")\n(directory / "amount.py").read_bytes()',
             'directory = root / "Tools" / "Reports"\nlist(directory.rglob("*.py"))',
         ):
             with self.subTest(body=body):

@@ -147,19 +147,28 @@ def _literal(node):
     )
 
 
-def _path(node):
-    """Recover the literal suffix in a Path expression, e.g. root / 'Tools' / 'x.py'."""
-    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
-        name = _literal(node.right)
-        return posixpath.join(_path(node.left), name) if name else ""
-    return _literal(node)
-
-
 def _python(path, source, files):
     modules, paths, errors = set(), set(), set()
     tree = ast.parse(source, filename=path)
     constants, aliases = {}, {}
     dynamic = set()
+
+    def file_path(node):
+        """Resolve literal path suffixes without evaluating a module or its imports."""
+        if isinstance(node, ast.Name):
+            return constants.get(node.id, "")
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+            name = file_path(node.right)
+            return posixpath.join(file_path(node.left), name) if name else ""
+        if isinstance(node, ast.Call):
+            method = getattr(node.func, "attr", "") or getattr(node.func, "id", "")
+            if method in ("Path", "PurePath", "PurePosixPath", "joinpath"):
+                parts = [file_path(arg) for arg in node.args]
+                if method == "joinpath" and isinstance(node.func, ast.Attribute):
+                    parts.insert(0, file_path(node.func.value))
+                if parts and parts[-1]:
+                    return posixpath.join(*parts)
+        return _literal(node)
 
     def dynamic_tool(node):
         return (
@@ -208,11 +217,11 @@ def _python(path, source, files):
         elif isinstance(node, ast.Assign):
             for target in node.targets:
                 if isinstance(target, ast.Name):
-                    constants[target.id] = _path(node.value)
+                    constants[target.id] = file_path(node.value)
                     if dynamic_tool(node.value):
                         dynamic.add(target.id)
         elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
-            paths.add(_path(node))
+            paths.add(file_path(node))
         elif isinstance(node, (ast.Tuple, ast.List)):
             if node.elts and (
                 _literal(node.elts[0]).startswith("python")
@@ -222,11 +231,7 @@ def _python(path, source, files):
                 for arg in node.elts[1:]:
                     if dynamic_tool(arg):
                         errors.add("dynamic Python script")
-                    value = (
-                        constants.get(arg.id, "")
-                        if isinstance(arg, ast.Name)
-                        else _path(arg)
-                    )
+                    value = file_path(arg)
                     if value.endswith(".py"):
                         paths.add(value)
             for i, arg in enumerate(node.elts[:-1]):
@@ -246,25 +251,22 @@ def _python(path, source, files):
         elif isinstance(node, ast.Call):
             name = getattr(node.func, "attr", "") or getattr(node.func, "id", "")
             name = aliases.get(name, name)
-            if name in ("glob", "rglob", "iglob", "iterdir", "listdir", "scandir"):
+            if name in (
+                "glob",
+                "rglob",
+                "iglob",
+                "iterdir",
+                "listdir",
+                "scandir",
+                "walk",
+            ):
                 # Path methods identify their directory on the receiver.
                 # glob.glob and os.listdir take the root in the first argument.
                 if isinstance(node.func, ast.Attribute):
-                    base = node.func.value
-                    if isinstance(base, ast.Call) and base.args:
-                        base = base.args[0]
-                    subtree(
-                        constants.get(base.id, "")
-                        if isinstance(base, ast.Name)
-                        else _path(base)
-                    )
+                    subtree(file_path(node.func.value))
                 if node.args:
                     arg = node.args[0]
-                    pattern = (
-                        constants.get(arg.id, "")
-                        if isinstance(arg, ast.Name)
-                        else _path(arg)
-                    )
+                    pattern = file_path(arg)
                     if dynamic_tool(arg):
                         errors.add("dynamic tool path")
                     # A glob can also match newly added files under its fixed root.
@@ -289,9 +291,7 @@ def _python(path, source, files):
             if name in ("spec_from_file_location", "run_path"):
                 index = int(name == "spec_from_file_location")
                 arg = node.args[index] if index < len(node.args) else None
-                target = (
-                    constants.get(arg.id) if isinstance(arg, ast.Name) else _path(arg)
-                )
+                target = file_path(arg)
                 if target:
                     paths.add(target)
                 else:
@@ -308,7 +308,11 @@ def _python(path, source, files):
             ):
                 if any(dynamic_tool(arg) for arg in node.args):
                     errors.add("dynamic tool path")
-                paths.update(_literal(arg) for arg in node.args)
+                if name in ("read_text", "read_bytes") and isinstance(
+                    node.func, ast.Attribute
+                ):
+                    paths.add(file_path(node.func.value))
+                paths.update(file_path(arg) for arg in node.args)
                 if parts := [_literal(arg) for arg in node.args if _literal(arg)]:
                     paths.add(posixpath.join(*parts))
         elif isinstance(node, ast.Constant):
