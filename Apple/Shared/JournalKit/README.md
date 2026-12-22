@@ -26,7 +26,7 @@ try JournalRecovery.remove(directory: journalDirectory)
 
 ## Durability model
 
-- **`.processDeath`** (the default posture): once `append` returns, the entry is in the kernel page cache and survives the *process* dying by any means — crash, `SIGKILL`, jetsam. Cost: single-digit microseconds. Verified empirically by the SIGKILL harness in [`Shared/Periscope/Prototypes/JournalBenchmark`](../Periscope/Prototypes/JournalBenchmark).
+- **`.processDeath`** (the default posture): once `append` returns, the entry is in the kernel page cache and survives the *process* dying by any means — crash, `SIGKILL`, jetsam. Cost: single-digit microseconds. Verified empirically by the SIGKILL harness in [`Shared/Periscope/Prototypes/JournalBenchmark`](../../../Shared/Periscope/Prototypes/JournalBenchmark).
 - **`.full`**: `F_FULLFSYNC` before returning — survives kernel panics and power loss. Milliseconds. Reserve for entries that warrant it.
 
 ## How it works

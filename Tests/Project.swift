@@ -144,7 +144,7 @@ let project = Project(
             name: "JournalKitTests",
             bundleIdSuffix: "journalkit",
             productDependency: "JournalKit",
-            sources: .paths(["//Shared/JournalKit/Tests/**"]),
+            sources: .paths(["//Apple/Shared/JournalKit/Tests/**"]),
         ),
         unitTests(
             name: "PeriscopeCoreTests",

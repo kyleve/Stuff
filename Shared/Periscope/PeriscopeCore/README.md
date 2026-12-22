@@ -343,7 +343,7 @@ The Where app uses this for its in-memory demo mode: entering swaps the durable
 on-disk store sink for an in-memory one, and exiting swaps back.
 
 **Crash durability**: on-disk stores also open a per-session journal
-([JournalKit](../../JournalKit)) beside the database, and once the store is
+([JournalKit](../../../Apple/Shared/JournalKit)) beside the database, and once the store is
 added as a sink, every record appends to it *synchronously* at emit
 (microseconds — a page-cache write that survives the process dying by any
 means. fault-level records `F_FULLFSYNC` for kernel-panic coverage). The

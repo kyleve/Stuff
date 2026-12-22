@@ -19,6 +19,16 @@ Link (1 task) | 1.0 seconds
         self.assertLess(report.index("250ms"), report.index("125ms"))
         self.assertIn("Where/Feature/File.swift:2:3", report)
 
+    def test_build_report_keeps_apple_roots(self):
+        for path in (
+            "Apple/Apps/Where/WhereUI/Test.swift",
+            "Apple/Shared/JournalKit/Entry.swift",
+        ):
+            log = f"/tmp/repo/{path}:2:3: warning: expression took 250ms to type-check"
+            result = build_report(log, 100)
+            self.assertIn(path, result)
+            self.assertNotIn("/tmp/repo/", result)
+
     def test_test_report_merges_documents_and_excludes_skipped_cases(self):
         documents = [
             self.document("CoreTests", "fast()", "Passed", 0.05),

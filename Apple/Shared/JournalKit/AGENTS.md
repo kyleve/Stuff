@@ -2,7 +2,7 @@
 
 JournalKit is a generic append-only, crash-durable journal. It provides synchronous `Data` appends that survive process death, segment rotation under a byte budget, and torn-tail-tolerant recovery. See [`README.md`](README.md) for the API and durability model.
 
-Read the root [`AGENTS.md`](../../AGENTS.md) first. That file owns the build system, formatting, and global conventions.
+Read the root [`AGENTS.md`](../../../AGENTS.md) first. That file owns the build system, formatting, and global conventions.
 
 ## Scope & dependencies
 

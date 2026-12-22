@@ -45,7 +45,9 @@ def build_report(log: str, typecheck_threshold: int) -> str:
         for location, _message, milliseconds in sorted(
             typechecks, key=lambda item: -int(item[2])
         ):
-            short = re.sub(r"^.*?/((?:Where|Shared)/)", r"\1", location)
+            short = re.sub(
+                r"^.*?/((?:Apple/(?:Apps|Shared)|Where|Shared)/)", r"\1", location
+            )
             lines.append(f"  {int(milliseconds):6d}ms  {short}")
     else:
         lines.extend(

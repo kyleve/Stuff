@@ -99,7 +99,7 @@ let package = Package(
         ),
         .target(
             name: "JournalKit",
-            path: "Shared/JournalKit/Sources",
+            path: "Apple/Shared/JournalKit/Sources",
         ),
         .target(
             name: "PeriscopeCore",
