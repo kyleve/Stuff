@@ -214,7 +214,7 @@ Every push to `main` and every PR directly targeting `main` runs all checks, inc
 | Web Checks & Tests | Published review history, Python, TypeScript and CSS lint and the lint regression tests on GitHub Linux |
 | Tool Tests | All [tool groups](#testing), RegionKit GIS tests, CircleCI helper tests and the snapshot plan on GitHub macOS, plus every TLA+ concern on Linux |
 | Bumper Bowling | Configuration, rule tests and architecture lint on GitHub macOS |
-| Build & Test (macOS) | Host regressions, optional Mr Review host and Catalyst jobs, and both unsigned installer preflights on GitHub macOS |
+| Build & Test (macOS) | Host regressions, [Mr Review checks](../Apple/Apps/MrReview/Tools/test.rb), Catalyst and native Server builds, and both unsigned installer preflights on GitHub macOS |
 | iOS CI | Both iOS schemes, all [website checks](#web-checks-on-circleci) on CircleCI Macs and the Linux coverage check |
 
 [Actions](../.github/workflows/ci.yml) tests GitHub’s proposed merge. For unsigned installer preflights it checks out the exact PR head separately and tries both the controller on main and the proposed controller. No signing secrets enter validation. [CircleCI](../.circleci/config.yml) verifies the PR merge ref’s two parents against the event before checking out the code. A moved ref requires a new run against the current parents.
