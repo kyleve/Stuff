@@ -1,4 +1,4 @@
-"""Exercise the dormant worker against an isolated PR merge and fake tools."""
+"""Exercise the web worker against an isolated PR merge and fake tools."""
 
 from contextlib import redirect_stderr
 import io
@@ -275,11 +275,19 @@ fi
         for args, _ in browser:
             self.assertIn("--workers=2", args)
 
-    def test_flyover_assigned_to_host_and_browser_failure(self):
-        self.select(web_worker.FLYOVER, host=True)
+    def test_dropping_flyover_commands_from_the_inventory_blocks_install(self):
+        self.select(web_worker.FLYOVER)
+        for key in ("inventory", "expected"):
+            for suite in ci_observation.FLYOVER:
+                self.setup[key].remove(suite)
+        self.assertEqual(self.invoke(), 1)
+        self.assertIn("inventory disagrees", self.errors.getvalue())
+        self.assertFalse((self.out / "commands").exists())
+
+    def test_flyover_browser_failure_preserves_result(self):
+        self.select(web_worker.FLYOVER)
 
         def fail_browser(root, env, *args, **overrides):
-            self.assertNotIn("flyover:command", args)
             self.assertNotIn("lfs", args)
             if "test:browser" in args:
                 Path(overrides["PLAYWRIGHT_JSON_OUTPUT_FILE"]).write_text("failure")

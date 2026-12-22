@@ -39,7 +39,7 @@ jobs:
       channel: ${{ steps.plan.outputs.channel }}
     steps:
       # Never run PR code here. Only CircleCI receives the selected PR source.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
           persist-credentials: false
@@ -64,7 +64,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
           persist-credentials: false

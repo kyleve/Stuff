@@ -114,7 +114,6 @@ def verify_checkout(root, setup, env):
         {},
         {},
         full=True,
-        host=inventory.isdisjoint(observation.FLYOVER),
         publication=inventory.isdisjoint(observation.PUBLICATION),
         lint="mosaic:eslint" not in inventory,
     )

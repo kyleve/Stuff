@@ -550,6 +550,9 @@ fi
                 self.assertIn("!cancelled()", job["if"])
                 self.assertIn("needs.changes.result != 'success'", job["if"])
                 flag = self.validation_jobs["github_actions"]["workers"][job["name"]]
+                if key == "test-web":
+                    self.assertIn("github.event_name != 'schedule'", job["if"])
+                    flag = "run_native"
                 self.assertIn(f"needs.changes.outputs.{flag} != 'false'", job["if"])
                 self.assertIn(
                     "!contains(github.event.pull_request.title, 'NO-CI')", job["if"]
@@ -888,7 +891,7 @@ fi
         setup = next(
             step
             for step in classifier["steps"]
-            if step.get("uses") == "jdx/mise-action@v3"
+            if step.get("uses") == "jdx/mise-action@v5"
         )
         self.assertEqual(setup["with"]["install_args"], "ruby")
         classify_step = next(
@@ -944,7 +947,7 @@ fi
             "needs.changes.result": result,
             "needs.changes.outputs.verified": verified,
         }
-        # Substitute run_lint_rules before run_lint, and likewise for architecture.
+        # Substitute run_architecture_rules before the shorter run_architecture.
         outputs = self.github["jobs"]["changes"]["outputs"]
         for name in sorted(outputs, key=len, reverse=True):
             if name.startswith("run_"):
@@ -964,6 +967,7 @@ fi
         values["hashFiles('MrReview/Tools/test.rb')"] = "present"
         expected = {
             **decision,
+            "run_web": "true",
             "run_review_tests": str("test-macos" in workers).lower(),
             "run_review_architecture": str(decision["selection"] == "review").lower(),
         }
@@ -1269,7 +1273,7 @@ fi
     def test_conditional_checks_only_narrow_after_verified_classification(self):
         jobs = self.github["jobs"]
         checks = {
-            ("format", "Test lint rules"): "run_lint_rules",
+            ("format", "Test lint rules"): "run_tools",
             ("test-tools", "RegionKit boundary converter tests"): "run_boundary_tests",
             ("test-macos", "Host-side regression tests"): "run_host_tests",
             (
@@ -1338,7 +1342,7 @@ fi
         # The launcher gets the pinned Java toolchain through mise.
         self.assertNotIn("TLA_JAVA", step["env"])
         self.assertIn(
-            "jdx/mise-action@v3",
+            "jdx/mise-action@v5",
             [
                 s.get("uses")
                 for s in classifier["steps"][: classifier["steps"].index(step)]

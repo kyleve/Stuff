@@ -378,7 +378,6 @@ class MergedValidationTests(unittest.TestCase):
         self.assertEqual(outputs.pop("selection"), "reused")
         self.assertEqual(outputs.pop("tla_specs"), "")
         self.assertEqual(outputs.pop("tool_groups"), "all")
-        self.assertEqual(outputs.pop("run_web"), "true")
         self.assertEqual(set(outputs.values()), {"false"})
         self.assertIn(reason, stderr.getvalue())
         self.assertIn(self.native.return_value, stderr.getvalue())

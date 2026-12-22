@@ -101,7 +101,7 @@ class SiteSelectionTests(unittest.TestCase):
         self.assertEqual([], result["tools"]["assigned"])
         self.assertEqual(["Reports"], result["tools"]["unassigned"])
 
-    def test_unrelated_changes_omit_web_and_its_hosts(self):
+    def test_unrelated_changes_omit_web_work(self):
         for path, kind in (
             (NATIVE, "owned"),
             (REPORT, "independent"),
@@ -109,7 +109,7 @@ class SiteSelectionTests(unittest.TestCase):
             ("Specifications/Where/Sync/Sync.tla", "model"),
         ):
             with self.subTest(path=path):
-                result = self.select(path, kind=kind, host=True, publication=True)
+                result = self.select(path, kind=kind, publication=True)
                 self.assertIsNone(result["worker"])
                 self.assertEqual(result["sites"], [])
                 self.assertEqual(result["assigned"], [])
@@ -141,10 +141,9 @@ class SiteSelectionTests(unittest.TestCase):
                 self.assertEqual(FLYOVER_SITE in sites, set(FLYOVER) <= set(suites))
                 self.assertEqual(MOSAIC_SITE in sites, set(PUBLICATION) <= set(suites))
 
-        result = self.select(
-            FLYOVER_CSS, RENDERINGS, host=True, publication=True, lint=True
-        )
-        covered = {*FLYOVER, *PUBLICATION, "mosaic:eslint", "mosaic:stylelint"}
+        result = self.select(FLYOVER_CSS, RENDERINGS, publication=True, lint=True)
+        self.assertTrue(set(FLYOVER) <= set(result["assigned"]))
+        covered = {*PUBLICATION, "mosaic:eslint", "mosaic:stylelint"}
         self.assertEqual(set(result["elsewhere"]), covered)
         self.assertTrue(covered.isdisjoint(result["assigned"]))
         self.assertEqual(

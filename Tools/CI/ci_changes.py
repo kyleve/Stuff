@@ -120,12 +120,8 @@ class Decision:
         flags = {
             "run_lint": self.run_native or tools,
             "run_tools": tools,
-            # The Linux verifier also checks explicitly empty CircleCI assignments.
-            "run_web": True,
             "run_architecture": architecture or self.selection == "review",
-            "run_macos": self.run_native,
             "run_native": self.run_native,
-            "run_lint_rules": tools,
             "run_architecture_rules": architecture,
             "run_host_tests": ordinary,
             "run_boundary_tests": self.run_boundary_tests,

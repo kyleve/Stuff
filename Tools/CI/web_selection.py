@@ -211,16 +211,15 @@ def web_comparison(
     revision=None,
     full=False,
     reused=False,
-    host=False,
     publication=False,
     lint=False,
 ):
     """Project an independently computed union onto zero or one proposed worker."""
-    from Tools.CI.ci_observation import FLYOVER, PUBLICATION
+    from Tools.CI.ci_observation import PUBLICATION
     from Tools.CI.ci_suites import _command
     from Tools.CI.web_evidence import JOB, WORKFLOW
 
-    if not all(type(flag) is bool for flag in (full, host, publication, lint)):
+    if not all(type(flag) is bool for flag in (full, reused, publication, lint)):
         raise ValueError("Expected explicit web ownership flags")
     read = _reader(root, revision)
     packages = _workspaces(read)
@@ -240,8 +239,6 @@ def web_comparison(
     )
     # Retain the exact obligations without asking another job to repeat them.
     elsewhere = set()
-    if host:
-        elsewhere.update(FLYOVER)
     if publication:
         elsewhere.update(PUBLICATION)
     if lint:

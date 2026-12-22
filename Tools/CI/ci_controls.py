@@ -2,6 +2,8 @@
 
 import re
 
+from Tools.CI.ci_actions_evidence import step_flags
+
 
 RUNTIME = "27.2"
 
@@ -33,7 +35,7 @@ def controls(root, jobs, decision):
 
 
 def _actions(worker, github, decision):
-    flags = decision.outputs()
+    flags = step_flags(decision.outputs())
     nightly = decision.selection == "nightly"
     classify = worker("github_actions", github["classifier"], "Linux")
     classify(

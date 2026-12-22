@@ -168,7 +168,7 @@ class CIChangesTests(unittest.TestCase):
         self.assertFalse(result.skip_validation or result.run_native)
         self.assertEqual(
             {key for key, value in result.outputs().items() if value == "true"},
-            {"run_lint", "run_lint_rules", "run_tools", "run_web"},
+            {"run_lint", "run_tools"},
         )
         self.assertEqual(self.decision(force=True).selection, "full")
 
@@ -922,7 +922,6 @@ class CIChangesTests(unittest.TestCase):
         self.assertEqual(outputs.pop("selection"), "documentation")
         self.assertEqual(outputs.pop("tla_specs"), "")
         self.assertEqual(outputs.pop("tool_groups"), "all")
-        self.assertEqual(outputs.pop("run_web"), "true")
         self.assertEqual(set(outputs.values()), {"false"})
         self.assertIn("complete PR diff", result.stderr)
 

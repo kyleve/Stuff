@@ -46,16 +46,13 @@ jobs:
       run_lint: ${{ steps.classify.outputs.run_lint }}
       run_tools: ${{ steps.classify.outputs.run_tools }}
       tool_groups: ${{ steps.classify.outputs.tool_groups }}
-      run_web: ${{ steps.classify.outputs.run_web }}
       run_architecture: ${{ steps.classify.outputs.run_architecture }}
-      run_macos: ${{ steps.classify.outputs.run_macos }}
-      run_lint_rules: ${{ steps.classify.outputs.run_lint_rules }}
       run_boundary_tests: ${{ steps.classify.outputs.run_boundary_tests }}
       run_installer_preflight: ${{ steps.classify.outputs.run_installer_preflight }}
       run_host_tests: ${{ steps.classify.outputs.run_host_tests }}
       run_architecture_rules: ${{ steps.classify.outputs.run_architecture_rules }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -98,7 +95,7 @@ jobs:
       - name: PR checkout ${{ github.sha }}
         if: github.event_name == 'pull_request'
         run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      - uses: jdx/mise-action@v3
+      - uses: jdx/mise-action@v5
         with:
           install_args: ruby
       - name: Check affected TLA+ specifications ${{ steps.classify.outputs.tla_specs }}
@@ -138,8 +135,8 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v3
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
       - name: Agent guidance check
         run: mise exec ruby -- ./sync-agents --check
       - name: Install web lint dependencies
@@ -151,7 +148,7 @@ jobs:
           npm_config_script_shell: ${{ github.workspace }}/Tools/CI/ci_npm_shell.sh
         run: mise exec -- npm run lint
       - name: Test lint rules
-        if: needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_lint_rules != 'false'
+        if: needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_tools != 'false'
         run: mise exec -- npm run test:lint
       - name: SwiftFormat
         run: ./swiftformat --lint
@@ -195,8 +192,8 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: jdx/mise-action@v3
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
       # Site publication tests build Astro fixtures through the shared launcher.
       - name: Install site dependencies
         run: mise exec -- npm ci
@@ -230,7 +227,7 @@ jobs:
     if: >-
       ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) &&
       (needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' ||
-      (needs.changes.outputs.run_web != 'false' && (github.event_name != 'schedule' || needs.changes.outputs.run_native != 'false'))) }}
+      github.event_name != 'schedule' || needs.changes.outputs.run_native != 'false') }}
     name: Web Checks & Tests
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -239,7 +236,7 @@ jobs:
       actions: read
       statuses: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -280,7 +277,7 @@ jobs:
       BUMPER_EVALUATION_TIMEOUT_SECONDS: '120'
       CI_OBSERVE_SUITES: 'true'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Restore Bumper build cache
         id: bumper-cache
         uses: actions/cache/restore@v4
@@ -313,7 +310,7 @@ jobs:
     if: >-
       ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) &&
       (needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' ||
-      needs.changes.outputs.run_macos != 'false') }}
+      needs.changes.outputs.run_native != 'false') }}
     name: Build & Test (macOS)
     # Host-side Swift tests require GitHub's pinned Xcode image.
     runs-on: xcode-27
@@ -321,11 +318,11 @@ jobs:
     env:
       RUN_INSTALLER_PREFLIGHT: ${{ needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_installer_preflight != 'false' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: jdx/mise-action@v3
+      - uses: jdx/mise-action@v5
       # Compare the actual prospective merge before the installer adds other
       # checkouts. Hold a violation through the host checks, then require success.
       - name: Compare native ownership
@@ -366,14 +363,14 @@ jobs:
       # Distribution runs main's controller against the exact source SHA.
       - name: Check out installer source
         if: env.RUN_INSTALLER_PREFLIGHT == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           path: installer-source
           persist-credentials: false
       - name: Check out the deployed signing controller
         if: env.RUN_INSTALLER_PREFLIGHT == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           path: installer-controller
@@ -434,7 +431,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 130
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
