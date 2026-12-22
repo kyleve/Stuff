@@ -22,6 +22,7 @@ SHA = "a" * 40
 
 def metadata(**changes):
     return {
+        "number": 295,
         "state": "open",
         "mergeable": True,
         "labels": [{"name": "installable"}],
@@ -35,27 +36,34 @@ class InstallerSetupPRTests(unittest.TestCase):
     def test_identity_eligibility_and_mergeability_are_required(self):
         for changes in (
             {"state": "closed"},
+            {"number": 296},
             {"mergeable": None},
             {"mergeable": False},
             {"head": {"repo": None}},
             {"base": {"repo": {"full_name": "other/repo"}}},
             {"head": {"sha": "main", "repo": {"full_name": REPOSITORY}}},
             {"labels": None},
+            {"labels": [{}]},
+            {"labels": [{"name": "installable:throw"}, {"name": None}]},
         ):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 read_pull_request(
-                    REPOSITORY, 295, Mock(return_value=json.dumps(metadata(**changes)))
+                    REPOSITORY,
+                    295,
+                    "throw",
+                    Mock(return_value=json.dumps(metadata(**changes))),
                 )
         for number in (0, -1, True, "295; command"):
             with self.subTest(number=number), self.assertRaises(ValueError):
                 read_pull_request(
                     REPOSITORY,
                     number,
+                    "throw",
                     Mock(side_effect=AssertionError("No command expected")),
                 )
 
     def test_recheck_preserves_label_removal_and_head_changes(self):
-        pr = PullRequest(REPOSITORY, 295, SHA, True)
+        pr = PullRequest(REPOSITORY, 295, SHA, "throw", frozenset({"installable"}))
         for changes in (
             {"labels": []},
             {"head": {"sha": "b" * 40, "repo": {"full_name": REPOSITORY}}},
@@ -69,12 +77,26 @@ class InstallerSetupPRTests(unittest.TestCase):
             self.assertEqual(
                 command.call_count, 1
             )  # Only the read; never label or dispatch.
-        unlabelled = PullRequest(REPOSITORY, 295, SHA, False)
-        self.assertTrue(
+        unlabelled = PullRequest(REPOSITORY, 295, SHA, "throw", frozenset())
+        self.assertEqual(
             recheck_pull_request(
                 unlabelled, Mock(return_value=json.dumps(metadata()))
-            ).installable
+            ).grants,
+            {"installable"},
         )
+
+    def test_removing_either_applicable_label_stops_setup_even_if_other_remains(self):
+        grants = frozenset({"installable", "installable:throw"})
+        pr = PullRequest(REPOSITORY, 295, SHA, "throw", grants)
+        for label in grants:
+            current = metadata(labels=[{"name": label}, {"name": "installable:where"}])
+            command = Mock(return_value=json.dumps(current))
+            with (
+                self.subTest(label=label),
+                self.assertRaisesRegex(ValueError, "changed"),
+            ):
+                request_publication(pr, command)
+            command.assert_called_once()
 
     def test_real_checkout_preserves_controller_and_cleans_up_on_failure(self):
         with tempfile.TemporaryDirectory(prefix="git source ü ") as directory:
@@ -107,7 +129,7 @@ class InstallerSetupPRTests(unittest.TestCase):
             )
             sha = git("rev-parse", "HEAD")
             (root / "user-untracked").write_text("preserve")
-            pr = PullRequest(REPOSITORY, 295, sha, True)
+            pr = PullRequest(REPOSITORY, 295, sha, "throw", frozenset({"installable"}))
             paths = []
 
             def command(args, cwd=None):

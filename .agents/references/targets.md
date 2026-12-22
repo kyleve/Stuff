@@ -50,7 +50,7 @@ resolves the exact physical device without generating, building, installing,
 or launching.
 For remote installs, [`./Apple/Apps/Where/archive`](../../Apple/Apps/Where/archive) exports a signed Where
 Development IPA. The opt-in [GitHub distribution workflow](../../.github/workflows/installer-distribution.yml)
-publishes enabled registered apps on `main` and PRs labeled `installable` through a controller from `main`.
+publishes enabled registered apps on `main` and PRs labeled `installable:<id>` or `installable` through a controller from `main`.
 The app registry selects identities; the signing registry selects schemes, products, and targets.
 [`InstallerKit`](../../Apple/Shared/InstallerKit/README.md) owns the reusable update engine.
 [`InstallerKitUI`](../../Apple/Shared/InstallerKitUI/README.md) owns its native update page.

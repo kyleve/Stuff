@@ -9,8 +9,10 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from urllib.parse import quote
 
 from Tools.InstallerKit.installer_apps import archive_product, load_app
+from Tools.InstallerKit.installer_requests import LABEL, scoped_label
 from Tools.repository import repository_root
 from Tools.InstallerKit.installer_setup_credentials import signing_environment
 from Tools.InstallerKit.installer_setup_pr import (
@@ -79,6 +81,24 @@ def check_main(root, repository, app_id, registration, signing, run):
         )
 
 
+def check_request_label(pr, command):
+    if pr.grants:
+        return
+    label = scoped_label(pr.app_id)
+    message = (
+        f"Could not verify the exact repository label {label}. Check access and spelling. "
+        f"If missing, run gh label create {label} --repo {pr.repository}."
+    )
+    try:
+        result = json.loads(
+            command(["gh", "api", f"repos/{pr.repository}/labels/{quote(label)}"])
+        )
+    except SetupFailure as error:
+        raise SetupFailure(message, error.status) from error
+    if not isinstance(result, dict) or result.get("name") != label:
+        raise SetupFailure(message)
+
+
 def setup(
     root, app_id, source, dry_run, run=subprocess.run, report=print, *, pr_number=None
 ):
@@ -126,7 +146,7 @@ def setup(
         return result.stdout.strip()
 
     pr = (
-        read_pull_request(repository, pr_number, command)
+        read_pull_request(repository, pr_number, app_id, command)
         if pr_number is not None
         else None
     )
@@ -145,13 +165,21 @@ def setup(
             raise SetupFailure(
                 "The selected PR does not contain this app's registered source directory"
             )
+        check_request_label(pr, command)
     report(f"Verified {app.name} registration on {repository} main.")
     description = f"PR #{pr.number} at {pr.sha}" if pr else str(source)
     report(f"Refresh signing profiles from {description}, then set {variable}=true.")
     if pr:
-        report(
-            "Prepare a temporary PR checkout and request publication for all enabled apps present on that PR."
-        )
+        if LABEL in pr.grants:
+            report(
+                f"The existing {LABEL} label requests all enabled apps present on this PR."
+            )
+        elif pr.grants:
+            report(
+                f"Rebuild {app.name} and any other apps requested by existing PR labels."
+            )
+        else:
+            report(f"Add {scoped_label(app_id)} to the PR and keep existing requests.")
     if dry_run:
         report("Dry run: no signing assets or repository variables changed.")
         return
@@ -162,6 +190,7 @@ def setup(
     with checkout(root, pr, command) if pr else nullcontext(source) as source:
         if pr:
             pr = recheck_pull_request(pr, command)
+            check_request_label(pr, command)
         refreshed = run(
             [
                 str(root / "signing"),
@@ -183,6 +212,7 @@ def setup(
             check_main(root, repository, app_id, registration, signing, run)
             if pr:
                 pr = recheck_pull_request(pr, command)
+                check_request_label(pr, command)
         except (SetupFailure, ValueError, TypeError, KeyError, OSError) as error:
             detail = f" {error}" if isinstance(error, SetupFailure) else ""
             raise SetupFailure(
@@ -229,7 +259,7 @@ def setup(
             )
             return
         report(
-            f"Enabled {app.name} distribution. Add installable to its PR, or run App Dev Distribution for main."
+            f"Enabled {app.name} distribution. Add {scoped_label(app_id)} to its PR, or run App Dev Distribution for main."
         )
         report(
             "Verify the published build on a registered device; setup does not publish or install a build."

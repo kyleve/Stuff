@@ -23,7 +23,7 @@ module InstallerSigning
           options['source'] = File.expand_path(v)
           explicit_source = true
         end
-        p.on('--pr NUMBER', 'Setup from a PR and request publication (all enabled apps)') { |v| pull_request = v }
+        p.on('--pr NUMBER', 'Set up the selected app and request its PR build, keeping existing requests') { |v| pull_request = v }
         p.on('--output DIR', 'New archive output directory') { |v| options['output'] = File.expand_path(v) }
         p.on('--name NAME', 'Device name for register-device') { |v| options['name'] = v }
         p.on('--udid UDID', 'Device UDID for register-device') { |v| options['udid'] = v }

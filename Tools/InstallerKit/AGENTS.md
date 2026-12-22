@@ -12,7 +12,7 @@ Shared signing policy lives in `signing_profiles.py`; `signing_workflow.rb` orch
 Setup must match both app registrations on `main` before and after profile refresh. Enable distribution only after both checks and refresh succeed.
 PR setup must validate the open same-repository head and mergeability before refresh, enablement, and publication. Preserve concurrent label removal.
 Carry each successful PR check into the next check so later removal of an observed label stops setup.
-Own temporary PR checkouts through failure cleanup. Never remove an existing `installable` label to request another build.
+Own temporary PR checkouts through failure cleanup. Preserve broad and scoped grants throughout setup. Add only the requested app’s label when uncovered.
 Keep setup dry runs free of prompts, checkout/tool installation, signing, and GitHub mutations. Guard: `test_installer_setup.py`.
 Read missing passwords through a hidden terminal prompt; refuse echoed input and never persist the password.
 Keep maintenance local and archives read-only. Never load a selected PR's Fastfile or Gemfile.
@@ -35,7 +35,8 @@ Guards: `signing_workflow_test.rb`, `signing_state_test.rb`, and `test_signing_p
   Use the shared CircleCI transport to preserve HTTP errors for discovery retries.
   Guard the default transport through the command entry point in `test_circleci_distribution.py`.
 - Keep repository write credentials out of archive jobs. Only same-repository PRs
-  labeled `installable` may receive signed branch builds. Use a controller from `main`.
+  requesting that app via `installable:<id>` or every app via `installable` may receive signed branch builds.
+  Use a controller from `main`. Recheck each grant on retries. Retire only withdrawn channels, even when a sibling is publishing or blocked.
 - Use `pull_request_target` so conflicts cannot suppress retirement. Require confirmed
   absence of merge conflicts before signing or publishing. Recheck the live SHA and label
   before publishing or retiring. Serialize mutations per app and channel.

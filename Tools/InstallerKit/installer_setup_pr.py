@@ -7,16 +7,19 @@ from pathlib import Path
 import re
 import tempfile
 
+from Tools.InstallerKit.installer_requests import LABEL, pr_labels, scoped_label
+
 
 @dataclass(frozen=True)
 class PullRequest:
     repository: str
     number: int
     sha: str
-    installable: bool
+    app_id: str
+    grants: frozenset[str]
 
 
-def read_pull_request(repository, number, command):
+def read_pull_request(repository, number, app_id, command):
     if type(number) is not int or number < 1:
         raise ValueError("PR number must be a positive integer")
     value = json.loads(command(["gh", "api", f"repos/{repository}/pulls/{number}"]))
@@ -35,22 +38,15 @@ def read_pull_request(repository, number, command):
     sha = value.get("head", {}).get("sha")
     if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{40}", sha):
         raise ValueError("GitHub did not return an exact PR head")
-    labels = value.get("labels")
-    if not isinstance(labels, list) or not all(
-        isinstance(label, dict) for label in labels
-    ):
-        raise ValueError("GitHub did not return PR labels")
-    return PullRequest(
-        repository,
-        number,
-        sha,
-        any(label.get("name") == "installable" for label in labels),
-    )
+    grants = pr_labels(value, repository, number) & {LABEL, scoped_label(app_id)}
+    return PullRequest(repository, number, sha, app_id, grants)
 
 
 def recheck_pull_request(pr, command):
-    current = read_pull_request(pr.repository, pr.number, command)
-    if current.sha != pr.sha or (pr.installable and not current.installable):
+    current = read_pull_request(pr.repository, pr.number, pr.app_id, command)
+    # A second grant can mask removal of the first. Respect either withdrawal
+    # even when the remaining label still authorizes this app.
+    if current.sha != pr.sha or not pr.grants <= current.grants:
         raise ValueError(
             "The PR head or installable label changed during setup. Rerun setup for its current state."
         )
@@ -98,7 +94,7 @@ def checkout(root, pr, command):
 
 def request_publication(pr, command):
     current = recheck_pull_request(pr, command)
-    if current.installable:
+    if current.grants:
         command(
             [
                 "gh",
@@ -124,6 +120,6 @@ def request_publication(pr, command):
                 "--repo",
                 pr.repository,
                 "--add-label",
-                "installable",
+                scoped_label(pr.app_id),
             ]
         )

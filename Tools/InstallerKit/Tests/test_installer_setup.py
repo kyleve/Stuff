@@ -91,20 +91,25 @@ elif args[:2] == ['workflow', 'run'] or args[:2] == ['pr', 'edit']:
         print('sensitive subprocess diagnostic', file=sys.stderr)
         sys.exit(49)
     (root / 'publication').write_text(json.dumps(args))
+elif args == ['api', 'repos/owner/repository/labels/installable%3Athrow']:
+    if os.environ.get('NO_LABEL') or (os.environ.get('LOST_LABEL') and (root / 'refreshed').exists()):
+        print('sensitive subprocess diagnostic', file=sys.stderr)
+        sys.exit(44)
+    print(json.dumps({'name': os.environ.get('REPO_LABEL', 'installable:throw')}))
 elif '/pulls/' in args[1]:
     sha = 'b' * 40
     if os.environ.get('CHANGE_PR_AFTER_REFRESH') and (root / 'refreshed').exists():
         sha = 'c' * 40
     if os.environ.get('CHANGE_PR_AFTER_CHECKOUT') and (root / 'checkout-created').exists():
         sha = 'c' * 40
-    labels = [] if os.environ.get('UNLABELED') else [{'name': 'installable'}]
+    labels = [{'name': 'installable'}]
     if os.environ.get('LABEL_SEQUENCE'):
         counter = root / 'pr-read-count'
         count = int(counter.read_text()) if counter.exists() else 0
         counter.write_text(str(count + 1))
-        sequence = os.environ['LABEL_SEQUENCE'].split(',')
-        labels = [{'name': 'installable'}] if sequence[min(count, len(sequence) - 1)] == 'present' else []
-    value = {'state': 'closed' if os.environ.get('CLOSED') else 'open',
+        sequence = json.loads(os.environ['LABEL_SEQUENCE'])
+        labels = [{'name': name} for name in sequence[min(count, len(sequence) - 1)]]
+    value = {'number': int(args[1].split('/')[-1]), 'state': 'closed' if os.environ.get('CLOSED') else 'open',
              'mergeable': False if os.environ.get('CONFLICT') else True,
              'head': {'sha': sha, 'repo': {'full_name': 'fork/repo' if os.environ.get('FORK') else 'owner/repository'}},
              'base': {'repo': {'full_name': 'owner/repository'}}, 'labels': labels}
@@ -199,6 +204,7 @@ if 'refresh' in args:
         result = self.command("setup", "--help", overrides={"PATH": "/usr/bin:/bin"})
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("--dry-run", result.stdout)
+        self.assertIn("selected app", result.stdout)
         self.assertEqual(result.stderr, "")
         self.assertEqual(self.calls(), [])
 
@@ -309,6 +315,7 @@ if 'refresh' in args:
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(result.stderr, "")
                 self.assertIn("setup does not publish or install", result.stdout)
+                self.assertIn(f"installable:{app}", result.stdout)
                 refreshed = json.loads((self.root / "refreshed").read_text())
                 self.assertIn(f"app:{app}", refreshed)
                 self.assertIn(f"source:{self.source}", refreshed)
@@ -388,11 +395,15 @@ if 'refresh' in args:
             "--pr",
             "295",
             "--dry-run",
-            overrides={"MATCH_PASSWORD": "", "INSTALLER_API_KEY_PATH": "/missing"},
+            overrides={
+                "MATCH_PASSWORD": "",
+                "INSTALLER_API_KEY_PATH": "/missing",
+                "LABEL_SEQUENCE": json.dumps([["installable:where"]]),
+            },
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("PR #295", result.stdout)
-        self.assertIn("all enabled apps", result.stdout)
+        self.assertIn("Add installable:throw", result.stdout)
         self.assert_no_mutations()
         self.assertFalse((self.root / "checkout-created").exists())
 
@@ -405,6 +416,30 @@ if 'refresh' in args:
                 self.assertEqual(result.returncode, 1, result.stderr)
                 self.assert_no_mutations()
                 self.assertFalse((self.root / "checkout-created").exists())
+
+    def test_pr_dry_run_reports_existing_requests_without_requiring_another_label(self):
+        for label, message in (
+            ("installable", "all enabled apps"),
+            ("installable:throw", "Rebuild Throw"),
+        ):
+            with self.subTest(label=label):
+                result = self.command(
+                    "setup",
+                    "--app",
+                    "throw",
+                    "--pr",
+                    "295",
+                    "--dry-run",
+                    overrides={
+                        "NO_LABEL": "1",
+                        "LABEL_SEQUENCE": json.dumps([[label]]),
+                    },
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(message, result.stdout)
+                self.assertNotIn("Add installable", result.stdout)
+                self.assert_no_mutations()
+                (self.root / "pr-read-count").unlink()
 
     def test_pr_success_cleans_checkout_and_dispatches_without_removing_label(self):
         result = self.command("setup", "--app", "throw", "--pr", "295")
@@ -436,7 +471,12 @@ if 'refresh' in args:
 
     def test_unlabeled_pr_gets_one_label_event_and_no_dispatch(self):
         result = self.command(
-            "setup", "--app", "throw", "--pr", "295", overrides={"UNLABELED": "true"}
+            "setup",
+            "--app",
+            "throw",
+            "--pr",
+            "295",
+            overrides={"LABEL_SEQUENCE": "[[]]"},
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         publication = json.loads((self.root / "publication").read_text())
@@ -449,9 +489,69 @@ if 'refresh' in args:
                 "--repo",
                 "owner/repository",
                 "--add-label",
-                "installable",
+                "installable:throw",
             ],
         )
+
+    def test_other_app_requests_do_not_authorize_the_selected_app(self):
+        result = self.command(
+            "setup",
+            "--app",
+            "throw",
+            "--pr",
+            "295",
+            overrides={
+                "LABEL_SEQUENCE": json.dumps(
+                    [["installable:where", "installable:thrower"]]
+                )
+            },
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            self.calls()[-1]["args"][-2:], ["--add-label", "installable:throw"]
+        )
+        self.assertFalse(
+            any(call["args"][:2] == ["workflow", "run"] for call in self.calls())
+        )
+
+    def test_missing_or_misspelled_repository_label_stops_before_mutations(self):
+        for override, status in (
+            ({"NO_LABEL": "1"}, 44),
+            ({"REPO_LABEL": "installable:Throw"}, 1),
+        ):
+            with self.subTest(override=override):
+                result = self.command(
+                    "setup",
+                    "--app",
+                    "throw",
+                    "--pr",
+                    "295",
+                    overrides={"LABEL_SEQUENCE": "[[]]", **override},
+                )
+                self.assertEqual(result.returncode, status, result.stderr)
+                self.assertIn(
+                    "gh label create installable:throw --repo owner/repository",
+                    result.stderr,
+                )
+                self.assertNotIn("sensitive", result.stderr)
+                self.assert_no_mutations()
+                self.assertFalse((self.root / "publication").exists())
+
+    def test_lost_repository_label_during_refresh_prevents_enablement(self):
+        result = self.command(
+            "setup",
+            "--app",
+            "throw",
+            "--pr",
+            "295",
+            overrides={"LABEL_SEQUENCE": "[[]]", "LOST_LABEL": "1"},
+        )
+        self.assertEqual(result.returncode, 44, result.stderr)
+        self.assertIn("enable variable was not changed", result.stderr)
+        self.assertIn("gh label create installable:throw", result.stderr)
+        self.assertTrue((self.root / "refreshed").exists())
+        self.assertFalse((self.root / "enabled").exists())
+        self.assertFalse((self.root / "publication").exists())
 
     def test_pr_preparation_failures_clean_up_without_enabling(self):
         for flag, status in (
@@ -509,8 +609,10 @@ if 'refresh' in args:
 
     def test_label_observed_during_setup_cannot_be_restored_after_removal(self):
         for sequence, enabled in (
-            ("absent,present,absent", False),
-            ("absent,absent,present,absent", True),
+            ([[], ["installable"], []], False),
+            ([[], ["installable:throw"], ["installable:where"]], False),
+            ([[], [], ["installable"], []], True),
+            ([[], [], ["installable:throw"], ["installable"]], True),
         ):
             with self.subTest(sequence=sequence):
                 result = self.command(
@@ -519,7 +621,7 @@ if 'refresh' in args:
                     "throw",
                     "--pr",
                     "295",
-                    overrides={"LABEL_SEQUENCE": sequence},
+                    overrides={"LABEL_SEQUENCE": json.dumps(sequence)},
                 )
                 self.assertEqual(result.returncode, 1, result.stderr)
                 self.assertTrue((self.root / "refreshed").exists())
@@ -549,7 +651,7 @@ if 'refresh' in args:
             "throw",
             "--pr",
             "295",
-            overrides={"LABEL_SEQUENCE": "absent,present,present,present"},
+            overrides={"LABEL_SEQUENCE": json.dumps([[], ["installable:throw"]])},
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         publication = json.loads((self.root / "publication").read_text())
