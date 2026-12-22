@@ -1996,7 +1996,30 @@ fi
         for name, action in (("retire", "retire"), ("distribute", "publish")):
             self.assertEqual(jobs[name]["needs"], "plan")
             self.assertIn(f"needs.plan.outputs.action == '{action}'", jobs[name]["if"])
-        self.assertIn("needs.plan.outputs.blocked != ''", jobs["distribute"]["if"])
+        # Without an explicit status function GitHub silently requires success()
+        # and a blocked sibling prevents every otherwise valid archive.
+        gate = jobs["distribute"]["if"]
+        self.assertIn("!cancelled()", gate)
+        for action, status, blocked, cancelled, expected in (
+            ("publish", "success", "", False, True),
+            ("publish", "failure", "throw", False, True),
+            ("publish", "failure", "", False, False),
+            ("publish", "failure", "throw", True, False),
+            ("skip", "failure", "throw", False, False),
+            ("retire", "success", "", False, False),
+        ):
+            self.assertEqual(
+                self.condition(
+                    gate,
+                    {
+                        "needs.plan.outputs.action": action,
+                        "needs.plan.result": status,
+                        "needs.plan.outputs.blocked": blocked,
+                        "cancelled()": cancelled,
+                    },
+                ),
+                expected,
+            )
         self.assertEqual(
             jobs["plan"]["steps"][-1]["if"], "steps.plan.outputs.blocked != ''"
         )
