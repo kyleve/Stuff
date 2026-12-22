@@ -13,13 +13,15 @@ export default defineConfig({
     snapshotPathTemplate: '{testDir}/__Snapshots__/{arg}{ext}',
     projects: [
         { name: 'desktop', testIgnore: renderings, use: desktop },
-        {
-            name: 'phone', testIgnore: renderings,
-            use: { browserName: 'webkit', viewport: { width: 390, height: 844 }, hasTouch: true },
-        },
+        // The snapshot file runs on one worker. Queue it before the phone
+        // suite so the second CI worker can keep running WebKit tests.
         {
             name: 'renderings', testMatch: renderings,
             use: { ...desktop, launchOptions: { args: ['--use-angle=swiftshader'] } },
+        },
+        {
+            name: 'phone', testIgnore: renderings,
+            use: { browserName: 'webkit', viewport: { width: 390, height: 844 }, hasTouch: true },
         },
     ],
 });
