@@ -1920,6 +1920,55 @@ fi
                 )
                 self.assertEqual(output.strip(), "halted" if stale else "")
 
+    def test_distribution_plans_once_and_serializes_manual_and_event_runs(self):
+        parent = json.loads(
+            subprocess.check_output(
+                [
+                    "ruby",
+                    "-ryaml",
+                    "-rjson",
+                    "-e",
+                    "puts JSON.generate(YAML.load_file(ARGV[0]))",
+                    str(
+                        repository_root(__file__)
+                        / ".github/workflows/installer-distribution.yml"
+                    ),
+                ],
+                text=True,
+            )
+        )
+        lock = parent["concurrency"]
+        self.assertIn(
+            "github.event.pull_request.number || github.event.inputs.pull_request || 'main'",
+            lock["group"],
+        )
+        self.assertFalse(lock["cancel-in-progress"])
+        self.assertEqual(lock["queue"], "max")
+        jobs = parent["jobs"]
+        self.assertEqual(set(jobs), {"plan", "retire", "distribute"})
+        self.assertNotIn("plan", self.distribution["jobs"])
+        self.assertEqual(parent["permissions"]["contents"], "read")
+        self.assertNotIn("permissions", jobs["plan"])
+        for name, action in (("retire", "retire"), ("distribute", "publish")):
+            self.assertEqual(jobs[name]["needs"], "plan")
+            self.assertEqual(
+                jobs[name]["if"], f"needs.plan.outputs.action == '{action}'"
+            )
+        self.assertNotIn("strategy", jobs["retire"])
+        self.assertFalse(jobs["distribute"]["strategy"]["fail-fast"])
+        self.assertEqual(
+            jobs["distribute"]["strategy"]["matrix"]["app"],
+            "${{ fromJSON(needs.plan.outputs.apps) }}",
+        )
+        for key in ("sha", "channel"):
+            self.assertEqual(
+                jobs["distribute"]["with"][key], "${{ needs.plan.outputs." + key + " }}"
+            )
+        for job in (jobs["plan"], jobs["retire"], *self.distribution["jobs"].values()):
+            checkout = job["steps"][0]
+            self.assertEqual(checkout["with"]["ref"], "main")
+            self.assertFalse(checkout["with"]["persist-credentials"])
+
     def test_archive_handoff_routes_ready_skipped_and_failed_jobs(self):
         jobs = self.distribution["jobs"]
         archive = jobs["archive"]
@@ -1944,20 +1993,16 @@ fi
             needs = JSON.parse(ARGV.fetch(0), object_class: OpenStruct)
             puts JSON.generate([{jobs["publish"]["if"]}, {jobs["publication-failed"]["if"]}])
         """
-        for action, result, outcome, publish, expected in (
-            ("publish", "success", "archived", "success", [True, False]),
-            ("publish", "success", "archived", "failure", [True, True]),
-            ("publish", "success", "superseded", "skipped", [False, False]),
-            ("publish", "failure", "superseded", "skipped", [False, True]),
-            ("publish", "failure", "", "skipped", [False, True]),
-            ("publish", "success", "", "skipped", [False, True]),
-            ("retire", "skipped", "", "success", [True, False]),
+        for result, outcome, publish, expected in (
+            ("success", "archived", "success", [True, False]),
+            ("success", "archived", "failure", [True, True]),
+            ("success", "superseded", "skipped", [False, False]),
+            ("failure", "superseded", "skipped", [False, True]),
+            ("failure", "", "skipped", [False, True]),
+            ("success", "", "skipped", [False, True]),
         ):
-            with self.subTest(
-                action=action, result=result, outcome=outcome, publish=publish
-            ):
+            with self.subTest(result=result, outcome=outcome, publish=publish):
                 needs = {
-                    "plan": {"result": "success", "outputs": {"action": action}},
                     "archive": {"result": result, "outputs": {"outcome": outcome}},
                     "publish": {"result": publish},
                 }

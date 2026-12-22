@@ -6,6 +6,12 @@ on:
       app:
         required: true
         type: string
+      sha:
+        required: true
+        type: string
+      channel:
+        required: true
+        type: string
     secrets:
       INSTALLER_CIRCLECI_TOKEN:
         required: true
@@ -13,10 +19,6 @@ on:
 permissions:
   contents: read
   pull-requests: read
-
-concurrency:
-  group: installer-distribution-${{ inputs.app }}-${{ github.event.pull_request.number || github.event.inputs.pull_request || 'main' }}
-  cancel-in-progress: false
 
 env:
   MISE_NO_HOOKS: '1'
@@ -26,41 +28,11 @@ env:
   INSTALLER_FEED_URL: ${{ vars.INSTALLER_FEED_URL || format('https://{0}.github.io/{1}/updates.json', github.repository_owner, github.event.repository.name) }}
 
 jobs:
-  plan:
-    name: Check installable build
-    if: >-
-      (github.event_name != 'pull_request_target' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      action: ${{ steps.plan.outputs.action }}
-      sha: ${{ steps.plan.outputs.sha }}
-      channel: ${{ steps.plan.outputs.channel }}
-    steps:
-      # The published workflow uses main's control scripts. PR code is only
-      # checked out on CircleCI after the installable-label gate.
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-          persist-credentials: false
-      - name: Select current distribution channel
-        id: plan
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: >-
-          python3 -m Tools.InstallerKit.installer_distribution plan --app "$INSTALLER_APP_ID"
-          --event "$GITHUB_EVENT_PATH" --event-name "$GITHUB_EVENT_NAME"
-          --repository "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --sha "$GITHUB_SHA"
-          --output "$GITHUB_OUTPUT"
-
   archive:
     permissions:
       contents: write
       pull-requests: read
       actions: write
-    needs: plan
-    if: needs.plan.outputs.action == 'publish'
     runs-on: ubuntu-latest
     timeout-minutes: 70
     outputs:
@@ -75,8 +47,8 @@ jobs:
       - name: Publish preparing state
         env:
           GH_TOKEN: ${{ github.token }}
-          SOURCE_SHA: ${{ needs.plan.outputs.sha }}
-          INSTALLER_CHANNEL: ${{ needs.plan.outputs.channel }}
+          SOURCE_SHA: ${{ inputs.sha }}
+          INSTALLER_CHANNEL: ${{ inputs.channel }}
         run: >-
           python3 -m Tools.InstallerKit.installer_update_feed
           --status preparing --app "$INSTALLER_APP_ID" --channel "$INSTALLER_CHANNEL" --sha "$SOURCE_SHA"
@@ -89,8 +61,8 @@ jobs:
           CIRCLECI_TOKEN: ${{ secrets.INSTALLER_CIRCLECI_TOKEN }}
           CIRCLECI_PROJECT: ${{ vars.INSTALLER_CIRCLECI_PROJECT }}
           CIRCLECI_PIPELINE: ${{ vars.INSTALLER_CIRCLECI_PIPELINE }}
-          SOURCE_SHA: ${{ needs.plan.outputs.sha }}
-          INSTALLER_CHANNEL: ${{ needs.plan.outputs.channel }}
+          SOURCE_SHA: ${{ inputs.sha }}
+          INSTALLER_CHANNEL: ${{ inputs.channel }}
         run: >-
           python3 -m Tools.InstallerKit.circleci_distribution
           --project "$CIRCLECI_PROJECT" --definition "$CIRCLECI_PIPELINE"
@@ -103,7 +75,7 @@ jobs:
         if: steps.archive.outputs.outcome == 'superseded'
         env:
           GH_TOKEN: ${{ github.token }}
-          SOURCE_SHA: ${{ needs.plan.outputs.sha }}
+          SOURCE_SHA: ${{ inputs.sha }}
         run: >-
           python3 -m Tools.InstallerKit.installer_update_feed
           --clear-superseded --app "$INSTALLER_APP_ID" --channel main --sha "$SOURCE_SHA"
@@ -126,12 +98,8 @@ jobs:
       contents: write
       pull-requests: read
       actions: write
-    needs: [plan, archive]
-    if: >-
-      always() && needs.plan.result == 'success' &&
-      (needs.plan.outputs.action == 'retire' ||
-       (needs.plan.outputs.action == 'publish' && needs.archive.result == 'success' &&
-        needs.archive.outputs.outcome == 'archived'))
+    needs: archive
+    if: needs.archive.result == 'success' && needs.archive.outputs.outcome == 'archived'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -141,15 +109,14 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: actions/download-artifact@v4
-        if: needs.plan.outputs.action == 'publish'
         with:
           name: installer-${{ inputs.app }}-ipa
           path: build
-      - name: Publish or retire the current channel
+      - name: Publish the current channel
         env:
           GH_TOKEN: ${{ github.token }}
           ARCHIVE_ATTEMPT: ${{ needs.archive.outputs.attempt }}
-          SOURCE_SHA: ${{ needs.plan.outputs.sha }}
+          SOURCE_SHA: ${{ inputs.sha }}
         run: >-
           python3 -m Tools.InstallerKit.installer_distribution finish --app "$INSTALLER_APP_ID"
           --event "$GITHUB_EVENT_PATH" --event-name "$GITHUB_EVENT_NAME"
@@ -174,9 +141,9 @@ jobs:
       contents: write
       pull-requests: read
       actions: write
-    needs: [plan, archive, publish]
+    needs: [archive, publish]
     if: >-
-      always() && needs.plan.outputs.action == 'publish' &&
+      always() &&
       (needs.archive.result != 'success' ||
        (needs.archive.outputs.outcome != 'superseded' && needs.publish.result != 'success'))
     runs-on: ubuntu-latest
@@ -189,8 +156,8 @@ jobs:
       - name: Publish failed state
         env:
           GH_TOKEN: ${{ github.token }}
-          SOURCE_SHA: ${{ needs.plan.outputs.sha }}
-          INSTALLER_CHANNEL: ${{ needs.plan.outputs.channel }}
+          SOURCE_SHA: ${{ inputs.sha }}
+          INSTALLER_CHANNEL: ${{ inputs.channel }}
           BUILD_ATTEMPT: ${{ needs.archive.outputs.attempt || github.run_attempt }}
         run: >-
           python3 -m Tools.InstallerKit.installer_update_feed

@@ -69,7 +69,7 @@ The classifier on #807 looked for a single category covering both edits. The pro
 
 ## Planning checkpoint
 
-**Phase 06** — On December 22 the owner requested a short follow-up and immediate execution after [#810](https://github.com/kyleve/Stuff/pull/810) fixed the main handoff and [#811](https://github.com/kyleve/Stuff/pull/811) cleaned up diagnostics. The lead owns review, integration, evidence and publication on `codex/ci-phase-6` in `8a1a/Stuff`, starting at `63f7d273f`. Review the [four steps](06-ci-and-distribution.md#steps) before implementing them. Leave the weekly audit unchanged.
+**Phase 06** — On December 22 the owner requested a short follow-up and immediate execution after [#810](https://github.com/kyleve/Stuff/pull/810) fixed the main handoff and [#811](https://github.com/kyleve/Stuff/pull/811) cleaned up diagnostics. The lead owns review, integration, evidence and publication on `codex/ci-phase-6` in `8a1a/Stuff`, starting at `63f7d273f`. The lead integrates the [four steps](06-ci-and-distribution.md#steps) in order. Workers `retire06`, `speed06` and `graph06` return the CI cleanup, faster fixtures and native graph with focused results in that worktree. Leave the weekly audit unchanged.
 
 - On 2026-12-22 the owner authorized execution and a final correctness and architecture review for [03](03-developer-tools.md#resume-point), [04](04-apple-and-specifications.md#resume-point) and [05](05-weekly-audit.md#resume-point).
 - [01](01-explain-ownership.md#outcome) and [02](02-web-workspaces.md#outcome) are implemented and reviewed on [#808](https://github.com/kyleve/Stuff/pull/808). Planning baseline `29170c11c`, main `f1138923d`. [STU-407](https://linear.app/kve/issue/STU-407) remains in review.

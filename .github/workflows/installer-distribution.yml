@@ -17,29 +17,68 @@ permissions:
   contents: read
   pull-requests: read
 
+# Manual and event runs share the channel. Retain queued closes and newer
+# pushes even when someone retries an older run.
+concurrency:
+  group: installer-distribution-${{ github.event.pull_request.number || github.event.inputs.pull_request || 'main' }}
+  cancel-in-progress: false
+  queue: max
+
 jobs:
-  apps:
-    name: Select enabled apps
+  plan:
+    name: Plan distribution
     if: >-
       github.event_name != 'pull_request_target' ||
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      apps: ${{ steps.apps.outputs.apps }}
+      apps: ${{ steps.plan.outputs.apps }}
+      action: ${{ steps.plan.outputs.action }}
+      sha: ${{ steps.plan.outputs.sha }}
+      channel: ${{ steps.plan.outputs.channel }}
+    steps:
+      # Never run PR code here. Only CircleCI receives the selected PR source.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INSTALLER_VARIABLES: ${{ toJSON(vars) }}
+          INSTALLER_FEED_URL: ${{ vars.INSTALLER_FEED_URL || format('https://{0}.github.io/{1}/updates.json', github.repository_owner, github.event.repository.name) }}
+        run: >-
+          python3 -m Tools.InstallerKit.installer_distribution plan
+          --event "$GITHUB_EVENT_PATH" --event-name "$GITHUB_EVENT_NAME"
+          --repository "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --sha "$GITHUB_SHA"
+          --output "$GITHUB_OUTPUT"
+
+  retire:
+    needs: plan
+    if: needs.plan.outputs.action == 'retire'
+    permissions:
+      contents: write
+      pull-requests: read
+      actions: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
           persist-credentials: false
-      - id: apps
+      - name: Retire PR channels and request one Pages deployment
         env:
-          INSTALLER_VARIABLES: ${{ toJSON(vars) }}
-        run: python3 -m Tools.InstallerKit.installer_apps --output "$GITHUB_OUTPUT"
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python3 -m Tools.InstallerKit.installer_distribution retire
+          --event "$GITHUB_EVENT_PATH" --event-name "$GITHUB_EVENT_NAME"
+          --repository "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --sha "$GITHUB_SHA"
 
   distribute:
-    needs: apps
-    if: needs.apps.outputs.apps != '[]'
+    needs: plan
+    if: needs.plan.outputs.action == 'publish'
     permissions:
       contents: write
       pull-requests: read
@@ -47,10 +86,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: ${{ fromJSON(needs.apps.outputs.apps) }}
+        app: ${{ fromJSON(needs.plan.outputs.apps) }}
     # Pin the reusable controller to trusted main, including for PR events.
     uses: kyleve/Stuff/.github/workflows/installer-distribute-app.yml@main
     with:
       app: ${{ matrix.app }}
+      sha: ${{ needs.plan.outputs.sha }}
+      channel: ${{ needs.plan.outputs.channel }}
     secrets:
       INSTALLER_CIRCLECI_TOKEN: ${{ secrets.INSTALLER_CIRCLECI_TOKEN }}

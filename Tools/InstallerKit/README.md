@@ -90,7 +90,7 @@ The in-app update page is optional and can be added separately.
 No app-specific workflow or CircleCI job is required.
 The shared workflow derives the IPA filename from the trusted signing descriptor.
 It validates the signed app identity before uploading a transport artifact named `app.ipa`.
-Each app has a separate GitHub artifact and concurrency group.
+Each app has a separate GitHub artifact. All apps for one PR or main share a workflow queue.
 
 ### Automated signing setup
 
@@ -171,7 +171,8 @@ Supply an `AppUpdateBranding` with the localized name, subtitle, and an optional
 Custom presentations can render `state` and use the validated `installURL` directly.
 
 **App Dev Distribution** uses the shared `installer-distribution.yml` entry point.
-It selects enabled registrations from trusted `main` and calls `installer-distribute-app.yml` on `main` for each app.
+One read-only job on trusted `main` checks eligibility and the available source directories before calling `installer-distribute-app.yml` on `main` for each selected app.
+An ordinary PR without a channel stops there. When a PR closes or loses its label, one job deactivates all of its active channels and clears pending or failed status, including for disabled apps. It retains the release histories and requests one Pages deployment. Rerun that job to retry a missed dispatch.
 On a normal push to `main`, the Where Dev controller skips signing when both the push and the changes since the last published main build qualify for [Subway Mosaic checks](../README.md#subway-mosaic-changes).
 The second comparison catches native changes when a web push supersedes an earlier build.
 Both ranges must include an actual editor change. A guide can trigger web tests on its own without qualifying for a signing skip. Rendered Markdown and fixture inputs still count.
@@ -254,7 +255,7 @@ To rebuild an already labeled PR, run:
 gh workflow run installer-distribution.yml --ref main -f pull_request=295
 ```
 
-Manual PR requests use the live head and retain the same eligibility checks and per-app concurrency groups.
+Manual PR requests use the live head and retain the same eligibility checks and per-PR queue as event-driven runs.
 Planning selects the source commit once. Publication validates the IPA against that commit.
 If the PR advances or loses eligibility, publication skips the build.
 Leave `pull_request` empty to publish `main`.

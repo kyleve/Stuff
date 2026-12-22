@@ -1,6 +1,7 @@
 from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -246,6 +247,82 @@ class InstallerDistributionTests(unittest.TestCase):
                 )
             service.publish.assert_not_called()
             self.assertEqual(service.method_calls, [])
+
+    def test_trusted_planner_emits_only_real_work(self):
+        from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
+
+        with tempfile.TemporaryDirectory() as tmp:
+            event = Path(tmp) / "event.json"
+
+            def run(action, *responses, command="plan"):
+                event.write_text(json.dumps(action))
+                with (
+                    patch(
+                        "Tools.InstallerKit.installer_distribution.github_fetch",
+                        side_effect=[action["pull_request"], *responses],
+                    ),
+                    redirect_stdout(io.StringIO()) as stdout,
+                    redirect_stderr(io.StringIO()) as stderr,
+                ):
+                    self.assertEqual(
+                        main(
+                            [
+                                command,
+                                "--event",
+                                str(event),
+                                "--event-name",
+                                "pull_request_target",
+                                "--repository",
+                                REPO,
+                                "--ref",
+                                "refs/heads/main",
+                                "--sha",
+                                "b" * 40,
+                            ]
+                        ),
+                        0,
+                        stderr.getvalue(),
+                    )
+                return stdout.getvalue()
+
+            variables = {
+                name + "_DISTRIBUTION_ENABLED": "true"
+                for name in ("WHERE", "THROW", "MRREVIEW")
+            }
+            with (
+                patch.dict(
+                    os.environ,
+                    GH_TOKEN="fixture",
+                    INSTALLER_VARIABLES=json.dumps(variables),
+                    GITHUB_RUN_ATTEMPT="1",
+                ),
+                patch.object(GitHubUpdateFeed, "load_for_deployment") as catalog,
+                patch.object(GitHubUpdateFeed, "retire") as retire,
+            ):
+                tree = {"truncated": False, "tree": [{"path": "Throw", "type": "tree"}]}
+                self.assertEqual(
+                    run(pr_event(), tree, tree),
+                    f'action=publish\nsha={SHA}\nchannel=pr-42\napps=["where","throw"]\n',
+                )
+                catalog.assert_not_called()
+                os.environ["INSTALLER_VARIABLES"] = "{}"
+                closed = pr_event("closed", state="closed")
+                catalog.return_value = {"apps": []}
+                skip = "action=skip\nsha=\nchannel=\napps=[]\n"
+                self.assertEqual(run(closed), skip)
+                channel = {"name": "pr-42", "active": False, "releases": []}
+                catalog.return_value["apps"].append(
+                    {"id": "disabled", "channels": [channel]}
+                )
+                self.assertEqual(run(closed), skip)
+                channel["active"] = True
+                self.assertEqual(
+                    run(closed), "action=retire\nsha=\nchannel=pr-42\napps=[]\n"
+                )
+                retire.assert_not_called()
+                run(closed, command="retire")
+                retire.assert_called_once()
+                self.assertEqual(retire.call_args.args[0], Retirement(42))
 
     def test_cli_writes_action_outputs_and_fails_closed_on_api_errors(self):
         with tempfile.TemporaryDirectory() as temporary:

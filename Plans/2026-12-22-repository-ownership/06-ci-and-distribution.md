@@ -28,6 +28,10 @@ Use temporary repositories and fake providers for no-op, close, relabel, overlap
 
 Revert a failing step with its workflow and readers. Restore full preparation or all eligible archives if proof is incomplete. Existing per-channel serialization and catalog conflict checks remain the coordination guarantees. Exercise them with deterministic interleavings. No existing protocol model owns distribution.
 
+## Execution
+
+1. Ran 72 offline planner, app, feed, push-history and workflow cases. Verified one matrix, no work for an empty channel, status cleanup, relabel on conflict and dispatch recovery.
+
 ## Resume point
 
 Implement steps 1–4 in order. Record verification and delivery here.

@@ -12,6 +12,7 @@ from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
 from Tools.InstallerKit.installer_apps import load_app
+from Tools.InstallerKit.installer_distribution import Retirement
 from Tools.InstallerKit.installer_update_feed import (
     BuildStatus,
     ClearPreparing,
@@ -508,6 +509,67 @@ class InstallerUpdateFeedTests(unittest.TestCase):
             retired["apps"][0]["channels"][0]["releases"],
             rerun["apps"][0]["channels"][0]["releases"],
         )
+
+    def test_batch_retirement_keeps_history_and_recovers_a_missed_dispatch(self):
+        catalog = apply_change(empty(), APP, "pr-42", release(1))
+        catalog = apply_change(catalog, APP, "main", release(2, channel="main"))
+        for name, state in (("removed", "failed"), ("disabled", "preparing")):
+            catalog = apply_change(
+                catalog,
+                replace(APP, id=name, bundle_identifier="com.example." + name),
+                "pr-42",
+                BuildStatus(state, {"run": 3, "attempt": 1}, SHA),
+            )
+        feed = GitHubUpdateFeed(REPO, "fake")
+        feed.load = Mock(return_value=(catalog, "before"))
+        feed.request = Mock()
+        feed.deploy = Mock(side_effect=[ValueError("missed dispatch"), None])
+        closed = Mock(return_value={"state": "closed"})
+        with self.assertRaisesRegex(ValueError, "missed dispatch"):
+            feed.retire(Retirement(42), closed)
+        feed.request.assert_called_once()
+        method, _, body = feed.request.call_args.args
+        self.assertEqual((method, body["sha"]), ("PUT", "before"))
+        saved = json.loads(base64.b64decode(body["content"]))
+        self.assertEqual(len(saved["apps"]), 3)
+        for app in saved["apps"]:
+            channel = app["channels"][-1]
+            self.assertFalse(channel["active"])
+            self.assertNotIn("buildStatus", channel)
+        self.assertEqual(
+            saved["apps"][-1]["channels"][0], catalog["apps"][-1]["channels"][0]
+        )
+        self.assertEqual(saved["apps"][-1]["channels"][1]["releases"], [release(1)])
+        feed.load.return_value = saved, "after"
+        feed.retire(Retirement(42), closed)
+        feed.retire(Retirement(43), closed, retry=True)
+        feed.deploy.assert_called_once()
+        feed.retire(Retirement(42), closed, retry=True)
+        self.assertEqual(feed.deploy.call_count, 2)
+        feed.request.assert_called_once()
+
+    def test_batch_retirement_rechecks_label_after_catalog_conflict(self):
+        feed = GitHubUpdateFeed(REPO, "fake")
+        feed.load = Mock(
+            return_value=(apply_change(empty(), APP, "pr-42", release(1)), "before")
+        )
+        feed.deploy = Mock()
+        with HTTPError("fixture", 409, "conflict", {}, io.BytesIO()) as conflict:
+            error = ValueError("conflict")
+            error.__cause__ = conflict
+            feed.request = Mock(side_effect=error)
+            repo = {"repo": {"full_name": REPO}}
+            relabeled = {
+                "state": "open",
+                "labels": [{"name": "installable"}],
+                "head": repo,
+                "base": repo,
+            }
+            fetch = Mock(side_effect=[{"state": "closed"}, relabeled])
+            feed.retire(Retirement(42), fetch)
+        self.assertEqual(fetch.call_count, 2)
+        feed.request.assert_called_once()
+        feed.deploy.assert_not_called()
 
     def test_commit_history_keeps_skipped_commits_and_identifies_rewrites(self):
         with tempfile.TemporaryDirectory() as temporary:

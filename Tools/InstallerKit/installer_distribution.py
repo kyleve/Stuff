@@ -18,7 +18,7 @@ import zipfile
 
 from Tools.InstallerKit.github_api import API_VERSION, request_json
 from Tools.InstallerKit.github_releases import GitHubReleases
-from Tools.InstallerKit.installer_apps import load_app
+from Tools.InstallerKit.installer_apps import enabled_apps, load_app
 from Tools.InstallerKit.installer_installation import (
     manifest_url,
     site_url,
@@ -101,8 +101,7 @@ def select_plan(
     number = event["number"]
     if not isinstance(number, int) or isinstance(number, bool) or number < 1:
         raise ValueError("Invalid pull request number")
-    # GitHub can replace a pending run with any later event in this channel.
-    # Even unrelated label changes must preserve a pending refresh/retirement.
+    # Check the PR's full label set even when another label caused the event.
     if not eligible(pr, repository):
         return Retirement(number)
     revision = pr["head"]["sha"]
@@ -416,10 +415,60 @@ def subway_only_since_release(app, event, repository, sha):
         return False
 
 
+def plan_distribution(args, event, plan, retry):
+    from Tools.InstallerKit.installer_update_feed import (
+        GitHubUpdateFeed,
+        retirement_channels,
+    )
+
+    selected = []
+    if not is_current(plan, args.repository, github_fetch):
+        plan = None
+    if isinstance(plan, Retirement) and not args.app:
+        feed = GitHubUpdateFeed(args.repository, os.environ.get("GH_TOKEN", ""))
+        if not any(
+            retirement_channels(feed.load_for_deployment(), plan.channel, retry=retry)
+        ):
+            plan = None
+    if isinstance(plan, Publication):
+        apps = (
+            [args.app]
+            if args.app
+            else enabled_apps(json.loads(os.environ["INSTALLER_VARIABLES"]))
+        )
+        for app_id in apps:
+            app = load_app(app_id)
+            if not source_available(app, plan, args.repository, github_fetch):
+                print(
+                    f"Skipping {app.id}: source directory is absent at the selected commit.",
+                    file=sys.stderr,
+                )
+            elif args.event_name == "push" and subway_only_since_release(
+                app, event, args.repository, args.sha
+            ):
+                print(
+                    f"Skipping {app.id}: only Subway Mosaic and documentation changed since the last main build.",
+                    file=sys.stderr,
+                )
+            else:
+                selected.append(app.id)
+        if not selected:
+            plan = None
+    action = "publish" if selected else "retire" if plan else "skip"
+    output = (
+        f"action={action}\nsha={plan.sha if selected else ''}\n"
+        f"channel={plan.channel if plan else ''}\n"
+    )
+    # In-flight per-app controllers on main still consume the original outputs.
+    if not args.app:
+        output += f"apps={json.dumps(selected, separators=(',', ':'))}\n"
+    return output
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("plan", "finish"))
-    parser.add_argument("--app", required=True)
+    parser.add_argument("command", choices=("plan", "retire", "finish"))
+    parser.add_argument("--app")
     parser.add_argument("--event", type=Path, required=True)
     parser.add_argument("--event-name", required=True)
     parser.add_argument("--repository", required=True)
@@ -436,12 +485,13 @@ def main(argv=None):
     parser.add_argument("--attempt")
     parser.add_argument("--feed-url")
     args = parser.parse_args(argv)
-    if args.command == "plan" and args.source_sha is not None:
+    if args.command == "finish" and not args.app:
+        parser.error("finish requires --app")
+    if args.command != "finish" and args.source_sha is not None:
         parser.error("--source-sha is only valid for finish")
     try:
-        app = load_app(args.app)
         event = json.loads(args.event.read_text())
-        if args.command == "plan":
+        if args.command in ("plan", "retire"):
             plan = event_plan(
                 args.event_name,
                 event,
@@ -450,40 +500,20 @@ def main(argv=None):
                 args.sha,
                 github_fetch,
             )
-            if not is_current(plan, args.repository, github_fetch):
-                plan = None
-            if not source_available(app, plan, args.repository, github_fetch):
-                print(
-                    f"Skipping {app.id}: source directory is absent at the selected commit.",
-                    file=sys.stderr,
-                )
-                plan = None
-            if (
-                args.event_name == "push"
-                and isinstance(plan, Publication)
-                and subway_only_since_release(app, event, args.repository, args.sha)
-            ):
-                print(
-                    f"Skipping {app.id}: only Subway Mosaic and documentation changed since the last main build.",
-                    file=sys.stderr,
-                )
-                plan = None
-            action = (
-                "publish"
-                if isinstance(plan, Publication)
-                else "retire"
-                if plan
-                else "skip"
-            )
-            output = (
-                f"action={action}\nsha={plan.sha if isinstance(plan, Publication) else ''}\n"
-                f"channel={plan.channel if plan else ''}\n"
-            )
+            retry = int(os.environ.get("GITHUB_RUN_ATTEMPT", "1")) > 1
+            if args.command == "retire":
+                from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
+
+                feed = GitHubUpdateFeed(args.repository, os.environ.get("GH_TOKEN", ""))
+                feed.retire(plan, github_fetch, retry=retry)
+                return 0
+            output = plan_distribution(args, event, plan, retry)
             if args.output:
                 with args.output.open("a") as destination:
                     destination.write(output)
             print(output, end="")
         else:
+            app = load_app(args.app)
             plan = completion_plan(
                 args.event_name,
                 event,
