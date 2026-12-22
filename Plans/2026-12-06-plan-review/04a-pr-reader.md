@@ -176,17 +176,17 @@ The mini can refresh a read-only patch independently. A push, merge or rebase le
 
 ### Publish a batch or a decision
 
-The [batch check](../../MrReview/Tools/Sources/MrReviewServiceCore/BatchCommand.swift) and [clearance check](../../MrReview/Tools/Sources/MrReviewServiceCore/ClearanceCommand.swift) inspect the live discussion, index and HEAD in one checkout. Running them in a clean copy could miss an unpublished objection.
+The [batch check](../../Apple/Apps/MrReview/Tools/Sources/MrReviewServiceCore/BatchCommand.swift) and [clearance check](../../Apple/Apps/MrReview/Tools/Sources/MrReviewServiceCore/ClearanceCommand.swift) inspect the live discussion, index and HEAD in one checkout. Running them in a clean copy could miss an unpublished objection.
 
 For a requested batch publication or decision, the agent must bring those inputs together in the registered checkout. Use a dedicated stable local branch for new registrations. Preserve unpublished work and reconcile to the exact reviewed publication parent there, keeping the branch name and directory identities intact. Never reset away local work. If safe alignment is impossible, withhold publication and arrange an explicit handoff. Keep private proof with the original registration.
 
-After reconciliation, resume normal checked operations. Stage only authorized inputs there. Run the applicable batch check or [decision procedure](../../MrReview/Tools/Clearance.md). Publish the very same checked commit through the planning PR branch and stack workflow. Verify the remote result against that commit. If a new arrival, rebase or moving parent invalidates evidence, repeat the affected checks. Merely copying reviewed files between worktrees establishes no clearance.
+After reconciliation, resume normal checked operations. Stage only authorized inputs there. Run the applicable batch check or [decision procedure](../../Apple/Apps/MrReview/Tools/Clearance.md). Publish the very same checked commit through the planning PR branch and stack workflow. Verify the remote result against that commit. If a new arrival, rebase or moving parent invalidates evidence, repeat the affected checks. Merely copying reviewed files between worktrees establishes no clearance.
 
 ## Which PRs count toward plan sign-off?
 
 Keep [04’s check](04-review.md#when-can-the-agent-declare-success) across the whole series. The planning agent records planning and implementation PRs in the tracked handoff, including the governing revisions, before sign-off. Reconcile that list with earlier records, existing links, observed references and relevant changes to plan files. The current stack alone misses merged or retargeted work. Preserve earlier obligations when a description changes, a filter hides work or a registration retires. Record corrections and their reasons. Missing coverage blocks clearance.
 
-Discovery creates a possible obligation. It grants no authority to read another repository. Use the [operator-approved sources](../../MrReview/Tools/Clearance.md) for authenticated lookups. Withhold clearance for a candidate needing classification or access. Show a generic blocker when details are outside the paired library.
+Discovery creates a possible obligation. It grants no authority to read another repository. Use the [operator-approved sources](../../Apple/Apps/MrReview/Tools/Clearance.md) for authenticated lookups. Withhold clearance for a candidate needing classification or access. Show a generic blocker when details are outside the paired library.
 
 Refresh every authorized linked review for relevant feedback before sign-off. Record the checked set and revisions, flag inaccessible sources and show which PR still blocks. Keep private code questions and drafts separate from submitted feedback and clearance evidence. Show outstanding drafts separately. Let the owner raise a material plan question in the plan without copying a private exchange automatically.
 

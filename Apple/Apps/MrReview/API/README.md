@@ -34,7 +34,7 @@ A pull request opens with `PullReviewStart`. Its first page pins the repository 
 
 `PullQuery.syntax` is an optional authenticated POST. Request the pinned patch with the displayed context size, a specific part of a retained comparison, or a language and code snippet. For each side the response identifies one-based original lines and zero-based UTF-8 byte ranges within a line. Apply only valid ranges to the exact source. Older peers can continue using plain patches. Optional per-side code line sets on `PullPatch` identify Markdown code even when the hunk starts after the opening fence.
 
-Run `swift test --package-path MrReview/API` for route checks.
+Run `swift test --package-path Apple/Apps/MrReview/API` for route checks.
 
 ## Review rules
 

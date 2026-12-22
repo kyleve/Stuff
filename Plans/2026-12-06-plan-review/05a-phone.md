@@ -37,7 +37,7 @@ The owner chose to retire the InstallerKit listing for [#696](https://github.com
 
 On December 8 the [InstallerKit registration](https://github.com/kyleve/Stuff/pull/695) merged. The owner ran signing setup on the laptop. We followed the published manifest, downloaded the IPA and verified its signature, bundle ID and source. The [first release](https://github.com/kyleve/Stuff/actions/runs/48138064064) is version 1.0 (1) from [ea9d7879c](https://github.com/kyleve/Stuff/commit/ea9d7879ca7acb5104795fb380a7bf85dcc908aa). It shares service build 0011 with Mac build 3 and the [installed mini](05-tailscale.md#installed-service). InstallerKit and Sparkle number their downloads independently.
 
-The [06 handoff](../../MrReview/Tools/Upgrade0013.md) completed the one-time pairing. Reuse those credentials and the current [iPhone download](https://kyleve.github.io/Stuff/apps/mrreview/pr-714/) for this trial. Keep Tailscale connected for remote access except when deliberately testing interruptions.
+The [06 handoff](../../Apple/Apps/MrReview/Tools/Upgrade0013.md) completed the one-time pairing. Reuse those credentials and the current [iPhone download](https://kyleve.github.io/Stuff/apps/mrreview/pr-714/) for this trial. Keep Tailscale connected for remote access except when deliberately testing interruptions.
 
 ## Resume point
 

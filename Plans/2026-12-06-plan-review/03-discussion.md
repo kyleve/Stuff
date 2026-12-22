@@ -153,7 +153,7 @@ The following storage and API choices are proposals. Keep the UI labeled experim
 
 ### Preserve the original selection
 
-Extend [ProseMapping](../../MrReview/MrReviewUI/Sources/SelectableProse.swift) on the selected comparison side. A displayed character can span several Markdown bytes, and the reader can normalize line endings. Map verified UTF-16 runs to ordered UTF-8 spans within the returned block. Verify those bytes on the Mac before claiming an exact match.
+Extend [ProseMapping](../../Apple/Apps/MrReview/MrReviewUI/Sources/SelectableProse.swift) on the selected comparison side. A displayed character can span several Markdown bytes, and the reader can normalize line endings. Map verified UTF-16 runs to ordered UTF-8 spans within the returned block. Verify those bytes on the Mac before claiming an exact match.
 
 Save the logical page, heading context, block digest, quote and neighbors. Verify the quote even when an offset still matches. Position-based row IDs can change when another paragraph moves.
 
@@ -163,13 +163,13 @@ A changed draft can return HTTP 409 for an uncached figure. If the original byte
 
 ## What commits a send?
 
-The Mac can stop after writing a message but before sending the receipt. The [checkout command](../../MrReview/Tools/Sources/MrReviewServiceCore/CheckoutCommand.swift) can also save a message while the [service](../../MrReview/Tools/README.md#service-internals) is stopped. Both paths need the same answer when asked whether the message arrived.
+The Mac can stop after writing a message but before sending the receipt. The [checkout command](../../Apple/Apps/MrReview/Tools/Sources/MrReviewServiceCore/CheckoutCommand.swift) can also save a message while the [service](../../Apple/Apps/MrReview/Tools/README.md#service-internals) is stopped. Both paths need the same answer when asked whether the message arrived.
 
 Use the verified entry in the checkout as the record of success. The private SwiftData receipt can catch up. Here an **event** is one recorded action, such as posting a message, moving a highlight or reopening a discussion.
 
 ### Write records a reviewer can inspect
 
-Build one reader and writer in [Portable](../../MrReview/Portable/README.md). Use `review/threads/<uuid>.md` per thread. Give each event a stable ID, actor, time, readable heading, fenced versioned JSON metadata and a quoted Markdown body. Prefix every body line and retain final newlines so pasted headings and code cannot impersonate metadata. Verify byte lengths, digests, preceding event and legal state transitions. Derive state from the validated sequence, starting open.
+Build one reader and writer in [Portable](../../Apple/Apps/MrReview/Portable/README.md). Use `review/threads/<uuid>.md` per thread. Give each event a stable ID, actor, time, readable heading, fenced versioned JSON metadata and a quoted Markdown body. Prefix every body line and retain final newlines so pasted headings and code cannot impersonate metadata. Verify byte lengths, digests, preceding event and legal state transitions. Derive state from the validated sequence, starting open.
 
 A request identifies the message and chosen action. An assignment identifies who may answer that request right now. Give each assignment a fresh ID, even on a move back to Batch. Expose both IDs for [phase 4 to check before posting](04-review.md#change-who-answers). Record an answer once and keep separate edit requests independent.
 
@@ -187,7 +187,7 @@ Pin the session to its checkout and branch. Include an opaque reference to that 
 
 Use a stable opaque ID for each shared draft and a distinct version ID for each edit. A version belongs to one draft. Preserve both IDs across sync and retry. Starting an independent draft gives it fresh IDs even if someone pastes the same text. Two offline edits can share a parent and revision number. Two devices can also send one version under different operation IDs.
 
-Under the [series lock](../../MrReview/Portable/Sources/MrReviewDocuments/ArchiveFiles.swift), finish interrupted replacements first. Then check current access and look for the operation or shared send in verified events **before** allocating IDs or testing whether a new append would be allowed.
+Under the [series lock](../../Apple/Apps/MrReview/Portable/Sources/MrReviewDocuments/ArchiveFiles.swift), finish interrupted replacements first. Then check current access and look for the operation or shared send in verified events **before** allocating IDs or testing whether a new append would be allowed.
 
 1. Bind the result to the verified actor, checkout, series, original target, action and exact input. Reject reuse of an operation ID with different input. Even with a fresh operation ID, verify the shared version against its saved text and destination. If only the action differs, show the transfer choice. Return the saved result for an exact retry.
 2. For a new send, recheck placement and expected state. Return a conflict with the current authorized state if stale. Let the reviewer reload without losing the draft.
@@ -204,7 +204,7 @@ Git and text editors can ignore the lock. Imagine an editor saving between our l
 
 ### Let clients catch up
 
-Extend [DeviceStore](../../MrReview/MrReviewCore/Sources/DeviceStore.swift) and the [service checkpoint](../../MrReview/Tools/Sources/MrReviewServiceCore/LibraryState.swift) for the persistent queue. Keep private drafts and pending sends outside Git and cache eviction. Before a voluntary reset, expose pending work and let the owner preserve it or explicitly discard it. Honor revocation.
+Extend [DeviceStore](../../Apple/Apps/MrReview/MrReviewCore/Sources/DeviceStore.swift) and the [service checkpoint](../../Apple/Apps/MrReview/Tools/Sources/MrReviewServiceCore/LibraryState.swift) for the persistent queue. Keep private drafts and pending sends outside Git and cache eviction. Before a voluntary reset, expose pending work and let the owner preserve it or explicitly discard it. Honor revocation.
 
 After a verified save, reconcile the private receipt. Expose discussion and guidance digests separately through REST within each grant’s scope. Persist the checkpoint before sending change hints. Rescan on restart or after an offline command writes. Extend link generation and scene resolution for thread and note IDs. Check access even for detached targets.
 
@@ -233,9 +233,9 @@ Append changes including reattachment, adoption, withdrawal and supersession. Re
 
 Advice can change without a word of the plan changing. Show guidance then and now, with a separate comparison. Say when an older revision has no record. Editing advice alone needs no named revision. Changing acceptance text follows [phase 2](02-history.md).
 
-Keep notes outside the prose and named content inventory. Extend [prepare and record](../../MrReview/Portable/Sources/MrReviewDocuments/Recording.swift) to capture references to the last expected guidance events and their digests. Recheck under the series lock and store those references in the revision inventory. Preserve decoding of existing format 1 entries.
+Keep notes outside the prose and named content inventory. Extend [prepare and record](../../Apple/Apps/MrReview/Portable/Sources/MrReviewDocuments/Recording.swift) to capture references to the last expected guidance events and their digests. Recheck under the series lock and store those references in the revision inventory. Preserve decoding of existing format 1 entries.
 
-On replay and export, validate each note’s history through the referenced event. Include referenced guidance and evidence in [Git export](../../Tools/CI/ci_review_history.py). Before reusing a cached [archive check](../../MrReview/Portable/Sources/MrReviewDocuments/Archive.swift), verify those histories and evidence files even if `review/versions/` is unchanged. A later append is safe. Removing or rewriting captured material invalidates affected history and blocks sign-off.
+On replay and export, validate each note’s history through the referenced event. Include referenced guidance and evidence in [Git export](../../Tools/CI/ci_review_history.py). Before reusing a cached [archive check](../../Apple/Apps/MrReview/Portable/Sources/MrReviewDocuments/Archive.swift), verify those histories and evidence files even if `review/versions/` is unchanged. A later append is safe. Removing or rewriting captured material invalidates affected history and blocks sign-off.
 
 Suppose the Mac records a revision, loses its receipt and then receives another note. An identical retry must still return the installed revision. Compare the request with the saved guidance references before checking today's notes. Reject a changed request or damage to the captured history.
 
@@ -279,7 +279,7 @@ Run the lost revision receipt example with a later note, a changed request and a
 
 Queue a send beside an unsynced draft. Inspect offline, erase the copy and return to normal mode. The draft survives, inspection sends nothing and reconnect delivers once. Kill Inspector and revoke access in a separate run. Confirm cleanup on restart and denial once revocation is detected. Repeat for new kinds of pending work.
 
-From the repository root repeat the [reader checks](01-reader.md#acceptance-and-verification), [service tests](../../MrReview/Tools/README.md#verification) including `./test MrReviewHostTests`, and independent exported-tree validation. Cover permission denial, interrupted reset and revoked device replay. Retain matched compact and wide captures, sample diffs, operation IDs and recovery results. Update commands, storage docs and templates. Review and publish before handoff.
+From the repository root repeat the [reader checks](01-reader.md#acceptance-and-verification), [service tests](../../Apple/Apps/MrReview/Tools/README.md#verification) including `./test MrReviewHostTests`, and independent exported-tree validation. Cover permission denial, interrupted reset and revoked device replay. Retain matched compact and wide captures, sample diffs, operation IDs and recovery results. Update commands, storage docs and templates. Review and publish before handoff.
 
 ## Scope and decision references
 
@@ -306,15 +306,15 @@ December 6, 2026 · The owner requested execution of 03 and 04. Start with the c
 
 ### Implementation and review evidence
 
-December 6, 2026 · The reader now saves discussion through the Mac service. Start with the [owner pairing instructions](../../MrReview/README.md#leave-a-comment). A read-only pairing cannot edit or see private drafts. The [command guide](../../MrReview/Tools/README.md) covers working with the service stopped.
+December 6, 2026 · The reader now saves discussion through the Mac service. Start with the [owner pairing instructions](../../Apple/Apps/MrReview/README.md#leave-a-comment). A read-only pairing cannot edit or see private drafts. The [command guide](../../Apple/Apps/MrReview/Tools/README.md) covers working with the service stopped.
 
-The shared [checkout writer](../../MrReview/Portable/Sources/MrReviewDocuments/Discussion.swift) checks the series, destination and assignment under one lock. The verified event settles a lost receipt. The service and device keep private copies of work in transit. Neither can independently accept a post. The interruption tests exercise this ordering directly. We did not introduce a second decision maker or run a model.
+The shared [checkout writer](../../Apple/Apps/MrReview/Portable/Sources/MrReviewDocuments/Discussion.swift) checks the series, destination and assignment under one lock. The verified event settles a lost receipt. The service and device keep private copies of work in transit. Neither can independently accept a post. The interruption tests exercise this ordering directly. We did not introduce a second decision maker or run a model.
 
-- [Two-device exercise](../../MrReview/Tools/Tests/discussion_transport.rb) uses disposable grants and real HTTPS. Inspect the send, edited follow-up, repeated receipt, branch switch and revocation cases there. [Exchange tests](../../MrReview/Portable/Tests/MrReviewDocumentsTests/DiscussionTransactionTests.swift) interrupt the file replacement and reopen the checkout.
-- [Reader recovery tests](../../MrReview/MrReviewCore/Tests/SessionRecoveryTests.swift) reopen a real device store after losing a receipt. The same operation returns the saved event. A sibling draft survives. Independent review found that a rejected send could hold the last copy of an older edit. Returning it to drafts now preserves that text.
-- [Selection tests](../../MrReview/MrReviewUI/Tests/DiscussionSelectionTests.swift) cover both sides and paragraph consent. A simulator run caught a selection splitting a composed character. The reader now rejects that exact range. Review also separated the version a person read from the thread’s attachment and checked which passage an amended proposal would affect.
-- The [phone conversation](../../MrReview/MrReviewUI/SnapshotTests/__Snapshots__/RevisionSnapshotTests/revisions.Discussion_iPhone_phone-compact-regular.png) and [wide margin](../../MrReview/MrReviewUI/SnapshotTests/__Snapshots__/RevisionSnapshotTests/revisions.DiscussionMargin_iPad_tablet-regular-regular.png) use the same illustrative lost-receipt question. The reply leaves it open.
-- Inspector projects only queue metadata into memory. This removes the need for a disk copy, backup exclusions and crash cleanup. The [erase test](../../MrReview/MrReviewCore/Tests/QueueInspectionTests.swift) deletes the projection and reopens the original work.
+- [Two-device exercise](../../Apple/Apps/MrReview/Tools/Tests/discussion_transport.rb) uses disposable grants and real HTTPS. Inspect the send, edited follow-up, repeated receipt, branch switch and revocation cases there. [Exchange tests](../../Apple/Apps/MrReview/Portable/Tests/MrReviewDocumentsTests/DiscussionTransactionTests.swift) interrupt the file replacement and reopen the checkout.
+- [Reader recovery tests](../../Apple/Apps/MrReview/MrReviewCore/Tests/SessionRecoveryTests.swift) reopen a real device store after losing a receipt. The same operation returns the saved event. A sibling draft survives. Independent review found that a rejected send could hold the last copy of an older edit. Returning it to drafts now preserves that text.
+- [Selection tests](../../Apple/Apps/MrReview/MrReviewUI/Tests/DiscussionSelectionTests.swift) cover both sides and paragraph consent. A simulator run caught a selection splitting a composed character. The reader now rejects that exact range. Review also separated the version a person read from the thread’s attachment and checked which passage an amended proposal would affect.
+- The [phone conversation](../../Apple/Apps/MrReview/MrReviewUI/SnapshotTests/__Snapshots__/RevisionSnapshotTests/revisions.Discussion_iPhone_phone-compact-regular.png) and [wide margin](../../Apple/Apps/MrReview/MrReviewUI/SnapshotTests/__Snapshots__/RevisionSnapshotTests/revisions.DiscussionMargin_iPad_tablet-regular-regular.png) use the same illustrative lost-receipt question. The reply leaves it open.
+- Inspector projects only queue metadata into memory. This removes the need for a disk copy, backup exclusions and crash cleanup. The [erase test](../../Apple/Apps/MrReview/MrReviewCore/Tests/QueueInspectionTests.swift) deletes the projection and reopens the original work.
 
 On the implementation through `4e812e2f3`, `./test MrReviewHostTests` passed, including 40 portable tests. The simulator passed 48 tests across Core, UI and the app, plus nine image comparisons. The unsigned Catalyst build passed. The staged export verified five existing named revisions and all 17 Git lineage tests passed. Review also caught stale historical placement and oversized responses. The reader clears the old projection on a version change and the writer checks the response budget before installation. The local operator remains trusted. A separate editor can still change a file after verification. Recheck before publication.
 

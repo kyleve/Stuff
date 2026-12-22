@@ -17,7 +17,7 @@ Open a plan link on the laptop while the agent is editing on the Mac mini. Compa
 
 ## Use two machines
 
-1. On the **Mac mini**, run the Swift service against one designated checkout. Keep Git writes, the local command channel, agent credentials and [Codex setup](../../MrReview/Tools/Codex.md) there. No Catalyst app needs to be open on the mini.
+1. On the **Mac mini**, run the Swift service against one designated checkout. Keep Git writes, the local command channel, agent credentials and [Codex setup](../../Apple/Apps/MrReview/Tools/Codex.md) there. No Catalyst app needs to be open on the mini.
 2. On the **laptop**, install a signed development build of Mr Review for Mac Catalyst with working Keychain access. Use the same build as the mini. Verify signing for this laptop and document a repeatable install and update path. A local clone, a second service and InstallerKit distribution are unnecessary for this trial.
 3. Connect the two machines to the owner’s tailnet. Restrict the mini’s HTTPS port to the owner in Tailscale policy. Check effective access, including broader existing rules. Leave remote access off until the owner chooses to share.
 
@@ -56,7 +56,7 @@ Full access still ends at the configured library. Keep checkout and branch check
 
 ### Connect through Serve
 
-Keep the [local listener](../../MrReview/Tools/Sources/MrReviewServiceCore/Listener.swift) on loopback. For a same-machine app, `pair --local` supplies its exact address and certificate fingerprint. Verify that pin even on the first exchange.
+Keep the [local listener](../../Apple/Apps/MrReview/Tools/Sources/MrReviewServiceCore/Listener.swift) on loopback. For a same-machine app, `pair --local` supplies its exact address and certificate fingerprint. Verify that pin even on the first exchange.
 
 For the laptop, opt in to [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) on the mini’s exact private HTTPS name. Review [public certificate name disclosure](https://tailscale.com/docs/how-to/set-up-https-certificates#machine-names-in-the-public-ledger) first. Use normal system trust and hostname verification for HTTPS and secure WebSockets. Certificate renewal for that name should work without pairing again. Refuse redirects, wrong names, invalid certificates and unexpected endpoints before sending secrets.
 
@@ -89,7 +89,7 @@ Repeat the keyboard, accessibility, discussion and decision checks from [03](03-
 
 ## Implementation and review evidence
 
-The [eighth revision](review/versions/f76033d6-d4ee-484e-946a-ec2403044d63-pair-an-owner-device-with-one-short-code/README.md) records the design. [Pairing in #684](https://github.com/kyleve/Stuff/pull/684) introduces build `mr-review-0006`. It replaces restricted credentials on both routes. See [pairing and recovery](../../MrReview/Tools/README.md), [private setup](../../MrReview/Tools/Tailscale.md) and [the laptop build](../../MrReview/App/README.md).
+The [eighth revision](review/versions/f76033d6-d4ee-484e-946a-ec2403044d63-pair-an-owner-device-with-one-short-code/README.md) records the design. [Pairing in #684](https://github.com/kyleve/Stuff/pull/684) introduces build `mr-review-0006`. It replaces restricted credentials on both routes. See [pairing and recovery](../../Apple/Apps/MrReview/Tools/README.md), [private setup](../../Apple/Apps/MrReview/Tools/Tailscale.md) and [the laptop build](../../Apple/Apps/MrReview/App/README.md).
 
 Independent review caught a possible loss of offline comments. The same Serve name can point to a different checkout tomorrow. Its service can reject a token it has never seen. Keep the queue on that response. Only a matching build that recognizes a deliberately retired credential confirms revocation. An independent check swapped two registrations behind one hostname, restored the original and revoked the device. Only the last refusal carried the revocation marker, even after restart. Through 0011 the mini keeps retired hashes only until a full reset. Clear old devices separately if the registration has already been reset. [Phase 06](06-api.md) keeps revocations across review data resets.
 
@@ -101,7 +101,7 @@ Verification on the pairing branch used `mise exec -- ./test MrReviewHostTests` 
 
 ### Optional startup at login
 
-Follow [the LaunchAgent guide](../../MrReview/Tools/Supervision.md) after a foreground trial. `./mr-review launch-agent` prints a property list for inspection. The operator chooses whether to install it. The job uses the trusted binary directly. It starts at login and throttles retries after failures. Manage the Serve route separately.
+Follow [the LaunchAgent guide](../../Apple/Apps/MrReview/Tools/Supervision.md) after a foreground trial. `./mr-review launch-agent` prints a property list for inspection. The operator chooses whether to install it. The job uses the trusted binary directly. It starts at login and throttles retries after failures. Manage the Serve route separately.
 
 In a temporary graphical login job we paired with a synthetic checkout, read a plan and rendered a Mermaid figure. A forced exit left the private socket behind. macOS restarted the job with the same registration, and the previous credential still worked. Export refused to open the live store, succeeded after unloading and the job resumed on request. We removed the test job. No persistent login item was installed.
 
@@ -109,7 +109,7 @@ Independent review reproduced a tool selection error when two directories both s
 
 ### Live Serve trial on the mini
 
-On December 7 the owner enabled HTTPS. We verified a trusted certificate for the mini’s private name using foreground Serve on port 443. The first request returned 502. The installed Mac App Store extension logged a permission error connecting to a socket under the home directory. We stopped before sending credentials. The owner created a private [runtime directory](../../MrReview/Tools/Tailscale.md#start-with-a-private-socket) and the same route there reached Mr Review. An anonymous read returned the expected 401 and build header.
+On December 7 the owner enabled HTTPS. We verified a trusted certificate for the mini’s private name using foreground Serve on port 443. The first request returned 502. The installed Mac App Store extension logged a permission error connecting to a socket under the home directory. We stopped before sending credentials. The owner created a private [runtime directory](../../Apple/Apps/MrReview/Tools/Tailscale.md#start-with-a-private-socket) and the same route there reached Mr Review. An anonymous read returned the expected 401 and build header.
 
 All clients in this trial ran on the mini. A probe built from the app’s actual transport paired with six digits, read a synthetic plan and received the first WebSocket hint. Two more clients exercised code replay rejection, a build mismatch and a figure comment. The second saw the update. Retrying after a service restart produced one Git event. Revoking one credential left its sibling working.
 
@@ -127,7 +127,7 @@ On December 8 the owner confirmed the laptop was ready to switch. We stopped 000
 
 The new login job uses fresh storage and a separate socket. It found the same 30 plans. We enabled Stuff, registered this plan and opened the five-file diff for #696 through the running job. The private HTTPS probe returned 401 with the expected 0011 header. We verified Mac build 3 against the previous Sparkle key and checked the served ZIP byte for byte. Its profile covers every Mac in build 2.
 
-The owner chose review and batches. Ask now is off. Copy a batch request into the planning conversation when ready. After a reboot, sign in and check the [runtime directory and service](../../MrReview/Tools/Supervision.md#install-and-verify).
+The owner chose review and batches. Ask now is off. Copy a batch request into the planning conversation when ready. After a reboot, sign in and check the [runtime directory and service](../../Apple/Apps/MrReview/Tools/Supervision.md#install-and-verify).
 
 ## Resume point
 
