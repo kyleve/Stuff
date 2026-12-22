@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 
+from Tools.CI.ci_paths import MR_REVIEW_ROOT
 from Tools.repository import repository_root
 
 
@@ -514,7 +515,7 @@ def main():
                     "run",
                     "--rm",
                     "-v",
-                    f"{root}/MrReview:/sources:ro",
+                    f"{root}/{MR_REVIEW_ROOT}:/sources:ro",
                     "-v",
                     f"{archive}:/archive:ro",
                     "swift:6.4.2-noble@sha256:97b9d09f1e922ee794067ea8eec4874083c97d2d5027a6a409e398d82ebca016",
@@ -547,7 +548,7 @@ def main():
                         "swift",
                         "test",
                         "--package-path",
-                        "MrReview/Portable",
+                        f"{MR_REVIEW_ROOT}/Portable",
                         "--disable-automatic-resolution",
                     ],
                     cwd=root,
@@ -558,7 +559,7 @@ def main():
                     "swift",
                     "run",
                     "--package-path",
-                    "MrReview/Portable",
+                    f"{MR_REVIEW_ROOT}/Portable",
                     "--disable-automatic-resolution",
                     "mr-review-check",
                     "check-all",
@@ -574,7 +575,7 @@ def main():
                         "swift",
                         "run",
                         "--package-path",
-                        "MrReview/Portable",
+                        f"{MR_REVIEW_ROOT}/Portable",
                         "--disable-automatic-resolution",
                         "mr-review-check",
                         "check-claim",
