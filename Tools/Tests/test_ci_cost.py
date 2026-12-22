@@ -11,8 +11,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools import ci_cost as cost
-from Tools.ci_cost_circleci import Check
+from Tools.Reports import ci_cost as cost
+from Tools.Reports.ci_cost_circleci import Check
+from Tools.repository import repository_root
 
 
 END = date(2026, 12, 21)
@@ -177,7 +178,7 @@ class CommandTests(unittest.TestCase):
 
     def test_help_without_network_or_repository(self):
         env = {
-            "PYTHONPATH": str(Path(cost.__file__).resolve().parents[1]),
+            "PYTHONPATH": str(repository_root(__file__)),
             "PATH": os.devnull,
         }
         result = subprocess.run(

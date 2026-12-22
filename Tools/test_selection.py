@@ -18,12 +18,13 @@ if not __package__:
     sys.path.insert(0, str(repository_root(__file__)))
 
 from Tools.ci_paths import (
+    INDEPENDENT_INPUTS,
     TLA_ROOT,
     documentation_path,
+    independent_input,
     mr_review_path,
     raw_changes,
     regular_modes,
-    subway_mosaic_path,
     where_tla_spec,
 )
 from Tools.repository import PROJECT_MANIFESTS
@@ -44,6 +45,7 @@ GLOBAL_PATHS = {
     "ide",
 }
 GLOBAL_DIRECTORIES = (".github/", ".circleci/", "Tuist/")
+SNAPSHOT_PLAN = ".circleci/snapshot-shards.json"
 # This suite crosses standalone packages, the app transport and the renderer.
 # Some inputs also have iOS consumers in the workspace graph.
 MR_REVIEW_HOST = "MrReviewHostTests"
@@ -364,8 +366,12 @@ class Graph:
             if (
                 owns_path(pattern, TLA_ROOT.rstrip("/"))
                 or prefix.startswith(TLA_ROOT)
-                or owns_path(pattern, "SubwayMosaic")
-                or prefix.startswith("SubwayMosaic/")
+                or any(
+                    owns_path(pattern, rule.root)
+                    or rule.matches(prefix)
+                    or (rule.recursive and prefix.startswith(rule.root + "/"))
+                    for rule in INDEPENDENT_INPUTS
+                )
                 or owns_path(pattern, "Plans")
                 or prefix.startswith("Plans/")
                 or documentation_path(pattern)
@@ -399,6 +405,10 @@ class Graph:
         for node, dependencies in self.dependencies.items():
             for dependency in dependencies:
                 reverse.setdefault(dependency, set()).add(node)
+        snapshots = sorted(
+            name for name in self.bundles if name.endswith("SnapshotTests")
+        )
+        unit = sorted(set(self.bundles) - set(snapshots))
         all_tests = self.bundles | self.host_tests
         non_docs = {
             path
@@ -408,14 +418,19 @@ class Graph:
             or any(owns_path(pattern, path) for pattern in self.resources)
         }
         ordinary = {path for path in non_docs if not where_tla_spec(path)}
-        mosaic_only = bool(ordinary) and all(map(subway_mosaic_path, ordinary))
+        checks = set()
         test_nodes = set(self.bundles.values())
         tests_only = bool(ordinary)
         for path in sorted(set(changed)):
             if path not in non_docs:
                 ignored.append(path)
                 continue
-            if path in GLOBAL_PATHS or path.startswith(GLOBAL_DIRECTORIES):
+            rule = independent_input(path)
+            if rule:
+                checks.update(rule.checks)
+            elif path != SNAPSHOT_PLAN and (
+                path in GLOBAL_PATHS or path.startswith(GLOBAL_DIRECTORIES)
+            ):
                 fallback = fallback or f"global test/build input: {path}"
                 continue
             owners = {
@@ -423,6 +438,11 @@ class Graph:
                 for node, patterns in self.roots.items()
                 if any(owns_path(pattern, path) for pattern in patterns)
             }
+            if path == SNAPSHOT_PLAN:
+                # Moving one suite can change the assignment on any snapshot
+                # worker. Unit bundles never read the shard plan.
+                owners.update(self.bundles[name] for name in snapshots)
+                tests_only = False
             if path == "MrReview/App/attribution-sources.json":
                 owners.add("target:MrReview")
             generated = path in (artwork or ()) or any(
@@ -439,9 +459,8 @@ class Graph:
                 continue
             if not owners or not owners.issubset(test_nodes) or generated:
                 tests_only = False
-            # Only waive the unowned-input fallback for a standalone editor
-            # change. Declared native consumers still take precedence.
-            if not owners and mosaic_only:
+            # A declared native consumer takes precedence over path shortcuts.
+            if not owners and rule:
                 continue
             if review_available and (
                 mr_review_path(path) or path in {"package.json", "package-lock.json"}
@@ -488,7 +507,7 @@ class Graph:
             and any(map(mr_review_path, changed))
             and all(map(mr_review_path, ordinary))
         )
-        if (mosaic_only or (models and not ordinary)) and not fallback and not selected:
+        if (checks or models) and not fallback and not selected:
             independent = []
         elif fallback or not review_only:
             independent.extend(
@@ -505,11 +524,8 @@ class Graph:
         ):
             independent.append("attribution")
         if any(path.startswith("SubwayMosaic/") for path in non_docs):
-            independent.append("subway mosaic")
-        unit = sorted(
-            name for name in self.bundles if not name.endswith("SnapshotTests")
-        )
-        snapshots = sorted(set(self.bundles) - set(unit))
+            checks.add("subway mosaic")
+        independent.extend(sorted(checks.difference(independent)))
         return {
             "format_version": 2,
             "mode": "full"

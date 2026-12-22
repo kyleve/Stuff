@@ -159,12 +159,18 @@ class SelectionPolicyTests(unittest.TestCase):
             self.assertEqual([], report["skipped"])
             self.assertEqual(["MacrosTests", "MrReviewHostTests"], report["host_tests"])
 
-    def test_mixed_or_uncertain_mosaic_changes_keep_the_full_selection(self):
+    def test_mosaic_checks_are_additive_and_unknown_inputs_still_widen(self):
         editor = "SubwayMosaic/src/sign.ts"
+        for path in ("package-lock.json", "Shared/Core/Sources/Core.swift"):
+            with self.subTest(path=path):
+                expected = self.graph.select([path])
+                mixed = self.graph.select([editor, path])
+                self.assertEqual("affected", mixed["mode"])
+                self.assertEqual(expected["selected"], mixed["selected"])
+                self.assertEqual(expected["host_tests"], mixed["host_tests"])
+                self.assertIn("subway mosaic", mixed["independent_checks"])
         for paths in (
             ["SubwayMosaic/package.json"],
-            [editor, "package-lock.json"],
-            [editor, "Shared/Core/Sources/Core.swift"],
             [editor, "Tools/test_runner.py"],
         ):
             with self.subTest(paths=paths):
@@ -361,6 +367,9 @@ cat package-fixture.json
             "home/\ncommands.log\n*.xcresult/\ntest work/\ntemporary files/\n__pycache__/\n"
         )
         self.write("Shared/UI/Tests/Support/TestStore.swift", "old")
+        self.write(
+            ".circleci/Tests/test_helper.py", "print('discovered helper tests')\n"
+        )
         self.fixture._write_executable(
             self.root / "prototype",
             '#!/bin/bash\nprintf "prototype %s\\n" "$*" >>"$TOOL_LOG"\n',
@@ -471,6 +480,25 @@ class SelectionCommandTests(SelectionCommandFixture):
         self.write("Shared/Core/Tests/Other.swift", "new")
         self.assertEqual(["AppTests", "CoreTests"], self.preview()["selected"])
 
+    def test_shard_plan_selects_every_snapshot_and_retains_other_owners(self):
+        plan = ".circleci/snapshot-shards.json"
+        self.write(plan, "plan")
+        report = self.preview()
+        self.assertEqual("affected", report["mode"])
+        self.assertEqual(["ToolsSnapshotTests", "UISnapshotTests"], report["selected"])
+        self.assertEqual(report["snapshot_bundles"], report["selected"])
+        self.assertEqual(report["unit_bundles"], report["skipped"])
+        self.assertEqual(
+            {name: [plan] for name in report["selected"]}, report["reasons"]
+        )
+        self.assertFalse(report["tests_only"] or report["host_tests"])
+        self.write("Shared/UI/Tests/Spec.swift", "test")
+        self.assertEqual(
+            sorted([*report["selected"], "UITests"]), self.preview()["selected"]
+        )
+        self.write(".circleci/selection.py", "policy")
+        self.assertEqual("full", self.preview()["mode"])
+
     def test_preview_combines_model_and_target_reasons(self):
         project = self.root / "Tests/Project.swift"
         project.write_text(
@@ -489,6 +517,71 @@ class SelectionCommandTests(SelectionCommandFixture):
         self.assertEqual(["Replay"], report["tla_specs"])
         self.assertEqual([], report["host_tests"])
         self.assertIsNone(report["fallback_reason"])
+
+    def test_independent_paths_run_their_checks_once_and_propagate_failures(self):
+        self.write("Shared/Flyover/Tools/Tests/flyover_test.sh", "echo built-shell\n")
+        self.git("add", ".")
+        self.git("commit", "-qm", "install command fixture")
+        self.write("Shared/Flyover/Web/src/main.ts", "app")
+        self.write("Shared/Flyover/Web/tests/browser/site.spec.ts", "test")
+        self.write(".circleci/Tests/test_worker.py", "print('tested worker')\n")
+        self.write(".bumper/Tests/Rules.swift", "rules")
+        report = self.preview("--base", "HEAD")
+        self.assertEqual(
+            [
+                "CircleCI helper tests",
+                "architecture",
+                "architecture rules",
+                "flyover command",
+            ],
+            report["independent_checks"],
+        )
+        self.assertFalse(report["selected"] or report["host_tests"])
+        result = self.fixture.run("test", "--base", "HEAD")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertEqual(1, result.stdout.count("built-shell"))
+        self.assertEqual(1, result.stdout.count("tested worker"))
+        commands = self.fixture.command_log()
+        self.assertIn("swift run bumper test .", commands)
+        self.assertNotIn("xcodebuild", commands)
+        self.write(
+            ".circleci/Tests/test_worker.py", "raise RuntimeError('broken worker')\n"
+        )
+        result = self.fixture.run("test", "--base", "HEAD")
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("broken worker", result.stderr)
+
+    def test_standalone_tooling_runs_the_previewed_suites_without_a_simulator(self):
+        self.write("Tools/Reports/report.py", "report")
+        self.write("CI_COST.md", "weekly report")
+        report = self.preview()
+        self.assertEqual(["Python tool tests"], report["independent_checks"])
+        self.assertFalse(report["selected"] or report["host_tests"])
+        self.assertIsNone(report["fallback_reason"])
+        self.write("Tools/Tests/report_test.rb", "test")
+        self.write("Tools/Tests/test_report.py", "print('discovered report tests')\n")
+        self.assertEqual(
+            ["CircleCI helper tests", "Python tool tests", "Ruby tool tests"],
+            self.preview()["independent_checks"],
+        )
+        self.assertEqual([], self.preview("--skip-host-tests")["independent_checks"])
+        result = self.fixture.run("test", "--base", "base")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("discovered report tests", result.stdout)
+        self.assertEqual(1, result.stdout.count("discovered helper tests"))
+        self.assertIn("No iOS bundles selected", result.stdout)
+        commands = self.fixture.command_log()
+        self.assertIn("mise exec -- ruby -I Tools/Tests", commands)
+        for unrelated in ("bumper", "xcodebuild", "xcrun", "prototype"):
+            self.assertNotIn(unrelated, commands)
+        result = self.fixture.run("test", "--base", "base", MISE_STATUS="47")
+        self.assertEqual(47, result.returncode)
+        self.write(
+            "Tools/Tests/test_report.py", "raise RuntimeError('broken report')\n"
+        )
+        result = self.fixture.run("test", "--base", "base")
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("broken report", result.stderr)
 
     def test_mosaic_changes_run_only_the_previewed_web_checks(self):
         self.write("SubwayMosaic/src/sign.ts", "sign")

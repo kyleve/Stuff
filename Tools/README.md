@@ -1,5 +1,11 @@
 # Stuff Tools
 
+## Standalone reports
+
+[Reports/](Reports/) contains Python modules that read repository or provider data for people. The weekly CI audit and PR change counts live here. Keep their entry points stable with `python3 -m Tools.ci_cost` and `./pr-change-counts`. Keep the corresponding tests directly in [Tests/](Tests/) so the existing test runner discovers them.
+
+Keep shared libraries and code used by builds, validation, publication or generated fixtures outside this directory. For example, the audit reads CircleCI data, but the shared CircleCI transport also serves publication and stays in `Tools/`.
+
 ## Swift layout
 
 `./swiftformat` expands comma-separated enum cases and closure bodies passed to
@@ -212,7 +218,7 @@ Tool Tests runs the offline RegionKit boundary fixtures when a PR changes `Where
 
 CircleCI starts with [`.circleci/config.yml`](../.circleci/config.yml) on Linux.
 [`ci_circleci.py`](ci_circleci.py) passes the decision to [`.circleci/continue.yml`](../.circleci/continue.yml) through the continuation API.
-Documentation-only PRs, verified documentation updates, Where specification-only PRs, Subway Mosaic PRs and verified merges complete the existing `iOS CI` workflow with a small Linux job.
+Documentation-only PRs, verified documentation updates, [standalone tooling changes](#standalone-tooling-changes), Where specification-only PRs, Subway Mosaic PRs and verified merges complete the existing `iOS CI` workflow with a small Linux job.
 Mr Review keeps its focused path when the reader is available. For ordinary native PRs the existing macOS builder can narrow execution for tests, production code or a mix of both.
 Installer and Flyover publication retain their event gates, parameters, and signing boundaries.
 If setup fails before publication starts, both controllers stop on the next poll and report failure.
@@ -233,6 +239,8 @@ For a series of documentation commits, the selectors look back up to 32 first-pa
 Linux classifies the event and independent jobs. Only a successfully classified native PR can send `candidate` to CircleCI. The builder verifies its checkout and runs `./test --dry-run --json --base "$CI_BASE_SHA" --head "$CI_HEAD_SHA"` once, on macOS. The [adapter](../.circleci/selection.py) checks the event and inventories and intersects the selected bundles with every existing snapshot shard, including intake. Adding a module requires its normal package, target and scheme registrations. There is no module list in the workflow.
 
 **Test and production edits follow the same graph.** With `POLICY = "production"`, the Mac must return a valid affected preview with at least one native bundle. Editing a CreditKit test can run just CreditKitTests. Editing `SoftwareCredit.swift` also reaches downstream Where tests and snapshots. A shared test helper like `TestStore.swift` selects both WhereUI bundles. Eligible documentation and validated models can accompany an edit. Global inputs, unsafe modes and unknown ownership keep the full run.
+
+A change to [the snapshot shard plan](../.circleci/snapshot-shards.json) selects every snapshot bundle. It can move suites between workers without changing any unit test. The builder still validates the plan against the current inventory. Other changes in the same PR add their own bundles, and changes to the selection scripts still require full coverage.
 
 The builder's `comparison/selection.json` records the full inventory, proposed assignments, actual request, pinned revisions and build manifest digest. Inspect `requested` and `assignment` to tell what workers must run. Look at the matching GitHub attempt for host tests, independent jobs and named models. To reverse the [production rollout](../Plans/2026-12-21-shared-test-selection/03-verified-rollout.md#enable-one-class-at-a-time), set `POLICY` to `"test-only"` to keep filtering only test-owned edits. If a consumer was missed, restore `"compare"` for both classes and run both manual gates on the affected revision. Changing the policy alone only protects future runs.
 
@@ -256,6 +264,25 @@ python3 .circleci/compare_selection.py "$sample/selection.json" "$sample/run.jso
 GitHub can build a prospective merge after main has advanced beyond the PR event base. In that case, read the exact checkout SHA from the classifier job's checkout log for this attempt. Fetch that commit with `git fetch --no-tags origin "$checkout"` and append `--github-checkout "$checkout"` to the comparison command. The first parent must contain the event base, the second must be the PR head, and the merge base and classification must still match. The diagnostic checks the reconstructed tree against both the commit and the job marker. Never substitute today's main tip.
 
 The report separates proposed, actual and omitted coverage and identifies any failures. It checks the GitHub merge tree and required steps. A missing report or failed check invalidates the sample. This diagnostic cannot grant a skip or replace a successful workflow.
+
+### Standalone tooling changes
+
+The [input table](ci_paths.py) pairs each path with the local checks and CI workers that consume it. For these changes GitHub runs **Lint & Formatting** and **Tool Tests**, plus any extra worker below. CircleCI records **Validation skipped** on Linux. Eligible documentation and named TLA+ models can accompany any row. GitHub still checks the models.
+
+| Input | Local `./test` | Extra GitHub worker |
+| --- | --- | --- |
+| Python modules in [Reports/](Reports/) | Python tool tests | None |
+| `test_*.py` in [Tests/](Tests/) | Python tool tests and CircleCI helper tests that share their fixtures | None |
+| `*_test.rb` in [Tests/](Tests/) and skill metadata at `.agents/skills/<name>/agents/openai.yaml` | Ruby tool tests | None |
+| `test_*.py` in [.circleci/Tests/](../.circleci/Tests/) | CircleCI helper tests | None |
+| `BumperBowling.swift` and Swift files in `.bumper/Sources` and `.bumper/Tests` | Configuration, rule tests and lint | Bumper Bowling |
+| [Flyover Web](../Shared/Flyover/Web/) source, public assets, tests and Astro, TypeScript or Playwright configuration | Flyover command tests | Web Checks & Tests, including browser and command regressions |
+
+Report modules and test files must be direct children with names made of letters, digits and underscores before the extension. Report names start with a letter. Both Git modes must describe regular, non-executable files or an absent file. The native graph rejects overlapping ownership when a new build input would bypass the Mac builder.
+
+Tool changes can accompany a change to either Flyover Web or Bumper. Changes that require both extra workers, touch another product or include an unknown path keep the normal CI workers. In mixed changes the Mac combines known native owners with independent checks. For example, a Bumper rule and a unit test select the architecture checks and the affected test bundle. Unknown inputs, unsafe modes and shared build scripts still select full coverage. [Installer fixtures](Tests/Fixtures/) feed native snapshots and have their own owners.
+
+Use `./test --dry-run` to preview local checks. The host job normally exercises the Flyover command, so the web worker runs it only when the host job is skipped. A main push still needs matching validation on the landed tree to skip work.
 
 ### Independent model checks
 

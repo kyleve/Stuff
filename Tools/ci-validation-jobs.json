@@ -26,6 +26,7 @@
       "Subway Mosaic publication checks": {"job": "Web Checks & Tests", "flag": "run_mosaic_checks"},
       "Astro and TypeScript checks": {"job": "Web Checks & Tests", "flag": "run_web_checks"},
       "Web unit tests": {"job": "Web Checks & Tests", "flag": "run_web_checks"},
+      "Flyover command regressions": {"job": "Web Checks & Tests", "flag": "run_flyover_command"},
       "Flyover browser regressions": {"job": "Web Checks & Tests", "flag": "run_web_checks"},
       "Subway Mosaic browser regressions": {"job": "Web Checks & Tests", "flag": "run_mosaic_browser"},
       "Validate and enforce architecture": {"job": "Bumper Bowling", "flag": "run_architecture_rules"},

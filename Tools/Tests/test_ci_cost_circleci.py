@@ -6,8 +6,8 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
-from Tools import ci_cost_circleci
-from Tools.ci_cost_circleci import Check
+from Tools.Reports import ci_cost_circleci
+from Tools.Reports.ci_cost_circleci import Check
 
 
 def page(*items, token=None):

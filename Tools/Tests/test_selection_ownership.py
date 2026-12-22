@@ -7,11 +7,17 @@ from Tools.Tests.test_test_selection import Graph, SelectionCommandFixture, mani
 
 
 class ShortcutTests(unittest.TestCase):
-    def test_native_owners_survive_model_and_editor_routing(self):
+    def test_native_owners_survive_independent_routing(self):
         package, project = manifests()
         for root, path in (
             ("Where/Specifications", "Where/Specifications/NewCase/NewCase.tla"),
             ("SubwayMosaic/src", "SubwayMosaic/src/preview.ts"),
+            ("Tools/Reports", "Tools/Reports/cost.py"),
+            ("Tools/Tests", "Tools/Tests/test_report.py"),
+            (".circleci/Tests", ".circleci/Tests/test_worker.py"),
+            (".bumper/Tests", ".bumper/Tests/Rules.swift"),
+            (".agents/skills/new", ".agents/skills/new/agents/openai.yaml"),
+            ("Shared/Flyover/Web/src", "Shared/Flyover/Web/src/app.ts"),
         ):
             with self.subTest(root=root):
                 graph = Graph.read(
@@ -22,7 +28,7 @@ class ShortcutTests(unittest.TestCase):
                 self.assertEqual([path], report["reasons"]["UITests"])
                 if root.startswith("Where/"):
                     self.assertEqual(["NewCase"], report["tla_specs"])
-                else:
+                elif root.startswith("SubwayMosaic/"):
                     self.assertIn("subway mosaic", report["independent_checks"])
                 with self.assertRaises(ValueError):
                     graph.validate_shortcuts(set())
@@ -34,11 +40,20 @@ class ShortcutTests(unittest.TestCase):
         for path in (
             "SubwayMosaic/public/Icon.png",
             "Plans/Artwork/Icon.png",
+            "Tools/Reports/report.py",
+            "Tools/Tests/test_report.py",
         ):
             with self.subTest(path=path), self.assertRaises(ValueError):
                 graph.validate_shortcuts({path})
         for pattern in (
             "Where/**",
+            "Tools/**",
+            "Tools/Reports/*.py",
+            "Tools/Tests/example_test.rb",
+            ".circleci/Tests/*.py",
+            "Shared/Flyover/Web/src/assets/*.png",
+            "BumperBowling.swift",
+            ".agents/skills/demo/agents/**",
             "SubwayMosaic/src/*.swift",
             "Plans/**",
             "Shared/Copy.md",
@@ -51,6 +66,25 @@ class ShortcutTests(unittest.TestCase):
         package["targets"][0]["path"] = "Where/Specifications/NewCase"
         with self.assertRaises(ValueError):
             Graph.read(package, project).validate_shortcuts(set())
+
+    def test_standalone_tools_keep_models_but_do_not_mask_other_inputs(self):
+        graph = Graph.read(*manifests())
+        path = "Tools/Reports/example.py"
+        report = graph.select(
+            [path, "Where/Specifications/Sync/Sync.tla", "CI_COST.md"]
+        )
+        self.assertEqual(["Sync"], report["tla_specs"])
+        self.assertEqual(["Python tool tests"], report["independent_checks"])
+        self.assertFalse(
+            report["selected"] or report["host_tests"] or report["unowned_paths"]
+        )
+        self.assertFalse(report["tests_only"])
+        self.assertEqual("full", graph.select([path], unsafe={path})["mode"])
+        self.assertEqual("full", graph.select([path, "Tools/ci_changes.py"])["mode"])
+        mixed = graph.select([path, "Shared/UI/Sources/View.swift"])
+        self.assertEqual(["UISnapshotTests", "UITests"], mixed["selected"])
+        self.assertIn("Python tool tests", mixed["independent_checks"])
+        self.assertIn("architecture", mixed["independent_checks"])
 
     def test_markdown_in_a_declared_resource_cannot_be_ignored(self):
         package, project = manifests()
