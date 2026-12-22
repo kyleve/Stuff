@@ -16,7 +16,7 @@ from Tools.InstallerKit.installer_distribution import (
     select_plan,
     validate_ipa,
 )
-from Fixtures.where_distribution_fixtures import SHA, write_ipa
+from Tools.Tests.Fixtures.where_distribution_fixtures import SHA, write_ipa
 
 
 APP = load_app("where")

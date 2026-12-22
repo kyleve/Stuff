@@ -14,6 +14,7 @@ class ShortcutTests(unittest.TestCase):
             ("Web/SubwayMosaic/src", "Web/SubwayMosaic/src/preview.ts"),
             ("Tools/Reports", "Tools/Reports/cost.py"),
             ("Tools/Tests", "Tools/Tests/test_report.py"),
+            ("Tools/Reports/Tests", "Tools/Reports/Tests/test_report.py"),
             (".circleci/Tests", ".circleci/Tests/test_worker.py"),
             (".bumper/Tests", ".bumper/Tests/Rules.swift"),
             (".agents/skills/new", ".agents/skills/new/agents/openai.yaml"),

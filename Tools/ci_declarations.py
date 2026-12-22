@@ -44,6 +44,8 @@ def ownership_input(path: str) -> bool:
             "Tools/ci-validation-jobs.json",
             "Tools/repository.py",
             "Tools/test_runner.py",
+            "Tools/Testing/tool_tests.py",
+            "Tools/Testing/tool_tests.rb",
             "Tools/tla_selection.py",
             "Tools/InstallerKit/installer_apps.py",
         }

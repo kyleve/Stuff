@@ -2,7 +2,7 @@
 
 A contributor fixing a CI cost calculation will find the code in `Tools/Reports` and its tests in `Tools/Reports/Tests`. They can run that group locally and ask `./test --explain Tools/Reports/ci_cost_selection.py` which other checks depend on it. CI still runs the existing set of checks during this move. [Phase 05](05-weekly-audit.md#retire-one-rule-at-a-time) decides when that set can shrink.
 
-- Status: ready
+- Status: executing
 - Depends on: [02 · Web workspaces](02-web-workspaces.md)
 - Shared context: [Overview](README.md)
 
@@ -114,11 +114,11 @@ Stop at the first inventory difference. Compare the recorded files and result ID
 
 ## Execution record
 
-No implementation yet. Record the baseline, group commits, exact test commands and any parity limits here.
+Execution on [#808](https://github.com/kyleve/Stuff/pull/808) follows planning revision `af856041-013f-45b4-9067-2c58c75fd623`. The baseline at `888f8a35b` has 885 Python tool cases, 82 CircleCI cases and 153 Minitest cases. The pre-move inventory includes source paths, method identities, tracked modes and caller references.
 
 ## Resume point
 
-After authorization and verification of 02, freeze the inventories in step 1. Keep the rollout comparisons for 05 separate.
+Compare qualified discovery with the frozen inventories, then move one group at a time. Keep the rollout comparisons for 05 separate.
 
 ## Outcome
 

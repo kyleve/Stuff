@@ -22,8 +22,8 @@ from Tools.InstallerKit.installer_update_feed import (
     publish_receipt,
     publish_status,
 )
-from Fixtures.where_distribution_fixtures import SHA
-from Fixtures.installer_update_fixtures import catalog as app_catalog
+from Tools.Tests.Fixtures.where_distribution_fixtures import SHA
+from Tools.Tests.Fixtures.installer_update_fixtures import catalog as app_catalog
 from Tools.InstallerKit.installer_installation import manifest_url
 from Tools.InstallerKit.github_releases import asset_url
 from Tools.InstallerKit.installer_update_site import render_site

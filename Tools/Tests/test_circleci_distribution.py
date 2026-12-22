@@ -23,7 +23,7 @@ from Tools.InstallerKit.circleci_distribution import (
     wait_for_archive,
 )
 from Tools.repository import repository_root
-from Fixtures.circleci_distribution_fixtures import (
+from Tools.Tests.Fixtures.circleci_distribution_fixtures import (
     ARTIFACT_URL,
     DEFINITION,
     PIPELINE,

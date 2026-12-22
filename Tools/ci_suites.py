@@ -66,6 +66,9 @@ def _command(suite: str) -> str:
         script, _, project = script.partition("test:browser:")
         command = f"npm run {script or 'test:browser'}{workspace}"
         return f"{command} -- --project {project}" if project else command
+    if suite in {"python:Tools/Tests", "ruby:Tools/Tests"}:
+        language = suite.split(":")[0]
+        return f"python3 -m Tools.Testing.tool_tests --language {language}"
     if suite.startswith("python:"):
         name = suite.removeprefix("python:")
         return (
@@ -80,7 +83,6 @@ def _command(suite: str) -> str:
         "sf-symbols": "./sf-symbols --lint",
         "xcstrings": "./xcstrings --lint",
         "attribution": "./attribution --check",
-        "ruby:Tools/Tests": "ruby -I Tools/Tests (discovery)",
         "snapshot-shards:check": "./snapshot-shards check",
         "mosaic:eslint": "eslint Web/SubwayMosaic",
         "mosaic:stylelint": "stylelint 'Web/SubwayMosaic/src/**/*.css'",

@@ -216,6 +216,8 @@ class CIChangesTests(unittest.TestCase):
 
     def test_independent_paths_require_unambiguous_ownership_and_regular_modes(self):
         for path, selection in (
+            ("Tools/Reports/Tests/test_week.py", "tools"),
+            ("Tools/New/Tests/command_test.rb", "tools"),
             ("Web/Flyover/src/pages/index.astro", "web"),
             ("Web/Flyover/playwright.config.ts", "web"),
             ("Web/Flyover/tests/browser/quality.spec.ts", "web"),

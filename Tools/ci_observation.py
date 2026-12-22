@@ -71,11 +71,10 @@ def by_step(root, flags):
             f"npm:stuff-web-tooling:{script}"
             for script in ("lint:python", "lint:web", "lint:css", "format:python:check")
         ],
-        "Retained tool tests": ["python:Tools/Tests", *PUBLICATION, "ruby:Tools/Tests"],
-        "CircleCI helper tests and snapshot plan": [
-            "python:.circleci/Tests",
-            "snapshot-shards:check",
-        ],
+        "Python tool tests": ["python:Tools/Tests", *PUBLICATION],
+        "Ruby tool tests": ["ruby:Tools/Tests"],
+        "CircleCI helper tests": ["python:.circleci/Tests"],
+        "Snapshot shard plan": ["snapshot-shards:check"],
         "RegionKit boundary converter tests": ["python:Where/RegionKit/Tools"],
         "Subway Mosaic lint": ["mosaic:eslint", "mosaic:stylelint"],
         "Subway Mosaic publication checks": list(PUBLICATION),
@@ -115,16 +114,16 @@ def expected(root, flags, *, nested_only=False):
 
 
 def identity(env):
-    return {
-        key: env[key]
-        for key in (
-            "GITHUB_REPOSITORY",
-            "GITHUB_SHA",
-            "GITHUB_RUN_ID",
-            "GITHUB_RUN_ATTEMPT",
-            "GITHUB_JOB",
-        )
-    }
+    keys = (
+        "GITHUB_REPOSITORY",
+        "GITHUB_SHA",
+        "GITHUB_RUN_ID",
+        "GITHUB_RUN_ATTEMPT",
+        "GITHUB_JOB",
+    )
+    if not all(env.get(key) for key in keys) or not env.get("RUNNER_TEMP"):
+        raise ValueError("Missing hosted suite identity or output directory")
+    return {key: env[key] for key in keys}
 
 
 def results_path(env):
@@ -188,7 +187,7 @@ def verify_job(root, env, *, models=None):
 
 
 def run_tests(args, env):
-    """unittest discovery shortens a case's module name. Restore the same ID as a named run."""
+    """Use the same fully qualified IDs for named and grouped cases."""
 
     class Results(unittest.TextTestResult):
         def startTest(self, test):
@@ -205,10 +204,16 @@ def run_tests(args, env):
 
         def stopTest(self, test):
             super().stopTest(test)
-            name = test.id().removeprefix("Tools.Tests.")
-            suite = f"python:Tools.Tests.{name}"
+            suite = f"python:{test.id()}"
             if suite in PUBLICATION:
                 record(suite, self.status, env)
+
+    if args == ["tools"]:
+        from Tools.Testing import tool_tests
+
+        status = tool_tests.run_python(repository_root(__file__), resultclass=Results)
+        record("python:Tools/Tests", "failure" if status else "success", env)
+        return status
 
     program = unittest.main(
         module=None,
@@ -247,6 +252,7 @@ def browser_results(report):
 
 
 def main(args, env):
+    identity(env)
     mode, *args = args
     if mode == "verify":
         return verify_job(repository_root(__file__), env)

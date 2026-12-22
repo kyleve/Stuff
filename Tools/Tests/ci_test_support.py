@@ -31,12 +31,13 @@ class GitRepository:
             "ci_controls",
             "circleci_pipeline",
             "repository",
+            "Testing/tool_tests",
             "test_selection",
             "tla_check",
             "tla_selection",
         ):
             target = self.root / f"Tools/{name}.py"
-            target.parent.mkdir(exist_ok=True)
+            target.parent.mkdir(exist_ok=True, parents=True)
             shutil.copyfile(source / f"Tools/{name}.py", target)
         shutil.copyfile(
             source / "Tools/ci-validation-jobs.json",

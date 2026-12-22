@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from Tools.InstallerKit.github_releases import GitHubReleases, asset_url
-from Fixtures.github_releases_fixtures import ReleaseServer
+from Tools.Tests.Fixtures.github_releases_fixtures import ReleaseServer
 
 
 class GitHubReleasesTests(unittest.TestCase):

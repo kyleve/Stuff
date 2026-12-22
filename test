@@ -441,11 +441,11 @@ if [ "$RUN_HOST_TESTS" = true ]; then
     fi
     if [ "$RUN_PYTHON_TOOLS" = true ]; then
         echo "==> Testing Python tools"
-        python3 -m unittest discover -s Tools/Tests -p 'test_*.py'
+        python3 -m Tools.Testing.tool_tests --language python
     fi
     if [ "$RUN_RUBY_TOOLS" = true ]; then
         echo "==> Testing Ruby tools"
-        mise exec -- ruby -I Tools/Tests -e 'Dir["Tools/Tests/**/*_test.rb"].sort.each { |file| require File.expand_path(file) }'
+        python3 -m Tools.Testing.tool_tests --language ruby
     fi
     if [ "$RUN_SUBWAY_MOSAIC" = true ]; then
         echo "==> Checking and testing Subway Mosaic"

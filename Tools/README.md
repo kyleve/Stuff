@@ -2,7 +2,7 @@
 
 ## Standalone reports
 
-[Reports/](Reports/) contains Python modules that read repository or provider data for people. The weekly CI audit and PR change counts live here. Keep their entry points stable with `python3 -m Tools.ci_cost` and `./pr-change-counts`. Keep the corresponding tests directly in [Tests/](Tests/) so the existing test runner discovers them.
+[Reports/](Reports/) contains Python modules that read repository or provider data for people. The weekly CI audit and PR change counts live here. Keep their entry points stable with `python3 -m Tools.ci_cost` and `./pr-change-counts`. Keep tests beside each group under its own `Tests/` directory.
 
 Keep shared libraries and code used by builds, validation, publication or generated fixtures outside this directory. For example, the audit reads CircleCI data, but the shared CircleCI transport also serves publication and stays in `Tools/`.
 
@@ -522,9 +522,13 @@ mise exec -- npm ci
 ```
 
 ```bash
-python3 -m unittest discover -s Tools/Tests -p 'test_*.py'
-mise exec -- ruby -I Tools/Tests -e 'Dir["Tools/Tests/**/*_test.rb"].sort.each { |file| require File.expand_path(file) }'
+python3 -m Tools.Testing.tool_tests
+python3 -m Tools.Testing.tool_tests --group Reports
+python3 -m Tools.Testing.tool_tests --language python
+python3 -m Tools.Testing.tool_tests --language ruby
 ```
+
+Without options the runner discovers both languages in `Tools/Tests` (shared), each `Tools/<group>/Tests` and product command tests under `Apple/**/Tools/Tests/Commands`. Repeat `--group` for a union. Run an individual Python case by its qualified name with `python3 -m unittest`. Use `--list` to inspect the inventory without executing cases.
 
 These Python and Ruby tests must not require Xcode, Java/TLC, networking, or the developer's real
 repository state. Add shared fixtures under `Tools/Tests/Fixtures`; otherwise

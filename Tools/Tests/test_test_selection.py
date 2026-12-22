@@ -591,7 +591,10 @@ class SelectionCommandTests(SelectionCommandFixture):
         self.assertFalse(report["selected"] or report["host_tests"])
         self.assertIsNone(report["fallback_reason"])
         self.write("Tools/Tests/report_test.rb", "test")
-        self.write("Tools/Tests/test_report.py", "print('discovered report tests')\n")
+        self.write(
+            "Tools/Tests/test_report.py",
+            "import unittest\nclass Report(unittest.TestCase):\n    def test_report(self): print('discovered report tests')\n",
+        )
         self.assertEqual(
             ["CircleCI helper tests", "Python tool tests", "Ruby tool tests"],
             self.preview()["independent_checks"],
@@ -603,7 +606,7 @@ class SelectionCommandTests(SelectionCommandFixture):
         self.assertEqual(1, result.stdout.count("discovered helper tests"))
         self.assertIn("No iOS bundles selected", result.stdout)
         commands = self.fixture.command_log()
-        self.assertIn("mise exec -- ruby -I Tools/Tests", commands)
+        self.assertIn("mise exec -- ruby", commands)
         for unrelated in ("bumper", "xcodebuild", "xcrun", "prototype"):
             self.assertNotIn(unrelated, commands)
         result = self.fixture.run("test", "--base", "base", MISE_STATUS="47")

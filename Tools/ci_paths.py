@@ -138,7 +138,15 @@ INDEPENDENT_INPUTS = (
 )
 
 
+def shared_test_path(path: str) -> str:
+    """Apply the same test policy to adjacent groups and shared tests."""
+    if path.startswith("Tools/SnapshotTests/"):
+        return path
+    return re.sub(r"^Tools/[A-Za-z]\w*/Tests/", "Tools/Tests/", path, flags=re.ASCII)
+
+
 def independent_input(path: str) -> IndependentInput | None:
+    path = shared_test_path(path)
     return next((rule for rule in INDEPENDENT_INPUTS if rule.matches(path)), None)
 
 

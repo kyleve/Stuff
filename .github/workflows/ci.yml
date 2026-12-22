@@ -192,10 +192,10 @@ jobs:
         run: mise exec -- npm ci
       - name: Install locked Ruby dependencies
         run: BUNDLE_PATH=vendor/bundle BUNDLE_FROZEN=true mise exec -- bundle install
-      - name: Retained tool tests
-        run: |
-          python3 -m Tools.ci_observation unittest discover -s Tools/Tests -p 'test_*.py'
-          python3 -m Tools.ci_observation run ruby:Tools/Tests mise exec -- ruby -I Tools/Tests -e 'Dir["Tools/Tests/**/*_test.rb"].sort.each { |file| require File.expand_path(file) }'
+      - name: Python tool tests
+        run: python3 -m Tools.ci_observation unittest tools
+      - name: Ruby tool tests
+        run: python3 -m Tools.ci_observation run ruby:Tools/Tests python3 -m Tools.Testing.tool_tests --language ruby
       - name: RegionKit boundary converter tests
         if: ${{ needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_boundary_tests != 'false' }}
         run: |
@@ -203,10 +203,10 @@ jobs:
           mise exec python@3.12 -- python -m venv "$venv"
           "$venv/bin/python" -m pip install --only-binary=:all: -r Where/RegionKit/Tools/requirements-boundaries.txt
           mise exec -- "$venv/bin/python" -B -m Tools.ci_observation unittest discover -s Where/RegionKit/Tools -p 'test_*.py'
-      - name: CircleCI helper tests and snapshot plan
-        run: |
-          python3 -m Tools.ci_observation unittest discover -s .circleci/Tests -p 'test_*.py'
-          python3 -m Tools.ci_observation run snapshot-shards:check ./snapshot-shards check
+      - name: CircleCI helper tests
+        run: python3 -m Tools.ci_observation unittest discover -s .circleci/Tests -p 'test_*.py'
+      - name: Snapshot shard plan
+        run: python3 -m Tools.ci_observation run snapshot-shards:check ./snapshot-shards check
       - name: Verify tool suites
         if: ${{ !cancelled() }}
         env:

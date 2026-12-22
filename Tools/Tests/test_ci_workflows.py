@@ -200,6 +200,22 @@ class CIWorkflowTests(unittest.TestCase):
             self.assertNotEqual(stale.returncode, 0)
             self.assertIn("stale result", stale.stderr)
 
+    def test_hosted_discovery_rejects_incomplete_identity_before_execution(self):
+        env = dict.fromkeys(
+            (
+                "RUNNER_TEMP",
+                "GITHUB_REPOSITORY",
+                "GITHUB_SHA",
+                "GITHUB_RUN_ID",
+                "GITHUB_RUN_ATTEMPT",
+                "GITHUB_JOB",
+            ),
+            "provided",
+        )
+        for key in env:
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "identity"):
+                ci_observation.main(["unittest", "tools"], {**env, key: ""})
+
     def test_publication_discovery_and_named_case_share_one_identity(self):
         with tempfile.TemporaryDirectory() as directory:
             repo = GitRepository(directory)
@@ -219,7 +235,7 @@ class CIWorkflowTests(unittest.TestCase):
                 "GITHUB_SHA": repo.base,
             }
             for job, args in (
-                ("test-tools", ["discover", "-s", "Tools/Tests", "-p", "test_*.py"]),
+                ("test-tools", ["tools"]),
                 ("test-web", [name]),
             ):
                 result = subprocess.run(
@@ -369,7 +385,15 @@ class CIWorkflowTests(unittest.TestCase):
                 cwd=repo.root,
                 text=True,
                 capture_output=True,
-                env={"PATH": f"{directory}:{os.environ['PATH']}"},
+                env={
+                    "PATH": f"{directory}:{os.environ['PATH']}",
+                    "RUNNER_TEMP": directory,
+                    "GITHUB_REPOSITORY": "owner/repo",
+                    "GITHUB_SHA": repo.base,
+                    "GITHUB_RUN_ID": "1",
+                    "GITHUB_RUN_ATTEMPT": "1",
+                    "GITHUB_JOB": "test-web",
+                },
             )
             self.assertEqual(result.returncode, 12, result.stderr)
             self.assertEqual(
@@ -1346,7 +1370,7 @@ fi
         # or method by name would break on their next run.
         for workflow in (self.github, self.continued):
             targets = re.findall(
-                r"\bTools\.Tests\.test_\w+(?:\.\w+)*", json.dumps(workflow)
+                r"\bTools\.(?:\w+\.)?Tests\.test_\w+(?:\.\w+)*", json.dumps(workflow)
             )
             self.assertTrue(targets)
             for target in targets:

@@ -9,7 +9,7 @@ from Tools.circleci_pipeline import (
     PendingArchive,
     wait_for_archive,
 )
-from Fixtures.circleci_distribution_fixtures import (
+from Tools.Tests.Fixtures.circleci_distribution_fixtures import (
     PROJECT,
     PIPELINE,
     CircleCIServer,

@@ -28,6 +28,7 @@ from Tools.ci_paths import (
     mr_review_path,
     raw_changes,
     regular_modes,
+    shared_test_path,
     where_tla_spec,
 )
 from Tools.ci_declarations import (
@@ -376,8 +377,17 @@ class Graph:
             patterns.update(roots)
         for pattern in sorted(patterns):
             prefix = _prefix(pattern)
+            # A future file in a group test root can be both a native resource
+            # and a tool test, even when no such resource has landed yet.
+            tool_prefix = shared_test_path(prefix.rstrip("/") + "/")
             if (
-                owns_path(pattern, TLA_ROOT.rstrip("/"))
+                tool_prefix == "Tools/Tests/"
+                or (
+                    prefix != "Tools/SnapshotTests"
+                    and re.fullmatch(r"Tools/[A-Za-z]\w*", prefix)
+                )
+                or independent_input(prefix)
+                or owns_path(pattern, TLA_ROOT.rstrip("/"))
                 or prefix.startswith(TLA_ROOT)
                 or any(
                     owns_path(pattern, rule.root)

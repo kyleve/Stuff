@@ -59,7 +59,7 @@ external agent skills. Those skills are gitignored and absent from a bare checko
 | SwiftFormat lint | `./swiftformat --lint` |
 | Shell lint | `./shellcheck` |
 | Attribution drift | `./attribution --check` |
-| Retained Python tool tests | `python3 -m unittest discover -s Tools/Tests -p 'test_*.py'` |
+| Retained Python tool tests | `python3 -m Tools.Testing.tool_tests --language python` |
 | Agent file sync | `mise exec -- ./sync-agents` (or `--install`) |
 | Git LFS | `apt-get install git-lfs` — required by `.githooks/` |
 | Pre-commit hook | works — `mise exec --` no longer pulls in Tuist |
