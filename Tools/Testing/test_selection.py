@@ -15,6 +15,8 @@ from Tools.CI.ci_paths import (
     INDEPENDENT_INPUTS,
     INSTALLER_SITE,
     MOSAIC_SITE,
+    MR_REVIEW_ROOT,
+    MR_REVIEW_RUNNER,
     TLA_ROOTS,
     documentation_path,
     group_test_root,
@@ -481,7 +483,7 @@ class Graph:
                 # worker. Unit bundles never read the shard plan.
                 owners.update(self.bundles[name] for name in snapshots)
                 tests_only = False
-            if path == "MrReview/App/attribution-sources.json":
+            if path == f"{MR_REVIEW_ROOT}/App/attribution-sources.json":
                 owners.add("target:MrReview")
             generated = installer_input(path, artwork)
             if generated:
@@ -512,10 +514,14 @@ class Graph:
                 mr_review_path(path) or path in {"package.json", "package-lock.json"}
             ):
                 selected.setdefault(MR_REVIEW_HOST, []).append(path)
-                entry["chains"][MR_REVIEW_HOST] = ["MrReview/Tools/test.rb"]
+                entry["chains"][MR_REVIEW_HOST] = [MR_REVIEW_RUNNER]
                 if not owners:
                     if path == "mr-review" or path.startswith(
-                        ("MrReview/API/", "MrReview/Portable/", "MrReview/Tools/")
+                        (
+                            f"{MR_REVIEW_ROOT}/API/",
+                            f"{MR_REVIEW_ROOT}/Portable/",
+                            f"{MR_REVIEW_ROOT}/Tools/",
+                        )
                     ):
                         if not related:
                             entry["kind"] = "host"
@@ -902,7 +908,7 @@ def _select(
         unsafe=unsafe,
         artwork=artwork,
         models=models,
-        review_available=(root / "MrReview/Tools/test.rb").is_file(),
+        review_available=(root / MR_REVIEW_RUNNER).is_file(),
         additions=additions,
         trace=trace,
     )
@@ -952,7 +958,7 @@ def _select(
                 models=models,
                 artwork=artwork,
                 additions=additions,
-                review_available=(root / "MrReview/Tools/test.rb").is_file(),
+                review_available=(root / MR_REVIEW_RUNNER).is_file(),
             )
         )
     if report["unowned_paths"]:

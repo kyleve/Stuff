@@ -105,7 +105,7 @@ class MergedValidationTests(unittest.TestCase):
     def land_mr_review(self):
         self.squash(
             "reader",
-            "MrReview/MrReviewCore/Sources/Example.swift",
+            "Apple/Apps/MrReview/MrReviewCore/Sources/Example.swift",
             "struct Example {}\n",
         )
 

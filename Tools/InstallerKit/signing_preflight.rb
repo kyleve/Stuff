@@ -26,9 +26,13 @@ module InstallerSigningPreflight
     descriptors = JSON.parse(File.read(InstallerSigning::Workflow::DESCRIPTORS))
 
     apps.each do |app|
-      next unless source_available?(source, app['sourceDirectory'])
-
       app_id = app.fetch('id')
+      directory = app['sourceDirectory']
+      # CI also probes the deployed signing workflow. Its old registration
+      # would skip the moved reader and miss invalid build settings.
+      directory = 'Apple/Apps/MrReview/App' if app_id == 'mrreview' && directory == 'MrReview'
+      next unless source_available?(source, directory)
+
       workflow = InstallerSigning::Workflow.new(nil, app: app_id, source: source)
       descriptor = descriptors.fetch(app_id)
       expected = descriptor.fetch('targets').map { |target| target.fetch('name') }.sort

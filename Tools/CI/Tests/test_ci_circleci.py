@@ -288,10 +288,14 @@ class CICircleCITests(unittest.TestCase):
         self.assertEqual(self.diagnostic["reason"], "global_input")
 
     def test_mr_review_and_docs_select_one_mac_until_another_input_changes(self):
-        self.repo.write("MrReview/MrReviewUI/Sources/Reader.swift", "// reader\n")
+        self.repo.write(
+            "Apple/Apps/MrReview/MrReviewUI/Sources/Reader.swift", "// reader\n"
+        )
         head = self.repo.commit()
         self.repo.git("sparse-checkout", "set", "Tools", ".circleci")
-        self.assertFalse((self.repo.root / "MrReview/Tools/test.rb").exists())
+        self.assertFalse(
+            (self.repo.root / "Apple/Apps/MrReview/Tools/test.rb").exists()
+        )
         self.assertEqual(self.request(CI_HEAD_SHA=head)["parameters"], MR_REVIEW)
         self.assertEqual(
             self.request(CI_HEAD_SHA=head, CI_MANUAL_FULL_GATE="true")["parameters"],

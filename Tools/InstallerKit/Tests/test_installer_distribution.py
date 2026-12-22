@@ -655,14 +655,15 @@ finally:
         )
 
         publication = Publication(SHA, 42)
-        for app_id, directory in (("throw", "Throw"), ("mrreview", "MrReview")):
+        for app_id in ("throw", "mrreview"):
             with self.subTest(app=app_id):
                 app = load_app(app_id)
                 tree = [{"path": "Where", "type": "tree"}]
                 fetch = Mock(return_value={"truncated": False, "tree": tree})
                 self.assertFalse(source_available(app, publication, REPO, fetch))
-                tree.append({"path": directory, "type": "tree"})
-                self.assertTrue(source_available(app, publication, REPO, fetch))
+                if app_id == "throw":
+                    tree.append({"path": "Throw", "type": "tree"})
+                    self.assertTrue(source_available(app, publication, REPO, fetch))
                 fetch.reset_mock()
                 self.assertTrue(source_available(app, Retirement(42), REPO, fetch))
                 fetch.assert_not_called()
@@ -671,10 +672,9 @@ finally:
                     source_available(app, publication, REPO, fetch)
 
     def test_nested_app_checks_each_tree_at_the_selected_revision(self):
-        from dataclasses import replace
         from Tools.InstallerKit.installer_distribution import source_available
 
-        app = replace(APP, source_directory="Apple/Apps/Example")
+        app = load_app("mrreview")
         plan = Publication(SHA, 42)
 
         def tree(name, sha, kind="tree"):
@@ -685,11 +685,17 @@ finally:
 
         first = tree("Apple", "c" * 40)
         second = tree("Apps", "d" * 40)
-        fetch = Mock(side_effect=[first, second, tree("Example", "e" * 40)])
+        family = tree("MrReview", "e" * 40)
+        server = Mock(side_effect=[first, second, family, tree("Tools", "f" * 40)])
+        self.assertFalse(source_available(app, plan, REPO, server))
+        fetch = Mock(side_effect=[first, second, family, tree("App", "f" * 40)])
         self.assertTrue(source_available(app, plan, REPO, fetch))
         self.assertEqual(
             [call.args[0] for call in fetch.call_args_list],
-            [f"repos/{REPO}/git/trees/{sha}" for sha in (SHA, "c" * 40, "d" * 40)],
+            [
+                f"repos/{REPO}/git/trees/{sha}"
+                for sha in (SHA, "c" * 40, "d" * 40, "e" * 40)
+            ],
         )
         missing = Mock(side_effect=[first, {"truncated": False, "tree": []}])
         self.assertFalse(source_available(app, plan, REPO, missing))

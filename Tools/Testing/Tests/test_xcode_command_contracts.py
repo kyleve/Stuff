@@ -85,8 +85,8 @@ class XcodeCommandFixture:
             (self.root / "Apple/Shared/Periscope/PeriscopeMacros" / directory).mkdir(
                 parents=True
             )
-        (self.root / "MrReview/Tools").mkdir(parents=True)
-        (self.root / "MrReview/Tools/test.rb").write_text("# host suite\n")
+        (self.root / "Apple/Apps/MrReview/Tools").mkdir(parents=True)
+        (self.root / "Apple/Apps/MrReview/Tools/test.rb").write_text("# host suite\n")
         self._copy(".circleci/test_artifacts.py")
         self._copy(".xcode-version")
         self._write_executable(
@@ -99,7 +99,7 @@ class XcodeCommandFixture:
         (self.root / "Tests").mkdir()
         (self.root / "Tests/Project.swift").write_text(
             'unitTests(name: "ExampleSnapshotTests", sources: .paths(["//Example/SnapshotTests/**"])),\n'
-            'unitTests(name: "MrReviewUISnapshotTests", sources: .paths(["//MrReview/UI/SnapshotTests/**"])),\n'
+            'unitTests(name: "MrReviewUISnapshotTests", sources: .paths(["//Apple/Apps/MrReview/UI/SnapshotTests/**"])),\n'
         )
         self._write_executable(
             self.root / "simulator",
@@ -545,7 +545,9 @@ class XcodeCommandContractTests(unittest.TestCase):
                 else:
                     self.assertIn("generate_attribution_test.rb", fixture.command_log())
                     self.assertIn("upgrade_backup_test.rb", fixture.command_log())
-                    self.assertIn("MrReview/Tools/test.rb", fixture.command_log())
+                    self.assertIn(
+                        "Apple/Apps/MrReview/Tools/test.rb", fixture.command_log()
+                    )
                     self.assertRegex(fixture.command_log(), MACRO_COMMAND)
 
     def test_explicit_mr_review_host_selection(self):
@@ -557,7 +559,8 @@ class XcodeCommandContractTests(unittest.TestCase):
         result = fixture.run("test", "--skip-architecture", "MrReviewHostTests")
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertEqual(
-            "mise exec -- ruby MrReview/Tools/test.rb\n", fixture.command_log()
+            "mise exec -- ruby Apple/Apps/MrReview/Tools/test.rb\n",
+            fixture.command_log(),
         )
 
     def test_last_scope_selector_controls_explicit_mr_review_host(self):
@@ -577,7 +580,7 @@ class XcodeCommandContractTests(unittest.TestCase):
                 )
                 self.assertEqual(0, result.returncode, result.stdout + result.stderr)
                 commands = fixture.command_log()
-                self.assertEqual(host, "MrReview/Tools/test.rb" in commands)
+                self.assertEqual(host, "Apple/Apps/MrReview/Tools/test.rb" in commands)
                 self.assertEqual(
                     not host, "xcodebuild test-without-building" in commands
                 )
@@ -943,7 +946,7 @@ exec /usr/bin/python3 "$@"
         for script in (
             "upgrade_backup_test.rb",
             "generate_attribution_test.rb",
-            "MrReview/Tools/test.rb",
+            "Apple/Apps/MrReview/Tools/test.rb",
         ):
             self.assertNotIn(script, log)
 
