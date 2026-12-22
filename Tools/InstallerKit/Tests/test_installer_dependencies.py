@@ -155,6 +155,27 @@ class ArchiveDependenciesTests(unittest.TestCase):
         self.assertFalse(dirty.unaffected("two", self.before, self.before))
         self.read.assert_not_called()
 
+    def test_archive_ignores_local_package_checkouts_but_rejects_dirty_attribution(
+        self,
+    ):
+        repo = self.repo.copy_for(self)
+        repo.write(".gitignore", ".build/\n")
+        config = "Apple/Apps/One/attribution-sources.json"
+        repo.write(config, json.dumps({"output": "Apple/Apps/One/Report.json"}))
+        base = repo.commit()
+        repo.write("Web/SubwayMosaic/src/editor.ts", "new")
+        head = repo.commit()
+        repo.write(".build/checkouts/Local/attribution-sources.json", "not a report")
+        repo.git("init", ".build/checkouts/Local")
+        repo.write("Untracked/attribution-sources.json", "not a report")
+        self.assertTrue(
+            selection.ArchiveDependencies(repo.root, head).unaffected("one", base, base)
+        )
+        repo.write(config, json.dumps({"output": "Apple/Apps/One/Changed.json"}))
+        self.assertFalse(
+            selection.ArchiveDependencies(repo.root, head).unaffected("one", base, base)
+        )
+
     def test_linked_manifest_in_a_clean_checkout_is_never_evaluated(self):
         repo = self.repo.copy_for(self)
         manifest = repo.root / "Package.swift"

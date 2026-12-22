@@ -145,13 +145,21 @@ class ArchiveDependencies:
                 "-uall",
                 "--",
                 *inputs,
+            )
+            # A recursive ignored-files query also returns unrelated SwiftPM
+            # checkouts. Only tracked configurations enter this trusted graph.
+            or git(
+                "status",
+                "--porcelain",
+                "--untracked-files=no",
+                "--",
                 ":(glob)**/attribution-sources.json",
             )
         ):
             raise ValueError("Unverified checkout")
         package = read_package(self.root, timeout=45)
         graph = NativeGraph.read(package, *read_projects(self.root))
-        graph.add_attribution(attribution_configs(self.root))
+        graph.add_attribution(attribution_configs(self.root, tracked_only=True))
         remote = _remote_products(package)
         if (tuist / "Package.swift").exists():
             remote.update(_tuist_products(self.root, graph, remote))
