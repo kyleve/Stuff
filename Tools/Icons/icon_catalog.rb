@@ -5,7 +5,7 @@ require "json"
 require "open3"
 require "tmpdir"
 
-require_relative "file_transaction"
+require_relative "../file_transaction"
 
 # Plans and transactionally commits Where alternate-icon catalog mutations.
 class IconCatalog

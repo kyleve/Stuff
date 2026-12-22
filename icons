@@ -113,4 +113,4 @@ ROOT="$PWD" MODE="$MODE" DRY_RUN="$DRY_RUN" \
     APP_CATALOG="$APP_CATALOG" PREVIEW_CATALOG="$PREVIEW_CATALOG" MANIFEST="$MANIFEST" \
     PROJECT_MANIFEST="$PROJECT_MANIFEST" \
     LIGHT="$LIGHT" NAME="$NAME" ID="$ID" DARK="$DARK" TINTED="$TINTED" TARGET="$TARGET" \
-    mise exec -- ruby Tools/icon_catalog.rb
+    mise exec -- ruby Tools/Icons/icon_catalog.rb
