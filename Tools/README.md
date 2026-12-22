@@ -1,5 +1,11 @@
 # Stuff Tools
 
+## Standalone reports
+
+[Reports/](Reports/) contains Python modules that read repository or provider data for people. The weekly CI audit and PR change counts live here. Keep their entry points stable with `python3 -m Tools.ci_cost` and `./pr-change-counts`. Keep the corresponding tests directly in [Tests/](Tests/) so the existing test runner discovers them.
+
+Keep shared libraries and code used by builds, validation, publication or generated fixtures outside this directory. For example, the audit reads CircleCI data, but the shared CircleCI transport also serves publication and stays in `Tools/`.
+
 ## Swift layout
 
 `./swiftformat` expands comma-separated enum cases and closure bodies passed to

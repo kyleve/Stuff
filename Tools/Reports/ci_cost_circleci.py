@@ -10,8 +10,8 @@ import subprocess
 from typing import Optional
 from urllib.parse import quote, urlencode
 
-from Tools.ci_cost_selection import selection
 from Tools.circleci_pipeline import uuid
+from Tools.Reports.ci_cost_selection import selection
 
 
 PR_WORKFLOWS = {"Select workflows", "iOS CI"}
