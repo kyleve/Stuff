@@ -24,6 +24,7 @@ struct CalendarInspectionTests {
 
     @Test func tapsRetargetVisibleDatesWithoutStartingADrag() {
         let inspection = CalendarInspection()
+        let initial = inspection.liftTrigger
         let second = first.adding(days: 1)
         inspection.updateDays([
             first: CGRect(x: 20, y: 300, width: 40, height: 44),
@@ -41,6 +42,75 @@ struct CalendarInspectionTests {
         inspection.tap(at: secondPoint)
         #expect(inspection.target?.selection == second)
         #expect(inspection.target?.point == nil)
+        inspection.lift()
+        #expect(inspection.liftTrigger == initial)
+        #expect(!inspection.isPinnedByLift)
+    }
+
+    @Test func stationaryHoldsOnTheSameDateEachPinExactlyOnce() {
+        let inspection = CalendarInspection()
+        let cell = CGRect(x: 20, y: 30, width: 44, height: 44)
+        let press = CGPoint(x: cell.midX, y: cell.midY)
+        inspection.updateDays([first: cell])
+        inspection.updateLayout(layout(offset: 0))
+
+        var expected = inspection.liftTrigger
+        for _ in 0 ..< 2 {
+            inspection.inspect(first, point: press)
+            #expect(!inspection.isPinnedByLift)
+            #expect(inspection.liftTrigger == expected)
+            inspection.lift()
+            expected.fire()
+            #expect(inspection.liftTrigger == expected)
+            #expect(inspection.isPinnedByLift)
+            #expect(inspection.target?.selection == first)
+            #expect(inspection.target?.rect == cell)
+            #expect(inspection.target?.point == nil)
+            inspection.lift()
+            #expect(inspection.liftTrigger == expected)
+        }
+
+        inspection.tap(at: press)
+        #expect(!inspection.isPinnedByLift)
+        #expect(inspection.liftTrigger == expected)
+    }
+
+    @Test func remeasuringThePinnedDayDropsTheEffectWithoutReplayingIt() {
+        let inspection = CalendarInspection()
+        let cell = CGRect(x: 20, y: 30, width: 44, height: 44)
+        let press = CGPoint(x: cell.midX, y: cell.midY)
+        inspection.updateDays([first: cell])
+        inspection.updateLayout(layout(offset: 0))
+        inspection.inspect(first, point: press)
+        inspection.lift()
+        let lifted = inspection.liftTrigger
+        inspection.updateLayout(layout(offset: 10))
+        #expect(!inspection.isPinnedByLift)
+        #expect(inspection.target?.selection == first)
+        #expect(inspection.target?.rect == cell.offsetBy(dx: 0, dy: -10))
+        inspection.updateLayout(layout(offset: 0))
+        inspection.lift()
+        #expect(!inspection.isPinnedByLift)
+        #expect(inspection.liftTrigger == lifted)
+    }
+
+    @Test(arguments: [false, true])
+    func losingTheTrackedCellCancelsTheLift(scrollAway: Bool) {
+        let inspection = CalendarInspection()
+        let initial = inspection.liftTrigger
+        let press = CGPoint(x: 30, y: 40)
+        inspection.updateDays([first: CGRect(x: 20, y: 30, width: 44, height: 44)])
+        inspection.updateLayout(layout(offset: 0))
+        inspection.inspect(first, point: press)
+        #expect(inspection.target?.point == press)
+        if scrollAway {
+            inspection.updateLayout(layout(offset: 100))
+        } else {
+            inspection.updateDays([:])
+        }
+        inspection.lift()
+        #expect(inspection.target == nil)
+        #expect(inspection.liftTrigger == initial)
     }
 
     @Test func onlyMeasuredDaysRespondAndScrubbingRetainsTheLastDateThroughGaps() throws {
@@ -72,6 +142,7 @@ struct CalendarInspectionTests {
         #expect(inspection.previousDay == first)
         #expect(inspection.nextDay == nil)
         inspection.target = nil
+        #expect(!inspection.isPinnedByLift)
         #expect(inspection.returnFocus == .month(first))
     }
 
@@ -99,6 +170,7 @@ struct CalendarInspectionTests {
 
     @Test func cancelledPressCannotReopenOrRestoreFocus() {
         let inspection = CalendarInspection()
+        let initial = inspection.liftTrigger
         inspection.updateDays([first: CGRect(x: 10, y: 30, width: 40, height: 50)])
         inspection.updateLayout(layout(offset: 0))
         let point = CGPoint(x: 20, y: 65)
@@ -106,6 +178,7 @@ struct CalendarInspectionTests {
         inspection.dismiss()
         inspection.drag(to: point)
         inspection.lift()
+        #expect(inspection.liftTrigger == initial)
         #expect(inspection.target == nil)
         #expect(inspection.returnFocus == nil)
     }

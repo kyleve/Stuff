@@ -1,3 +1,4 @@
+import BroadwayCore
 import BroadwayUI
 import Observation
 import SwiftUI
@@ -18,9 +19,11 @@ final class CalendarInspection {
         case idle
         case revealing(CalendarDay)
         case showing(Target)
+        case lifted(Target)
     }
 
     private var state = State.idle
+    private(set) var liftTrigger = EventTrigger()
     var returnFocus: CalendarPresentationState.Target?
 
     /// Measure the grid in content space once per layout. A scroll only changes
@@ -38,7 +41,7 @@ final class CalendarInspection {
         get {
             switch state {
                 case .idle, .revealing: nil
-                case let .showing(item): item
+                case let .showing(item), let .lifted(item): item
             }
         }
         set {
@@ -50,6 +53,15 @@ final class CalendarInspection {
                 state = .idle
                 returnFocus = .month(item.selection.firstOfMonth)
             }
+        }
+    }
+
+    /// A tap or a VoiceOver action can pin the same day again before the
+    /// outline settles. Only the original lift may finish that effect.
+    var isPinnedByLift: Bool {
+        switch state {
+            case .idle, .revealing, .showing: false
+            case .lifted: true
         }
     }
 
@@ -93,11 +105,13 @@ final class CalendarInspection {
                 } else if let item = visibleTarget(day, point: nil) {
                     state = .showing(item)
                 }
-            case let .showing(item):
+            case let .showing(item), let .lifted(item):
                 guard let updated = visibleTarget(item.selection, point: item.point) else {
                     return dismiss()
                 }
-                state = .showing(updated)
+                if updated != item {
+                    state = .showing(updated)
+                }
         }
     }
 
@@ -134,8 +148,10 @@ final class CalendarInspection {
     }
 
     func lift() {
-        guard let item = target, item.point != nil else { return }
-        inspect(item.selection)
+        guard let item = target, item.point != nil,
+              let pinned = visibleTarget(item.selection, point: nil) else { return }
+        state = .lifted(pinned)
+        liftTrigger.fire()
     }
 
     func firstDayToInspect(in month: CalendarDay) -> CalendarDay? {
