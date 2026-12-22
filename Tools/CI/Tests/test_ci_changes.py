@@ -575,6 +575,20 @@ class CIChangesTests(unittest.TestCase):
             with self.subTest(overrides=overrides):
                 self.assertEqual(self.decision(**overrides).selection, "full")
 
+    def test_review_resources_keep_native_coverage_without_widening_nearby_docs(self):
+        self.repo.write(
+            "Apple/Apps/MrReview/MrReviewUI/Sources/ProtocolAssets.md", "Guide"
+        )
+        self.repo.write("Apple/Apps/MrReview/Tools/MacUpdates/Release.md", "Guide")
+        base = self.repo.commit()
+        self.assertTrue(self.decision().skip_validation)
+        for prefix in ci_paths.REVIEW_RESOURCE_ROOTS:
+            with self.subTest(prefix=prefix):
+                self.repo.write(prefix + "Example.md", "Input")
+                head = self.repo.commit()
+                self.assertEqual(self.decision(base=base).selection, "review")
+                base = head
+
     def test_launcher_is_a_product_input_but_review_docs_still_skip(self):
         self.repo.write("Apple/Apps/MrReview/README.md", "Guide")
         self.repo.commit()

@@ -47,6 +47,7 @@ def _command(suite: str) -> str:
         "architecture:lint": "swift run bumper lint . --timings",
         "installer:deployed": "ruby Tools/InstallerKit/signing_preflight.rb installer-controller installer-source",
         "installer:proposed": "ruby Tools/InstallerKit/signing_preflight.rb installer-source installer-source",
+        "MrReviewServer": "tuist xcodebuild build -scheme MrReviewServer (macOS)",
         "MrReviewHostTests": f"ruby {MR_REVIEW_RUNNER}",
         "MrReviewCatalyst": "tuist xcodebuild build -scheme MrReview (Mac Catalyst)",
     }[suite]

@@ -112,7 +112,7 @@ class CIWorkflowTests(unittest.TestCase):
         for key, name in expected["nightly_jobs"].items():
             self.assertEqual(jobs[key]["name"], name)
 
-    def test_github_native_commands_only_execute_host_suites_and_catalyst(self):
+    def test_github_native_commands_only_run_host_tests_and_build_mac_products(self):
         # Keep the list of execution entry points small. The installer can query
         # iOS build settings, and the nightly controller requests CircleCI work.
         commands = [
@@ -133,7 +133,15 @@ class CIWorkflowTests(unittest.TestCase):
                 ("test-macos", "./test --skip-architecture PeriscopeMacrosTests"),
             ],
         )
-        self.assertEqual(len(commands), 4)
+        self.assertEqual(len(commands), 5)
+        job, server = commands[4]
+        self.assertEqual(job, "test-macos")
+        self.assertEqual(
+            " ".join(server.split()),
+            "mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace "
+            '-scheme MrReviewServer -configuration Debug -derivedDataPath "$RUNNER_TEMP/mr-review-server" '
+            "-destination 'platform=macOS,arch=arm64' CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO",
+        )
         job, catalyst = commands[3]
         self.assertEqual(job, "test-macos")
         self.assertEqual(

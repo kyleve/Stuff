@@ -218,6 +218,26 @@ class SelectionPolicyTests(unittest.TestCase):
         self.assertEqual("full", report["mode"])
         self.assertIn("MrReviewHostTests", report["host_tests"])
 
+    def test_server_sources_and_assets_require_a_real_mac_build(self):
+        projects = read_projects(repository_root(__file__))
+        graph = Graph.read({"targets": []}, *projects)
+        for path in (
+            "Apple/Apps/MrReview/Tools/ServerApp/Sources/ServerApp.swift",
+            "Apple/Apps/MrReview/Tools/ServerApp/Resources/ReviewServer.icon/icon.json",
+        ):
+            with self.subTest(path=path):
+                trace = {}
+                report = graph.select([path], trace=trace)
+                self.assertEqual("affected", report["mode"])
+                self.assertEqual([], report["selected"])
+                self.assertEqual(["MrReviewHostTests"], report["host_tests"])
+                self.assertEqual(
+                    ["target:MrReviewServer"], trace[path]["chains"]["MrReviewServer"]
+                )
+                self.assertEqual(
+                    "full", graph.select([path], review_available=False)["mode"]
+                )
+
     def test_mr_review_shared_fixture_reaches_host_and_snapshot_bundle(self):
         projects = read_projects(repository_root(__file__))
         graph = Graph.read({"targets": []}, *projects)

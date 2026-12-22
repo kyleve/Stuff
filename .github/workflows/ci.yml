@@ -402,6 +402,12 @@ jobs:
             -destination 'generic/platform=macOS,variant=Mac Catalyst' CODE_SIGNING_ALLOWED=NO
           xcrun swift Apple/Apps/MrReview/Tools/MacUpdates/VerifyPlugin.swift \
             "$RUNNER_TEMP/mr-review-catalyst/Build/Products/Debug-maccatalyst/MrReview.app"
+      - name: Build Mr Review Server on the Mac
+        if: hashFiles('Apple/Apps/MrReview/Tools/test.rb') != ''
+        run: |
+          mise exec -- tuist xcodebuild build -workspace StuffApps.xcworkspace -scheme MrReviewServer \
+            -configuration Debug -derivedDataPath "$RUNNER_TEMP/mr-review-server" \
+            -destination 'platform=macOS,arch=arm64' CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO
       # Distribution runs main's controller against the exact source SHA.
       - name: Check out installer source
         if: env.RUN_INSTALLER_PREFLIGHT == 'true'

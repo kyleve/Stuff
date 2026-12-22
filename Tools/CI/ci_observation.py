@@ -32,6 +32,7 @@ DIRECT = {
     "SF Symbol lint": "sf-symbols",
     "String Catalog lint": "xcstrings",
     "Attribution report check": "attribution",
+    "Build Mr Review Server on the Mac": "MrReviewServer",
     "Test Mr Review on the Mac": "MrReviewHostTests",
     "Build the shared Mr Review app for Mac Catalyst": "MrReviewCatalyst",
 }
