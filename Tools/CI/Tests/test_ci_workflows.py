@@ -523,7 +523,9 @@ class CIWorkflowTests(unittest.TestCase):
             [f"{directory}/preview.json", f"{directory}/inventory.json"],
         )
 
-    def test_mac_keeps_the_merge_preview_and_inventory_verdicts_separate(self):
+    def test_mac_compares_actual_merge_and_retains_policy_failure_through_full_audit(
+        self,
+    ):
         step = next(
             step
             for step in self.github["jobs"]["test-macos"]["steps"]
