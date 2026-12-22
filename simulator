@@ -168,13 +168,13 @@ indexed_udids() { # every UDID the index knows, whatever checkout it belongs to
 }
 
 registry_write() { # <name> <udid>
-    mise exec -- ruby Tools/simulator_registry.rb record \
+    mise exec -- ruby Tools/Environments/simulator_registry.rb record \
         --registry-dir "$registry_dir" --name "$1" \
         --checkout "$checkout" --udid "$2" --device "$DEVICE" --os "$OS"
 }
 
 registry_forget() { # <name>
-    mise exec -- ruby Tools/simulator_registry.rb forget \
+    mise exec -- ruby Tools/Environments/simulator_registry.rb forget \
         --registry-dir "$registry_dir" --name "$1"
 }
 
@@ -224,7 +224,7 @@ registry_resolution() { # exact ownership decision from all + available inventor
     devices_json="$(all_devices_json)"
     available_json="$(available_devices_json)"
     printf '{"all":%s,"available":%s}\n' "$devices_json" "$available_json" \
-        | mise exec -- ruby Tools/simulator_registry.rb resolve \
+        | mise exec -- ruby Tools/Environments/simulator_registry.rb resolve \
             --registry-dir "$registry_dir" --name "$owned_name" \
             --checkout "$checkout" --device "$DEVICE" --os "$OS" \
             --runtime-key "$runtime_key"
@@ -234,7 +234,7 @@ delete_owned_device() { # exact registry-owned target only
     local devices_json decision action udid
     devices_json="$(all_devices_json)"
     decision="$(printf '%s' "$devices_json" \
-        | mise exec -- ruby Tools/simulator_registry.rb delete-target \
+        | mise exec -- ruby Tools/Environments/simulator_registry.rb delete-target \
             --registry-dir "$registry_dir" --name "$owned_name" \
             --checkout "$checkout" --device "$DEVICE" --os "$OS" \
             --runtime-key "$runtime_key")"
@@ -368,7 +368,7 @@ case "$MODE" in
                         entry_os="$(registry_field "$entry" os)"
                         entry_runtime_key="com.apple.CoreSimulator.SimRuntime.iOS-${entry_os//./-}"
                         if ! prune_decision="$(printf '%s' "$devices_json" \
-                            | mise exec -- ruby Tools/simulator_registry.rb prune-target \
+                            | mise exec -- ruby Tools/Environments/simulator_registry.rb prune-target \
                                 --registry-dir "$registry_dir" --name "$entry_name" \
                                 --runtime-key "$entry_runtime_key")"
                         then

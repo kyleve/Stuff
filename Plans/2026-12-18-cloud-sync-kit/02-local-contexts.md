@@ -6,7 +6,7 @@ A traveler opens a stay editor, changes a date in a sheet, accepts the sheet and
 
 ## One save, two stays
 
-The current [preview](../../Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift) can move a unique neighboring stay that shares an exact endpoint. Suppose the traveler confirms moving the shared travel day from March 10 to March 12. The table shows the proposed visibility. Read each pair as **first stay’s departure / next stay’s arrival**, in March.
+The current [preview](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift) can move a unique neighboring stay that shares an exact endpoint. Suppose the traveler confirms moving the shared travel day from March 10 to March 12. The table shows the proposed visibility. Read each pair as **first stay’s departure / next stay’s arrival**, in March.
 
 | Action | Sheet | Parent editor | Calendar and other committed readers |
 | --- | --- | --- | --- |
@@ -66,7 +66,7 @@ Only `.ready` permits consumers to read, observe or edit history. After loading 
 
 Creating a synced history [requires a connection](03-transport.md#establish-an-empty-history). If the first phone starts offline, report `.needsVerification`. On Retry, join an existing history or [create one with its complete Account tree](03-transport.md#publish-the-first-account-tree) in a single atomic commit. Keep the user context closed during initialization. Verify the complete tree and perform the required catch-up before `.ready`. Local-only stores skip the online step.
 
-For a returning synced store, first check that the app’s declared data version matches the version verified for this copy. A [recent v6 receipt](../../Where/WhereCore/Sources/Compatibility/DataCompatibilityReceipt.swift#L73-L76) cannot admit an app that requires v7. With matching versions, use [time since the last successful sync](03-transport.md#when-can-a-device-edit-offline) to decide whether it needs to check in. A local save cannot refresh `lastSuccessfulSyncAt`. A failed check-in leaves the previous timestamp in force.
+For a returning synced store, first check that the app’s declared data version matches the version verified for this copy. A [recent v6 receipt](../../Apple/Apps/Where/WhereCore/Sources/Compatibility/DataCompatibilityReceipt.swift#L73-L76) cannot admit an app that requires v7. With matching versions, use [time since the last successful sync](03-transport.md#when-can-a-device-edit-offline) to decide whether it needs to check in. A local save cannot refresh `lastSuccessfulSyncAt`. A failed check-in leaves the previous timestamp in force.
 
 If the check is due and cannot complete, report `.needsVerification` with the queue intact. Retry can restore access to the same copy.
 
@@ -86,7 +86,7 @@ On A → B → A, require [first sync](03-transport.md#verify-the-first-download
 
 ### Who authorizes an upgrade?
 
-WhereCore supplies the policy for raising an existing history’s minimum data version. Only an eligible recorder can upgrade automatically. [Where checks](../../Where/WhereUI/Sources/Model/WhereModel.swift#L96-L104) that recording is enabled for this installation and it has Always location permission. GPS stays stopped while the app is locked. An explicit [Wait choice](04-where.md#when-the-tablet-becomes-eligible-to-record) takes precedence.
+WhereCore supplies the policy for raising an existing history’s minimum data version. Only an eligible recorder can upgrade automatically. [Where checks](../../Apple/Apps/Where/WhereUI/Sources/Model/WhereModel.swift#L96-L104) that recording is enabled for this installation and it has Always location permission. GPS stays stopped while the app is locked. An explicit [Wait choice](04-where.md#when-the-tablet-becomes-eligible-to-record) takes precedence.
 
 Any authorized device that supports the new version can upgrade with the traveler’s explicit confirmation. Where presents [the warning and confirmation](04-where.md#when-can-a-tablet-upgrade-an-existing-history). Recording consent is independent.
 
@@ -135,7 +135,7 @@ Each owner controls creation of its children. Changes go through a context. The 
 
 Try storing the owner ID on each member. Query membership through the context. Observers must still see the new members. Test [explicit deletion of an owner](#what-did-the-traveler-delete) separately.
 
-In the [GPS example](WhereModel.swift), `@Owned(.appendOnly)` allows inserts and reads through the same `Members` API. A sample and a [correction](../../Where/WhereCore/Sources/DataResolution/SampleAttributionRevision.swift) have separate identities. Retry an identical insertion and require no change. Reject a different value under the same ID, even via a direct draft or import. Resetting a correction adds a new revision. Where computes the effective attribution when the sample and corrections are available. This rule concerns ordinary edits within a history. It does not prescribe physical retention or override account erasure.
+In the [GPS example](WhereModel.swift), `@Owned(.appendOnly)` allows inserts and reads through the same `Members` API. A sample and a [correction](../../Apple/Apps/Where/WhereCore/Sources/DataResolution/SampleAttributionRevision.swift) have separate identities. Retry an identical insertion and require no change. Reject a different value under the same ID, even via a direct draft or import. Resetting a correction adds a new revision. Where computes the effective attribution when the sample and corrections are available. This rule concerns ordinary edits within a history. It does not prescribe physical retention or override account erasure.
 
 ## Which changes compete?
 
@@ -156,7 +156,7 @@ For each declared to-many relationship, track additions and removals by owner, r
 
 Use that rule for [first region choices](04-where.md#when-two-devices-choose-regions). An explicit pick adds a membership to the shared `Regions` collection. Picking Ontario on one device and Québec on the other leaves both selected. Skipping the picker writes no membership change. Defaults shown in a draft carry no authority to remove another choice.
 
-The member’s model governs edits to its contents. WhereCore still defines the display order. A value such as a [manual day’s set of regions](../../Where/WhereCore/Sources/Days/DayPresence.swift#L12-L19) gets no relationship behavior from its Swift type alone. [Replacing a complete selection](../../Shared/CloudSyncKit/ROADMAP.md#when-should-one-selection-replace-another) remains a possible override.
+The member’s model governs edits to its contents. WhereCore still defines the display order. A value such as a [manual day’s set of regions](../../Apple/Apps/Where/WhereCore/Sources/Days/DayPresence.swift#L12-L19) gets no relationship behavior from its Swift type alone. [Replacing a complete selection](../../Apple/Shared/CloudSyncKit/ROADMAP.md#when-should-one-selection-replace-another) remains a possible override.
 
 ### Does France stay a favorite?
 
@@ -173,7 +173,7 @@ Start each example without France. The phone adds France to favorites at 08:00 U
 
 ## Proposed context API
 
-The store owns infrastructure and exposes a root context. Keep reading, observation and editing on contexts. Root reads see committed values. Offer short transactions for actions and child contexts for longer work. A child can observe its own drafts. Existing [WhereStore](../../Where/WhereCore/Sources/Persistence/WhereStore.swift#L62-L68) nested `perform` calls share one transaction and cannot provide this independently cancelable sheet.
+The store owns infrastructure and exposes a root context. Keep reading, observation and editing on contexts. Root reads see committed values. Offer short transactions for actions and child contexts for longer work. A child can observe its own drafts. Existing [WhereStore](../../Apple/Apps/Where/WhereCore/Sources/Persistence/WhereStore.swift#L62-L68) nested `perform` calls share one transaction and cannot provide this independently cancelable sheet.
 
 Illustrative Swift at the WhereCore boundary once access is ready. Omitted details include error presentation, cancellation and registration. The proposal leaves domain values immutable. An editor can expose ordinary mutable draft fields.
 
@@ -218,7 +218,7 @@ let preview = try await sheet.preview {
 
 When the traveler confirms, `sheet.apply` binds the private action child. A nested action gets its own child. A short write such as `try await root.transaction { try await plan.add(stay) }` uses the same convention. Reading the binding has no save side effect. Keep explicit handles for editing, saving, undo and observation. Validators and merge policies have only their declared inputs.
 
-Try a task-local binding to a short-lived identifier, following the [existing store’s scoped transaction IDs](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L721-L731). Keep the mutable state isolated. Check the operation, admitted copy and permitted access at the point of use. Expire the binding when the operation returns, throws or is cancelled. Restore the enclosing binding on exit. A missing or expired binding must fail without falling back to a parent or root.
+Try a task-local binding to a short-lived identifier, following the [existing store’s scoped transaction IDs](../../Apple/Apps/Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L721-L731). Keep the mutable state isolated. Check the operation, admitted copy and permitted access at the point of use. Expire the binding when the operation returns, throws or is cancelled. Restore the enclosing binding on exit. A missing or expired binding must fail without falling back to a parent or root.
 
 Test two sheets in parallel. Read a different destination in each. Try a write from a preview, a detached call with no binding and an inherited [task-local value](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0311-task-locals.md) used after the scope ends. Reject all three even if another sheet is now open. Verify a nested failure restores the parent and an account switch invalidates both.
 
@@ -244,7 +244,7 @@ Suppose both sheets started with all phone saves through 4 and tablet saves thro
 
 ### Declaring a linked move
 
-The traveler can move a shared day or change just one stay. Matching dates alone cannot tell us which they chose. The caller supplies the confirmed change, including [which stays participate](../../Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift#L72-L81).
+The traveler can move a shared day or change just one stay. Matching dates alone cannot tell us which they chose. The caller supplies the confirmed change, including [which stays participate](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift#L72-L81).
 
 | WhereCore declaration | What it checks |
 | --- | --- |
@@ -252,7 +252,7 @@ The traveler can move a shared day or change just one stay. Matching dates alone
 | Owning model | `PlannedStays` can check rules across its members, such as whether both selected stays belong to this plan. Overlapping stays are allowed. |
 | Action | `MoveSharedDay` declares its mutation, participants, required inputs, validation and failure policy. The two selected endpoints must move together. |
 
-An action can also span separate branches. For example, [Reset to GPS](../../Where/WhereCore/Sources/Journal/DayJournal.swift#L271-L287) clears a manual override and resets the relevant sample corrections together. No extra persisted parent is needed to group that work.
+An action can also span separate branches. For example, [Reset to GPS](../../Apple/Apps/Where/WhereCore/Sources/Journal/DayJournal.swift#L271-L287) clears a manual override and resets the relevant sample corrections together. No extra persisted parent is needed to group that work.
 
 The same action can run in a short transaction. Here `preview` is the proposal the traveler confirmed before starting that transaction.
 
@@ -310,7 +310,7 @@ Try the deliberate gap both across saves and as a second child in the same edito
 
 ### One save, two shared days
 
-**Move both neighbors in one atomic save. Keep the two links independent.** A traveler reschedules the middle stay B and confirms both neighbors in [Where’s preview](../../Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift#L37-L74). These illustrative dates are all in March.
+**Move both neighbors in one atomic save. Keep the two links independent.** A traveler reschedules the middle stay B and confirms both neighbors in [Where’s preview](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayEdit.swift#L37-L74). These illustrative dates are all in March.
 
 | State | Stay A | Stay B | Stay C |
 | --- | --- | --- | --- |
@@ -331,7 +331,7 @@ To check the second link, let the Mac save C’s arrival as March 21 at a later 
 
 ### When to use one action
 
-**Validate the complete reschedule in one action.** Moving B from March 10–15 to 16–20 works whichever date the traveler enters first. Entering arrival first briefly gives 16–15. Those dates can exist in a draft, but cannot form a [valid stay](../../Where/WhereCore/Sources/Forecasting/PlannedStay.swift#L73-L91) or a child commit. Entering departure first gives a valid 10–20 that the traveler never chose to save.
+**Validate the complete reschedule in one action.** Moving B from March 10–15 to 16–20 works whichever date the traveler enters first. Entering arrival first briefly gives 16–15. Those dates can exist in a draft, but cannot form a [valid stay](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStay.swift#L73-L91) or a child commit. Entering departure first gives a valid 10–20 that the traveler never chose to save.
 
 Illustrative Swift for the preview with both neighbors confirmed. Each declaration defines a separate link. The sketch omits the mutation, validators and failure policies.
 
@@ -365,9 +365,9 @@ Repeat with no tablet save, then with the tablet correcting only the [hypothetic
 
 ### What does the decision apply to?
 
-Consider a manual day. GPS recorded Ontario. The phone says “replace the day with Quebec” and the tablet says “add New York.” Suppose a future merge selects the tablet’s “add New York” instruction for the regions. Where’s [reporting rules](../../Where/WhereCore/Sources/Days/DayAggregator.swift#L227-L240) would then count **Ontario and New York**. Carrying over the phone’s instruction to replace GPS would count New York alone. Nobody chose that result.
+Consider a manual day. GPS recorded Ontario. The phone says “replace the day with Quebec” and the tablet says “add New York.” Suppose a future merge selects the tablet’s “add New York” instruction for the regions. Where’s [reporting rules](../../Apple/Apps/Where/WhereCore/Sources/Days/DayAggregator.swift#L227-L240) would then count **Ontario and New York**. Carrying over the phone’s instruction to replace GPS would count New York alone. Nobody chose that result.
 
-The [linked action](#which-fields-does-the-action-link) governs one earlier move. For the manual day, one proposal is to group the [manual entry’s mode](../../Where/WhereCore/Sources/Days/DayPresence.swift#L15-L19) with the regions it qualifies. The note and its author must survive an [independent region edit](../2026-11-29-region-selection/03-manual-day-edits.md#replay-the-offline-cases). Choosing today’s entire manual day as one value could lose that note. Keep compatible additions and leave the choice between competing overrides open.
+The [linked action](#which-fields-does-the-action-link) governs one earlier move. For the manual day, one proposal is to group the [manual entry’s mode](../../Apple/Apps/Where/WhereCore/Sources/Days/DayPresence.swift#L15-L19) with the regions it qualifies. The note and its author must survive an [independent region edit](../2026-11-29-region-selection/03-manual-day-edits.md#replay-the-offline-cases). Choosing today’s entire manual day as one value could lose that note. Keep compatible additions and leave the choice between competing overrides open.
 
 For the linked stays, record the proposed release against the specific move it ends. It could then survive independently of the winning date.
 
@@ -392,7 +392,7 @@ Where.cloudsyncmodel/
 
 In this sketch `Current.json` points to 002. A developer changing the model generates the next snapshot, updates the pointer and adds fixtures. The proposed files can evolve in review. The snapshot and fixtures become immutable on merge to `main`. The pointer can advance. An unrelated change leaves all three untouched.
 
-Include the model’s current declared data version in the snapshot. WhereCore owns that declaration, as it does today with [`DataModelVersion.current`](../../Where/WhereCore/Sources/Compatibility/DataModelVersion.swift#L9-L20). CloudSyncKit uses it as the [starting minimum](03-transport.md#which-data-version-starts-a-history) for a brand-new history. A compatible change can advance the schema revision and leave that number alone. There is no need to construct a historical model to create a fresh store.
+Include the model’s current declared data version in the snapshot. WhereCore owns that declaration, as it does today with [`DataModelVersion.current`](../../Apple/Apps/Where/WhereCore/Sources/Compatibility/DataModelVersion.swift#L9-L20). CloudSyncKit uses it as the [starting minimum](03-transport.md#which-data-version-starts-a-history) for a brand-new history. A compatible change can advance the schema revision and leave that number alone. There is no need to construct a historical model to create a fresh store.
 
 Include stable model and field IDs, encodings, defaults, stable relationship IDs, ownership, cardinality, deletion rules, compatibility requirements and the identities and versions of actions, merge policies, validators, failure policies and [migrations](#migrate-ordinary-domain-objects). Include each validator’s [declared inputs](#what-travels-with-an-edit) so a change to the required evidence gets a compatibility review. Record each group's effective [rule for hidden edits](#when-a-hidden-arrival-can-return), even when it uses the default. Retain retired IDs so an old device's field cannot acquire a new meaning. Omit incidental Swift names, declaration order and build metadata when they have no effect on stored data or behavior.
 
@@ -435,7 +435,7 @@ The fallback supplies a value for reading. It creates no edit, author or timesta
 
 ### Migrate ordinary domain objects
 
-Today a [planned stay](../../Where/WhereCore/Sources/Forecasting/PlannedStay.swift#L82-L91) can arrive and depart on March 10. Suppose a future release represents an exact same-day stay as a planned `DayVisit` and leaves every other stay unchanged. The migration must read the old stay first because the new `PlannedStay` initializer rejects exact same-day stays.
+Today a [planned stay](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStay.swift#L82-L91) can arrive and depart on March 10. Suppose a future release represents an exact same-day stay as a planned `DayVisit` and leaves every other stay unchanged. The migration must read the old stay first because the new `PlannedStay` initializer rejects exact same-day stays.
 
 In this illustration only exact endpoints qualify. An arrival window of March 9–10 and a departure window of March 10–11 still describe a stay, even though they touch. This rule is separate from the color and exclusion examples.
 
@@ -508,7 +508,7 @@ Consider three requests involving the same impossible stay. These illustrative e
 | Starting at 1–10, the phone saves 9–10 and the offline tablet later saves 1–8. | **9–8** | Both authors saved valid stays. The [date policy](#which-dates-should-survive) selects 1–8. The result passes validation. No failure policy runs. |
 | Starting at 9–10, sheet A saves arrival 1 and sheet B saves departure 8. The parent requests undo of A alone. | Removing A while keeping B would give **9–8**. | Refuse the [out-of-order request](#rolling-back-a-child) before merging or validating. Leave the draft at 1–8. |
 
-WhereCore supplies deterministic, side-effect-free rules. A [static validator](README.md#what-crosses-the-boundary) can check the two proposed windows. The existing [PlannedStay.validate()](../../Where/WhereCore/Sources/Forecasting/PlannedStay.swift) also checks each window and the region. Keep those checks, including after decoding. A rule spanning two stays must see both proposed stays and the confirmed scope of the move in one consistent view. It cannot infer a link from equal dates alone.
+WhereCore supplies deterministic, side-effect-free rules. A [static validator](README.md#what-crosses-the-boundary) can check the two proposed windows. The existing [PlannedStay.validate()](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStay.swift) also checks each window and the region. Keep those checks, including after decoding. A rule spanning two stays must see both proposed stays and the confirmed scope of the move in one consistent view. It cannot infer a link from equal dates alone.
 
 CloudSyncKit runs the same domain rules for a sheet save, a short transaction, an outer save and a complete import. For a sheet, check the changes and everything needed to validate them in the parent's draft. The outer save rechecks the surviving tree against the current root. A local failure leaves the receiving context unchanged and creates no commit, notification of a successful save or upload. Keep the draft for correction while permitted. An import keeps unresolved evidence staged and never creates a local edit. [Missing inputs and unsupported versions](#observe-a-result-across-types) must be handled before invoking a policy.
 
@@ -647,7 +647,7 @@ If neither pair is exact, both remain eligible. If only one is exact, a later ap
 - Give each policy the same ordered set for the same evidence, including the [clock rollback](experiment-results.md#when-a-lost-edit-matters). Folding pairs in delivery order can discard a later winner. Require deterministic, side-effect-free rules independent of local time, device identity and arrival order. Check custom rules with permutations and duplicates.
 - Check that every selection came from the offered inputs. Preserve each field's original identity, author and time. Replaying the phone edit alone leaves March 1–8 unchanged and queues no upload.
 - Reopen the store before [extending departure](#when-a-hidden-arrival-can-return). Check all four outcomes after restart and a duplicate phone edit. Compare with [an unseen edit of the same value](03-transport.md#two-deliveries-of-march-9). A retry cannot change the result or its author.
-- Replay the [01b traces](../../Where/Specifications/CloudSyncKitEquivalence/README.md#traces-and-results) against two stores. Keep the full history in one. Reopen the other from the checkpoint alone at each marked step. Compare the actual preview and the IDs the next Save would settle before handing either store a completed decision. When the phone and Mac both chose March 9, dropping just one can leave dates, authors and fallback unchanged.
+- Replay the [01b traces](../../Specifications/Where/CloudSyncKitEquivalence/README.md#traces-and-results) against two stores. Keep the full history in one. Reopen the other from the checkpoint alone at each marked step. Compare the actual preview and the IDs the next Save would settle before handing either store a completed decision. When the phone and Mac both chose March 9, dropping just one can leave dates, authors and fallback unchanged.
 - Reverse the roles. From 1–10, the phone shortens departure to 2 and the offline tablet later moves arrival to 5. The fallback is 5–10. Moving arrival back to 1 after seeing that fallback must keep departure at 10.
 - Separately, roll the clock back before saving a new March 5 arrival from the 1–8 fallback. It must supersede the observed March 9 even with an earlier timestamp. Extending to March 12 then gives **5–12**.
 - Validate the complete result with Where's declared constraints, including linked neighbors. If a required value is unavailable, stage the work and request it. If validation still fails with complete evidence after merging, apply the policies for the remaining failures and preserve the conflict for Where to resolve. Keep the last authorized snapshot or report unavailability. Publish a valid group atomically and notify observers only after durable application.
@@ -710,17 +710,17 @@ A traveler explicitly deletes a planned stay on the phone at 09:00. At 10:00 the
 
 The proposed `.deleteWins` default applies to a deliberate deletion of that object ID committed by an authorized writer. WhereCore identifies what the traveler removed. CloudSyncKit records a tombstone for that identity and resolves the conflict before selecting live fields. Choosing a field from the tablet cannot recreate the stay. If a deletion arrives while the editor is open, a stale Save cannot restore the deleted ID. Recreating the same trip uses a fresh ID.
 
-These are requirements for CloudSyncKit. Today's [manual-day swipe](../2026-11-29-region-selection/06-delete-and-restore-gps.md) can also reset GPS corrections, and [untracking](../../Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L2273-L2285) can affect past reports.
+These are requirements for CloudSyncKit. Today's [manual-day swipe](../2026-11-29-region-selection/06-delete-and-restore-gps.md) can also reset GPS corrections, and [untracking](../../Apple/Apps/Where/WhereCore/Sources/Persistence/SwiftDataStore.swift#L2273-L2285) can affect past reports.
 
 | Action | Required result after sync |
 | --- | --- |
-| [Delete the stay](../../Where/WhereCore/Sources/Forecasting/PlannedStayCoordinator.swift#L86-L92) | The tombstone for the old ID. A replacement with identical dates and a new ID remains visible. |
+| [Delete the stay](../../Apple/Apps/Where/WhereCore/Sources/Forecasting/PlannedStayCoordinator.swift#L86-L92) | The tombstone for the old ID. A replacement with identical dates and a new ID remains visible. |
 | [Delete a manual entry](../2026-11-29-region-selection/06-delete-and-restore-gps.md) | Keep the underlying GPS observations and corrections. Restore to GPS is a separate command. |
 | [Remove a primary region](../2026-11-29-region-selection/02-retain-deselected-regions.md) | The phone removes France while the tablet adds Ontario. France leaves the primary list. Past and future visits to France still count, and Ontario stays on the list even after a retry. |
 
 Explicitly deleting an owner removes its owned descendants, including a child created offline before the tablet learned of the deletion. A reference into another branch gives no such authority. Use a synthetic trip that owns accommodations and references a region. Delete the trip on the phone and add an accommodation on the offline tablet. Neither the old trip nor the new accommodation may appear after both changes arrive. The region survives. Repeat after deleting just the last accommodation. The trip and the tablet’s addition must survive.
 
-A missing row or a storage cleanup supplies no evidence that the traveler requested a deletion. A [conditional removal](../../Shared/CloudSyncKit/ROADMAP.md#when-the-last-accommodation-disappears) depends on whether its condition still holds after merging.
+A missing row or a storage cleanup supplies no evidence that the traveler requested a deletion. A [conditional removal](../../Apple/Shared/CloudSyncKit/ROADMAP.md#when-the-last-accommodation-disappears) depends on whether its condition still holds after merging.
 
 Test both delivery orders, duplicate attempts, restart, and a new reader with only the current records and a verified baseline. Require the same visible result and original deletion identity. Replay both the old delete and edit after recreation. Check that a linked save cannot expose a partial change to a neighbor. Run the [compatibility checks](03-transport.md#compare-the-same-outcomes) before resolving the conflict. The [phase 01 replica](experiment-results.md#two-unresolved-outcomes) held the competing inputs and left the outcome undecided.
 
@@ -735,7 +735,7 @@ let summaries = root.observe { snapshot in
 }
 ```
 
-See [WhereModel.swift](WhereModel.swift) for the coordinator’s display order. Deliver an initial result and subsequent relevant snapshots without missing an intervening update during subscription. Capture all reads for one result at the same local revision. Include inserts and removals that change query membership. Recomputing after every commit is sufficient initially. A slow observer may skip superseded snapshots if it catches up to a complete one. Preserve separate local and external origins for [Where's reconciliation](../../Where/WhereCore/README.md#persistence--writes).
+See [WhereModel.swift](WhereModel.swift) for the coordinator’s display order. Deliver an initial result and subsequent relevant snapshots without missing an intervening update during subscription. Capture all reads for one result at the same local revision. Include inserts and removals that change query membership. Recomputing after every commit is sufficient initially. A slow observer may skip superseded snapshots if it catches up to a complete one. Preserve separate local and external origins for [Where's reconciliation](../../Apple/Apps/Where/WhereCore/README.md#persistence--writes).
 
 After the first sync, use typed references and declared requirements where Where needs them. A missing required member or dependency keeps a commit staged. Report what is pending, retain the last safe result when permitted and allow unrelated complete work. If a query has no safe result, report it as unavailable. Genuinely incompatible active data still triggers the existing lockout. An optional profile can arrive later without suppressing a valid GPS sample. Missing, explicitly cleared and deleted are distinct states.
 
@@ -781,9 +781,9 @@ Measure temporary export bytes for a single GPS sample and a large offline impor
 
 Track [published commit IDs](03-transport.md#which-commits-were-published) separately from the author's observed history. After the trees retire, four published IDs can still take one range (P1–P4) or four (P1, P3, P5, P7). Compare both patterns with the same number of published IDs. Measure bytes and lookup time after reopening, filling gaps and replacing expired copies. Include retired writers. Check that a retry finds its original ID even when no field still uses it.
 
-Encode the same saves twice. Share [one vector per outer commit](#what-each-revision-tells-us) in one run and repeat the writer counters on each edit as in the [phase 01 replica](../../Where/WhereCore/Tests/CloudSyncReplica.swift#L57-L72) in the other. Keep the logical evidence and save boundaries identical. Include one GPS sample per save as well as a large import. Vary writer count, fields per save and how many edits used a different starting revision. Report bytes for shared history and additional evidence separately. Measure reading one object after the original tree retires.
+Encode the same saves twice. Share [one vector per outer commit](#what-each-revision-tells-us) in one run and repeat the writer counters on each edit as in the [phase 01 replica](../../Apple/Apps/Where/WhereCore/Tests/CloudSyncReplica.swift#L57-L72) in the other. Keep the logical evidence and save boundaries identical. Include one GPS sample per save as well as a large import. Vary writer count, fields per save and how many edits used a different starting revision. Report bytes for shared history and additional evidence separately. Measure reading one object after the original tree retires.
 
-Repeat [01's measurements](01-replay.md#what-grows-with-each-save) using disposable files with explicit URLs and sync disabled, following [TemporaryHistoryStore](../../Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L150-L179). Measure the database and sidecars at the same lifecycle point. Report cold open, linked reads, durable save latency, observation delay, memory and disk growth. Include five years of synthetic hourly GPS samples and repeated corrections. Store immutable samples and attachment bytes once where possible.
+Repeat [01's measurements](01-replay.md#what-grows-with-each-save) using disposable files with explicit URLs and sync disabled, following [TemporaryHistoryStore](../../Apple/Apps/Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L150-L179). Measure the database and sidecars at the same lifecycle point. Report cold open, linked reads, durable save latency, observation delay, memory and disk growth. Include five years of synthetic hourly GPS samples and repeated corrections. Store immutable samples and attachment bytes once where possible.
 
 ## Replace an expired copy
 
@@ -795,7 +795,7 @@ Preserve this installation’s effective recording choice across replacement. A 
 
 Check both outcomes after restart. Retaining the local choice creates no new save and cannot revive the expired upload. If the traveler in the first example later signs out while the published preference is still On, the [return rule](04-where.md#should-recording-preferences-sync) applies.
 
-If [`@Local` fields](../../Shared/CloudSyncKit/ROADMAP.md#what-survives-a-forced-resync) are adopted, keep saved local values for the same account, history and logical object on this installation. Test a single save that changed both a shared color and local zoom. After verified replacement, require the published color and this installation’s zoom together, including after restart. Restoring zoom must create no upload or shared revision. Never restore the expired upload or attach local values to a different object with matching contents.
+If [`@Local` fields](../../Apple/Shared/CloudSyncKit/ROADMAP.md#what-survives-a-forced-resync) are adopted, keep saved local values for the same account, history and logical object on this installation. Test a single save that changed both a shared color and local zoom. After verified replacement, require the published color and this installation’s zoom together, including after restart. Restoring zoom must create no upload or shared revision. Never restore the expired upload or attach local values to a different object with matching contents.
 
 Interrupt the replacement on either side of the local transaction. After restart, require either the intact old copy with expired uploads blocked or the complete replacement. A stale editor, upload or callback must neither restore abandoned edits nor clear a new save. Never replay work into a different account or reset history.
 
@@ -861,6 +861,6 @@ Verify the [Q-02](README.md#q-02) date and deletion decisions on disk. Establish
 
 Identify the smallest Where editor and query that exercise the contract. Verify sibling writes through commit, a delayed child, the canceled parent, subscription races, retries and reopening a temporary file. Repeat [#738's competing save](https://github.com/kyleve/Stuff/blob/3a34c65259b6562a2db6f41a3998a8f2c1f2c722/Where/WhereCore/Tests/StoreRemoteChangeSourceTests.swift#L126-L164) on disk. A v6 writer prepares to delete a row. A second writer saves a v7 change to it after the v6 writer's final check but before its delete commits. Reopen the file. Verify the raw v7 payload and requirement survive together, a v6 reader cannot use incompatible data, and retrying cannot reapply the delete. A pre-save check alone failed this test in #738.
 
-When adding the library, follow the [target contract](../../.agents/references/targets.md#targets) and [module documentation rules](../../.agents/references/repository-docs.md). Keep declarations in `Shared/CloudSyncKit`, register the library in `Package.swift` and ordinary tests in `Tests/Project.swift` and `TestSuites.swift`. Decide the macro implementation and physical store after measuring. No app rollout here.
+When adding the library, follow the [target contract](../../.agents/references/targets.md#targets) and [module documentation rules](../../.agents/references/repository-docs.md). Keep declarations in `Apple/Shared/CloudSyncKit`, register the library in `Package.swift` and ordinary tests in `Tests/Project.swift` and `TestSuites.swift`. Decide the macro implementation and physical store after measuring. No app rollout here.
 
 [US-01–04 · R-01–06, R-08–10](README.md#requirements) · [X-01–04](README.md#exclusions)

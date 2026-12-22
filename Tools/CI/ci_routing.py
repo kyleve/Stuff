@@ -1,0 +1,131 @@
+"""Compute the tool and web assignments from Git objects, including sparse checkouts."""
+
+import re
+import subprocess
+
+from Tools.CI.ci_paths import (
+    documentation_path,
+    independent_input,
+    raw_changes,
+    regular_modes,
+    where_tla_spec,
+)
+from Tools.CI.tool_consumers import assignment_errors, tool_comparison
+from Tools.CI.web_selection import web_comparison
+from Tools.repository import test_group
+
+
+def group_names(comparison):
+    """An unknown caller, missing group or unsafe name keeps full discovery."""
+    groups = comparison["groups"]
+    if (
+        comparison["fallback"]
+        or not comparison["omitted"]
+        or not groups
+        or assignment_errors(comparison, groups)
+        or any(
+            not re.fullmatch("[A-Za-z][A-Za-z0-9_]*", name) or name == "all"
+            for name in groups
+        )
+    ):
+        return "all"
+    return " ".join(groups)
+
+
+def proven_executable(path, tools, revision_count):
+    """A mode exception requires evidence at the original path in every tree."""
+    return (
+        revision_count >= 2
+        and not tools["fallback"]
+        and test_group(path) in tools["required"]
+        and tools["modes"].get(path) == ["100755"] * revision_count
+        and not assignment_errors(tools, tools["groups"])
+    )
+
+
+def _inputs(root, base, revision, checkout):
+    from Tools.CI.ci_changes import _git_revision, raw_diff
+
+    # Keep deleted edges and both sides of moves. A squash merge can leave the
+    # original PR head unavailable, so callers may supply the identical landed tree.
+    start = _git_revision(root, "merge-base", "--all", base, revision)
+    changes = dict(raw_changes(raw_diff(root, f"{start}..{revision}")))
+    if checkout != revision or start != base:
+        merged = dict(raw_changes(raw_diff(root, f"{base}..{checkout}")))
+        if changes != merged:
+            raise ValueError("Merge changes the input set")
+    revisions = tuple(dict.fromkeys((start, revision, base, checkout)))
+    tools = tool_comparison(root, changes, *revisions)
+    for path, modes in changes.items():
+        if modes == (b"100755", b"100755") and not proven_executable(
+            path, tools, len(revisions)
+        ):
+            raise ValueError("Unproven executable consumer")
+    return changes, tools
+
+
+def tool_groups(root, base, revision, checkout):
+    try:
+        _, tools = _inputs(root, base, revision, checkout)
+        return group_names(tools)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return "all"
+
+
+def _trace(changes, artwork):
+    from Tools.Testing.test_selection import installer_input
+
+    # The Linux decision concerns web readers only. The Apple target graph
+    # and every iOS exclusion still belong to the Mac.
+    trace = {}
+    for path, modes in changes.items():
+        entry = trace[path] = {"kind": "gap"}
+        if not regular_modes(modes) and not (
+            modes == (b"100755", b"100755") and test_group(path)
+        ):
+            entry["unsafe_mode"] = True
+        if documentation_path(path):
+            entry["kind"] = "documentation"
+        elif where_tla_spec(path):
+            entry["kind"] = "model"
+        elif independent_input(path):
+            entry["kind"] = "independent"
+        elif installer_input(path, artwork):
+            entry.update(kind="owned", generated="installer HTML")
+        elif path.startswith("Apple/") and path.endswith(".swift"):
+            entry["kind"] = "owned"
+    return trace
+
+
+def web_plan(root, *, base, revision, checkout, selection):
+    """Recompute the same site union in setup and the independent verifier."""
+    from Tools.CI.ci_changes import Decision
+    from Tools.Testing.test_selection import registered_artwork
+
+    flags = Decision(selection, "").outputs()
+    tools = {}
+    trace = {}
+    groups = "all"
+    full = selection in {"full", "nightly"} or not base
+    if selection == "reused":
+        # A verified previous attempt has no new inputs. An explicit empty
+        # assignment is still required from this pipeline.
+        full = False
+    elif not full:
+        try:
+            changes, tools = _inputs(root, base, revision, checkout)
+            groups = group_names(tools)
+            trace = _trace(changes, registered_artwork(root, checkout))
+        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+            full = True
+    return web_comparison(
+        root,
+        trace,
+        tools,
+        revision=checkout,
+        full=full,
+        reused=selection == "reused",
+        lint=flags["run_lint"] == "true",
+        publication=flags["run_tools"] == "true"
+        and (groups == "all" or "InstallerKit" in groups.split()),
+    )

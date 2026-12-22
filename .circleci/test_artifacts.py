@@ -9,9 +9,9 @@ import subprocess
 import sys
 
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "Tools"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
-from grouped_tests import GroupedTestSuites
+from Tools.Testing.grouped_tests import GroupedTestSuites
 
 
 REPOSITORY = pathlib.Path(__file__).resolve().parents[1]

@@ -1,6 +1,6 @@
 """Where Development signing fixtures and fake processes; no real credentials or devices.
 
-The fixed app, extension, and export names model Where/archive's contract.
+The fixed app, extension, and export names model Apple/Apps/Where/archive's contract.
 Keep these expected values independent of the production command's implementation.
 """
 

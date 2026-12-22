@@ -11,6 +11,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = Path(".circleci/installer_snapshot_fixture.py")
+INSTALLER_CSS = "Web/InstallerKit/src/styles/site.css"
 
 
 class InstallerSnapshotFixtureCacheTests(unittest.TestCase):
@@ -37,15 +38,19 @@ class InstallerSnapshotFixtureCacheTests(unittest.TestCase):
         self.write(".github/installer-apps.json", json.dumps(registry))
         self.write("art/main.png", "light")
         self.write("art/dark.png", "dark")
-        self.write("Tools/astro_site.py", "# renderer")
+        self.write("Tools/Web/astro_site.py", "# renderer")
         self.write("Tests/Project.swift", "// installer fixture script")
         self.write(".gitignore", ".build/\nnode_modules/\n")
         self.write(
             "Tools/Tests/Fixtures/installer_update_site_snapshots.py",
-            """import json, os, sys
+            f"""import json, os, sys
 from pathlib import Path
 output = Path(sys.argv[sys.argv.index('--output') + 1])
-output.write_text(json.dumps([{'name': 'Example', 'html': Path('art/main.png').read_text()}]))
+html = Path('art/main.png').read_text()
+stylesheet = Path({INSTALLER_CSS!r})
+if stylesheet.is_file():
+    html += '<style>' + stylesheet.read_text() + '</style>'
+output.write_text(json.dumps([dict(name='Example', html=html)]))
 if os.environ.get('FAIL_GENERATOR'):
     raise SystemExit(13)
 """,
@@ -87,14 +92,16 @@ if os.environ.get('FAIL_GENERATOR'):
         before = self.command("key").stdout.strip()
         self.assertRegex(before, r"^[0-9a-f]{64}$")
         self.write("Unrelated.swift", "unrelated")
+        case = self.write("Tools/InstallerKit/Tests/test_site.py", "# tests only")
+        subprocess.run(["git", "add", case], cwd=self.root, check=True)
         self.write(
-            "Tools/InstallerKit/Site/.build/render/package.json", "ignored Astro output"
+            "Web/InstallerKit/.build/render/package.json", "ignored Astro output"
         )
         self.assertEqual(self.command("key").stdout.strip(), before)
         for name in (
             "art/main.png",
             "art/dark.png",
-            "Tools/astro_site.py",
+            "Tools/Web/astro_site.py",
             "Tests/Project.swift",
         ):
             with self.subTest(name=name):
@@ -105,6 +112,63 @@ if os.environ.get('FAIL_GENERATOR'):
         manifest = self.write("NewApp/Web/package.json", "{}")
         subprocess.run(["git", "add", manifest], cwd=self.root, check=True)
         self.assertNotEqual(self.command("key").stdout.strip(), before)
+
+    def test_only_installer_styles_regenerate_the_cached_html(self):
+        editor_css = "Web/SubwayMosaic/src/editor/studio.css"
+
+        def commit(message):
+            # The builder keys tracked inputs. An untracked stylesheet would
+            # make the editor check pass even if its entire workspace leaked in.
+            subprocess.run(
+                ["git", "add", INSTALLER_CSS, editor_css], cwd=self.root, check=True
+            )
+            subprocess.run(
+                [
+                    "git",
+                    "-c",
+                    "core.hooksPath=/dev/null",
+                    "-c",
+                    "commit.gpgsign=false",
+                    "-c",
+                    "user.name=Fixture",
+                    "-c",
+                    "user.email=fixture@example.test",
+                    "commit",
+                    "-qm",
+                    message,
+                ],
+                cwd=self.root,
+                check=True,
+            )
+
+        self.write(INSTALLER_CSS, "body { color: red; }")
+        self.write(editor_css, "body { color: red; }")
+        commit("Track both stylesheets")
+        original = self.command("key").stdout.strip()
+        self.assertIn("fixture miss", self.command("prepare").stdout)
+        self.assertIn(
+            "<style>body { color: red; }</style>",
+            json.loads(self.output.read_text())[0]["html"],
+        )
+
+        self.write(INSTALLER_CSS, "body { color: blue; }")
+        commit("Change installer style")
+        updated = self.command("key").stdout.strip()
+        self.assertNotEqual(updated, original)
+        self.assertIn("fixture miss", self.command("prepare").stdout)
+        rendered = self.output.read_bytes()
+        self.assertIn(
+            "<style>body { color: blue; }</style>", json.loads(rendered)[0]["html"]
+        )
+        receipt = self.receipt.read_bytes()
+        self.assertEqual(json.loads(receipt)["input_sha256"], updated)
+
+        self.write(editor_css, "body { color: blue; }")
+        commit("Change editor style")
+        self.assertEqual(self.command("key").stdout.strip(), updated)
+        self.assertIn("fixture hit", self.command("prepare", FORBID_INSTALL="1").stdout)
+        self.assertEqual(self.output.read_bytes(), rendered)
+        self.assertEqual(self.receipt.read_bytes(), receipt)
 
     def test_hit_across_checkouts_with_different_untracked_bytecode(self):
         bytecode = Path("Tools/InstallerKit/__pycache__/render.pyc")

@@ -8,7 +8,7 @@ A phone starts compacting its database after a commit count or age threshold. Ei
 
 A tablet publishes a correction while the phone is still copying. If the phone replaces the history it sees at the end with the copy it made at the start, the correction disappears. A backup made before the tablet wrote would miss it too.
 
-**Question.** Can any compatible device attempt compaction while every required effect of published work stays recoverable and unpublished offline work survives a forced refresh? The owner requested bounded PlusCal reasoning on December 20. The [earlier model](../../Where/Specifications/CloudSyncKitCommitVisibility/README.md) tests one writer and partial receipt. It has no competing checkpoint publishers or deletion.
+**Question.** Can any compatible device attempt compaction while every required effect of published work stays recoverable and unpublished offline work survives a forced refresh? The owner requested bounded PlusCal reasoning on December 20. The [earlier model](../../Specifications/Where/CloudSyncKitCommitVisibility/README.md) tests one writer and partial receipt. It has no competing checkpoint publishers or deletion.
 
 ## Candidate to challenge
 
@@ -29,7 +29,7 @@ A crash before the request reaches the server poses a second risk. The old head 
 
 ![The tablet adds B after the phone submits a copy of A. Checking only at submission hides B. Checking again at publication rejects the stale copy and keeps both edits.](illustrations/compaction.svg)
 
-This illustrates the [Preflight counterexample](../../Where/Specifications/CloudSyncKitCompaction/README.md#failure-traces-to-replay). A is the original history and B is a new tablet edit. Even a full check at submission is too early. Checking only whether the checkpoint ID changed also fails because the newer history can still use the same checkpoint.
+This illustrates the [Preflight counterexample](../../Specifications/Where/CloudSyncKitCompaction/README.md#failure-traces-to-replay). A is the original history and B is a new tablet edit. Even a full check at submission is too early. Checking only whether the checkpoint ID changed also fails because the newer history can still use the same checkpoint.
 
 **Decision for the next experiment.** Let devices compete to prepare a replacement. Require a conditional publication by every writer. Only a confirmed winner may initiate cleanup of its covered inputs. Keep uncertain candidates intact. No device needed to be the sole compactor. The publication authority still had to compare and replace the head atomically. How to prevent starvation or reclaim abandoned uploads is still open.
 
@@ -37,7 +37,7 @@ Keep the old recoverable data through verification and confirmed publication. Th
 
 ## Verification and limits
 
-- Use the repository [protocol tooling](../../Where/Specifications/README.md) and [verification skill](../../.agents/skills/tla-verify-protocol/SKILL.md). Add a source-only PlusCal concern under `Where/Specifications/CloudSyncKitCompaction` with an opt-in manifest, configurations and mapping. No app, Swift test or live account changes.
+- Use the repository [protocol tooling](../../Specifications/Where/README.md) and [verification skill](../../.agents/skills/tla-verify-protocol/SKILL.md). Add a source-only PlusCal concern under `Specifications/Where/CloudSyncKitCompaction` with an opt-in manifest, configurations and mapping. No app, Swift test or live account changes.
 - Start after a retention trigger with one durable published commit. Vary one and two compaction attempts and one and two independently pending uploads. Separate preparation from publication and cleanup. Include interruption or lost replies, delayed writes, retry and competing proposals. Treat a commit's data and necessary decision evidence as separate, finite obligations. Use an independent record of accepted commits to check recoverability.
 - Challenge the same safety properties with premature deletion, partial replacement, stale publication, ambiguous cleanup and a refresh that drops pending work. Require a named violation and inspect each trace. Check each offline ID independently. It must remain in the durable queue or be covered in full by the current head. Use negated assertions to witness competition, successful resubmission after refresh, recovery and actual deletion. Check types and deadlock. Allow indefinite network delay without assuming eventual success.
 - Run `./tla-check --list` and `./tla-check CloudSyncKitCompaction CloudSyncKitCommitVisibility`. Check the translated model and logs, then `git diff --check` and plan references. Retain the source, cases, bounds, tools, results and proposed regression schedules. Keep generated files under ignored build storage.
@@ -49,4 +49,4 @@ December 20 · design source `96b6f0652` and the owner's compaction discussion. 
 
 [US-01–03 · R-02–05, R-08](README.md#requirements) · [X-01–04](README.md#exclusions)
 
-December 20 · [18 compaction cases](../../Where/Specifications/CloudSyncKitCompaction/README.md#cases-and-results) and nine earlier visibility cases matched the expected outcomes. The candidate exhausted 123 and 94,769 distinct states. Ten weaker designs failed and six schedules were witnessed. The initial run exposed a guard reading the refreshed revision too late. Corrected it and the recovery witness with parallel assignments, checked the generated translation and reran. [Next checks](03-transport.md#check-checkpoint-publication) remain proposed. No Swift, device, storage or CloudKit test ran.
+December 20 · [18 compaction cases](../../Specifications/Where/CloudSyncKitCompaction/README.md#cases-and-results) and nine earlier visibility cases matched the expected outcomes. The candidate exhausted 123 and 94,769 distinct states. Ten weaker designs failed and six schedules were witnessed. The initial run exposed a guard reading the refreshed revision too late. Corrected it and the recovery witness with parallel assignments, checked the generated translation and reran. [Next checks](03-transport.md#check-checkpoint-publication) remain proposed. No Swift, device, storage or CloudKit test ran.

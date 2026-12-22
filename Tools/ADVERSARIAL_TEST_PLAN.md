@@ -27,7 +27,7 @@ functions returned expected values.
 | `flaky` | macOS/Xcode | Xcode results | `FLAKY_TESTS.md` | Test failures are data; build failures abort |
 | `simulator` | macOS/Xcode | simctl, registry | owned simulators | Never deletes an unowned or wrong-runtime device |
 | `icons` | mise Ruby | catalogs, manifest | tracked assets | All-or-nothing mutation |
-| `Where/install` | macOS/Xcode/device | signing and device inventory | physical device | Dry run performs no build/install/launch |
+| `Apple/Apps/Where/install` | macOS/Xcode/device | signing and device inventory | physical device | Dry run performs no build/install/launch |
 | `tla-check` | macOS/Linux-compatible tooling | manifests/specs | retained run artifacts | Pinned tools and honest pass/fail policy |
 | `flyover` | macOS/Xcode for capture, Python 3 and Node for tooling | catalog, generated atlas | generated directory | Export retains recovery material. Preview serves only validated files |
 
@@ -150,7 +150,7 @@ bind to loopback unless the user selects LAN access.
 
 ### Installers
 
-For `Where/install`, cover unset teams and malformed mise configuration;
+For `Apple/Apps/Where/install`, cover unset teams and malformed mise configuration;
 empty, malformed, and schema-shifted `devicectl` JSON; mixed device families;
 no, exact, and ambiguous matches; unusual names; confirmation EOF; list,
 build, install, and launch failures; and a dry-run transcript with no project
@@ -196,7 +196,7 @@ After fixture tests pass, run the smallest real operations:
 - `./profile --tests-only --no-snapshots`
 - `./flaky --suite-runs 1 --iterations 2 --no-update`
 - Icon add and remove dry runs.
-- `./Where/install --dry-run`
+- `./Apple/Apps/Where/install --dry-run`
 
 Then run the repository's full macOS gate:
 

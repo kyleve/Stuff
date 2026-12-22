@@ -17,7 +17,7 @@ struct EnumDecisionRulesTests {
         let source = "var shouldRetry: Bool { \(body) }"
         let report = try evaluate(
             source,
-            path: "Where/WhereUI/Sources/Report.swift",
+            path: "Apple/Apps/Where/WhereUI/Sources/Report.swift",
             component: .whereUI,
         )
         let violation = try #require(report.violations.first)
@@ -28,7 +28,7 @@ struct EnumDecisionRulesTests {
 
         let test = try evaluate(
             source,
-            path: "Where/WhereUI/Tests/ReportTests.swift",
+            path: "Apple/Apps/Where/WhereUI/Tests/ReportTests.swift",
             component: .loggingTests,
         )
         #expect(test.violations.isEmpty)
@@ -49,7 +49,7 @@ struct EnumDecisionRulesTests {
                 return select(item)
             }
             """,
-            path: "Where/WhereUI/Sources/Report.swift",
+            path: "Apple/Apps/Where/WhereUI/Sources/Report.swift",
             component: .whereUI,
         )
         #expect(report.violations.isEmpty)

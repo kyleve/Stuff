@@ -1,0 +1,43 @@
+import { readStreet, streetLink } from '../src/streets/street.ts';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { catalog, collections, matches, searchTerms, series, tryText } from '../src/editor/catalog.ts';
+import { editableLink, readDesign } from '../src/mosaic/links.ts';
+import { bayLink, readBay } from '../src/signs/bay/bay-links.ts';
+import { readSign, signLink } from '../src/signs/sign-links.ts';
+
+void test('every collection has multiple designs and every favorite has a unique key', () => {
+    assert.equal(new Set(catalog.map(item => item.id)).size, catalog.length);
+    for (const group of [...collections, ...series]) {
+        const members = catalog.filter(group.includes);
+        assert.ok(members.length > 1, group.name);
+        const terms = searchTerms(group.name).split(' ');
+        for (const item of members) assert.ok(matches(item, terms), item.name);
+    }
+    assert.equal(searchTerms('72nd Street'), searchTerms('72 St'));
+    assert.equal(searchTerms('VAN NÉSS'), 'van ness');
+    assert.ok(catalog.some(item => item.family === 'wayfinding' && matches(item, searchTerms('72nd St 1/2/3').split(' '))));
+});
+
+void test('preview lettering fits editable links and leaves the original untouched', () => {
+    const address = 'https://example.org/';
+    for (const entry of catalog) {
+        const original = structuredClone(entry.design);
+        const sample = tryText(entry.design, 'Sunset');
+        assert.ok(sample, entry.id);
+        assert.deepEqual(entry.design, original);
+        assert.equal(tryText(entry.design, 'x'.repeat(80)), undefined);
+        assert.equal(tryText(entry.design, '  '), entry.design);
+        if (!('kind' in sample)) {
+            assert.equal(readDesign(new URL(editableLink(sample, address)).hash)?.text, 'SUNSET');
+        } else if (sample.kind === 'street') {
+            assert.deepEqual(readStreet(new URL(streetLink(sample, address)).hash), sample);
+        } else if (sample.kind === 'bay') {
+            assert.equal(readBay(new URL(bayLink(sample, address)).hash)?.name, 'Sunset');
+        } else {
+            const sign = readSign(new URL(signLink(sample, address)).hash);
+            assert.ok(sign);
+            assert.equal(sign.kind === 'wayfinding' ? sign.rows[0].text : sign.name, 'Sunset');
+        }
+    }
+});

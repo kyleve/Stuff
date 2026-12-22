@@ -59,12 +59,12 @@ let package = Package(
                 .product(name: "SwiftSyntaxBuilder", package: "swift-syntax"),
                 .product(name: "SwiftSyntaxMacros", package: "swift-syntax"),
             ],
-            path: "Shared/Periscope/PeriscopeMacros/Sources",
+            path: "Apple/Shared/Periscope/PeriscopeMacros/Sources",
         ),
         .target(
             name: "InstallerKit",
             dependencies: [.target(name: "PeriscopeCore")],
-            path: "Shared/InstallerKit/Sources",
+            path: "Apple/Shared/InstallerKit/Sources",
         ),
         .target(
             name: "InstallerKitUI",
@@ -75,16 +75,16 @@ let package = Package(
                 .target(name: "SnapshotKit"),
                 .product(name: "SFSafeSymbols", package: "SFSafeSymbols"),
             ],
-            path: "Shared/InstallerKitUI/Sources",
+            path: "Apple/Shared/InstallerKitUI/Sources",
             resources: [.process("Resources")],
         ),
         .target(
             name: "CreditKit",
-            path: "Shared/CreditKit/Sources",
+            path: "Apple/Shared/CreditKit/Sources",
         ),
         .target(
             name: "LifecycleKit",
-            path: "Shared/LifecycleKit/Sources",
+            path: "Apple/Shared/LifecycleKit/Sources",
         ),
         .target(
             name: "LifecycleKitUI",
@@ -92,14 +92,14 @@ let package = Package(
                 .target(name: "LifecycleKit"),
                 .product(name: "SFSafeSymbols", package: "SFSafeSymbols"),
             ],
-            path: "Shared/LifecycleKitUI/Sources",
+            path: "Apple/Shared/LifecycleKitUI/Sources",
             resources: [
                 .process("Resources"),
             ],
         ),
         .target(
             name: "JournalKit",
-            path: "Shared/JournalKit/Sources",
+            path: "Apple/Shared/JournalKit/Sources",
         ),
         .target(
             name: "PeriscopeCore",
@@ -107,14 +107,14 @@ let package = Package(
                 .target(name: "JournalKit"),
                 .target(name: "PeriscopeMacros"),
             ],
-            path: "Shared/Periscope/PeriscopeCore/Sources",
+            path: "Apple/Shared/Periscope/PeriscopeCore/Sources",
         ),
         .target(
             name: "PeriscopeUI",
             dependencies: [
                 .target(name: "PeriscopeCore"),
             ],
-            path: "Shared/Periscope/PeriscopeUI/Sources",
+            path: "Apple/Shared/Periscope/PeriscopeUI/Sources",
         ),
         .target(
             name: "PeriscopeTools",
@@ -125,7 +125,7 @@ let package = Package(
                 .target(name: "BroadwayUI"),
                 .product(name: "SFSafeSymbols", package: "SFSafeSymbols"),
             ],
-            path: "Shared/Periscope/PeriscopeTools/Sources",
+            path: "Apple/Shared/Periscope/PeriscopeTools/Sources",
         ),
         .target(
             name: "Inspector",
@@ -133,7 +133,7 @@ let package = Package(
                 .target(name: "BroadwayCore"),
                 .product(name: "SFSafeSymbols", package: "SFSafeSymbols"),
             ],
-            path: "Shared/Inspector/Sources",
+            path: "Apple/Shared/Inspector/Sources",
         ),
         .target(
             name: "Flyover",
@@ -143,11 +143,11 @@ let package = Package(
                 .target(name: "SnapshotKit"),
                 .product(name: "SFSafeSymbols", package: "SFSafeSymbols"),
             ],
-            path: "Shared/Flyover/Sources",
+            path: "Apple/Shared/Flyover/Sources",
         ),
         .target(
             name: "SnapshotKit",
-            path: "Shared/SnapshotKit/Sources",
+            path: "Apple/Shared/SnapshotKit/Sources",
             resources: [.process("Resources")],
         ),
         .target(
@@ -163,18 +163,18 @@ let package = Package(
                 .product(name: "AccessibilitySnapshotCore", package: "AccessibilitySnapshot"),
                 .product(name: "AccessibilitySnapshotPreviews", package: "AccessibilitySnapshot"),
             ],
-            path: "Shared/SnapshotKitTesting/Sources",
+            path: "Apple/Shared/SnapshotKitTesting/Sources",
         ),
         .target(
             name: "TestHostSupport",
-            path: "Shared/TestHostSupport/Sources",
+            path: "Apple/Shared/TestHostSupport/Sources",
         ),
         .target(
             name: "RegionKit",
             dependencies: [
                 .target(name: "PeriscopeCore"),
             ],
-            path: "Where/RegionKit/Sources",
+            path: "Apple/Apps/Where/RegionKit/Sources",
             resources: [
                 .process("Resources/Localizable.xcstrings"),
                 .process("Resources/regions.json"),
@@ -186,7 +186,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Capture", package: "capture-ios"),
             ],
-            path: "Where/WhereCrashReporting/Sources",
+            path: "Apple/Apps/Where/WhereCrashReporting/Sources",
         ),
         .target(
             name: "WhereCore",
@@ -198,12 +198,10 @@ let package = Package(
                 .target(name: "RegionKit"),
                 .product(name: "ZIPFoundation", package: "ZIPFoundation"),
             ],
-            path: "Where/WhereCore/Sources",
+            path: "Apple/Apps/Where/WhereCore/Sources",
             exclude: [
                 "DataResolution/AGENTS.md",
-                "DataResolution/CLAUDE.md",
                 "DataResolution/Flights/AGENTS.md",
-                "DataResolution/Flights/CLAUDE.md",
             ],
             resources: [
                 .process("Resources"),
@@ -216,7 +214,7 @@ let package = Package(
                 .target(name: "WhereCore"),
                 .product(name: "SFSafeSymbols", package: "SFSafeSymbols"),
             ],
-            path: "Where/WherePresentation/Sources",
+            path: "Apple/Apps/Where/WherePresentation/Sources",
             resources: [.process("Resources")],
         ),
         .target(
@@ -230,7 +228,7 @@ let package = Package(
                 .target(name: "WherePresentation"),
                 .product(name: "SFSafeSymbols", package: "SFSafeSymbols"),
             ],
-            path: "Where/WhereWidgetUI/Sources",
+            path: "Apple/Apps/Where/WhereWidgetUI/Sources",
             resources: [.process("Resources")],
         ),
         .target(
@@ -255,7 +253,7 @@ let package = Package(
                 .target(name: "Inspector"),
                 .product(name: "SFSafeSymbols", package: "SFSafeSymbols"),
             ],
-            path: "Where/WhereUI/Sources",
+            path: "Apple/Apps/Where/WhereUI/Sources",
             resources: [
                 .process("Resources"),
             ],
@@ -269,21 +267,21 @@ let package = Package(
                 .target(name: "WherePresentation"),
                 .target(name: "WhereUI"),
             ],
-            path: "Where/WhereIntents/Sources",
+            path: "Apple/Apps/Where/WhereIntents/Sources",
             resources: [
                 .process("Resources"),
             ],
         ),
         .target(
             name: "BroadwayCore",
-            path: "Shared/Broadway/BroadwayCore/Sources",
+            path: "Apple/Shared/Broadway/BroadwayCore/Sources",
         ),
         .target(
             name: "BroadwayUI",
             dependencies: [
                 .target(name: "BroadwayCore"),
             ],
-            path: "Shared/Broadway/BroadwayUI/Sources",
+            path: "Apple/Shared/Broadway/BroadwayUI/Sources",
         ),
         .testTarget(
             name: "PeriscopeMacrosTests",
@@ -315,7 +313,7 @@ let package = Package(
                     condition: .when(platforms: [.macOS]),
                 ),
             ],
-            path: "Shared/Periscope/PeriscopeMacros/Tests",
+            path: "Apple/Shared/Periscope/PeriscopeMacros/Tests",
         ),
     ],
 )

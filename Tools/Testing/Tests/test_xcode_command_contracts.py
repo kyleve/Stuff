@@ -1,0 +1,1245 @@
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import signal
+import stat
+import subprocess
+import tempfile
+import time
+import unittest
+
+
+from Tools.repository import repository_root
+
+
+REPOSITORY = repository_root(__file__)
+MACRO_COMMAND = (
+    r"(?m)^mise exec -- swift test --package-path \.build/periscope-macro-tests/[a-f0-9]+"
+    r" --scratch-path \.build/periscope-macro-tests --force-resolved-versions$"
+)
+
+
+class XcodeCommandFixture:
+    def __init__(self, temporary: str):
+        self.root = Path(temporary) / "repository with spaces ü"
+        self.bin = self.root / "fake bin"
+        self.outside = self.root / "outside cwd"
+        self.home = self.root / "home"
+        self.log = self.root / "commands.log"
+        self.test_work = self.root / "test work"
+        self.profile_work = self.root / "profile work"
+        for directory in (self.bin, self.outside, self.home):
+            directory.mkdir(parents=True, exist_ok=True)
+
+        for command in ("test", "profile", "flaky"):
+            self._copy(command)
+        for module in (
+            "Testing/flaky_results.py",
+            "Testing/grouped_tests.py",
+            "Testing/periscope_macro_package.py",
+            "Testing/profile_results.py",
+            "Testing/snapshot_reports.py",
+            "Testing/tool_tests.py",
+            "Testing/test_runner.py",
+            "Testing/test_selection.py",
+            "CI/ci_suites.py",
+            "CI/ci_routing.py",
+            "CI/ci_web_verifier.py",
+            "CI/web_selection.py",
+            "CI/web_evidence.py",
+            "CI/tool_consumers.py",
+            "CI/ci_controls.py",
+            "CI/ci_observation.py",
+            "CI/ci-validation-jobs.json",
+            "CI/ci_declarations.py",
+            "CI/ci_changes.py",
+            "CI/ci_followup.py",
+            "CI/ci_merge_validation.py",
+            "CI/ci_native_evidence.py",
+            "CI/ci_actions_evidence.py",
+            "CI/ci_decision.py",
+            "circleci_pipeline.py",
+            "CI/ci_paths.py",
+            "TLA/tla_selection.py",
+            "TLA/tla_check.py",
+            "InstallerKit/installer_apps.py",
+            "repository.py",
+            "Testing/xcode_results.py",
+        ):
+            self._copy(f"Tools/{module}")
+        self._copy(".github/installer-apps.json")
+        for app in json.loads((self.root / ".github/installer-apps.json").read_text()):
+            for key in ("icon", "darkIcon"):
+                if relative := app.get("site", {}).get(key):
+                    icon = self.root / relative
+                    icon.parent.mkdir(exist_ok=True, parents=True)
+                    icon.write_bytes(b"fixture")
+        (self.root / ".git").mkdir()
+        (self.root / "Package.swift").write_text("let package = Package()\n")
+        (self.root / "Package.resolved").write_text(
+            '{"pins": [{"identity": "swift-syntax"}]}'
+        )
+        for directory in ("Sources", "Tests"):
+            (self.root / "Apple/Shared/Periscope/PeriscopeMacros" / directory).mkdir(
+                parents=True
+            )
+        (self.root / "MrReview/Tools").mkdir(parents=True)
+        (self.root / "MrReview/Tools/test.rb").write_text("# host suite\n")
+        self._copy(".circleci/test_artifacts.py")
+        self._copy(".xcode-version")
+        self._write_executable(
+            self.root / "ide",
+            "#!/bin/bash\n"
+            'printf "ide %s\\n" "$*" >>"$TOOL_LOG"\n'
+            'exec mise exec -- tuist generate "$@"\n',
+        )
+        self.expected_xcode_version = (self.root / ".xcode-version").read_text().strip()
+        (self.root / "Tests").mkdir()
+        (self.root / "Tests/Project.swift").write_text(
+            'unitTests(name: "ExampleSnapshotTests", sources: .paths(["//Example/SnapshotTests/**"])),\n'
+            'unitTests(name: "MrReviewUISnapshotTests", sources: .paths(["//MrReview/UI/SnapshotTests/**"])),\n'
+        )
+        self._write_executable(
+            self.root / "simulator",
+            "#!/bin/bash\nprintf 'fixture-udid\\n'\n",
+        )
+        (self.root / "signal_child.py").write_text(
+            """import os
+from pathlib import Path
+import signal
+import sys
+import time
+
+def publish(path, value):
+    destination = Path(path)
+    pending = destination.with_name(destination.name + ".tmp")
+    pending.write_text(str(value))
+    pending.replace(destination)
+
+def finish(received, _frame):
+    publish(sys.argv[2], received)
+    raise SystemExit(128 + received)
+
+signal.signal(signal.SIGINT, finish)
+signal.signal(signal.SIGTERM, finish)
+publish(sys.argv[1], os.getpid())
+while True:
+    time.sleep(1)
+"""
+        )
+        self._write_fake_tools()
+
+    def run(self, command: str, *arguments: str, **overrides: str):
+        environment = self.environment(overrides)
+        return subprocess.run(
+            [str(self.root / command), *arguments],
+            cwd=self.outside,
+            env=environment,
+            capture_output=True,
+            text=True,
+        )
+
+    def environment(self, overrides=None):
+        environment = {
+            "HOME": str(self.home),
+            "LC_ALL": "C",
+            "PATH": f"{self.bin}:/usr/bin:/bin",
+            "PROFILE_WORKDIR": str(self.profile_work),
+            "TEST_WORKDIR": str(self.test_work),
+            "TMPDIR": str(self.root / "temporary files"),
+            "TOOL_LOG": str(self.log),
+            "BUILD_STATUS": "0",
+            "MISE_STATUS": "0",
+            "TEST_STATUS": "0",
+            "XCODE_OUTPUT": "passing",
+            "FAKE_XCODE_BUILD": "27B52",
+            "FAKE_XCODE_VERSION": self.expected_xcode_version,
+            "XCRUN_OUTPUT": "valid",
+        }
+        environment.update(overrides or {})
+        Path(environment["TMPDIR"]).mkdir(exist_ok=True)
+        return environment
+
+    def command_log(self) -> str:
+        return self.log.read_text() if self.log.exists() else ""
+
+    def grouped_modules(self):
+        self._write_executable(
+            self.bin / "swift",
+            """#!/bin/bash
+cat >/dev/null
+echo '{"CoreTests":["ReadTests","WriteTests"],"UITests":["ViewTests"]}'
+""",
+        )
+        suites = self.root / "Tuist/ProjectDescriptionHelpers/TestSuites.swift"
+        suites.parent.mkdir(parents=True, exist_ok=True)
+        suites.write_text("""
+public let groupedLibraryTestNames: Set<String> = [
+    "CoreTests",
+    "UITests",
+]
+""")
+        (self.root / "Tests/Project.swift").write_text("""
+let targets = [
+        unitTests(
+            name: "CoreTests",
+            productDependency: "Core",
+            sources: .paths(["//Core/Tests/**"]),
+        ),
+        unitTests(
+            name: "UITests",
+            productDependency: "UI",
+            sources: .paths(["//UI/Tests/**"]),
+        ),
+]
+""")
+        for module, suites in (
+            ("Core", ["ReadTests", "WriteTests"]),
+            ("UI", ["ViewTests"]),
+        ):
+            folder = self.root / module / "Tests"
+            folder.mkdir(parents=True)
+            for suite in suites:
+                (folder / f"{suite}.swift").write_text(
+                    f"struct {suite} {{\n    @Test func works() {{}}\n}}\n"
+                )
+
+    def test_artifacts(self, scheme: str) -> Path:
+        root = self.root / "ci-test-build"
+        products = root / "DerivedData" / "Build" / "Products"
+        built_products = products / "Debug-iphonesimulator"
+        built_products.mkdir(parents=True)
+        xctestrun = products / f"{scheme}_fixture.xctestrun"
+        xctestrun.write_text("")
+        manifest = {
+            "architecture": platform.machine(),
+            "artifactRoot": str(root.resolve()),
+            "builtProducts": str(built_products.relative_to(root)),
+            "checkout": str(self.root.resolve()),
+            "commit": "fixture-commit",
+            "configuration": "Debug",
+            "formatVersion": 2,
+            "productsRoot": str(products.relative_to(root)),
+            "schemes": {scheme: str(xctestrun.relative_to(root))},
+            "sdkBuild": "fixture-sdk-build",
+            "xcodeBuild": "27B52",
+        }
+        (root / "manifest.json").write_text(json.dumps(manifest))
+        return root
+
+    def _copy(self, relative: str) -> None:
+        destination = self.root / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(REPOSITORY / relative, destination)
+
+    def _write_executable(self, path: Path, contents: str) -> None:
+        path.write_text(contents)
+        path.chmod(path.stat().st_mode | stat.S_IXUSR)
+
+    def _write_fake_tools(self) -> None:
+        self._write_executable(
+            self.bin / "git",
+            """#!/bin/bash
+if [ "$*" = "rev-parse HEAD" ]; then
+  printf 'fixture-commit\n'
+  exit 0
+fi
+exit 0
+""",
+        )
+        self._write_executable(
+            self.bin / "mise",
+            """#!/bin/bash
+printf 'mise %s\\n' "$*" >>"$TOOL_LOG"
+if [ "${MISE_STATUS:-0}" -ne 0 ]; then exit "$MISE_STATUS"; fi
+if [[ "$*" == "exec -- swift test "* ]]; then
+  echo 'Host macro tests' >&2
+  echo 'Executed 0 tests, with 0 failures'
+  if [ "${MACRO_TEST_STATUS:-0}" -ne 0 ]; then exit "$MACRO_TEST_STATUS"; fi
+  echo "✔ Test run with ${MACRO_TEST_COUNT:-28} tests in 1 suite passed after 0.1 seconds."
+fi
+exit 0
+""",
+        )
+        self._write_executable(
+            self.bin / "xcodebuild",
+            """#!/bin/bash
+printf 'xcodebuild %s\\n' "$*" >>"$TOOL_LOG"
+if [ "$1" = "test-without-building" ]; then
+  env | grep '^TEST_RUNNER_' >>"$TOOL_LOG"
+fi
+if [ "$*" = "-version" ]; then
+  printf 'Xcode %s\\nBuild version %s\\n' "${FAKE_XCODE_VERSION:?}" "${FAKE_XCODE_BUILD:?}"
+  exit 0
+fi
+case " $* " in
+  *" build-for-testing "*)
+    if [ "${BUILD_STATUS:-0}" -ne 0 ]; then exit "$BUILD_STATUS"; fi
+    derived_data=""
+    scheme=""
+    previous=""
+    for argument in "$@"; do
+      if [ "$previous" = "-derivedDataPath" ]; then derived_data="$argument"; fi
+      if [ "$previous" = "-scheme" ]; then scheme="$argument"; fi
+      previous="$argument"
+    done
+    if [ -n "$derived_data" ]; then
+      mkdir -p "$derived_data/Build/Products/Debug-iphonesimulator"
+      touch "$derived_data/Build/Products/${scheme}_fixture.xctestrun"
+    fi
+    exit 0
+    ;;
+esac
+result=""
+previous=""
+for argument in "$@"; do
+  if [ "$previous" = "-resultBundlePath" ]; then
+    result="$argument"
+    mkdir -p "$result"
+  fi
+  previous="$argument"
+done
+# The test treats a visible PID file as readiness to interrupt this process.
+publish_pid() {
+  printf '%s\\n' "$$" >"$XCODE_PID_FILE.tmp"
+  /bin/mv "$XCODE_PID_FILE.tmp" "$XCODE_PID_FILE"
+}
+case "${XCODE_OUTPUT:-passing}" in
+  passing)
+    printf '◇ Suite ValueTests started\\n'
+    printf '◇ Test works() started\\n'
+    printf '✔ Test works() passed after 0.001 seconds\\n'
+    ;;
+  failed)
+    printf '◇ Suite ValueTests started\\n'
+    printf '◇ Test fails() started\\n'
+    printf '✘ Test fails() failed after 0.001 seconds\\n'
+    ;;
+  zero) printf '** TEST SUCCEEDED **\\n' ;;
+  parameterized)
+    /usr/bin/python3 -c 'print("\\u200b✔ Test values(_:) with 5 test cases passed after 0.2 seconds.")'
+    ;;
+  invalid-bytes)
+    /usr/bin/printf '\\377split output\\n'
+    printf '◇ Test works() started\\n'
+    printf '✔ Test works() passed after 0.001 seconds\\n'
+    ;;
+  pipe-source)
+    publish_pid
+    exec /usr/bin/yes '◇ Test stillRunning() started'
+    ;;
+  hang)
+    trap 'printf INT >"$XCODE_EXIT_MARKER"; exit 130' INT
+    trap 'printf TERM >"$XCODE_EXIT_MARKER"; exit 143' TERM
+    publish_pid
+    if [ "${SPAWN_GRANDCHILD:-0}" = 1 ]; then
+      /usr/bin/python3 "$SIGNAL_CHILD_SCRIPT" \
+        "$XCODE_GRANDCHILD_PID_FILE" "$XCODE_GRANDCHILD_EXIT_MARKER" &
+    fi
+    while :; do
+      printf 'xcodebuild still running\\n'
+      /bin/sleep 0.02
+    done
+    ;;
+esac
+exit "${TEST_STATUS:-0}"
+""",
+        )
+        self._write_executable(
+            self.bin / "xcrun",
+            """#!/bin/bash
+printf 'xcrun %s\\n' "$*" >>"$TOOL_LOG"
+if [ "$*" = "--find swift" ]; then
+  command -v swift
+  exit
+fi
+if [ "$*" = "--sdk iphonesimulator --show-sdk-build-version" ]; then
+  printf 'fixture-sdk-build\\n'
+  exit 0
+fi
+if [ "${XCRUN_OUTPUT:-valid}" = malformed ]; then
+  printf '{'
+  exit 0
+fi
+path=""
+previous=""
+for argument in "$@"; do
+  if [ "$previous" = "--path" ]; then path="$argument"; fi
+  previous="$argument"
+done
+if [[ "$path" == *tight* ]]; then
+  results='["Passed", "Failed"]'
+elif [[ "$path" == *suite* ]]; then
+  results='["Failed"]'
+elif [ "${XCRUN_RESULT:-passed}" = failed ]; then
+  results='["Failed"]'
+else
+  results='["Passed"]'
+fi
+/usr/bin/python3 -c '
+import json, sys
+results = json.loads(sys.argv[1])
+children = [
+    {"nodeType": "Test Case", "name": "works()", "nodeIdentifier": "ValueTests/works()", "result": result, "durationInSeconds": 0.01}
+    for result in results
+]
+print(json.dumps({"testNodes": [{"nodeType": "Unit test bundle", "name": "CoreTests", "children": [{"nodeType": "Test Suite", "name": "ValueTests", "children": children}]}]}))
+' "$results"
+""",
+        )
+
+
+class XcodeCommandContractTests(unittest.TestCase):
+    def fixture(self):
+        temporary = tempfile.TemporaryDirectory(prefix="stuff-xcode-contract-")
+        self.addCleanup(temporary.cleanup)
+        return XcodeCommandFixture(temporary.name)
+
+    def test_macro_suite_runs_directly_through_swiftpm(self):
+        fixture = self.fixture()
+
+        result = fixture.run("test", "--skip-architecture", "PeriscopeMacrosTests")
+
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertRegex(fixture.command_log(), MACRO_COMMAND)
+        self.assertEqual(1, fixture.command_log().count("swift test "))
+        self.assertNotIn("swift build", fixture.command_log())
+        self.assertNotIn("xcrun xctest", fixture.command_log())
+        self.assertNotIn("xcodebuild ", fixture.command_log())
+        self.assertIn(
+            "ruby Apple/Shared/CreditKit/Tools/Tests/generate_attribution_test.rb",
+            fixture.command_log(),
+        )
+        self.assertIn(
+            "ruby Apple/Apps/Where/Tools/Tests/upgrade_backup_test.rb",
+            fixture.command_log(),
+        )
+
+    def test_observed_mac_job_leaves_flyover_to_the_web_worker(self):
+        fixture = self.fixture()
+        shell = fixture.root / "Apple/Shared/Flyover/Tools/Tests/flyover_test.sh"
+        shell.parent.mkdir(parents=True)
+        fixture._write_executable(shell, "#!/bin/bash\nexit 59\n")
+        args = ("test", "--skip-architecture", "PeriscopeMacrosTests")
+        self.assertEqual(59, fixture.run(*args).returncode)
+        result = fixture.run(
+            *args,
+            CI_OBSERVE_SUITES="true",
+            GITHUB_REPOSITORY="owner/Stuff",
+            GITHUB_SHA="fixture-commit",
+            GITHUB_JOB="test-macos",
+            GITHUB_RUN_ID="42",
+            GITHUB_RUN_ATTEMPT="1",
+            RUNNER_TEMP=str(fixture.root),
+        )
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertNotIn("Testing flyover command", result.stdout)
+        rows = (fixture.root / "suite-results.jsonl").read_text().splitlines()
+        self.assertCountEqual(
+            [json.loads(row)["suite"] for row in rows],
+            ["attribution:generator", "backup:upgrader", "PeriscopeMacrosTests"],
+        )
+
+    def test_host_regression_failure_fails_the_command(self):
+        fixture = self.fixture()
+
+        result = fixture.run(
+            "test",
+            "--skip-architecture",
+            "PeriscopeMacrosTests",
+            MACRO_TEST_STATUS="47",
+        )
+
+        self.assertEqual(47, result.returncode, result.stdout + result.stderr)
+        self.assertIn("Failed (exit 47)", result.stdout)
+        self.assertIn(
+            "Host macro tests",
+            (fixture.test_work / "PeriscopeMacrosTests.log").read_text(),
+        )
+
+    def test_macro_log_failure_preserves_a_failing_test_status(self):
+        for status, expected in ((47, 47), (0, 1)):
+            with self.subTest(status=status):
+                fixture = self.fixture()
+                (fixture.test_work / "PeriscopeMacrosTests.log").mkdir(parents=True)
+                result = fixture.run(
+                    "test",
+                    "--skip-architecture",
+                    "PeriscopeMacrosTests",
+                    MACRO_TEST_STATUS=str(status),
+                )
+                self.assertEqual(
+                    expected, result.returncode, result.stdout + result.stderr
+                )
+                self.assertIn("PeriscopeMacrosTests.log", result.stderr)
+                self.assertIn(f"Failed (exit {expected})", result.stdout)
+
+    def test_artifact_producer_can_delegate_host_checks_without_dropping_schemes(self):
+        for skip_host_tests, macro_status in ((False, 0), (False, 47), (True, 0)):
+            with self.subTest(
+                skip_host_tests=skip_host_tests, macro_status=macro_status
+            ):
+                fixture = self.fixture()
+                fixture.grouped_modules()
+                artifacts = fixture.root / "ci test build"
+                arguments = [
+                    "--everything",
+                    "--skip-architecture",
+                    "--no-generate",
+                    "--build-artifacts",
+                    str(artifacts),
+                ]
+                if skip_host_tests:
+                    arguments.append("--skip-host-tests")
+
+                result = fixture.run(
+                    "test",
+                    *arguments,
+                    MISE_STATUS="127" if skip_host_tests else "0",
+                    MACRO_TEST_STATUS=str(macro_status),
+                )
+
+                self.assertEqual(
+                    macro_status, result.returncode, result.stdout + result.stderr
+                )
+                manifest = json.loads((artifacts / "manifest.json").read_text())
+                self.assertEqual(
+                    {"Stuff-iOS-FullTests", "StuffSnapshotTests"},
+                    set(manifest["schemes"]),
+                )
+                self.assertIn(
+                    "-destination generic/platform=iOS Simulator", fixture.command_log()
+                )
+                self.assertNotIn("test-without-building", fixture.command_log())
+                if skip_host_tests:
+                    self.assertNotIn("mise ", fixture.command_log())
+                    self.assertNotIn("swift test", fixture.command_log())
+                else:
+                    self.assertRegex(fixture.command_log(), MACRO_COMMAND)
+                    self.assertIn("generate_attribution_test.rb", fixture.command_log())
+
+    def test_unit_scope_keeps_host_regressions_unless_explicitly_delegated(self):
+        for skip_host_tests in (False, True):
+            with self.subTest(skip_host_tests=skip_host_tests):
+                fixture = self.fixture()
+                arguments = [
+                    "--all",
+                    "--skip-architecture",
+                    "--no-generate",
+                    "--no-build",
+                ]
+                if skip_host_tests:
+                    arguments.append("--skip-host-tests")
+
+                result = fixture.run(
+                    "test", *arguments, MISE_STATUS="127" if skip_host_tests else "0"
+                )
+
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+                self.assertIn("test-without-building -workspace", fixture.command_log())
+                if skip_host_tests:
+                    self.assertNotIn("mise ", fixture.command_log())
+                    self.assertNotIn("swift test", fixture.command_log())
+                else:
+                    self.assertIn("generate_attribution_test.rb", fixture.command_log())
+                    self.assertIn("upgrade_backup_test.rb", fixture.command_log())
+                    self.assertIn("MrReview/Tools/test.rb", fixture.command_log())
+                    self.assertRegex(fixture.command_log(), MACRO_COMMAND)
+
+    def test_explicit_mr_review_host_selection(self):
+        fixture = self.fixture()
+        result = fixture.run("test", "--skip-host-tests", "MrReviewHostTests")
+        self.assertEqual(1, result.returncode)
+        self.assertIn("requires host tests", result.stderr)
+        self.assertEqual("", fixture.command_log())
+        result = fixture.run("test", "--skip-architecture", "MrReviewHostTests")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertEqual(
+            "mise exec -- ruby MrReview/Tools/test.rb\n", fixture.command_log()
+        )
+
+    def test_last_scope_selector_controls_explicit_mr_review_host(self):
+        for arguments, host in (
+            (["MrReviewHostTests", "--snapshots"], False),
+            (["--snapshots", "MrReviewHostTests"], True),
+            (["MrReviewHostTests", "--all", "--skip-host-tests"], False),
+        ):
+            with self.subTest(arguments=arguments):
+                fixture = self.fixture()
+                result = fixture.run(
+                    "test",
+                    "--skip-architecture",
+                    "--no-generate",
+                    "--no-build",
+                    *arguments,
+                )
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+                commands = fixture.command_log()
+                self.assertEqual(host, "MrReview/Tools/test.rb" in commands)
+                self.assertEqual(
+                    not host, "xcodebuild test-without-building" in commands
+                )
+
+    def test_explicit_macro_selection_rejects_disabled_host_tests_before_tools(self):
+        for arguments in (
+            ("--skip-host-tests", "PeriscopeMacrosTests"),
+            ("--test-artifacts", "unused", "PeriscopeMacrosTests"),
+        ):
+            with self.subTest(arguments=arguments):
+                fixture = self.fixture()
+
+                result = fixture.run("test", *arguments)
+
+                self.assertEqual(1, result.returncode)
+                self.assertIn(
+                    "PeriscopeMacrosTests requires host tests to be enabled",
+                    result.stderr,
+                )
+                self.assertEqual("", fixture.command_log())
+
+    def test_macro_suite_rejects_empty_run_even_if_stale_bundle_exists(self):
+        fixture = self.fixture()
+        stale = fixture.root / ".build/stale/Products/Debug/PeriscopeMacrosTests.xctest"
+        stale.mkdir(parents=True)
+
+        result = fixture.run(
+            "test",
+            "--skip-architecture",
+            "PeriscopeMacrosTests",
+            MACRO_TEST_COUNT="0",
+        )
+
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn("no tests for PeriscopeMacrosTests", result.stderr)
+        self.assertNotIn("xcrun xctest", fixture.command_log())
+
+    def test_missing_macro_pin_is_logged_and_prevents_swiftpm_execution(self):
+        fixture = self.fixture()
+        (fixture.root / "Package.resolved").write_text('{"pins": []}')
+
+        result = fixture.run("test", "--skip-architecture", "PeriscopeMacrosTests")
+
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn("Expected one swift-syntax pin", result.stdout)
+        self.assertIn(
+            "Expected one swift-syntax pin",
+            (fixture.test_work / "PeriscopeMacrosTests.log").read_text(),
+        )
+        self.assertNotIn("swift test", fixture.command_log())
+        self.assertFalse((fixture.root / ".build/periscope-macro-tests").exists())
+
+    def test_snapshot_run_rejects_a_different_xcode_minor_before_generation(self):
+        fixture = self.fixture()
+
+        result = fixture.run(
+            "test",
+            "--snapshots",
+            "--skip-architecture",
+            "--no-generate",
+            "--no-build",
+            FAKE_XCODE_VERSION="27.1",
+            FAKE_XCODE_BUILD="27A5228h",
+        )
+
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn(
+            f"snapshot tests require Xcode {fixture.expected_xcode_version}",
+            result.stderr,
+        )
+        self.assertNotIn("test-without-building", fixture.command_log())
+
+    def test_snapshot_run_accepts_builds_and_patches_of_the_same_minor(self):
+        for version, build in [
+            ("27.2", "27B48"),
+            ("27.2", "27B52"),
+            ("27.2.1", "27B99"),
+        ]:
+            with self.subTest(version=version, build=build):
+                fixture = self.fixture()
+                result = fixture.run(
+                    "test",
+                    "--snapshots",
+                    "--skip-architecture",
+                    "--no-generate",
+                    "--no-build",
+                    FAKE_XCODE_VERSION=version,
+                    FAKE_XCODE_BUILD=build,
+                )
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+                self.assertIn("test-without-building", fixture.command_log())
+
+    def test_unit_run_does_not_require_the_snapshot_xcode_build(self):
+        fixture = self.fixture()
+
+        result = fixture.run(
+            "test",
+            "--skip-architecture",
+            "--no-generate",
+            "--no-build",
+            "CoreTests",
+            FAKE_XCODE_VERSION="27.1",
+            FAKE_XCODE_BUILD="27A5228h",
+        )
+
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertNotIn("xcodebuild -version", fixture.command_log())
+
+    def test_unit_run_does_not_require_the_flyover_command_fixture(self):
+        fixture = self.fixture()
+
+        result = fixture.run(
+            "test",
+            "--skip-architecture",
+            "--no-generate",
+            "--no-build",
+            "CoreTests",
+        )
+
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertNotIn("Testing flyover command", result.stdout)
+
+    def test_artifact_consumer_skips_host_checks_owned_by_a_separate_invocation(self):
+        fixture = self.fixture()
+        artifacts = fixture.test_artifacts("Stuff-iOS-Tests")
+        flyover_fixture = (
+            fixture.root / "Apple/Shared/Flyover/Tools/Tests/flyover_test.sh"
+        )
+        flyover_fixture.parent.mkdir(parents=True)
+        fixture._write_executable(flyover_fixture, "#!/bin/bash\nexit 99\n")
+
+        result = fixture.run(
+            "test",
+            "--all",
+            "--skip-architecture",
+            "--test-artifacts",
+            str(artifacts),
+            "--shared",
+            MISE_STATUS="127",
+        )
+
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertNotIn("mise ", fixture.command_log())
+        self.assertNotIn("Testing flyover command", result.stdout)
+        self.assertIn("test-without-building -xctestrun", fixture.command_log())
+
+    def test_grouped_artifacts_expand_module_filters_without_running_other_modules(
+        self,
+    ):
+        fixture = self.fixture()
+        fixture.grouped_modules()
+        artifacts = fixture.root / "ci-test-build"
+        build = fixture.run(
+            "test",
+            "--all",
+            "--no-generate",
+            "--skip-architecture",
+            "--skip-host-tests",
+            "--build-artifacts",
+            str(artifacts),
+        )
+        self.assertEqual(0, build.returncode, build.stdout + build.stderr)
+        manifest = json.loads((artifacts / "manifest.json").read_text())
+        self.assertEqual(
+            {
+                "ReadTests": "CoreTests",
+                "WriteTests": "CoreTests",
+                "ViewTests": "UITests",
+            },
+            manifest["groupedSuiteOwners"],
+        )
+        fixture.log.write_text("")
+        paths = fixture.root / "selected modules.txt"
+        paths.write_text("CoreTests\n")
+        result = fixture.run(
+            "test",
+            "--skip-architecture",
+            "--test-artifacts",
+            str(artifacts),
+            "--only-file",
+            str(paths),
+        )
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        command = fixture.command_log()
+        self.assertIn("test-without-building -xctestrun", command)
+        self.assertIn("-only-testing:GroupedLibraryTests/ReadTests", command)
+        self.assertIn("-only-testing:GroupedLibraryTests/WriteTests", command)
+        self.assertNotIn("-only-testing:GroupedLibraryTests/ViewTests", command)
+        self.assertNotIn("xcrun --find swift", command)
+
+        result = fixture.run(
+            "test",
+            "--skip-architecture",
+            "--test-artifacts",
+            str(artifacts),
+            "--only",
+            "CoreTests/ViewTests",
+        )
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("CoreTests has no grouped test suite", result.stderr)
+        self.assertEqual(
+            1, fixture.command_log().count("test-without-building -xctestrun")
+        )
+
+        # Never map a filtered artifact using suites from a different build.
+        del manifest["groupedSuiteOwners"]
+        (artifacts / "manifest.json").write_text(json.dumps(manifest))
+        result = fixture.run(
+            "test",
+            "--skip-architecture",
+            "--test-artifacts",
+            str(artifacts),
+            "--only",
+            "UITests/ViewTests",
+        )
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("groupedSuiteOwners", result.stderr)
+        self.assertNotIn("xcrun --find swift", fixture.command_log())
+        self.assertEqual(
+            1, fixture.command_log().count("test-without-building -xctestrun")
+        )
+
+    def test_runner_forwards_snapshot_and_flyover_settings_without_resource_paths(self):
+        fixture = self.fixture()
+        export_directory = str(fixture.root / "Flyover output")
+        result = fixture.run(
+            "test",
+            "--skip-architecture",
+            "--no-generate",
+            "--no-build",
+            "--snapshots",
+            "--record",
+            "never",
+            "--timings",
+            "--review",
+            SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER="2",
+            FLYOVER_EXPORT_DIRECTORY=export_directory,
+        )
+
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertCountEqual(
+            [
+                "TEST_RUNNER_SNAPSHOT_RECORD=never",
+                "TEST_RUNNER_SNAPSHOT_TIMING=1",
+                "TEST_RUNNER_SNAPSHOT_DIFF=1",
+                "TEST_RUNNER_SNAPSHOT_SETTLE_TIMEOUT_MULTIPLIER=2",
+                f"TEST_RUNNER_FLYOVER_EXPORT_DIRECTORY={export_directory}",
+            ],
+            [
+                line
+                for line in fixture.command_log().splitlines()
+                if line.startswith("TEST_RUNNER_")
+            ],
+        )
+
+    def test_test_preserves_xcode_failure_through_the_progress_pipeline(self):
+        fixture = self.fixture()
+
+        result = fixture.run(
+            "test",
+            "--skip-architecture",
+            "--no-generate",
+            "--no-build",
+            "CoreTests",
+            TEST_STATUS="41",
+            XCODE_OUTPUT="failed",
+            XCRUN_RESULT="failed",
+        )
+
+        self.assertEqual(41, result.returncode, result.stdout + result.stderr)
+        self.assertIn("1 tests", result.stdout)
+        self.assertIn("1 failed", result.stdout)
+        self.assertIn("Failed (exit 41)", result.stdout)
+
+    def test_test_rejects_a_successful_xcode_run_that_matched_zero_tests(self):
+        fixture = self.fixture()
+
+        result = fixture.run(
+            "test",
+            "--skip-architecture",
+            "--no-generate",
+            "--no-build",
+            "CoreTests",
+            XCODE_OUTPUT="zero",
+        )
+
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn("this run matched no tests", result.stdout)
+
+    def test_parameterized_only_selection_is_not_reported_as_empty(self):
+        fixture = self.fixture()
+
+        result = fixture.run(
+            "test",
+            "--skip-architecture",
+            "--no-generate",
+            "--no-build",
+            "CoreTests",
+            XCODE_OUTPUT="parameterized",
+        )
+
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("1 tests", result.stdout)
+        self.assertNotIn("this run matched no tests", result.stdout)
+
+    def test_test_tolerates_unexpected_output_bytes_without_losing_test_counts(self):
+        fixture = self.fixture()
+
+        result = fixture.run(
+            "test",
+            "--skip-architecture",
+            "--no-generate",
+            "--no-build",
+            "CoreTests",
+            XCODE_OUTPUT="invalid-bytes",
+        )
+
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("1 tests", result.stdout)
+
+    def test_test_surfaces_a_progress_process_failure_after_xcode_succeeds(self):
+        fixture = self.fixture()
+        fixture._write_executable(
+            fixture.bin / "python3",
+            """#!/bin/bash
+if [[ " $* " == *" -m Tools.Testing.test_runner progress "* ]]; then
+  /bin/cat >/dev/null
+  exit 52
+fi
+exec /usr/bin/python3 "$@"
+""",
+        )
+
+        result = fixture.run(
+            "test",
+            "--skip-architecture",
+            "--no-generate",
+            "--no-build",
+            "CoreTests",
+        )
+
+        self.assertEqual(52, result.returncode, result.stdout + result.stderr)
+        self.assertIn("Failed (exit 52)", result.stdout)
+
+    def test_focused_mr_review_builds_only_its_two_schemes(self):
+        fixture = self.fixture()
+        result = fixture.run(
+            "test",
+            "--skip-architecture",
+            "--no-generate",
+            "MrReviewCoreTests",
+            "MrReviewUITests",
+            "MrReviewTests",
+            "MrReviewUISnapshotTests",
+            "--record",
+            "never",
+        )
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        log = fixture.command_log()
+        for scheme in ("MrReview-iOS-Tests", "MrReviewSnapshotTests"):
+            self.assertEqual(log.count(f"-scheme {scheme} "), 2, log)
+        self.assertNotIn("-scheme Stuff", log)
+        for script in (
+            "upgrade_backup_test.rb",
+            "generate_attribution_test.rb",
+            "MrReview/Tools/test.rb",
+        ):
+            self.assertNotIn(script, log)
+
+    def test_mr_review_retry_preserves_filters_and_mixed_runs_keep_shared_schemes(self):
+        for arguments, scheme, identifier in (
+            (
+                ["--only", "MrReviewTests/Links"],
+                "MrReview-iOS-Tests",
+                "MrReviewTests/Links",
+            ),
+            (
+                ["--snapshots", "--only", "MrReviewUISnapshotTests/Reader"],
+                "MrReviewSnapshotTests",
+                "MrReviewUISnapshotTests/Reader",
+            ),
+            (["MrReviewTests", "CoreTests"], "Stuff-iOS-Tests", "MrReviewTests"),
+            (
+                ["ExampleSnapshotTests", "MrReviewUISnapshotTests"],
+                "StuffSnapshotTests",
+                "MrReviewUISnapshotTests",
+            ),
+        ):
+            with self.subTest(arguments=arguments):
+                fixture = self.fixture()
+                result = fixture.run(
+                    "test",
+                    "--skip-architecture",
+                    "--skip-host-tests",
+                    "--no-generate",
+                    "--no-build",
+                    *arguments,
+                )
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+                log = fixture.command_log()
+                self.assertNotIn("build-for-testing", log)
+                self.assertIn(f"-scheme {scheme} ", log)
+                self.assertIn(f"-only-testing:{identifier}", log)
+
+    def test_mr_review_snapshot_shard_still_uses_aggregate_artifacts(self):
+        fixture = self.fixture()
+        artifacts = fixture.test_artifacts("StuffSnapshotTests")
+        assignment = fixture.root / "assignment.txt"
+        assignment.write_text("MrReviewUISnapshotTests/Reader\n")
+        result = fixture.run(
+            "test",
+            "--snapshots",
+            "--skip-architecture",
+            "--test-artifacts",
+            str(artifacts),
+            "--only-file",
+            str(assignment),
+        )
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        log = fixture.command_log()
+        self.assertIn("StuffSnapshotTests_fixture.xctestrun", log)
+        self.assertIn(f"@{assignment}", log)
+        self.assertNotIn("-scheme MrReview", log)
+
+    def test_test_keeps_legacy_last_scope_selector_precedence(self):
+        bundles_last = self.fixture()
+        result = bundles_last.run(
+            "test",
+            "--skip-architecture",
+            "--no-generate",
+            "--no-build",
+            "--all",
+            "CoreTests",
+        )
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("-only-testing:CoreTests", bundles_last.command_log())
+        self.assertIn("-scheme Stuff-iOS-Tests", bundles_last.command_log())
+
+        all_last = self.fixture()
+        result = all_last.run(
+            "test",
+            "--skip-architecture",
+            "--no-generate",
+            "--no-build",
+            "CoreTests",
+            "--all",
+        )
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertNotIn("-only-testing:CoreTests", all_last.command_log())
+        self.assertIn("-scheme Stuff-iOS-FullTests", all_last.command_log())
+
+        filtered = self.fixture()
+        result = filtered.run(
+            "test",
+            "--skip-architecture",
+            "--no-generate",
+            "--no-build",
+            "--all",
+            "--only",
+            "CoreTests/ValueTests",
+        )
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("-scheme Stuff-iOS-Tests", filtered.command_log())
+        self.assertNotIn("-scheme Stuff-iOS-FullTests", filtered.command_log())
+        self.assertIn("-only-testing:CoreTests/ValueTests", filtered.command_log())
+
+        snapshots_last = self.fixture()
+        result = snapshots_last.run(
+            "test",
+            "--skip-architecture",
+            "--no-generate",
+            "--no-build",
+            "--all",
+            "--snapshots",
+        )
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("-scheme StuffSnapshotTests", snapshots_last.command_log())
+
+    def test_public_usage_errors_do_not_reach_xcode_dependencies(self):
+        scenarios = [
+            ("test", ("--unknown",)),
+            ("test", ("--device",)),
+            ("profile", ("--unknown",)),
+            ("profile", ("--top",)),
+            ("flaky", ("--unknown",)),
+            ("flaky", ("--iterations",)),
+        ]
+        for command, arguments in scenarios:
+            with self.subTest(command=command, arguments=arguments):
+                fixture = self.fixture()
+                result = fixture.run(command, *arguments)
+
+                self.assertNotEqual(0, result.returncode)
+                self.assertEqual("", fixture.command_log())
+
+    def test_unlaunchable_xcodebuild_surfaces_shell_compatible_status(self):
+        fixture = self.fixture()
+        fixture._write_executable(
+            fixture.bin / "xcodebuild",
+            "#!/missing/interpreter\n",
+        )
+
+        result = fixture.run(
+            "test",
+            "--skip-architecture",
+            "--no-generate",
+            "--no-build",
+            "CoreTests",
+        )
+
+        self.assertEqual(126, result.returncode, result.stdout + result.stderr)
+
+    def test_ctrl_c_and_a_closed_output_pipe_leave_no_xcode_processes(self):
+        for interruption in ("interrupt", "closed-pipe"):
+            with self.subTest(interruption=interruption):
+                fixture = self.fixture()
+                child_pid = fixture.root / f"{interruption}-xcode.pid"
+                grandchild_pid = fixture.root / f"{interruption}-grandchild.pid"
+                xcode_exit = fixture.root / f"{interruption}-xcode-exit"
+                grandchild_exit = fixture.root / f"{interruption}-grandchild-exit"
+                environment = fixture.environment(
+                    {
+                        "XCODE_OUTPUT": (
+                            "hang" if interruption == "interrupt" else "pipe-source"
+                        ),
+                        "XCODE_PID_FILE": str(child_pid),
+                        "XCODE_GRANDCHILD_PID_FILE": str(grandchild_pid),
+                        "XCODE_EXIT_MARKER": str(xcode_exit),
+                        "XCODE_GRANDCHILD_EXIT_MARKER": str(grandchild_exit),
+                        "SIGNAL_CHILD_SCRIPT": str(fixture.root / "signal_child.py"),
+                        "SPAWN_GRANDCHILD": "1" if interruption == "interrupt" else "0",
+                    }
+                )
+                process = subprocess.Popen(
+                    [
+                        str(fixture.root / "test"),
+                        "--skip-architecture",
+                        "--no-generate",
+                        "--no-build",
+                        "--heartbeat",
+                        "0.05",
+                        "CoreTests",
+                    ],
+                    cwd=fixture.outside,
+                    env=environment,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    start_new_session=True,
+                )
+                try:
+                    expected_pids = [child_pid]
+                    if interruption == "interrupt":
+                        expected_pids.append(grandchild_pid)
+                    self._wait_until(
+                        lambda: all(path.exists() for path in expected_pids)
+                    )
+                    pids = [int(path.read_text()) for path in expected_pids]
+                    if interruption == "interrupt":
+                        os.killpg(process.pid, signal.SIGINT)
+                    else:
+                        process.stdout.close()
+
+                    process.wait(timeout=8)
+                    normalized_status = (
+                        128 - process.returncode
+                        if process.returncode < 0
+                        else process.returncode
+                    )
+                    if interruption == "interrupt":
+                        # Every pipeline stage receives SIGINT. The outer shell can
+                        # observe SIGPIPE first when a downstream stage exits sooner.
+                        self.assertIn(normalized_status, (130, 141))
+                        self._wait_until(lambda: grandchild_exit.exists())
+                        self.assertEqual(
+                            str(signal.SIGINT.value), grandchild_exit.read_text()
+                        )
+                    else:
+                        self.assertNotEqual(0, normalized_status)
+                        self._wait_until(lambda: not self._pid_exists(pids[0]))
+                finally:
+                    if process.poll() is None:
+                        os.killpg(process.pid, signal.SIGKILL)
+                        process.wait(timeout=5)
+                    if process.stdout and not process.stdout.closed:
+                        process.stdout.close()
+                    if process.stderr and not process.stderr.closed:
+                        process.stderr.close()
+
+    def _wait_until(self, predicate, timeout=8):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if predicate():
+                return
+            time.sleep(0.01)
+        self.fail("condition did not become true before the deadline")
+
+    def _pid_exists(self, pid):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        return True
+
+    def test_profile_preserves_test_failure_but_tolerates_report_failure(self):
+        fixture = self.fixture()
+        failed = fixture.run(
+            "profile",
+            "--tests-only",
+            "--no-snapshots",
+            TEST_STATUS="37",
+            XCODE_OUTPUT="failed",
+        )
+
+        self.assertEqual(37, failed.returncode, failed.stdout + failed.stderr)
+        self.assertIn("unit-test leg", failed.stderr)
+
+        malformed = fixture.run(
+            "profile",
+            "--tests-only",
+            "--no-snapshots",
+            XCRUN_OUTPUT="malformed",
+        )
+
+        self.assertEqual(0, malformed.returncode, malformed.stdout + malformed.stderr)
+        self.assertIn("warning: couldn't parse test results", malformed.stderr)
+        self.assertIn("PROFILE WALLS", malformed.stdout)
+
+    def test_flaky_treats_test_failures_as_data_and_build_failures_as_fatal(self):
+        fixture = self.fixture()
+        observations = fixture.run(
+            "flaky",
+            "--suite-runs",
+            "1",
+            "--iterations",
+            "2",
+            "--no-update",
+            TEST_STATUS="65",
+            XCODE_OUTPUT="failed",
+        )
+
+        self.assertEqual(
+            0, observations.returncode, observations.stdout + observations.stderr
+        )
+        self.assertIn("1 flaky test(s) detected", observations.stdout)
+        self.assertIn("ide --no-open", fixture.command_log().splitlines())
+        self.assertIn("CoreTests/ValueTests/works()", observations.stdout)
+
+        build_failure = fixture.run(
+            "flaky",
+            "--suite-runs",
+            "1",
+            "--iterations",
+            "2",
+            "--no-update",
+            BUILD_STATUS="29",
+        )
+
+        self.assertEqual(
+            29, build_failure.returncode, build_failure.stdout + build_failure.stderr
+        )
+        self.assertIn("build failed", build_failure.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

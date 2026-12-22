@@ -16,7 +16,7 @@ Equality checks, qualified cases, compound conditions, payload bindings and more
 
 Each target declares the modules it imports within the build graph. CircleCI
 runs Tuist's implicit dependency inspection. Tuist treats the local package
-as external, so [Tool Tests](../Tools/Tests/test_direct_imports.py) also check
+as external, so [Tool Tests](../Tools/Architecture/Tests/test_direct_imports.py) also check
 Swift imports against each owning target's direct dependencies. The mutation
 test covers a shared source whose second owner can only reach a module transitively.
 This check considers all conditional branches together. It recognizes repository
@@ -149,7 +149,7 @@ composition root.
 
 Repair either violation by accepting the existing dependency through an
 initializer or the established launch hook. Change the allowed scope only when
-the corresponding composition design changes in `Where/AGENTS.md`. Delete the
+the corresponding composition design changes in `Apple/Apps/Where/AGENTS.md`. Delete the
 rules if every guarded construction path becomes inaccessible outside its owner at compile time.
 
 The live location source uses Bumper's standard `constructionOwnership` shaper. TheButtonHeist's
