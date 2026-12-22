@@ -37,7 +37,7 @@ work=$(mktemp -d)
   --name "Keep the saved draft" --author "Codex" < "$work/reasons.md"
 ./mr-review check "$series"
 # Stage the intended live edits and complete new revision, then check the index.
-python3 -m Tools.ci_review_history --staged
+python3 -m Tools.CI.ci_review_history --staged
 ```
 
 Use the actual author. Mention each changed logical path exactly, including removed files. For example, “A failed retry used to erase the draft. Following Q-04, `01-save.md` keeps the old copy through verification and `illustrations/retry.svg` shows the failure branch.” Check the explanation against the changes. The command checks path coverage. Only a reader can judge the reasons.

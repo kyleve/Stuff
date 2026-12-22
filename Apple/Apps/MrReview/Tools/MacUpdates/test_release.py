@@ -380,7 +380,7 @@ class Rehearsal(unittest.TestCase):
         return job
 
     def stage_upgrade(self):
-        from MrReview.Tools.ServerApp import install, switch
+        from Apple.Apps.MrReview.Tools.ServerApp import install, switch
 
         self.install_server(commit="b" * 40)
         self.plans[0]["id"] = "item"

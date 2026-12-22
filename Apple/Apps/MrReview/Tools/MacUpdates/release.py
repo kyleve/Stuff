@@ -280,7 +280,7 @@ def installation_identity(job=None):
 
 def recover_server(job, record, folder, api):
     """Recover only the exact pending installation, before contacting either host."""
-    from MrReview.Tools.ServerApp import switch
+    from Apple.Apps.MrReview.Tools.ServerApp import switch
 
     current = installation_identity(job)
     installed = service.installed_api(job)
@@ -307,7 +307,7 @@ def recover_server(job, record, folder, api):
 
 def upgrade_server(root, job, receipt, record, pending, key, check_phone):
     """Switch a signed server only after both matching downloads are staged."""
-    from MrReview.Tools.ServerApp import install, switch
+    from Apple.Apps.MrReview.Tools.ServerApp import install, switch
 
     selection = record["selection"]
     prior = record["previous"]
