@@ -14,7 +14,7 @@ from Tools.CI.Sources import ci_changes, tool_consumers
 from Tools.CI.Sources.ci_declarations import ownership_input
 from Tools.CI.Sources.ci_inventory import Inventory
 from Tools.CI.Sources.ci_test_boundaries import python_imports, ruby_imports
-from Tools.Tests.Support.git_repository import GitRepository
+from Tools.CI.Tests.Support.ci_repository import ci_repository
 
 
 class TestBoundaries(unittest.TestCase):
@@ -227,7 +227,7 @@ class TestBoundaries(unittest.TestCase):
                 ruby_imports(inventory, tree)
 
     def test_verification_rejects_an_omitted_reader_on_the_pinned_checkout(self):
-        repo = GitRepository(self.root)
+        repo = ci_repository(self.root)
         self.assertTrue(ownership_input("Tools/CI/Sources/ci_test_boundaries.py"))
         self.assertTrue(ownership_input("Tools/CI/Sources/ci_test_boundaries.rb"))
         case = "Tools/First/Tests/test_first.py"

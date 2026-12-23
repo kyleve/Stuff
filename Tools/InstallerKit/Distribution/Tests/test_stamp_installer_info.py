@@ -7,13 +7,10 @@ import sys
 import tempfile
 import unittest
 
-from Tools.repository import repository_root
+from Tools.Tests.Support.checkout import REPOSITORY, inputs
 
 
-SCRIPT = (
-    repository_root(__file__)
-    / "Tools/InstallerKit/Distribution/Sources/stamp-installer-info.sh"
-)
+SCRIPT, WHERE_STAMP = inputs(__file__)
 
 
 @unittest.skipUnless(sys.platform == "darwin", "Requires the Xcode host's PlistBuddy")
@@ -78,10 +75,9 @@ class StampInstallerInfoTests(unittest.TestCase):
                 self.assertEqual(result.stderr, "")
                 return plistlib.loads(plist.read_bytes())
 
-            repo = repository_root(__file__)
             where = stamp(
-                {**fields, "STUFF_ROOT": str(repo)},
-                script=repo / "Apple/Apps/Where/App/Scripts/stamp-build-info.sh",
+                {**fields, "STUFF_ROOT": str(REPOSITORY)},
+                script=WHERE_STAMP,
             )
             self.assertEqual(where["WhereGitSHA"], sha[:12])
             self.assertEqual(where["InstallerGitSHA"], sha)

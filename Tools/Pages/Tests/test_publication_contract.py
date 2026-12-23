@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from Tools.Pages.Tests import test_publication
-from Tools.repository import repository_root
+from Tools.Tests.Support.checkout import inputs
 from Tools.Testing.ToolRunner.Sources.tool_tests import cases
 
 
@@ -37,7 +37,7 @@ class PublicationContractTests(unittest.TestCase):
             self.assertEqual(missing_publication_cases(), {omitted})
 
     def test_deployment_builds_once_then_composes_before_upload(self):
-        path = repository_root(__file__) / ".github/workflows/installer-pages.yml"
+        (path,) = inputs(__file__)
         workflow = path.read_text()
         for step in (
             "mise exec node -- npm ci",

@@ -12,7 +12,7 @@ from unittest.mock import Mock, patch
 
 from Tools.CI.Sources import ci_changes, ci_nightly
 from Tools.CI.Sources.ci_changes import consistent_outputs, full
-from Tools.Tests.Support.git_repository import GitRepository
+from Tools.CI.Tests.Support.ci_repository import ci_repository
 from Tools.Tests.Support.model_fixture import write_model
 
 
@@ -24,7 +24,7 @@ class NightlyTests(unittest.TestCase):
         cls.root = Path(temp.name)
         write_model(cls.root, "Lifecycle")
         write_model(cls.root, "Another")
-        repo = GitRepository(cls.root)
+        repo = ci_repository(cls.root)
         cls.sha = repo.base
         cls.tree = repo.git("rev-parse", "HEAD^{tree}")
         cls.config = json.loads(

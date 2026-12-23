@@ -1,0 +1,7 @@
+.github/installer-apps.json
+install
+Apple/Apps/Where/install
+Tools/Environments/Sources/device_selection.rb
+Tools/repository.py
+Tools/InstallerKit/Registry/Sources/installer_apps.py
+Tools/InstallerKit/Distribution/Sources/local_install.py

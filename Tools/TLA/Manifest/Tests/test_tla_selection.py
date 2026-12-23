@@ -63,6 +63,8 @@ class ModelSelectionTests(unittest.TestCase):
         write_model(self.root, "Another")
         (self.spec / "LocalHelper.tla").write_text("---- MODULE LocalHelper ----\n====")
         repo = GitRepository(self.root)
+        self.assertFalse((self.root / "Tools/CI").exists())
+        self.assertFalse((self.root / ".circleci").exists())
         legacy = self.root / "Where/Specifications"
         legacy.parent.mkdir()
         self.spec.parent.rename(legacy)

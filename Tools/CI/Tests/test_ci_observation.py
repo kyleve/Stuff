@@ -10,14 +10,14 @@ import unittest
 from Tools.CI.Sources import ci_observation
 from Tools.CI.Sources.ci_changes import Decision
 from Tools.Tests.Support.checkout import copy_inputs
-from Tools.Tests.Support.git_repository import GitRepository
+from Tools.CI.Tests.Support.ci_repository import ci_repository
 
 
 class ToolObservationTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix="tool proof ü ")
         self.addCleanup(temp.cleanup)
-        self.repo = GitRepository(temp.name)
+        self.repo = ci_repository(temp.name)
         self.repo.write("Tools/Tests/README.md", "Shared tests")
         self.repo.write(
             "Tools/Reports/Tests/test_report.py",

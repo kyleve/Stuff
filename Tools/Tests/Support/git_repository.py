@@ -1,4 +1,4 @@
-"""Temporary Git history for CI selection and continuation boundary tests."""
+"""Temporary Git history with local branches, index and working copy."""
 
 from copy import copy
 from pathlib import Path
@@ -6,11 +6,9 @@ import shutil
 import subprocess
 import tempfile
 
-from Tools.Tests.Support.checkout import copy_inputs
-
 
 class GitRepository:
-    def __init__(self, root):
+    def __init__(self, root, *, populate=None):
         self.root = Path(root)
         self.git("init", "-b", "main")
         # Background maintenance can still be writing objects when the
@@ -18,9 +16,8 @@ class GitRepository:
         self.git("config", "maintenance.auto", "false")
         self.git("config", "user.name", "CI Test")
         self.git("config", "user.email", "ci@example.test")
-        copy_inputs(__file__, self.root)
-        self.write(".circleci/continue.yml", "version: 2.1\n")
-        self.write("Apple/Apps/MrReview/Tools/test.rb", "# host suite\n")
+        if populate:
+            populate(self)
         self.write("README.md", "Original documentation\n")
         self.write("app.py", "original = True\n")
         self.base = self.commit()

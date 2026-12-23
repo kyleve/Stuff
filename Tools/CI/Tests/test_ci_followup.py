@@ -5,7 +5,7 @@ from contextlib import redirect_stderr
 from unittest.mock import patch
 
 from Tools.CI.Sources.ci_changes import _docs_only, classify_changes
-from Tools.Tests.Support.git_repository import GitRepository
+from Tools.CI.Tests.Support.ci_repository import ci_repository
 from Tools.Tests.Support.model_fixture import write_model
 
 
@@ -14,7 +14,7 @@ class DocumentationFollowupTests(unittest.TestCase):
     def setUpClass(cls):
         temporary = tempfile.TemporaryDirectory()
         cls.addClassCleanup(temporary.cleanup)
-        cls.seed = GitRepository(temporary.name)
+        cls.seed = ci_repository(temporary.name)
 
     def setUp(self):
         self.repo = self.seed.copy_for(self)

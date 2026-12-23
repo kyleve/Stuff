@@ -16,7 +16,6 @@ class RegionReleaseTest < Minitest::Test
     @declaration = File.join(@inputs, ".ciconfig")
     @resources = File.join(@root, "Sources/Resources")
     FileUtils.mkdir_p([@inputs, @candidate, @resources])
-    FileUtils.cp(File.join(__dir__, "../../Boundaries/Inputs/.ciconfig"), @declaration)
     File.readlines(__FILE__.sub(/\.rb\z/, ".inputs.txt"), chomp: true).each do |relative|
       target = File.join(@work, relative)
       FileUtils.mkdir_p(File.dirname(target))

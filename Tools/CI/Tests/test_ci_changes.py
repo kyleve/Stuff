@@ -12,7 +12,8 @@ from unittest.mock import patch
 
 from Tools import repository
 from Tools.CI.Sources import ci_changes, ci_paths
-from Tools.Tests.Support.git_repository import GitRepository
+from Tools.Tests.Support.checkout import copy_inputs
+from Tools.CI.Tests.Support.ci_repository import ci_repository
 from Tools.Tests.Support.model_fixture import write_model
 
 
@@ -21,7 +22,7 @@ class CIChangesTests(unittest.TestCase):
     def setUpClass(cls):
         temporary = tempfile.TemporaryDirectory(prefix="CI changes ü ")
         cls.addClassCleanup(temporary.cleanup)
-        cls.seed = GitRepository(temporary.name)
+        cls.seed = ci_repository(temporary.name)
 
     @cached_property
     def repo(self):
@@ -788,11 +789,8 @@ class CIChangesTests(unittest.TestCase):
                     self.assertTrue(decision.run_native and decision.run_tools)
 
     def test_the_shared_file_transaction_also_runs_offline_region_generation(self):
-        config = "Tools/Shared/FileTransaction/Sources/.ciconfig"
+        copy_inputs(__file__, self.repo.root)
         path = "Tools/Shared/FileTransaction/Sources/file_transaction.rb"
-        self.repo.write(
-            config, (repository.repository_root(__file__) / config).read_text()
-        )
         self.repo.write(path, "# original")
         base = self.repo.commit()
         self.repo.write(path, "# changed")

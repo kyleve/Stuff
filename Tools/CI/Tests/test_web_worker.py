@@ -21,7 +21,7 @@ from Tools.CI.Sources.web_selection import (
 )
 from Tools.repository import repository_root
 from Tools.Tests.Support.checkout import copy_inputs
-from Tools.Tests.Support.git_repository import GitRepository
+from Tools.CI.Tests.Support.ci_repository import ci_repository
 
 
 class WebWorkerTests(unittest.TestCase):
@@ -32,7 +32,7 @@ class WebWorkerTests(unittest.TestCase):
         cls.temp = Path(temp.name).resolve()
         cls.root = cls.temp / "merge"
         cls.root.mkdir()
-        repo = GitRepository(cls.root)
+        repo = ci_repository(cls.root)
         source = repository_root(__file__)
         for package in workspaces(source).values():
             for name in ("package.json", "playwright.config.ts"):

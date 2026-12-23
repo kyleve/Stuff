@@ -2,6 +2,7 @@
 
 require "minitest/autorun"
 require "fileutils"
+require_relative "../../../../../Tools/repository"
 require_relative "../upgrade-backup"
 require_relative "../../../../../.agents/skills/upgrade-where-backup/scripts/upgrade_and_verify"
 
@@ -13,6 +14,13 @@ class UpgradeBackupTest < Minitest::Test
   SAMPLE = "70000000-0000-0000-0000-000000000001"
   SECOND_SAMPLE = "70000000-0000-0000-0000-000000000002"
   GENERATION = { "rawValue" => "00000000-0000-0000-0000-0000000000E0" }.freeze
+
+  def test_upgrader_accepts_the_shipped_loggable_regions_and_other
+    catalog = File.read(__FILE__.sub(/\.rb\z/, ".inputs.txt")).strip
+    regions = JSON.parse(File.read(File.join(Repository.root(__FILE__), catalog)))
+    loggable = regions.select { |region| region.fetch("isLoggable") }
+    assert_equal loggable.map { |region| region.fetch("id") }.to_set.add("other"), catalog_region_ids
+  end
 
   def test_v1_adds_current_tables_without_inventing_recording_consent
     upgraded = upgrade_single_phone(base_manifest(1))

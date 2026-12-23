@@ -147,9 +147,15 @@ After flattening local product aliases and excluding the aggregate test bundle, 
 
 The eight isolated edits agreed. Mosaic tests stayed local, production reached Pages, the two InstallerKit consumers followed their respective outputs, `install` reached PublicCommands and Where, and the private Reports and Where tests stayed local. Nx named both the changed input and the producer for the generated examples. Deleting Where's reader and project selected all six surviving test tasks. Nx explained the removed configuration but lost Where as a reader of `install`. A Reports dependency on `install` added only to the index did not appear with `--base=<base>` and the file changed on disk. We would still have to translate the non-JavaScript inputs for each version, preserve removed readers, merge answers and implement the safety checks. The walk costs less to maintain and needs no npm install for classification.
 
+### Making inputs visible
+
+[InstallerKit](https://github.com/kyleve/Stuff/commit/c4929b9ee) exports the nine prepared examples on stdout. An additive rule names the website reader. Tuist names the builder and bundle output, and both script branches write that output. The 12 rendered pages matched the initial 19,340,227 bytes. All four TypeScript cases, Astro checks, 222 Python and 29 Ruby InstallerKit cases passed. `ToolsSnapshotTests --review --record never` passed. Seven images differed by at most three channel levels. No references changed.
+
+The Where, CI, release, Flyover, Pages and stamp tests read the same lists as selection. The upgrade test checks the shipped catalog. Removing the implicit CI copy from temporary histories exposed missing inputs in the snapshot inventory test. It now copies just the repository helper and native reader in addition to its own inputs. TLA history runs without CI. Tests that launch a CI command use [CI's private fixture](../../Tools/CI/Tests/Support/ci_repository.py). The sparse continuation test imports the copied command before testing the two-file shortcut.
+
 ## Resume point
 
-Expose the inputs and generated outputs at their consumers in step 3.
+Separate ordinary imports from live scanning, build the independent graph and verify the remaining cases in steps 3–5.
 
 ## Outcome
 

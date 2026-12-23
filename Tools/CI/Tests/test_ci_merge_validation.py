@@ -9,7 +9,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 
 from Tools.CI.Sources.ci_changes import classify_changes, classify_diff, main
-from Tools.Tests.Support.git_repository import GitRepository
+from Tools.CI.Tests.Support.ci_repository import ci_repository
 from Tools.Tests.Support.model_fixture import write_model
 
 
@@ -19,7 +19,7 @@ class MergedValidationTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         cls.addClassCleanup(temporary.cleanup)
         write_model(Path(temporary.name), "Baseline")
-        cls.seed = GitRepository(temporary.name)
+        cls.seed = ci_repository(temporary.name)
         cls.old_main = cls.seed.base
         cls.seed.git("switch", "main")
         cls.seed.write("app.py", "feature = True\n")

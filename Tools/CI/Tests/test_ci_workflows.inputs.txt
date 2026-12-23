@@ -1,0 +1,7 @@
+Tools/CI/ci-validation-jobs.json
+package-lock.json
+.github/workflows/ci.yml
+.circleci/config.yml
+.circleci/continue.yml
+.github/workflows/installer-distribute-app.yml
+.github/workflows/installer-distribution.yml

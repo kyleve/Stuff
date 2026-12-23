@@ -14,7 +14,7 @@ from urllib.error import HTTPError
 from Tools.CI.Sources import ci_circleci, ci_circleci_policy, web_evidence
 from Tools.repository import repository_root
 from Tools.CI.Sources.ci_changes import Decision
-from Tools.Tests.Support.git_repository import GitRepository
+from Tools.CI.Tests.Support.ci_repository import ci_repository
 from Tools.Tests.Support.model_fixture import write_model
 
 
@@ -46,7 +46,7 @@ class CICircleCITests(unittest.TestCase):
     def setUpClass(cls):
         temporary = tempfile.TemporaryDirectory(prefix="CI continuation ü ")
         cls.addClassCleanup(temporary.cleanup)
-        cls.seed = GitRepository(temporary.name)
+        cls.seed = ci_repository(temporary.name)
         cls.seed.write("README.md", "Revised docs\n")
         cls.head = cls.seed.commit()
 
@@ -562,7 +562,7 @@ class CircleWebSetupTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix="Web merge ü ")
         self.addCleanup(temp.cleanup)
-        self.repo = GitRepository(temp.name)
+        self.repo = ci_repository(temp.name)
         self.repo.git("remote", "add", "origin", str(self.repo.root))
         self.source = repository_root(__file__)
         self.repo.write(

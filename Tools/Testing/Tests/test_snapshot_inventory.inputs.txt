@@ -1,3 +1,5 @@
 .circleci/validate_snapshot_inventory.sh
+Tools/repository.py
+Tools/Testing/NativeGraph/Sources/native_graph.py
 Tools/Testing/Sources/snapshot_shards.py
 snapshot-shards

@@ -17,7 +17,8 @@ from Tools.CI.Sources import ci_observation, web_evidence
 from Tools.CI.Sources.ci_changes import Decision, path_inputs
 from Tools.CI.Sources.ci_decision import record_classification
 from Tools.repository import repository_root, test_group
-from Tools.Tests.Support.git_repository import GitRepository
+from Tools.Tests.Support.checkout import inputs
+from Tools.CI.Tests.Support.ci_repository import ci_repository
 from Tools.Tests.Support.model_fixture import write_model
 from Tools.Tests.Support.xcode_command import XcodeCommandFixture
 
@@ -25,12 +26,10 @@ from Tools.Tests.Support.xcode_command import XcodeCommandFixture
 class CIWorkflowTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        root = repository_root(__file__)
-        cls.validation_jobs = json.loads(
-            (root / "Tools/CI/ci-validation-jobs.json").read_text()
-        )
-        cls.web_lock = json.loads((root / "package-lock.json").read_text())
-        cls.github, cls.setup, cls.continued, cls.distribution = json.loads(
+        jobs, lock, *workflows = inputs(__file__)
+        cls.validation_jobs = json.loads(jobs.read_text())
+        cls.web_lock = json.loads(lock.read_text())
+        cls.github, cls.setup, cls.continued, cls.distribution, cls.parent = json.loads(
             subprocess.check_output(
                 [
                     "ruby",
@@ -38,10 +37,7 @@ class CIWorkflowTests(unittest.TestCase):
                     "-rjson",
                     "-e",
                     "puts JSON.generate(ARGV.map { |path| YAML.load_file(path) })",
-                    str(root / ".github/workflows/ci.yml"),
-                    str(root / ".circleci/config.yml"),
-                    str(root / ".circleci/continue.yml"),
-                    str(root / ".github/workflows/installer-distribute-app.yml"),
+                    *workflows,
                 ],
                 text=True,
             )
@@ -369,7 +365,7 @@ class CIWorkflowTests(unittest.TestCase):
             if step.get("id") == "ownership"
         )
         with tempfile.TemporaryDirectory() as directory:
-            repo = GitRepository(directory)
+            repo = ci_repository(directory)
             repo.write(
                 "Tools/CI/Sources/ci_actions_ownership.py",
                 (
@@ -875,7 +871,7 @@ fi
         self.assertEqual(checkout["if"], "github.event_name == 'pull_request'")
         self.assertNotIn("continue-on-error", checkout)
         with tempfile.TemporaryDirectory() as directory:
-            repo = GitRepository(directory)
+            repo = ci_repository(directory)
             for sha, status in ((repo.base, 0), ("0" * 40, 1)):
                 result = subprocess.run(
                     ["bash", "-e", "-c", checkout["run"]],
@@ -1169,7 +1165,7 @@ fi
 
     def test_report_edit_runs_reports_and_its_downstream_tests(self):
         with tempfile.TemporaryDirectory() as directory:
-            repo = GitRepository(directory)
+            repo = ci_repository(directory)
             module = "Tools/Reports/Sources/summary.py"
             repo.write(module, "total = 1\n")
             repo.write("Tools/Tests/README.md", "Shared fixtures")
@@ -1303,7 +1299,7 @@ fi
                 'for spec in "$@"; do python3 -m Tools.CI.Sources.ci_observation result "tla:$spec" 0; done\n'
             )
             checker.chmod(0o755)
-            repo = GitRepository(root)
+            repo = ci_repository(root)
             head = repo.base
             for index, (event, paths, workers, specs) in enumerate(cases):
                 with self.subTest(event=event, paths=paths):
@@ -2076,22 +2072,7 @@ fi
                 self.assertEqual(output.strip(), "halted" if stale else "")
 
     def test_distribution_plans_once_and_serializes_manual_and_event_runs(self):
-        parent = json.loads(
-            subprocess.check_output(
-                [
-                    "ruby",
-                    "-ryaml",
-                    "-rjson",
-                    "-e",
-                    "puts JSON.generate(YAML.load_file(ARGV[0]))",
-                    str(
-                        repository_root(__file__)
-                        / ".github/workflows/installer-distribution.yml"
-                    ),
-                ],
-                text=True,
-            )
-        )
+        parent = self.parent
         lock = parent["concurrency"]
         self.assertIn(
             "github.event.pull_request.number || github.event.inputs.pull_request || 'main'",
