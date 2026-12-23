@@ -38,7 +38,9 @@ class InstallerSnapshotFixtureCacheTests(unittest.TestCase):
         self.write("art/main.png", "light")
         self.write("art/dark.png", "dark")
         self.write("Tools/Web/Sources/astro_site.py", "# renderer")
-        self.write("Tools/Testing/Sources/native_graph.py", "declarations = {}")
+        self.write(
+            "Tools/Testing/NativeGraph/Sources/native_graph.py", "declarations = {}"
+        )
         self.write("package.json", '{"workspaces":["Web/InstallerKit"]}')
         self.write(
             "Web/InstallerKit/package.json",

@@ -24,7 +24,7 @@ from Tools.CI.Sources.ci_test_boundaries import (
 )
 from Tools.CI.Sources.web_selection import FLYOVER_COMMAND, integrations
 from Tools.InstallerKit.Sources.installer_inputs import INSTALLER_HTML
-from Tools.Pages.Sources.sites import publication_sites
+from Tools.Pages.SiteRegistry.Sources.sites import publication_sites
 from Tools.TLA.Sources.tla_selection import affected_models
 from Tools.repository import (
     FIXTURE_INPUTS,

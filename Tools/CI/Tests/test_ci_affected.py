@@ -10,7 +10,7 @@ from Tools.CI.Sources.ci_affected import AffectedModules
 from Tools.CI.Sources.ci_declarations import Declarations, load_declarations
 from Tools.CI.Sources.ci_inventory import Inventory
 from Tools.CI.Tests.Support.isolated import export_group
-from Tools.Testing.Sources.test_selection import Graph
+from Tools.Testing.Selection.Sources.test_selection import Graph
 from Tools.Tests.Support.git_repository import GitRepository
 from Tools.Tests.Support.native_manifests import manifests
 from Tools.repository import git_changes

@@ -56,19 +56,27 @@ def ownership_input(path: str) -> bool:
             "Tools/Testing/Sources/focused.py",
             "Tools/Testing/Sources/test_runner.py",
             "Tools/Testing/Sources/native_graph.py",
+            "Tools/Testing/NativeGraph/Sources/native_graph.py",
             "Tools/Testing/tool_tests.py",
             "Tools/Testing/Sources/tool_tests.py",
+            "Tools/Testing/ToolRunner/Sources/tool_tests.py",
             "Tools/Testing/Sources/tool_tests.rb",
+            "Tools/Testing/ToolRunner/Sources/tool_tests.rb",
             "Tools/TLA/Sources/tla_selection.py",
             "Tools/InstallerKit/Sources/installer_apps.py",
             "Tools/InstallerKit/Sources/installer_inputs.py",
             "Tools/Pages/Sources/sites.py",
+            "Tools/Pages/SiteRegistry/Sources/sites.py",
         }
         or path.rpartition("/")[2] in {CONFIG, "package.json"}
         or path.startswith("Tuist/")
         or (
             path.startswith(
-                ("Tools/CI/Sources/ci_", "Tools/Testing/Sources/test_selection")
+                (
+                    "Tools/CI/Sources/ci_",
+                    "Tools/Testing/Sources/test_selection",
+                    "Tools/Testing/Selection/Sources/test_selection",
+                )
             )
             and path.endswith(".py")
         )
@@ -168,7 +176,7 @@ def _config(path: str) -> bool:
 
 def _registered(tree: Tree) -> set[str]:
     # Linux can read the same literal target names as Graph without SwiftPM.
-    from Tools.Testing.Sources.native_graph import declarations
+    from Tools.Testing.NativeGraph.Sources.native_graph import declarations
 
     projects = {path for path in PROJECTS if tree.modes.get(path) == "100644"}
     if not projects:

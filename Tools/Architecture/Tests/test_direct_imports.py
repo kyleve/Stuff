@@ -9,7 +9,7 @@ import unittest
 
 from Tools.repository import repository_root
 
-from Tools.Testing.Sources.native_graph import (
+from Tools.Testing.NativeGraph.Sources.native_graph import (
     NativeGraph,
     declarations,
     read_package,

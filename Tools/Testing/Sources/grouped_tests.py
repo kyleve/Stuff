@@ -8,7 +8,7 @@ from typing import Optional
 import subprocess
 
 from Tools.repository import TEST_PROJECT_MANIFEST, TEST_SUITES
-from Tools.Testing.Sources.native_graph import declarations, target_sources
+from Tools.Testing.NativeGraph.Sources.native_graph import declarations, target_sources
 
 
 GROUPED_BUNDLE = "GroupedLibraryTests"

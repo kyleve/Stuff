@@ -20,7 +20,7 @@ if __name__ == "__main__" and not __package__:
             break
 
 from Tools.repository import TEST_PROJECT_MANIFEST, git_changes, repository_root
-from Tools.Testing.Sources.native_graph import (
+from Tools.Testing.NativeGraph.Sources.native_graph import (
     declarations,
     owns_path,
     target_sources,
@@ -79,7 +79,9 @@ def needs_enumeration(repo, base):
         "Tuist/ProjectDescriptionHelpers",
         "Tools/repository.py",
         "Tools/Testing/Sources/native_graph.py",
+        "Tools/Testing/NativeGraph/Sources/native_graph.py",
         "Tools/Testing/Sources/test_selection.py",
+        "Tools/Testing/Selection/Sources/test_selection.py",
         "Tools/Testing/Sources/snapshot_shards.py",
         ".circleci/validate_snapshot_inventory.sh",
     ]

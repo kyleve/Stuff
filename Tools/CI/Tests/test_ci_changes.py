@@ -723,6 +723,25 @@ class CIChangesTests(unittest.TestCase):
         self.repo.commit()
         self.assertTrue(self.decision(base=base).run_installer_preflight)
 
+    def test_moved_policy_inputs_keep_full_validation_in_both_layouts(self):
+        for root, module, file in (
+            ("Testing", "NativeGraph", "native_graph.py"),
+            ("Testing", "Selection", "test_selection.py"),
+            ("Testing", "ToolRunner", "tool_tests.py"),
+            ("Testing", "ToolRunner", "tool_tests.rb"),
+            ("Pages", "SiteRegistry", "sites.py"),
+        ):
+            for directory in ("", module + "/"):
+                path = f"Tools/{root}/{directory}Sources/{file}"
+                with self.subTest(path=path):
+                    base = self.repo.git("rev-parse", "HEAD")
+                    self.repo.write(path, "# changed policy")
+                    self.repo.commit()
+                    decision = self.decision(base=base)
+                    self.assertEqual(decision.selection, "full")
+                    self.assertEqual(decision.reason_code, "global_input")
+                    self.assertTrue(decision.run_native and decision.run_tools)
+
     def test_the_shared_file_transaction_also_runs_offline_region_generation(self):
         config = "Tools/Shared/Sources/.ciconfig"
         path = "Tools/Shared/Sources/file_transaction.rb"

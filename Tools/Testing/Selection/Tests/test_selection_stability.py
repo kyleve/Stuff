@@ -4,8 +4,8 @@ import json
 from unittest.mock import patch
 
 from Tools import repository
-from Tools.Testing.Sources import test_selection
-from Tools.Testing.Tests.test_test_selection import SelectionCommandFixture
+from Tools.Testing.Selection.Sources import test_selection
+from Tools.Tests.Support.selection_command import SelectionCommandFixture
 from Tools.Tests.Support.model_fixture import write_model
 
 

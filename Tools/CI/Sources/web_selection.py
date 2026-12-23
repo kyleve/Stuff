@@ -191,7 +191,7 @@ def web_comparison(
 
     if not all(type(flag) is bool for flag in (full, reused, publication, lint)):
         raise ValueError("Expected explicit web ownership flags")
-    from Tools.Pages.Sources.sites import publication_sites
+    from Tools.Pages.SiteRegistry.Sources.sites import publication_sites
     from Tools.repository import workspace_test
 
     if packages is None:

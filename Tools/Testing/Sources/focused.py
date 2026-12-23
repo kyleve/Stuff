@@ -5,7 +5,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 from Tools.repository import repository_root
-from Tools.Testing.Sources.native_graph import family_bundles, read_projects
+from Tools.Testing.NativeGraph.Sources.native_graph import family_bundles, read_projects
 
 
 # Only this family has a paired CI measurement and dedicated schemes.

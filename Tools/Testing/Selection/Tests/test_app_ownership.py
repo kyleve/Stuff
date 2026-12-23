@@ -1,67 +1,17 @@
-"""Exercise the same native inputs through local selection and main archives."""
+"""Follow app sources, scripts and generated files through local selection."""
 
 import json
-from pathlib import Path
-import tempfile
 import unittest
-from unittest.mock import patch
 
-from Tools.Tests.Support.git_repository import GitRepository
-from Tools.InstallerKit.Sources import installer_dependencies
-from Tools.Testing.Sources.native_graph import attribution_configs, family_bundles
-from Tools.Testing.Sources.test_selection import Graph
-from Tools.Testing.Tests.test_test_selection import SelectionCommandFixture
-from Tools.Tests.Support.native_manifests import manifests
-
-
-STAMP = "Apple/Apps/Fourth/App/Scripts/stamp.sh"
-CONFIG = "Apple/Apps/Fourth/PlugIn/attribution-sources.json"
-OUTPUT = "Apple/Apps/Fourth/PlugIn/Resources/Credits/notice.json"
-APP = """
-let project = Project(
-    targets: [
-        .target(name: "Fourth", product: .app,
-                sources: .paths(["//Apple/Apps/Fourth/App/Sources/**"]),
-                scripts: [.post(path: "//Apple/Apps/Fourth/App/Scripts/stamp.sh",
-                                name: "Stamp", basedOnDependencyAnalysis: false)],
-                dependencies: [.target(name: "PlugIn", condition: .when([.catalyst]))]),
-        .target(name: "PlugIn", product: .bundle,
-                sources: .paths(["//Apple/Apps/Fourth/PlugIn/Sources/**"]),
-                resources: [.glob(pattern: "//Apple/Apps/Fourth/PlugIn/Resources/Credits/notice.json")],
-                dependencies: [.external(name: "PublicCore")]),
-        .target(name: "ReaderTests", product: .unitTests,
-                sources: .paths(["//Apple/Apps/Fourth/App/Tests/**"]),
-                dependencies: [.target(name: "Fourth")]),
-        .target(name: "FourthViewer", product: .app,
-                sources: .paths(["//Apple/Apps/Fourth/Viewer/Sources/**"])),
-        .target(name: "ServerApp", product: .app,
-                sources: .paths(["//Apple/Apps/MrReview/Tools/ServerApp/Sources/**"]),
-                resources: [.glob(pattern: "//Apple/Apps/MrReview/Tools/ServerApp/Resources/**")]),
-        .target(name: "MrReview", product: .app,
-                sources: .paths(["//Apple/Apps/MrReview/App/Sources/**"]),
-                dependencies: [.external(name: "PublicCore")]),
-        .target(name: "FourthUnrelatedTests", product: .unitTests,
-                sources: .paths(["//Apple/Apps/MrReview/App/Tests/**"]),
-                dependencies: [.target(name: "MrReview")]),
-    ],
-)
-"""
+from Tools.Testing.Selection.Sources.test_selection import Graph
+from Tools.Tests.Support.native_manifests import APP, CONFIG, OUTPUT, STAMP, manifests
+from Tools.Tests.Support.selection_command import SelectionCommandFixture
 
 
 class NativeGraphTests(unittest.TestCase):
     def setUp(self):
         self.package, self.tests = manifests()
         self.graph = Graph.read(self.package, self.tests, APP)
-
-    def test_family_membership_uses_literal_sources_not_names_or_resources(self):
-        for family, expected in [
-            ("Fourth", {"ReaderTests"}),
-            ("MrReview", {"FourthUnrelatedTests"}),
-            ("Absent", set()),
-        ]:
-            with self.subTest(family=family):
-                self.assertEqual(expected, self.graph.family_bundles(family))
-                self.assertEqual(expected, family_bundles(family, self.tests, APP))
 
     def test_product_chains_and_tests_follow_extensions_and_shared_dependencies(self):
         self.graph.add_attribution({CONFIG: OUTPUT})
@@ -119,76 +69,6 @@ class NativeGraphTests(unittest.TestCase):
                 Graph.read(
                     self.package, self.tests, APP.replace('name: "Stamp",', field + ",")
                 )
-
-    def test_computed_and_escaping_build_inputs_cannot_prove_skips(self):
-        for replacement in ("computedPath", '"//../escape.sh"', '"local.sh"'):
-            with self.subTest(replacement=replacement), self.assertRaises(ValueError):
-                Graph.read(
-                    self.package, self.tests, APP.replace(f'"//{STAMP}"', replacement)
-                )
-
-    def test_one_trusted_graph_serves_every_archive_and_both_comparisons(self):
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        root = Path(temporary.name)
-        repo = GitRepository(root)
-        apps = [
-            {
-                "id": name.lower(),
-                "name": name,
-                "bundleIdentifier": f"com.stuff.{name.lower()}",
-                "signing": {
-                    "host": {
-                        "name": name,
-                        "environment_key": f"TUIST_{name.upper()}_PROFILE",
-                    }
-                },
-            }
-            for name in ("Fourth", "MrReview")
-        ]
-        self.package["dependencies"] = []
-        repo.write(".github/installer-apps.json", json.dumps(apps))
-        repo.write("Package.swift", "// trusted checkout")
-        repo.write("Tests/Project.swift", self.tests)
-        repo.write("Apps/Project.swift", APP)
-        repo.write(CONFIG, json.dumps({"output": OUTPUT}))
-        repo.write(STAMP, "#!/bin/bash")
-        (root / STAMP).chmod(0o755)
-        previous = repo.commit()
-        with patch.object(
-            installer_dependencies, "read_package", return_value=self.package
-        ):
-            for path, skipped in (
-                (STAMP, {"mrreview"}),
-                (CONFIG, {"mrreview"}),
-                ("Apple/Apps/Fourth/Viewer/Sources/Tool.swift", {"mrreview", "fourth"}),
-                ("Shared/Core/Sources/Core.swift", set()),
-                ("Apple/Apps/Fourth/App/Scripts/new.sh", set()),
-            ):
-                with self.subTest(path=path):
-                    if path == CONFIG:
-                        repo.write(path, json.dumps({"output": OUTPUT, "sources": []}))
-                    else:
-                        repo.write(path, "new")
-                    head = repo.commit()
-                    archives = installer_dependencies.ArchiveDependencies(root, head)
-                    self.assertEqual(
-                        skipped,
-                        {
-                            app["id"]
-                            for app in apps
-                            if archives.unaffected(app["id"], previous, previous)
-                        },
-                    )
-                    previous = head
-        for output in (
-            "Apple/Apps/Fourth/App/out.json",
-            str(root / OUTPUT),
-            "../out.json",
-        ):
-            repo.write(CONFIG, json.dumps({"output": output}))
-            with self.subTest(output=output), self.assertRaises(ValueError):
-                attribution_configs(root)
 
 
 class AppOwnershipCommandTests(SelectionCommandFixture):

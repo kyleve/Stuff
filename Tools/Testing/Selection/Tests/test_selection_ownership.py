@@ -3,8 +3,8 @@
 import json
 import unittest
 
-from Tools.Testing.Sources.test_selection import Graph
-from Tools.Testing.Tests.test_test_selection import SelectionCommandFixture
+from Tools.Testing.Selection.Sources.test_selection import Graph
+from Tools.Tests.Support.selection_command import SelectionCommandFixture
 from Tools.Tests.Support.native_manifests import manifests
 
 
@@ -368,7 +368,7 @@ class RegisteredArtworkTests(SelectionCommandFixture):
 
 class OwnershipPreviewTests(SelectionCommandFixture):
     def test_an_import_removed_before_its_input_exists_is_only_an_inference(self):
-        from Tools.Testing.Sources.test_selection import describe
+        from Tools.Testing.Selection.Sources.test_selection import describe
 
         source = "Tools/Reports/Sources/cost.py"
         test = "Tools/Reader/Tests/test_report.py"
@@ -470,7 +470,7 @@ class OwnershipPreviewTests(SelectionCommandFixture):
         self.assertNotIn("(working copy)", plain.stdout)
         self.assertEqual(plain.stdout.count("CI assignments (preview)"), 1)
         # Saved v1 comparisons may still have two distinct lists.
-        from Tools.Testing.Sources.test_selection import describe
+        from Tools.Testing.Selection.Sources.test_selection import describe
 
         del info["origins"]
         info["proposed"] = []

@@ -20,8 +20,8 @@ from Tools.CI.Sources.web_selection import (
     integrations,
 )
 from Tools.InstallerKit.Sources.installer_inputs import INSTALLER_HTML
-from Tools.Pages.Sources.sites import publication_sites
-from Tools.Testing.Sources import test_selection as native
+from Tools.Pages.SiteRegistry.Sources.sites import publication_sites
+from Tools.Testing.Selection.Sources import test_selection as native
 from Tools.repository import (
     INSTALLER_WORKSPACE,
     git_changes,

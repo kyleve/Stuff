@@ -23,7 +23,7 @@ GENERATOR="Apple/Shared/CreditKit/Tools/generate-attribution.rb"
 
 list_configs() {
     python3 -c 'from pathlib import Path
-from Tools.Testing.Sources.native_graph import attribution_configs
+from Tools.Testing.NativeGraph.Sources.native_graph import attribution_configs
 for path in attribution_configs(Path.cwd()):
     if "\n" in path:
         raise SystemExit("attribution: newline in configuration path")

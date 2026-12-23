@@ -11,7 +11,7 @@ from Tools.CI.Sources.ci_declarations import ownership_input
 from Tools.CI.Sources.ci_paths import independent_input
 from Tools.InstallerKit.Sources.installer_apps import load_app
 from Tools.repository import PROJECT_MANIFESTS, documentation_path, git_changes
-from Tools.Testing.Sources.native_graph import (
+from Tools.Testing.NativeGraph.Sources.native_graph import (
     NativeGraph,
     attribution_configs,
     global_build_input,

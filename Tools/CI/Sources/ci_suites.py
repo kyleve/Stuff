@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import shlex
-from Tools.Testing.Sources.native_graph import family_bundles, read_projects
+from Tools.Testing.NativeGraph.Sources.native_graph import family_bundles, read_projects
 from Tools.CI.Sources.ci_paths import (
     MR_REVIEW_RUNNER,
     HOST_FILES,

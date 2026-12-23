@@ -1,4 +1,0 @@
-Tools/Testing/Sources/tool_tests.py
-Tools/Testing/Sources/tool_tests.rb
-Tools/Testing/tool_tests.py
-Tools/repository.py

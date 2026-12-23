@@ -15,7 +15,7 @@ In the trusted deployment, `--published-catalog` replaces `--catalog PATH`. Inst
 
 ## Add a site
 
-Register the workspace and its usual checks as described in [Web checks](../README.md#web-checks-on-circleci). For a guide at `guide/`, add the following fields to its package manifest, preserving the other scripts.
+The [site registry](SiteRegistry/README.md) validates the same package metadata for CI and deployment. Register the workspace and its usual checks as described in [Web checks](../README.md#web-checks-on-circleci). For a guide at `guide/`, add the following fields to its package manifest, preserving the other scripts.
 
 ```json
 {

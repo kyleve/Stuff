@@ -3,6 +3,40 @@
 import json
 
 
+STAMP = "Apple/Apps/Fourth/App/Scripts/stamp.sh"
+CONFIG = "Apple/Apps/Fourth/PlugIn/attribution-sources.json"
+OUTPUT = "Apple/Apps/Fourth/PlugIn/Resources/Credits/notice.json"
+APP = """
+let project = Project(
+    targets: [
+        .target(name: "Fourth", product: .app,
+                sources: .paths(["//Apple/Apps/Fourth/App/Sources/**"]),
+                scripts: [.post(path: "//Apple/Apps/Fourth/App/Scripts/stamp.sh",
+                                name: "Stamp", basedOnDependencyAnalysis: false)],
+                dependencies: [.target(name: "PlugIn", condition: .when([.catalyst]))]),
+        .target(name: "PlugIn", product: .bundle,
+                sources: .paths(["//Apple/Apps/Fourth/PlugIn/Sources/**"]),
+                resources: [.glob(pattern: "//Apple/Apps/Fourth/PlugIn/Resources/Credits/notice.json")],
+                dependencies: [.external(name: "PublicCore")]),
+        .target(name: "ReaderTests", product: .unitTests,
+                sources: .paths(["//Apple/Apps/Fourth/App/Tests/**"]),
+                dependencies: [.target(name: "Fourth")]),
+        .target(name: "FourthViewer", product: .app,
+                sources: .paths(["//Apple/Apps/Fourth/Viewer/Sources/**"])),
+        .target(name: "ServerApp", product: .app,
+                sources: .paths(["//Apple/Apps/MrReview/Tools/ServerApp/Sources/**"]),
+                resources: [.glob(pattern: "//Apple/Apps/MrReview/Tools/ServerApp/Resources/**")]),
+        .target(name: "MrReview", product: .app,
+                sources: .paths(["//Apple/Apps/MrReview/App/Sources/**"]),
+                dependencies: [.external(name: "PublicCore")]),
+        .target(name: "FourthUnrelatedTests", product: .unitTests,
+                sources: .paths(["//Apple/Apps/MrReview/App/Tests/**"]),
+                dependencies: [.target(name: "MrReview")]),
+    ],
+)
+"""
+
+
 def manifests():
     package = {
         "products": [{"name": "PublicCore", "targets": ["Core"]}],

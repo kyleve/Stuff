@@ -12,7 +12,7 @@ from Tools.InstallerKit.Sources.installer_installation import site_url
 from Tools.InstallerKit.Sources.installer_update_feed import GitHubUpdateFeed
 from Tools.InstallerKit.Sources.installer_update_site import render_site
 from Tools.Pages.Sources.assets import validate_assets
-from Tools.Pages.Sources.sites import publication_sites
+from Tools.Pages.SiteRegistry.Sources.sites import publication_sites
 from Tools.repository import (
     MOSAIC_WORKSPACE,
     checkout_reader,

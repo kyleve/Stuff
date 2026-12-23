@@ -205,6 +205,18 @@ class TestBoundaries(unittest.TestCase):
         self.assertIn("fastlane/Fastfile: production code", result.errors[3])
         self.assertEqual(result.gaps, ("dynamic.rb: dynamic Ruby require",))
 
+    def test_only_group_discovery_can_load_the_inventory_dynamically(self):
+        for prefix in ("Tools/Testing/Sources", "Tools/Testing/ToolRunner/Sources"):
+            self.write(f"{prefix}/tool_tests.py", "importlib.import_module(name)")
+            self.write(f"{prefix}/tool_tests.rb", "file = ARGV.first\nrequire file")
+        other = "Tools/Other/ToolRunner/Sources/tool_tests"
+        self.write(other + ".py", "importlib.import_module(name)")
+        self.write(other + ".rb", "file = ARGV.first\nrequire file")
+        self.assertEqual(self.imports().gaps, (other + ".py: dynamic Python import",))
+        self.assertEqual(
+            self.imports(ruby_imports).gaps, (other + ".rb: dynamic Ruby require",)
+        )
+
     def test_an_incomplete_ruby_scan_cannot_clear_private_loads(self):
         self.write("program.rb", 'require_relative "Tools/Tests/Support/helper"')
         inventory = Inventory(self.root)

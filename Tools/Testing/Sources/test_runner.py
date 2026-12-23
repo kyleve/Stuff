@@ -11,10 +11,14 @@ import time
 from typing import Callable, Iterable, Mapping, Optional, Sequence, TextIO
 
 from Tools.Testing.Sources.grouped_tests import GROUPED_BUNDLE, GroupedTestSuites
-from Tools.Testing.Sources.native_graph import declarations, read_package, read_projects
+from Tools.Testing.NativeGraph.Sources.native_graph import (
+    declarations,
+    read_package,
+    read_projects,
+)
 from Tools.Testing.Sources.xcode_results import test_cases
 from Tools.repository import PROJECT_MANIFESTS, TEST_PROJECT_MANIFEST, repository_root
-from Tools.Testing.Sources.test_selection import (
+from Tools.Testing.Selection.Sources.test_selection import (
     Graph,
     audit_ownership,
     describe,

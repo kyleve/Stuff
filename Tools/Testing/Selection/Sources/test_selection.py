@@ -44,11 +44,11 @@ from Tools.repository import (
     git_changes,
     merge_tree,
 )
-from Tools.Testing.Sources.native_graph import (
+from Tools.Testing.NativeGraph.Sources.native_graph import (
     NativeGraph,
-    _prefix,
     attribution_configs,
     global_build_input,
+    input_prefix,
     owns_path,
     read_package,
     read_projects,
@@ -75,7 +75,7 @@ class Graph(NativeGraph):
             | artwork
             | {root for roots in self.roots.values() for root in roots}
         ):
-            prefix = _prefix(pattern)
+            prefix = input_prefix(pattern)
             location = tool_location(prefix)
             if (
                 location
@@ -91,7 +91,7 @@ class Graph(NativeGraph):
         for roots in self.roots.values():
             patterns.update(roots)
         for pattern in sorted(patterns):
-            prefix = _prefix(pattern)
+            prefix = input_prefix(pattern)
             # A future file in a group test root can be both a native resource
             # and a tool test, even when no such resource has landed yet.
             if (

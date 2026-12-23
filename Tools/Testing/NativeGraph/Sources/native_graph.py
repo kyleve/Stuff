@@ -209,7 +209,7 @@ def _dependencies(array: str) -> set[str]:
     }
 
 
-def _prefix(pattern: str) -> str:
+def input_prefix(pattern: str) -> str:
     # Select the enclosing directory for globs. This deliberately includes new
     # fixtures, deleted files, and snapshot references without filesystem globs.
     prefix = re.split(r"[*?\[]", pattern, maxsplit=1)[0]
@@ -220,7 +220,7 @@ def _prefix(pattern: str) -> str:
 
 def owns_path(pattern: str, path: str) -> bool:
     """Include the entire fixed prefix of a glob so a new source cannot be missed."""
-    prefix = _prefix(pattern)
+    prefix = input_prefix(pattern)
     return not prefix or path == prefix or path.startswith(prefix + "/")
 
 

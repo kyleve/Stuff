@@ -3,7 +3,7 @@
 import subprocess
 import sys
 
-from Tools.Testing.Sources.tool_tests import main
+from Tools.Testing.ToolRunner.Sources.tool_tests import main
 
 
 if __name__ == "__main__":

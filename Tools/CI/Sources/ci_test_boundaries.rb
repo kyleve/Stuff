@@ -30,7 +30,8 @@ class RubyLoads < Prism::Visitor
   private
 
   def discovery?(node, argument)
-    @path == "Tools/Testing/Sources/tool_tests.rb" && node.name == :require &&
+    %w[Tools/Testing/Sources/tool_tests.rb Tools/Testing/ToolRunner/Sources/tool_tests.rb].include?(@path) &&
+      node.name == :require &&
       argument.is_a?(Prism::LocalVariableReadNode) && argument.name == :file
   end
 end

@@ -132,13 +132,15 @@ class ArchiveDependenciesTests(unittest.TestCase):
         # Other cases may already have loaded the planner. Load a fresh copy with
         # both selectors unavailable and exercise the real comparison and graph.
         blocked = {
-            "Tools.Testing.Sources.test_selection": None,
+            "Tools.Testing.Selection.Sources.test_selection": None,
             "Tools.CI.Sources.ci_routing": None,
             "Tools.CI.Sources.ci_changes": None,
         }
         with (
             patch.dict("sys.modules", blocked),
-            patch("Tools.Testing.Sources.native_graph.read_package", self.read),
+            patch(
+                "Tools.Testing.NativeGraph.Sources.native_graph.read_package", self.read
+            ),
         ):
             source = (
                 repository_root(__file__)

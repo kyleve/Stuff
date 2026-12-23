@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from Tools.CI.Sources.ci_paths import MR_REVIEW_ROOT
 from Tools.repository import repository_root
 from Tools.Testing.Sources.focused import bundles, verified_schemes
-from Tools.Testing.Sources.native_graph import (
+from Tools.Testing.NativeGraph.Sources.native_graph import (
     attribution_configs,
     read_package,
     read_projects,
@@ -25,7 +25,7 @@ from Tools.Testing.Sources.snapshot_shards import (
     hydrate_references,
     load_plan,
 )
-from Tools.Testing.Sources.test_selection import Graph, MR_REVIEW_HOST
+from Tools.Testing.Selection.Sources.test_selection import Graph, MR_REVIEW_HOST
 
 
 def snapshot_suites(root):

@@ -58,7 +58,9 @@ class SnapshotInventoryTests(unittest.TestCase):
         self.repo.git("update-ref", "refs/remotes/origin/main", self.repo.commit())
 
     def change(self, path):
-        with (self.repo.root / path).open("a") as output:
+        target = self.repo.root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open("a") as output:
             output.write("\n")
         self.repo.commit()
 
@@ -166,7 +168,9 @@ class SnapshotInventoryTests(unittest.TestCase):
             GATE,
             "Tools/repository.py",
             "Tools/Testing/Sources/native_graph.py",
+            "Tools/Testing/NativeGraph/Sources/native_graph.py",
             "Tools/Testing/Sources/test_selection.py",
+            "Tools/Testing/Selection/Sources/test_selection.py",
             "Tools/Testing/Sources/snapshot_shards.py",
             "Tests/Project.swift",
             "Workspace.swift",

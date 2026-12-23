@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from Tools.Pages.Tests import test_publication
 from Tools.repository import repository_root
-from Tools.Testing.Sources.tool_tests import cases
+from Tools.Testing.ToolRunner.Sources.tool_tests import cases
 
 
 def missing_publication_cases():

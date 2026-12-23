@@ -307,7 +307,11 @@ def _python(path, source):
                     subtree(prefix if prefix == pattern else posixpath.dirname(prefix))
             # Only this invocation loads exactly the groups from test_group.
             if name in ("__import__", "import_module", "run_module") and not (
-                path == "Tools/Testing/Sources/tool_tests.py"
+                path
+                in {
+                    "Tools/Testing/Sources/tool_tests.py",
+                    "Tools/Testing/ToolRunner/Sources/tool_tests.py",
+                }
                 and name == "import_module"
                 and node.args
                 and isinstance(node.args[0], ast.Name)
@@ -465,7 +469,14 @@ def _scripts(path, source):
             r"(?m)^\s*(require_relative|require|load)\b\s*\(?\s*([^\n]+)", source
         ):
             method, argument = match.groups()
-            if path == "Tools/Testing/Sources/tool_tests.rb" and argument == "file":
+            if (
+                path
+                in {
+                    "Tools/Testing/Sources/tool_tests.rb",
+                    "Tools/Testing/ToolRunner/Sources/tool_tests.rb",
+                }
+                and argument == "file"
+            ):
                 # The language adapter requires the exact files from discovery.
                 continue
             argument = argument.split(" unless ", 1)[0]

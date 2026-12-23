@@ -40,7 +40,7 @@ def catalog():
 
 
 def _tool_files(root, selection):
-    from Tools.Testing.Sources import tool_tests
+    from Tools.Testing.ToolRunner.Sources import tool_tests
 
     # Discover both languages first. An absent language in a known group
     # earns an empty step, while an unknown group must fail the job.
@@ -210,7 +210,7 @@ def verify_job(root, env, *, models=None):
 
 def run_tests(args, env, *, tools=False):
     if tools:
-        from Tools.Testing.Sources import tool_tests
+        from Tools.Testing.ToolRunner.Sources import tool_tests
 
         [language] = args
         root = repository_root(__file__)

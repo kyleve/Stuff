@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from Tools.Tests.Support.model_fixture import write_model
-from Tools.Testing.Tests.test_test_selection import SelectionCommandFixture
+from Tools.Tests.Support.selection_command import SelectionCommandFixture
 
 
 from Tools.Testing.Sources.test_runner import (
@@ -109,7 +109,7 @@ class TestRunnerTests(unittest.TestCase):
         )
 
     def test_local_sites_distinguish_empty_assignments_from_lost_evidence(self):
-        from Tools.Testing.Sources.test_selection import local_site_checks
+        from Tools.Testing.Selection.Sources.test_selection import local_site_checks
 
         sites = {"fourth": {"path": "Web/Fourth"}}
         empty = {"full": False, "sites": []}
