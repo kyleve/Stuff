@@ -14,7 +14,9 @@ import shapely
 from convert_boundaries import canonical, counts, digest, write_json
 from tracking_accuracy import certify_tracking, decode_twkb
 
-TOOLS = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent
+INVENTORY = (HERE / "../../europe.json").resolve()
+ENCODER = (HERE / "../../Shared/Sources/tiny_wkb.rb").resolve()
 ROLES = {"tracking": "is_territorial", "display": "is_land"}
 # Witnesses in the reviewed territorial overlaps. Exact source hashes and
 # geometric equality below protect the entire seams, including gaps.
@@ -145,7 +147,7 @@ def build(pin, cache, out):
                         "ruby",
                         "-rjson",
                         "-r",
-                        str(TOOLS / "tiny_wkb.rb"),
+                        str(ENCODER),
                         "-e",
                         "STDOUT.binmode.write(TinyWKB.encode(JSON.parse(STDIN.read)))",
                     ],
@@ -211,7 +213,7 @@ def build(pin, cache, out):
             format=1,
             release=pin["release"],
             countries=countries,
-            inputs=digest(TOOLS / "europe.json"),
+            inputs=digest(INVENTORY),
             geojson=digest(portable),
         ),
     )
@@ -223,7 +225,7 @@ def main():
     parser.add_argument("--cache", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
-    pin = json.loads((TOOLS / "europe.json").read_text())
+    pin = json.loads(INVENTORY.read_text())
     if args.fetch:
         fetch(pin, args.cache)
     if args.output.exists():

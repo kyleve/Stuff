@@ -217,7 +217,7 @@ jobs:
         run: |
           venv="$RUNNER_TEMP/regionkit-gis"
           mise exec python@3.12 -- python -m venv "$venv"
-          "$venv/bin/python" -m pip install --only-binary=:all: -r Apple/Apps/Where/RegionKit/Tools/requirements-boundaries.txt
+          "$venv/bin/python" -m pip install --only-binary=:all: -r Apple/Apps/Where/RegionKit/Tools/Boundaries/requirements-boundaries.txt
           mise exec -- "$venv/bin/python" -B -m Tools.CI.Sources.ci_observation unittest discover -s Apple/Apps/Where/RegionKit/Tools -p 'test_*.py'
       - name: CircleCI helper tests
         run: python3 -m Tools.CI.Sources.ci_observation unittest discover -s .circleci/Tests -p 'test_*.py'

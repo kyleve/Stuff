@@ -759,7 +759,8 @@ fi
             in step.get("run", "")
         )
         self.assertIn(
-            "Apple/Apps/Where/RegionKit/Tools/requirements-boundaries.txt", step["run"]
+            "Apple/Apps/Where/RegionKit/Tools/Boundaries/requirements-boundaries.txt",
+            step["run"],
         )
         self.assertIn("needs.changes.outputs.run_boundary_tests", step["if"])
 

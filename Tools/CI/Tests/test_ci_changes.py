@@ -687,9 +687,9 @@ class CIChangesTests(unittest.TestCase):
 
     def test_boundary_inputs_select_the_fixture_suite(self):
         for path in (
-            "Apple/Apps/Where/RegionKit/Tools/convert_boundaries.py",
+            "Apple/Apps/Where/RegionKit/Tools/Boundaries/Sources/convert_boundaries.py",
             "Apple/Apps/Where/RegionKit/Tools/Tests/test_tracking_accuracy.py",
-            "Apple/Apps/Where/RegionKit/Tools/requirements-boundaries.txt",
+            "Apple/Apps/Where/RegionKit/Tools/Boundaries/requirements-boundaries.txt",
             ".github/workflows/ci.yml",
             ".mise.toml",
             "Tools/CI/Sources/ci_changes.py",
@@ -698,7 +698,9 @@ class CIChangesTests(unittest.TestCase):
                 self.assertTrue(ci_changes.path_inputs([path]).run_boundary_tests)
 
     def test_removing_a_boundary_input_from_its_directory_runs_the_suite(self):
-        original = "Apple/Apps/Where/RegionKit/Tools/tracking_accuracy.py"
+        original = (
+            "Apple/Apps/Where/RegionKit/Tools/Boundaries/Sources/tracking_accuracy.py"
+        )
         self.repo.write(original, "fixture = True\n")
         base = self.repo.commit()
         self.repo.git("mv", original, "moved.py")

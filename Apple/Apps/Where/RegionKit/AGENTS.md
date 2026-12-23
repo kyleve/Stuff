@@ -39,7 +39,7 @@ This file complements the root [`AGENTS.md`](../../../../AGENTS.md) and the feat
 - **A GPS observation credits one region.** Preserve caller order when
   publishers' boundaries overlap. Resolve confidence against the same
   tracked set, including an earlier region whose edge can change the match.
-- **Generate boundaries and artwork together.** The Ruby release command compiles the Foundation geometry sources listed in `Tools/region_artwork.rb`. Keep the shared simplifier independent of the installed catalog. The exporter reads the staged display files. The app uses the same math for interactive map detail and artwork recovery.
+- **Generate boundaries and artwork together.** The Ruby release command compiles the Foundation geometry sources listed in `Tools/Artwork/Sources/region_artwork.rb`. Keep the shared simplifier independent of the installed catalog. The exporter reads the staged display files. The app uses the same math for interactive map detail and artwork recovery.
 - **Geometry access is per-region, on demand.** `RegionAttributor(for:)` loads
   only the selected geometries. Core's injected `ElsewhereResolver` may lazily
   parse the full loggable catalog on its actor for historical enrichment

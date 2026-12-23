@@ -173,8 +173,13 @@ midpoint latitude, width and height are in degrees. Longitude wraps at the
 antimeridian. A missing or unreadable drawing falls back to the original display
 geometry for that request.
 
+[Boundaries](Tools/Boundaries/Sources/) converts publisher data to the pinned inputs
+under `Tools/source/`. [The release generator](Tools/Release/Sources/) reads those inputs offline.
+[Artwork](Tools/Artwork/Sources/) renders the display geometry with RegionKit’s Swift code.
+All three use the same [TinyWKB encoder](Tools/Shared/Sources/tiny_wkb.rb).
+
 The [release command](Tools/generate-regions.rb) stages the original files,
-then compiles a small [Swift exporter](Tools/ExportArtwork.swift) from the
+then compiles a small [Swift exporter](Tools/Artwork/Sources/ExportArtwork.swift) from the
 same geometry sources used by the app. The exporter reads the staged files
 directly, so a fresh checkout needs no installed bundle. Ruby encodes the
 result with the existing TWKB writer. The catalog, boundaries and drawings
@@ -198,11 +203,11 @@ ruby "$tool" --check
 ruby "$tool"
 ```
 
-Refreshing and replaying raw releases also use Python 3.12 and the [pinned GIS dependencies](Tools/requirements-boundaries.txt). Use the Python patch and native library versions recorded in the release lock to reproduce an existing release. Install the pinned binary wheels into an isolated environment. Keep your content-addressed cache outside the checkout and retain it to replay publisher bytes that may later change.
+Refreshing and replaying raw releases also use Python 3.12 and the [pinned GIS dependencies](Tools/Boundaries/requirements-boundaries.txt). Use the Python patch and native library versions recorded in the release lock to reproduce an existing release. Install the pinned binary wheels into an isolated environment. Keep your content-addressed cache outside the checkout and retain it to replay publisher bytes that may later change.
 
 ```sh
 python3.12 -m venv /tmp/regionkit-gis
-/tmp/regionkit-gis/bin/pip install --only-binary=:all: -r Apple/Apps/Where/RegionKit/Tools/requirements-boundaries.txt
+/tmp/regionkit-gis/bin/pip install --only-binary=:all: -r Apple/Apps/Where/RegionKit/Tools/Boundaries/requirements-boundaries.txt
 export REGIONKIT_PYTHON=/tmp/regionkit-gis/bin/python
 cache="$HOME/.cache/regionkit-boundaries"
 ruby "$tool" --refresh --us-year 2026 --us-display-year 2025 --ca-year 2026 --cache "$cache" --output /tmp/regions-candidate

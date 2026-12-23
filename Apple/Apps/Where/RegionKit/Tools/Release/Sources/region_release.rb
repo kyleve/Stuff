@@ -7,8 +7,7 @@ require "optparse"
 require "tmpdir"
 require "uri"
 require "zlib"
-require_relative "../../../../../Tools/Shared/Sources/file_transaction"
-require_relative "generate-regions" unless defined?(RegionGenerator)
+require_relative "region_generator"
 
 # Refresh and replay only create a candidate. Installation is a separate, offline operation.
 class RegionRelease
@@ -37,7 +36,7 @@ class RegionRelease
     end
   end
 
-  def initialize(root: File.expand_path("..", __dir__), transaction: InstallTransaction)
+  def initialize(root: File.expand_path("../../..", __dir__), transaction: InstallTransaction)
     @root = root
     @source = File.join(root, "Tools/source")
     @resources = File.join(root, "Sources/Resources")
@@ -103,7 +102,7 @@ class RegionRelease
       Dir.mkdir(stage)
       args = mode == :replay ? ["--replay", File.expand_path(options.fetch(:lock))] :
         ["--refresh", "--us-year", options.fetch(:us_year), "--us-display-year", options.fetch(:us_display_year), "--ca-year", options.fetch(:ca_year)]
-      converter = File.join(@root, "Tools/convert_boundaries.py")
+      converter = File.join(@root, "Tools/Boundaries/Sources/convert_boundaries.py")
       python = ENV.fetch("REGIONKIT_PYTHON", "python3")
       raise "Boundary conversion failed" unless system(python, "-B", converter, *args, "--cache", cache, "--output", stage)
       lock = validate_inputs(stage)

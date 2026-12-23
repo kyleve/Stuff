@@ -10,4 +10,4 @@ Download the display files for [Austria](../../../Sources/Resources/Regions/at/d
 
 We selected 12 whole country divisions, including Spanish possessions, from the November release. Territorial areas count visits. Land areas draw outlines. A file marked `both` serves both purposes. We normalized ring order and winding, rounded coordinates for encoding and retained components, holes and overlapping claims. The territorial shapes match the publisher exactly. The measurements cover conversion error alone. Community boundaries can differ from legal boundaries.
 
-[Input inventory and probes](../../europe.json) · [Conversion](../../europe.py) · [Reproduction](../../EUROPE.md)
+[Input inventory and probes](../../europe.json) · [Conversion](../../Boundaries/Sources/europe.py) · [Reproduction](../../EUROPE.md)

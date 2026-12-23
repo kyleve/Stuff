@@ -3,7 +3,7 @@
 require "json"
 require "open3"
 require "tmpdir"
-require_relative "tiny_wkb"
+require_relative "../../Shared/Sources/tiny_wkb"
 
 # Compile just the Foundation geometry sources. Generation works offline before
 # there is a resource bundle, without resolving the app's package dependencies.
@@ -12,7 +12,7 @@ module RegionArtwork
                RegionArtworkProjection RegionGeometrySimplifier TinyWKB].freeze
 
   def self.compile(destination)
-    sources = SOURCES.map { |name| File.join(__dir__, "../Sources/#{name}.swift") }
+    sources = SOURCES.map { |name| File.join(__dir__, "../../../Sources/#{name}.swift") }
     system("swiftc", "-O", "-whole-module-optimization", *sources,
            File.join(__dir__, "ExportArtwork.swift"), "-o", destination, exception: true)
   end

@@ -262,7 +262,7 @@ def certify_tracking(source, final, source_hashes, working_topology):
         or not source
     ):
         raise ValueError("Tracking certification membership changed")
-    encoder = Path(__file__).with_name("tiny_wkb.rb")
+    encoder = Path(__file__).resolve().parents[2] / "Shared/Sources/tiny_wkb.rb"
     # Use the offline generator's encoder. Adoption hashes the independently regenerated files.
     result = subprocess.run(
         [
