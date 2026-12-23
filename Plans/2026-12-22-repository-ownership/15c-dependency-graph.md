@@ -1,6 +1,6 @@
 # 15c — Select tests from the repository’s own targets
 
-- Status: ready
+- Status: executing
 - Depends on: [15b · Standardize module boundaries](15b-module-boundaries.md#outcome)
 - Shared decisions: [Design principle](README.md#where-should-a-new-dependency-live) · [Acceptance](README.md#what-counts-as-a-correct-selection)
 
@@ -122,18 +122,22 @@ December 23. [Q-30](README.md#q-30) revises the [first 15c proposal](https://git
 
 ## Progress
 
-- [ ] Pin inputs and independent expectations.
+- [x] Pin inputs and independent expectations.
 - [ ] Record the Tuist and Nx decisions and limits.
 - [ ] Make real dependencies visible at their owners.
 - [ ] Verify separate walks, independent answers and the handoff.
 
 ## Execution record
 
-Planning only. The measurements in the overview are prework. Repeat affected checks during execution.
+### Starting evidence
+
+December 23 at 09:40 Eastern. The owner requested execution on [#814](https://github.com/kyleve/Stuff/pull/814) at `c28f39d94`. The PR named revision `b4107b29-fa61-4eff-9a77-33a041ccda98` and had no conversation, review or inline feedback.
+
+On the clean Mac, `compare_affected --json` reproduced all 4,665 previous rows after excluding Git identities. Only this plan page was new. [The 235 disputes](README.md#what-do-the-235-differences-mean), seven viewer cases and 46 reverse differences remain. `./test --audit-ownership --json` found 4,666 paths, 197 gaps, 85 global inputs and no violations. `tool_tests --list` found 1,230 Python and 163 Ruby cases. Saved both replays and the `install` preview outside Git. Pinned expectations from the [reader inventory](README.md#which-readers-must-the-graph-preserve), generated outputs, independent policy and adjacent negative controls before changing discovery. Of 48 required pairs the proposal missed 19. One of seven negative controls failed because the snapshot builder also selected the site tests.
 
 ## Resume point
 
-After execution is requested, check the linked PR and pin the starting revision in step 1.
+Compare the two build tool trials against the pinned cases in step 2.
 
 ## Outcome
 

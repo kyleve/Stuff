@@ -122,7 +122,7 @@ Earlier decisions remain reviewable below.
 
 ## Planning checkpoint
 
-**Phase 15c · revised and ready for review on [#814](https://github.com/kyleve/Stuff/pull/814).** December 23. The owner requested a rewrite after the graph experiments and a [standing principle](#where-should-a-new-dependency-live) for future changes. The lead on `codex/apple-app-ownership` in `8a1a/Stuff` committed [CI guidance](../../Tools/AGENTS.md#ci-selection) in `a13d2bf3f`, revised [15c](15c-dependency-graph.md) and the 16–17 outlines, and completed [review](#plan-review). No open question blocks 15c. Execution awaits a request. [Resume here](15c-dependency-graph.md#resume-point).
+**Phase 15c · executing on [#814](https://github.com/kyleve/Stuff/pull/814).** December 23. The owner requested execution of [15c](15c-dependency-graph.md) at `c28f39d94`. The lead on `codex/apple-app-ownership` in `8a1a/Stuff` owns implementation, reviews, publication and STU-407. The clean replay is pinned. Check [progress](15c-dependency-graph.md#progress) and [resume here](15c-dependency-graph.md#resume-point). Keep 16–17 as outlines and live assignment unchanged.
 
 **Phase 15b · delivered in [#814](https://github.com/kyleve/Stuff/pull/814).** December 23. The owner authorized the [reviewed plan](15b-module-boundaries.md) at `bcf278955`. The lead on `codex/apple-app-ownership` in `8a1a/Stuff` integrated the work of `installer15b`, `tools15b` and `loads15b`, verified the [comparison and review](15b-module-boundaries.md#verification-and-review) through `e63fee0a9` and owns publication and [STU-407](https://linear.app/kve/issue/STU-407). [Original handoff](15b-module-boundaries.md#resume-point). The owner subsequently requested 15c before 16.
 
