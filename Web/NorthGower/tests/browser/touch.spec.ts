@@ -1,0 +1,55 @@
+import { expect, test } from '@playwright/test';
+
+test('a steering finger and pedal finger can drive together and cancel safely', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto('/');
+    const gas = page.getByRole('button', { name: 'Accelerate' });
+    const left = page.getByRole('button', { name: 'Steer left' });
+    await expect(gas).toBeVisible();
+    const client = await page.context().newCDPSession(page);
+    // Use browser contacts so pointer capture and cancellation are real.
+    const touchPoints = await Promise.all([gas, left].map(async (button, id) => {
+        const rect = (await button.boundingBox())!;
+        return { id, x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    }));
+    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints });
+    await expect(gas).toHaveClass(/held/);
+    await expect(left).toHaveClass(/held/);
+    await expect(page.locator('#gear')).toHaveText('1');
+    await client.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+    await expect(gas).not.toHaveClass(/held/);
+    await expect(left).not.toHaveClass(/held/);
+    await page.getByRole('button', { name: 'Open map' }).tap();
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.getByRole('button', { name: 'Return to start' }).tap();
+    await expect(page.locator('#gear')).toHaveText('N');
+    await expect(gas).toBeInViewport();
+    await expect(left).toBeInViewport();
+    expect(errors).toEqual([]);
+});
+
+test('a late audio acknowledgement cannot play through an interruption', async ({ page }) => {
+    await page.addInitScript(() => {
+        const gate = new Promise<void>(resolve => window.addEventListener('allow-sound', () => resolve()));
+        window.AudioContext = class extends AudioContext {
+            override async resume() {
+                await super.resume();
+                await gate;
+            }
+        };
+    });
+    await page.goto('/');
+    const audio = page.getByRole('button', { name: 'Engine sound' });
+    await audio.tap();
+    await expect(audio).toBeDisabled();
+    await page.evaluate(() => {
+        window.dispatchEvent(new Event('blur'));
+        window.dispatchEvent(new Event('allow-sound'));
+    });
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.locator('#audio')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'Resume drive' }).tap();
+    await audio.tap();
+    await expect(audio).toHaveAttribute('aria-pressed', 'false');
+});

@@ -171,8 +171,6 @@ def execute(root, setup, env):
     command = partial(run, root, env)
     expected = set(setup["expected"])
     browsers = {suite.split(":")[1] for suite in expected if ":test:browser:" in suite}
-    if browsers - {FLYOVER, MOSAIC}:
-        raise ValueError("Unconfigured browser workspace")
 
     command("mise", "trust", ".mise.toml")
     command("mise", "install", "node")
@@ -216,9 +214,12 @@ def execute(root, setup, env):
         )
 
     output = Path(env["CI_WEB_OUTPUT"])
-    for name, label in ((FLYOVER, "flyover"), (MOSAIC, "mosaic")):
-        if name not in browsers:
-            continue
+    for name in sorted(browsers):
+        # Preserve existing artifact paths. A scoped npm name includes a slash,
+        # while '+' cannot occur in a validated package name.
+        label = {FLYOVER: "flyover", MOSAIC: "mosaic"}.get(
+            name, "workspace-" + name.replace("/", "+")
+        )
         report = output / f"{label}.json"
         site = mosaic_site(root, command) if name == MOSAIC else nullcontext({})
         with site as config:

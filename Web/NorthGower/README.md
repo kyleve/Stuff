@@ -25,6 +25,17 @@ The game starts parked on Michelangelo Court. The road bends left onto Russvern 
 
 On a touchscreen, hold a steering arrow and pedal together. Tap the map for the street selector and the speaker to hear the engine. Sound starts muted.
 
+## Private preview
+
+Build the static game and start its loopback server in one terminal. The server loads the finished build once, so local edits and rebuilds leave an ongoing drive alone. Restart the server to pick up a new build.
+
+```sh
+./prototype build Web/NorthGower
+NORTH_GOWER_PORT=4372 mise exec -- node Web/NorthGower/serve.mjs
+```
+
+To share the build on your tailnet, check `tailscale serve status` for an unused HTTPS port. For example, if 8443 is available, run `tailscale serve --bg --https=8443 http://127.0.0.1:4372` and open the printed URL with Tailscale connected. Stop just that route with `tailscale serve --https=8443 off`, then stop the loopback server with Control-C.
+
 ## Validation
 
 From the repository root, use the pinned Node and root lockfile. Run `mise exec -- npm ci` after a lockfile change.
@@ -33,8 +44,11 @@ From the repository root, use the pinned Node and root lockfile. Run `mise exec 
 ./prototype check Web/NorthGower
 ./prototype build Web/NorthGower
 mise exec -- npm run test:unit --workspace stuff-north-gower
+mise exec -- npm run test:browser --workspace stuff-north-gower
 ```
 
 The Node tests use the same surveyed streets, obstacles and vehicle simulation as the browser. They can run without a GPU.
+
+The browser suite uses the pinned Playwright Chromium shell and a fresh static build on loopback port 4373. Install the shell once with `mise exec -- npx playwright install --only-shell chromium`. It exercises keyboard input, two simultaneous touch contacts, interruption, graphics failure and recovery in the assembled game.
 
 In a browser, drive past the first bend, brake and reverse. Check the moving map, trip distance, speed, gear, headlights and camera changes. Pause while accelerating and release the key before resuming. Verify that the car coasts and that Reset returns it to the initial street. Check a narrow touch layout in portrait and landscape.

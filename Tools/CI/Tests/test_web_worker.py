@@ -210,7 +210,7 @@ fi
         finally:
             self.png.write_bytes(reference)
 
-    def test_one_install_then_flyover_and_mosaic_in_order(self):
+    def test_one_install_then_each_browser_workspace_in_order(self):
         self.select()
         projects = playwright_projects(self.root)
         calls = []
@@ -265,15 +265,18 @@ fi
             commands,
         )
         browser = [(args, env) for args, env in calls if "test:browser" in args]
-        self.assertEqual(
-            [args[args.index("--workspace") + 1] for args, _ in browser],
-            [web_worker.FLYOVER, web_worker.MOSAIC],
-        )
-        self.assertEqual(
-            browser[1][1]["MOSAIC_URL"], "http://127.0.0.1:4398/Stuff/subway-tile/"
-        )
-        for args, _ in browser:
+        names = [args[args.index("--workspace") + 1] for args, _ in browser]
+        self.assertEqual(names, sorted(projects))
+        reports = {env["PLAYWRIGHT_JSON_OUTPUT_FILE"] for _, env in browser}
+        self.assertEqual(len(reports), len(projects))
+        for name, (args, env) in zip(names, browser):
             self.assertIn("--workers=2", args)
+            if name == web_worker.MOSAIC:
+                self.assertEqual(
+                    env["MOSAIC_URL"], "http://127.0.0.1:4398/Stuff/subway-tile/"
+                )
+            else:
+                self.assertNotIn("MOSAIC_URL", env)
 
     def test_dropping_flyover_commands_from_the_inventory_blocks_install(self):
         self.select(web_worker.FLYOVER)

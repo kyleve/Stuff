@@ -14,9 +14,11 @@ from Tools.repository import repository_root
 
 FLYOVER_SITE = "stuff-flyover-site"
 MOSAIC_SITE = "stuff-subway-mosaic"
+NORTH_GOWER_SITE = "stuff-north-gower"
 INSTALLER_SITE = "stuff-installer-site"
 FLYOVER_CSS = "Web/Flyover/src/styles/base.css"
 RENDERINGS = "Web/SubwayMosaic/tests/browser/renderings.spec.ts"
+DRIVING = "Web/NorthGower/src/game.ts"
 INSTALLER_PAGE = "Web/InstallerKit/src/pages/apps/index.astro"
 NATIVE = "Apple/Apps/Where/WhereCore/Sources/About/BuildInfo.swift"
 REPORT = "Tools/Reports/ci_cost_selection.py"
@@ -29,6 +31,7 @@ class SiteSelectionTests(unittest.TestCase):
         cls.inputs = [
             FLYOVER_CSS,
             RENDERINGS,
+            DRIVING,
             INSTALLER_PAGE,
             NATIVE,
             REPORT,
@@ -122,9 +125,11 @@ class SiteSelectionTests(unittest.TestCase):
         projects = playwright_projects(self.root)
         self.assertEqual(len(projects[FLYOVER_SITE]), 6)
         self.assertEqual(set(projects[MOSAIC_SITE]), {"desktop", "renderings", "phone"})
+        self.assertEqual(set(projects[NORTH_GOWER_SITE]), {"keyboard", "touch"})
         for paths, sites in (
             ([FLYOVER_CSS], [FLYOVER_SITE]),
             ([RENDERINGS], [MOSAIC_SITE]),
+            ([DRIVING], [NORTH_GOWER_SITE]),
             ([FLYOVER_CSS, RENDERINGS], [FLYOVER_SITE, MOSAIC_SITE]),
         ):
             with self.subTest(paths=paths):
