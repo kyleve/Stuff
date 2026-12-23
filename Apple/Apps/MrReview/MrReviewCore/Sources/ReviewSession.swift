@@ -10,8 +10,22 @@ public final class ReviewSession {
     public enum Connection {
         case unpaired
         case checking
-        case current
+        case current(Period)
         case interrupted(any Error)
+
+        /// One uninterrupted stretch of successful syncs. A parked review
+        /// may miss an outage entirely and resume with the same plan digest.
+        public struct Period: Hashable, Sendable {
+            private let id = UUID()
+            public init() {}
+        }
+
+        public var currentPeriod: Period? {
+            switch self {
+                case let .current(period): period
+                case .unpaired, .checking, .interrupted: nil
+            }
+        }
     }
 
     struct Grant: Sendable {
@@ -27,6 +41,20 @@ public final class ReviewSession {
         let transport: any ReviewTransport
     }
 
+    /// Each generation owns its senders. A late reply releases only the sender
+    /// it started with, even if another pairing is already draining the same queue.
+    @MainActor final class QueueSenders {
+        struct CodeDrain {
+            var needsAnotherPass = false
+        }
+
+        var code: CodeDrain?
+        var inboxRevision: UInt64?
+        var sendingInbox = false
+        var sendingProgress = false
+    }
+
+    @ObservationIgnored private(set) var senders = QueueSenders()
     @ObservationIgnored var notices: ReviewNotices?
     @ObservationIgnored var notificationFailure: (any Error)?
     public internal(set) var notificationsEnabled = false
@@ -64,7 +92,6 @@ public final class ReviewSession {
     public internal(set) var decisionPaths = [UUID: String]()
     var progressSnapshots = [ProgressReview: ProgressSnapshot]()
     @ObservationIgnored var displayedProgressRevision: UInt64?
-    @ObservationIgnored var sendingProgress: UUID?
     public internal(set) var pendingInbox = [InboxRequest]()
     var openedPulls = [UUID: Set<PullID>]()
     public internal(set) var supportsOpenReceipts: Bool?
@@ -72,11 +99,8 @@ public final class ReviewSession {
     public internal(set) var recoveredText = [UUID: String]()
     public internal(set) var inboxAccess = UUID()
     var inboxRead = UUID()
-    var sendingInbox = false
     @ObservationIgnored var readingInbox: Task<InboxPage, Error>?
     var refusedCodeSaves = [UUID: CodeDraftProblem]()
-    var sendingCode = false
-    var anotherCodeDrain = false
     var sourceRead = UUID()
     public internal(set) var inboxPage: InboxPage?
     public internal(set) var inboxFailure: (any Error)?
@@ -285,7 +309,7 @@ public final class ReviewSession {
         decisionPaths = [:]
         progressSnapshots = [:]
         displayedProgressRevision = nil
-        sendingProgress = nil
+        senders = QueueSenders()
         progressRefresh = UUID()
         pullRegistrations = nil
         ruleReads.cancel()
@@ -389,7 +413,9 @@ public final class ReviewSession {
                         return
                     }
                     guard generation == epoch else { return }
-                    connection = .current
+                    if connection.currentPeriod == nil {
+                        connection = .current(.init())
+                    }
                 } catch {
                     guard generation == epoch else { return }
                     await handle(error)

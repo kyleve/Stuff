@@ -276,8 +276,9 @@ extension ReviewSession {
     }
 
     private func scheduleCodeDrain(_ grant: Grant, epoch: UUID) {
-        if sendingCode {
-            anotherCodeDrain = true; return
+        if senders.code != nil {
+            senders.code?.needsAnotherPass = true
+            return
         }
         Task {
             guard generation == epoch else { return }
@@ -316,12 +317,14 @@ extension ReviewSession {
     }
 
     func drainCode(_ grant: Grant, epoch: UUID) async throws {
-        guard !sendingCode else { return }
-        sendingCode = true
+        guard generation == epoch else { throw ReviewClientError.superseded }
+        let owner = senders
+        guard owner.code == nil else { return }
+        owner.code = .init()
         defer {
-            sendingCode = false
-            if anotherCodeDrain, generation == epoch {
-                anotherCodeDrain = false
+            let repeatDrain = owner.code?.needsAnotherPass == true
+            owner.code = nil
+            if repeatDrain, generation == epoch {
                 scheduleCodeDrain(grant, epoch: epoch)
             }
         }

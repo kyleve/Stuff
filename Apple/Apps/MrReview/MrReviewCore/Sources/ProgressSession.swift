@@ -365,13 +365,10 @@ extension ReviewSession {
         epoch: UUID,
     ) async throws -> [UUID: ProgressReceipt] {
         guard generation == epoch else { throw ReviewClientError.superseded }
-        guard sendingProgress == nil else { return [:] }
-        sendingProgress = epoch
-        defer {
-            if sendingProgress == epoch {
-                sendingProgress = nil
-            }
-        }
+        let owner = senders
+        guard !owner.sendingProgress else { return [:] }
+        owner.sendingProgress = true
+        defer { owner.sendingProgress = false }
         var receipts = [UUID: ProgressReceipt]()
         while let write = pendingProgress.first(where: { progressIssues[$0.id] == nil }) {
             let review = write.target.review
