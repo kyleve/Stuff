@@ -207,9 +207,9 @@ A later documentation commit cannot hide an earlier code change in the PR.
 An empty diff, unavailable history, or classification error selects full CI and prints the reason.
 The existing `NO-CI` title marker remains available for prototypes.
 
-For a documentation-only PR, GitHub checks guidance during classification and verifies the [empty CircleCI web assignment](#web-checks-on-circleci). Both jobs run on Linux. No Mac is needed.
+For a documentation-only PR, GitHub checks guidance during classification. When the PR targets main directly, GitHub also verifies the [empty CircleCI web assignment](#web-checks-on-circleci). Both jobs run on Linux. No Mac is needed.
 The classifier checks out the full tree without LFS objects and installs only the pinned Ruby, with mise hooks disabled.
-If classification or guidance validation fails, the required jobs run. Required lint repeats the guidance check, so invalid guidance cannot pass through a skipped lint job.
+If classification or guidance validation fails, the required jobs run subject to the [stack rules](#stacked-pull-requests). Required lint repeats the guidance check, so invalid guidance cannot pass through a skipped lint job.
 The workflow retains its triggers and required job names.
 Workflow-level path filters can leave required checks pending, so selection uses job conditions.
 See [GitHub's conditional-job behavior](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions).
@@ -274,6 +274,12 @@ python3 .circleci/compare_selection.py "$sample/selection.json" "$sample/run.jso
 GitHub can build a prospective merge after main has advanced beyond the PR event base. In that case, read the exact checkout SHA from the classifier job's checkout log for this attempt. Fetch that commit with `git fetch --no-tags origin "$checkout"` and append `--github-checkout "$checkout"` to the comparison command. The first parent must contain the event base, the second must be the PR head, and the merge base and classification must still match. The diagnostic checks the reconstructed tree against both the commit and the job marker. Never substitute today's main tip.
 
 The report separates proposed, actual and omitted coverage and identifies any failures. It checks the GitHub merge tree and required steps. A missing report or failed check invalidates the sample. This diagnostic cannot grant a skip or replace a successful workflow.
+
+### Stacked pull requests
+
+[GitHub Actions](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/optimizing-ci-for-stacked-pull-requests) starts CI for each PR in a stack targeting main. On upper PRs **Classify changes** checks agent guidance and affected TLA+ models. **Lint & Formatting** runs when the diff calls for it. Tool tests, architecture checks and Mac builds wait until the PR targets main directly. CircleCI also waits, so GitHub skips **Web Checks & Tests** on upper PRs. These partial runs cannot supply evidence for reuse after merging.
+
+After each squash merge, check that the next PR targets main and has fresh results from both providers. Normal test selection applies at that point. For an early check of the combined changes, use [manual full validation](#manual-full-validation) on the stack tip. InstallerKit distribution runs separately.
 
 ### Manual full validation
 

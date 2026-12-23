@@ -40,6 +40,12 @@ jobs:
       pull-requests: read
       statuses: read
     outputs:
+      # GitHub matches every layer against the stack base. Defer test jobs only
+      # when the PR is known to target a branch above main. CircleCI also waits
+      # until the immediate base is main before creating a web assignment.
+      upper_pr: >-
+        ${{ github.event_name == 'pull_request' && github.event.pull_request.stack.base.ref == 'main' &&
+        github.event.pull_request.base.ref != '' && github.event.pull_request.base.ref != 'main' }}
       verified: ${{ steps.verify.outcome }}
       selection: ${{ steps.classify.outputs.selection }}
       run_native: ${{ steps.classify.outputs.run_native }}
@@ -184,6 +190,7 @@ jobs:
     needs: changes
     if: >-
       ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) &&
+      needs.changes.outputs.upper_pr != 'true' &&
       (needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' ||
       needs.changes.outputs.run_tools != 'false') }}
     name: Tool Tests
@@ -228,6 +235,7 @@ jobs:
     needs: [changes, nightly-native]
     if: >-
       ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) &&
+      needs.changes.outputs.upper_pr != 'true' &&
       (needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' ||
       github.event_name != 'schedule' || needs.changes.outputs.run_native != 'false') }}
     name: Web Checks & Tests
@@ -269,6 +277,7 @@ jobs:
     needs: changes
     if: >-
       ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) &&
+      needs.changes.outputs.upper_pr != 'true' &&
       (needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' ||
       needs.changes.outputs.run_architecture != 'false') }}
     name: Bumper Bowling
@@ -311,6 +320,7 @@ jobs:
     needs: changes
     if: >-
       ${{ !cancelled() && (github.event_name != 'pull_request' || !contains(github.event.pull_request.title, 'NO-CI')) &&
+      needs.changes.outputs.upper_pr != 'true' &&
       (needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' ||
       needs.changes.outputs.run_native != 'false') }}
     name: Build & Test (macOS)
