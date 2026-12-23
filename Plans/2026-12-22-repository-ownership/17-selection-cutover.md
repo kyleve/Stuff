@@ -17,14 +17,16 @@ The owner wants fewer rules to update and no silent gaps. Give reviewers a compa
 | Question | Baseline | Compare |
 | --- | --- | --- |
 | Is selection simpler to maintain? | [Original discovery](README.md#which-dependencies-does-the-scanner-find) at `4e74ed8fc` | Production lines and shared files touched to add a project |
-| Did a required check disappear? | Last active selector pinned immediately before switching | Suites required and observed on identical edits, checked against independent expectations |
+| Did a required check disappear? | [Proven readers and policy](README.md#what-counts-as-a-correct-selection) from 15c, verified assignments from 16 | Compare both selectors against these expectations on identical edits. Check the observed results independently. |
 
-Record both selectors' outputs and the actual results for each example below. For the same viewer, an export on a test-only edit can be redundant. Losing it on a production edit blocks the switch. A historical comparison must never execute untrusted code with provider credentials.
+Replay every example below locally with pinned inputs and fixtures. Record both selectors' answers and the independent expected work. For each provider route that changes, also verify representative hosted results on the same revision and record any unavailable evidence as pending. Several examples can share one run if the individual local checks establish the reasons. For the same viewer, an export on a test-only edit can be redundant. Losing it on a production edit blocks the switch. A historical comparison must never execute untrusted code with provider credentials.
 
 | Exercise | Evidence to preserve |
 | --- | --- |
+| Root `install` and shipped `regions.json`, separately | Where installation and backup host tests respectively. A staging directory alone adds no RegionKit obligation. |
+| Mosaic unit and production edits, separately | Site checks for both. Pages integration for production. Keep an independent Pages requirement on a mixed edit. |
 | Reports test, worktree cleanup and a new bilingual tool | Whole affected groups, command contracts, setup, inventory read counts and no shared routing edit |
-| Flyover example and ordinary native edit | All three readers of the example. No new website requirement for an unrelated native change. |
+| Flyover example and ordinary native edit | Swift FlyoverTests, the Python validator tests and the TypeScript catalog tests. No new website requirement for an unrelated native change. |
 | Viewer unit edit | Viewer units cover the loader. No simulated shell export required for this edit alone. |
 | Viewer production edit, exporter edit and shell check edit, separately | Each requires the simulated shell export. A missing result blocks cutover. |
 | Nested signing change and a private InstallerKit test, separately and together | Whole InstallerKit group. Both unsigned controllers for signing. No extra Architecture work through sibling modules. A private test alone leaves the HTML key unchanged. |
@@ -43,7 +45,7 @@ List each remaining workaround by the behavior that requires it. Can a real supp
 
 ## Refinement trigger
 
-After 16 produces independently verifiable results, compare actual assignments and executed suites on matched changes. Reconcile [15b's comparison](15b-module-boundaries.md#acceptance-and-verification) with the post-move inventory, including the original 215 unresolved paths and any new differences. Require independent evidence for each removal or retain proven broad coverage. Verify controller compatibility before retiring old entry points.
+After [16](16-suite-assignment.md#refinement-trigger), pin the final active selector and repeat the [15c replay](15c-dependency-graph.md#acceptance-and-verification) on the switch candidate. Apply the [same acceptance rule](README.md#what-counts-as-a-correct-selection) to original inputs, their successors and new differences. Demonstrate that the remaining fallback decisions work without the legacy scanner, including on mixed historical versions. Verify setup, installer HTML keys, both unsigned controllers, preview and audit consumers before removing their old dependencies. A missing requirement or an unprotected uncertainty blocks the switch. Accept an intentional difference when the tested boundary accounts for every real reader.
 
 For timing, record repeated local preview times and observed provider durations separately. Count changed shared files needed to add a project. Rehearse adding, building, testing and publishing it from the updated guide. Remove obsolete commands and duplicate instructions unless a named consumer still depends on them. Report all added and removed production logic, including work moved outside the baseline, tests and documentation separately. Aim for a net reduction in selection maintenance. If it grows again, identify the cause and reassess with the owner before claiming success.
 
@@ -53,7 +55,7 @@ If the new policy drops a required suite, restore full coverage first and revert
 
 ## Requirement references
 
-[US-01–04 and US-06–08](README.md#user-stories) use [R-02–04, R-21 and R-26–28](README.md#requirements) to measure and safely retire obsolete paths.
+[US-01–04 and US-06–08](README.md#user-stories) use [R-02–04, R-21 and R-26–29](README.md#requirements) to measure and safely retire obsolete paths.
 
 ## Not required and explicitly avoided
 
@@ -65,4 +67,4 @@ On December 22 the owner requested a simplification pass. Verification includes 
 
 ## Resume point
 
-After 16, pin the comparison revisions and evidence. List exact deletion candidates and rollback commits before authorizing a switch.
+Use the 15c reader evidence and 16 assignments to refine this outline. Pin the comparison revisions and evidence. List exact deletion candidates and rollback commits before authorizing a switch.
