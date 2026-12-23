@@ -296,23 +296,36 @@ def attribution_configs(root: Path, *, tracked_only: bool = False) -> dict[str, 
         cwd=root,
         timeout=30,
     )
+    return attribution_outputs(
+        (os.fsdecode(raw) for raw in sorted(set(paths.split(b"\0")) - {b""})),
+        (lambda path: _read_attribution(root, path)),
+        lambda path: (root / path).resolve() == root / path,
+    )
+
+
+def _read_attribution(root, path):
+    source = root / path
+    if source.resolve() != source or not source.is_file():
+        raise ValueError(f"Missing or linked attribution configuration: {path}")
+    return source.read_bytes()
+
+
+def attribution_outputs(paths, read, safe):
+    """Validate a discovered output within the declaring module, in any version."""
     outputs = {}
-    for raw in sorted(set(paths.split(b"\0")) - {b""}):
-        path = os.fsdecode(raw)
-        source = root / path
-        if source.resolve() != source or not source.is_file():
-            raise ValueError(f"Missing or linked attribution configuration: {path}")
-        config = json.loads(source.read_text(encoding="utf-8"))
+    for path in paths:
+        config = json.loads(read(path).decode("utf-8"))
         output = config.get("output") if isinstance(config, dict) else None
         if (
             not isinstance(output, str)
             or PurePosixPath(output).is_absolute()
             or PurePosixPath(output).as_posix() != output
+            or ".." in PurePosixPath(output).parts
             or not output.endswith(".json")
             or output == path
             or output in outputs.values()
-            or not (root / output).is_relative_to(source.parent)
-            or (root / output).resolve() != root / output
+            or not PurePosixPath(output).is_relative_to(PurePosixPath(path).parent)
+            or not safe(output)
         ):
             raise ValueError(f"Invalid or duplicate attribution output in {path}")
         outputs[path] = output
@@ -331,6 +344,7 @@ class NativeGraph:
     app_sources: dict[str, list[str]] = field(default_factory=dict)
     bundle_sources: dict[str, list[str]] = field(default_factory=dict)
     resource_roots: dict[str, list[str]] = field(default_factory=dict)
+    script_inputs: dict[str, list[str]] = field(default_factory=dict)
     attribution: dict[str, str] = field(default_factory=dict)
     project_indices: dict[str, int] = field(default_factory=dict)
 
@@ -339,7 +353,7 @@ class NativeGraph:
         roots, dependencies, bundles, host_tests = {}, {}, {}, {}
         resources, scripts = set(), set()
         products, app_sources, bundle_sources = {}, {}, {}
-        resource_roots = {}
+        resource_roots, script_roots = {}, {}
         targets = package["targets"]
         names = {target["name"] for target in targets}
         for target in targets:
@@ -405,6 +419,8 @@ class NativeGraph:
                     sources = target_sources(window)
                     paths, script_inputs = _script_paths(_array(window, "scripts"))
                     scripts.update(paths)
+                    if script_inputs:
+                        script_roots[node] = script_inputs
                     roots[node] = sources + inputs + paths + script_inputs
                     # Developer apps can share a product's directory without
                     # contributing to the shipping host.
@@ -457,6 +473,7 @@ class NativeGraph:
             app_sources=app_sources,
             bundle_sources=bundle_sources,
             resource_roots=resource_roots,
+            script_inputs=script_roots,
             project_indices=project_indices,
         )
 

@@ -65,13 +65,13 @@ Use Nx in the proposal only if it preserves all required evidence and boundaries
 - Give [Website](../../Tools/InstallerKit/Website) a runnable scenario export. Have the TypeScript test consume its JSON. Connect the snapshot builder’s HTML output to the native bundle. Derive fixture inputs and cache invalidation from the same definition, including styles, registered artwork, configuration and tool versions. Compare cache keys on the execution checkout without changing live reuse yet.
 - Give the Where test a [consumed input list](../../Tools/PublicCommands/Tests/public_command_contract_test.inputs.txt). Include the real registry and file copies. Keep the synthetic app and fake `ide` local. Apply the convention to the workflow, stamp and release tests. Name the shipped `regions.json` read by the [backup upgrader](../../Apple/Apps/Where/Tools/upgrade-backup.rb). Separate [temporary Git history](../../Tools/Tests/Support/git_repository.py) from copying CI policy. Prove a TLA history test needs no CI files and a continuation test still gets them.
 - Cover the [launcher, data and Flyover cases](README.md#what-is-left-without-source-text-guesses) by actual inputs or explicit policy. Keep the simulated export for exporter and viewer production changes and edits to the check. Preserve Signing’s compatibility launcher and both unsigned controllers. Keep membership in a broad check distinct from a dependency. Trial PublicCommands for all production tool and launcher edits. Keep private tests scoped and record incremental setup and time. Retain broader coverage only where justified.
-- Keep [private boundaries](../../Tools/CI/Sources/ci_test_boundaries.py) enforceable. Test missing and unsafe inputs, sibling test imports and a cross-site stylesheet outside npm metadata. Prefer a shared package for genuinely shared code. Rehearse [isolated tests](../../Tools/CI/Tests/Support/isolated.py) and a full checkout. Isolation today still exposes production files. Add a second group that computes a path to an owned resource and tolerates its absence. Observe the attempted read independently. With no hint from the test, the proposal must find it, reject the crossing or keep that scope broad. Do not invent a parser for arbitrary path expressions.
+- Keep [private boundaries](../../Tools/CI/Sources/ci_test_boundaries.py) enforceable. Test missing and unsafe inputs, sibling test imports and a cross-site stylesheet outside npm metadata. Prefer a shared package for genuinely shared code. Rehearse [isolated tests](../../Tools/Tests/Support/isolated.py) and a full checkout. Isolation today still exposes production files. Add a second group that computes a path to an owned resource and tolerates its absence. Observe the attempted read independently. With no hint from the test, the proposal must find it, reject the crossing or keep that scope broad. Do not invent a parser for arbitrary path expressions.
 
 ### 4. Walk each version independently
 
 Reuse [the inventory](../../Tools/CI/Sources/ci_inventory.py) once per distinct tree. Extract ordinary import and file-reading support from `tool_consumers`. Build and validate a directed acyclic graph (DAG) per version. Collapse internal links. Report a cycle between distinct production targets with its chain and sources. Reject it on the execution tree. Keep reachable requirements and widen for incomplete or cyclic history.
 
-Today [one test](../../Tools/CI/Tests/test_ci_affected.py) combines two imports that never coexist. Change the proposed selection test to distinguish these cases. Each arrow below points to a consumer.
+Today [one test](../../Tools/CI/Requirements/Tests/test_ci_affected.py) combines two imports that never coexist. Change the proposed selection test to distinguish these cases. Each arrow below points to a consumer.
 
 | Version in the example | Dependency present | Suites due to a Ledger edit |
 | --- | --- | --- |
@@ -86,7 +86,7 @@ For the [relevant revisions](README.md#how-a-change-reaches-a-runner), check own
 
 ### 5. Produce one answer before comparing
 
-Use [affected modules](../../Tools/CI/Sources/ci_affected.py) for requirements. Add a scanner-free `--candidate-only` mode to the [test replay](../../Tools/CI/Tests/Support/compare_affected.py) and document it in [Tools](../../Tools/README.md#comparing-affected-suites). In versioned JSON separate proven dependencies, mandatory policy, wider work and violations. Include source, version and changed path. Keep [short human notes](README.md#q-26) for surprising cases. Missing evidence is distinct from an empty selection.
+Use [affected modules](../../Tools/CI/Requirements/Sources/ci_affected.py) for requirements. Add a scanner-free `--candidate-only` mode to the [test replay](../../Tools/CI/Tests/Support/compare_affected.py) and document it in [Tools](../../Tools/README.md#comparing-affected-suites). In versioned JSON separate proven dependencies, mandatory policy, wider work and violations. Include source, version and changed path. Keep [short human notes](README.md#q-26) for surprising cases. Missing evidence is distinct from an empty selection.
 
 Only the execution checkout supplies runnable suites, environments and setup. Flag a vanished reader and widen if its current replacement cannot be established. Keep setup, fixture inputs and reasons available to [16](16-suite-assignment.md#refinement-trigger). Generate the old answer separately for investigation. A disagreement cannot change the proposal.
 
@@ -124,7 +124,7 @@ December 23. [Q-30](README.md#q-30) revises the [first 15c proposal](https://git
 
 - [x] Pin inputs and independent expectations.
 - [x] Record the Tuist and Nx decisions and limits.
-- [ ] Make real dependencies visible at their owners.
+- [x] Make real dependencies visible at their owners.
 - [ ] Verify separate walks, independent answers and the handoff.
 
 ## Execution record
@@ -153,9 +153,13 @@ The eight isolated edits agreed. Mosaic tests stayed local, production reached P
 
 The Where, CI, release, Flyover, Pages and stamp tests read the same lists as selection. The upgrade test checks the shipped catalog. Removing the implicit CI copy from temporary histories exposed missing inputs in the snapshot inventory test. It now copies just the repository helper and native reader in addition to its own inputs. TLA history runs without CI. Tests that launch a CI command use [CI's private fixture](../../Tools/CI/Tests/Support/ci_repository.py). The sparse continuation test imports the copied command before testing the two-file shortcut.
 
+[The shared site input](https://github.com/kyleve/Stuff/commit/f245454e2) makes the prepared catalog visible to both Astro configuration and rendering. The first spelling of the read widened every live web selection. Keeping the environment binding explicit restored narrow live coverage. The 12 rendered pages still matched byte for byte. The website checks and snapshots passed.
+
+[Model discovery](https://github.com/kyleve/Stuff/commit/27a9aa520) now checks for files under each supported root. Git commit trees include directory entries while the index and working tree omit them. The TLA group checked both layouts and rejected an ambiguous checkout without requiring CI in its temporary history.
+
 ## Resume point
 
-Separate ordinary imports from live scanning, build the independent graph and verify the remaining cases in steps 3–5.
+Verify the assembled implementation on the full path set and execution diff, record the independent reviews and check the hosted run on #814. Keep 16 and 17 as outlines.
 
 ## Outcome
 

@@ -31,6 +31,18 @@ TEST_PROJECT_MANIFEST = Path("Tests/Project.swift")
 TEST_SUITES = Path("Tuist/ProjectDescriptionHelpers/TestSuites.swift")
 PROJECT_MANIFESTS = (APP_PROJECT_MANIFEST, TEST_PROJECT_MANIFEST)
 FIXTURE_INPUTS = ".inputs.txt"
+WEB_SOURCES = (
+    ".astro",
+    ".css",
+    ".js",
+    ".mjs",
+    ".cjs",
+    ".ts",
+    ".mts",
+    ".cts",
+    ".tsx",
+    ".jsx",
+)
 
 DOCUMENTATION_SUFFIXES = {".md", ".markdown"}
 # Markdown here can be rendered content or a test/build input.
@@ -77,14 +89,21 @@ def repository_root(source_file):
     raise FileNotFoundError(f"Cannot find a Git checkout containing {source_file}")
 
 
+def workspace_input(path: str) -> bool:
+    """A workspace root in an input list names its built site."""
+    return bool(re.fullmatch(r"Web/[A-Za-z0-9_-]+", path))
+
+
 def fixture_reader(path: str) -> str:
-    """Match a fixture list to its tool-test module, including Ruby cases."""
+    """Pair an input list with its command or test. An explicit suffix takes priority."""
     stem = path.removesuffix(FIXTURE_INPUTS)
+    if stem.endswith((".rb", ".sh", ".py")):
+        return stem
     return stem + (".rb" if stem.endswith("_test") else ".py")
 
 
 def fixture_inputs(source: str) -> list[str]:
-    """Read the repository paths copied by the Python fixture beside this list."""
+    """Read the repository paths used by the adjacent command or fixture."""
     paths = source.splitlines()
     if not paths or len(paths) != len(set(paths)):
         raise ValueError("Expected a nonempty list of distinct fixture inputs")
@@ -184,7 +203,7 @@ def web_workspaces(read):
     if not isinstance(roots, list):
         raise WorkspaceError("package.json: expected literal workspace paths")
     for path in roots:
-        if not isinstance(path, str) or not re.fullmatch(r"Web/[A-Za-z0-9_-]+", path):
+        if not isinstance(path, str) or not workspace_input(path):
             raise WorkspaceError(f"package.json: invalid workspace root {path!r}")
         manifest = path + "/package.json"
         data = _manifest(read, manifest)
@@ -282,10 +301,14 @@ def _git_bytes(root, *args, data=None):
     )
 
 
+class UnmergedIndex(ValueError):
+    """A normal index read requires every path to be resolved."""
+
+
 def git_entries(root: Path, identity: str, paths=None):
     """List mode and object ID without depending on a populated checkout."""
     scope = ("--", *paths) if paths is not None else ()
-    if identity == ":index":
+    if identity in {":index", ":stage0"}:
         raw = _git_bytes(root, "ls-files", "--stage", "-z", *scope)
     else:
         if not re.fullmatch("[a-f0-9]{40}", identity):
@@ -297,9 +320,14 @@ def git_entries(root: Path, identity: str, paths=None):
             continue
         meta, name = record.split(b"\t", 1)
         mode, kind, oid = meta.split()
-        if identity == ":index":
+        if identity in {":index", ":stage0"}:
             if oid != b"0":
-                raise ValueError("Unmerged index")
+                # The comparison can still report facts from resolved files.
+                # Never choose a side of a conflict or use it to approve a skip.
+                if identity == ":stage0":
+                    entries[os.fsdecode(name)] = ("000000", None)
+                    continue
+                raise UnmergedIndex("Unmerged index")
             oid = kind
         entries[os.fsdecode(name)] = (mode.decode(), oid)
     return entries
@@ -400,6 +428,10 @@ class Tree:
         if self.identity.startswith(":") and self._entries != self._list():
             raise ValueError(f"{self.identity} changed during selection")
 
+    def conflicted(self, path):
+        """An unresolved index entry has no usable blob and proves no deletion."""
+        return self.identity == ":stage0" and self.modes.get(path) == "000000"
+
     def _key(self, path):
         mode, key = self._entries[path]
         if mode == "000000":
@@ -416,6 +448,23 @@ class Tree:
         missing = {self._key(path) for path in paths} - self._blobs.keys()
         if missing:
             self._blobs.update(git_blobs(self._root, missing))
+
+    def readable(self, paths):
+        """Keep other inputs available when one Git object or local file is bad."""
+        try:
+            self.load(paths)
+        except (KeyError, ValueError, OSError, subprocess.SubprocessError) as error:
+            # Preserve the single batch on the ordinary path. Splitting a bad
+            # batch avoids spawning one Git process per source in a large tree.
+            if len(paths) == 1:
+                yield paths[0], error
+            elif paths:
+                half = len(paths) // 2
+                yield from self.readable(paths[:half])
+                yield from self.readable(paths[half:])
+            return
+        for path in paths:
+            yield path, self.read(path)
 
     def read(self, path: str) -> bytes:
         key = self._key(path)
@@ -489,8 +538,9 @@ def git_changes(
             .decode()
             .strip()
         )
+        comparison["base_commit"] = base_sha
         common_base = git("merge-base", base_sha, head_sha).decode().strip()
-        comparison.update(base_commit=base_sha, merge_base=common_base)
+        comparison["merge_base"] = common_base
         records = [git(*_RAW_DIFF, common_base, head_sha, "--")]
         changes = {}
         if head is None:

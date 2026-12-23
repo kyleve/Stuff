@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 from pathlib import Path
-import re
 
+from Tools.Pages.SiteRegistry.Sources.sites import (
+    browser_projects as _projects,
+    validate_scripts,
+)
 from Tools.InstallerKit.Registry.Sources.installer_inputs import INSTALLER_HTML
 from Tools.repository import (
     ASTRO_LAUNCHERS,
@@ -41,64 +44,18 @@ def workspaces(root: Path, *, revision=None, inventory=None) -> dict[str, dict]:
     return (inventory or Inventory(root)).tree(revision or ":worktree").workspaces()
 
 
-def _projects(packages):
-    """Read the same ordered project declarations as Playwright without running site code."""
-    projects = {}
-    for name, package in packages.items():
-        if (
-            "test:browser" not in package["scripts"]
-            and "browserProjects" not in package
-        ):
-            continue
-        rows = package.get("browserProjects")
-        if (
-            "test:browser" not in package["scripts"]
-            or not isinstance(rows, list)
-            or not rows
-            or not all(
-                isinstance(row, dict)
-                and row.keys() == {"name", "browserName"}
-                and isinstance(row["name"], str)
-                and re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_-]*", row["name"])
-                and row["browserName"] in ("chromium", "webkit")
-                for row in rows
-            )
-        ):
-            raise ValueError(f"Invalid browser projects for {name}")
-        names = tuple(row["name"] for row in rows)
-        if len(set(names)) != len(names):
-            raise ValueError(f"Duplicate Playwright projects for {name}")
-        projects[name] = names
-    return projects
-
-
 def playwright_projects(root: Path, *, revision=None) -> dict[str, tuple[str, ...]]:
     return _projects(workspaces(root, revision=revision))
 
 
 def _required(packages, projects):
-    from Tools.CI.Sources.web_evidence import PACKAGE
-
     required = {}
     for name, package in packages.items():
-        scripts = package["scripts"]
-        if not re.fullmatch(PACKAGE, name) or scripts.keys() - {
-            "check",
-            "test:unit",
-            "test:browser",
-            "build",
-            "dev",
-            "preview",
-        }:
-            raise ValueError(f"Unsupported workspace or script: {name!r}")
+        validate_scripts(name, package["scripts"])
         suites = [f"npm:{name}:{script}" for script in ("check", "test:unit")]
         suites.extend(
             f"npm:{name}:test:browser:{project}" for project in projects.get(name, ())
         )
-        if not {"check", "test:unit"} <= scripts.keys() or not all(
-            isinstance(script, str) and script.strip() for script in scripts.values()
-        ):
-            raise ValueError(f"Missing workspace validation: {name!r}")
         if name == "stuff-subway-mosaic":
             suites.extend(SCOPED_LINT)
         required[name] = suites

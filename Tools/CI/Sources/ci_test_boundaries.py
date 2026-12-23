@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import ast
 from dataclasses import dataclass
-from itertools import chain
 import json
 from pathlib import Path, PurePosixPath
 import posixpath
@@ -16,6 +15,7 @@ from Tools.repository import (
     fixture_inputs,
     fixture_reader,
     tool_location,
+    workspace_input,
 )
 
 
@@ -34,6 +34,8 @@ def private_owner(path: str) -> str | None:
     if path.startswith("Tools/Tests/"):
         return "Shared"
     parts = path.split("/")
+    if parts[0] == "Web" and parts[2:3] == ["tests"]:
+        return "/".join(parts[:2])
     if parts[0] == "Apple" and "Tools" in parts and "Tests" in parts:
         if "/Tools/Tests/Commands/" in path:
             return parts[parts.index("Tools") - 1]
@@ -48,20 +50,76 @@ class Imports:
     gaps: tuple[str, ...]
 
 
-def _checked(edges, gaps, *, copies=()):
+def boundary_errors(edges):
     errors = set()
-    for reader, target in chain(edges, copies):
+    for reader, target in edges:
         owner = private_owner(target)
         group = private_owner(reader)
         if owner and group != owner:
             errors.add(
                 f"{reader}: {target} is private to {owner}. "
-                "Move reusable helpers to Tools/Tests/Support."
+                + (
+                    "Use a shared workspace for reusable code."
+                    if owner.startswith("Web/")
+                    else "Move reusable helpers to Tools/Tests/Support."
+                )
             )
         elif (
             target.startswith(_SHARED) and not group and not reader.startswith(_SHARED)
         ):
             errors.add(f"{reader}: production code cannot use test support {target}")
+    return errors
+
+
+def declared_inputs(tree):
+    """Apply the same access rules to checked-out files and runtime inputs."""
+    lists = [
+        path
+        for path, mode in tree.modes.items()
+        if path.endswith(FIXTURE_INPUTS)
+        and mode != "000000"
+        and not path.startswith("Plans/")
+    ]
+    records, errors = [], set()
+    for path, contents in tree.readable(lists):
+        command = fixture_reader(path)
+        if isinstance(contents, Exception):
+            errors.add(f"{path}: {contents}")
+            continue
+        try:
+            items = fixture_inputs(contents.decode())
+        except ValueError as error:
+            errors.add(f"{path}: {error}")
+            continue
+        if tree.modes.get(command) not in ("100644", "100755") and not tree.conflicted(
+            command
+        ):
+            errors.add(f"Missing or unsafe reader {command} in {path}")
+        for item in [path, *items]:
+            if workspace_input(item):
+                try:
+                    if not any(s["path"] == item for s in tree.workspaces().values()):
+                        raise ValueError(f"unknown workspace {item}")
+                except (
+                    ValueError,
+                    OSError,
+                    KeyError,
+                    subprocess.SubprocessError,
+                ) as error:
+                    errors.add(f"{path}: {error}")
+                item = "build:" + item
+            elif tree.modes.get(item) not in (
+                "100644",
+                "100755",
+            ) and not tree.conflicted(item):
+                errors.add(f"Missing or unsafe input {item} for {command} in {path}")
+            records.append((command, item, path))
+    errors.update(boundary_errors((reader, item) for reader, item, _ in records))
+    return records, tuple(sorted(errors))
+
+
+def _checked(edges, gaps):
+    errors = boundary_errors(edges)
     # A namespace package has a boundary, but no file to select for a change.
     files = frozenset(edge for edge in edges if not edge[1].endswith("/"))
     return Imports(files, tuple(sorted(errors)), tuple(sorted(gaps)))
@@ -165,17 +223,8 @@ def python_imports(inventory, tree) -> Imports:
         if path.endswith(".py")
         for parent in PurePosixPath(path).parents
     }
-    edges, copies, gaps = set(), set(), set()
+    edges, gaps = set(), set()
     for path, source in files.items():
-        if path.endswith(FIXTURE_INPUTS):
-            # A declared checkout copy grants no access to private tests.
-            # Keep it out of the import graph: the list owns the dependency.
-            reader = fixture_reader(path)
-            try:
-                copies.update((reader, target) for target in fixture_inputs(source))
-            except ValueError as error:
-                gaps.add(f"{path}: {error}")
-            continue
         if not path.endswith(".py") and not (
             source.startswith("#!") and "python" in source.partition("\n")[0]
         ):
@@ -193,7 +242,7 @@ def python_imports(inventory, tree) -> Imports:
                         edges.add((path, target))
             except ValueError as error:
                 gaps.add(f"{path}: {error}")
-    return _checked(edges, gaps, copies=copies)
+    return _checked(edges, gaps)
 
 
 def ruby_imports(inventory, tree) -> Imports:

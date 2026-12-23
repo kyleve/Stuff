@@ -45,6 +45,7 @@ function imports(path, source) {
     const bindings = new Map();
     const fileCalls = new Set();
     let complete = true;
+    let readOnly = true;
     function unsupported() { complete = false; }
 
     function fileRead(arg) {
@@ -65,6 +66,7 @@ function imports(path, source) {
     }
 
     function visit(node) {
+        if (node.type === 'AssignmentExpression') readOnly = false;
         if (moduleURL(node)) {
             // A URL without "./" is still relative to the importing file.
             const name = decodeURIComponent(literal(node.arguments[0]).split(/[?#]/)[0]);
@@ -120,6 +122,7 @@ function imports(path, source) {
             filePath: path, sourceType: 'module', project: false, projectService: false,
         });
         for (const scope of scopeManager.scopes) {
+            if (scope.set.get('process')?.defs.length) readOnly = false;
             for (const ref of scope.references) {
                 const def = ref.resolved?.defs[0];
                 // Every reference to a file reader must be a direct call.
@@ -141,7 +144,11 @@ function imports(path, source) {
         }
         walk(ast);
     }
-    return { names: [...names].sort(), complete: complete && fileCalls.size === 0 };
+    // Only a read-only adapter can forward an environment input as supplied.
+    // Otherwise the checkout could have substituted a different path.
+    const inputs = [...names].sort();
+    if (!readOnly && inputs.some(name => name.startsWith('env:'))) unsupported();
+    return { names: inputs, complete: complete && fileCalls.size === 0 };
 }
 
 const files = await json(process.stdin);

@@ -6,7 +6,14 @@ import subprocess
 import tempfile
 import unittest
 
+from Tools.CI.Requirements.Sources.ci_affected import AffectedModules
+from Tools.CI.Sources.ci_inventory import Inventory
 from Tools.CI.Sources.ci_observation import FLYOVER, PUBLICATION
+from Tools.InstallerKit.Registry.Sources.installer_inputs import (
+    SNAPSHOT_BUILDER,
+    fixture_digest,
+)
+from Tools.Tests.Support.native_manifests import APP, manifests
 from Tools.CI.Sources.tool_consumers import tool_comparison
 from Tools.CI.Sources.web_selection import (
     playwright_projects,
@@ -556,6 +563,16 @@ class WorkspaceDiscoveryTests(unittest.TestCase):
         self.assertEqual(plan["chains"][path]["first"], [path, reader])
         self.assertFalse(_docs_only(self.root, base, head))
 
+    def write_renderer(self):
+        self.write(SNAPSHOT_BUILDER, "")
+        self.write("Apps/Project.swift", APP)
+        project = manifests()[1].replace(
+            'name: "ToolsSnapshotTests",',
+            'name: "ToolsSnapshotTests", scripts: [.post(script: "render", '
+            f'inputPaths: ["//{SNAPSHOT_BUILDER}"])],',
+        )
+        self.write("Tests/Project.swift", project)
+
     def test_installer_guidance_needs_no_renderer_until_consumed(self):
         from Tools.CI.Sources.ci_changes import _docs_only, classify_diff
         from Tools.CI.Sources.ci_routing import web_plan
@@ -569,6 +586,7 @@ class WorkspaceDiscoveryTests(unittest.TestCase):
             ".github/installer-apps.json",
             '[{"id":"where","name":"Where","bundleIdentifier":"com.stuff.where"}]',
         )
+        self.write_renderer()
         path = "Web/InstallerKit/AGENTS.md"
         self.write(path, "before")
         for reader in (
@@ -598,6 +616,22 @@ class WorkspaceDiscoveryTests(unittest.TestCase):
                 )
                 self.assertEqual(plan["sites"], ["installer"] if reader else [])
                 self.assertEqual(bool(plan["fallback"]), "glob" in reader)
+                index = AffectedModules(Inventory(self.root), {"head": head}, "head")
+                result = index.select([path])
+                fixture = index.execution_inputs()["fixture"]
+                if "glob" in reader or "cwd" in reader:
+                    self.assertTrue(result.widen["web"] and result.widen["native"])
+                    self.assertNotIn("sha256", fixture)
+                else:
+                    self.assertFalse(
+                        result.json()["widen"] or result.violations, result.json()
+                    )
+                    self.assertEqual(
+                        result.suites(path),
+                        {"site:installer", "ToolsSnapshotTests"} if reader else set(),
+                    )
+                    self.assertEqual(path in fixture["paths"], bool(reader))
+                    self.assertIn("sha256", fixture)
 
     def test_shared_style_retains_native_snapshots_and_both_sites(self):
         from Tools.CI.Sources.ci_changes import classify_diff
@@ -622,6 +656,7 @@ class WorkspaceDiscoveryTests(unittest.TestCase):
                 ),
             )
 
+        self.write_renderer()
         for site, suffix in (("First", "astro"), ("SubwayMosaic", "css")):
             style = f"Web/{site}/src/theme.css"
             reader = f"Web/InstallerKit/src/site.{suffix}"
@@ -659,39 +694,280 @@ class WorkspaceDiscoveryTests(unittest.TestCase):
                     )
                     self.assertFalse(plan["fallback"])
 
-                    from Tools.CI.Sources.ci_declarations import Declarations
-                    from Tools.CI.Sources.ci_affected import AffectedModules
-                    from Tools.CI.Sources.ci_inventory import Inventory
-
                     roles = {"target": base, "merge": checkout, "head": head}
                     inventory = Inventory(self.root)
-                    edges = {}
-                    tools = tool_comparison(
-                        self.root,
-                        [style],
-                        *roles.values(),
-                        inventory=inventory,
-                        edges=edges,
+                    index = AffectedModules(inventory, roles, "head")
+                    result = index.select([style])
+                    self.assertFalse(
+                        result.violations or result.json()["widen"], result.json()
                     )
-                    index = AffectedModules(
-                        inventory, roles, "head", Declarations({}), web_edges=edges
-                    )
-                    row = {"kind": "independent"}
-                    if tools["scopes"].get(style) == "installer HTML":
-                        row.update(
-                            generated="installer HTML",
-                            chains={
-                                "ToolsSnapshotTests": ["installer HTML", "snapshot"]
-                            },
-                        )
-                    reasons = index.select([style], native={style: row}).reasons[style]
+                    reasons = result.reasons[style]
                     self.assertIn("site:" + site.lower(), reasons)
                     self.assertEqual("site:installerkit" in reasons, imported)
                     self.assertEqual("ToolsSnapshotTests" in reasons, imported)
+                    fixture = index.execution_inputs()["fixture"]
+                    self.assertEqual(style in fixture["paths"], imported)
+                    self.assertEqual(
+                        fixture["sha256"],
+                        fixture_digest(fixture["paths"], inventory.tree(head).read),
+                    )
                     if imported:
-                        link = reasons["ToolsSnapshotTests"][0]
+                        self.assertNotEqual(
+                            fixture["sha256"],
+                            fixture_digest(fixture["paths"], inventory.tree(main).read),
+                        )
+                        (link,) = (
+                            part
+                            for part in reasons["ToolsSnapshotTests"]
+                            if part["rule"] == "workspace import"
+                        )
                         self.assertEqual(link["source"], reader)
                         self.assertEqual(set(link["roles"]), {"target", "merge"})
+
+    def test_moved_or_missing_renderer_is_not_a_valid_cache_or_skip(self):
+        self.write_renderer()
+        self.write("package.json", '{"workspaces":["Web/InstallerKit"]}')
+        self.write(
+            "Web/InstallerKit/package.json",
+            '{"name":"installer","scripts":{"check":"check","test:unit":"node --test"}}',
+        )
+        self.write(
+            ".github/installer-apps.json",
+            '[{"id":"where","name":"Where","bundleIdentifier":"com.stuff.where"}]',
+        )
+        style = "Web/InstallerKit/src/theme.css"
+        self.write(style, "body { color: red }")
+        (self.root / SNAPSHOT_BUILDER).unlink()
+        missing = self.commit()
+        replacement = "Tools/Tests/Fixtures/replacement.py"
+        project = (self.root / "Tests/Project.swift").read_text()
+        self.write(replacement, "")
+        self.write(
+            "Tests/Project.swift", project.replace(SNAPSHOT_BUILDER, replacement)
+        )
+        renamed = self.commit()
+        self.write_renderer()
+        self.write(SNAPSHOT_BUILDER, "__import__(runtime)")
+        dynamic = self.commit()
+        for head in (missing, renamed, dynamic):
+            with self.subTest(head=head):
+                index = AffectedModules(Inventory(self.root), {"head": head}, "head")
+                result = index.select([style])
+                self.assertIn("site:installer", result.suites(style))
+                if head == dynamic:
+                    self.assertIn(SNAPSHOT_BUILDER, " ".join(result.widen["tools"]))
+                    self.assertTrue(result.widen["full"])
+                else:
+                    self.assertIn(SNAPSHOT_BUILDER, " ".join(result.widen["native"]))
+                if head == missing:
+                    self.assertIn("ToolsSnapshotTests", result.suites(style))
+                self.assertNotIn("sha256", index.execution_inputs()["fixture"])
+
+        self.write(SNAPSHOT_BUILDER, "")
+        self.write(
+            "Tests/Project.swift",
+            project.replace("ToolsSnapshotTests", "OtherSnapshotTests"),
+        )
+        renamed_bundle = AffectedModules(
+            Inventory(self.root), {"head": self.commit()}, "head"
+        )
+        self.assertIn(
+            "OtherSnapshotTests", renamed_bundle.select([style]).suites(style)
+        )
+        self.assertIn("sha256", renamed_bundle.execution_inputs()["fixture"])
+
+    def write_installer_and_other_site(self):
+        self.write_renderer()
+        self.write("package.json", '{"workspaces":["Web/InstallerKit","Web/Other"]}')
+        self.write(
+            "Web/InstallerKit/package.json",
+            '{"name":"installer","scripts":{"check":"check","test:unit":"node --test"}}',
+        )
+        self.write(
+            ".github/installer-apps.json",
+            '[{"id":"where","name":"Where","bundleIdentifier":"com.stuff.where"}]',
+        )
+
+    def test_uncertain_filesystem_inputs_withhold_the_key_and_keep_the_renderer(self):
+        self.write_installer_and_other_site()
+        source = "Web/Other/src/data.ts"
+        self.write(source, "export const value = 12")
+        for file, body in (
+            (
+                "src/input.cjs",
+                "const {readFileSync: load} = require('node:fs'); load('../Other/src/data.ts')",
+            ),
+            (
+                "src/alias.ts",
+                "import { readFileSync } from 'node:fs'; const load = readFileSync; load('../Other/src/data.ts')",
+            ),
+            (
+                "tests/browser/download.ts",
+                "import { readFile } from 'node:fs/promises'; readFile(await resource.path())",
+            ),
+            ("src/input.ts", "const file = process.env.THEME; readFileSync(file)"),
+            (
+                "src/input.mjs",
+                "import { readdirSync } from 'node:fs'; readdirSync(directory)",
+            ),
+            (
+                "tests/browser/access.spec.ts",
+                "const file = resolve(folder, name); readFileSync(file)",
+            ),
+        ):
+            self.write("Web/InstallerKit/" + file, body)
+        uncertain = self.commit()
+        index = AffectedModules(Inventory(self.root), {"head": uncertain}, "head")
+        result = index.select([source])
+        self.assertEqual(len(result.widen["web"]), 6, result.json())
+        self.assertTrue(result.widen["tools"])
+        self.assertTrue(result.widen["native"])
+        self.assertNotIn("sha256", index.execution_inputs()["fixture"])
+        self.git("rm", "-q", "-r", "Web/InstallerKit/src", "Web/InstallerKit/tests")
+        self.write(
+            "Web/InstallerKit/src/page.astro",
+            "<p>{(await import('../../Other/src/data.ts')).value}</p>",
+        )
+        complete = AffectedModules(
+            Inventory(self.root), {"head": self.commit()}, "head"
+        )
+        self.assertEqual(
+            complete.select([source]).suites(source),
+            {"site:other", "site:installer", "ToolsSnapshotTests"},
+        )
+        self.assertIn(source, complete.execution_inputs()["fixture"]["paths"])
+
+    def test_only_the_catalog_adapter_can_consume_the_producers_input(self):
+        self.write_installer_and_other_site()
+        path = "Web/Other/src/data.json"
+        self.write(path, "{}")
+        read = "readFileSync(process.env.INSTALLER_SITE_DATA)"
+        for name, body, verified in (
+            ("src/site-input.mjs", read, True),
+            (
+                "src/site-input.mjs",
+                "process.env.INSTALLER_SITE_DATA = '../Other/src/data.json';" + read,
+                False,
+            ),
+            (
+                "src/site-input.mjs",
+                "const process = {env:{INSTALLER_SITE_DATA:'../Other/src/data.json'}};"
+                + read,
+                False,
+            ),
+            ("astro.config.mjs", read, False),
+        ):
+            with self.subTest(file=name, source=body):
+                reader = "Web/InstallerKit/" + name
+                self.write(reader, body)
+                graph = AffectedModules(
+                    Inventory(self.root), {"head": self.commit()}, "head"
+                )
+                self.assertEqual(bool(graph.select([path]).widen["web"]), not verified)
+                self.assertEqual(
+                    "sha256" in graph.execution_inputs()["fixture"], verified
+                )
+                (self.root / reader).unlink()
+
+    def test_one_unknown_read_keeps_literal_urls_and_private_violations(self):
+        self.write_installer_and_other_site()
+        source = "Web/Other/src/colors.json"
+        guide = "Web/InstallerKit/AGENTS.md"
+        config = "Web/InstallerKit/astro.config.mjs"
+        self.write(source, "{}")
+        self.write(guide, "data")
+        valid = (
+            "import { readFileSync } from 'node:fs';"
+            "readFileSync(new URL('AGENTS.md', import.meta.url));"
+            "new URL('../Other/src/colors.json', import.meta.url);"
+        )
+        self.write(config, valid)
+        index = AffectedModules(Inventory(self.root), {"head": self.commit()}, "head")
+        fixture = index.execution_inputs()["fixture"]
+        self.assertIn("sha256", fixture)
+        self.assertTrue({guide, source} <= set(fixture["paths"]))
+        self.write("Web/InstallerKit/tests/secret.ts", "")
+        self.write(
+            config,
+            "import(variable);"
+            + valid
+            + "readFileSync(new URL('tests/secret.ts', import.meta.url));",
+        )
+        index = AffectedModules(Inventory(self.root), {"head": self.commit()}, "head")
+        selected = index.select([source, guide])
+        for path in (source, guide):
+            self.assertIn("ToolsSnapshotTests", selected.suites(path))
+        self.assertIn("is private", " ".join(selected.violations))
+        self.assertIn(config, " ".join(selected.widen["web"]))
+        self.assertNotIn("sha256", index.execution_inputs()["fixture"])
+
+    def test_a_local_import_of_a_linked_asset_cannot_approve_reuse(self):
+        self.write_installer_and_other_site()
+        source = "Web/Other/src/colors.json"
+        self.write(source, "{}")
+        config = "Web/InstallerKit/astro.config.mjs"
+        self.write(config, "import './src/colors.json' with { type: 'json' }")
+        link = self.root / "Web/InstallerKit/src/colors.json"
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to("../../Other/src/colors.json")
+        index = AffectedModules(Inventory(self.root), {"head": self.commit()}, "head")
+        self.assertIn(
+            "unsafe workspace member", " ".join(index.select([source]).widen["web"])
+        )
+        self.assertNotIn("sha256", index.execution_inputs()["fixture"])
+
+    def test_workspace_privacy_is_independent_of_import_spelling(self):
+        unit = "Web/First/tests/secret.test.ts"
+        self.write(unit, "export const value = 3")
+        for reader, name in (
+            ("Web/First/src/page.mts", "../tests/secret.test"),
+            ("Web/First/src/view.tsx", "/tests/secret.test.js"),
+            ("Web/Other/tests/view.test.ts", "../../First/tests/secret.test.ts"),
+            ("Web/Other/src/load.cjs", "first/tests/secret.test"),
+        ):
+            self.write(reader, f"import '{name}'")
+        self.write(
+            "Web/Other/src/view.astro", "<style>@import url(missing.css);</style>"
+        )
+        self.write("Web/First/tests/helpers.ts", "import './secret.test.js'")
+        revision = self.commit()
+        index = AffectedModules(Inventory(self.root), {"head": revision}, "head")
+        result = index.select([unit])
+        self.assertEqual(result.suites(unit), {"site:first"})
+        self.assertEqual(len(result.violations), 4, result.violations)
+        self.assertTrue(
+            all("is private to Web/First" in msg for msg in result.violations)
+        )
+        self.assertIn("missing.css", " ".join(result.widen["web"]))
+
+    def test_site_and_tool_privacy_also_apply_across_languages(self):
+        self.write("Web/First/tests/secret.test.ts", "")
+        self.write("Tools/Tests/Support/browser.mjs", "")
+        self.write(
+            "Web/Other/src/page.mts",
+            "import '../../../Tools/Tests/Support/browser.mjs'",
+        )
+        self.write("Tools/Sample/Sources/read.py", "")
+        self.write(
+            "Tools/Sample/Sources/read.inputs.txt", "Web/First/tests/secret.test.ts"
+        )
+        index = AffectedModules(Inventory(self.root), {"head": self.commit()}, "head")
+        messages = " ".join(index.violations)
+        self.assertIn("is private to Web/First", messages)
+        self.assertIn("production code cannot use test support", messages)
+
+    def test_invalid_launch_settings_do_not_erase_a_workspace_reader(self):
+        self.write(
+            "Web/First/package.json",
+            '{"name":"first","scripts":{"check":"check","test:unit":"node --test","test:browser":"playwright test"}}',
+        )
+        source = "Web/First/src/module.ts"
+        self.write(source, "")
+        index = AffectedModules(Inventory(self.root), {"head": self.commit()}, "head")
+        result = index.select([source])
+        self.assertEqual(result.suites(source), {"site:first"})
+        self.assertIn("browser projects", " ".join(result.widen["web"]))
+        self.assertEqual(set(index.execution_inputs()["sites"]), {"other", "third"})
 
     def test_second_consumer_and_pinned_sparse_checkout(self):
         fixture = "Apple/Shared/Flyover/Tests/Fixtures/manifest-v1.json"

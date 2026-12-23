@@ -3,16 +3,67 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from fnmatch import fnmatchcase
+from pathlib import PurePosixPath
 import re
 
 
-from Tools.InstallerKit.Registry.Sources.installer_inputs import installer_web_input
+from Tools.InstallerKit.Registry.Sources.installer_inputs import (
+    SITE_INPUTS,
+    installer_web_input,
+)
 from Tools.repository import (
     FLYOVER_WORKSPACE,
     MOSAIC_WORKSPACE,
     documentation_path as repository_documentation,
     test_group,
+    tool_location,
 )
+
+
+# Previously deployed controllers still load this forwarding entry point.
+SIGNING_SHIM = "Tools/InstallerKit/signing_workflow.rb"
+INSTALLER_PREFLIGHT_INPUTS = (
+    "Project.swift",
+    "Apps/*",
+    "Tests/Project.swift",
+    "Workspace.swift",
+    "Package.swift",
+    "Package.resolved",
+    "Tuist.swift",
+    "Tuist/*",
+    "ide",
+    "signing",
+    "Tools/repository.rb",
+    "Tools/InstallerKit/__init__.py",
+    "Tools/InstallerKit/Sources/installer_apps.py",
+    "Tools/InstallerKit/Registry/Sources/installer_apps.py",
+    "Tools/InstallerKit/Sources/circleci_archive.py",
+    "Tools/InstallerKit/Sources/circleci_distribution.py",
+    "Tools/InstallerKit/Sources/signing_*",
+    SIGNING_SHIM,
+    "Tools/InstallerKit/Signing/Sources/*",
+    "Tools/InstallerKit/Distribution/Sources/signing_command.rb",
+    "Tools/InstallerKit/Distribution/Sources/circleci_archive.py",
+    "Tools/InstallerKit/Distribution/Sources/circleci_distribution.py",
+    "Tools/InstallerKit/Distribution/Sources/stamp-installer-info.sh",
+    "Tools/InstallerKit/Sources/stamp-installer-info.sh",
+    "fastlane/Fastfile",
+    "Tools/repository.py",
+    ".github/installer-*",
+    ".github/workflows/installer-distribut*.yml",
+    ".github/workflows/ci.yml",
+    ".circleci/*.yml",
+    ".mise.toml",
+    ".xcode-version",
+    "Gemfile*",
+    "Tools/CI/Sources/ci_changes.py",
+    "Tools/CI/Sources/ci_paths.py",
+)
+
+
+def installer_preflight_input(path):
+    return any(fnmatchcase(path, pattern) for pattern in INSTALLER_PREFLIGHT_INPUTS)
 
 
 REGION_KIT = "Apple/Apps/Where/RegionKit/"
@@ -273,3 +324,64 @@ def independent_input(path: str, scopes=None) -> IndependentInput | None:
 
 def mr_review_path(path: str) -> bool:
     return path == "mr-review" or path.startswith(MR_REVIEW_ROOT + "/")
+
+
+class UnsafeShortcut(ValueError):
+    """An established shortcut conflicts with a native build input."""
+
+
+def validate_native_inputs(graph, artwork):
+    from Tools.Testing.NativeGraph.Sources.native_graph import input_prefix, owns_path
+    from Tools.TLA.Manifest.Sources.tla_selection import TLA_ROOTS
+
+    # Inspect roots, not just files present today. A new resource under
+    # a broad glob can otherwise start bypassing the Mac on its first PR.
+    for pattern in (
+        graph.resources
+        | artwork
+        | {root for roots in graph.roots.values() for root in roots}
+    ):
+        prefix = input_prefix(pattern)
+        location = tool_location(prefix)
+        if (
+            location
+            and location.section in {"Sources", "Tests"}
+            and (
+                not PurePosixPath(prefix).suffix
+                or prefix.endswith((".py", ".rb"))
+                or location.section == "Tests"
+            )
+        ):
+            raise UnsafeShortcut(f"Native input overlaps a tool group: {pattern}")
+    patterns = set(SITE_INPUTS) | artwork | graph.resources
+    for roots in graph.roots.values():
+        patterns.update(roots)
+    for pattern in sorted(patterns):
+        prefix = input_prefix(pattern)
+        # A future file in a group test root can be both a native resource
+        # and a tool test, even when no such resource has landed yet.
+        if (
+            prefix == REGION_TOOLS.rstrip("/")
+            or prefix.startswith(REGION_TOOLS)
+            or prefix == "Web"
+            or prefix.startswith("Web/")
+            or group_test_root(prefix, include_parents=True)
+            or independent_input(prefix)
+            or any(
+                owns_path(pattern, path.rstrip("/")) or prefix.startswith(path)
+                for path in TLA_ROOTS
+            )
+            or any(
+                owns_path(pattern, rule.root)
+                or rule.matches(prefix)
+                or (rule.recursive and prefix.startswith(rule.root + "/"))
+                for rule in INDEPENDENT_INPUTS
+            )
+            or owns_path(pattern, "Plans")
+            or prefix.startswith("Plans/")
+            or documentation_path(pattern)
+            or (
+                pattern in graph.resources and documentation_path(prefix + "/Future.md")
+            )
+        ):
+            raise UnsafeShortcut(f"Native input overlaps a CI shortcut: {pattern}")

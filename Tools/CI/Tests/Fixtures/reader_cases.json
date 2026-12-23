@@ -1,0 +1,136 @@
+{
+  "readers": [
+    {
+      "suite": "group:Where",
+      "via": "where_install_command_test.inputs.txt",
+      "paths": [
+        "install",
+        "Apple/Apps/Where/install",
+        "Tools/Environments/Sources/device_selection.rb",
+        "Tools/InstallerKit/Registry/Sources/installer_apps.py",
+        "Tools/InstallerKit/Distribution/Sources/local_install.py",
+        ".github/installer-apps.json",
+        "Tools/repository.py"
+      ]
+    },
+    {
+      "suite": "group:CI",
+      "via": "test_ci_workflows.inputs.txt",
+      "paths": [
+        "package-lock.json",
+        ".circleci/config.yml",
+        ".circleci/continue.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/installer-distribution.yml",
+        ".github/workflows/installer-distribute-app.yml"
+      ]
+    },
+    {
+      "suite": "group:CI",
+      "via": "test_ci_changes.inputs.txt",
+      "paths": [
+        "Tools/Shared/FileTransaction/Sources/.ciconfig"
+      ]
+    },
+    {
+      "suite": "group:CI",
+      "via": "test_tool_consumers.inputs.txt",
+      "paths": [
+        "Apple/Apps/Where/RegionKit/Tools/Artwork/sources.json",
+        "Apple/Apps/Where/RegionKit/Tools/Boundaries/Inputs/.ciconfig"
+      ]
+    },
+    {
+      "suite": "group:Flyover",
+      "via": "test_flyover_workflows.inputs.txt",
+      "paths": [
+        ".circleci/continue.yml",
+        ".github/workflows/flyover-daily.yml",
+        ".github/workflows/installer-pages.yml"
+      ]
+    },
+    {
+      "suite": "group:Pages",
+      "via": "test_publication_contract.inputs.txt",
+      "paths": [
+        ".github/workflows/installer-pages.yml"
+      ]
+    },
+    {
+      "suite": "group:InstallerKit",
+      "via": "test_stamp_installer_info.inputs.txt",
+      "paths": [
+        "Apple/Apps/Where/App/Scripts/stamp-build-info.sh"
+      ]
+    },
+    {
+      "suite": "group:RegionKit",
+      "via": "region_release_test.inputs.txt",
+      "paths": [
+        "Apple/Apps/Where/RegionKit/Tools/Boundaries/Inputs/.ciconfig"
+      ]
+    },
+    {
+      "suite": "backup:upgrader",
+      "via": "upgrade_backup_test.inputs.txt",
+      "paths": [
+        "Apple/Apps/Where/RegionKit/Sources/Resources/regions.json"
+      ]
+    },
+    {
+      "suite": "group:Flyover",
+      "via": "test_flyover_site.inputs.txt",
+      "paths": [
+        "Web/Flyover/src/scripts/catalog.ts"
+      ]
+    },
+    {
+      "suite": "group:InstallerKit",
+      "via": "test_installer_update_site.inputs.txt",
+      "paths": [
+        "Web/InstallerKit/src/site-data.ts"
+      ]
+    },
+    {
+      "suite": "group:Pages",
+      "via": "test_publication.inputs.txt",
+      "paths": [
+        "Web/InstallerKit/src/site-data.ts"
+      ]
+    }
+  ],
+  "exact": {
+    "Tools/InstallerKit/Website/Fixtures/installer_update_fixtures.py": [
+      "ToolsSnapshotTests",
+      "site:stuff-installer-site",
+      "group:InstallerKit",
+      "group:Pages",
+      "group:PublicCommands"
+    ],
+    "Tools/Tests/Fixtures/installer_update_site_snapshots.py": [
+      "ToolsSnapshotTests",
+      "group:InstallerKit"
+    ],
+    "Web/InstallerKit/tests/site-data.test.ts": [
+      "site:stuff-installer-site"
+    ],
+    "Apple/Shared/Flyover/Tests/Fixtures/manifest-v1.json": [
+      "FlyoverTests",
+      "group:Flyover",
+      "site:stuff-flyover-site"
+    ],
+    "Web/Flyover/tests/catalog.test.ts": [
+      "site:stuff-flyover-site"
+    ],
+    "Tools/Reports/Tests/test_ci_cost.py": [
+      "group:Reports"
+    ],
+    "install": [
+      "group:Where",
+      "group:PublicCommands"
+    ],
+    "Web/SubwayMosaic/tests/archive.test.ts": [
+      "site:stuff-subway-mosaic"
+    ]
+  }
+}

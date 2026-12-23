@@ -20,6 +20,7 @@ from Tools.CI.Sources.web_selection import (
     workspaces,
 )
 from Tools.repository import repository_root
+from Tools.Pages.SiteRegistry.Sources.sites import validation_files
 from Tools.Tests.Support.checkout import copy_inputs
 from Tools.CI.Tests.Support.ci_repository import ci_repository
 
@@ -35,10 +36,8 @@ class WebWorkerTests(unittest.TestCase):
         repo = ci_repository(cls.root)
         source = repository_root(__file__)
         for package in workspaces(source).values():
-            for name in ("package.json", "playwright.config.ts"):
-                path = Path(package["path"]) / name
-                if (source / path).exists():
-                    repo.write(path, (source / path).read_text())
+            for path in validation_files(package):
+                repo.write(path, (source / path).read_text())
         copy_inputs(__file__, cls.root)
         package = json.loads((cls.root / "package.json").read_text())
         package["workspaces"].append("Web/Fourth")

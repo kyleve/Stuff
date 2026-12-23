@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import sys
 
+from Tools.InstallerKit.Registry.Sources.installer_inputs import CATALOG_ENV
 from Tools.InstallerKit.Website.Sources.installer_site_data import prepare_site
 from Tools.repository import INSTALLER_WORKSPACE, repository_root
 from Tools.Web.Astro.Sources.astro_site import (
@@ -37,7 +38,7 @@ def stage_input(prepared, workspace):
     stage_workspace(ASTRO_ROOT, workspace)
     return {
         **build_environment(),
-        "INSTALLER_SITE_DATA": str(data),
+        CATALOG_ENV: str(data),
         "INSTALLER_SITE_PUBLIC": str(public),
         "INSTALLER_SITE_WORKSPACE": str(workspace),
         "INSTALLER_SITE_CACHE": str(workspace / "cache"),

@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 import json
 from pathlib import Path, PurePosixPath
 import re
+import subprocess
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
@@ -74,11 +75,12 @@ def ownership_input(path: str) -> bool:
             "Tools/Pages/SiteRegistry/Sources/sites.py",
         }
         or path.rpartition("/")[2] in {CONFIG, "package.json"}
-        or path.startswith("Tuist/")
+        or path.startswith(("Tuist/", "Tools/Web/Imports/Sources/"))
         or (
             path.startswith(
                 (
                     "Tools/CI/Sources/ci_",
+                    "Tools/CI/Requirements/Sources/",
                     "Tools/Testing/Sources/test_selection",
                     "Tools/Testing/Selection/Sources/test_selection",
                 )
@@ -218,6 +220,7 @@ def _sites(path, tree, scope):
 def _facts(tree: Tree, registered, paths):
     scope = tree.modes if paths is None else paths
     configs = []
+    issues = []
     groups = set()
     for path in scope:
         mode = tree.modes.get(path, "000000")
@@ -226,40 +229,66 @@ def _facts(tree: Tree, registered, paths):
         if mode in ("100644", "100755") and path.endswith((".py", ".rb")):
             if group := test_group(path):
                 groups.add(group)
-        if _config(path):
+        try:
+            configuration = _config(path)
+        except InvalidDeclaration as error:
+            issues.append(error)
+            continue
+        if configuration:
             if mode != "100644":
-                raise InvalidDeclaration(path, "expected a regular non-executable file")
-            configs.append(path)
+                issues.append(
+                    InvalidDeclaration(path, "expected a regular non-executable file")
+                )
+            else:
+                configs.append(path)
         elif path in PROJECTS and registered is None and mode != "100644":
-            raise ValueError("Unsafe project manifest")
-    tree.load(configs)
-    facts = {}
+            issues.append(ValueError(f"Unsafe project manifest: {path}"))
+    entries, suite_entries = {}, {}
     sites = None
-    for path in configs:
-        names, suites = _parse(path, tree.read(path))
-        for suite in suites:
-            kind, _, name = suite.partition(":")
-            if kind == "group" and (
-                name not in groups
-                or name == "all"
-                or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", name)
-            ):
-                raise InvalidDeclaration(path, f"unknown tool group {name!r}")
-            if kind == "site":
-                if sites is None:
-                    sites = _sites(path, tree, scope)
-                if (
-                    name not in sites
-                    or not {"check", "test:unit"} <= sites[name]["scripts"].keys()
+    for path, contents in tree.readable(configs):
+        if isinstance(contents, Exception):
+            issues.append(ValueError(f"Unreadable declaration {path}: {contents}"))
+            continue
+        try:
+            names, suites = _parse(path, contents)
+            for suite in suites:
+                kind, _, name = suite.partition(":")
+                if kind == "group" and (
+                    name not in groups
+                    or name == "all"
+                    or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", name)
                 ):
-                    raise InvalidDeclaration(path, f"unknown site {name!r}")
-        if names:
-            if registered is None:
-                registered = _registered(tree)
-            if unknown := names - registered:
-                raise InvalidDeclaration(path, f"unknown bundle {min(unknown)!r}")
-        facts[path] = names, suites
-    return MappingProxyType(facts)
+                    raise InvalidDeclaration(path, f"unknown tool group {name!r}")
+                if kind == "site":
+                    if sites is None:
+                        sites = _sites(path, tree, scope)
+                    if (
+                        name not in sites
+                        or not {"check", "test:unit"} <= sites[name]["scripts"].keys()
+                    ):
+                        raise InvalidDeclaration(path, f"unknown site {name!r}")
+            if names:
+                if registered is None:
+                    registered = _registered(tree)
+                if unknown := names - registered:
+                    raise InvalidDeclaration(path, f"unknown bundle {min(unknown)!r}")
+            if names:
+                entries[path] = names
+            if suites:
+                suite_entries[path] = suites
+        except (ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
+            issues.append(error)
+    return Declarations(
+        MappingProxyType(entries), MappingProxyType(suite_entries)
+    ), tuple(issues)
+
+
+def tree_declarations(inventory, tree, allowed=None, scope=None):
+    """Keep valid declarations alongside any errors in the same revision."""
+    key = tree.identity, allowed, scope
+    if key not in inventory.declarations:
+        inventory.declarations[key] = _facts(tree, allowed, scope)
+    return inventory.declarations[key]
 
 
 def load_declarations(
@@ -283,22 +312,25 @@ def load_declarations(
     for revision in reversed(ordered):
         tree = inventory.tree(revision)
         scope = tracked if revision == ":worktree" else None
-        key = tree.identity, allowed, scope
-        if key not in inventory.declarations:
-            try:
-                inventory.declarations[key] = _facts(tree, allowed, scope)
-            except InvalidDeclaration as error:
-                if revision == historical and not revision.startswith(":"):
-                    raise ValueError("Unverifiable historical declaration") from error
-                raise
-        for path, (names, suites) in inventory.declarations[key].items():
-            if names:
-                entries[path] = entries.get(path, frozenset()) | names
-            if suites:
-                suite_entries[path] = suite_entries.get(path, frozenset()) | suites
-            for consumer in names | suites:
-                origin = (path, consumer)
-                origins[origin] = origins.get(origin, frozenset()) | {revision}
+        facts, errors = tree_declarations(inventory, tree, allowed, scope)
+        if errors:
+            first = errors[0]
+            if (
+                isinstance(first, InvalidDeclaration)
+                and revision == historical
+                and not revision.startswith(":")
+            ):
+                raise ValueError("Unverifiable historical declaration") from first
+            raise first
+        for additions, merged in (
+            (facts.entries, entries),
+            (facts.suite_entries, suite_entries),
+        ):
+            for path, names in additions.items():
+                merged[path] = merged.get(path, frozenset()) | names
+                for consumer in names:
+                    origin = (path, consumer)
+                    origins[origin] = origins.get(origin, frozenset()) | {revision}
     return Declarations(
         MappingProxyType(entries),
         MappingProxyType(suite_entries),

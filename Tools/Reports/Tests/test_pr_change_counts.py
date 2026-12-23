@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -294,7 +295,7 @@ class PRChangeCountsTests(unittest.TestCase):
     def test_help_needs_no_git(self):
         bin_directory = self.outside / "bin"
         bin_directory.mkdir()
-        (bin_directory / "python3").symlink_to(shutil.which("python3"))
+        (bin_directory / "python3").symlink_to(sys.executable)
         (bin_directory / "dirname").symlink_to(shutil.which("dirname"))
         result = self.run_command(
             "--help", environment={**self.environment, "PATH": str(bin_directory)}

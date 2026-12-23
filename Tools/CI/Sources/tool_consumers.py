@@ -38,6 +38,7 @@ from Tools.repository import (
     fixture_reader,
     test_group,
     workspace_guidance,
+    workspace_input,
     workspace_test,
 )
 
@@ -522,7 +523,10 @@ class _Consumers:
                 else:
                     versions[path, source].add(tree.identity)
         for (path, source), identities in versions.items():
-            refs = inventory.references_for(path, source)
+            key = path, source
+            if key not in inventory.references:
+                inventory.references[key] = _parse(path, source, inventory)
+            refs = inventory.references[key]
             self._add_source(path, source, sites, refs, identities)
 
     def _fixture(self, tree, path, source):
@@ -532,6 +536,11 @@ class _Consumers:
         except ValueError as error:
             self.problems.add(f"{path}: {error}")
             return
+        # The live selector only verifies the workspace manifest. The
+        # independent graph also follows the production build's inputs.
+        inputs = [
+            name + "/package.json" if workspace_input(name) else name for name in inputs
+        ]
         for name in (reader, *inputs):
             if tree.modes.get(name) not in ("100644", "100755"):
                 self.problems.add(f"{path}: missing or unsafe file {name}")

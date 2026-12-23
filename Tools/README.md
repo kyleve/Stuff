@@ -7,6 +7,9 @@ Keep tests private to their module, including among siblings.
 Put private helpers in `Tests/Support/` and test data in `Tests/Fixtures/`. To share a helper, extract it from the test case into a focused module under [Tools/Tests/Support](Tests/Support). Shared test data lives in `Tools/Tests/Fixtures/`. A preview or other product command that uses the same fixture needs a public input with its product, such as [InstallerKit’s catalogs](InstallerKit/Website/Fixtures).
 Use qualified Python imports such as `from Tools.Reports.Sources import ci_cost` or literal Ruby `require_relative` paths.
 For checkout files a test reads or copies, use a sibling `<module>.inputs.txt` with one repository-relative path per line. Use [`inputs(__file__)` or `copy_inputs(__file__, root)`](Tests/Support/checkout.py) in Python. [Where's install test](../Apple/Apps/Where/Tools/Tests/Commands/where_install_command_test.rb) shows the Ruby equivalent. Leave synthetic files out of the list.
+
+Use a command's own import or build definition when it already describes an input. For a runtime file outside the module, a sibling `emit.inputs.txt` names inputs to `emit.py`. Include the extension in the list name for a shell or Ruby command, as in [the export check](../Apple/Shared/Flyover/Tools/Tests/flyover_test.sh.inputs.txt). Keep each file beside its reader. A [workspace root](Flyover/Tests/test_flyover_site.inputs.txt) such as `Web/Flyover` names the site's build, including production dependencies. This entry describes what the test builds. Leave it out of file-copy lists. The [independent preview](#comparing-affected-suites) understands these build and command inputs.
+
 [GitRepository](Tests/Support/git_repository.py) provides branches, an index and a working copy. CI tests that invoke policy in their own checkout can use [ci_repository](CI/Tests/Support/ci_repository.py) to include those commands.
 Run `python3 -m Tools.Testing.tool_tests --group <Group>` and check the affected readers with `./test --explain PATH --json`.
 Keep public commands thin and use the existing repository locators to find resources.
@@ -16,18 +19,18 @@ RegionKit's offline rebuild uses the shared Ruby file transaction helper. [FileT
 
 ### Comparing affected suites
 
-The active preview remains `./test --explain PATH --json`. The [comparison command](CI/Tests/Support/compare_affected.py) needs a Mac with the prepared toolchain. It computes requirements without launching tests or changing dispatch.
+Use `./test --explain PATH --json` for the current schedule. To see which suites a change requires from the [dependency graph](CI/Requirements/Sources/ci_targets.py), run the [comparison](CI/Tests/Support/compare_affected.py) on a Mac with the prepared toolchain and `mise exec -- npm ci`. Neither command launches tests or changes CI.
 
 ```sh
-mise exec -- python3 -B -m Tools.CI.Tests.Support.compare_affected Tools/Reports/Tests/test_ci_cost.py --json
+mise exec -- python3 -B -m Tools.CI.Tests.Support.compare_affected --candidate-only install --json
 mise exec -- python3 -B -m Tools.CI.Tests.Support.compare_affected --base origin/main --json
 ```
 
-Pass multiple paths to model one mixed change at HEAD. Omit paths and base to replay each tracked file at HEAD. The base form includes the current local changes. Without `--json` the command prints counts.
+Use `--candidate-only` to bypass the live selector. Omit it to compare both answers. Multiple paths form one hypothetical edit at HEAD. Omitting both paths and `--base` evaluates each tracked path separately. With `--base` the comparison includes staged and untracked edits, both sides of a move and a prospective merge when the branches diverge. Omit `--json` for counts and short notes about historical readers.
 
-Version 1 groups results under `comparisons`. Compare `active.positive` with `proposed.reasons` and `proposed.also` before fallback. The two `only_*` lists show the differences. Inspect `active.origins` and the roles on each proposed link when a change involves multiple revisions. `additional_coverage` lists proposed children absent from current assignments, after expanding aggregate rows and accounting for shared lint. These are forecasts. A proposed `widen` keeps the stated scope broad even if the direct list is short. Proven losses and invalid comparisons exit nonzero.
+Read the [report fields and limitations](CI/Requirements/README.md) before comparing positive requirements with scheduled work. A violation or unavailable live comparison returns a nonzero exit status.
 
-To exercise the boundary separately, run `python3 -B -m Tools.CI.Tests.Support.isolated Reports NEW_DIRECTORY`. This exports the index without other groups' private tests. Run the group's tests inside that new directory with a clean import path. Pass `Group/Module` to also exclude sibling tests. Keep repository-layout tests in the full checkout.
+To exercise the boundary separately, run `python3 -B -m Tools.Tests.Support.isolated Reports NEW_DIRECTORY`. This exports the index without other groups' private tests. Run the group's tests inside that new directory with a clean import path. Pass `Group/Module` to also exclude sibling tests. Keep repository-layout tests in the full checkout.
 
 ## Standalone reports
 

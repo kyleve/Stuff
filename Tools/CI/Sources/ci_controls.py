@@ -281,6 +281,10 @@ def select_tool_setup(root, rows, selection, *, revision=None, inventory=None):
     from Tools.CI.Sources.tool_consumers import tool_setup
 
     setup = tool_setup(root, selection, revision=revision, inventory=inventory)
+    return filter_tool_setup(rows, setup)
+
+
+def filter_tool_setup(rows, setup):
     skipped = {item["step"] for key, item in TOOL_INSTALLS.items() if not setup[key]}
     return [
         row

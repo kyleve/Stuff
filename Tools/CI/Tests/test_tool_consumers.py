@@ -14,6 +14,7 @@ from Tools.CI.Sources.tool_consumers import (
     tool_setup,
 )
 from Tools.repository import repository_root
+from Tools.Tests.Support.checkout import inputs
 
 
 REPORT = "Tools/Reports/Sources/amount.py"
@@ -117,7 +118,9 @@ class ToolComparisonTests(unittest.TestCase):
     def test_region_compiler_inputs_follow_the_exporter_in_both_trees(self):
         from Tools.CI.Sources.ci_paths import REGION_COMPILER, REGION_KIT
 
-        names = json.loads((repository_root(__file__) / REGION_COMPILER).read_text())
+        source, _ = inputs(__file__)
+        self.assertEqual(source, repository_root(__file__) / REGION_COMPILER)
+        names = json.loads(source.read_text())
         names.append("NewGeometry.swift")
         sources = [REGION_KIT + "Sources/" + name for name in names]
         other = REGION_KIT + "Sources/Other.swift"
@@ -151,7 +154,9 @@ class ToolComparisonTests(unittest.TestCase):
         self.write(release, "{}")
         self.write(REGION_TOOLS + "Tests/Commands/region_test.rb", "")
         before = self.tree()
-        self.write(rule, (repository_root(__file__) / rule).read_text())
+        _, declared = inputs(__file__)
+        self.assertEqual(declared, repository_root(__file__) / rule)
+        self.write(rule, declared.read_text())
         after = self.tree()
         for revision in (before, after):
             with self.subTest(revision=revision):

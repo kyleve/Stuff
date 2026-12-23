@@ -10,23 +10,21 @@ import time
 
 from Tools.InstallerKit.Registry.Sources.installer_inputs import (
     INSTALLER_HTML,
-    SITE_INPUTS,
     installer_input,
     registered_artwork,
     artwork_paths,
 )
-from Tools.CI.Sources.ci_inventory import Inventory
+from Tools.CI.Sources.ci_inventory import Inventory, comparison_versions
 from Tools.CI.Sources.ci_origins import origin_lines, origins
 from Tools.CI.Sources.ci_paths import (
-    INDEPENDENT_INPUTS,
+    UnsafeShortcut,
+    validate_native_inputs,
     SITE_ROOTS,
     REGION_COMMANDS,
-    REGION_TOOLS,
     region_input,
     MR_REVIEW_ROOT,
     MR_REVIEW_RUNNER,
     documentation_path,
-    group_test_root,
     independent_input,
     mr_review_path,
 )
@@ -38,23 +36,19 @@ from Tools.CI.Sources.ci_declarations import (
 )
 from Tools.repository import (
     WorkspaceError,
-    tool_location,
     INSTALLER_WORKSPACE,
     PROJECT_MANIFESTS,
     git_changes,
-    merge_tree,
 )
 from Tools.Testing.NativeGraph.Sources.native_graph import (
     NativeGraph,
     attribution_configs,
     global_build_input,
-    input_prefix,
     owns_path,
     read_package,
     read_projects,
 )
 from Tools.TLA.Manifest.Sources.tla_selection import (
-    TLA_ROOTS,
     affected_models,
     where_tla_spec,
 )
@@ -66,64 +60,9 @@ SNAPSHOT_PLAN = ".circleci/snapshot-shards.json"
 MR_REVIEW_HOST = "MrReviewHostTests"
 
 
-class UnsafeShortcut(ValueError):
-    """An established shortcut conflicts with a native build input."""
-
-
 class Graph(NativeGraph):
     def validate_shortcuts(self, artwork: set[str]) -> None:
-        # Inspect roots, not just files present today. A new resource under
-        # a broad glob can otherwise start bypassing the Mac on its first PR.
-        for pattern in (
-            self.resources
-            | artwork
-            | {root for roots in self.roots.values() for root in roots}
-        ):
-            prefix = input_prefix(pattern)
-            location = tool_location(prefix)
-            if (
-                location
-                and location.section in {"Sources", "Tests"}
-                and (
-                    not PurePosixPath(prefix).suffix
-                    or prefix.endswith((".py", ".rb"))
-                    or location.section == "Tests"
-                )
-            ):
-                raise UnsafeShortcut(f"Native input overlaps a tool group: {pattern}")
-        patterns = set(SITE_INPUTS) | artwork | self.resources
-        for roots in self.roots.values():
-            patterns.update(roots)
-        for pattern in sorted(patterns):
-            prefix = input_prefix(pattern)
-            # A future file in a group test root can be both a native resource
-            # and a tool test, even when no such resource has landed yet.
-            if (
-                prefix == REGION_TOOLS.rstrip("/")
-                or prefix.startswith(REGION_TOOLS)
-                or prefix == "Web"
-                or prefix.startswith("Web/")
-                or group_test_root(prefix, include_parents=True)
-                or independent_input(prefix)
-                or any(
-                    owns_path(pattern, path.rstrip("/")) or prefix.startswith(path)
-                    for path in TLA_ROOTS
-                )
-                or any(
-                    owns_path(pattern, rule.root)
-                    or rule.matches(prefix)
-                    or (rule.recursive and prefix.startswith(rule.root + "/"))
-                    for rule in INDEPENDENT_INPUTS
-                )
-                or owns_path(pattern, "Plans")
-                or prefix.startswith("Plans/")
-                or documentation_path(pattern)
-                or (
-                    pattern in self.resources
-                    and documentation_path(prefix + "/Future.md")
-                )
-            ):
-                raise UnsafeShortcut(f"Native input overlaps a CI shortcut: {pattern}")
+        validate_native_inputs(self, artwork)
 
     def select(
         self,
@@ -479,7 +418,13 @@ class PreparedSelection:
 
 
 def prepare_selection(
-    inventory, comparison, *, fallback="", hypothetical=False, audit_paths=None
+    inventory,
+    comparison,
+    *,
+    fallback="",
+    hypothetical=False,
+    audit_paths=None,
+    package=None,
 ):
     started = time.monotonic()
     root = inventory.root
@@ -503,7 +448,7 @@ def prepare_selection(
             # bundles from this checkout and must stop if those cannot be read.
             fallback = fallback or "Cannot verify checkout inventory"
             projects = read_projects(root)
-    graph = Graph.read(read_package(root), *projects)
+    graph = Graph.read(read_package(root) if package is None else package, *projects)
     try:
         # A pinned deletion may have been recreated as an untracked local
         # file. The manifest diff below cannot see those local additions.
@@ -569,30 +514,10 @@ def prepare_selection(
         fallback = fallback or f"Cannot read installer artwork ({type(error).__name__})"
 
     additions = Declarations({})
-    roles = {
-        role: comparison[key]
-        for role, key in (
-            ("ancestor", "merge_base"),
-            ("head", "head_commit"),
-            ("target", "base_commit"),
-        )
-        if key in comparison
-    }
-    revisions = [roles[r] for r in ("ancestor", "head") if r in roles]
-    if not revision:
-        if not (audit or hypothetical):
-            roles["index"] = ":index"
-            revisions.append(":index")
-        roles["worktree"] = ":worktree"
-        revisions.append(":worktree")
-    if "target" in roles and roles["target"] != roles.get("ancestor"):
-        try:
-            roles["merge"] = merge_tree(root, roles["target"], roles["head"])
-        except (OSError, ValueError, subprocess.SubprocessError):
-            # A conflict widens coverage. It cannot excuse invalid policy
-            # in the head, index or working copy we can still inspect.
-            fallback = fallback or "Cannot verify prospective merge"
-        revisions = [roles[r] for r in ("target", "merge") if r in roles] + revisions
+    roles, revisions, conflict = comparison_versions(
+        inventory, comparison, audit=audit, hypothetical=hypothetical
+    )
+    fallback = fallback or conflict
     try:
         additions = load_declarations(
             root,

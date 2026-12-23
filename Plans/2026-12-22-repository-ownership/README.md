@@ -122,7 +122,7 @@ Earlier decisions remain reviewable below.
 
 ## Planning checkpoint
 
-**Phase 15c · executing on [#814](https://github.com/kyleve/Stuff/pull/814).** December 23. The owner requested execution of [15c](15c-dependency-graph.md) at `c28f39d94`. The lead on `codex/apple-app-ownership` in `8a1a/Stuff` owns implementation, reviews, publication and STU-407. The clean replay is pinned. Check [progress](15c-dependency-graph.md#progress) and [resume here](15c-dependency-graph.md#resume-point). Keep 16–17 as outlines and live assignment unchanged.
+**Phase 15c · executing on [#814](https://github.com/kyleve/Stuff/pull/814).** December 23. The owner requested execution of [15c](15c-dependency-graph.md) at `c28f39d94`. The lead on `codex/apple-app-ownership` in `8a1a/Stuff` owns implementation, reviews, publication and STU-407. The build tool trials, owner changes and first assembled replay are complete. Finish verification and publication. Check [progress](15c-dependency-graph.md#progress) and [resume here](15c-dependency-graph.md#resume-point). Keep 16–17 as outlines and live assignment unchanged.
 
 **Phase 15b · delivered in [#814](https://github.com/kyleve/Stuff/pull/814).** December 23. The owner authorized the [reviewed plan](15b-module-boundaries.md) at `bcf278955`. The lead on `codex/apple-app-ownership` in `8a1a/Stuff` integrated the work of `installer15b`, `tools15b` and `loads15b`, verified the [comparison and review](15b-module-boundaries.md#verification-and-review) through `e63fee0a9` and owns publication and [STU-407](https://linear.app/kve/issue/STU-407). [Original handoff](15b-module-boundaries.md#resume-point). The owner subsequently requested 15c before 16.
 
@@ -235,7 +235,7 @@ Of 24 conventional Tools source modules, six contain both Python and Ruby. The [
 
 ### What is left without source text guesses?
 
-On the same revision, we changed only the in-memory inputs to [AffectedModules](../../Tools/CI/Sources/ci_affected.py). Count distinct source and destination pairs in `links`. Call `_reachable` separately for each regular path and count distinct path and suite pairs. This isolates the walk before native additions, direct policy and fallback. The [235-path comparison](#what-do-the-235-differences-mean) measures something different.
+On the same revision, we changed only the in-memory inputs to [AffectedModules](https://github.com/kyleve/Stuff/blob/c28f39d945b9cc946fc6447c7542769ebe9e4e31/Tools/CI/Sources/ci_affected.py). Count distinct source and destination pairs in `links`. Call `_reachable` separately for each regular path and count distinct path and suite pairs. This isolates the walk before native additions, direct policy and fallback. The [235-path comparison](#what-do-the-235-differences-mean) measures something different.
 
 | Cumulative change to the proposed graph | Direct links | Reachable path and suite pairs |
 | --- | ---: | ---: |
@@ -277,7 +277,7 @@ Source inspection found at least 19 missing relationships across 17 of those 235
 | [Flyover](../../Tools/Flyover/Tests/test_flyover_workflows.py) and [Pages](../../Tools/Pages/Tests/test_publication_contract.py) | Flyover reads continuation, daily export and Pages workflows. Pages also reads the Pages workflow. | 4 |
 | [Stamp test](../../Tools/InstallerKit/Distribution/Tests/test_stamp_installer_info.py), [region release test](../../Apple/Apps/Where/RegionKit/Tools/Tests/Commands/region_release_test.rb) and [backup test](../../Apple/Apps/Where/Tools/Tests/upgrade_backup_test.rb) | Where's stamp script, the boundary input declaration and the shipped `regions.json` respectively | 3 |
 
-Another test of the graph's shape used the same tree. The 40 direct product-to-product links were already acyclic. We omitted 717 links between web files that already pointed to the same workspace and folded the signing shim into Signing. The [reverse walk](../../Tools/CI/Sources/ci_affected.py) reached identical terminal suite sets from all 1,266 starting nodes with 1,812 distinct links instead of 2,530. Eight cyclic components disappeared. This tests reachability on one tree only. Recheck explanations, historical inputs, native coverage and setup during [15c](15c-dependency-graph.md#acceptance-and-verification).
+Another test of the graph's shape used the same tree. The 40 direct product-to-product links were already acyclic. We omitted 717 links between web files that already pointed to the same workspace and folded the signing shim into Signing. The [reverse walk](https://github.com/kyleve/Stuff/blob/c28f39d945b9cc946fc6447c7542769ebe9e4e31/Tools/CI/Sources/ci_affected.py) reached identical terminal suite sets from all 1,266 starting nodes with 1,812 distinct links instead of 2,530. Eight cyclic components disappeared. This tests reachability on one tree only. Recheck explanations, historical inputs, native coverage and setup during [15c](15c-dependency-graph.md#acceptance-and-verification).
 
 ### Why does signing reach Architecture?
 
@@ -285,7 +285,7 @@ Another test of the graph's shape used the same tree. The 40 direct product-to-p
 
 In [15's comparison](15-affected-modules.md#matched-comparison), 47 edits added 420 checks beyond active assignments. Count each changed path and additional check once, including separate language groups and direct checks. InstallerKit supplied 28 paths and 278 checks. The other 19 paths came from Testing (7), TLA (3), Web (3), Pages (2), Shared (2), the Ruby repository helper and the shard map. Of the 47, 26 also have a different check among the 215 paths with unresolved differences in the other direction.
 
-On December 23 the lead replayed those 4,616 single-file edits at `282bf8840`. Each row changes the proposed [dependency graph](../../Tools/CI/Sources/ci_affected.py) from the previous row. Hold path identities, active assignments, declarations, other readers and site and native facts constant. Count positive requirements before fallback. The last column counts distinct tool groups for the same `signing_preflight.rb` edit across all rows.
+On December 23 the lead replayed those 4,616 single-file edits at `282bf8840`. Each row changes the proposed [dependency graph](https://github.com/kyleve/Stuff/blob/c28f39d945b9cc946fc6447c7542769ebe9e4e31/Tools/CI/Sources/ci_affected.py) from the previous row. Hold path identities, active assignments, declarations, other readers and site and native facts constant. Count positive requirements before fallback. The last column counts distinct tool groups for the same `signing_preflight.rb` edit across all rows.
 
 | Cumulative model | Paths adding checks | Additional checks | Groups for signing |
 | --- | ---: | ---: | ---: |

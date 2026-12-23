@@ -1059,7 +1059,11 @@ fi
                 ["bash", "-e", "-c", steps[name]["run"]],
                 cwd=repo.root,
                 env={
-                    "PATH": os.environ["PATH"],
+                    # A Python shim can reselect the system Ruby outside the
+                    # original checkout, losing the workflow's pinned Prism.
+                    "PATH": os.pathsep.join(
+                        [str(Path(sys.executable).parent), os.environ["PATH"]]
+                    ),
                     "PYTHONDONTWRITEBYTECODE": "1",
                     "GITHUB_EVENT_NAME": event,
                     "GITHUB_REF": "refs/heads/main",

@@ -19,6 +19,17 @@ class NativeGraphTests(unittest.TestCase):
         self.package, self.tests = manifests()
         self.graph = NativeGraph.read(self.package, self.tests, APP)
 
+    def test_generated_inputs_belong_to_the_bundle_that_declares_the_script(self):
+        tests = self.tests.replace(
+            'name: "ToolsSnapshotTests",',
+            'name: "ToolsSnapshotTests", scripts: [.post(script: "render", inputPaths: ["//Tools/render.py"])],',
+        )
+        graph = NativeGraph.read(self.package, tests, APP)
+        bundle = graph.bundles["ToolsSnapshotTests"]
+        self.assertEqual(graph.script_inputs[bundle], ["Tools/render.py"])
+        self.assertEqual(graph.owners("Tools/render.py"), {bundle})
+        self.assertNotIn(graph.bundles["UISnapshotTests"], graph.script_inputs)
+
     def test_family_membership_uses_literal_sources_not_names_or_resources(self):
         for family, expected in [
             ("Fourth", {"ReaderTests"}),

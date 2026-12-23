@@ -767,6 +767,22 @@ class CIChangesTests(unittest.TestCase):
         self.repo.commit()
         self.assertTrue(self.decision(base=base).run_installer_preflight)
 
+    def assert_policy_input(self, path):
+        with self.subTest(path=path):
+            base = self.repo.git("rev-parse", "HEAD")
+            self.repo.write(path, "# changed policy")
+            self.repo.commit()
+            decision = self.decision(base=base)
+            self.assertEqual(decision.selection, "full")
+            self.assertEqual(decision.reason_code, "global_input")
+            self.assertTrue(decision.run_native and decision.run_tools)
+
+    def test_workspace_import_parser_changes_need_full_coverage(self):
+        for suffix in ("mjs", "py", "inputs.txt"):
+            self.assert_policy_input(
+                f"Tools/Web/Imports/Sources/workspace_imports.{suffix}"
+            )
+
     def test_moved_policy_inputs_keep_full_validation_in_both_layouts(self):
         for root, module, file in (
             ("InstallerKit", "Registry", "installer_apps.py"),
@@ -778,15 +794,7 @@ class CIChangesTests(unittest.TestCase):
             ("Pages", "SiteRegistry", "sites.py"),
         ):
             for directory in ("", module + "/"):
-                path = f"Tools/{root}/{directory}Sources/{file}"
-                with self.subTest(path=path):
-                    base = self.repo.git("rev-parse", "HEAD")
-                    self.repo.write(path, "# changed policy")
-                    self.repo.commit()
-                    decision = self.decision(base=base)
-                    self.assertEqual(decision.selection, "full")
-                    self.assertEqual(decision.reason_code, "global_input")
-                    self.assertTrue(decision.run_native and decision.run_tools)
+                self.assert_policy_input(f"Tools/{root}/{directory}Sources/{file}")
 
     def test_the_shared_file_transaction_also_runs_offline_region_generation(self):
         copy_inputs(__file__, self.repo.root)

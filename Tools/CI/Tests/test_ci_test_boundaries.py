@@ -13,7 +13,11 @@ from unittest.mock import patch
 from Tools.CI.Sources import ci_changes, ci_inventory, tool_consumers
 from Tools.CI.Sources.ci_declarations import ownership_input
 from Tools.CI.Sources.ci_inventory import Inventory
-from Tools.CI.Sources.ci_test_boundaries import python_imports, ruby_imports
+from Tools.CI.Sources.ci_test_boundaries import (
+    declared_inputs,
+    python_imports,
+    ruby_imports,
+)
 from Tools.CI.Tests.Support.ci_repository import ci_repository
 
 
@@ -112,12 +116,12 @@ class TestBoundaries(unittest.TestCase):
         ):
             self.write(f"{module}/checkout.py", "")
             self.write(f"{module}/checkout.inputs.txt", target + "\n")
-        result = self.imports()
-        self.assertEqual(result.edges, set())
-        self.assertEqual(len(result.errors), 2)
-        self.assertIn("Tools/Second/Tests/checkout.py", result.errors[0])
-        self.assertIn("Tools/Tests/Support/checkout.py", result.errors[1])
-        for error in result.errors:
+        self.assertEqual(self.imports().edges, set())
+        _, errors = declared_inputs(Inventory(self.root).tree(":worktree"))
+        self.assertEqual(len(errors), 2)
+        self.assertIn("Tools/Second/Tests/checkout.py", errors[0])
+        self.assertIn("Tools/Tests/Support/checkout.py", errors[1])
+        for error in errors:
             self.assertIn(target, error)
 
     def test_unresolved_loads_are_gaps_not_proven_imports(self):

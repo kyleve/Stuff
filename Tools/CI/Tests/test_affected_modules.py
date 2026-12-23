@@ -1,16 +1,67 @@
 """Independent reader controls. No selection result can prove a reader ran."""
 
+import json
 from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
 
-
-from Tools.CI.Tests.Support.isolated import export_group
+from Tools.CI.Requirements.Sources.ci_affected import AffectedModules
+from Tools.CI.Sources.ci_inventory import Inventory
+from Tools.Tests.Support.isolated import export_group
+from Tools.repository import repository_root
 
 
 class ReaderControls(unittest.TestCase):
+    def test_repository_readers_have_evidence_before_fallback(self):
+        # Source literals in a test can themselves look like reads to the live
+        # scanner. Keep examples as data, independent of the owner's actual lists.
+        cases = json.loads(
+            (Path(__file__).with_name("Fixtures") / "reader_cases.json").read_text()
+        )
+        resolver = AffectedModules(
+            Inventory(repository_root(__file__)), {"worktree": ":worktree"}, "worktree"
+        )
+        self.assertFalse(resolver.violations)
+        for row in cases["readers"]:
+            suite = row["suite"]
+            for path in row["paths"]:
+                with self.subTest(path=path, suite=suite):
+                    result = resolver.select([path])
+                    routes = [
+                        result.reasons[path].get(suite, ()),
+                        *result.also.get(path, {}).get(suite, []),
+                    ]
+                    sources = {
+                        Path(edge["source"]).name for route in routes for edge in route
+                    }
+                    self.assertIn(row["via"], sources)
+        for path, expected in cases["exact"].items():
+            with self.subTest(path=path):
+                result = resolver.select([path])
+                self.assertEqual(result.suites(path), set(expected))
+                if expected == ["group:Reports"]:
+                    self.assertFalse(
+                        result.widen.get("tools") or result.widen.get("full")
+                    )
+        # Both unit tests and snapshots consume the catalog. Only the rendered
+        # pages use the artwork from the application registry.
+        self.assertTrue(resolver.runnable.artwork)
+        for site in resolver.sites.values():
+            manifest = site["path"] + "/package.json"
+            self.assertIn("group:CI", resolver.select([manifest]).suites(manifest))
+            if "test:browser" in site["scripts"]:
+                config = site["path"] + "/playwright.config.ts"
+                self.assertIn("group:CI", resolver.select([config]).suites(config))
+        for path in resolver.runnable.artwork:
+            result = resolver.select([path])
+            self.assertTrue(
+                {"group:InstallerKit", "group:Pages", "ToolsSnapshotTests"}
+                <= result.suites(path)
+            )
+            self.assertNotIn("site:stuff-installer-site", result.suites(path))
+
     def test_same_read_with_and_without_a_loop_needs_the_actual_input(self):
         # Use a fictional group. A real repository path here could itself
         # become a dependency under the current selector.

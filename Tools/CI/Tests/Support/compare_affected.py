@@ -4,30 +4,22 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
-import fnmatch
 import json
+import os
 import subprocess
 import sys
 
-from Tools.CI.Sources import ci_changes, tool_consumers
-from Tools.CI.Sources.ci_affected import AffectedModules
-from Tools.CI.Sources.ci_inventory import Inventory
+from Tools.CI.Requirements.Sources.ci_affected import AffectedModules, UNAVAILABLE
+from Tools.CI.Sources.ci_inventory import Inventory, comparison_versions
 from Tools.CI.Sources.ci_paths import HOST_FILES, direct_tool_check, tool_checks
-from Tools.CI.Sources.web_selection import (
-    SCOPED_LINT,
-    _projects,
-    _required,
-    integrations,
-)
+from Tools.CI.Sources import web_selection
 from Tools.InstallerKit.Registry.Sources.installer_inputs import INSTALLER_HTML
 from Tools.Pages.SiteRegistry.Sources.sites import publication_sites
-from Tools.Testing.Selection.Sources import test_selection as native
 from Tools.repository import (
     INSTALLER_WORKSPACE,
     git_changes,
     repository_root,
     test_group,
-    workspace_test,
 )
 
 
@@ -66,34 +58,25 @@ def children(suites, groups, sites):
     return checks
 
 
-def check_required(result, path, expected):
-    """Check this path before taking the union. A second edit can mask a loss."""
-    for missing in sorted(expected - result.reasons[path].keys()):
-        result.violations.add(f"{path} lost {missing}")
+class LiveComparison:
+    """Only this side of the investigation may call the active selector."""
 
-
-class Comparison:
-    def __init__(self, prepared):
+    def __init__(self, prepared, groups):
         self.prepared = prepared
-        inventory = prepared.inventory
-        self.current = inventory.tree(prepared.revisions[-1])
-        consumers, _, gaps, _ = tool_consumers._graph(
-            inventory, prepared.revisions, set()
+        self.groups = groups
+        current = prepared.inventory.tree(prepared.revisions[-1])
+        sites = current.workspaces() if "package.json" in current.modes else {}
+        self.sites = {site["path"]: name for name, site in sites.items()}
+        self.published = publication_sites(sites)
+        self.site_checks = (
+            web_selection._required(sites, web_selection._projects(sites))
+            if sites
+            else {}
         )
-        self.index = AffectedModules(
-            inventory,
-            prepared.roles,
-            "worktree" if "worktree" in prepared.roles else "head",
-            prepared.additions,
-            web_edges=consumers.edges,
-            web_gaps=gaps,
-        )
-        self.sites = {site["path"]: name for name, site in self.index.sites.items()}
-        self.published = publication_sites(self.index.sites)
-        sites = self.index.sites
-        self.site_checks = _required(sites, _projects(sites)) if sites else {}
 
-    def _positive(self, path, entry, tools, result):
+    def _positive(self, path, entry, tools):
+        from Tools.CI.Sources import ci_changes
+
         # Full assignment deliberately discards its web chains. Reconstruct
         # positive obligations from the reader evidence before that fallback.
         readers = tools["chains"][path]
@@ -118,7 +101,6 @@ class Comparison:
             required.add("site:" + self.sites[str(INSTALLER_WORKSPACE)])
         if ci_changes.path_inputs([path]).run_installer_preflight:
             required.update(("installer:deployed", "installer:proposed"))
-        check_required(result, path, required)
         positive = required | set(tools["direct_checks"].get(path, ()))
         positive.update(
             name for name, script in HOST_FILES.items() if f"host:{script}" in readers
@@ -131,44 +113,40 @@ class Comparison:
                 positive.add("site:" + self.sites[label[10:]])
         sites = {name[5:] for name in positive if name.startswith("site:")}
         positive.update(
-            name.removeprefix("python:") for name in integrations(sites, self.published)
+            name.removeprefix("python:")
+            for name in web_selection.integrations(sites, self.published)
         )
-        absent = positive - result.reasons[path].keys()
-        if workspace_test(path):
-            absent.discard("flyover:command")
-        if absent:
-            result.widen["full"].add(
-                f"{path} has unreconciled readers: " + ", ".join(sorted(absent))
-            )
         return positive
 
-    def compare(self, changes):
-        model_evidence = native.model_inputs(self.prepared, changes)
-        report = native.evaluate(self.prepared, changes, model_evidence=model_evidence)
+    def compare(self, changes, proposed):
+        from Tools.Testing.Selection.Sources.test_selection import evaluate
+
+        report = evaluate(self.prepared, changes)
         active = report["explanation"]
+        if "tools" not in active:
+            return {
+                "active": {
+                    "errors": [
+                        *active["errors"],
+                        *active["warnings"],
+                        "Missing live comparison",
+                    ]
+                }
+            }
         trace, tools = active["paths"], active["tools"]
-        unsafe = {path for path, row in trace.items() if row.get("unsafe_mode")}
-        result = self.index.select(
-            changes, native=trace, unsafe=unsafe, models=model_evidence[0]
-        )
-        if model_evidence[1]:
-            result.widen["full"].add(model_evidence[1])
         positive = set()
         for path, entry in trace.items():
-            positive.update(self._positive(path, entry, tools, result))
+            positive.update(self._positive(path, entry, tools))
         positive.update("group:" + group for group in tools["required"])
         positive.update("tla:" + name for name in report["tla_specs"])
-        if self.prepared.fallback:
-            result.widen["full"].add(self.prepared.fallback)
-        result.violations.update(active["errors"])
-        proposed = {suite for reasons in result.reasons.values() for suite in reasons}
         covered = expanded(active["effective"], tools["inventory"])
         # Root lint can cover a workspace without a second per-site invocation.
         # A publication group must still have its own row in effective coverage.
-        covered.update(SCOPED_LINT.keys() & set(active["web"]["elsewhere"]))
-        expected = children(proposed, self.index.groups, self.site_checks)
+        covered.update(
+            web_selection.SCOPED_LINT.keys() & set(active["web"]["elsewhere"])
+        )
+        expected = children(proposed, self.groups, self.site_checks)
         return {
-            "paths": sorted(changes),
             "additional_coverage": sorted(expected - covered),
             "active": {
                 "positive": sorted(positive),
@@ -182,32 +160,127 @@ class Comparison:
                 "readers": tools["chains"],
                 "origins": active["origins"],
             },
-            "proposed": result.json(),
             "only_active": sorted(positive - proposed),
             "only_proposed": sorted(proposed - positive),
         }
 
 
-def prepare_comparison(inventory, info):
-    # SwiftPM executes the checkout's package before the preview can report
-    # manifest drift. Verify its bytes against the execution tree first.
-    local = inventory.tree(":worktree")
-    pinned = not info["includes_local_changes"]
-    execution = inventory.tree(info["head_commit"]) if pinned else local
-    manifest = "Package.swift"
-    if (
-        local.modes.get(manifest) != "100644"
-        or execution.modes.get(manifest) != "100644"
-        or local.read(manifest) != execution.read(manifest)
-    ):
-        raise ValueError("Cannot verify Package.swift against the execution tree")
-    # SwiftPM can prefer a version-specific file, even an ignored local one.
-    alternate = "Package@swift-*.swift"
-    if any(inventory.root.glob(alternate)) or (
-        pinned and fnmatch.filter(execution.modes, alternate)
-    ):
-        raise ValueError("Cannot verify a version-specific Swift package manifest")
-    return native.prepare_selection(inventory, info, hypothetical=pinned)
+def replay(inventory, info, cases=None, *, candidate_only=False, fallback=""):
+    """Collect the proposal in full before asking the live selector any question."""
+    local = info["includes_local_changes"]
+    roles, _, conflict = comparison_versions(inventory, info)
+    index = AffectedModules(
+        inventory, roles, "worktree" if local else "head", fallback=fallback or conflict
+    )
+    if cases is None:
+        if not index.execution:
+            raise ValueError("No execution tree to enumerate")
+        cases = (
+            {path: True}
+            for path, mode in index.execution.modes.items()
+            if mode != "040000"
+        )
+    results, inputs = [], []
+    for changes in cases:
+        inputs.append(changes)
+        required = index.select(
+            changes, unsafe={p for p, safe in changes.items() if not safe}
+        )
+        results.append({"paths": sorted(changes), "proposed": required.json()})
+    execution = index.execution_inputs()
+    inventory.check_stable()
+    if not candidate_only:
+        from Tools.Testing.Selection.Sources.test_selection import prepare_selection
+
+        try:
+            if index.package is None:
+                raise ValueError("No verified SwiftPM manifest")
+            prepared = prepare_selection(
+                inventory,
+                info,
+                fallback=fallback,
+                hypothetical=not local,
+                package=index.package,
+            )
+            if not prepared.native_matches:
+                raise ValueError(prepared.fallback or "Live checkout mismatch")
+            live = LiveComparison(prepared, index.groups)
+        except UNAVAILABLE as error:
+            for row in results:
+                row["active"] = {"errors": [f"Live comparison unavailable: {error}"]}
+        else:
+            for row, changes in zip(results, inputs):
+                evidence = row["proposed"]
+                suites = {
+                    name
+                    for part in ("reasons", "policy")
+                    for items in evidence[part].values()
+                    for name in items
+                }
+                try:
+                    row.update(live.compare(changes, suites))
+                except UNAVAILABLE as error:
+                    row["active"] = {
+                        "errors": [f"Live evaluation unavailable: {error}"]
+                    }
+        inventory.check_stable()
+    counts = Counter()
+    for row in results:
+        counts["comparisons"] += 1
+        for key in ("only_active", "only_proposed", "additional_coverage"):
+            if key in row:
+                counts[key] += bool(row[key])
+        counts["widen"] += bool(row["proposed"]["widen"])
+        counts["violations"] += bool(row["proposed"]["violations"])
+        if "active" in row:
+            counts["active_errors"] += bool(row["active"]["errors"])
+    return dict(
+        version=2,
+        versions=roles,
+        execution=execution,
+        counts=counts,
+        comparisons=results,
+    )
+
+
+def local_changes(inventory, base):
+    """Keep observable local edits even if Git cannot find the requested base."""
+    worktree = inventory.tree(":worktree")
+    try:
+        index = inventory.tree(":index")
+    except (OSError, ValueError, subprocess.SubprocessError):
+        # The graph records the unavailable index alongside surviving evidence.
+        index = None
+    changes, info, fallback = git_changes(inventory.root, base, None)
+    if fallback:
+        # An unmerged index also breaks a second raw comparison against HEAD.
+        # Recover path names independently. None is proof of a safe shortcut.
+        base = info.get("merge_base", "HEAD")
+        for args in (
+            ("diff", "--name-only", "--no-renames", base, "HEAD"),
+            ("diff", "--cached", "--name-only", "--no-renames", "HEAD"),
+            ("diff", "--name-only", "--no-renames"),
+            ("ls-files", "--others", "--exclude-standard"),
+        ):
+            try:
+                raw = subprocess.check_output(
+                    ["git", *args, "-z", "--"],
+                    cwd=inventory.root,
+                    stderr=subprocess.PIPE,
+                    timeout=30,
+                )
+            except (OSError, subprocess.SubprocessError):
+                continue
+            changes.update((os.fsdecode(p), False) for p in raw.split(b"\0") if p)
+    if index:
+        # A chmod can be invisible to git diff when core.filemode is false.
+        for path in index.modes.keys() & worktree.modes.keys():
+            if (
+                index.modes[path] != worktree.modes[path]
+                and worktree.modes[path] != "000000"
+            ):
+                changes[path] = False
+    return changes, info, fallback
 
 
 def main():
@@ -219,52 +292,33 @@ def main():
         "--base", help="Use the real diff including staged and untracked files"
     )
     parser.add_argument(
+        "--candidate-only",
+        action="store_true",
+        help="Compute independent requirements without live selection",
+    )
+    parser.add_argument(
         "--json", action="store_true", help="Emit the replay and evidence"
     )
     args = parser.parse_args()
     if args.base and args.paths:
         parser.error("Choose a Git comparison or hypothetical paths")
-    if sys.platform != "darwin":
-        parser.error("The complete comparison needs SwiftPM on a Mac")
     root = repository_root(__file__)
     inventory = Inventory(root)
-    # Pin local observations before the diff and SwiftPM. The pinned mode
-    # still uses this checkout to evaluate the execution manifest.
-    inventory.tree(":worktree")
     if args.base:
-        inventory.tree(":index")
-    changes, info, fallback = git_changes(
-        root, args.base or "HEAD", None if args.base else "HEAD"
-    )
-    if fallback:
-        raise ValueError(fallback)
-    prepared = prepare_comparison(inventory, info)
-    if not prepared.native_matches:
-        raise ValueError(prepared.fallback)
-    replay = Comparison(prepared)
-    if args.base:
+        changes, info, fallback = local_changes(inventory, args.base)
         cases = [changes]
-    elif args.paths:
-        cases = [dict.fromkeys(args.paths, True)]
     else:
-        cases = (
-            {path: True}
-            for path, mode in replay.current.modes.items()
-            if mode != "040000"
-        )
-    results = [replay.compare(case) for case in cases]
-    inventory.check_stable()
-    counts = Counter()
-    for row in results:
-        counts["comparisons"] += 1
-        for key in ("only_active", "only_proposed", "additional_coverage"):
-            counts[key] += bool(row[key])
-        counts["widen"] += bool(row["proposed"]["widen"])
-        counts["violations"] += bool(row["proposed"]["violations"])
-        counts["active_errors"] += bool(row["active"]["errors"])
-    output = dict(version=1, versions=prepared.roles, counts=counts)
-    if args.json:
-        output["comparisons"] = results
+        _, info, fallback = git_changes(root, "HEAD", "HEAD")
+        cases = [dict.fromkeys(args.paths, True)] if args.paths else None
+    output = replay(
+        inventory, info, cases, candidate_only=args.candidate_only, fallback=fallback
+    )
+    counts = output["counts"]
+    if not args.json:
+        for row in output["comparisons"]:
+            for note in row["proposed"]["notes"]:
+                print(note)
+        output = {"version": 2, "versions": output["versions"], "counts": counts}
     print(json.dumps(output, sort_keys=True))
     return int(bool(counts["violations"] or counts["active_errors"]))
 
@@ -273,5 +327,5 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
-        print(json.dumps({"version": 1, "widen": {"full": [str(error)]}}))
+        print(json.dumps({"version": 2, "widen": {"full": [str(error)]}}))
         sys.exit(1)

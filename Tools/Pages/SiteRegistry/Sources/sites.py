@@ -5,6 +5,63 @@ import re
 from Tools.repository import FLYOVER_WORKSPACE, INSTALLER_WORKSPACE
 
 
+PACKAGE = r"(?:@[a-z0-9_.-]+/)?[a-z0-9][a-z0-9_.-]*"
+
+
+def validation_files(package):
+    """The web worker gets its launch settings from these workspace files."""
+    yield package["path"] + "/package.json"
+    if "test:browser" in package["scripts"]:
+        yield package["path"] + "/playwright.config.ts"
+
+
+def browser_projects(packages):
+    """Read the same ordered project declarations as Playwright without running site code."""
+    projects = {}
+    for name, package in packages.items():
+        if (
+            "test:browser" not in package["scripts"]
+            and "browserProjects" not in package
+        ):
+            continue
+        rows = package.get("browserProjects")
+        if (
+            "test:browser" not in package["scripts"]
+            or not isinstance(rows, list)
+            or not rows
+            or not all(
+                isinstance(row, dict)
+                and row.keys() == {"name", "browserName"}
+                and isinstance(row["name"], str)
+                and re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_-]*", row["name"])
+                and row["browserName"] in ("chromium", "webkit")
+                for row in rows
+            )
+        ):
+            raise ValueError(f"Invalid browser projects for {name}")
+        names = tuple(row["name"] for row in rows)
+        if len(set(names)) != len(names):
+            raise ValueError(f"Duplicate Playwright projects for {name}")
+        projects[name] = names
+    return projects
+
+
+def validate_scripts(name, scripts):
+    if not re.fullmatch(PACKAGE, name) or scripts.keys() - {
+        "check",
+        "test:unit",
+        "test:browser",
+        "build",
+        "dev",
+        "preview",
+    }:
+        raise ValueError(f"Unsupported workspace or script: {name!r}")
+    if not {"check", "test:unit"} <= scripts.keys() or not all(
+        isinstance(script, str) and script.strip() for script in scripts.values()
+    ):
+        raise ValueError(f"Missing workspace validation: {name!r}")
+
+
 def publication_sites(packages: dict[str, dict], *, read_entry=None) -> dict[str, str]:
     """Each ordinary site owns one top-level directory beside the installer."""
     sites = {}
@@ -31,7 +88,7 @@ def publication_sites(packages: dict[str, dict], *, read_entry=None) -> dict[str
         # Accept a single local entry point. npm still runs the requested build
         # with --ignore-scripts, but cannot run its prebuild or postbuild hooks.
         if (
-            not re.fullmatch(r"(?:@[a-z0-9_.-]+/)?[a-z0-9][a-z0-9_.-]*", name)
+            not re.fullmatch(PACKAGE, name)
             or {"prebuild", "postbuild"}.intersection(scripts)
             or not isinstance(command, str)
             or command not in entrypoints

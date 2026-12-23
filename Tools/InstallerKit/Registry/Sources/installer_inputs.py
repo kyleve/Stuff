@@ -14,6 +14,8 @@ from Tools.repository import ASTRO_LAUNCHERS, INSTALLER_WORKSPACE, TEST_PROJECT_
 
 
 INSTALLER_SITE = INSTALLER_WORKSPACE.as_posix() + "/"
+CATALOG_ENV = "INSTALLER_SITE_DATA"
+CATALOG_READER = INSTALLER_SITE + "src/site-input.mjs"
 INSTALLER_HTML = "installer HTML"
 SNAPSHOT_BUILDER = "Tools/Tests/Fixtures/installer_update_site_snapshots.py"
 FIXTURE_ENVIRONMENT = (
@@ -31,9 +33,8 @@ FIXTURE_ENVIRONMENT = (
 )
 
 
-def fixture_sources(paths, artwork):
+def fixture_sources(paths):
     """Non-import inputs to the offline renderer, including npm's shared resolution."""
-    yield from artwork
     for path in paths:
         if (
             path in FIXTURE_ENVIRONMENT

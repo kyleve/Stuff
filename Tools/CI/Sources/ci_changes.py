@@ -2,7 +2,6 @@
 
 import argparse
 from dataclasses import dataclass, replace
-from fnmatch import fnmatchcase
 import json
 import os
 import re
@@ -23,6 +22,7 @@ from Tools.CI.Sources.ci_paths import (
     REGION_COMMANDS,
     documentation_path,
     independent_input,
+    installer_preflight_input,
     mr_review_path,
     region_input,
 )
@@ -48,44 +48,6 @@ from Tools.TLA.Manifest.Sources.tla_selection import (
 # Each of these selections includes the same lint and tool checks. The other
 # workers keep their existing job names and verification steps.
 TOOL_SELECTIONS = {"tools", "architecture"}
-
-INSTALLER_PREFLIGHT_INPUTS = (
-    "Project.swift",
-    "Apps/*",
-    "Tests/Project.swift",
-    "Workspace.swift",
-    "Package.swift",
-    "Package.resolved",
-    "Tuist.swift",
-    "Tuist/*",
-    "ide",
-    "signing",
-    "Tools/repository.rb",
-    "Tools/InstallerKit/__init__.py",
-    "Tools/InstallerKit/Sources/installer_apps.py",
-    "Tools/InstallerKit/Registry/Sources/installer_apps.py",
-    "Tools/InstallerKit/Sources/circleci_archive.py",
-    "Tools/InstallerKit/Sources/circleci_distribution.py",
-    "Tools/InstallerKit/Sources/signing_*",
-    "Tools/InstallerKit/signing_workflow.rb",
-    "Tools/InstallerKit/Signing/Sources/*",
-    "Tools/InstallerKit/Distribution/Sources/signing_command.rb",
-    "Tools/InstallerKit/Distribution/Sources/circleci_archive.py",
-    "Tools/InstallerKit/Distribution/Sources/circleci_distribution.py",
-    "Tools/InstallerKit/Distribution/Sources/stamp-installer-info.sh",
-    "Tools/InstallerKit/Sources/stamp-installer-info.sh",
-    "fastlane/Fastfile",
-    "Tools/repository.py",
-    ".github/installer-*",
-    ".github/workflows/installer-distribut*.yml",
-    ".github/workflows/ci.yml",
-    ".circleci/*.yml",
-    ".mise.toml",
-    ".xcode-version",
-    "Gemfile*",
-    "Tools/CI/Sources/ci_changes.py",
-    "Tools/CI/Sources/ci_paths.py",
-)
 
 
 @dataclass(frozen=True)
@@ -314,10 +276,6 @@ def _inputs(changes, scope, scopes=None):
             for check in region_input(path).checks
         },
     )
-
-
-def installer_preflight_input(path):
-    return any(fnmatchcase(path, pattern) for pattern in INSTALLER_PREFLIGHT_INPUTS)
 
 
 def _route(changes, scope, scopes):
@@ -907,7 +865,11 @@ def main(argv=None):
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)
     if args.verify:
-        from Tools.CI.Sources.ci_test_boundaries import python_imports, ruby_imports
+        from Tools.CI.Sources.ci_test_boundaries import (
+            declared_inputs,
+            python_imports,
+            ruby_imports,
+        )
 
         try:
             root = repository_root(__file__)
@@ -932,7 +894,8 @@ def main(argv=None):
                 # A narrow assignment can omit the very reader breaking a
                 # boundary. Check the complete verified tree before accepting it.
                 tree = inventory.tree(outputs["tree"])
-                errors = python_imports(inventory, tree).errors
+                _, errors = declared_inputs(tree)
+                errors += python_imports(inventory, tree).errors
                 try:
                     errors += ruby_imports(inventory, tree).errors
                 except (OSError, subprocess.SubprocessError):

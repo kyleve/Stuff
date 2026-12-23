@@ -8,10 +8,11 @@ import json
 from pathlib import Path
 import posixpath
 import re
+import subprocess
 from types import MappingProxyType
 
 from Tools.CI.Sources.ci_paths import REGION_COMPILER, REGION_KIT
-from Tools.repository import FIXTURE_INPUTS, Tree, tree_id
+from Tools.repository import FIXTURE_INPUTS, WEB_SOURCES, Tree, merge_tree, tree_id
 
 
 def group_discovery(path, call, name):
@@ -38,11 +39,7 @@ def source_input(path, mode):
                 ".py",
                 ".rb",
                 ".sh",
-                ".ts",
-                ".mjs",
-                ".js",
-                ".astro",
-                ".css",
+                *WEB_SOURCES,
                 "/package.json",
                 "/Project.swift",
             )
@@ -73,8 +70,15 @@ def read_sources(tree):
                 problems.add(f"Unsafe tool input: {path}")
             else:
                 paths.append(path)
-    tree.load(paths)
-    files = {path: tree.read(path).decode() for path in paths}
+    files = {}
+    for path, value in tree.readable(paths):
+        if isinstance(value, Exception):
+            problems.add(f"Unreadable source {path}: {value}")
+            continue
+        try:
+            files[path] = value.decode()
+        except UnicodeDecodeError:
+            problems.add(f"Invalid UTF-8 in {path}")
     return files, problems, _compiler_inputs(tree.modes, files)
 
 
@@ -100,6 +104,38 @@ def _compiler_inputs(modes, files):
     return {REGION_KIT + "Sources/" + name for name in names}
 
 
+def comparison_versions(inventory, comparison, *, audit=False, hypothetical=False):
+    """Return observed roles and the legacy comparison order, with execution last."""
+    fallback = ""
+    roles = {
+        role: comparison[key]
+        for role, key in (
+            ("ancestor", "merge_base"),
+            ("head", "head_commit"),
+            ("target", "base_commit"),
+        )
+        if key in comparison
+    }
+    revisions = [roles[r] for r in ("ancestor", "head") if r in roles]
+    if not (
+        comparison.get("head_commit") and not comparison.get("includes_local_changes")
+    ):
+        if not (audit or hypothetical):
+            roles["index"] = ":index"
+            revisions.append(":index")
+        roles["worktree"] = ":worktree"
+        revisions.append(":worktree")
+    if "target" in roles and roles["target"] != roles.get("ancestor"):
+        try:
+            roles["merge"] = inventory.merge(roles["target"], roles["head"])
+        except (OSError, ValueError, subprocess.SubprocessError):
+            # A conflict widens coverage. It cannot excuse invalid policy
+            # in the head, index or working copy we can still inspect.
+            fallback = fallback or "Cannot verify prospective merge"
+        revisions = [roles[r] for r in ("target", "merge") if r in roles] + revisions
+    return roles, tuple(revisions), fallback
+
+
 class Inventory:
     """The roles in one comparison can point to the same immutable Git tree."""
 
@@ -108,10 +144,12 @@ class Inventory:
         self._paths = paths
         self._trees = {}
         self._versions = {}
+        self._merges = {}
         self._blobs = {}
         self.graphs = {}
         self.sources = {}
         self.references = {}
+        self.web_imports = {}
         self._syntax = {}
         self.declarations = {}
 
@@ -129,7 +167,7 @@ class Inventory:
         if revision not in self._versions:
             identity = (
                 revision
-                if revision in (":index", ":worktree")
+                if revision in (":index", ":stage0", ":worktree")
                 else tree_id(self.root, revision)
             )
             if identity not in self._trees:
@@ -138,6 +176,11 @@ class Inventory:
                 )
             self._versions[revision] = self._trees[identity]
         return self._versions[revision]
+
+    def merge(self, base, head):
+        if (base, head) not in self._merges:
+            self._merges[base, head] = merge_tree(self.root, base, head)
+        return self._merges[base, head]
 
     def sources_for(self, tree: Tree):
         if tree not in self.sources:
@@ -153,14 +196,6 @@ class Inventory:
             except (SyntaxError, RecursionError):
                 self._syntax[key] = None
         return self._syntax[key]
-
-    def references_for(self, path, source):
-        from Tools.CI.Sources.tool_consumers import _parse
-
-        key = path, source
-        if key not in self.references:
-            self.references[key] = _parse(path, source, self)
-        return self.references[key]
 
     def check_stable(self):
         for tree in self._trees.values():
