@@ -20,21 +20,27 @@ from Tools.CI.Sources.ci_merge_validation import MissingMergeEvidence, validated
 from Tools.CI.Sources.ci_paths import (
     MR_REVIEW_RUNNER,
     REGION_COMMANDS,
-    TLA_ROOTS,
-    TLA_SPEC_NAME,
     documentation_path,
     independent_input,
     mr_review_path,
-    raw_changes,
-    region_checks,
-    regular_modes,
-    where_tla_spec,
+    region_input,
 )
-from Tools.repository import repository_root, test_group
+from Tools.repository import (
+    merge_base,
+    merge_tree,
+    raw_changes,
+    raw_diff,
+    regular_modes,
+    repository_root,
+    test_group,
+)
 from Tools.TLA.Sources.tla_selection import (
     CHECKER_INPUTS,
+    TLA_ROOTS,
+    TLA_SPEC_NAME,
     affected_models,
     validate_models,
+    where_tla_spec,
 )
 
 
@@ -294,7 +300,7 @@ def _inputs(changes, scope, scopes=None):
             check
             for path, _ in changes
             if not documentation_path(path, scopes)
-            for check in region_checks(path)
+            for check in region_input(path).checks
         },
     )
 
@@ -358,26 +364,6 @@ def _route(changes, scope, scopes):
     )
 
 
-def raw_diff(root, revisions, *paths):
-    return subprocess.check_output(
-        [
-            "git",
-            "diff",
-            "--raw",
-            "-z",
-            "--no-renames",
-            "--no-ext-diff",
-            "--no-textconv",
-            revisions,
-            "--",
-            *paths,
-        ],
-        cwd=root,
-        stderr=subprocess.PIPE,
-        timeout=60,
-    )
-
-
 def review_runner(root, head):
     # Check the pinned revision even when the working copy is sparse.
     runner = subprocess.check_output(
@@ -387,20 +373,6 @@ def review_runner(root, head):
         timeout=10,
     )
     return runner.startswith((b"100644 blob ", b"100755 blob "))
-
-
-def _git_revision(root, *args):
-    revision = subprocess.check_output(
-        ["git", *args], cwd=root, text=True, stderr=subprocess.PIPE, timeout=30
-    ).strip()
-    if not re.fullmatch(r"[0-9a-f]{40}", revision):
-        raise ValueError("Missing or ambiguous revision")
-    return revision
-
-
-def merge_tree(root, base, head):
-    """Read a prospective merge without checking it out or moving a branch."""
-    return _git_revision(root, "merge-tree", "--write-tree", base, head)
 
 
 def _missing_independent(decision, changed):
@@ -517,7 +489,7 @@ def classify_diff(root, base, head, *, pull_request, checkout=None):
         if not all(re.fullmatch(r"[0-9a-f]{40}", sha) for sha in (base, head)):
             raise ValueError("Missing commit identity")
         if pull_request:
-            start = _git_revision(root, "merge-base", "--all", base, head)
+            start = merge_base(root, base, head)
         else:
             subprocess.run(
                 ["git", "merge-base", "--is-ancestor", base, head],

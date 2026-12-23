@@ -56,6 +56,25 @@ class ModelSelectionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "No models found"):
             affected_models(self.root, None, {}, full=True)
 
+    def test_helper_module_selects_its_whole_concern_in_both_layouts(self):
+        write_model(self.root, "Another")
+        (self.spec / "LocalHelper.tla").write_text("---- MODULE LocalHelper ----\n====")
+        repo = GitRepository(self.root)
+        legacy = self.root / "Where/Specifications"
+        legacy.parent.mkdir()
+        self.spec.parent.rename(legacy)
+        previous = repo.commit()
+        for revision, prefix in (
+            (repo.base, "Specifications/Where"),
+            (previous, "Where/Specifications"),
+        ):
+            with self.subTest(prefix=prefix):
+                helper = f"{prefix}/Lifecycle/LocalHelper.tla"
+                self.assertEqual(
+                    ({"Lifecycle": [helper]}, ""),
+                    affected_models(self.root, revision, {helper: True}),
+                )
+
     def test_cross_concern_move_preserves_both_owners_and_reports_removal(self):
         write_model(self.root, "New")
         old = "Specifications/Where/Lifecycle/Extra.cfg"

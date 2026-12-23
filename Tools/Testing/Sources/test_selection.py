@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import re
 from pathlib import Path, PurePosixPath
@@ -10,24 +9,24 @@ import stat
 import subprocess
 import time
 
+from Tools.InstallerKit.Sources.installer_inputs import (
+    INSTALLER_HTML,
+    SITE_INPUTS,
+    installer_input,
+    registered_artwork,
+)
 from Tools.CI.Sources.ci_paths import (
     INDEPENDENT_INPUTS,
-    INSTALLER_HTML,
-    installer_web_input,
     SITE_ROOTS,
     REGION_COMMANDS,
     REGION_TOOLS,
-    region_checks,
+    region_input,
     MR_REVIEW_ROOT,
     MR_REVIEW_RUNNER,
-    TLA_ROOTS,
     documentation_path,
     group_test_root,
     independent_input,
     mr_review_path,
-    raw_changes,
-    regular_modes,
-    where_tla_spec,
 )
 from Tools.CI.Sources.ci_declarations import (
     Declarations,
@@ -35,58 +34,28 @@ from Tools.CI.Sources.ci_declarations import (
     load_declarations,
     ownership_input,
 )
-from Tools.repository import INSTALLER_WORKSPACE, PROJECT_MANIFESTS
+from Tools.repository import (
+    INSTALLER_WORKSPACE,
+    PROJECT_MANIFESTS,
+    git_changes,
+    merge_tree,
+)
 from Tools.Testing.Sources.native_graph import (
     NativeGraph,
     _prefix,
     attribution_configs,
-    declarations as declarations,
+    global_build_input,
     owns_path,
     read_package,
     read_projects,
-    target_sources as target_sources,
 )
-from Tools.TLA.Sources.tla_selection import affected_models
+from Tools.TLA.Sources.tla_selection import TLA_ROOTS, affected_models, where_tla_spec
 
 
-GLOBAL_PATHS = {
-    "Package.swift",
-    "Package.resolved",
-    *(path.as_posix() for path in PROJECT_MANIFESTS),
-    "Workspace.swift",
-    "Tuist.swift",
-    ".swiftformat",
-    ".mise.toml",
-    ".xcode-version",
-    "test",
-    "simulator",
-    "ide",
-}
-GLOBAL_DIRECTORIES = (".github/", ".circleci/", "Tuist/")
 SNAPSHOT_PLAN = ".circleci/snapshot-shards.json"
 # This suite crosses standalone packages, the app transport and the renderer.
 # Some inputs also have iOS consumers in the workspace graph.
 MR_REVIEW_HOST = "MrReviewHostTests"
-# These inputs generate ToolsSnapshotTests' HTML through the production Astro site.
-# Other unowned tools conservatively select everything.
-SITE_INPUTS = (
-    "Tools/InstallerKit/Sources/installer_update_site.py",
-    "Tools/InstallerKit/Sources/installer_site_data.py",
-    "Tools/Web/Sources/astro_site.py",
-    "Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py",
-    "Tools/Tests/Fixtures/installer_update_site_snapshots.py",
-    "package.json",
-    "package-lock.json",
-)
-
-
-def installer_input(path: str, artwork, scopes=None) -> bool:
-    """Both native snapshots and the web worker consume generated site inputs."""
-    return (
-        path in (artwork or ())
-        or path in SITE_INPUTS
-        or installer_web_input(path, scopes)
-    )
 
 
 class UnsafeShortcut(ValueError):
@@ -213,7 +182,7 @@ class Graph(NativeGraph):
             required = (
                 set(regions.get(path, ()))
                 if regions is not None
-                else region_checks(path)
+                else set(region_input(path, declared=additions.suites(path)).checks)
             )
             for key, names in extra.items():
                 for name in sorted(names & required):
@@ -234,9 +203,7 @@ class Graph(NativeGraph):
                 checks.update(rule.checks)
                 entry["checks"] = sorted(required.union(rule.checks))
                 entry["route"] = rule.selection
-            elif path != SNAPSHOT_PLAN and (
-                path in GLOBAL_PATHS or path.startswith(GLOBAL_DIRECTORIES)
-            ):
+            elif path != SNAPSHOT_PLAN and global_build_input(path):
                 fallback = fallback or f"global test/build input: {path}"
                 entry["kind"] = "global"
                 continue
@@ -412,143 +379,6 @@ class Graph(NativeGraph):
         }
 
 
-def git_changes(
-    root: Path, base: str, head: str | None, *, timeout: float | None = None
-) -> tuple[dict[str, bool], dict, str]:
-    def git(*arguments: str) -> bytes:
-        return subprocess.run(
-            ["git", *arguments],
-            cwd=root,
-            capture_output=True,
-            check=True,
-            timeout=timeout,
-        ).stdout
-
-    comparison = {
-        "base": base,
-        "head": head or "HEAD",
-        "includes_local_changes": head is None,
-    }
-    try:
-        # Resolve refs before using them as diff arguments; never interpret a ref as a flag.
-        head_sha = (
-            git(
-                "rev-parse",
-                "--verify",
-                "--end-of-options",
-                (head or "HEAD") + "^{commit}",
-            )
-            .decode()
-            .strip()
-        )
-        # Even if history is shallow, a pinned preview must read the requested
-        # tree's complete model inventory instead of the developer's checkout.
-        comparison["head_commit"] = head_sha
-        base_sha = (
-            git("rev-parse", "--verify", "--end-of-options", base + "^{commit}")
-            .decode()
-            .strip()
-        )
-        merge_base = git("merge-base", base_sha, head_sha).decode().strip()
-        comparison.update(base_commit=base_sha, merge_base=merge_base)
-        arguments = (
-            "diff",
-            "--raw",
-            "-z",
-            "--no-renames",
-            "--no-ext-diff",
-            "--no-textconv",
-        )
-        records = [git(*arguments, merge_base, head_sha, "--")]
-        changes = {}
-        if head is None:
-            # A staged executable may have been made regular again on disk.
-            # Preserve the least safe mode across all three comparisons.
-            records.extend(
-                (git(*arguments, "--cached", head_sha, "--"), git(*arguments, "--"))
-            )
-            others = git("ls-files", "--others", "--exclude-standard", "-z").split(
-                b"\0"
-            )
-            if others.pop():
-                raise ValueError("incomplete Git paths")
-            for value in others:
-                path = os.fsdecode(value)
-                mode = (root / path).lstat().st_mode
-                changes[path] = stat.S_ISREG(mode) and not (mode & 0o111)
-        observed_modes = {}
-        for raw in records:
-            for path, modes in raw_changes(raw):
-                observed_modes.setdefault(path, set()).update(modes)
-                changes[path] = changes.get(path, True) and regular_modes(modes)
-        # --no-renames gives both paths of a move a missing side. Keep that
-        # evidence even if a later index or working-tree edit restores the mode.
-        executable_edits = sorted(
-            path for path, modes in observed_modes.items() if modes == {b"100755"}
-        )
-        if executable_edits:
-            comparison["executable_edits"] = executable_edits
-        return changes, comparison, ""
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
-        return (
-            {},
-            comparison,
-            f"Git comparison unavailable ({type(error).__name__}); run the full suite",
-        )
-
-
-def registered_artwork(root: Path, head: str | None = None) -> set[str]:
-    from Tools.InstallerKit.Sources.installer_apps import registered_presentations
-
-    registry = ".github/installer-apps.json"
-    if head:
-        data = subprocess.check_output(
-            ["git", "cat-file", "blob", f"{head}:{registry}"],
-            cwd=root,
-            stderr=subprocess.PIPE,
-        )
-    else:
-        source = root / registry
-        if source.resolve() != source:
-            raise ValueError("installer registry uses a symbolic link")
-        data = source.read_bytes()
-    sites = registered_presentations(json.loads(data))
-    artwork = set()
-    for site in sites.values():
-        for path in (site.icon, site.dark_icon):
-            if path:
-                if path != PurePosixPath(path).as_posix() or (
-                    not head and (root / path).resolve() != root / path
-                ):
-                    raise ValueError(f"unsafe installer artwork path: {path}")
-                artwork.add(path)
-    if head and artwork:
-        # A link (including a linked parent) can move the real image outside
-        # its registered path. Inspect the pinned objects, even for replays
-        # where the current checkout contains completely different artwork.
-        tree = subprocess.check_output(
-            [
-                "git",
-                "--literal-pathspecs",
-                "ls-tree",
-                "-z",
-                head,
-                "--",
-                *sorted(artwork),
-            ],
-            cwd=root,
-            stderr=subprocess.PIPE,
-        )
-        files = {
-            os.fsdecode(record.split(b"\t", 1)[1])
-            for record in tree.split(b"\0")
-            if record.startswith(b"100644 blob ")
-        }
-        if files != artwork:
-            raise ValueError("missing or unsafe registered artwork")
-    return artwork
-
-
 def validate_shortcuts(root: Path) -> None:
     graph = Graph.read(read_package(root), *read_projects(root))
     graph.add_attribution(attribution_configs(root))
@@ -605,7 +435,6 @@ def _select(
 ) -> dict:
     from Tools.CI.Sources.ci_suites import assignments, project_consumers, workspaces
     from Tools.CI.Sources import ci_routing, tool_consumers
-    from Tools.CI.Sources.ci_changes import merge_tree
 
     started = time.monotonic()
     revision = (
@@ -895,6 +724,8 @@ def repository_selection(root: Path, base: str, head: str | None) -> dict:
     changed, comparison, fallback = git_changes(root, base, head)
     if head and not comparison.get("head_commit"):
         raise ValueError("Cannot resolve requested preview head")
+    if fallback:
+        fallback += ". Run the full suite."
     return _select(root, changed, comparison=comparison, fallback=fallback)
 
 

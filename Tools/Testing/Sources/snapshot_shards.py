@@ -19,10 +19,9 @@ if __name__ == "__main__" and not __package__:
             sys.path.insert(0, str(ancestor))
             break
 
-from Tools.repository import TEST_PROJECT_MANIFEST, repository_root
-from Tools.Testing.Sources.test_selection import (
+from Tools.repository import TEST_PROJECT_MANIFEST, git_changes, repository_root
+from Tools.Testing.Sources.native_graph import (
     declarations,
-    git_changes,
     owns_path,
     target_sources,
 )
@@ -78,6 +77,7 @@ def needs_enumeration(repo, base):
         "Workspace.swift",
         "Tuist/Package.swift",
         "Tuist/ProjectDescriptionHelpers",
+        "Tools/repository.py",
         "Tools/Testing/Sources/native_graph.py",
         "Tools/Testing/Sources/test_selection.py",
         "Tools/Testing/Sources/snapshot_shards.py",

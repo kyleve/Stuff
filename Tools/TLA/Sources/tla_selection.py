@@ -11,13 +11,7 @@ import stat
 import subprocess
 import sys
 
-from Tools.CI.Sources.ci_paths import (
-    TLA_ROOT,
-    TLA_ROOTS,
-    TLA_SPEC_NAME,
-    documentation_path,
-    where_tla_spec,
-)
+from Tools.repository import documentation_path
 from Tools.TLA.Sources.tla_check import TlaCheckError, parse_manifest
 
 
@@ -26,6 +20,21 @@ CHECKER_INPUTS = {
     "Tools/TLA/Sources/tla_check.py",
     "Tools/TLA/Sources/tla_selection.py",
 }
+
+TLA_ROOT = "Specifications/Where/"
+# A comparison can include the same concern under both old and new names.
+TLA_ROOTS = (TLA_ROOT, "Where/Specifications/")
+# These names also cross the GitHub output and ./tla-check argument boundaries.
+TLA_SPEC_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]*")
+TLA_INPUT = re.compile(
+    "(?:" + "|".join(map(re.escape, TLA_ROOTS)) + rf")({TLA_SPEC_NAME.pattern})/"
+    r"(?:manifest\.json|[A-Za-z0-9_][A-Za-z0-9_.-]*\.(?:tla|cfg))"
+)
+
+
+def where_tla_spec(path: str) -> str | None:
+    match = TLA_INPUT.fullmatch(path)
+    return match[1] if match else None
 
 
 def _git(root: Path, *args: str) -> bytes:

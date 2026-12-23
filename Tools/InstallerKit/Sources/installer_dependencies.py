@@ -8,25 +8,18 @@ import subprocess
 import sys
 
 from Tools.CI.Sources.ci_declarations import ownership_input
-from Tools.CI.Sources.ci_paths import (
-    documentation_path,
-    independent_input,
-    where_tla_spec,
-)
+from Tools.CI.Sources.ci_paths import independent_input
 from Tools.InstallerKit.Sources.installer_apps import load_app
-from Tools.repository import PROJECT_MANIFESTS
+from Tools.repository import PROJECT_MANIFESTS, documentation_path, git_changes
 from Tools.Testing.Sources.native_graph import (
     NativeGraph,
     attribution_configs,
+    global_build_input,
     read_package,
     read_projects,
 )
-from Tools.Testing.Sources.test_selection import (
-    GLOBAL_DIRECTORIES,
-    GLOBAL_PATHS,
-    git_changes,
-    installer_input,
-)
+from Tools.InstallerKit.Sources.installer_inputs import installer_input
+from Tools.TLA.Sources.tla_selection import where_tla_spec
 
 
 APPS = Path(".github/installer-apps.json")
@@ -94,11 +87,7 @@ def _tuist_products(root, graph, known):
 
 
 def _unrelated(graph, dependencies, path):
-    if (
-        ownership_input(path)
-        or path in GLOBAL_PATHS
-        or path.startswith(GLOBAL_DIRECTORIES)
-    ):
+    if ownership_input(path) or global_build_input(path):
         return False
     owners = graph.owners(path)
     if owners:

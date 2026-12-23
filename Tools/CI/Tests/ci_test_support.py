@@ -26,6 +26,7 @@ class GitRepository:
             "CI/Sources/ci_routing",
             "CI/Sources/ci_web_verifier",
             "InstallerKit/Sources/installer_apps",
+            "InstallerKit/Sources/installer_inputs",
             "CI/Sources/ci_circleci",
             "CI/Sources/ci_circleci_policy",
             "CI/Sources/ci_merge_validation",

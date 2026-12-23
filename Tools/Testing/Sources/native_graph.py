@@ -12,6 +12,27 @@ import subprocess
 from Tools.repository import PROJECT_MANIFESTS
 
 
+_GLOBAL_PATHS = {
+    "Package.swift",
+    "Package.resolved",
+    *(path.as_posix() for path in PROJECT_MANIFESTS),
+    "Workspace.swift",
+    "Tuist.swift",
+    ".swiftformat",
+    ".mise.toml",
+    ".xcode-version",
+    "test",
+    "simulator",
+    "ide",
+}
+_GLOBAL_DIRECTORIES = (".github/", ".circleci/", "Tuist/")
+
+
+def global_build_input(path: str) -> bool:
+    """Inputs that can affect every native target, independent of the source graph."""
+    return path in _GLOBAL_PATHS or path.startswith(_GLOBAL_DIRECTORIES)
+
+
 SWIFT_TOKEN = re.compile(
     r'"""[\s\S]*?"""|"(?:\\.|[^"\\])*"|//[^\n]*|/\*[\s\S]*?\*/|[()\[\]{}]'
 )

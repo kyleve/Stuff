@@ -14,11 +14,11 @@ import sys
 import xml.etree.ElementTree as ET
 
 import test_artifacts
-from Tools.CI.Sources.ci_paths import TLA_SPEC_NAME
+from Tools.TLA.Sources.tla_selection import TLA_SPEC_NAME
 from Tools.Testing.Sources.grouped_tests import GroupedTestSuites
 from Tools.repository import repository_root
 from Tools.Testing.Sources.snapshot_shards import execution_partition, load_plan
-from Tools.Testing.Sources.test_selection import declarations, read_projects
+from Tools.Testing.Sources.native_graph import declarations, read_projects
 from Tools.CI.Sources.ci_circleci_policy import (
     pull_request_fields,
     record,

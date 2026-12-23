@@ -11,6 +11,19 @@ from Tools.Testing.Tests.test_test_selection import (
 
 
 class ShortcutTests(unittest.TestCase):
+    def test_region_native_inputs_keep_bundles_and_offline_generation(self):
+        from Tools.CI.Sources.ci_paths import REGION_KIT
+
+        package, project = manifests()
+        package["targets"][1]["path"] = REGION_KIT + "Sources"
+        graph = Graph.read(package, project)
+        for name in ("Coordinate.swift", "Resources/regions.json"):
+            with self.subTest(name=name):
+                result = graph.select([REGION_KIT + "Sources/" + name])
+                self.assertEqual(result["selected"], ["UISnapshotTests", "UITests"])
+                self.assertIn("region:offline", result["independent_checks"])
+                self.assertNotIn("region:gis", result["independent_checks"])
+
     def test_native_owners_survive_independent_routing(self):
         package, project = manifests()
         for root, path in (

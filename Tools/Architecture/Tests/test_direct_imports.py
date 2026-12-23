@@ -9,8 +9,8 @@ import unittest
 
 from Tools.repository import repository_root
 
-from Tools.Testing.Sources.test_selection import (
-    Graph,
+from Tools.Testing.Sources.native_graph import (
+    NativeGraph,
     declarations,
     read_package,
     read_projects,
@@ -35,7 +35,7 @@ def swift_imports(paths):
 
 
 def missing_dependencies(root, package, package_sources, projects):
-    graph = Graph.read(package, *projects)
+    graph = NativeGraph.read(package, *projects)
     owners = {}
     # SwiftPM knows which files are sources, including target exclusions.
     for target in package_sources:

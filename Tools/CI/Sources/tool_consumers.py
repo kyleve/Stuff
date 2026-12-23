@@ -19,19 +19,18 @@ import stat
 import subprocess
 
 from Tools.CI.Sources.ci_declarations import ownership_input
+from Tools.InstallerKit.Sources.installer_inputs import INSTALLER_HTML
 from Tools.CI.Sources.ci_paths import (
     HELPERS,
-    INSTALLER_HTML,
     LINT_RULES,
     SHARDS,
     tool_checks,
     REGION_COMPILER,
-    REGION_TOOLS,
     REGION_KIT,
     SITE_FILES,
     SITE_ROOTS,
     documentation_path,
-    region_checks,
+    region_input,
 )
 from Tools.repository import (
     FLYOVER_WORKSPACE,
@@ -843,7 +842,8 @@ def _compiler_inputs(snapshots):
                 or not isinstance(names, list)
                 or not names
                 or not all(
-                    isinstance(name, str) and re.fullmatch(r"[A-Za-z_]\w*\.swift", name)
+                    isinstance(name, str)
+                    and re.fullmatch(r"[A-Za-z_]\w*\.swift", name, re.ASCII)
                     for name in names
                 )
                 or len(set(names)) != len(names)
@@ -925,33 +925,23 @@ def tool_comparison(
             for name in endpoints
             if name.startswith("group:")
         }
-        checks = region_checks(path, compiler)
-        if checks and not documentation_path(path):
-            regions[path] = sorted(checks)
-        boundary = path.startswith(REGION_TOOLS + "Boundaries/") and checks == {
-            "region:gis"
-        }
-        generator = path.startswith(REGION_TOOLS) and (
-            path.startswith(
-                (
-                    REGION_TOOLS + "Sources/",
-                    REGION_TOOLS + "Artwork/",
-                    REGION_TOOLS + "Boundaries/Inputs/release/",
-                )
-            )
-            or path in {REGION_TOOLS + "aliases.json", REGION_TOOLS + "europe.json"}
+        region = region_input(
+            path, compiler, declared=frozenset().union(*declared.values())
         )
-        if generator and "RegionKit" in inventory:
+        if region.checks and not documentation_path(path):
+            regions[path] = sorted(region.checks)
+        if region.tool_scope == "tool groups":
             groups.add("RegionKit")
         if (
             regular
             and not uncertainty
-            and (boundary or generator and "RegionKit" in groups)
+            and region.tool_scope
+            and groups <= inventory.keys()
         ):
-            scopes[path] = "region:gis" if boundary else "tool groups"
+            scopes[path] = region.tool_scope
         if groups and not uncertainty and consumers.private_group(path):
             scopes[path] = "tool groups"
-        isolated = isolated or (boundary and path in scopes and not groups)
+        isolated = isolated or (scopes.get(path) == "region:gis" and not groups)
         if workspace_test(path) and path.startswith(str(FLYOVER_WORKSPACE) + "/"):
             groups.add("Flyover")
         required.update(groups)

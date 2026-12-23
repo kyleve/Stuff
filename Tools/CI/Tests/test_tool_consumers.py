@@ -13,6 +13,7 @@ from Tools.CI.Sources.tool_consumers import (
     tool_comparison,
     tool_setup,
 )
+from Tools.repository import repository_root
 
 
 REPORT = "Tools/Reports/Sources/amount.py"
@@ -40,9 +41,7 @@ class ToolComparisonTests(unittest.TestCase):
     def test_region_compiler_inputs_follow_the_exporter_in_both_trees(self):
         from Tools.CI.Sources.ci_paths import REGION_COMPILER, REGION_KIT
 
-        names = json.loads(
-            (Path(__file__).resolve().parents[3] / REGION_COMPILER).read_text()
-        )
+        names = json.loads((repository_root(__file__) / REGION_COMPILER).read_text())
         names.append("NewGeometry.swift")
         sources = [REGION_KIT + "Sources/" + name for name in names]
         other = REGION_KIT + "Sources/Other.swift"
@@ -56,10 +55,68 @@ class ToolComparisonTests(unittest.TestCase):
             selection["region_checks"], {path: ["region:offline"] for path in sources}
         )
         self.assertFalse(selection["scopes"])
-        (self.root / REGION_COMPILER).unlink()
+        for invalid in (None, '["Géometry.swift"]', '["A.swift", "A.swift"]'):
+            with self.subTest(invalid=invalid):
+                if invalid is None:
+                    (self.root / REGION_COMPILER).unlink()
+                else:
+                    self.write(REGION_COMPILER, invalid)
+                self.assertEqual(
+                    tool_comparison(self.root, [other])["region_checks"][other],
+                    ["region:offline"],
+                )
+
+    def test_region_release_without_its_folder_rule_keeps_both_generators(self):
+        from Tools.CI.Sources.ci_declarations import load_declarations
+        from Tools.CI.Sources.ci_paths import REGION_TOOLS
+
+        rule = REGION_TOOLS + "Boundaries/Inputs/.ciconfig"
+        release = REGION_TOOLS + "Boundaries/Inputs/release/report.json"
+        self.write(release, "{}")
+        self.write(REGION_TOOLS + "Tests/Commands/region_test.rb", "")
+        before = self.tree()
+        self.write(rule, (repository_root(__file__) / rule).read_text())
+        after = self.tree()
+        for revision in (before, after):
+            with self.subTest(revision=revision):
+                additions = load_declarations(self.root, revision)
+                result = tool_comparison(
+                    self.root, [release], revision, additions=additions
+                )
+                if revision == after:
+                    self.assertEqual(additions.suites(release), {"region:offline"})
+                    self.assertNotIn(release, result["region_checks"])
+                    self.assertEqual(result["groups"], ["RegionKit"])
+                else:
+                    self.assertEqual(
+                        result["region_checks"][release],
+                        ["region:gis", "region:offline"],
+                    )
+                    self.assertNotIn(release, result["scopes"])
+
+    def test_public_command_contract_follows_the_launcher_without_shared_checks(self):
+        from Tools.CI.Sources.ci_paths import tool_checks
+
+        cleanup = "Tools/Environments/Sources/worktree_cleanup.py"
+        contract = "Tools/PublicCommands/Tests/public_command_contract_test.rb"
+        self.write(cleanup, "def clean(): pass")
+        self.write("Tools/Environments/Tests/test_cleanup.py", "")
+        self.write("Tools/Tests/test_shared.py", "")
+        self.write(
+            "worktree",
+            "#!/bin/sh\npython3 -m Tools.Environments.Sources.worktree_cleanup",
+        ).chmod(0o755)
+        self.write(contract, "COMMANDS = %w[worktree].freeze")
+        comparison = tool_comparison(self.root, [cleanup])
         self.assertEqual(
-            tool_comparison(self.root, [other])["region_checks"][other],
-            ["region:offline"],
+            comparison["chains"][cleanup]["group:PublicCommands"],
+            [cleanup, "worktree", contract],
+        )
+        self.assertEqual(comparison["groups"], ["Environments", "PublicCommands"])
+        self.assertFalse(tool_checks(" ".join(comparison["groups"])))
+        self.assertEqual(
+            assignment_errors(comparison, ["Environments"]),
+            ["Missing tool group: PublicCommands"],
         )
 
     def test_tool_setup_uses_the_requested_revision_and_checks_input_modes(self):

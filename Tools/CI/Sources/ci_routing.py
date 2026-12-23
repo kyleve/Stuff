@@ -4,17 +4,25 @@ import re
 import subprocess
 
 from Tools.CI.Sources.ci_declarations import load_declarations
-from Tools.CI.Sources.ci_paths import (
+from Tools.InstallerKit.Sources.installer_inputs import (
     INSTALLER_HTML,
+    installer_input,
+    registered_artwork,
+)
+from Tools.CI.Sources.ci_paths import (
     documentation_path,
     independent_input,
-    raw_changes,
-    regular_modes,
-    where_tla_spec,
 )
 from Tools.CI.Sources.tool_consumers import assignment_errors, tool_comparison
 from Tools.CI.Sources.web_selection import web_comparison
-from Tools.repository import test_group
+from Tools.repository import (
+    merge_base,
+    raw_changes,
+    raw_diff,
+    regular_modes,
+    test_group,
+)
+from Tools.TLA.Sources.tla_selection import where_tla_spec
 
 
 def group_names(comparison):
@@ -52,11 +60,9 @@ def proven_executable(path, tools, revision_count):
 
 
 def _inputs(root, base, revision, checkout):
-    from Tools.CI.Sources.ci_changes import _git_revision, raw_diff
-
     # Keep deleted edges and both sides of moves. A squash merge can leave the
     # original PR head unavailable, so callers may supply the identical landed tree.
-    start = _git_revision(root, "merge-base", "--all", base, revision)
+    start = merge_base(root, base, revision)
     changes = dict(raw_changes(raw_diff(root, f"{start}..{revision}")))
     if checkout != revision or start != base:
         merged = dict(raw_changes(raw_diff(root, f"{base}..{checkout}")))
@@ -82,7 +88,6 @@ def tool_groups(root, base, revision, checkout):
 
 
 def _trace(changes, artwork, scopes=None):
-    from Tools.Testing.Sources.test_selection import installer_input
 
     # The Linux decision concerns web readers only. The Apple target graph
     # and every iOS exclusion still belong to the Mac.
@@ -109,7 +114,6 @@ def _trace(changes, artwork, scopes=None):
 def web_plan(root, *, base, revision, checkout, selection):
     """Recompute the same site union in setup and the independent verifier."""
     from Tools.CI.Sources.ci_changes import Decision
-    from Tools.Testing.Sources.test_selection import registered_artwork
 
     flags = Decision(selection, "").outputs()
     tools = {}

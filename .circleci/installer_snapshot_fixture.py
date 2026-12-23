@@ -13,9 +13,12 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from Tools.CI.Sources.ci_paths import installer_web_input
+from Tools.InstallerKit.Sources.installer_inputs import (
+    CATALOG_FIXTURES,
+    installer_web_input,
+    registered_artwork,
+)
 from Tools.CI.Sources.tool_consumers import tool_comparison
-from Tools.InstallerKit.Sources.installer_apps import load_site_apps
 from Tools.repository import TEST_PROJECT_MANIFEST, repository_root
 
 
@@ -61,7 +64,7 @@ def input_digest(root):
                 "ls-files",
                 "--cached",
                 "--",
-                "Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py",
+                CATALOG_FIXTURES,
             ],
             cwd=root,
             text=True,
@@ -79,10 +82,7 @@ def input_digest(root):
         name for name in web if not installer_web_input(name, scopes)
     )
     paths = {Path(name) for name in tracked}
-    for app in load_site_apps(root / ".github/installer-apps.json").values():
-        for artwork in (app.presentation.icon, app.presentation.dark_icon):
-            if artwork:
-                paths.add(Path(artwork))
+    paths.update(Path(path) for path in registered_artwork(root))
 
     runtime = (
         sys.implementation.name,

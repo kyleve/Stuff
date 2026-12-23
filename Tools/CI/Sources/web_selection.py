@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 import re
 
-from Tools.CI.Sources.ci_paths import INSTALLER_HTML
+from Tools.InstallerKit.Sources.installer_inputs import INSTALLER_HTML
 from Tools.repository import (
     INSTALLER_WORKSPACE,
     MOSAIC_WORKSPACE,

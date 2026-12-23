@@ -175,6 +175,7 @@ class SnapshotInventoryTests(unittest.TestCase):
     def test_changed_gate_project_and_snapshot_sources_enumerate_the_whole_scheme(self):
         for path in (
             GATE,
+            "Tools/repository.py",
             "Tools/Testing/Sources/native_graph.py",
             "Tools/Testing/Sources/test_selection.py",
             "Tools/Testing/Sources/snapshot_shards.py",

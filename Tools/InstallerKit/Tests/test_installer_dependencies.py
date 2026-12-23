@@ -5,6 +5,7 @@ import io
 import json
 import os
 from pathlib import Path
+import runpy
 import subprocess
 import tempfile
 import unittest
@@ -15,7 +16,12 @@ from Tools.InstallerKit.Sources import installer_dependencies as selection
 from Tools.InstallerKit.Sources import installer_distribution as distribution
 from Tools.InstallerKit.Sources.installer_apps import load_apps
 from Tools.InstallerKit.Sources.installer_update_feed import GitHubUpdateFeed
-from Tools.InstallerKit.Tests.Fixtures.installer_update_fixtures import FEED_URL, REPO, catalog
+from Tools.InstallerKit.Tests.Fixtures.installer_update_fixtures import (
+    FEED_URL,
+    REPO,
+    catalog,
+)
+from Tools.repository import repository_root
 
 
 class ArchiveDependenciesTests(unittest.TestCase):
@@ -121,6 +127,27 @@ class ArchiveDependenciesTests(unittest.TestCase):
         self.assertTrue(self.plan.unaffected("one", self.before, self.before))
         self.assertFalse(self.plan.unaffected("one", self.released, self.before))
         self.read.assert_called_once_with(self.root.resolve(), timeout=45)
+
+    def test_archive_planning_works_without_local_or_hosted_test_routing(self):
+        # Other cases may already have loaded the planner. Load a fresh copy with
+        # both selectors unavailable and exercise the real comparison and graph.
+        blocked = {
+            "Tools.Testing.Sources.test_selection": None,
+            "Tools.CI.Sources.ci_routing": None,
+            "Tools.CI.Sources.ci_changes": None,
+        }
+        with (
+            patch.dict("sys.modules", blocked),
+            patch("Tools.Testing.Sources.native_graph.read_package", self.read),
+        ):
+            source = (
+                repository_root(__file__)
+                / "Tools/InstallerKit/Sources/installer_dependencies.py"
+            )
+            planner = runpy.run_path(source)["ArchiveDependencies"]
+            plan = planner(self.root, self.head)
+            self.assertFalse(plan.unaffected("one", self.before, self.released))
+            self.assertTrue(plan.unaffected("two", self.before, self.released))
 
     def test_release_gate_passes_only_the_unpublished_app_to_the_matrix(self):
         apps = load_apps(self.root / selection.APPS)

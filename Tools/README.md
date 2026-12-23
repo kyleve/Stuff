@@ -8,6 +8,7 @@ Use qualified Python imports such as `from Tools.Reports.Sources import ci_cost`
 Keep private support and fixtures under that group's tests. Use `Tools/Tests/Fixtures/` for shared test data.
 Run `python3 -m Tools.Testing.tool_tests --group <Group>` and check the affected readers with `./test --explain PATH --json`.
 Keep public commands thin and use the existing repository locators to find resources.
+The [public command contract](PublicCommands/Tests/public_command_contract_test.rb) checks help and usage errors before setup from outside the checkout. Run it with `python3 -m Tools.Testing.tool_tests --group PublicCommands`. A change under `worktree` can select this group alongside Environments without requiring the unrelated Shared checks.
 
 ## Standalone reports
 
@@ -211,7 +212,7 @@ Every file under the repository's top-level `Plans/` directory can qualify, incl
 Elsewhere, only `.md` and `.markdown` files qualify, including mixed-case extensions and nested paths.
 In both cases, the file must be a regular, non-executable file.
 Outside `Plans/`, the classifier excludes Markdown in directories that contain build inputs, rendered content, or fixtures.
-`INPUT_DIRECTORIES` in the [shared path rules](CI/Sources/ci_paths.py) owns those exclusions.
+`INPUT_DIRECTORIES` in [repository.py](repository.py) owns those exclusions.
 
 The Git diff includes additions, edits, deletions, and both paths of a rename.
 It has no API file-count limit.
@@ -228,7 +229,7 @@ The workflow retains its triggers and required job names.
 Workflow-level path filters can leave required checks pending, so selection uses job conditions.
 See [GitHub's conditional-job behavior](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions).
 
-Tool Tests treats RegionKit conversion and reproduction separately. The Python 3.12 GIS fixtures verify the converter against pinned wheels. The offline Ruby check compiles the artwork exporter and compares every shipped byte with a clean rebuild. Its [Swift input list](../Apple/Apps/Where/RegionKit/Tools/Artwork/sources.json) also drives selection. A compiler input or shipped resource keeps its native consumers. Full, manual and nightly runs require both checks.
+Tool Tests treats RegionKit conversion and reproduction separately. The Python 3.12 GIS fixtures verify the converter against pinned wheels. The [normalized input folder](../Apple/Apps/Where/RegionKit/Tools/Boundaries/Inputs/.ciconfig) requires the offline Ruby check, which compiles the artwork exporter and compares every shipped byte with a clean rebuild. Selection reads the [exporter's Swift input list](../Apple/Apps/Where/RegionKit/Tools/Artwork/sources.json) in each compared tree. A compiler input or shipped resource keeps its native consumers. The shared TinyWKB encoder, European source data, a missing release rule and full, manual or nightly runs require both checks.
 
 CircleCI starts with [`.circleci/config.yml`](../.circleci/config.yml) on Linux.
 [`ci_circleci.py`](CI/Sources/ci_circleci.py) passes the decision to [`.circleci/continue.yml`](../.circleci/continue.yml) through the continuation API.
@@ -318,6 +319,8 @@ Independent changes combine. For example, editing a Bumper rule and a Flyover pa
 
 ### Independent model checks
 
+[TLA selection](TLA/Sources/tla_selection.py) validates concern names and input paths against the pinned tree. Comparisons across the move from `Where/Specifications/` retain both layouts. Editing a helper module checks the whole concern, including its expected failures.
+
 GitHub checks affected concerns on Linux for changes to `.tla`, `.cfg` and `manifest.json` directly under `Specifications/Where/<Concern>/`. This applies alongside other changes, including production code. Model-only PRs need no native workers. The classifier checks the event tree and rechecks the prospective merge before passing names to `./tla-check`. The shared checker and unavailable comparisons require the safe inventory. A completely deleted concern widens coverage while surviving concerns still run. Unsafe or incomplete inputs fail validation. Required lint fails if the classifier cannot confirm the model obligation.
 
 ### Web checks on CircleCI
@@ -330,13 +333,13 @@ If InstallerKit imports a stylesheet from another workspace, a change to that st
 
 For a PR, selection considers the merge base, PR head, base branch tip and prospective merge. This catches an import added only on the base branch. The web job tests the prospective merge. The iOS builder still renders and caches the PR head.
 
-CircleCI setup and GitHub's Linux **Web Checks & Tests** job independently [select sites](CI/Sources/ci_routing.py) from the same Git inputs. For PRs the worker runs on the prospective merge. [Site selection](CI/Sources/web_selection.py) follows workspace files, scripts, fixtures and generated HTML inputs. An unrelated Swift edit needs no web Mac. A shared Flyover fixture can select Flyover, and [installer fixtures](Tests/Fixtures/) can select both the installer site and native snapshots. Changes to the root npm lockfile or uncertain ownership select all sites.
+CircleCI setup and GitHub's Linux **Web Checks & Tests** job independently [select sites](CI/Sources/ci_routing.py) from the same Git inputs. For PRs the worker runs on the prospective merge. [Site selection](CI/Sources/web_selection.py) follows workspace files, scripts, fixtures and generated HTML inputs. An unrelated Swift edit needs no web Mac. A shared Flyover fixture can select Flyover, and [installer fixtures](InstallerKit/Tests/Fixtures/) can select both the installer site and native snapshots. Changes to the root npm lockfile or uncertain ownership select all sites.
 
 **Web CI** runs the [web worker](CI/Sources/web_worker.py) on one `m4pro.medium` Mac with a 30-minute budget starting before checkout. The worker installs dependencies once, runs the selected workspaces’ `check` and `test:unit` scripts, and installs browsers only when needed. If both browser suites are selected, Flyover runs first and Subway Mosaic follows on the same Mac. Each site's configured Playwright projects must report results. Configure the worker for any new browser workload.
 
 The [GitHub verifier](CI/Sources/ci_web_verifier.py) matches the event, checkout tree, pipeline and job IDs to CircleCI's `comparison/web-assignment.json` and the worker's `comparison/web.json`. If no site is selected, it requires an explicit empty assignment and no **Web CI** workflow. In either case it checks that **iOS CI** belongs to the same pipeline. The separate native checks establish iOS success. Missing, stale or conflicting evidence fails the web check. Look for **Verified web pipeline** in Actions and `verification.json` in the `web-verification-<attempt>` artifact.
 
-When Flyover is selected, the web worker runs the shell regression, atlas loader and units once. The GitHub Mac host job leaves those checks to CircleCI. Local host runs still include them. The [daily publication](#daily-flyover-publication) captures new app content independently.
+When Flyover is selected, the web worker runs the shell regression once and the viewer units once, including the two atlas loader cases. The GitHub Mac host job leaves those checks to CircleCI. Local host runs still include them. The [daily publication](#daily-flyover-publication) captures new app content independently.
 
 ### Subway Mosaic changes
 

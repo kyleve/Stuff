@@ -1,5 +1,5 @@
 # frozen_string_literal: true
-require_relative '../repository'
+require_relative '../../repository'
 
 require "fileutils"
 require "minitest/autorun"

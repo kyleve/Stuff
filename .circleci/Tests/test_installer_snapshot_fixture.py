@@ -32,6 +32,7 @@ class InstallerSnapshotFixtureCacheTests(unittest.TestCase):
             Path("Tools/CI/Sources/ci_paths.py"),
             Path("Tools/CI/Sources/tool_consumers.py"),
             Path("Tools/InstallerKit/Sources/installer_apps.py"),
+            Path("Tools/InstallerKit/Sources/installer_inputs.py"),
         ):
             destination = self.root / path
             destination.parent.mkdir(parents=True, exist_ok=True)

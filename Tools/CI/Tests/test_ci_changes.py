@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from Tools import repository
 from Tools.CI.Sources import ci_changes, ci_paths
 from Tools.CI.Tests.ci_test_support import GitRepository
 from Tools.Tests.model_fixture import write_model
@@ -746,6 +747,17 @@ class CIChangesTests(unittest.TestCase):
         self.assertEqual(combined.tla_specs, ("Sync",))
         self.assertTrue(combined.run_region_check)
 
+    def test_shared_geometry_and_europe_inputs_require_both_generators(self):
+        for relative in (
+            "Sources/tiny_wkb.rb",
+            "europe.json",
+            "source/europe/fr.tracking.twkb",
+        ):
+            with self.subTest(relative=relative):
+                decision = ci_changes.path_inputs([ci_paths.REGION_TOOLS + relative])
+                self.assertTrue(decision.run_region_check)
+                self.assertTrue(decision.run_boundary_tests)
+
     def test_boundary_inputs_select_the_fixture_suite(self):
         for path in (
             "Apple/Apps/Where/RegionKit/Tools/Boundaries/Sources/convert_boundaries.py",
@@ -905,11 +917,11 @@ class CIChangesTests(unittest.TestCase):
             b":100755 000000 1e4afbd 0000000 D\0old\xff\nname.md\0"
             b":000000 100644 0000000 18f7bcd A\0new\xff\nname.md\0"
         )
-        old, new = ci_paths.raw_changes(records)
+        old, new = repository.raw_changes(records)
         self.assertEqual(os.fsencode(old[0]), b"old\xff\nname.md")
         self.assertEqual(old[1], (b"100755", b"000000"))
-        self.assertFalse(ci_paths.regular_modes(old[1]))
-        self.assertTrue(ci_paths.regular_modes(new[1]))
+        self.assertFalse(repository.regular_modes(old[1]))
+        self.assertTrue(repository.regular_modes(new[1]))
         self.assertFalse(ci_changes.diff_inputs(records).skip_validation)
 
     def test_malformed_diff_cannot_approve_a_skip(self):

@@ -2,37 +2,17 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
-import os
-from pathlib import PurePosixPath
 import re
 
 
+from Tools.InstallerKit.Sources.installer_inputs import installer_web_input
 from Tools.repository import (
     FLYOVER_WORKSPACE,
-    INSTALLER_WORKSPACE,
     MOSAIC_WORKSPACE,
+    documentation_path as repository_documentation,
     test_group,
 )
-
-
-DOCUMENTATION_SUFFIXES = {".md", ".markdown"}
-# Markdown here can be rendered content or a test/build input. Add new
-# consumers before allowing their documentation to skip validation.
-INPUT_DIRECTORIES = {"resources", "fixtures", "__snapshots__", "src", "public"}
-INSTALLER_SITE = INSTALLER_WORKSPACE.as_posix() + "/"
-INSTALLER_HTML = "installer HTML"
-
-
-def installer_web_input(path: str, scopes) -> bool:
-    """Share renderer dependencies between snapshots, their cache and CI."""
-    scope = scopes.get(path) if scopes else None
-    # Without a reader graph, keep the entire renderer as a possible input.
-    return scope == INSTALLER_HTML or (
-        path.startswith(INSTALLER_SITE)
-        and scope not in ("documentation", f"site {INSTALLER_WORKSPACE}")
-    )
 
 
 REGION_KIT = "Apple/Apps/Where/RegionKit/"
@@ -79,94 +59,67 @@ def tool_checks(selection, *, job=None):
     return checks
 
 
-def region_checks(path, compiler=None):
-    """Swift compiler inputs and shipped bytes retain their native consumers."""
+@dataclass(frozen=True)
+class RegionInput:
+    """Generator checks can accompany native tests. Only a tool scope permits a shortcut."""
+
+    checks: frozenset[str] = frozenset()
+    tool_scope: str | None = None
+
+
+def region_input(path, compiler=None, *, declared=()):
+    both = frozenset(REGION_COMMANDS)
+    offline = frozenset({"region:offline"})
     if path in {
         ".github/workflows/ci.yml",
         ".mise.toml",
         "Tools/CI/Sources/ci_changes.py",
         "Tools/CI/Sources/ci_paths.py",
     }:
-        return set(REGION_COMMANDS)
+        return RegionInput(both)
     if not path.startswith(REGION_KIT):
-        return set()
+        return RegionInput()
     if path.startswith(REGION_TOOLS):
         relative = path.removeprefix(REGION_TOOLS)
         if (
             relative.startswith(("Boundaries/Tests/", "Boundaries/Sources/"))
             or relative == "Boundaries/requirements-boundaries.txt"
         ):
-            return {"region:gis"}
-        if relative.startswith(("Tests/Commands/", "Boundaries/Inputs/")):
-            return set()
+            return RegionInput(frozenset({"region:gis"}), "region:gis")
+        if relative.startswith("Tests/Commands/"):
+            return RegionInput()
         if (
-            relative.startswith(("Artwork/", "Sources/"))
-            and not relative.endswith("/tiny_wkb.rb")
-            or relative in {"generate-regions.rb", "aliases.json", "europe.json"}
+            relative.startswith("Boundaries/Inputs/release/")
+            and "region:offline" in declared
         ):
-            return {"region:offline"}
-        return set(REGION_COMMANDS)
+            # The parent folder adds reproduction. Missing evidence keeps both checks.
+            return RegionInput(tool_scope="tool groups")
+        if relative in {"Sources/tiny_wkb.rb", "europe.json"}:
+            return RegionInput(both, "tool groups")
+        if relative.startswith(("Artwork/", "Sources/")) or relative == "aliases.json":
+            return RegionInput(offline, "tool groups")
+        if relative == "generate-regions.rb":
+            return RegionInput(offline)
+        return RegionInput(both)
     if path.startswith(REGION_KIT + "Sources/Resources/") or (
         path.startswith(REGION_KIT + "Sources/")
         and path.endswith(".swift")
         and (compiler is None or path in compiler)
     ):
-        return {"region:offline"}
-    return set()
+        return RegionInput(offline)
+    return RegionInput()
 
 
 MR_REVIEW_ROOT = "Apple/Apps/MrReview"
 MR_REVIEW_RUNNER = MR_REVIEW_ROOT + "/Tools/test.rb"
-TLA_ROOT = "Specifications/Where/"
-# A comparison can include the same concern under both old and new names.
-TLA_ROOTS = (TLA_ROOT, "Where/Specifications/")
-# These names also cross the GitHub output and ./tla-check argument boundaries.
-TLA_SPEC_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]*")
-TLA_INPUT = re.compile(
-    "(?:" + "|".join(map(re.escape, TLA_ROOTS)) + rf")({TLA_SPEC_NAME.pattern})/"
-    r"(?:manifest\.json|[A-Za-z0-9_][A-Za-z0-9_.-]*\.(?:tla|cfg))"
-)
-
-
-def raw_changes(raw_diff: bytes) -> Iterator[tuple[str, tuple[bytes, bytes]]]:
-    """Decode git diff --raw -z --no-renames without losing either file mode."""
-    fields = raw_diff.split(b"\0")
-    if fields.pop() != b"" or len(fields) % 2:
-        raise ValueError("Incomplete Git diff")
-    for index in range(0, len(fields), 2):
-        metadata = fields[index].split()
-        if (
-            len(metadata) != 5
-            or not metadata[0].startswith(b":")
-            or metadata[4] not in (b"A", b"M", b"D", b"T")
-            or not fields[index + 1]
-        ):
-            raise ValueError("Unexpected Git diff record")
-        old, new = metadata[0][1:], metadata[1]
-        if (old == b"000000") != (metadata[4] == b"A") or (new == b"000000") != (
-            metadata[4] == b"D"
-        ):
-            raise ValueError("Inconsistent Git diff modes")
-        yield os.fsdecode(fields[index + 1]), (old, new)
-
-
-def regular_modes(modes: Iterable[bytes]) -> bool:
-    # A deletion or mode change can remove an executable, symlink or submodule.
-    return all(mode in (b"000000", b"100644") for mode in modes)
 
 
 def documentation_path(path: str, scopes=None) -> bool:
     if installer_web_input(path, scopes):
         return False
-    if path.startswith("Plans/") or (scopes and scopes.get(path) == "documentation"):
+    if scopes and scopes.get(path) == "documentation":
         return True
-    file = PurePosixPath(path)
-    return (
-        file.suffix.lower() in DOCUMENTATION_SUFFIXES
-        and not any(part.lower() in INPUT_DIRECTORIES for part in file.parts[:-1])
-        and not re.match(r"Web/[^/]+/tests/", path)
-        and not independent_input(path)
-    )
+    return repository_documentation(path) and not independent_input(path)
 
 
 @dataclass(frozen=True)
@@ -290,8 +243,3 @@ def independent_input(path: str, scopes=None) -> IndependentInput | None:
 
 def mr_review_path(path: str) -> bool:
     return path == "mr-review" or path.startswith(MR_REVIEW_ROOT + "/")
-
-
-def where_tla_spec(path: str) -> str | None:
-    match = TLA_INPUT.fullmatch(path)
-    return match[1] if match else None
