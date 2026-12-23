@@ -74,6 +74,8 @@ The December 23 answers to [Q-01 through Q-03 and Q-06](README.md#questions-and-
 
 December 23. Removed the main archive filter and the planner’s Mac dependency. A two-app command test first failed on the previous release lookup. The new behavior passed the 188 Python and 26 Ruby InstallerKit cases and the distribution workflow check. No signing or live publication.
 
+December 23. Removed selection diagnostics and controls. All 37 offline report tests passed using system Python with the unconfigured mise shim removed from PATH. A read-only five-week preview reproduced the published PR economics, workflow costs and GitHub runtime through December 20, including $495.64 across 177 PR checks in the last week.
+
 ## Resume point
 
-Remove the cost collector’s reliance on selection records.
+Complete the shared runner and CI cutover.
