@@ -344,7 +344,6 @@ Open [Station Type](http://localhost:4397/). Add `--lan` to the start command to
 
 ```sh
 ./prototype check Web/SubwayMosaic
-./prototype build Web/SubwayMosaic
 mise exec -- npm run lint
 mise exec -- npm run test:unit --workspace stuff-subway-mosaic
 mise exec -- npm run test:browser --workspace stuff-subway-mosaic
@@ -388,9 +387,17 @@ For tile lettering and borders, start in [mosaic](src/mosaic/). For modern signs
 
 ## GitHub Pages
 
-The [Pages workflow](../../.github/workflows/installer-pages.yml) publishes [Station Type](https://kyleve.github.io/Stuff/subway-tile/) alongside the [app library](https://kyleve.github.io/Stuff/apps/) and Flyover. The [site builder](../../Web/InstallerKit/README.md#production-build) sets `SUBWAY_TILE_URL` from the feed directory. Astro uses that URL for the asset path, canonical link and social previews. Local builds default to `/`. Editable links keep the current host and path, so a link copied from a local preview only works where that server is reachable.
+The [Pages workflow](../../.github/workflows/installer-pages.yml) publishes [Station Type](https://kyleve.github.io/Stuff/subway-tile/) alongside the [app library](https://kyleve.github.io/Stuff/apps/) and Flyover. The [workspace manifest](package.json) requests the `subway-tile/` directory relative to the feed. Astro uses the supplied public URL for assets, the canonical link and social previews. Development servers default to `/`. Editable links keep the current host and path, so a link copied from a local preview only works where that server is reachable.
 
-To reproduce the Pages build, run `SUBWAY_TILE_URL=https://kyleve.github.io/Stuff/subway-tile/ ./prototype build Web/SubwayMosaic`. Serve the contents of `Web/SubwayMosaic/dist/` at that path over HTTP. Set `MOSAIC_URL` to the full editor URL, including the trailing slash, when running the browser tests against that server.
+Build the editor into a new directory from the repository root.
+
+```sh
+mise exec -- npm run build --workspace stuff-subway-mosaic -- \
+  --base-url https://kyleve.github.io/Stuff/subway-tile/ \
+  --output /path/to/new-editor
+```
+
+Serve that directory at `/Stuff/subway-tile/` over HTTP. Set `MOSAIC_URL` to the full editor URL, including the trailing slash, when running browser tests against that server. Use [Pages](../../Tools/Pages/README.md) to build the editor and app library together.
 
 The static HTML includes Open Graph and large-image card metadata. Every link uses the same [1,200 × 630 preview](public/station-type.jpg), rendered with STATION TYPE in Early IRT, Lapis and 40% weathering. The preview never includes text someone typed in the editor.
 

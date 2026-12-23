@@ -4,7 +4,6 @@ import argparse
 import json
 import os
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
 
@@ -12,7 +11,13 @@ from Tools.InstallerKit.Sources.installer_installation import site_url
 from Tools.InstallerKit.Sources.installer_site_data import prepare_site
 from Tools.InstallerKit.Sources.installer_update_feed import GitHubUpdateFeed
 from Tools.repository import INSTALLER_WORKSPACE, MOSAIC_WORKSPACE, repository_root
-from Tools.Web.Sources.astro_site import astro_command as site_command, stage_workspace
+from Tools.Web.Sources.astro_site import (
+    build_environment,
+    run_build,
+    site_files,
+    stage_workspace,
+    write_site,
+)
 
 
 SOURCE_ROOT = repository_root(__file__)
@@ -35,8 +40,7 @@ def stage_input(prepared, workspace):
     # Isolate it so dev previews and snapshot builds can run at the same time.
     stage_workspace(ASTRO_ROOT, workspace)
     return {
-        **os.environ,
-        "ASTRO_TELEMETRY_DISABLED": "1",
+        **build_environment(),
         "INSTALLER_SITE_DATA": str(data),
         "INSTALLER_SITE_PUBLIC": str(public),
         "INSTALLER_SITE_WORKSPACE": str(workspace),
@@ -46,20 +50,6 @@ def stage_input(prepared, workspace):
 
 def build_astro(environment, output):
     run_build(ASTRO_ROOT, environment["INSTALLER_SITE_WORKSPACE"], environment, output)
-
-
-def run_build(project, workspace, environment, output):
-    result = subprocess.run(
-        site_command(project, workspace, "build", "--outDir", str(output)),
-        cwd=project,
-        env=environment,
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode:
-        raise ValueError(
-            f"Astro build failed (exit {result.returncode}):\n{result.stdout}{result.stderr}"
-        )
 
 
 def render_site(catalog, repository, feed_url, registered_apps=None):
@@ -72,11 +62,18 @@ def render_site(catalog, repository, feed_url, registered_apps=None):
         environment = stage_input(prepared, workspace)
         output = workspace / "site"
         build_astro(environment, output)
-        return {
-            str(path.relative_to(output)): path.read_bytes()
-            for path in output.rglob("*")
-            if path.is_file()
-        }
+        pages = ["apps/index.html"]
+        for app in prepared.data["apps"]:
+            prefix = f"apps/{app['id']}/"
+            pages.append(prefix + "index.html")
+            pages.extend(
+                prefix + channel["name"] + "/index.html" for channel in app["channels"]
+            )
+        paths = site_files(output, required=pages)
+        files = {name: path.read_bytes() for name, path in paths.items()}
+        if any(files.get(name) != data for name, data in prepared.files.items()):
+            raise ValueError("Installer build omitted or changed a prepared file")
+        return files
 
 
 def render_mosaic(feed_url):
@@ -88,12 +85,10 @@ def render_mosaic(feed_url):
         workspace = Path(temporary)
         stage_workspace(MOSAIC_ROOT, workspace)
         environment = {
-            **os.environ,
-            "ASTRO_TELEMETRY_DISABLED": "1",
+            **build_environment(),
             "SUBWAY_TILE_URL": editor_url,
             "SUBWAY_TILE_CACHE": str(workspace / "cache"),
         }
-        environment.pop("GH_TOKEN", None)
         output = workspace / "subway-tile"
         run_build(MOSAIC_ROOT, workspace, environment, output)
         if not (output / "index.html").is_file():
@@ -103,22 +98,6 @@ def render_mosaic(feed_url):
             for path in output.rglob("*")
             if path.is_file()
         }
-
-
-def write_site(files, output):
-    if output.exists():
-        raise ValueError("Pages output directory must not exist")
-    # The complete artifact is validated and staged before its single rename.
-    with tempfile.TemporaryDirectory(
-        prefix="installer-pages-", dir=output.parent
-    ) as temporary:
-        staging = Path(temporary) / "site"
-        staging.mkdir()
-        for relative, contents in files.items():
-            target = staging / relative
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(contents)
-        os.rename(staging, output)
 
 
 def main(argv=None):

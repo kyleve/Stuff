@@ -1,8 +1,13 @@
 """Pinned Astro execution shared by repository websites; no publication policy."""
 
+from contextlib import contextmanager
 import os
 from pathlib import Path
+import re
 import shutil
+import stat
+import subprocess
+import tempfile
 
 from Tools.repository import repository_root
 
@@ -57,3 +62,94 @@ def stage_workspace(site, workspace):
     (workspace / "node_modules").symlink_to(SOURCE_ROOT / "node_modules")
     for name in ("package.json", "tsconfig.json"):
         (workspace / name).symlink_to(site / name)
+
+
+def build_environment():
+    """Builds need the installed tools and temporary storage, never CI credentials."""
+    keys = (
+        "PATH",
+        "HOME",
+        "TMPDIR",
+        "LANG",
+        "XDG_DATA_HOME",
+        "XDG_CACHE_HOME",
+        "XDG_CONFIG_HOME",
+        "MISE_DATA_DIR",
+        "MISE_CACHE_DIR",
+        "MISE_STATE_DIR",
+    )
+    return {
+        **{key: os.environ[key] for key in keys if key in os.environ},
+        "MISE_NO_HOOKS": "1",
+        "ASTRO_TELEMETRY_DISABLED": "1",
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }
+
+
+def run_build(project, workspace, environment, output):
+    result = subprocess.run(
+        astro_command(project, workspace, "build", "--outDir", str(output)),
+        cwd=project,
+        env=environment,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode:
+        raise ValueError(
+            f"Astro build failed (exit {result.returncode}):\n{result.stdout}{result.stderr}"
+        )
+
+
+def _safe_component(name):
+    return name == ".nojekyll" or re.fullmatch(r"[A-Za-z0-9_~-][A-Za-z0-9_.~-]*", name)
+
+
+def site_files(root, *, required):
+    """Check every entry before opening any file or descending into a directory."""
+    files = {}
+
+    def visit(directory):
+        names = set()
+        for path in directory.iterdir():
+            if not _safe_component(path.name) or path.name.casefold() in names:
+                raise ValueError(f"Unsafe or conflicting site path: {path}")
+            names.add(path.name.casefold())
+            info = path.lstat()
+            if stat.S_ISDIR(info.st_mode):
+                visit(path)
+            elif stat.S_ISREG(info.st_mode) and info.st_nlink == 1:
+                files[path.relative_to(root).as_posix()] = path
+            else:
+                raise ValueError(f"Linked or unsupported site output: {path}")
+
+    if not stat.S_ISDIR(root.lstat().st_mode):
+        raise ValueError(f"Expected an unlinked site directory: {root}")
+    visit(root)
+    for name in required:
+        if name not in files or not files[name].stat().st_size:
+            raise ValueError(f"Build did not produce {name}")
+    return files
+
+
+@contextmanager
+def staged_output(output):
+    """Expose a new directory only once every contributor has finished."""
+    if os.path.lexists(output):
+        raise ValueError("Site output directory must not exist")
+    with tempfile.TemporaryDirectory(prefix="static-site-", dir=output.parent) as temp:
+        staging = Path(temp).resolve() / "site"
+        yield staging
+        if os.path.lexists(output):
+            raise ValueError("Site output directory must not exist")
+        staging.rename(output)
+
+
+def write_site(files, output):
+    with staged_output(output) as staging:
+        staging.mkdir()
+        for relative, contents in files.items():
+            if not all(_safe_component(part) for part in relative.split("/")):
+                raise ValueError(f"Unsafe site path: {relative}")
+            target = staging / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(contents)

@@ -532,7 +532,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             )
             with (
                 patch(
-                    "Tools.InstallerKit.Sources.installer_update_site.subprocess.run",
+                    "Tools.Web.Sources.astro_site.subprocess.run",
                     return_value=failure,
                 ),
                 redirect_stdout(io.StringIO()) as stdout,
@@ -633,3 +633,20 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                 self.assertIn(f'src="{root}assets/where/', home)
                 self.assertIn("https%3A%2F%2Finstalls.example%2F", home)
                 self.assertEqual(json.loads(files["updates.json"]), value)
+
+    def test_render_rejects_a_link_before_loading_any_astro_output(self):
+        def linked_output(environment, output):
+            (output / "apps").mkdir(parents=True)
+            (output / "apps/index.html").write_text("installer")
+            (output / "updates.json").symlink_to(environment["INSTALLER_SITE_DATA"])
+
+        with (
+            patch(
+                "Tools.InstallerKit.Sources.installer_update_site.build_astro",
+                side_effect=linked_output,
+            ),
+            patch.object(Path, "read_bytes") as read,
+            self.assertRaisesRegex(ValueError, "Linked"),
+        ):
+            render_site({"schemaVersion": 3, "apps": []}, REPO, FEED_URL)
+        read.assert_not_called()

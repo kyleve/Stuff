@@ -56,7 +56,8 @@ class InstallerSitePreviewTests(unittest.TestCase):
 from pathlib import Path
 source = Path(os.environ["INSTALLER_SITE_DATA"])
 data = json.loads(source.read_text())
-Path(os.environ["PREVIEW_TEST_LOG"]).write_text(json.dumps({
+Path(__file__).with_name("preview.json").write_text(json.dumps({
+    "token": "GH_TOKEN" in os.environ,
     "data": data, "arguments": sys.argv[1:], "workspace": str(source.parent),
     "public": (Path(os.environ["INSTALLER_SITE_PUBLIC"]) / "updates.json").is_file()
 }))
@@ -64,7 +65,7 @@ sys.exit(17)
 """
             )
             fake.chmod(0o755)
-            log = root / "preview.json"
+            log = fake.with_name("preview.json")
             result = subprocess.run(
                 [*command, "dev", "--fixture", "empty", "--port", "4444"],
                 cwd=root,
@@ -72,7 +73,7 @@ sys.exit(17)
                     **os.environ,
                     "PATH": "/usr/bin:/bin",
                     "MISE_DATA_DIR": str(fake.parent.parent),
-                    "PREVIEW_TEST_LOG": str(log),
+                    "GH_TOKEN": "fixture-token",
                     "PYTHONPATH": str(repository_root(__file__)),
                 },
                 capture_output=True,
@@ -83,6 +84,7 @@ sys.exit(17)
             self.assertEqual(value["arguments"][:4], ["exec", "node", "--", "node"])
             self.assertEqual(value["data"]["apps"], [])
             self.assertTrue(value["public"])
+            self.assertFalse(value["token"])
             self.assertIn("dev", value["arguments"])
             self.assertIn("--ignore-lock", value["arguments"])
             self.assertIn("4444", value["arguments"])
