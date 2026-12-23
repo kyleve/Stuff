@@ -1,6 +1,6 @@
 # 08 — Add a website through npm
 
-- Status: executing
+- Status: complete
 - Depends on: [07c](07c-focused-native.md#outcome), [05 cutover](05-weekly-audit.md#cutover)
 - Shared context: [Overview](README.md)
 
@@ -66,7 +66,7 @@ The [post-merge selection review](README.md#when-one-site-changes-another) reope
 
 - [x] Complete the ordered steps and record the [short comparison](README.md#adding-a-project-after-phase-07).
 - [x] Verify the original examples and publish.
-- [ ] Recheck the additional selection cases after #815, review and publish.
+- [x] Recheck the additional selection cases after #815, review and publish.
 
 ## Execution record
 
@@ -74,9 +74,11 @@ At `b583fb45c` and the [workspace migration](https://github.com/kyleve/Stuff/com
 
 The initial group run overlapped the Playwright migration. All 31 affected cases passed on rerun with the completed inventory (66 focused CI tests). The 92 selection/workflow and 83 CircleCI tests passed, as did 363 Python and 29 Ruby checks for Web, InstallerKit and Flyover. `./prototype check Web/SubwayMosaic` passed. `./test ToolsSnapshotTests --review --skip-architecture --skip-host-tests` passed one test with 24 references. Seven captures differed within tolerance, maximum delta three. No images changed.
 
+At `7346949f9`, paired Git fixtures changed the same stylesheet with and without an InstallerKit import. A fourth workspace and Subway Mosaic both retained native coverage when only main had the import. The [cache tests](../../.circleci/Tests/test_installer_snapshot_fixture.py) changed the tracked stylesheet in place. Only an import or unresolved reader changed the key. The [reader tests](../../Tools/CI/Tests/test_tool_consumers.py) also covered CSS in Astro, directory scans, aliased reads and an unrecognized unit command. See the [shared decision](README.md#when-one-site-changes-another).
+
 ## Resume point
 
-Recheck the [shared web inputs](README.md#when-one-site-changes-another) on [#814](https://github.com/kyleve/Stuff/pull/814) before the final handoff. See the [overview](README.md#planning-checkpoint).
+Complete on [#814](https://github.com/kyleve/Stuff/pull/814). See the [overview](README.md#planning-checkpoint).
 
 ## Outcome
 

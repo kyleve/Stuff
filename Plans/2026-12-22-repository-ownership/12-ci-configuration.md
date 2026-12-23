@@ -1,6 +1,6 @@
 # 12 — Remove duplicated CI configuration
 
-- Status: executing
+- Status: complete
 - Depends on: [11](11-suite-selection.md)
 - Shared context: [Overview](README.md)
 
@@ -61,7 +61,7 @@ The [post-merge selection review](README.md#when-one-site-changes-another) reope
 
 - [x] Complete the ordered steps and record the [short comparison](README.md#adding-a-project-after-phase-07).
 - [x] Verify the original examples and publish.
-- [ ] Recheck the additional selection cases after #815, review and publish.
+- [x] Recheck the additional selection cases after #815, review and publish.
 
 ## Execution record
 
@@ -78,9 +78,13 @@ The local mixed run executed the Reports case once and captured one site check a
 
 The complete Python run passed 1,093 cases. The added Markdown reader regression passed in the final 43-case rerun. Ruby passed 161 cases and CircleCI passed 86. The 213 provider and 101 selection cases covered merge, nightly, retry and missing or conflicting evidence. Guidance, attribution, SF Symbols, shard plan, shell, Swift and web/Python lint passed. The local YAML check preserved all job and workflow identities. CircleCI returned HTTP 403 to both validation and processing commands, including validation with the project organization UUID. Check [hosted results](https://github.com/kyleve/Stuff/pull/814/checks) for this revision separately.
 
+After merging #815, replaying its 24 Markdown files from `4f92d78ce` to `b30d39f9b` selected documentation with no web worker or iOS build. Guidance validation and plain local `./test --base HEAD` passed on the merge contents before commit. In isolated Git trees, adding those 24 files to a Reports test edit kept only Reports. Adding them to a Subway Mosaic browser test edit kept the same nine web checks.
+
+For the [shared input correction](README.md#when-one-site-changes-another) through `b40f639f6`, `python3 -m Tools.Testing.tool_tests --group CI --group Testing --group Web --group Shared` passed 634 Python and 12 Ruby tests. `python3 -m unittest discover -s .circleci/Tests` passed 88 cases. Guidance and `mise exec -- npm run lint` passed. The SwiftPM ownership audit reported 165 gaps and no violations. The full PR preview retained 87 assignments. These checks verify selection and cache behavior locally. See the [current provider results](https://github.com/kyleve/Stuff/pull/814/checks) for hosted execution.
+
 ## Resume point
 
-Recheck the [shared web inputs](README.md#when-one-site-changes-another) on [#814](https://github.com/kyleve/Stuff/pull/814) before the final handoff. See the [overview](README.md#planning-checkpoint).
+Complete on [#814](https://github.com/kyleve/Stuff/pull/814). See the [overview](README.md#planning-checkpoint).
 
 ## Outcome
 

@@ -1,6 +1,6 @@
 # 11 — Select suites before choosing jobs
 
-- Status: executing
+- Status: complete
 - Depends on: [10](10-region-generators.md)
 - Shared context: [Overview](README.md)
 
@@ -61,15 +61,17 @@ The [post-merge selection review](README.md#when-one-site-changes-another) reope
 
 - [x] Complete the ordered steps and record the [short comparison](README.md#adding-a-project-after-phase-07).
 - [x] Verify the original examples and publish.
-- [ ] Recheck the additional selection cases after #815, review and publish.
+- [x] Recheck the additional selection cases after #815, review and publish.
 
 ## Execution record
 
 Verified the mixed Reports, downstream Ruby reader and InstallerKit unit fixture through plain `./test`. The unrelated broken group stayed out. A Flyover test selected its own Python reader even on its own. The hosted fixtures rejected absent child receipts, a reused wrapper and a missing language. All 85 CircleCI cases passed after the cache regression. The 183-case focused run exposed a stale fixture expectation for an untracked module. Its corrected broad run and 27 focused cases passed, including the isolated group and mixed runs. The ownership audit remained at 164 unowned inputs and no violations.
 
+At `b40f639f6`, the [local command fixture](../../Tools/Testing/Tests/test_test_runner.py) selected only InstallerKit for a source edit. Adding a tool or configuration change selected every registered site once. The mixed run captured Astro and unit commands with test doubles. Browser tests stayed in CI and `--skip-host-tests` suppressed local site checks. See the [shared decision](README.md#when-one-site-changes-another).
+
 ## Resume point
 
-Recheck the [shared web inputs](README.md#when-one-site-changes-another) on [#814](https://github.com/kyleve/Stuff/pull/814) before the final handoff. See the [overview](README.md#planning-checkpoint).
+Complete on [#814](https://github.com/kyleve/Stuff/pull/814). See the [overview](README.md#planning-checkpoint).
 
 ## Outcome
 

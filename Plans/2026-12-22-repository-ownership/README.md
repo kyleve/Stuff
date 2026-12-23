@@ -73,6 +73,7 @@ The classifier on #807 looked for a single category covering both edits. The pro
 
 ## Review focus
 
+- [Shared styles](#when-one-site-changes-another) — If main starts reading the edited stylesheet, will the PR keep the native snapshot and will a checkout containing the import rebuild its HTML?
 - [Fourth site](08-website-conventions.md#when-can-tool-tests-be-empty) — Can a web test lose a real tool consumer just because no import was recognized?
 - [Tool entry points](09-tool-sources.md#what-stays-callable) — When the layouts differ, which checkout supplies signing code?
 - [Mixed edits](11-suite-selection.md#how-it-works) — Could an empty contribution from a website cancel a required tool group?
@@ -89,7 +90,7 @@ The classifier on #807 looked for a single category covering both edits. The pro
 
 ## Planning checkpoint
 
-**Selection correction on #814.** The owner requested review under #815 and authorized fixes to the verified selection gaps. The lead merged main at `b30d39f9b` on `codex/apple-app-ownership` and owns integration, validation and publication. `web_readers` covers reader discovery and `mixed_local` covers local dispatch in the same checkout. Both report their checks to the lead for the [shared decision](#when-one-site-changes-another). Recheck the affected acceptance cases in 08, 11 and 12 before closing the correction.
+**Selection correction complete on [#814](https://github.com/kyleve/Stuff/pull/814).** After the owner requested review under #815 and authorized fixes, the lead merged main at `b30d39f9b` on `codex/apple-app-ownership` in `8a1a/Stuff`. `web_readers` returned reader discovery and `mixed_local` returned local dispatch with their tests. The lead integrated and reviewed [the shared decision](#when-one-site-changes-another) in `7346949f9` and `b40f639f6`. See the [verification record](12-ci-configuration.md#execution-record) and [hosted checks](https://github.com/kyleve/Stuff/pull/814/checks) before merge.
 
 **Original delivery of 08–12** — [#814](https://github.com/kyleve/Stuff/pull/814) implements the [approved revision](#review-and-delivery) on `codex/apple-app-ownership`. [Phase 12](12-ci-configuration.md#execution-record) records the mixed fixture, the actual PR preview, the local checks and the provider validation limit. [STU-407](https://linear.app/kve/issue/STU-407) stays In Review until merge and acceptance. The [Phase 05 live follow-up](05-weekly-audit.md#resume-point) and the deferred app-specific [Q-13](#q-13) remain separate.
 
@@ -291,7 +292,13 @@ Keep the npm registration, one CircleCI web Mac and independent GitHub verificat
 | InstallerKit imports it | Both sites | Run | Rebuild |
 | Reader discovery fails | All sites | Retain | Invalidate on possible input changes |
 
-Previously measured runs remain evidence for their original cases. Recheck these additional cases, a renderer import added only on main, a tool reading a directory of site tests, and local execution of a site edit combined with a global input. No change to signing or provider authority is needed.
+The table describes a checkout containing the indicated readers. PR selection also looks for readers on the merge base, PR head, base branch tip and prospective merge. An import added only on main brings the snapshot back into the assignment. Only the web worker tests the prospective merge. The native builder renders and keys the fixture from the PR head.
+
+Independent architecture and correctness review exposed the gap by tracing the same fourth site through each consumer. The [reader graph](../../Tools/CI/Sources/tool_consumers.py) now supplies one [renderer rule](../../Tools/CI/Sources/ci_paths.py) to classification, native selection and cache key generation. A fifth site needs no shared rule. Existing declarations can add test obligations. They cannot prove an input private.
+
+Test and simplicity review caught computed directory reads, CSS embedded in Astro and an overly broad exemption for environment variables. The selector recognizes the generated installer catalog and widens for unknown file reads. A file reaching only an InstallerKit test can still retain snapshots. The graph identifies the workspace, and using only its shortest path could hide a second reader in production.
+
+The local runner now uses the full site assignment when evidence is incomplete. See [site discovery](08-website-conventions.md#execution-record), [mixed local execution](11-suite-selection.md#execution-record) and [provider checks](12-ci-configuration.md#execution-record). Signing, provider authority and the earlier runner measurements stay unchanged.
 
 ## Questions and resolutions
 
