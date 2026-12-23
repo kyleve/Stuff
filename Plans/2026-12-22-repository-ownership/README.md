@@ -6,7 +6,7 @@ A contributor should be able to create a conventional module, register it with i
 
 [STU-407](https://linear.app/kve/issue/STU-407) tracks this proposal. It follows the [shared selection rollout](../2026-12-21-shared-test-selection/README.md) and [#807](https://github.com/kyleve/Stuff/pull/807). Their verification and rollout records stay with those changes.
 
-**Current work.** [Phase 13](13-module-boundaries.md#outcome) separates building, testing and publishing. A site registers a build and its public path in its workspace. The [remaining outlines](#simplifying-test-selection) cover reading each tree once, following module dependencies, assigning required work and retiring the old selector.
+**Current work.** [Phase 14](14-repository-inventory.md) proposes reading each version of the repository once inside a selection command. If a test depends on an import found only on the target branch or in staged changes, the preview will say so. [Phase 13](13-module-boundaries.md#outcome) established the boundaries. [15–17](#simplifying-test-selection) cover module selection, assignment and retirement of the old policy.
 
 ## Execution order
 
@@ -89,7 +89,8 @@ The classifier on #807 looked for a single category covering both edits. The pro
 - [Build scope](13-module-boundaries.md#who-builds-each-output) — Can a broken editor block an incomplete Pages deployment while the installer still builds on its own?
 - [Capture](13-module-boundaries.md#why-does-capture-use-the-test-runner) — Does each real export run only the selected capture while ordinary test runs retain their checks?
 - [Boundaries](13-module-boundaries.md#what-is-a-module) — If a test starts consuming another module's fixture, what prevents a silent skip?
-- [One inventory](14-repository-inventory.md#known-design-and-assumptions) — Can an import present only on main still select its consumer without accidentally running tests that exist only on main?
+- [One inventory](14-repository-inventory.md#which-version-answers-which-question) — Can an import on the target branch add a test while leaving the PR head’s HTML cache key alone?
+- [Reading the preview](14-repository-inventory.md#what-will-the-preview-say) — When two imports come from different versions, could a reviewer mistake them for a chain that existed in one checkout?
 - [Retirement](17-selection-cutover.md#refinement-trigger) — What evidence would justify deleting the old scanners and what would stop the switch?
 
 Earlier decisions remain reviewable below.
@@ -111,7 +112,9 @@ Earlier decisions remain reviewable below.
 
 ## Planning checkpoint
 
-**Phase 13 · delivered on [#814](https://github.com/kyleve/Stuff/pull/814).** On December 22 the owner requested execution of [13](13-module-boundaries.md). The lead integrated [the implementation](https://github.com/kyleve/Stuff/compare/e90c1d854fcd18058e636db3d4b8c95fca25e64d...68135e0ed69e86a74b6996b571a456fe967bcf8c) and its [verification](13-module-boundaries.md#execution-record) on `codex/apple-app-ownership` in `8a1a/Stuff`. In that checkout `trial13` reported the packaging comparison, `pages13` delivered assembly, `capture13` delivered export isolation and shared native facts, and `domain13` delivered concern, generator and command boundaries. The lead addressed correctness, architecture, test design and simplicity findings. Check [hosted results](https://github.com/kyleve/Stuff/pull/814/checks) before merge. [STU-407](https://linear.app/kve/issue/STU-407) stays in review. [14](14-repository-inventory.md#refinement-trigger) is the next outline to refine. No execution of 14–17 was requested.
+**Phase 14 · ready for review on [#814](https://github.com/kyleve/Stuff/pull/814).** On December 22 the owner requested a plan for [14](14-repository-inventory.md#resume-point) based on [13's results](13-module-boundaries.md#outcome). We measured the [current reads](#what-gets-read-twice), integrated [the preview decision](#q-26) and completed [both reviews](#plan-review) against `07121ca2e`. [STU-407](https://linear.app/kve/issue/STU-407) stays in review. Phases 15–17 remain outlines. Implementation awaits a separate request.
+
+**Phase 13 · delivered on [#814](https://github.com/kyleve/Stuff/pull/814).** On December 22 the owner requested execution of [13](13-module-boundaries.md). The lead integrated [the implementation](https://github.com/kyleve/Stuff/compare/e90c1d854fcd18058e636db3d4b8c95fca25e64d...68135e0ed69e86a74b6996b571a456fe967bcf8c) and its [verification](13-module-boundaries.md#execution-record) on `codex/apple-app-ownership` in `8a1a/Stuff`. In that checkout `trial13` reported the packaging comparison, `pages13` delivered assembly, `capture13` delivered export isolation and shared native facts, and `domain13` delivered concern, generator and command boundaries. The lead addressed correctness, architecture, test design and simplicity findings. Check [hosted results](https://github.com/kyleve/Stuff/pull/814/checks) before merge. [STU-407](https://linear.app/kve/issue/STU-407) stays in review. This delivery supplied [14’s refinement trigger](14-repository-inventory.md#refinement-trigger).
 
 **Selection correction complete on [#814](https://github.com/kyleve/Stuff/pull/814).** After the owner requested review under #815 and authorized fixes, the lead merged main at `b30d39f9b` on `codex/apple-app-ownership` in `8a1a/Stuff`. `web_readers` returned reader discovery and `mixed_local` returned local dispatch with their tests. The lead integrated and reviewed [the shared decision](#when-one-site-changes-another) in `7346949f9` and `b40f639f6`. See the [verification record](12-ci-configuration.md#execution-record) and [hosted checks](https://github.com/kyleve/Stuff/pull/814/checks) before merge.
 
@@ -151,8 +154,8 @@ Earlier decisions remain reviewable below.
 
 | ID | Required outcome | Story | Delivery |
 | --- | --- | --- | --- |
-| R-01 | Infer owners from authoritative inputs first. Local exceptions add missing consumers. New conventional modules need no CI entry. | US-01 | [01](01-explain-ownership.md), [05](05-weekly-audit.md) |
-| R-02 | Explain paths, chains, selected and omitted work and uncertainty in readable text and versioned JSON. | US-01 | [01](01-explain-ownership.md) |
+| R-01 | Infer owners from authoritative inputs first. Local exceptions add missing consumers. New conventional modules need no CI entry. | US-01 | [01](01-explain-ownership.md), [05](05-weekly-audit.md), [14](14-repository-inventory.md) |
+| R-02 | Explain paths, chains, selected and omitted work and uncertainty in readable text and versioned JSON. | US-01 | [01](01-explain-ownership.md), [14](14-repository-inventory.md), [15](15-affected-modules.md) |
 | R-03 | Preserve safe fallback, pinned comparisons, manual full runs, nightly coverage, verified reuse and publication gates. Warn on gaps and block invalid policy or unsafe skips. | US-03 | [01](01-explain-ownership.md), [05](05-weekly-audit.md) and every move |
 | R-04 | Record decision failures early, keep execution proof separate and audit ownership cheaply. | US-03, US-04 | [01](01-explain-ownership.md), [05](05-weekly-audit.md) |
 | R-05 | Consolidate the sites with stable output and all consumers intact. | US-02 | [02](02-web-workspaces.md) |
@@ -193,6 +196,23 @@ Earlier decisions remain reviewable below.
 | X-08 | No partial Pages deploys, new deployment authority, changes to public paths or reuse of previous site output in this pass. |
 
 ## Discovery and research
+
+### What gets read twice?
+
+On December 22 we profiled the [Phase 13 checkout](https://github.com/kyleve/Stuff/tree/07121ca2e5e7b9ab180dcd3d850a36e6f09c23dd) on a Mac. A Reports preview still scans the same 606 sources twice. Selection finds readers across versions. Setup asks which tools the selected groups need in the checkout that will run them. On a single tree these questions use the same graph. A staged import can make the answers differ.
+
+| One comparison at `07121ca2e` | Distinct inputs | Source scans | Workspace parses | Reader graphs |
+| --- | ---: | ---: | ---: | ---: |
+| Explain the Reports test | 1 | 2 | 4 | 2 |
+| Explain worktree cleanup | 1 | 2 | 4 | 2 |
+| Staged reader, changed again on disk | 3 | 5 | 9 | 2 |
+| Target branch starts importing the stylesheet | 4 | 9 | 9 | 2 |
+
+Count calls to [`_read` and `_Consumers`](../../Tools/CI/Sources/tool_consumers.py) and [`web_workspaces`](../../Tools/repository.py) with Python’s call profiler. A scan returns one source map. It need not reread every Git blob. The single-tree preview parses workspaces in declaration validation, reader discovery, site planning and setup. The [earlier six parses](#which-dependencies-does-the-scanner-find) preceded Phase 13. SwiftPM ran once per local preview.
+
+For the first three rows use the [local cases](14-repository-inventory.md#1-replay-the-same-inputs). In the third, the common ancestor and head were the same commit. Each was scanned, followed by the index and working copy, then setup read the working copy again. The Reports-to-Environments chain appeared even though its import existed only in the index. Staging the comment in place of the import removed the link. Both groups remained selected by the changed files. Test the chain itself. In a separate [setup check](14-repository-inventory.md#1-replay-the-same-inputs), both previews selected Reports alone. Only the import present on disk caused Tool Tests to request npm.
+
+For the fourth, use the [shared style fixture](../../Tools/CI/Tests/test_web_selection.py). Classification scanned four trees. Web planning repeated all four and loaded the merge again for its packages. The two calls requested 28 source blobs with ten distinct object IDs. The synthetic merge commit and the computed merge had the same root tree. The import added InstallerKit and native coverage. In a separate cache probe we supplied an empty required catalog fixture and verified the stylesheet was absent from the head’s inputs and present in the merge’s. These are local measurements of one setup path. They exclude independent provider checks and establish no elapsed-time savings. The existing web, mixed native, staged Markdown and cache tests passed separately on the starting code.
 
 ### Which dependencies does the scanner find?
 
@@ -358,7 +378,7 @@ How often would both browser suites run? Among the 24 most recent successful PR 
 
 ## Planning horizon
 
-[14](14-repository-inventory.md) is next for refinement. Start with the [package trial and remaining boundaries](13-module-boundaries.md#outcome). Use its measured inventory to refine [15](15-affected-modules.md), the resulting suite requirements for [16](16-suite-assignment.md) and observed assignments for [17](17-selection-cutover.md). Each later outline names the evidence it needs. The delivery of 01–13 remains recorded below.
+The current horizon is [14](14-repository-inventory.md). [The package trial](13-module-boundaries.md#probe-and-reader-trial) settled how to discover tool groups. [The measurements](#what-gets-read-twice) show where a shared read can replace repeated work without changing selection. Use 14's validated facts to refine [15](15-affected-modules.md), the resulting suite requirements for [16](16-suite-assignment.md) and observed assignments for [17](17-selection-cutover.md). Each later outline names the evidence it needs. The delivery of 01–13 remains recorded below.
 
 The December 22 request covered planning, then execution through 12. The addition fixtures in [12](12-ci-configuration.md#execution-record) exercise the completed site and tool conventions together. After #815, the owner reopened the affected selection guarantees within 08, 11 and 12. Other phases retain their original scope.
 
@@ -522,9 +542,9 @@ Revisit when the next app needs a change to shared tooling. Trace one change fro
 
 ### Q-22
 
-**Should a module be an actual package?** Status is `closed` for R-22. On December 22 the owner preferred [a small Python and Ruby trial](13-module-boundaries.md#should-each-tool-become-a-package) before converting all tools. A workspace can expose an undeclared import. Packaging every group could add setup while leaving discovery in place. Test both risks and count removable logic per language. For TLA+ retain one existing manifest per concern. The trial's result informs [14](14-repository-inventory.md#questions-and-learning-needed) and does not authorize expansion.
+**Should a module be an actual package?** Status is `closed` for R-22. On December 22 the owner preferred [a small Python and Ruby trial](13-module-boundaries.md#should-each-tool-become-a-package) before converting all tools. A workspace can expose an undeclared import. Packaging every group could add setup while leaving discovery in place. Test both risks and count removable logic per language. For TLA+ retain one existing manifest per concern. The [result](13-module-boundaries.md#probe-and-reader-trial) informs [14](14-repository-inventory.md#what-should-own-the-facts). Ordinary source imports hid missing package dependencies in both trials. Keep the existing tool layout.
 
-Q-16 through Q-22 blocked the corresponding steps of 13. The owner answered them on December 22. They closed that day after [review](#plan-review) of the integrated decisions, [acceptance checks](13-module-boundaries.md#acceptance-and-verification) and their use in 14–17. The package trial itself is still ahead.
+Q-16 through Q-22 blocked the corresponding steps of 13. The owner answered them on December 22. They closed that day after [review](#plan-review) of the integrated decisions, [acceptance checks](13-module-boundaries.md#acceptance-and-verification) and their use in 14–17. Phase 13 subsequently completed the trial on macOS. Linux was unavailable for that comparison.
 
 ### Q-23
 
@@ -538,7 +558,16 @@ Q-16 through Q-22 blocked the corresponding steps of 13. The owner answered them
 
 **How much compatibility should shape the design?** Status is `closed` for R-27 after [review](#plan-review). On December 22 the owner prioritized [predictable responsibilities](#what-should-a-command-do) over preserving commands and documentation that grew organically. The [package comparison](13-module-boundaries.md#should-each-tool-become-a-package) checks the cost of getting started. [Cutover](17-selection-cutover.md#refinement-trigger) checks whether old entry points are still justified.
 
+### Q-26
+
+**How should a reviewer know which version supplied a dependency?** Status is `closed` for R-02 and R-24 after [review](#plan-review) of [the preview](14-repository-inventory.md#what-will-the-preview-say) and [acceptance](14-repository-inventory.md#acceptance-and-verification). This blocked 14 until the explanation was specified. On December 22 the owner chose a short note for surprising cases and the source of each dependency in preview JSON. The owner asked how this applies to other branches. Automatic PR checks target `main` today. A local comparison accepts another base and also includes the index and working copy. A hypothetical single-path preview only inspects the working copy.
+
 ## Plan review
+
+December 22, Phase 14 planning against `07121ca2e`. The independent architecture review by `arch14` traced the same Reports preview through setup. A historical graph can add tests while an execution graph determines installs. The proposal separates these queries over the same data. Repository source, command traces and fixtures suffice for this internal refactor.
+
+- Independent reader `reader14` needed the link between the HTML and the native snapshot and an example of a chain split across versions. The revised [worked example](14-repository-inventory.md#which-version-answers-which-question) explains the cache input and the [preview](14-repository-inventory.md#what-will-the-preview-say) shows both links. The reader confirmed the fixes and baseline link. A second pass clarified that setup is only previewed.
+- Independent technical reviewer `tech14` checked the callers, later outlines and both diagram sizes. The web fixture alone could not prove native membership or cache behavior. [Step 1](14-repository-inventory.md#1-replay-the-same-inputs) now uses their own fixtures and exercises staged setup. [Step 2](14-repository-inventory.md#2-read-each-version-safely) starts stability checks before the diff and preserves ordered modes and untracked readers. The recheck found no blockers. The lead verified the different provider arguments, the local controls and all four existing tests. This review covers planning and the starting behavior. The proposed reader and hosted results still require implementation.
 
 December 22 revision of `0c33f7ac7`. Q-23–25 blocked the corresponding command decisions until [13](13-module-boundaries.md), [16](16-suite-assignment.md) and [17](17-selection-cutover.md) were revised and rechecked. They closed on December 22. At review, 13 was ready and 14–17 remained outlines.
 
@@ -582,7 +611,9 @@ A separate technical reviewer reproduced the recent job counts and found that a 
 
 ## Review and delivery
 
-Current proposal **Select modules and assign complete suites** · `537a8524-a7d5-430c-b0ab-f02857a5234e` · [planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) · phases 13–17. [13](13-module-boundaries.md#outcome) delivered. Phases 14–17 remain outlines.
+Current proposal **Read each repository tree once** · `9dc0cfb5-9cd6-4285-8dee-4cbaf08ec14b` · [planning PR #814](https://github.com/kyleve/Stuff/pull/814) · phase 14. Phases 15–17 remain outlines.
+
+Previous proposal **Select modules and assign complete suites** · `537a8524-a7d5-430c-b0ab-f02857a5234e` · [planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) · phases 13–17. [13](13-module-boundaries.md#outcome) delivered.
 
 Previous proposal **Add websites and tools without changing shared CI** · `e18ee4ab-a695-4be5-b671-033b3ab2f093` · [planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) · phases 08–12. The owner approved execution after reviewing the five plans at `b583fb45c`.
 
