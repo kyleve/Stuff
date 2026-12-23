@@ -367,6 +367,7 @@ let project = Project(
             ],
             dependencies: [
                 .external(name: "LifecycleKit"),
+                .external(name: "MrReviewAPI"),
                 .external(name: "SFSafeSymbols"),
             ],
             settings: .settings(base: [

@@ -16,7 +16,13 @@ For a link with a draft digest, use `linkedDraft(_:digest:)`. It checks the auth
 
 REST owns inventory and cursor recovery. A WebSocket hint schedules another pull. One in-flight pull gathers a complete batch in memory, then commits its inventory and cursor atomically. Interruption replays from the last complete checkpoint. Foreground polling also catches missing hints. After a successful update, removed plans lose their cached bodies and figures. Revocation retires the pairing. An offline device can only learn about revocation on reconnect.
 
-The private SwiftData store excludes cloud backup. It keeps a 128 MiB payload budget for discussions, history, recently saved reads and figures, favoring history and document bodies. Figures load on demand, so a never-opened or evicted figure may be unavailable offline. **Reset Review Data** keeps the pairing. Copy important unsynced work first. Forgetting or confirmed revocation removes pairing and private copies.
+## Device storage
+
+The private SwiftData store excludes cloud backup. **Settings → Storage** starts with a 128 MiB download limit. Plan bodies, history, figures, discussions and repository reads share that budget. Each cache write and limit change removes the least recently used rows until the payloads fit. Opening an older draft updates its access date separately from its save date. Repeated reads of a row within a minute share one timestamp. Earlier format 3 rows start with their save date. A response larger than the entire budget can display once without displacing other downloads.
+
+**Clear Downloads** uses that same inventory. The catalog, repository registrations, Home, progress, queued work and recovered text stay outside eviction. Open windows can still hold content in memory, and active reads can populate the cache again. Figures load on demand, so a never-opened or evicted figure may be unavailable offline. **Reset Review Data** keeps the pairing. Copy important unsynced work first. Forgetting or confirmed revocation removes pairing and private copies.
+
+Use `measureStorage()` to read local totals. Reader files count allocated storage, including SQLite sidecars and external blobs. Database space can remain allocated after a deletion. If a measurement fails, the report omits that total. The separate counts and payload sizes come from the store. Only an explicit **Send Report** posts the previewed sample to the paired Mac. Replacing the pairing invalidates the sample.
 
 Use `queueDecision(_:)` to advance the initiating window once a mark or skip is durable. A reply to an upload can arrive after that window closes. Retire an accepted write and store its receipt together. Keep the exact target out of remaining work until a read begun after acceptance saves fresh rows. Concurrent readers share those rows. An older response cannot replace them. Uncertain uploads keep their original IDs for retry. A rejected action retains its path for navigation only.
 

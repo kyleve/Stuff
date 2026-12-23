@@ -16,6 +16,7 @@ struct ServerDetail: View {
                     case .overview: ServerOverview(model: model)
                     case .library: ServerLibrary(model: model)
                     case .devices: ServerDevices(model: model)
+                    case .storage: ServerStorage(model: model)
                     case .settings: ServerSettings(model: model)
                     case .activity: ServerActivity(model: model, recent: false)
                 }

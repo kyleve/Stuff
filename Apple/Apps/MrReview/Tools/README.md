@@ -169,6 +169,16 @@ When a new code mark is saved, its private record also keeps the PR comparison t
 
 A sweep runs on startup and periodically during progress requests. It waits at least 30 days from observing that a private evidence blob has no remaining reference before removing it. Existing Git pins and drafts have separate lifetimes. A [review reset](#reset-review-data-from-api-0013) clears decisions, undo, device positions and saved comparisons. Save anything you need from them first.
 
+### Inspect and clean up storage
+
+Open **Storage** in Mr Review Server. The manager asks the running helper for a fresh measurement over the local socket. The private store, checkout and distribution folders are separate. Update files include server backups. These are allocated file sizes, so shared APFS blocks can make the actual space recovered smaller.
+
+The mini prepares comparisons before anyone opens them. Only an unpublished capture at least 30 days old can qualify for **Clean Up**. It must have been superseded, closed or belong to a retired registration. An incomplete catalog or damaged evidence can prevent cleanup. The helper recomputes eligibility and checks the preview before making changes. If the selection changes, refresh and review the new estimate.
+
+A comparison becomes permanent before its identifier reaches a reader. Earlier versions could not distinguish shared links from speculative captures, so existing comparisons stay protected too. A cleanup releases Git references only after checking that no retained comparison uses them. Git can keep recently unreachable objects for its own grace period. The estimate covers the saved comparisons and matching indexes only.
+
+In the reader, **Settings → Storage → Preview Storage Report** shows the counts and sizes to send. **Send Report** submits this sample once to the paired Mac. The service saves the newest report on each grant until replacement or revocation. Refresh the Server app’s Storage page to inspect one. Other readers cannot list reports or request cleanup.
+
 ## Discuss a plan
 
 Adding a comment saves it to a readable file in the working checkout. Ask for an immediate answer or request a batch when you are ready. Neither posting nor answering commits, pushes or resolves the thread. To link to a thread or guidance note, append `--thread ID` or `--note ID` to `link`. Give a page that still exists, such as the overview, even for a detached discussion.

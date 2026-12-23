@@ -1,13 +1,16 @@
+import MrReviewAPI
 import SwiftUI
 
 enum ServerConfirmation {
     case restart
     case disable
     case revoke(ServerDevice)
+    case cleanup(ServerStorageInventory.Cleanup)
 
     fileprivate var title: String {
         switch self {
             case .restart: "Restart the server?"
+            case .cleanup: "Remove unused comparisons?"
             case .disable: "Stop the server and turn off startup at login?"
             case let .revoke(device): "Revoke access for \(device.name)?"
         }
@@ -15,6 +18,8 @@ enum ServerConfirmation {
 
     fileprivate var message: String {
         switch self {
+            case let .cleanup(preview):
+                "Remove \(preview.summary) from this Mac? Shared reviews, drafts and paired devices stay in place. This can’t be undone."
             case .restart:
                 "Devices will reconnect automatically. Your drafts, reviews and pairings stay in place."
             case .disable:
@@ -36,6 +41,8 @@ struct ConfirmServerAction: ViewModifier {
         ) { action in
             Button("Cancel", role: .cancel) {}
             switch action {
+                case let .cleanup(preview):
+                    Button("Remove Comparisons", role: .destructive) { model.cleanup(preview) }
                 case .restart:
                     Button("Restart", action: model.restart)
                 case .disable:

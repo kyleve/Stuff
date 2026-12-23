@@ -76,6 +76,16 @@ enum ReviewProcess {
         try run(arguments, checkPullAccess: false)
     }
 
+    /// Repacking can take longer than a read. Keep Git's default two-week
+    /// prune grace and leave time for the owner command to refresh its report.
+    static func compact(_ git: [String]) throws {
+        _ = try run(
+            git + ["gc", "--quiet", "--prune=2.weeks.ago"],
+            checkPullAccess: false,
+            timeout: 240,
+        )
+    }
+
     static func pullRequest(_ arguments: [String]) throws -> Data {
         try run(arguments, checkPullAccess: true)
     }
@@ -134,6 +144,7 @@ enum ReviewProcess {
         checkPullAccess: Bool,
         input: FileHandle? = nil,
         cancellable: Bool = true,
+        timeout: TimeInterval = 30,
     ) throws -> Data {
         let process = Process()
         if cancellable {
@@ -179,7 +190,7 @@ enum ReviewProcess {
                 process.terminate()
             }
         }
-        DispatchQueue.global().asyncAfter(deadline: .now() + 30, execute: deadline)
+        DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: deadline)
         defer {
             deadline.cancel()
             if process.isRunning {

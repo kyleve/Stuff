@@ -37,7 +37,8 @@ struct PullEvidenceTests {
             mergeBase: base,
             head: head,
         )
-        let comparison = try files.save(PinnedPull(metadata: metadata, diff: diff, focus: []))
+        let comparison = try files.stage(PinnedPull(metadata: metadata, diff: diff, focus: []))
+        try files.publish(comparison)
         let target = PullDestination(
             id: summary.id,
             registration: UUID(),

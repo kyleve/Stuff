@@ -62,6 +62,7 @@ struct DeviceGrant: Codable, Equatable {
     var previous: UUID?
     var retired = Set<UUID>()
     var observation: DeviceObservation?
+    var storageReport: ReceivedStorageReport?
 }
 
 struct DeviceObservation: Codable, Equatable {

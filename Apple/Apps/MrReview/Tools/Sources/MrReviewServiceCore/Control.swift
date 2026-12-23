@@ -10,6 +10,8 @@ enum LocalCommand: Codable, Sendable {
     case catalog(PullCatalogCommand)
     case status
     case adminStatus
+    case storage
+    case cleanup(previewID: String)
     case list
     case read(String, worktree: UUID? = nil)
     case pair(local: Bool)
@@ -186,17 +188,19 @@ final class Control: Sendable {
         defer { close(fd) }
         guard withAddress(path, operation: { connect(fd, $0, $1) }) == 0 else { throw unavailable }
         try authenticate(fd)
-        // A cold PR read may need a Git fetch before replying. Keep the short
-        // timeout on the server side when receiving local requests.
-        if case .catalog = command {
-            var timeout = timeval(tv_sec: 300, tv_usec: 0)
-            guard setsockopt(
-                fd,
-                SOL_SOCKET,
-                SO_RCVTIMEO,
-                &timeout,
-                socklen_t(MemoryLayout<timeval>.size),
-            ) == 0 else { throw unavailable }
+        // Cold Git reads, storage scans and compaction can outlive the ordinary
+        // socket timeout. Only extend the client wait for these replies.
+        switch command {
+            case .catalog, .storage, .cleanup:
+                var timeout = timeval(tv_sec: 300, tv_usec: 0)
+                guard setsockopt(
+                    fd,
+                    SOL_SOCKET,
+                    SO_RCVTIMEO,
+                    &timeout,
+                    socklen_t(MemoryLayout<timeval>.size),
+                ) == 0 else { throw unavailable }
+            default: break
         }
         let request = Envelope(build: ReviewBuild.id, command: command)
         try send(JSONEncoder().encode(request), to: fd)

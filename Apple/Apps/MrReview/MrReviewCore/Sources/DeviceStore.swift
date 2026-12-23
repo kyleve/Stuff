@@ -18,7 +18,8 @@ final class LibraryCheckpoint {
 }
 
 @Model
-final class CachedRead {
+final class CachedRead: DownloadedRow {
+    var lastRead: Date?
     var revisionID: String?
     var scope: String
     var reviewID: String
@@ -38,7 +39,8 @@ final class CachedRead {
 }
 
 @Model
-final class CachedHistory {
+final class CachedHistory: DownloadedRow {
+    var lastRead: Date?
     var scope: String
     var reviewID: String
     var digest: String
@@ -57,7 +59,8 @@ final class CachedHistory {
 }
 
 @Model
-final class CachedImage {
+final class CachedImage: DownloadedRow {
+    var lastRead: Date?
     var scope: String
     var reviewID: String
     var digest: String
@@ -81,6 +84,7 @@ public enum ReviewStorage {
     public static var modelTypes: [any PersistentModel.Type] {
         [
             LibraryCheckpoint.self,
+            DownloadBudget.self,
             CachedPull.self,
             PendingCodeText.self,
             DeviceProgress.self,
@@ -242,7 +246,6 @@ struct Library: Equatable, Sendable {
 /// pages after an interruption. Evicting document bodies never removes the catalog.
 @ModelActor
 actor DeviceStore {
-    private static let byteLimit = 128 * 1024 * 1024
     var discussionReads = [DiscussionKey: DiscussionReads]()
     var recentProgressReads = [ProgressReview: Int]()
     var nextPullRead = 0
@@ -363,7 +366,9 @@ actor DeviceStore {
         })
         guard let row = try modelContext.fetch(request).first else { return nil }
         do {
-            return try JSONDecoder().decode([ReviewRevision].self, from: row.bytes)
+            let value = try JSONDecoder().decode([ReviewRevision].self, from: row.bytes)
+            try accessed(row)
+            return value
         } catch is DecodingError {
             // Refetch an unreadable cache entry from the paired service.
             return nil
@@ -409,6 +414,7 @@ actor DeviceStore {
         else { return nil }
         let value = try JSONDecoder().decode(ReviewContent.self, from: row.content)
         guard value.digest == row.digest else { throw ReviewClientError.invalidResponse }
+        try accessed(row)
         return value
     }
 
@@ -442,12 +448,14 @@ actor DeviceStore {
     }
 
     func image(scope: String, review: String, digest: String, asset: String) throws -> Data? {
-        try modelContext.fetch(FetchDescriptor<CachedImage>(
+        guard let row = try modelContext.fetch(FetchDescriptor<CachedImage>(
             predicate: #Predicate {
                 $0.scope == scope && $0.reviewID == review && $0.digest == digest && $0
                     .assetID == asset
             },
-        )).first?.bytes
+        )).first else { return nil }
+        try accessed(row)
+        return row.bytes
     }
 
     func saveImage(
@@ -478,57 +486,7 @@ actor DeviceStore {
     }
 
     func trim() throws {
-        var remaining = Self.byteLimit
-        for row in try modelContext.fetch(FetchDescriptor<CachedDiscussion>(sortBy: [SortDescriptor(
-            \.saved,
-            order: .reverse,
-        )])) {
-            if row.byteCount > remaining {
-                modelContext.delete(row)
-            } else {
-                remaining -= row.byteCount
-            }
-        }
-        for row in try modelContext.fetch(FetchDescriptor<CachedHistory>(sortBy: [SortDescriptor(
-            \.saved,
-            order: .reverse,
-        )])) {
-            if row.byteCount > remaining {
-                modelContext.delete(row)
-            } else {
-                remaining -= row.byteCount
-            }
-        }
-        for row in try modelContext.fetch(FetchDescriptor<CachedRead>(sortBy: [SortDescriptor(
-            \.saved,
-            order: .reverse,
-        )])) {
-            if row.byteCount > remaining {
-                modelContext.delete(row)
-            } else {
-                remaining -= row.byteCount
-            }
-        }
-        for row in try modelContext.fetch(FetchDescriptor<CachedPull>(sortBy: [SortDescriptor(
-            \.saved,
-            order: .reverse,
-        )])) where row.registration != nil {
-            if row.byteCount > remaining {
-                modelContext.delete(row)
-            } else {
-                remaining -= row.byteCount
-            }
-        }
-        for row in try modelContext.fetch(FetchDescriptor<CachedImage>(sortBy: [SortDescriptor(
-            \.saved,
-            order: .reverse,
-        )])) {
-            if row.byteCount > remaining {
-                modelContext.delete(row)
-            } else {
-                remaining -= row.byteCount
-            }
-        }
+        try DownloadInventory(modelContext).trim(to: downloadLimit().bytes, in: modelContext)
     }
 
     func transaction(scope: String, _ apply: () throws -> Void) throws {

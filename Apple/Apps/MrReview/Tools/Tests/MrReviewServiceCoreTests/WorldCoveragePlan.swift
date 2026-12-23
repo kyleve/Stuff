@@ -30,6 +30,10 @@ extension WorldChecks {
         let grant = try await redeem(offer)
         let original = try await send(.generation, with: grant) { try await $0.recoverGeneration() }
         #expect(original == grant.generation)
+        let usage = try await world.phone.session.measureStorage().report
+        try await send(.storageReport) { try await $0.sendStorageReport(usage) }
+        let reports = await world.mini.state.grants.compactMap { $0.storageReport?.report }
+        #expect(reports == [usage])
         let change = ReviewPairing(
             server: grant.server,
             token: grant.token,

@@ -31,6 +31,7 @@ struct WorldRoute: Hashable {
 enum WorldAction: CaseIterable, Sendable {
     case pair
     case generation
+    case storageReport
     case replacement
     case eventsHTTP
     case versions
@@ -177,6 +178,14 @@ enum WorldAction: CaseIterable, Sendable {
         let mutation = WorldRoute(.post, plan + "/discussion")
         return switch self {
             case .pair: .init(.access, [9, 10], .init(.post, "/api/pair"), "One grant", .pairing)
+            case .storageReport:
+                .init(
+                    .access,
+                    [10],
+                    .init(.post, "/api/storage-report"),
+                    "Last approved storage report for this grant",
+                    .privateState,
+                )
             case .generation, .replacement:
                 .init(
                     .access,
@@ -619,6 +628,9 @@ extension WorldAction {
                         case .save: observed = .saveDraft
                         case .remove: observed = .removeDraft
                     }
+                case "storage-report":
+                    try #require(decoder.decode(ClientStorageReport.self, from: bytes).isValid)
+                    observed = .storageReport
                 case "generation":
                     let request = try decoder.decode(ReviewGenerationRequest.self, from: bytes)
                     observed = request.replacement == nil ? .generation : .replacement

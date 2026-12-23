@@ -201,6 +201,7 @@ final class WorldChecks {
             before.progress == after.progress && before.code == after.code &&
             before.ruleOverrides == after.ruleOverrides && before.inbox?.choices == after.inbox?
             .choices
+        #expect(before.grants.map(\.storageReport) == after.grants.map(\.storageReport))
         try #require(unchanged, "Denied \(action) changed private work")
         if let discussion {
             let preserved = try documents.discussion(series: Fixture.series) == discussion

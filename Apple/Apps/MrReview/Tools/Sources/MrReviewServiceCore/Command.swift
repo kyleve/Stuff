@@ -201,6 +201,10 @@ public enum HostCommand {
         let command: LocalCommand
         switch args {
             case ["status"]: command = .adminStatus
+            case ["storage"]: command = .storage
+            case let request where request.count == 2 && request[0] == "cleanup":
+                guard PullGit.isHex(request[1], length: 64) else { throw Access.invalid }
+                command = .cleanup(previewID: request[1])
             case ["devices"]: command = .devices
             case ["pair"]: command = .pair(local: false)
             case ["pair", "--local"]: command = .pair(local: true)

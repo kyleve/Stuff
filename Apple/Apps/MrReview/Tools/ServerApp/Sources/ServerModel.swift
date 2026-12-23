@@ -1,4 +1,5 @@
 import Foundation
+import MrReviewAPI
 import Observation
 import OSLog
 import ServiceManagement
@@ -17,6 +18,16 @@ final class ServerModel {
     var page: ServerPage = .overview
     var confirmation: ServerConfirmation?
     var pairing: ServerPairing?
+
+    enum StorageState {
+        case loading
+        case available(ServerStorageInventory)
+        case cleaning
+        case failed(any Error)
+    }
+
+    private(set) var storage: StorageState = .loading
+    private(set) var storageRevision = 0
     let machineName = Host.current().localizedName ?? "This Mac"
     private var control: ServerControl?
     private var state: ServerSnapshot?
@@ -145,6 +156,9 @@ final class ServerModel {
             update(snapshot)
             if userInitiated {
                 operationFailure = nil
+                if page == .storage {
+                    reloadStorage()
+                }
             }
             failure = nil
         } catch {
@@ -161,6 +175,7 @@ final class ServerModel {
             .map(\.id) != snapshot?.devices.map(\.id)
         {
             pairing = nil
+            reloadStorage()
         }
         if state?.status.processID != snapshot?.status.processID {
             add(snapshot == nil ? "Server disconnected" : "Connected to the server")
@@ -177,6 +192,51 @@ final class ServerModel {
             activity.sort { $0.date > $1.date }
         }
         state = snapshot
+    }
+
+    /// A changed device list invalidates the old reports, even if an earlier
+    /// measurement of the same server is still running.
+    private func reloadStorage() {
+        if case .cleanup = confirmation {
+            confirmation = nil
+        }
+        storage = .loading
+        storageRevision += 1
+    }
+
+    func inspectStorage() async {
+        guard let control, state != nil else { return }
+        if case .cleaning = storage {
+            return
+        }
+        let revision = storageRevision
+        storage = .loading
+        do {
+            let inventory = try await control.storage()
+            guard !Task.isCancelled, revision == storageRevision else { return }
+            storage = .available(inventory)
+        } catch {
+            guard !Task.isCancelled, revision == storageRevision else { return }
+            storage = .failed(error)
+            record(error, message: "Couldn’t measure storage.")
+        }
+    }
+
+    func cleanup(_ preview: ServerStorageInventory.Cleanup) {
+        guard case let .available(inventory) = storage, inventory.cleanup == preview else { return }
+        perform("Couldn’t confirm cleanup. Check the refreshed storage before retrying.") { control in
+            self.storage = .cleaning
+            do {
+                let updated = try await control.cleanup(preview)
+                self.storage = .available(updated)
+                self.add("Storage cleanup completed")
+            } catch {
+                // The server may already have applied the cleanup when a reply
+                // is lost. Never present the previous estimate for a retry.
+                self.reloadStorage()
+                throw error
+            }
+        }
     }
 
     func pair() {

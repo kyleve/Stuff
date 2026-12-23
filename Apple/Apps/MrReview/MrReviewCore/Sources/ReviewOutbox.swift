@@ -261,7 +261,8 @@ final class PrivateQueue {
 }
 
 @Model
-final class CachedDiscussion {
+final class CachedDiscussion: DownloadedRow {
+    var lastRead: Date?
     var scope: String
     var reviewID: String
     var revision: String?
@@ -345,7 +346,9 @@ extension DeviceStore {
             $0.scope == scope && $0.reviewID == review
         }))
         guard let row = rows.first(where: { $0.revision == revision }) else { return nil }
-        return try JSONDecoder().decode(ReviewDiscussion.self, from: row.bytes)
+        let value = try JSONDecoder().decode(ReviewDiscussion.self, from: row.bytes)
+        try accessed(row)
+        return value
     }
 
     func cache(

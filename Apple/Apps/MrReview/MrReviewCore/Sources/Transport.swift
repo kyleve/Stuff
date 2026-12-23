@@ -5,6 +5,7 @@ import Security
 import Synchronization
 
 protocol ReviewTransport: Sendable {
+    func sendStorageReport(_ report: ClientStorageReport) async throws
     func recoverGeneration() async throws -> ReviewGeneration
     func versions() async throws -> ReviewVersions?
     func indexedChanges(since cursor: String?) async throws -> ReviewChanges
@@ -25,6 +26,10 @@ protocol ReviewTransport: Sendable {
 }
 
 extension ReviewTransport {
+    func sendStorageReport(_: ClientStorageReport) async throws {
+        throw ReviewClientError.unavailable
+    }
+
     func recoverGeneration() async throws -> ReviewGeneration {
         throw ReviewClientError
             .invalidResponse
@@ -322,6 +327,13 @@ final class PairedTransport: ReviewTransport {
         return label.utf8.count <= 128 && label.utf8.allSatisfy { (32 ... 126).contains($0) }
             ? label : "development"
     }()
+
+    func sendStorageReport(_ report: ClientStorageReport) async throws {
+        let result = try await exchange(["storage-report"], body: JSONEncoder().encode(report))
+        guard try JSONDecoder().decode(Bool.self, from: result.data) else {
+            throw ReviewClientError.invalidResponse
+        }
+    }
 
     func recoverGeneration() async throws -> ReviewGeneration {
         let change = ReviewGenerationRequest(

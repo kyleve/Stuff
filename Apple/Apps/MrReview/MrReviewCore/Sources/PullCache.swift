@@ -5,7 +5,8 @@ import SwiftData
 /// Membership survives an offline launch. A successful inventory replaces it
 /// and removes responses for retired registrations, even after re-enabling the same name.
 @Model
-final class CachedPull {
+final class CachedPull: DownloadedRow {
+    var lastRead: Date?
     var scope: String
     var registration: UUID?
     var key: String
@@ -159,6 +160,7 @@ extension DeviceStore {
         guard try pullSources(scope: scope).contains(where: { $0.registration == registration }),
               let row = try pullRow(key, scope: scope, registration: registration)
         else { return nil }
+        try accessed(row)
         return SavedPull(bytes: row.bytes, saved: row.saved)
     }
 

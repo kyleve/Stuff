@@ -353,8 +353,11 @@ struct Listener: Sendable {
             if request.head.method == .post {
                 guard request.headers[.contentType]?.lowercased() == "application/json"
                 else { throw Access.invalid }
-                let limit = request.head.path == "/api/pulls" ? 4 * 1024 * 1024 : DiscussionCommand
-                    .limit
+                let limit = switch request.head.path {
+                    case "/api/pulls": 4 * 1024 * 1024
+                    case "/api/storage-report": 4096
+                    default: DiscussionCommand.limit
+                }
                 do {
                     let bytes = try await request.body.collect(upTo: negotiate ? 1024 : limit)
                     data = Data(bytes.readableBytesView)
@@ -400,6 +403,13 @@ struct Listener: Sendable {
         let query = url.queryItems ?? []
         if request.head.method == .post {
             guard query.isEmpty else { throw Access.invalid }
+            if path == ["", "api", "storage-report"] {
+                let report: ClientStorageReport
+                do { report = try JSONDecoder().decode(ClientStorageReport.self, from: data) }
+                catch { throw Access.invalid }
+                try await library.receiveStorageReport(report, token: token)
+                return try Self.json(true)
+            }
             if path == ["", "api", "pulls"] {
                 let query: PullQuery
                 do { query = try JSONDecoder().decode(PullQuery.self, from: data) }
@@ -503,6 +513,7 @@ struct Listener: Sendable {
     func router() -> Router<BasicRequestContext> {
         let router = Router()
         router.post("/api/pair") { request, _ in await pair(request) }
+        router.post("/api/storage-report") { request, _ in await respond(request) }
         router.post("/api/generation") { request, _ in await respond(request) }
         router.post("/api/pulls") { request, _ in await respond(request) }
         router.get("/api/changes") { request, _ in await respond(request) }
