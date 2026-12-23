@@ -1,6 +1,6 @@
 # 15 — Select affected modules
 
-- Status: ready
+- Status: executing
 - Depends on: [14 · Repository inventory](14-repository-inventory.md#outcome)
 - Shared context: [How a change reaches a runner](README.md#how-a-change-reaches-a-runner)
 
@@ -115,7 +115,7 @@ On December 22 the owner chose module-level selection and [shared test support w
 
 ## Progress
 
-- [ ] Record expected suites and reproduce the controls.
+- [x] Record expected suites and reproduce the controls.
 - [ ] Move shared code and prove discovery.
 - [ ] Reject private dependencies and record unresolved boundaries.
 - [ ] Compute suite requirements with reasons.
@@ -123,11 +123,15 @@ On December 22 the owner chose module-level selection and [shared test support w
 
 ## Execution record
 
-No implementation steps have run.
+### Baseline at `cf4461b0e`
+
+The open PR matched the approved revision, with no review feedback outstanding. In a disposable Mac clone, `python3 -m Tools.Testing.tool_tests --list` found 1,180 Python and 162 Ruby cases. `./test --audit-ownership --json` covered 4,586 tracked paths with 169 gaps, 78 global inputs and no violations. The worktree cleanup preview selected Environments and PublicCommands.
+
+All [four Reports probes](README.md#can-we-tell-which-file-a-test-reads) reproduced on this revision. Emptying the real file failed both readers. The temporary example passed. The [repeatable controls](../../Tools/CI/Tests/test_affected_modules.py) use fictional groups to avoid affecting selection. Require the private owner alone, reject both private reads and retain every consumer of a legal shared input regardless of spelling.
 
 ## Resume point
 
-After execution approval, start with step 1 on the current PR revision and refresh the baseline before moving files.
+Move the shared fixtures and compare discovered case identities with the baseline.
 
 ## Outcome
 
