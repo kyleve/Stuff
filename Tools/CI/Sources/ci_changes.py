@@ -40,20 +40,7 @@ from Tools.TLA.Sources.tla_selection import (
 
 # Each of these selections includes the same lint and tool checks. The other
 # workers keep their existing job names and verification steps.
-TOOL_SELECTIONS = {"tools", "web", "architecture"}
-
-MOSAIC_BROWSER_INPUTS = {
-    "package.json",
-    "package-lock.json",
-    ".npmrc",
-    ".mise.toml",
-    ".github/workflows/ci.yml",
-    "Tools/CI/Sources/ci_changes.py",
-    "Tools/CI/Sources/ci_paths.py",
-    "Tools/Web/Sources/astro_site.py",
-    "Tools/Web/Sources/prototype.py",
-    "prototype",
-}
+TOOL_SELECTIONS = {"tools", "architecture"}
 
 INSTALLER_PREFLIGHT_INPUTS = (
     "Project.swift",
@@ -109,21 +96,24 @@ class Decision:
         return self.selection in {"native", "full", "nightly", "review"}
 
     @property
+    def run_tools(self):
+        return self.selection in TOOL_SELECTIONS | {"native", "full", "nightly"}
+
+    @property
     def can_reuse(self):
         return self.selection in TOOL_SELECTIONS | {
             "native",
-            "mosaic",
+            "sites",
             "review",
             "independent",
         }
 
     def outputs(self):
         ordinary = self.selection in {"native", "full", "nightly"}
-        tools = ordinary or self.selection in TOOL_SELECTIONS
         architecture = ordinary or self.selection == "architecture"
         flags = {
-            "run_lint": self.run_native or tools,
-            "run_tools": tools,
+            "run_lint": self.run_native or self.run_tools,
+            "run_tools": self.run_tools,
             "run_architecture": architecture or self.selection == "review",
             "run_native": self.run_native,
             "run_architecture_rules": architecture,
@@ -187,14 +177,13 @@ def consistent_outputs(outputs):
             "native",
             "",
             names,
-            run_boundary_tests=outputs["run_boundary_tests"] == "true",
             run_installer_preflight=outputs["run_installer_preflight"] == "true",
         )
     elif selection in TOOL_SELECTIONS | {
         "documentation",
         "reused",
         "review",
-        "mosaic",
+        "sites",
         "independent",
     }:
         if (selection in {"documentation", "reused"} and names) or (
@@ -242,6 +231,19 @@ def path_inputs(paths, *, unsafe=(), scopes=None):
         "preview",
         scopes,
     )
+
+
+def with_readers(decision, tools):
+    """A site's own validation cannot replace a reader in Tool Tests."""
+    if (
+        decision.selection == "sites"
+        and tools
+        and (tools["required"] or tools["direct_checks"] or tools["uncertainty"])
+    ):
+        return replace(
+            decision, selection="tools", reason="Checking sites and their tool readers."
+        )
+    return decision
 
 
 def with_regions(decision, checks):
@@ -306,13 +308,13 @@ def _route(changes, scope, scopes):
             break
         selections.add(rule.selection)
     else:
-        # Sites are selected independently from the full diff. Only Bumper
-        # adds a GitHub worker to a combination of lint and tool routes.
-        selection = next(
-            name
-            for name in ("architecture", "web", "tools", "mosaic")
-            if name in selections
-        )
+        # Site workers are selected from the entire diff independently.
+        # Encode the union of the two optional GitHub worker requirements.
+        selection = {
+            (False, False): "sites",
+            (True, False): "tools",
+            (True, True): "architecture",
+        }[bool(selections & TOOL_SELECTIONS), "architecture" in selections]
         return Decision(
             selection, f"Running {selection} checks for the {scope}.", specs
         )
@@ -523,14 +525,14 @@ def classify_diff(root, base, head, *, pull_request, checkout=None):
             )
         tools = None
         trees = tuple(dict.fromkeys(revisions))
-        if decision.selection in TOOL_SELECTIONS | {"native"}:
+        if decision.selection in TOOL_SELECTIONS | {"native", "sites"}:
             from Tools.CI.Sources.tool_consumers import tool_comparison
 
             tools = tool_comparison(root, changed, *trees)
             if tools["scopes"]:
                 decision = _inputs(list(raw_changes(raw)), scope, tools["scopes"])
             decision = with_regions(
-                decision,
+                with_readers(decision, tools),
                 {
                     check
                     for checks in tools["region_checks"].values()
@@ -817,7 +819,7 @@ def write_decision(decision):
 
 
 def _verified_assignment(root, outputs, env):
-    if outputs["selection"] not in TOOL_SELECTIONS | {"native"}:
+    if outputs["selection"] not in TOOL_SELECTIONS | {"native", "sites"}:
         return True
     expected = classify_diff(
         root,

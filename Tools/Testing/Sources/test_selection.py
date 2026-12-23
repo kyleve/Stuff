@@ -14,7 +14,7 @@ from Tools.repository import workspace_test
 from Tools.CI.Sources.ci_paths import (
     INDEPENDENT_INPUTS,
     INSTALLER_SITE,
-    MOSAIC_SITE,
+    SITE_ROOTS,
     REGION_COMMANDS,
     REGION_TOOLS,
     region_checks,
@@ -381,10 +381,11 @@ class Graph(NativeGraph):
             for path in ordinary
         ):
             independent.append("attribution")
-        if any(path.startswith(MOSAIC_SITE) for path in non_docs):
-            checks.add("site " + MOSAIC_SITE.rstrip("/"))
         if fallback:
             checks.update(REGION_COMMANDS)
+            for site in SITE_ROOTS:
+                if any(path.startswith(site + "/") for path in non_docs):
+                    checks.add("site " + site)
         independent.extend(sorted(checks.difference(independent)))
         return {
             "format_version": 2,
@@ -748,6 +749,7 @@ def _select(
             unsafe,
             audit=audit,
             products=graph.products,
+            tools=tools,
             scopes=tools.get("scopes") if tools else None,
         )
         errors.extend(suites.pop("errors"))
@@ -830,6 +832,9 @@ def _select(
             if not suites["web"]["fallback"]:
                 extra.add("site " + sites[site]["path"])
         local.extend(sorted(extra.difference(local)))
+    # Historical v1 consumers still read both names for the same assignment.
+    if "effective" in suites:
+        suites["proposed"] = suites["effective"]
     report["explanation"] = {
         "version": 1,
         "hypothetical": hypothetical,

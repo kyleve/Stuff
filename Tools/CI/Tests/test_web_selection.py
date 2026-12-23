@@ -85,10 +85,7 @@ class SiteSelectionTests(unittest.TestCase):
         project_consumers(self.root, result, trace, revision=None, full=False)
         self.assertFalse(result["errors"])
         self.assertEqual(result["web"]["sites"], [])
-        actual = {row["suite"] for row in result["effective"]}
-        self.assertTrue(set(PUBLICATION).isdisjoint(actual))
-        self.assertEqual(result["effective"], result["proposed"])
-        proposed = {row["suite"]: row for row in result["proposed"]}
+        proposed = {row["suite"]: row for row in result["effective"]}
         self.assertTrue(set(PUBLICATION).isdisjoint(proposed))
         from Tools.CI.Sources.ci_paths import tool_checks
 
@@ -102,7 +99,7 @@ class SiteSelectionTests(unittest.TestCase):
         self.assertEqual("Tool Tests", row["job"])
         self.assertIn("--group Reports", row["command"])
         self.assertEqual(["Reports"], result["tools"]["assigned"])
-        result["proposed"] = []
+        result["effective"] = []
         errors = project_consumers(self.root, result, trace, revision=None, full=False)
         self.assertIn("Missing tool group: Reports", errors)
         self.assertEqual([], result["tools"]["assigned"])
@@ -277,7 +274,7 @@ class WorkspaceDiscoveryTests(unittest.TestCase):
         )
         self.git("sparse-checkout", "set", "Tools")
         selected = web_plan(
-            self.root, base=base, revision=head, checkout=merge, selection="web"
+            self.root, base=base, revision=head, checkout=merge, selection="tools"
         )
         self.assertEqual(selected["sites"], ["@example/fourth"])
         self.assertEqual(
@@ -287,6 +284,33 @@ class WorkspaceDiscoveryTests(unittest.TestCase):
                 "npm:@example/fourth:test:browser:phone",
                 "npm:@example/fourth:test:unit",
             ],
+        )
+
+    def test_workspace_markdown_fixture_keeps_site_checks(self):
+        from Tools.CI.Sources.ci_changes import classify_diff
+        from Tools.CI.Sources.ci_routing import _trace
+
+        path = "Web/First/tests/expected.md"
+        self.write(
+            "Web/First/tests/page.test.ts",
+            "readFileSync(new URL('./expected.md', import.meta.url), 'utf8')",
+        )
+        self.write(path, "before")
+        base = self.commit()
+        self.write(path, "after")
+        head = self.commit()
+        decision = classify_diff(self.root, base, head, pull_request=True)
+        self.assertTrue(decision.run_tools)
+        trace = _trace({path: (b"100644", b"100644")}, set())
+        result = web_comparison(
+            self.root, trace, tool_comparison(self.root, [path], base, head)
+        )
+        self.assertEqual(["first"], result["sites"])
+        self.write("Web/First/README.md", "guide")
+        self.assertTrue(
+            classify_diff(
+                self.root, head, self.commit(), pull_request=True
+            ).skip_validation
         )
 
     def test_second_consumer_and_pinned_sparse_checkout(self):
@@ -336,7 +360,7 @@ class WorkspaceDiscoveryTests(unittest.TestCase):
         self.write(path, "export const value = 2")
         head = self.commit()
         plan = web_plan(
-            self.root, base=base, revision=head, checkout=head, selection="web"
+            self.root, base=base, revision=head, checkout=head, selection="tools"
         )
         self.assertFalse(plan["fallback"])
         self.assertEqual(plan["sites"], ["@org/other", "first", "third"])

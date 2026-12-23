@@ -6,7 +6,25 @@ import json
 from pathlib import Path
 import re
 
-from Tools.repository import INSTALLER_WORKSPACE
+from Tools.repository import INSTALLER_WORKSPACE, MOSAIC_WORKSPACE
+
+WEB_INPUTS = {
+    ".npmrc",
+    ".mise.toml",
+    "Tools/Web/Sources/astro_site.py",
+    "Tools/Web/Sources/prototype.py",
+    "prototype",
+}
+SCOPED_LINT = {
+    "mosaic:eslint": ("eslint", str(MOSAIC_WORKSPACE), "--max-warnings", "0"),
+    "mosaic:stylelint": (
+        "stylelint",
+        f"{MOSAIC_WORKSPACE}/src/**/*.css",
+        "--max-warnings",
+        "0",
+    ),
+}
+FLYOVER_COMMAND = ("bash", "Apple/Shared/Flyover/Tools/Tests/flyover_test.sh")
 
 
 def _reader(root, revision):
@@ -110,7 +128,7 @@ def _required(packages, projects):
         if name == "stuff-flyover-site":
             suites.extend(FLYOVER)
         if name == "stuff-subway-mosaic":
-            suites.extend((*PUBLICATION, "mosaic:eslint", "mosaic:stylelint"))
+            suites.extend((*PUBLICATION, *SCOPED_LINT))
         required[name] = suites
     if not required:
         raise ValueError("Missing web validation inventory")
@@ -119,7 +137,6 @@ def _required(packages, projects):
 
 def _consumers(trace, tools, packages):
     """Return one concrete path per input and site. Missing proof keeps all sites."""
-    from Tools.CI.Sources.ci_changes import MOSAIC_BROWSER_INPUTS
     from Tools.CI.Sources.ci_declarations import ownership_input
 
     names = {data["path"]: name for name, data in packages.items()}
@@ -131,11 +148,7 @@ def _consumers(trace, tools, packages):
             reasons.add(f"Missing consumer evidence: {path}")
             continue
         kind = entry.get("kind")
-        if (
-            entry.get("unsafe_mode")
-            or ownership_input(path)
-            or path in MOSAIC_BROWSER_INPUTS
-        ):
+        if entry.get("unsafe_mode") or ownership_input(path) or path in WEB_INPUTS:
             reasons.add(f"Shared or unsafe input: {path}")
             continue
         reached = {}
@@ -208,7 +221,7 @@ def web_comparison(
     if publication:
         elsewhere.update(PUBLICATION)
     if lint:
-        elsewhere.update(("mosaic:eslint", "mosaic:stylelint"))
+        elsewhere.update(SCOPED_LINT)
     selected = {suite for site in sites for suite in required[site]}
     # A worker can omit only suites in its own inventory. A publication test
     # running under Tool Tests must not also appear as saved web work.

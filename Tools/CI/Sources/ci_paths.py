@@ -22,7 +22,6 @@ DOCUMENTATION_SUFFIXES = {".md", ".markdown"}
 # consumers before allowing their documentation to skip validation.
 INPUT_DIRECTORIES = {"resources", "fixtures", "__snapshots__", "src", "public"}
 INSTALLER_SITE = INSTALLER_WORKSPACE.as_posix() + "/"
-MOSAIC_SITE = MOSAIC_WORKSPACE.as_posix() + "/"
 REGION_KIT = "Apple/Apps/Where/RegionKit/"
 REGION_TOOLS = REGION_KIT + "Tools/"
 REGION_COMPILER = REGION_TOOLS + "Artwork/sources.json"
@@ -151,6 +150,7 @@ def documentation_path(path: str) -> bool:
         file.suffix.lower() in DOCUMENTATION_SUFFIXES
         and not any(part.lower() in INPUT_DIRECTORIES for part in file.parts[:-1])
         and not path.startswith(INSTALLER_SITE)
+        and not re.match(r"Web/[^/]+/tests/", path)
         and not independent_input(path)
     )
 
@@ -210,18 +210,23 @@ INDEPENDENT_INPUTS = (
     IndependentInput(
         FLYOVER_WORKSPACE.as_posix(),
         SITE_FILES,
-        "web",
+        "tools",
         ("flyover command", f"site {FLYOVER_WORKSPACE}"),
         recursive=True,
     ),
     IndependentInput(
         MOSAIC_WORKSPACE.as_posix(),
         SITE_FILES + r"|(?:docs/screenshots/)?[^/]+\.jpg",
-        "mosaic",
+        "sites",
         (f"site {MOSAIC_WORKSPACE}",),
         recursive=True,
     ),
 )
+
+
+# Sites with additional checks retain their own rule even if a generic
+# workspace path would also match.
+SITE_ROOTS = {rule.root for rule in INDEPENDENT_INPUTS if rule.root.startswith("Web/")}
 
 
 # Shortcuts are narrower than discovery. Only direct cases in a group, an
@@ -260,8 +265,7 @@ def independent_input(path: str, scopes=None) -> IndependentInput | None:
     # A discovered shortcut needs the same positive evidence in both trees.
     if scopes and path in scopes:
         check = scopes[path]
-        selection = "web" if check.startswith("site ") else "tools"
-        return IndependentInput(path, "", selection, (check,))
+        return IndependentInput(path, "", "tools", (check,))
     directory, _, name = path.rpartition("/")
     if test_group(path) and group_test_root(directory):
         return IndependentInput(path, "", "tools", ("tool groups",))

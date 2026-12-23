@@ -344,12 +344,19 @@ class OwnershipPreviewTests(SelectionCommandFixture):
             ["installer HTML", "target:ToolsSnapshotTests"],
             info["paths"][site]["chains"]["ToolsSnapshotTests"],
         )
+        self.assertEqual(info["effective"], info["proposed"])
         jobs = {row["suite"]: row["provider"] for row in info["effective"]}
         self.assertEqual("circleci", jobs["ToolsSnapshotTests"])
         self.assertEqual("circleci", jobs["npm:stuff-installer-site:test:unit"])
         plain = self.fixture.run("test", "--explain", site)
         self.assertEqual(0, plain.returncode, plain.stderr)
         self.assertIn("Hypothetical edit", plain.stdout)
+        self.assertEqual(plain.stdout.count("CI assignments (preview)"), 1)
+        # Saved v1 comparisons may still have two distinct lists.
+        from Tools.Testing.Sources.test_selection import describe
+
+        info["proposed"] = []
+        self.assertEqual(describe(data).count("CI assignments (preview)"), 2)
         self.assertIn("installer HTML -> target:ToolsSnapshotTests", plain.stdout)
         self.assertNotIn("xcodebuild", self.fixture.command_log())
         self.assertFalse(self.fixture.test_work.exists())

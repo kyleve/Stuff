@@ -386,6 +386,9 @@ if [[ "$1" = --dry-run ]]; then
       unavailable-objects*)
         echo '{"mode":"full","explanation":{"version":1,"violation":false,"warnings":["Suite comparison unavailable (CalledProcessError)"],"reason":"unavailable"}}'
         exit 0 ;;
+      unavailable-conflict)
+        echo '{"mode":"full","explanation":{"version":1,"violation":false,"warnings":[],"reason":"full","effective":[],"proposed":[{"suite":"ToolsSnapshotTests"}]}}'
+        exit 0 ;;
       unavailable*) exit 2 ;;
       omission|empty)
         chains='{}'
@@ -467,6 +470,7 @@ fi
                 ("omission", "full", 1, "unsafe_omission", "inventory"),
                 ("unavailable", "native", 0, missing, "inventory"),
                 ("unavailable-objects", "native", 0, missing, "inventory"),
+                ("unavailable-conflict", "native", 0, missing, "inventory"),
                 ("unavailable-objects-invalid", "native", 1, missing, "invalid_policy"),
                 ("unavailable-invalid", "native", 1, missing, "invalid_policy"),
                 ("unavailable-both", "native", 1, missing, missing),
@@ -1058,7 +1062,17 @@ fi
         return decision
 
     def test_tool_installs_require_a_proven_skip(self):
-        steps = self.github["jobs"]["test-tools"]["steps"]
+        from Tools.CI.Sources.ci_controls import controls
+
+        job = self.github["jobs"]["test-tools"]
+        steps = job["steps"]
+        predicted = {
+            row["step"]: row["command"]
+            for row in controls(
+                repository_root(__file__), self.validation_jobs, Decision("tools", "")
+            )
+            if row["job"] == job["name"] and row["role"] == "installation"
+        }
         setup = next(step for step in steps if step.get("id") == "setup")
         self.assertEqual(
             setup["run"], "python3 -m Tools.CI.Sources.ci_observation setup"
@@ -1090,7 +1104,9 @@ fi
         ):
             step = next(step for step in steps if step.get("name") == name)
             self.assertLess(steps.index(setup), steps.index(step))
+            self.assertEqual(step["run"], predicted.pop(name))
             self.assertEqual(step["if"], f"steps.setup.outputs.{key} != 'false'")
+        self.assertFalse(predicted)
 
     def test_report_edit_runs_reports_and_its_downstream_tests(self):
         with tempfile.TemporaryDirectory() as directory:

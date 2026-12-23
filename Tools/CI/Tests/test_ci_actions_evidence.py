@@ -77,9 +77,8 @@ class ActionsEvidenceTests(unittest.TestCase):
         )
         ordinary = decision.selection == "native"
         reader = decision.selection == "review"
-        web = decision.selection == "web"
         architecture = decision.selection == "architecture"
-        tools = decision.selection == "tools" or web or architecture
+        tools = decision.selection == "tools" or architecture
         active = set(self.config["workers"]) if ordinary else set()
         if reader:
             active.update(
@@ -233,7 +232,6 @@ class ActionsEvidenceTests(unittest.TestCase):
             Decision("documentation", ""),
             Decision("independent", "", ("Run",)),
             Decision("tools", "", ("Run",)),
-            Decision("web", "", ("Run",)),
             Decision("architecture", ""),
             Decision("native", ""),
             Decision(
@@ -244,7 +242,7 @@ class ActionsEvidenceTests(unittest.TestCase):
                 run_installer_preflight=True,
                 review_available=True,
             ),
-            Decision("mosaic", "", ("Run",)),
+            Decision("sites", "", ("Run",)),
             Decision("review", "", ("Run",), review_available=True),
         ):
             self.populate(decision)

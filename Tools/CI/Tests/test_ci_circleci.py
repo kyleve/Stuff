@@ -738,7 +738,7 @@ class CircleWebSetupTests(unittest.TestCase):
             patch.object(ci_circleci.time, "sleep"),
             self.assertRaisesRegex(ValueError, "Wrong PR parents"),
         ):
-            ci_circleci.web_assignment(self.repo.root, self.env, "web")
+            ci_circleci.web_assignment(self.repo.root, self.env, "tools")
 
     def test_publication_and_daily_jobs_have_no_web_validation(self):
         for event in ("api", "schedule"):

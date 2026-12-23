@@ -131,7 +131,7 @@ class ToolComparisonTests(unittest.TestCase):
         isolated = tool_comparison(self.root, [path], base, head)
         self.assertEqual(":empty", group_names(isolated))
         self.assertEqual(
-            "web", path_inputs([path], scopes=isolated["scopes"]).selection
+            "tools", path_inputs([path], scopes=isolated["scopes"]).selection
         )
         self.assertEqual(
             "Reports",

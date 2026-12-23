@@ -218,12 +218,12 @@ class MergedValidationTests(unittest.TestCase):
         self.squash(
             "mosaic", "Web/SubwayMosaic/src/sign.ts", "export const size = 72\n"
         )
-        self.require_proof("mosaic")
-        self.assert_merge_command("Subway Mosaic push")
+        self.require_proof("sites")
+        self.assert_merge_command("web push")
         self.responses["activity?ref=refs/heads/main&per_page=1"] = [
             {**self.main_update(), "timestamp": "2026-11-19T23:59:59Z"}
         ]
-        self.assert_merge_command("Subway Mosaic push", base="")
+        self.assert_merge_command("web push", base="")
         self.assertTrue(self.native.call_args.kwargs["skip_native"])
         self.assertFalse(self.native.call_args.kwargs["mr_review_only"])
         self.native.reset_mock()

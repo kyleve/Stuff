@@ -214,7 +214,7 @@ def web_configuration(root, environ, configuration, scope, reason):
         return configuration, "skip"
     else:
         # A skipped iOS build can still require web work. On that route the
-        # setup reason is the verified independent selection (e.g. mosaic).
+        # setup reason is the verified independent selection.
         selection = {"full": "full", "candidate": "native", "mr_review": "review"}.get(
             scope, reason
         )

@@ -183,10 +183,9 @@ def validated_pr(root, repository, revision, tree, get, before, classify_push):
     detail = {
         "documentation": " (documentation-only push)",
         "review": " (Mr Review push)",
-        "mosaic": " (Subway Mosaic push)",
+        "sites": " (web push)",
         "independent": " (TLA+ push)",
         "tools": " (tooling push)",
-        "web": " (web push)",
         "architecture": " (architecture push)",
     }.get(landed.selection, "")
     web_job = by_name[jobs["github_actions"]["job_names"]["test-web"]]

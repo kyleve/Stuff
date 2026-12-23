@@ -297,7 +297,7 @@ For a stacked branch or a full comparison, run both providers on the same commit
 
 ### Standalone tooling changes
 
-The [input table](CI/Sources/ci_paths.py) pairs each path with the local checks and CI workers that consume it. For these changes GitHub runs **Lint & Formatting**, **Tool Tests** and the Linux web verifier. CircleCI records **Validation skipped** for iOS and independently selects sites. Eligible documentation and named TLA+ models can accompany any row. GitHub still checks the models.
+The [path rules](CI/Sources/ci_paths.py) identify independent inputs. The [reader graph](CI/Sources/tool_consumers.py) adds consumers from both revisions. [Suite assignments](CI/Sources/ci_suites.py) combine that work before projecting it onto CI jobs. For these changes GitHub runs **Lint & Formatting**, **Tool Tests** and the Linux web verifier. CircleCI records **Validation skipped** for iOS and independently selects sites. Eligible documentation and named TLA+ models can accompany any row. GitHub still checks the models.
 
 | Input | Local `./test` | Additional CI work |
 | --- | --- | --- |
@@ -334,7 +334,7 @@ When Flyover is selected, the web worker runs the shell regression, atlas loader
 
 ### Subway Mosaic changes
 
-When the only changes outside eligible documentation are regular, non-executable editor files, GitHub checks guidance and verifies the CircleCI web run. The [path rules](CI/Sources/ci_paths.py) cover the editor's source, public assets, tests, configuration and example images.
+When only the editor consumes the changed files, GitHub checks guidance and verifies the CircleCI web run. If a tool starts reading one of those files, the selector also schedules Tool Tests and lint. The [path rules](CI/Sources/ci_paths.py) cover the editor's source, public assets, tests, configuration and example images.
 
 The focused web job uses the shared npm install, lints the editor, checks Astro and runs the editor's unit tests. It also runs the two publication tests that verify the Pages and custom-domain paths. Chromium and WebKit exercise the production build at `/Stuff/subway-tile/`. Mixed PRs touching the editor and changes to shared web dependencies or the build launcher also run these browser tests. Unrelated native PRs skip them.
 

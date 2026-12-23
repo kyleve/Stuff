@@ -181,9 +181,11 @@ SKIPS = {
     "architecture",
     "documentation",
     "independent",
-    "mosaic",
     "reused",
+    "sites",
     "tools",
+    # A reporting window can span both versions of site selection.
+    "mosaic",
     "web",
 }
 

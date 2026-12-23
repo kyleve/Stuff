@@ -6,6 +6,14 @@ from Tools.CI.Sources.ci_actions_evidence import step_flags
 
 
 RUNTIME = "27.2"
+SITE_INSTALL = dict(step="Install site dependencies", command="mise exec -- npm ci")
+TOOL_INSTALLS = {
+    "npm": SITE_INSTALL,
+    "bundler": dict(
+        step="Install locked Ruby dependencies",
+        command="BUNDLE_PATH=vendor/bundle BUNDLE_FROZEN=true mise exec -- bundle install",
+    ),
+}
 
 
 def controls(root, jobs, decision):
@@ -13,21 +21,21 @@ def controls(root, jobs, decision):
     rows = []
 
     def worker(provider, job, environment, **pins):
-        def step(role, name, command, **details):
+        def add(role, step, command, **details):
             rows.append(
                 dict(
                     provider=provider,
                     job=job,
                     environment=environment,
                     role=role,
-                    step=name,
+                    step=step,
                     command=command,
                     **pins,
                     **details,
                 )
             )
 
-        return step
+        return add
 
     _actions(worker, jobs["github_actions"], decision)
     _circle(worker, root, jobs, decision)
@@ -80,19 +88,11 @@ def _actions(worker, github, decision):
                 "Select tool dependencies",
                 "python3 -m Tools.CI.Sources.ci_observation setup",
             )
-        if key in {"format", "test-tools"}:
+            for install in TOOL_INSTALLS.values():
+                mac("installation", **install)
+        if key == "format":
             mac(
-                "installation",
-                "Install web lint dependencies"
-                if key == "format"
-                else "Install site dependencies",
-                "mise exec -- npm ci",
-            )
-        if key == "test-tools":
-            mac(
-                "installation",
-                "Install locked Ruby dependencies",
-                "mise exec -- bundle install",
+                "installation", "Install web lint dependencies", SITE_INSTALL["command"]
             )
         for name, step in github["steps"].items():
             if step["job"] == job and name.startswith("Verify ") and "suites" in name:
@@ -281,11 +281,12 @@ def select_tool_setup(root, rows, selection, *, revision=None):
     from Tools.CI.Sources.tool_consumers import tool_setup
 
     setup = tool_setup(root, selection, revision=revision)
-    steps = {
-        "Install site dependencies": setup["npm"],
-        "Install locked Ruby dependencies": setup["bundler"],
-    }
-    return [row for row in rows if steps.get(row["step"], True)]
+    skipped = {item["step"] for key, item in TOOL_INSTALLS.items() if not setup[key]}
+    return [
+        row
+        for row in rows
+        if row["provider"] != "github_actions" or row["step"] not in skipped
+    ]
 
 
 def web_controls(worker):
@@ -297,12 +298,7 @@ def web_controls(worker):
         environment="macOS",
         resource_class=worker["resource_class"],
     )
-    yield dict(
-        **common,
-        role="installation",
-        step="Install site dependencies",
-        command="mise exec -- npm ci",
-    )
+    yield dict(**common, role="installation", **SITE_INSTALL)
     if worker["browser_workspaces"]:
         yield dict(
             **common,

@@ -20,17 +20,21 @@ import subprocess
 
 from Tools.CI.Sources.ci_declarations import ownership_input
 from Tools.CI.Sources.ci_paths import (
+    HELPERS,
+    LINT_RULES,
+    SHARDS,
+    tool_checks,
     REGION_COMPILER,
     REGION_TOOLS,
     REGION_KIT,
     SITE_FILES,
+    SITE_ROOTS,
     documentation_path,
     region_checks,
 )
 from Tools.repository import (
     FLYOVER_WORKSPACE,
     INSTALLER_WORKSPACE,
-    MOSAIC_WORKSPACE,
     test_group,
     workspace_test,
 )
@@ -660,10 +664,7 @@ class _Consumers:
 
     def site_scope(self, path):
         site = "/".join(path.split("/")[:2])
-        if site not in (self.sites or ()) or site in {
-            str(FLYOVER_WORKSPACE),
-            str(MOSAIC_WORKSPACE),
-        }:
+        if site not in (self.sites or ()) or site in SITE_ROOTS:
             return None
         if site == str(INSTALLER_WORKSPACE) and (
             not workspace_test(path) or self.callers[path]
@@ -816,21 +817,18 @@ def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
             problems.add(f"No independent tool owner: {path}")
     # Reader groups normally imply these checks. A new caller outside those
     # groups must widen the assignment, including a caller removed by the PR.
-    if not audit and not problems:
-        from Tools.CI.Sources.ci_paths import (
-            HELPERS,
-            LINT_RULES,
-            SHARDS,
-            tool_checks,
-        )
-
-        checks = tool_checks(" ".join(sorted(required)) or ":empty")
-        for path, readers in chains.items():
-            if (
-                ("circleci:helpers" in readers and HELPERS not in checks)
-                or ("command:snapshot-shards" in readers and SHARDS not in checks)
-                or ("guard:lint" in readers and LINT_RULES not in checks)
-            ):
+    direct = {}
+    labels = {
+        "circleci:helpers": HELPERS,
+        "command:snapshot-shards": SHARDS,
+        "guard:lint": LINT_RULES,
+    }
+    checks = tool_checks(" ".join(sorted(required)) or ":empty")
+    for path, readers in chains.items():
+        needed = {labels[name] for name in labels.keys() & readers.keys()}
+        if needed:
+            direct[path] = sorted(needed)
+            if not audit and needed.difference(checks):
                 problems.add(f"Additional tool check required: {path}")
     if required - inventory.keys():
         problems.add("A required test group disappeared")
@@ -840,6 +838,7 @@ def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
     return {
         "scopes": scopes,
         "region_checks": regions,
+        "direct_checks": direct,
         "empty": proven_empty and not required and not problems and not audit,
         "inventory": inventory,
         "groups": groups,

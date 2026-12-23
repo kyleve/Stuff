@@ -40,8 +40,9 @@ def assess(report, preview, returncode):
             return Comparison(True, "unsafe_omission")
     elif scope != "full":
         return Comparison()
-    elif preview and any(
-        not isinstance(info.get(key), list) for key in ("proposed", "effective")
+    elif preview and (
+        not isinstance(info.get("effective"), list)
+        or info["effective"] != info.get("proposed")
     ):
         # A failed object read still lets the selector request every bundle.
         # The merge checkout needs an inventory audit to check those assignments.

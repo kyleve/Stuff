@@ -13,13 +13,15 @@ from Tools.CI.Sources.ci_paths import (
     tool_checks,
 )
 from Tools.CI.Sources.web_selection import (
+    FLYOVER_COMMAND,
+    SCOPED_LINT,
     playwright_projects as playwright_projects,
     workspaces as workspaces,
 )
 
 
 def _command(suite: str) -> str:
-    commands = REGION_COMMANDS | tool_checks("all")
+    commands = REGION_COMMANDS | tool_checks("all") | SCOPED_LINT
     if suite in commands:
         return shlex.join(commands[suite])
     if suite.startswith("npm:"):
@@ -45,10 +47,8 @@ def _command(suite: str) -> str:
         "sf-symbols": "./sf-symbols --lint",
         "xcstrings": "./xcstrings --lint",
         "attribution": "./attribution --check",
-        "mosaic:eslint": "eslint Web/SubwayMosaic",
-        "mosaic:stylelint": "stylelint 'Web/SubwayMosaic/src/**/*.css'",
-        "flyover:command": "bash Apple/Shared/Flyover/Tools/Tests/flyover_test.sh",
-        "flyover:load-atlas": "bash Apple/Shared/Flyover/Tools/Tests/flyover_test.sh",
+        "flyover:command": shlex.join(FLYOVER_COMMAND),
+        "flyover:load-atlas": shlex.join(FLYOVER_COMMAND),
         "attribution:generator": "ruby Apple/Shared/CreditKit/Tools/Tests/generate_attribution_test.rb",
         "backup:upgrader": "ruby Apple/Apps/Where/Tools/Tests/upgrade_backup_test.rb",
         "PeriscopeMacrosTests": "./test --skip-architecture PeriscopeMacrosTests",
@@ -155,14 +155,22 @@ def assignment_errors(rows, required, ios, catalog, focused=()):
     return errors
 
 
-def assignments(root, report, trace, unsafe, *, audit, products=(), scopes=None):
-    from Tools.CI.Sources.ci_changes import full, path_inputs, with_regions
+def assignments(
+    root, report, trace, unsafe, *, audit, products=(), scopes=None, tools=None
+):
+    from Tools.CI.Sources.ci_changes import (
+        full,
+        path_inputs,
+        with_regions,
+        with_readers,
+    )
     from Tools.CI.Sources.ci_controls import controls
     from Tools.CI.Sources.ci_declarations import ownership_input
 
     jobs = json.loads((root / "Tools/CI/ci-validation-jobs.json").read_text())
     github, circle = jobs["github_actions"], jobs["circleci"]
     baseline = path_inputs(trace, unsafe=unsafe, scopes=scopes)
+    baseline = with_readers(baseline, tools)
     baseline = with_regions(
         baseline, {check for entry in trace.values() for check in entry["checks"]}
     )
@@ -239,7 +247,6 @@ def assignments(root, report, trace, unsafe, *, audit, products=(), scopes=None)
     return {
         "baseline": baseline.selection,
         "controls": controls(root, jobs, baseline),
-        "proposed": effective,
         "effective": effective,
         "repeated": {key: n for key, n in repeats.items() if n > 1},
         "omitted": sorted(set(all_ios) - repeats.keys()),
@@ -279,6 +286,7 @@ def _tool_rows(rows, tools):
 
 def project_consumers(root, suites, trace, *, revision, full):
     """Validate the union before presenting the jobs that will actually run."""
+    from Tools.CI.Sources.ci_changes import Decision
     from Tools.CI.Sources.ci_controls import select_tool_setup, web_controls
     from Tools.CI.Sources.ci_routing import group_names
     from Tools.CI.Sources.ci_observation import FLYOVER, PUBLICATION
@@ -287,9 +295,9 @@ def project_consumers(root, suites, trace, *, revision, full):
 
     tools = suites["tools"]
     full = full or suites["baseline"] in ("full", "nightly")
-    retained = (
-        suites["proposed"] if full else list(_tool_rows(suites["proposed"], tools))
-    )
+    retained = suites["effective"]
+    if not full:
+        retained = list(_tool_rows(retained, tools))
     active = {row["suite"] for row in retained}
     web = web_comparison(
         root,
@@ -300,18 +308,14 @@ def project_consumers(root, suites, trace, *, revision, full):
         publication=set(PUBLICATION) <= active,
         lint="npm:stuff-web-tooling:lint:web" in active,
     )
-    proposed = retained + web["proposed"]
+    effective = retained + web["proposed"]
     errors = projected_groups(
         tools,
-        proposed,
+        effective,
         required=any(
             TOOL_CHECKS.intersection(item["checks"]) for item in trace.values()
         )
-        or bool(
-            tools["required"]
-            and suites["baseline"]
-            in {"tools", "web", "architecture", "native", "full", "nightly"}
-        ),
+        or bool(tools["required"] and Decision(suites["baseline"], "").run_tools),
     )
     # Check direct site ownership independently of the reader graph. A
     # projection error must never turn a required worker into an empty proof.
@@ -329,7 +333,7 @@ def project_consumers(root, suites, trace, *, revision, full):
                     required.add(f"npm:{site}:{script}")
             for project in projects.get(site, ()):
                 required.add(f"npm:{site}:test:browser:{project}")
-    errors.extend(assignment_errors(proposed, required, set(), {}))
+    errors.extend(assignment_errors(effective, required, set(), {}))
     if not full:
         suites["controls"] = select_tool_setup(
             root, suites["controls"], group_names(tools), revision=revision
@@ -337,8 +341,7 @@ def project_consumers(root, suites, trace, *, revision, full):
     suites["controls"].extend(web_controls(web["worker"]))
     suites.update(
         web=web,
-        proposed=proposed,
-        effective=proposed,
+        effective=effective,
         omitted=sorted(set(suites["omitted"]) | set(web["omitted"])),
     )
     return errors
@@ -407,39 +410,41 @@ def native_omissions(report: dict) -> list[str]:
         focused = family_bundles("MrReview", *read_projects(root))
         if not focused or not selected <= focused <= native:
             return ["Focused job does not cover the native selection"]
-    for stage in ("proposed", "effective"):
-        rows = explanation.get(stage)
-        if not isinstance(rows, list):
-            incomplete = True
-            continue
-        valid = []
-        complete = True
-        for row in rows:
-            if not isinstance(row, dict) or not isinstance(row.get("suite"), str):
+    # Both fields carry one assignment in v1. A stale alias can disagree
+    # even when each list independently covers every required bundle.
+    rows = explanation.get("effective")
+    legacy = explanation.get("proposed")
+    if not isinstance(rows, list):
+        rows, legacy = legacy, rows
+    if not isinstance(rows, list):
+        raise ValueError("Missing native assignment evidence")
+    if not isinstance(legacy, list):
+        incomplete = True
+    elif rows != legacy:
+        errors.append("Conflicting proposed and effective CI assignments")
+    valid = []
+    complete = True
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(row.get("suite"), str):
+            complete = False
+        elif row["suite"] in native:
+            if all(
+                isinstance(row.get(k), str) for k in ("provider", "environment", "job")
+            ):
+                valid.append(row)
+            else:
                 complete = False
-            elif row["suite"] in native:
-                if all(
-                    isinstance(row.get(k), str)
-                    for k in ("provider", "environment", "job")
-                ):
-                    valid.append(row)
-                else:
-                    complete = False
-        # An unreadable row might contain a missing assignment, but cannot
-        # excuse an ineligible provider or an omission proven elsewhere.
-        incomplete |= not complete
-        errors.extend(
-            assignment_errors(
-                valid,
-                (selected | focused) if complete else (),
-                native,
-                catalog,
-                focused,
-            )
+    # An unreadable row might contain a missing assignment, but cannot
+    # excuse an ineligible provider or an omission proven elsewhere.
+    incomplete |= not complete
+    errors.extend(
+        assignment_errors(
+            valid, (selected | focused) if complete else (), native, catalog, focused
         )
-        if filtered:
-            for name in sorted({row["suite"] for row in valid} - selected):
-                errors.append(f"Missing selection for {name} in {stage} assignment")
+    )
+    if filtered:
+        for name in sorted({row["suite"] for row in valid} - selected):
+            errors.append(f"Missing selection for {name} in CI assignment")
     if incomplete and not errors:
         raise ValueError("Incomplete native assignment evidence")
     return errors

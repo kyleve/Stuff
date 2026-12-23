@@ -62,6 +62,8 @@ These rules also apply when changing a root command or installer that calls this
   Guards: [test_ci_changes.py](CI/Tests/test_ci_changes.py), [test_ci_circleci.py](CI/Tests/test_ci_circleci.py), and [test_ci_workflows.py](CI/Tests/test_ci_workflows.py).
 - Infer tool groups and web consumers across the original and changed trees. A deleted import can still affect its former consumer. Widen uncertain selections to all groups or all sites.
   Verify each selected language and group, including named publication tests where assigned. A language with no cases needs an explicit empty result.
+  Derive helper, shard and lint-rule checks from the verified groups and direct readers. Keep fixed command arguments shared with the preview. A wrapper's success cannot replace a missing child result.
+  Use `.ciconfig` only to add consumers. A declared suite never authorizes a skip. Keep compiler inputs in the same list the compiler reads.
   See [test_tool_consumers.py](CI/Tests/test_tool_consumers.py) and [test_ci_observation.py](CI/Tests/test_ci_observation.py).
 - Keep the web assignment independent of iOS selection. Run selected sites together on one CircleCI Mac. GitHub must recompute the assignment and match the setup, merge tree and job results for the same attempt. An empty assignment requires setup evidence and no web worker. Missing or contradictory evidence fails the required check.
   See [test_web_selection.py](CI/Tests/test_web_selection.py), [test_web_evidence.py](CI/Tests/test_web_evidence.py) and [test_ci_web_verifier.py](CI/Tests/test_ci_web_verifier.py).

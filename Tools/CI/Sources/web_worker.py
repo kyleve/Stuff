@@ -11,7 +11,6 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
-import shlex
 import signal
 import subprocess
 import sys
@@ -20,8 +19,7 @@ import threading
 import time
 
 from Tools.CI.Sources import ci_observation as observation, web_evidence as evidence
-from Tools.CI.Sources.ci_suites import _command
-from Tools.CI.Sources.web_selection import web_comparison
+from Tools.CI.Sources.web_selection import FLYOVER_COMMAND, SCOPED_LINT, web_comparison
 from Tools.repository import MOSAIC_WORKSPACE, repository_root
 
 
@@ -182,17 +180,9 @@ def execute(root, setup, env):
     if browsers:
         command(*NPX, "playwright", "install", "--only-shell", "chromium", "webkit")
 
-    for suite in ("mosaic:eslint", "mosaic:stylelint"):
+    for suite, args in SCOPED_LINT.items():
         if suite in expected:
-            command(
-                *OBSERVE,
-                "run",
-                suite,
-                *NPX,
-                *shlex.split(_command(suite)),
-                "--max-warnings",
-                "0",
-            )
+            command(*OBSERVE, "run", suite, *NPX, *args)
     for name in setup["sites"]:
         for script in ("check", "test:unit"):
             if f"npm:{name}:{script}" in expected:
@@ -208,7 +198,7 @@ def execute(root, setup, env):
             *OBSERVE,
             "run",
             "flyover:command",
-            *shlex.split(_command("flyover:command")),
+            *FLYOVER_COMMAND,
             CI_OBSERVE_SUITES="true",
             FLYOVER_UNITS_IN_WEB_JOB=str(
                 f"npm:{FLYOVER}:test:unit" in expected

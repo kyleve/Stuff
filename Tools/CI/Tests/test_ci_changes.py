@@ -154,8 +154,8 @@ class CIChangesTests(unittest.TestCase):
     def test_markdown_with_a_site_consumer_does_not_bypass_its_checks(self):
         for path, expected in (
             ("Web/InstallerKit/Guide.md", "native"),
-            ("Web/SubwayMosaic/tests/Guide.md", "mosaic"),
-            ("Web/Flyover/tests/Guide.md", "web"),
+            ("Web/SubwayMosaic/tests/Guide.md", "sites"),
+            ("Web/Flyover/tests/Guide.md", "tools"),
             ("Web/Flyover/README.md", "documentation"),
         ):
             with self.subTest(path=path):
@@ -232,9 +232,9 @@ class CIChangesTests(unittest.TestCase):
             ("Apple/Shared/CreditKit/Tools/Tests/Commands/graph_test.rb", "tools"),
             ("Apple/Apps/Example/Tools/Tests/Commands/test_archive.py", "tools"),
             ("Apple/Apps/Example/Kit/Tools/Tests/Commands/region_test.rb", "tools"),
-            ("Web/Flyover/src/pages/index.astro", "web"),
-            ("Web/Flyover/playwright.config.ts", "web"),
-            ("Web/Flyover/tests/browser/quality.spec.ts", "web"),
+            ("Web/Flyover/src/pages/index.astro", "tools"),
+            ("Web/Flyover/playwright.config.ts", "tools"),
+            ("Web/Flyover/tests/browser/quality.spec.ts", "tools"),
             (".bumper/Sources/Rules.swift", "architecture"),
             (".circleci/Tests/test_worker.py", "tools"),
             (".agents/skills/demo/agents/openai.yaml", "tools"),
@@ -264,6 +264,23 @@ class CIChangesTests(unittest.TestCase):
         self.repo.commit()
         self.assertEqual(self.decision(base=deleted).selection, "native")
 
+    def test_site_only_route_retains_non_site_readers(self):
+        site = "Web/SubwayMosaic/src/sign.ts"
+        self.repo.write(site, "original")
+        for reader in (
+            "Tools/Reports/Tests/test_weekly.py",
+            ".circleci/Tests/test_data.py",
+        ):
+            self.repo.write(reader, f'open("{site}").read()')
+        base = self.repo.commit()
+        self.repo.write(site, "revised")
+        self.repo.commit()
+        decision = self.decision(base=base)
+        self.assertEqual(decision.selection, "tools")
+        self.assertTrue(decision.run_tools)
+        self.assertEqual(decision.tool_groups, "all")
+        self.assertFalse(decision.run_native)
+
     def test_subway_mosaic_with_docs_selects_the_web_job(self):
         self.repo.write("Web/SubwayMosaic/README.md", "Guide")
         self.repo.commit()
@@ -282,14 +299,12 @@ class CIChangesTests(unittest.TestCase):
             self.repo.write(path, "change")
         self.repo.commit()
         result = self.decision()
-        self.assertEqual(result.selection, "mosaic")
+        self.assertEqual(result.selection, "sites")
         self.assertFalse(result.skip_validation or result.run_native)
         self.assertFalse(result.run_boundary_tests or result.run_installer_preflight)
-        self.assertNotEqual(self.decision(force=True).selection, "mosaic")
-        self.assertNotEqual(
-            self.decision(event="workflow_dispatch").selection, "mosaic"
-        )
-        self.assertNotEqual(self.decision(base="").selection, "mosaic")
+        self.assertNotEqual(self.decision(force=True).selection, "sites")
+        self.assertNotEqual(self.decision(event="workflow_dispatch").selection, "sites")
+        self.assertNotEqual(self.decision(base="").selection, "sites")
 
     def test_test_edits_and_specs_have_independent_owners(self):
         self.repo.write(
@@ -323,7 +338,7 @@ class CIChangesTests(unittest.TestCase):
         self.assertEqual(("Run",), result.tla_specs)
         for path, expected in (
             ("Apple/Apps/MrReview/App/Scene.swift", "review"),
-            ("Web/SubwayMosaic/src/app.ts", "mosaic"),
+            ("Web/SubwayMosaic/src/app.ts", "sites"),
             ("Apple/Apps/Where/WhereCore/Sources/Core.swift", "native"),
         ):
             with self.subTest(path=path):
@@ -511,7 +526,7 @@ class CIChangesTests(unittest.TestCase):
             ("Web/SubwayMosaicOther/src/app.ts", "native"),
             ("package-lock.json", "full"),
             ("eslint.config.mjs", "native"),
-            ("Web/Flyover/src/app.ts", "web"),
+            ("Web/Flyover/src/app.ts", "tools"),
             ("Apple/Apps/MrReview/App/Sources/Scene.swift", "native"),
             ("Tools/CI/Sources/ci_changes.py", "full"),
         ):
@@ -520,20 +535,20 @@ class CIChangesTests(unittest.TestCase):
         self.repo.write(editor, "sign")
         self.repo.git("mv", "app.py", "Web/SubwayMosaic/src/app.py")
         self.repo.commit()
-        self.assertNotEqual(self.decision().selection, "mosaic")
+        self.assertNotEqual(self.decision().selection, "sites")
 
     def test_mosaic_requires_regular_non_executable_files_on_both_sides(self):
         path = "Web/SubwayMosaic/src/app.ts"
         self.repo.write(path, "script")
         (self.repo.root / path).chmod(0o755)
         base = self.repo.commit()
-        self.assertNotEqual(self.decision().selection, "mosaic")
+        self.assertNotEqual(self.decision().selection, "sites")
         (self.repo.root / path).chmod(0o644)
         self.repo.commit()
-        self.assertNotEqual(self.decision(base=base).selection, "mosaic")
+        self.assertNotEqual(self.decision(base=base).selection, "sites")
         (self.repo.root / "Web/SubwayMosaic/src/link").symlink_to("../../../app.py")
         self.repo.commit()
-        self.assertNotEqual(self.decision().selection, "mosaic")
+        self.assertNotEqual(self.decision().selection, "sites")
 
     def test_missing_product_runner_keeps_full_validation(self):
         self.repo.git("rm", "Apple/Apps/MrReview/Tools/test.rb")
@@ -978,9 +993,8 @@ class CIChangesTests(unittest.TestCase):
         for decision in (
             ci_changes.full(""),
             ci_changes.Decision("native", "", ("A", "B")),
-            ci_changes.Decision("mosaic", ""),
+            ci_changes.Decision("sites", ""),
             ci_changes.Decision("tools", ""),
-            ci_changes.Decision("web", ""),
             ci_changes.Decision("architecture", ""),
             ci_changes.Decision("tools", "", ("Run",)),
             ci_changes.Decision("independent", "", ("Run",)),

@@ -465,11 +465,21 @@ class SelectionTests(SelectionFixture):
         self.assertEqual(actual["requested"], "full")
         self.assertIsNone(actual["report"])
 
+    def test_disagreeing_commands_cannot_authorize_native_filtering(self):
+        self.report["explanation"]["proposed"][0]["command"] = "./test OtherTests"
+        self.preview.return_value = json.dumps(self.report)
+        actual = self.build()
+        self.assertTrue(actual["violation"])
+        self.assertEqual(actual["assignment"], self.full)
+        self.assertIn("Conflicting proposed and effective", self.builder_diagnostics)
+
     def test_full_baseline_can_assign_more_than_the_graph_selected(self):
         self.propose(*self.full["units"], *self.full["snapshots"])
         all_rows = self.report["explanation"]["effective"]
         self.propose("AppTests")
-        self.report["explanation"].update(baseline="full", effective=all_rows)
+        self.report["explanation"].update(
+            baseline="full", proposed=all_rows, effective=all_rows
+        )
         self.preview.return_value = json.dumps(self.report)
         actual = self.build()
         self.assertFalse(actual["violation"])
@@ -481,7 +491,9 @@ class SelectionTests(SelectionFixture):
         all_rows = self.report["explanation"]["effective"]
         self.propose()
         self.report["mode"] = "empty"
-        self.report["explanation"].update(baseline="native", effective=all_rows)
+        self.report["explanation"].update(
+            baseline="native", proposed=all_rows, effective=all_rows
+        )
         self.assertFalse(selection.preview_violation(self.report))
         self.preview.return_value = json.dumps(self.report)
         actual = self.build()
