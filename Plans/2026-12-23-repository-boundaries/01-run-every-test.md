@@ -1,6 +1,6 @@
 # 01 · Run every test
 
-- Status: executing
+- Status: complete
 - Depends on: None
 - Shared context: [Overview](README.md)
 
@@ -78,10 +78,25 @@ December 23. Removed the main archive filter and the planner’s Mac dependency.
 
 December 23. Removed selection diagnostics and controls. All 37 offline report tests passed using system Python with the unconfigured mise shim removed from PATH. A read-only five-week preview reproduced the published PR economics, workflow costs and GitHub runtime through December 20, including $495.64 across 177 PR checks in the last week.
 
-December 23. Local site runs found 141 workspace cases and two loader cases. Playwright reported 199 passes and five skips in Flyover and 160 passes in Mosaic. The production fixture script reflected a one-line color change on each of its 12 pages. CircleCI validated the static configuration. The first local native run finished both schemes but an edit to the running script broke the trailing summary. The verifier matched all 3,315 unit and 93 snapshot results after conversion and local repartitioning. A second unchanged `./test --record never --review` exited successfully on iPhone 17 with iOS 27.2. It ran the 108 model configurations, 36 architecture tests, 28 macro tests, Flyover command checks and the attribution and backup regressions. Native results contained 3,313 passing units, two operator skips and 93 passing snapshots. Replaying the second run matched 24 unit bundles and 85 snapshot suites across the four workers, including an empty fourth worker. No reference changes.
+### Local cutover verification, December 23
 
-December 23. Cutover `200e02f32`. Passed 589 Python and 157 Ruby tool tests, 17 GIS tests, 27 CircleCI helper tests, the shard check, lint including eight regression cases, guidance, attribution and diff checks. Review exposed gaps in empty-suite detection, mixed worker attempts and browser discovery. Breaking a fourth workspace's browser script, omitting a test group or mixing job attempts now fails validation. The local replay checks the result files and worker contract. It cannot demonstrate the hosted workspace transfer.
+- **Sites.** All 141 workspace cases and two loader cases passed. Playwright reported 199 passes and five skips in Flyover and 160 passes in Mosaic. The production fixture script reflected a one-line color change on all 12 pages.
+- **Native command.** Both schemes finished on the first run. Editing the script during that run interrupted its summary. A second unchanged `./test --record never --review` passed on iPhone 17 with iOS 27.2, including 108 model configurations, 36 architecture tests, 28 macro tests, Flyover command checks, two attribution and 37 backup cases.
+- **Results.** Replayed both runs through the converter and verifier. Each had 3,313 passing units, two operator skips and 93 passing snapshots. Splitting the results locally covered 24 unit bundles and 85 snapshot suites including an empty fourth shard.
+- **Image review.** No reference files changed. The second run recorded 325 image differences within the existing tolerances and eight intentional missing-reference probes. The seven installer comparisons with differences matched the first run's pixel counts. [The WebKit input in the built bundle](experiments.md#can-the-installer-site-consume-an-artifact) matched the staged prototype.
+- **Tools and CI.** Passed 589 Python and 157 Ruby tool tests, 17 GIS tests, 27 CircleCI helper tests, the shard check, lint including eight regression cases, guidance, attribution, CircleCI config validation and diff checks.
+- **Review.** The fixes in `200e02f32` cover empty suites, mixed worker attempts and browser discovery. Breaking a fourth workspace's browser script, omitting a required test group or mixing snapshot job attempts now fails validation.
+
+## Hosted verification
+
+[PR #819](https://github.com/kyleve/Stuff/pull/819) delivered [the reviewed revision](README.md#review-and-delivery) on December 23. All six protected checks passed on `95005b342` against `04ee60039`. GitHub's proposed merge was `cceb1015b`.
+
+- [Actions](https://github.com/kyleve/Stuff/actions/runs/51446377903) finished in 11m 21s. The logs confirmed the local tool, GIS, model, helper, architecture and host totals. Both unsigned controller checks passed. The required tools result followed both the models and repository tools jobs.
+- [CircleCI](https://app.circleci.com/workflow/6bd5f224-5ff0-4362-96fb-bef596f932ed) finished in 15m 47s. The recorded class, case name and outcome matched all 3,315 local unit and 93 snapshot records. All nine browser projects also matched by project, spec and result. The three nonempty assignments covered 37, 21 and 27 snapshot suites in 39, 25 and 29 cases. The [verifier](https://app.circleci.com/workflow/6bd5f224-5ff0-4362-96fb-bef596f932ed/job/d0efd0ac-0d52-4640-ac56-86c4e6b7f733) required the fourth worker's empty result.
+- CircleCI Insights reported 10,235 compute credits for **web and native combined**. That is about $6.14 at [the report's historical rate](../../CI_COST.md#machines-and-rates). It excludes storage, GitHub and distribution. The four earlier figures above cover native validation only. This is one observation, insufficient to estimate savings.
+
+The [trusted planner](https://github.com/kyleve/Stuff/actions/runs/51446378118) ran from main on this unlabelled PR and correctly skipped distribution and retirement. The changed main planner was tested offline. Upper stacks, opt-out, main, schedules and manual triggers were checked in command and workflow tests or by inspection. We did not push to main, exercise signing, change required checks or deploy.
 
 ## Resume point
 
-Inspect hosted results and record the publication and limits.
+Keep full validation during follow-up work. Use [07](07-circleci-macos.md) for the proposed provider move and [08](08-affected-checks.md) for any future change to coverage.

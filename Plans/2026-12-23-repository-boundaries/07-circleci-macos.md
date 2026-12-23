@@ -20,6 +20,12 @@ A PR to main has one unambiguous set of required checks, no untrusted access to 
 
 Keep GitHub Linux for the current web lint, provider orchestration, trusted release decisions and Pages. Keep the scheduled audience builds, unsigned capture and signed archives separate on CircleCI. Share ordinary download caches only where permitted. Never import a PR's tools or caches into a privileged job.
 
+## A baseline for the first move
+
+In [the first hosted tool job](https://github.com/kyleve/Stuff/actions/runs/51446377903/job/158976464018), npm took 60 seconds and Bundler took 47. Running the Python and Ruby suites took another 8 minutes 21 seconds. The GIS environment, CircleCI helper tests and snapshot plan ran separately in that job. The [model checks](https://github.com/kyleve/Stuff/actions/runs/51446377903/job/158976463975) ran in parallel on Linux in 2 minutes 59 seconds.
+
+Try the complete repository tools job first. Compare the same revision, suite identities, tool versions and installation steps. Measure cold and warm installs separately. A faster machine can change test time without improving setup. A saving on this job can leave the total wait unchanged if the simulator tests finish last. One run is a starting point for that comparison.
+
 ## How to change required checks
 
 The [six current contexts](01-run-every-test.md#how-it-works) are real merge requirements. Record the owning app and exact names. Prove the new jobs first on the same revision as the originals. Check red, canceled, missing and retried results as well as green. A skipped Actions job cannot stand in for a missing CircleCI result.
@@ -28,6 +34,6 @@ Coordinate the provider trigger and branch protection change with the owner. Req
 
 ## Refinement trigger and resume point
 
-Once the reset has hosted evidence, compare elapsed time, queueing, credits and macOS minutes per PR. Verify how the [stack base](https://docs.github.com/en/pull-requests/reference/stacked-pull-requests) and immediate base reach each provider. Verify real trigger and check names [under Q-13](README.md#questions-and-resolutions) before changing a trigger or requirement. This work can proceed independently of the other products after the first follow-up.
+Extend the [first hosted comparison](01-run-every-test.md#hosted-verification) with elapsed time, queueing, credits and macOS minutes per PR on the proposed providers. Verify how the [stack base](https://docs.github.com/en/pull-requests/reference/stacked-pull-requests) and immediate base reach each provider. Verify real trigger and check names [under Q-13](README.md#questions-and-resolutions) before changing a trigger or requirement. This work can proceed independently of the other products after the first follow-up.
 
 [US-01, US-02 and R-01, R-03, R-06](README.md#requirements) apply. Respect [X-01–03](README.md#not-required-and-explicitly-avoided). The reset retains existing providers. No settings changed or migration started.

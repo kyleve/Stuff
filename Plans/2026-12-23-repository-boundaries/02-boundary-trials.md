@@ -1,6 +1,6 @@
 # 02 · Test module boundaries
 
-- Status: executing
+- Status: complete
 - Depends on: None. The reset and this investigation share a source baseline.
 - Shared context: [Overview](README.md)
 
@@ -49,6 +49,8 @@ December 23. Measured [the three trees](inventory.md#what-is-actually-tangled) a
 
 December 23. The [review](README.md#plan-review) checked the conclusions against the sources and recomputed the figure. The worktree contains no prototype dependency, lockfile or reference change. Discarded the trial projects, package installations and staged sites. The [reproduction notes](experiments.md) preserve the inputs and controls.
 
+[PR #819](https://github.com/kyleve/Stuff/pull/819) published [the reviewed revision](README.md#review-and-delivery) with 01. The implementation at `95005b342` reproduced the same test identities in the [hosted comparison](01-run-every-test.md#hosted-verification). This validates full execution for this PR. The missed readers in the trial still preclude using a task graph alone to skip work.
+
 ## Resume point
 
-Record publication with 01. Keep the later outlines unimplemented.
+Begin with [03](03-installer-handoff.md#refinement-trigger-and-resume-point) when the owner requests the next phase. The installer proof is the smallest step that puts a real input under the control of its consumer.

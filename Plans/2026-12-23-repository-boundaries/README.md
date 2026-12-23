@@ -12,7 +12,7 @@ There is a reason to do this before buying a scheduler. Changing one Flyover col
 
 Updated December 23, 2026 against `04ee60039`. The owner requested the reset, research and disposable prototypes as the unmerged foundation of a new stack. This series follows [STU-407](https://linear.app/kve/issue/STU-407), [the earlier ownership plan](../2026-12-22-repository-ownership/README.md) and [#814](https://github.com/kyleve/Stuff/pull/814). [#818](https://github.com/kyleve/Stuff/pull/818) at `56df6b148` moves the shipping host into `App/` and groups tool code under `Sources/` beside `Tests/`. Evaluate those conventions independently. No authorization to land this change, implement the proposed reorganizations or switch selection on.
 
-The reset is on `codex/rebuild-repo-test-boundaries`, based on `main`. Local validation, trials and review are complete. Next, publish both deliveries together and inspect hosted results. [01](01-run-every-test.md#resume-point) and [02](02-boundary-trials.md#resume-point) own the individual records.
+[PR #819](https://github.com/kyleve/Stuff/pull/819) is the open stack base on `main`. [01](01-run-every-test.md#hosted-verification) and [02](02-boundary-trials.md#progress-and-execution-record) are complete. The owner chose [03](03-installer-handoff.md#refinement-trigger-and-resume-point) for the next planning horizon. Leave it as an outline until requested. Start by inventorying active callers under [Q-10](#questions-and-resolutions). No implementation of the outlines is authorized.
 
 ## User stories
 
@@ -70,7 +70,7 @@ Keep [SwiftPM](../../Package.swift), [Tuist](../../Workspace.swift) and [npm wor
 
 ## Execution order and planning horizon
 
-Only [01](01-run-every-test.md) and [02](02-boundary-trials.md) are detailed and authorized. They share a source baseline and can be reviewed independently. Use [03](03-installer-handoff.md) to test the next design before standardizing it. A later outline may need several small PRs. No step needs to grow to cover the whole repository.
+Only [01](01-run-every-test.md) and [02](02-boundary-trials.md) were detailed and authorized for delivery. They share a source baseline and can be reviewed independently. Use [03](03-installer-handoff.md) to test the next design before standardizing it. A later outline may need several small PRs. No step needs to grow to cover the whole repository.
 
 | Proposed order | Stopping point |
 | --- | --- |
@@ -113,4 +113,4 @@ The second review covered both results and the six outlines. The independent rea
 
 ## Review and delivery
 
-Revision `6f1f72e0-a81f-455c-9fd7-27ae8f5392a9` began in [the reviewed plan](https://github.com/kyleve/Stuff/commit/fcc478d6ba4799ba765a4ef4c7d57801a4627b0d). Publication pending.
+Revision `6f1f72e0-a81f-455c-9fd7-27ae8f5392a9` began in [the reviewed plan](https://github.com/kyleve/Stuff/commit/fcc478d6ba4799ba765a4ef4c7d57801a4627b0d). [PR #819](https://github.com/kyleve/Stuff/pull/819) delivers 01 and 02. The [first verified head](https://github.com/kyleve/Stuff/tree/95005b342c42ccafa4a69abc844c18e290f707e8) contains the reset and proposal. The PR stays open as a base for further work. [STU-407](https://linear.app/kve/issue/STU-407) remains In Review because selective execution is still an open problem.

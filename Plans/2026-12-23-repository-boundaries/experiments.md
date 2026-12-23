@@ -33,7 +33,9 @@ flowchart TB
 | Change only the installer page color from `#f5f5f7` to `#196283` in the original renderer | All 12 pages contained the new CSS. |
 | Separately add a temporary Flyover stylesheet import to the original installer layout and change Flyover's accent | All 12 pages changed. The native fixture depends on what the renderer can read. |
 
-The output SHA-256 was `f9e06371df17e21104b2263b90da75f71a7b8bcb3e5012cb3ca56f4b1aa7fd30` in both runs. The intermediate directory had 92 files totalling 10,225,478 bytes. It included repeated per-scenario assets. Keep this temporary on a worker until moving it between machines shows a benefit.
+The output SHA-256 was `f9e06371df17e21104b2263b90da75f71a7b8bcb3e5012cb3ca56f4b1aa7fd30` in both runs. The `InstallerSiteSnapshots.json` actually embedded in `ToolsSnapshotTests.xctest` by the full native run had the same length, page count and digest. To check this, take the generated file path from the snapshot build log and run `shasum -a 256` on it. The comparison is of the input to WebKit. Actual screen captures use the existing image tolerances.
+
+The intermediate directory had 92 files totalling 10,225,478 bytes. It included repeated per-scenario assets. Keep this temporary on a worker until moving it between machines shows a benefit.
 
 ### Reproduce the handoff
 
