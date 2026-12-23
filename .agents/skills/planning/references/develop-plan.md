@@ -24,6 +24,12 @@ Use [the question loop](#resolve-questions) for decisions affecting behavior, sc
 Technical evidence establishes constraints, not product preferences. Ask about material product choices unless existing answers or explicit delegation cover them; resolve routine implementation details within those choices.
 Record delegation scope and the decisions made within it. Distinguish proposals, user answers, and delegated selections.
 
+## Examine the existing design
+
+Before choosing an approach or ordering deliverables, follow [architecture and prework](../../../../.agents/references/architecture.md#before-choosing-a-design), including early independent input for substantial work.
+In Discovery, use a concrete change to explain any structural obstacle and what prework could eliminate. Record material tradeoffs with [the decision](../../../../Plans/AGENTS.md#structure-and-ownership) and route scope choices through [the question loop](#resolve-questions).
+On revision or refinement, revisit assumptions affected by changed requirements, evidence or decisions.
+
 ## Research the unknowns
 
 Tie technical questions to the requirements or decisions they affect.
@@ -59,12 +65,13 @@ Use the [question register and statuses](../../../../Plans/AGENTS.md#questions) 
 1. Reuse the existing question ID for the same decision. Resolve factual questions from available evidence before asking the user.
    Ask a small batch of remaining questions, with concrete options and trade-offs, prioritizing blockers. Reuse applicable answers.
 2. Record each answer's source and date; link GitHub comments. Mark complete answers `answered`, leaving partial or conflicting answers `open` with the remaining uncertainty.
-3. Integrate through [Apply a revision](revise-plan.md). Link its affected sections and review result before closing the question.
+3. Integrate through [Apply a revision](revise-plan.md). Link the affected sections and the returned review result before closing the question.
+   If closing it removes a blocker, use that review to reassess readiness.
    For a question that no longer applies, record the scope decision that removed it.
    During product discovery, reflect the emerging workflow and consequential assumptions to the user after each answer batch. Ask another focused batch only if material choices remain; no minimum number of questions or rounds is required.
 4. Apply the contract's deferral rules. File work outside the series through todo-triage; keep current-horizon plans blocked where the answer is still required.
    A later question also blocks earlier work that embeds its answer in a model, API, or acceptance criterion. Independently testable groundwork does not bypass that product dependency.
-5. [Review the plan](#review-the-plan) after integration. Reopen invalidated answers or due deferrals, retaining their history; repeat only affected research and review.
+5. Reopen invalidated answers or due deferrals and retain their history. Repeat only the research and review that later changes invalidate.
 6. While input is pending, continue independent work. Do not spin, repeat answered questions, or treat elapsed time as an answer.
    Return unresolved questions with their next actions.
 
@@ -73,7 +80,8 @@ Use the [question register and statuses](../../../../Plans/AGENTS.md#questions) 
 Select the planning horizon's size and order from the evidence and requested scope.
 When plausible first deliverables validate different product assumptions, resolve delivery priority through existing answers, explicit delegation, or a focused question before detailing it.
 Use [the plan template](../assets/plan.md) for that horizon and [the outline template](../assets/outline.md) for later selected work.
-Split at independently verifiable deliverables, keeping setup and documentation with the deliverable that needs them.
+Split at independently verifiable deliverables, including substantial prework. Give such prework an ordinary numbered plan, link it from its dependents and show how to verify both the simplification and preserved behavior.
+Keep smaller cleanup, setup and documentation with the deliverable that needs them.
 Apply the contract's requirement mapping, dependencies, and [design requirements](../../../../Plans/AGENTS.md#reviewable-design).
 Prefer sequential execution unless independent work benefits materially from parallel execution, within session delegation rules.
 Write concrete steps for the current horizon: affected paths, interfaces, observable outcomes, repository-relative commands/working directories, and recovery from partial operations.
@@ -109,9 +117,10 @@ Check later outlines against the [rolling-wave contract](../../../../Plans/AGENT
 
 - Trace stories through requirements, deliverables, and acceptance. Find unowned requirements, unnecessary steps, scope additions, and contradictions with exclusions or decisions.
 - Compare the design with source, module boundaries, supported versions, and evidence. Trace ownership and interfaces through the steps and any sketches. Check failure, cancellation, persistence, and recovery paths where they affect a requirement.
+- Rehearse the next similar change against the proposal. Did the plan miss useful prework? Does each proposed prerequisite remove a concrete obstacle without settling an open product choice?
 - For ordering risks, revisit [protocol verification](#assess-protocol-verification). Check that the plan covers affected models and carries design assumptions into implementation checks.
 - Would a simpler implementation that fulfills the story fail an acceptance check? Write the criterion around the observable outcome. Require a specific representation when a consumer or explicit contract depends on it, such as a released backup format. Put checks specific to the chosen design in its implementation verification.
-- Verify that the proposed checks distinguish success from failure and cover material constraints. Experiment acceptance measures evidence, not whether the hypothesis succeeds.
+- Verify that the proposed checks distinguish success from failure and cover material constraints. Can the chosen [test boundaries](../../../../.agents/references/test-design.md) expose the relevant failures? Experiment acceptance measures evidence, not whether the hypothesis succeeds.
 - Follow each focus link and verify any excerpt against the exact passage. Inspect drawings and Mermaid at narrow and wide sizes. Compare labels, paths, source data and fallback prose with the decision and acceptance checks. Report anything you could not render or verify. Swift pseudocode is not compilation evidence.
 - Read as an executor without prior chat context. Find missing prerequisites or decisions; distinguish deliberate later uncertainty from questions that block earlier work.
 
@@ -129,8 +138,8 @@ Return to the caller without publishing; initial development returns to [Create 
 After a deliverable completes, a refinement trigger occurs, or the user requests refinement:
 
 1. Read actual outcomes, verification evidence, source changes, and feedback. Integrate experiment conclusions with their limits; reopen invalidated questions.
-2. Reconsider order, dependencies, and assumptions within the authorized scope. Use [Apply a revision](revise-plan.md) for splits or supersession.
+2. Revisit affected discovery and [examine the existing design](#examine-the-existing-design) before settling the next approach, order and dependencies within the authorized scope. Use [Apply a revision](revise-plan.md) for splits or supersession.
 3. Record the next horizon, evidence, and selection reason. If a required trigger is pending, record its next action and continue only independent work.
 4. Mark selected outlines `draft` and expand the same files with executable sections. Preserve decisions, question links and history. Reorganize the explanation around the choices the reader can now judge.
-   Repeat affected discovery, research, question integration, and review. Record blockers when required evidence is unavailable.
+   Repeat affected research, question integration, and review. Record blockers when required evidence is unavailable.
 5. Return reviewed plans and pending questions to the caller for checkpoint and publication. Implementation still requires existing authorization and readiness.

@@ -4,14 +4,14 @@ Choose only the examples that could expose a mistake in this diff. Linked owners
 
 ## Ordinary path
 
-- **Enum decisions.** Add a hypothetical case, including to a nested failure reason. Does the compiler flag each [decision](../../../../.agents/references/swift-conventions.md#types-state-and-api-design), such as whether to show Retry? Equality checks and `if case` or `guard case` fallbacks can silently exclude new cases. Distinguish these decisions from extracting one event's payload.
+- **[Exhaustive decisions](../../../../.agents/references/modeling-state.md#what-happens-when-a-case-is-added).** Add a hypothetical case, including to a nested failure reason. Which check catches an omitted decision, such as whether to show Retry? In [Swift](../../../../.agents/references/swift-conventions.md#types-state-and-api-design), equality checks and `if case` or `guard case` fallbacks can silently exclude new cases. Distinguish these decisions from extracting one event's payload.
 - **Where labels.** Follow app-authored text from the helper, even in Core, to its [module catalog](../../../../Apple/Apps/Where/Guidance/presentation.md#localization). User-entered names and unknown hardware identifiers display verbatim. `./xcstrings --lint` checks serialization only.
-- **Tests that fail on call N.** Trigger the failure at the event N represents and assert the outcome. In [share tests](../../../../Apple/Apps/Where/WhereCore/Tests/SharedEvidenceWriterTests.swift), losing access before opening the store and after staging an attachment exercise different guarantees. Keep counts when they are the requirement, as with retry limits.
+- **[Tests that fail on call N](../../../../.agents/references/test-design.md#when-setup-overwhelms-the-behavior).** In the [share tests](../../../../Apple/Apps/Where/WhereCore/Tests/SharedEvidenceWriterTests.swift), does access fail before the store opens or after the writer stages an attachment? The second case checks that no staged data survives the failed save.
 
 ## Domain types and state
 
-- **[Value semantics](../../../../.agents/references/swift-conventions.md#types-state-and-api-design).** Mutate a copy with reference-backed storage. Does the original still read the old value? See [BTraits copy independence](../../../../Apple/Shared/Broadway/BroadwayCore/Tests/BTraitsTests.swift).
-- **[State transitions](../../../../.agents/references/swift-conventions.md#modeling-state).** Can a superseded request replace newer data for the same entity? Can a failed refresh lose the last result or original error? [UpdateModelTests](../../../../Apple/Shared/InstallerKit/Tests/UpdateModelTests.swift) exercises both orderings.
+- **[Value semantics](../../../../.agents/references/api-design.md#what-must-the-caller-distinguish).** Mutate a copy with shared storage, such as a nested collection. Does the original still read the old value? See [BTraits copy independence](../../../../Apple/Shared/Broadway/BroadwayCore/Tests/BTraitsTests.swift).
+- **[State transitions](../../../../.agents/references/modeling-state.md#who-can-change-the-state).** Can a superseded request replace newer data for the same entity? Can a failed refresh lose the last result or original error? [UpdateModelTests](../../../../Apple/Shared/InstallerKit/Tests/UpdateModelTests.swift) exercises both orderings.
 
 ## Mounted views and interrupted transitions
 
@@ -35,7 +35,7 @@ Challenge a [flight cutoff](../../../../Apple/Apps/Where/WhereCore/Sources/DataR
 ## Dates and persisted data
 
 - Check [logical days](../../../../Apple/Apps/Where/Guidance/dates.md#dates) across [time zones](../../../../Apple/Apps/Where/WhereCore/Tests/CalendarDayTests.swift) and with a non-Gregorian device calendar. [Calendar lint](../../../../.bumper/RULES.md#gregorian-calendar) misses implicit `.current` arguments.
-- When a [wire format](../../../../.agents/references/swift-conventions.md#persistence-and-wire-formats) changes, who reads old data? [Where transforms backups externally](../../../../Apple/Apps/Where/WhereCore/AGENTS.md#persistence-and-generations). [Periscope keeps historical records raw](../../../../Apple/Shared/Periscope/PeriscopeCore/AGENTS.md#durability-and-recovery).
+- When a [wire format](../../../../.agents/references/api-design.md#which-readers-depend-on-the-format) changes, who reads old data? [Where transforms backups externally](../../../../Apple/Apps/Where/WhereCore/AGENTS.md#persistence-and-generations). [Periscope keeps historical records raw](../../../../Apple/Shared/Periscope/PeriscopeCore/AGENTS.md#durability-and-recovery).
 
 ## UI structure and Broadway
 

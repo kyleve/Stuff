@@ -10,8 +10,8 @@ Use the [planning skill](../.agents/skills/planning/SKILL.md) to create, review,
   For inserted work, use an ordered suffix such as `01a-prerequisite.md` and update the overview.
 - Keep execution order in the overview and explicit dependency links in each plan.
   Dependencies must exist and form an acyclic graph.
-- Each numbered plan owns its status, progress, evidence, and resume point.
-  The overview owns shared context, decisions, and the operation checkpoint.
+- Each numbered plan owns its status, progress, evidence and resume point. The overview owns shared context and the operation checkpoint.
+- Record a decision and its rationale once. Use the numbered plan's **Decisions and revisions** for local choices and the overview's **Shared decisions** for choices affecting multiple plans.
 - Track plans and concise execution records in Git.
   Keep completed plans at their original paths.
 - When scope changes, preserve completed history.
@@ -58,7 +58,7 @@ An experiment uses the same plan lifecycle and records evidence for a decision r
 Define its question, method, bounded effort, evidence criteria, and prototype cleanup or retention before readiness.
 A supported negative result can complete an experiment. An inconclusive result completes it only if its acceptance criteria allow that outcome.
 The unknown being investigated does not block the experiment when its method and execution prerequisites are ready.
-Record the result, limitations, and resulting decision before refining dependent work.
+Before refining dependent work, record the result and its limitations. Link the decision it supports or the question it leaves open.
 An experiment's completion does not establish feasibility or satisfy downstream product requirements by itself.
 Keep affected questions and plans unresolved until the evidence supports their required decisions.
 
@@ -108,7 +108,7 @@ Use tables for lookups and comparisons. When a cell needs a paragraph of reasoni
 - Give user stories, requirements, and exclusions stable IDs within each series.
   Keep shared definitions in the overview and link them from each implementing plan.
   Map requirements to deliverables and intended outcomes, with detailed acceptance criteria before readiness.
-- Start with the change at the existing owner when there is one. Include a Mermaid flow or high-level Swift sketch when it helps a reviewer judge ownership, ordering, or data flow.
+- Start with the existing owner when there is one. If ownership should change, explain why and how callers migrate. Include a Mermaid flow or high-level Swift sketch when it helps a reviewer judge ownership, ordering, or data flow.
   In outlines, sketch only known boundaries and link questions for deliberately unresolved design details.
   Label existing components, proposed components, and omitted details.
 - State what is not required and what implementation approaches are explicitly avoided.
