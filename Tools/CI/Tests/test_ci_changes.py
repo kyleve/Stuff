@@ -627,6 +627,8 @@ class CIChangesTests(unittest.TestCase):
             ("Apple/Apps/MrReviewOther/file", "native"),
             ("MrReview/App/Sources/Scene.swift", "native"),
             ("mr-review-extra", "native"),
+            (".circleci/mr_review_tests.py", "full"),
+            ("Tools/Testing/Sources/mr_review_tests.py", "full"),
             ("Tools/CI/Sources/ci_paths.py", "full"),
             ("Where/Resources/Example.md", "native"),
             ("package-lock.json", "full"),

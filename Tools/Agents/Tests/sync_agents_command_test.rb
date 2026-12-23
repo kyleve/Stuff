@@ -10,22 +10,18 @@ require_relative "../../repository"
 
 class SyncAgentsCommandTest < Minitest::Test
   REPOSITORY = Repository.root(__FILE__)
+  INPUTS = File.readlines(__FILE__.sub(/\.rb\z/, ".inputs.txt"), chomp: true).freeze
 
   def setup
     @root = Dir.mktmpdir("sync agents ü ")
-    FileUtils.mkdir_p([File.join(@root, ".git"), File.join(@root, "Tools"), File.join(@root, ".agents", "skills", "example")])
+    FileUtils.mkdir_p([File.join(@root, ".git"), File.join(@root, ".agents", "skills", "example")])
     _, error, status = Open3.capture3("git", "init", "-q", @root)
     raise error unless status.success?
     File.write(File.join(@root, "AGENTS.md"), "# Root\n")
-    %w[sync-agents check-agents].each { |name| FileUtils.cp(File.join(REPOSITORY, name), @root) }
-    %w[repository file_transaction agent_skill agent_skill_installer agent_files agent_markdown agent_guidance agent_compatibility].each do |name|
-      directory = case name
-      when "repository" then "Tools"
-      when "file_transaction" then "Tools/Shared/FileTransaction/Sources"
-      else "Tools/Agents/Sources"
-      end
-      FileUtils.mkdir_p(File.join(@root, directory))
-      FileUtils.cp(File.join(REPOSITORY, directory, "#{name}.rb"), File.join(@root, directory))
+    INPUTS.each do |relative|
+      destination = File.join(@root, relative)
+      FileUtils.mkdir_p(File.dirname(destination))
+      FileUtils.cp(File.join(REPOSITORY, relative), destination)
     end
     @manifest = File.join(@root, ".agents", "external-skills.json")
     File.write(@manifest, JSON.generate("example" => { "repo" => "owner/repo", "path" => "example", "ref" => "123" }))

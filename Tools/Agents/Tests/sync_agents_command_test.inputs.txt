@@ -1,0 +1,11 @@
+Tools/Agents/Sources/agent_compatibility.rb
+Tools/Agents/Sources/agent_files.rb
+Tools/Agents/Sources/agent_guidance.rb
+Tools/Agents/Sources/agent_markdown.rb
+Tools/Agents/Sources/agent_skill.rb
+Tools/Agents/Sources/agent_skill_installer.rb
+Tools/Agents/Sources/sync_agents.rb
+Tools/Shared/FileTransaction/Sources/file_transaction.rb
+Tools/repository.rb
+check-agents
+sync-agents

@@ -13,7 +13,9 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
-import test_artifacts
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from Tools.Testing.Sources import test_artifacts
 from Tools.TLA.Manifest.Sources.tla_selection import TLA_SPEC_NAME
 from Tools.Testing.Sources.grouped_tests import GroupedTestSuites
 from Tools.repository import repository_root

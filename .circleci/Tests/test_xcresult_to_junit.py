@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Tests for the CircleCI JUnit converter."""
 
-import importlib.util
 import json
 import os
 import pathlib
@@ -12,11 +11,14 @@ import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
+if __name__ == "__main__":
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
 
-SCRIPT = pathlib.Path(__file__).parents[1] / "xcresult_to_junit.py"
-SPEC = importlib.util.spec_from_file_location("xcresult_to_junit", SCRIPT)
-MODULE = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(MODULE)
+from Tools.repository import repository_root
+from Tools.Testing.Sources import xcresult_to_junit
+
+
+SCRIPT = repository_root(__file__) / ".circleci" / "xcresult_to_junit.py"
 
 
 class JUnitTests(unittest.TestCase):
@@ -100,14 +102,16 @@ class JUnitTests(unittest.TestCase):
                 }
             ]
         }
-        with patch.object(MODULE.subprocess, "run") as run:
+        with patch.object(xcresult_to_junit.subprocess, "run") as run:
             run.return_value.returncode = 0
             run.return_value.stdout = json.dumps(document)
-            cases = MODULE.test_cases_in(pathlib.Path("result.xcresult"), None)
+            cases = xcresult_to_junit.test_cases_in(
+                pathlib.Path("result.xcresult"), None
+            )
 
         with tempfile.TemporaryDirectory() as directory:
             output = pathlib.Path(directory) / "results.xml"
-            MODULE.write_junit(cases, output)
+            xcresult_to_junit.write_junit(cases, output)
             records = ET.parse(output).findall("./testsuite/testcase")
             self.assertEqual(len(records), 1)
             self.assertEqual(records[0].get("time"), "17.006")
@@ -167,19 +171,21 @@ class JUnitTests(unittest.TestCase):
             self.assertIsNotNone(case.find("failure"))
 
     def test_duration_reads_xcode_compound_units(self):
-        self.assertEqual(MODULE.duration({"duration": "1m 12s"}), 72.0)
-        self.assertEqual(MODULE.duration({"duration": "1h 2m 3.5s"}), 3723.5)
-        self.assertEqual(MODULE.duration({"duration": "320ms"}), 0.32)
+        self.assertEqual(xcresult_to_junit.duration({"duration": "1m 12s"}), 72.0)
+        self.assertEqual(xcresult_to_junit.duration({"duration": "1h 2m 3.5s"}), 3723.5)
+        self.assertEqual(xcresult_to_junit.duration({"duration": "320ms"}), 0.32)
 
     def test_duration_rejects_unknown_formats(self):
-        self.assertEqual(MODULE.duration({"duration": "not a duration"}), 0.0)
+        self.assertEqual(
+            xcresult_to_junit.duration({"duration": "not a duration"}), 0.0
+        )
 
     def test_case_uses_bundle_and_suite_as_timing_file(self):
         with tempfile.TemporaryDirectory() as directory:
             output = pathlib.Path(directory) / "results.xml"
-            MODULE.write_junit(
+            xcresult_to_junit.write_junit(
                 [
-                    MODULE.Case(
+                    xcresult_to_junit.Case(
                         "WhereUISnapshotTests",
                         "CalendarTests",
                         "calendar",

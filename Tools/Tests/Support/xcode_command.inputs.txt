@@ -36,6 +36,7 @@ Tools/Testing/Sources/grouped_tests.py
 Tools/Testing/Sources/periscope_macro_package.py
 Tools/Testing/Sources/profile_results.py
 Tools/Testing/Sources/snapshot_reports.py
+Tools/Testing/Sources/test_artifacts.py
 Tools/Testing/Sources/test_runner.py
 Tools/Testing/Sources/xcode_results.py
 Tools/Testing/ToolRunner/Sources/tool_tests.py
