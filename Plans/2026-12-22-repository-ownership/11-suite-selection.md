@@ -1,6 +1,6 @@
 # 11 — Select suites before choosing jobs
 
-- Status: ready
+- Status: executing
 - Depends on: [10](10-region-generators.md)
 - Shared context: [Overview](README.md)
 

@@ -37,6 +37,31 @@ class ToolComparisonTests(unittest.TestCase):
         self.write("Tools/Reports/Tests/test_amount.py", CASE)
         self.write("Tools/Other/Tests/test_amount.py", "raise AssertionError()")
 
+    def test_region_compiler_inputs_follow_the_exporter_in_both_trees(self):
+        from Tools.CI.Sources.ci_paths import REGION_COMPILER, REGION_KIT
+
+        names = json.loads(
+            (Path(__file__).resolve().parents[3] / REGION_COMPILER).read_text()
+        )
+        names.append("NewGeometry.swift")
+        sources = [REGION_KIT + "Sources/" + name for name in names]
+        other = REGION_KIT + "Sources/Other.swift"
+        for path in [*sources, other]:
+            self.write(path, "")
+        self.write(REGION_COMPILER, json.dumps(names[:-1]))
+        self.git("add", ".")
+        self.write(REGION_COMPILER, json.dumps(names[1:]))
+        selection = tool_comparison(self.root, [*sources, other], ":index", ":worktree")
+        self.assertEqual(
+            selection["region_checks"], {path: ["region:offline"] for path in sources}
+        )
+        self.assertFalse(selection["scopes"])
+        (self.root / REGION_COMPILER).unlink()
+        self.assertEqual(
+            tool_comparison(self.root, [other])["region_checks"][other],
+            ["region:offline"],
+        )
+
     def test_tool_setup_uses_the_requested_revision_and_checks_input_modes(self):
         self.write("Tools/Web/Sources/astro_site.py", "def build(): pass")
         self.write("Gemfile", "")

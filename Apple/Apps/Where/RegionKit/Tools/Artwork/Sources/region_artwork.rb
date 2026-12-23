@@ -3,16 +3,20 @@
 require "json"
 require "open3"
 require "tmpdir"
-require_relative "tiny_wkb"
+require_relative "../../Sources/tiny_wkb"
 
 # Compile just the Foundation geometry sources. Generation works offline before
 # there is a resource bundle, without resolving the app's package dependencies.
 module RegionArtwork
-  SOURCES = %w[Coordinate GeoPolygon LongitudeSpan Region RegionOutline RegionArtwork
-               RegionArtworkProjection RegionGeometrySimplifier TinyWKB].freeze
+  # The test selector reads the same list without having to evaluate Ruby.
+  SOURCES = JSON.parse(File.read(File.join(__dir__, "../sources.json"))).freeze
+  unless SOURCES.is_a?(Array) && !SOURCES.empty? && SOURCES.uniq == SOURCES &&
+         SOURCES.all? { |file| file.is_a?(String) && file.match?(/\A[A-Za-z_][A-Za-z0-9_]*\.swift\z/) }
+    raise ArgumentError, "Expected unique Swift filenames in Artwork/sources.json"
+  end
 
   def self.compile(destination)
-    sources = SOURCES.map { |name| File.join(__dir__, "../Sources/#{name}.swift") }
+    sources = SOURCES.map { |file| File.join(__dir__, "../../../Sources", file) }
     system("swiftc", "-O", "-whole-module-optimization", *sources,
            File.join(__dir__, "ExportArtwork.swift"), "-o", destination, exception: true)
   end

@@ -19,12 +19,14 @@ from Tools.CI.Sources.ci_followup import validated_followup
 from Tools.CI.Sources.ci_merge_validation import MissingMergeEvidence, validated_merge
 from Tools.CI.Sources.ci_paths import (
     MR_REVIEW_RUNNER,
+    REGION_COMMANDS,
     TLA_ROOTS,
     TLA_SPEC_NAME,
     documentation_path,
     independent_input,
     mr_review_path,
     raw_changes,
+    region_checks,
     regular_modes,
     where_tla_spec,
 )
@@ -88,6 +90,7 @@ class Decision:
     reason: str
     tla_specs: tuple[str, ...] = ()
     run_boundary_tests: bool = False
+    run_region_check: bool = False
     run_installer_preflight: bool = False
     tool_groups: str = "all"
     review_available: bool = False
@@ -126,6 +129,7 @@ class Decision:
             "run_architecture_rules": architecture,
             "run_host_tests": ordinary,
             "run_boundary_tests": self.run_boundary_tests,
+            "run_region_check": self.run_region_check,
             "run_installer_preflight": self.run_installer_preflight,
         }
         return {
@@ -155,6 +159,7 @@ def full(
         reason,
         specs,
         run_boundary_tests=True,
+        run_region_check=True,
         run_installer_preflight=True,
         all_models=all_models,
         model_error=model_error,
@@ -199,6 +204,12 @@ def consistent_outputs(outputs):
         expected = Decision(selection, "", names)
     else:
         return False
+    if selection in TOOL_SELECTIONS | {"native"}:
+        expected = replace(
+            expected,
+            run_boundary_tests=outputs.get("run_boundary_tests") == "true",
+            run_region_check=outputs.get("run_region_check") == "true",
+        )
     if (
         selection in TOOL_SELECTIONS | {"native"}
         and outputs.get("tool_groups") != "all"
@@ -233,7 +244,39 @@ def path_inputs(paths, *, unsafe=(), scopes=None):
     )
 
 
+def with_regions(decision, checks):
+    if decision.selection not in TOOL_SELECTIONS | {"native"}:
+        if checks.intersection(REGION_COMMANDS) and decision.selection not in {
+            "full",
+            "nightly",
+        }:
+            return full(
+                "A declaration adds generator work outside the selected jobs.",
+                specs=decision.tla_specs,
+                reason_code="declared_consumer",
+            )
+        return decision
+    return replace(
+        decision,
+        run_boundary_tests="region:gis" in checks,
+        run_region_check="region:offline" in checks,
+    )
+
+
 def _inputs(changes, scope, scopes=None):
+    decision = _route(changes, scope, scopes)
+    return with_regions(
+        decision,
+        {
+            check
+            for path, _ in changes
+            if not documentation_path(path)
+            for check in region_checks(path)
+        },
+    )
+
+
+def _route(changes, scope, scopes):
     if not changes:
         return full(f"Empty {scope} diff. Running full CI.", all_models=True)
     ordinary = []
@@ -284,17 +327,6 @@ def _inputs(changes, scope, scopes=None):
         "native",
         f"Running native validation for the {scope}.",
         specs,
-        run_boundary_tests=any(
-            path.startswith("Apple/Apps/Where/RegionKit/Tools/")
-            or path
-            in {
-                ".github/workflows/ci.yml",
-                ".mise.toml",
-                "Tools/CI/Sources/ci_changes.py",
-                "Tools/CI/Sources/ci_paths.py",
-            }
-            for path in paths
-        ),
         run_installer_preflight=any(
             fnmatchcase(path, pattern)
             for path in paths
@@ -408,6 +440,13 @@ def _ownership(root, decision, revisions, changed, *, divergent=()):
             reason_code="global_input",
             examples=tuple(global_inputs[:5]),
         )
+    extra = {suite for path in changed for suite in declarations.suites(path)}
+    if extra:
+        if decision.run_boundary_tests:
+            extra.add("region:gis")
+        if decision.run_region_check:
+            extra.add("region:offline")
+        decision = with_regions(decision, extra)
     for path in sorted(changed):
         if names := declarations.consumers(path):
             return full(
@@ -490,6 +529,14 @@ def classify_diff(root, base, head, *, pull_request, checkout=None):
             tools = tool_comparison(root, changed, *trees)
             if tools["scopes"]:
                 decision = _inputs(list(raw_changes(raw)), scope, tools["scopes"])
+            decision = with_regions(
+                decision,
+                {
+                    check
+                    for checks in tools["region_checks"].values()
+                    for check in checks
+                },
+            )
         decision = _ownership(root, decision, revisions, changed, divergent=divergent)
         if decision.run_native and not decision.violation:
             runner = review_runner(root, head)
@@ -769,14 +816,19 @@ def write_decision(decision):
     return 0
 
 
-def _verified_groups(root, outputs, env):
-    if outputs.get("tool_groups") == "all":
+def _verified_assignment(root, outputs, env):
+    if outputs["selection"] not in TOOL_SELECTIONS | {"native"}:
         return True
-    from Tools.CI.Sources.ci_routing import tool_groups
-
-    return env["GITHUB_EVENT_NAME"] == "pull_request" and outputs[
-        "tool_groups"
-    ] == tool_groups(root, env["CI_BASE_SHA"], env["CI_HEAD_SHA"], env["GITHUB_SHA"])
+    expected = classify_diff(
+        root,
+        env["CI_BASE_SHA"],
+        env["CI_HEAD_SHA"],
+        pull_request=env["GITHUB_EVENT_NAME"] == "pull_request",
+        checkout=env["GITHUB_SHA"],
+    )
+    return expected.outputs() == {
+        key: value for key, value in outputs.items() if key != "tree"
+    }
 
 
 def main(argv=None):
@@ -799,7 +851,7 @@ def main(argv=None):
             if (
                 isinstance(outputs, dict)
                 and consistent_outputs(outputs)
-                and _verified_groups(root, outputs, os.environ)
+                and _verified_assignment(root, outputs, os.environ)
                 and os.environ["CI_MODEL_RESULT"]
                 == ("success" if outputs["tla_specs"] else "skipped")
                 and matches_schedule(outputs, root, os.environ)

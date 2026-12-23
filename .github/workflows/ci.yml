@@ -48,6 +48,7 @@ jobs:
       tool_groups: ${{ steps.classify.outputs.tool_groups }}
       run_architecture: ${{ steps.classify.outputs.run_architecture }}
       run_boundary_tests: ${{ steps.classify.outputs.run_boundary_tests }}
+      run_region_check: ${{ steps.classify.outputs.run_region_check }}
       run_installer_preflight: ${{ steps.classify.outputs.run_installer_preflight }}
       run_host_tests: ${{ steps.classify.outputs.run_host_tests }}
       run_architecture_rules: ${{ steps.classify.outputs.run_architecture_rules }}
@@ -207,11 +208,10 @@ jobs:
         run: python3 -m Tools.CI.Sources.ci_observation tools
       - name: RegionKit boundary converter tests
         if: ${{ needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_boundary_tests != 'false' }}
-        run: |
-          venv="$RUNNER_TEMP/regionkit-gis"
-          mise exec python@3.12 -- python -m venv "$venv"
-          "$venv/bin/python" -m pip install --only-binary=:all: -r Apple/Apps/Where/RegionKit/Tools/requirements-boundaries.txt
-          mise exec -- "$venv/bin/python" -B -m Tools.CI.Sources.ci_observation unittest discover -s Apple/Apps/Where/RegionKit/Tools -p 'test_*.py'
+        run: python3 -m Tools.CI.Sources.ci_observation run region:gis
+      - name: RegionKit offline reproduction
+        if: ${{ needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_region_check != 'false' }}
+        run: python3 -m Tools.CI.Sources.ci_observation run region:offline
       - name: CircleCI helper tests
         run: python3 -m Tools.CI.Sources.ci_observation unittest discover -s .circleci/Tests -p 'test_*.py'
       - name: Snapshot shard plan

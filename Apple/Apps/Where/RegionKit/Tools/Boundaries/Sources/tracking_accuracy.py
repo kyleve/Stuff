@@ -12,6 +12,7 @@ import shapely
 from shapely.geometry import MultiPolygon, Point, Polygon, mapping
 
 
+ENCODER = Path(__file__).resolve().parents[2] / "Sources" / "tiny_wkb.rb"
 CAP_METRES = 25
 RESTORE_METRES = 24
 DECIMALS = 7
@@ -262,7 +263,6 @@ def certify_tracking(source, final, source_hashes, working_topology):
         or not source
     ):
         raise ValueError("Tracking certification membership changed")
-    encoder = Path(__file__).with_name("tiny_wkb.rb")
     # Use the offline generator's encoder. Adoption hashes the independently regenerated files.
     result = subprocess.run(
         [
@@ -270,7 +270,7 @@ def certify_tracking(source, final, source_hashes, working_topology):
             "-rjson",
             "-rbase64",
             "-r",
-            str(encoder.resolve()),
+            str(ENCODER),
             "-e",
             "STDIN.each_line { |line| puts Base64.strict_encode64(TinyWKB.encode(JSON.parse(line))) }",
         ],

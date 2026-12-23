@@ -1,9 +1,9 @@
-"""Additive, directory-scoped native consumers from pinned or local inputs."""
+"""Additive, directory-scoped native and generator checks from pinned or local inputs."""
 
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from io import BytesIO
 import json
 import os
@@ -12,10 +12,12 @@ import re
 import stat
 import subprocess
 
+from Tools.CI.Sources.ci_paths import REGION_COMMANDS
 from Tools.repository import PROJECT_MANIFESTS
 
 
 CONFIG = ".ciconfig"
+GENERATOR_SUITES = REGION_COMMANDS.keys()
 PROJECTS = {path.as_posix() for path in PROJECT_MANIFESTS}
 
 
@@ -75,21 +77,34 @@ class InvalidDeclaration(ValueError):
         super().__init__(f"Invalid {path!r}: {detail}")
 
 
+def _inherited(
+    path: str, entries: dict[str, frozenset[str]]
+) -> dict[str, frozenset[str]]:
+    if not entries or path.startswith("Plans/"):
+        return {}
+    return {
+        source: entries[source]
+        for parent in reversed(PurePosixPath(path).parents)
+        if (source := str(parent / CONFIG)) in entries
+    }
+
+
 @dataclass(frozen=True)
 class Declarations:
     entries: dict[str, frozenset[str]]
+    suite_entries: dict[str, frozenset[str]] = field(default_factory=dict)
 
     def for_path(self, path: str) -> dict[str, frozenset[str]]:
-        if not self.entries or path.startswith("Plans/"):
-            return {}
-        return {
-            source: self.entries[source]
-            for parent in reversed(PurePosixPath(path).parents)
-            if (source := str(parent / CONFIG)) in self.entries
-        }
+        return _inherited(path, self.entries)
 
     def consumers(self, path: str) -> frozenset[str]:
         return frozenset().union(*self.for_path(path).values())
+
+    def suites_for_path(self, path: str) -> dict[str, frozenset[str]]:
+        return _inherited(path, self.suite_entries)
+
+    def suites(self, path: str) -> frozenset[str]:
+        return frozenset().union(*self.suites_for_path(path).values())
 
 
 def _unique(pairs: list[tuple]) -> dict:
@@ -99,25 +114,40 @@ def _unique(pairs: list[tuple]) -> dict:
     return result
 
 
-def _parse(path: str, data: bytes) -> frozenset[str]:
+def _parse(path: str, data: bytes) -> tuple[frozenset[str], frozenset[str]]:
     try:
         meta = json.loads(data.decode("utf-8"), object_pairs_hook=_unique)
     except (ValueError, RecursionError) as error:
         raise InvalidDeclaration(path, "expected unique keys and UTF-8 JSON") from error
-    if (
-        not isinstance(meta, dict)
-        or meta.keys() != {"version", "alsoTests"}
-        or type(meta["version"]) is not int
-        or meta["version"] != 1
-        or not isinstance(meta["alsoTests"], list)
-        or not meta["alsoTests"]
+    if not isinstance(meta, dict) or type(meta.get("version")) is not int:
+        raise InvalidDeclaration(path, "expected a versioned object")
+    suites = frozenset()
+    if meta["version"] == 2:
+        if meta.keys() - {"version", "alsoTests", "alsoSuites"}:
+            raise InvalidDeclaration(path, "unexpected keys in version 2")
+        names = meta.get("alsoSuites")
+        if not isinstance(names, list) or not names:
+            raise InvalidDeclaration(path, "expected a nonempty alsoSuites list")
+        for name in names:
+            if not isinstance(name, str) or name not in GENERATOR_SUITES:
+                raise InvalidDeclaration(path, f"unknown suite {name!r}")
+        suites = frozenset(names)
+    elif meta["version"] != 1 or meta.keys() != {"version", "alsoTests"}:
+        raise InvalidDeclaration(
+            path, "expected version 1 with alsoTests or version 2 with alsoSuites"
+        )
+
+    tests = meta.get("alsoTests", [])
+    if "alsoTests" in meta and (
+        not isinstance(tests, list)
+        or not tests
         or not all(
             isinstance(name, str) and re.fullmatch("[A-Za-z_]\\w*Tests", name, re.ASCII)
-            for name in meta["alsoTests"]
+            for name in tests
         )
     ):
-        raise InvalidDeclaration(path, "expected version 1 and alsoTests bundle names")
-    return frozenset(meta["alsoTests"])
+        raise InvalidDeclaration(path, "expected alsoTests bundle names")
+    return frozenset(tests), suites
 
 
 def _git(root: Path, *args: str, data: bytes | None = None) -> bytes:
@@ -227,6 +257,7 @@ def load_declarations(
     comparison unavailable, but must not permanently prevent its own repair.
     """
     entries = {}
+    suite_entries = {}
     root = root.resolve()
     allowed = None if bundles is None else set(bundles)
     ordered = list(dict.fromkeys(revisions))
@@ -246,10 +277,14 @@ def load_declarations(
                 for path, content in files.items()
                 if path not in PROJECTS
             }
-            if not parsed:
-                continue
-            registered = _registered(files) if allowed is None else allowed
-            for path, names in parsed.items():
+            registered = allowed
+            for path, (names, suites) in parsed.items():
+                if suites:
+                    suite_entries[path] = suite_entries.get(path, frozenset()) | suites
+                if not names:
+                    continue
+                if registered is None:
+                    registered = _registered(files)
                 if unknown := names - registered:
                     raise InvalidDeclaration(path, f"unknown bundle {min(unknown)!r}")
                 entries[path] = entries.get(path, frozenset()) | names
@@ -261,4 +296,4 @@ def load_declarations(
             ):
                 raise ValueError("Unverifiable historical declaration") from error
             raise
-    return Declarations(entries)
+    return Declarations(entries, suite_entries)

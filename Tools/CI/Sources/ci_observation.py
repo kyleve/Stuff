@@ -78,9 +78,8 @@ def by_step(root, flags, *, verify_tools=False):
         ],
         "CircleCI helper tests": ["python:.circleci/Tests"],
         "Snapshot shard plan": ["snapshot-shards:check"],
-        "RegionKit boundary converter tests": [
-            "python:Apple/Apps/Where/RegionKit/Tools"
-        ],
+        "RegionKit boundary converter tests": ["region:gis"],
+        "RegionKit offline reproduction": ["region:offline"],
         "Validate and enforce architecture": list(ARCHITECTURE),
         "Enforce architecture": [ARCHITECTURE[0], ARCHITECTURE[-1]],
         "Host-side regression tests": list(HOST),
@@ -325,7 +324,12 @@ def main(args, env):
     if mode in {"tools", "unittest"}:
         return run_tests(args, env, tools=mode == "tools")
     if mode == "run":
-        status = subprocess.run(args[1:]).returncode
+        suite, *command = args
+        if not command:
+            from Tools.CI.Sources.ci_paths import REGION_COMMANDS
+
+            command = REGION_COMMANDS[suite]
+        status = subprocess.run(command).returncode
     elif mode == "result":
         status = int(args[1])
     else:

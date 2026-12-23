@@ -15,6 +15,9 @@ from Tools.CI.Sources.ci_paths import (
     INDEPENDENT_INPUTS,
     INSTALLER_SITE,
     MOSAIC_SITE,
+    REGION_COMMANDS,
+    REGION_TOOLS,
+    region_checks,
     MR_REVIEW_ROOT,
     MR_REVIEW_RUNNER,
     TLA_ROOTS,
@@ -116,7 +119,9 @@ class Graph(NativeGraph):
             # A future file in a group test root can be both a native resource
             # and a tool test, even when no such resource has landed yet.
             if (
-                prefix == "Web"
+                prefix == REGION_TOOLS.rstrip("/")
+                or prefix.startswith(REGION_TOOLS)
+                or prefix == "Web"
                 or prefix.startswith("Web/")
                 or group_test_root(prefix, include_parents=True)
                 or independent_input(prefix)
@@ -145,6 +150,7 @@ class Graph(NativeGraph):
         changed: list[str],
         *,
         scopes=None,
+        regions=None,
         fallback: str = "",
         review_available: bool = True,
         artwork: set[str] | None = None,
@@ -199,7 +205,21 @@ class Graph(NativeGraph):
                 trace[path] = entry
             if path in (unsafe or ()):
                 entry["unsafe_mode"] = True
-            if path not in non_docs:
+            extra = additions.suites_for_path(path)
+            if extra:
+                entry["suite_declarations"] = {
+                    key: sorted(names) for key, names in extra.items()
+                }
+            required = (
+                set(regions.get(path, ()))
+                if regions is not None
+                else region_checks(path)
+            )
+            for key, names in extra.items():
+                for name in sorted(names & required):
+                    entry.setdefault("redundant", []).append([key, name])
+                required.update(names)
+            if path not in non_docs and not extra:
                 ignored.append(path)
                 entry["kind"] = "documentation"
                 continue
@@ -207,10 +227,12 @@ class Graph(NativeGraph):
                 entry["kind"] = "policy"
                 fallback = fallback or f"ownership declaration: {path}"
                 continue
+            checks.update(required)
+            entry["checks"] = sorted(required)
             rule = independent_input(path, scopes)
             if rule:
                 checks.update(rule.checks)
-                entry["checks"] = list(rule.checks)
+                entry["checks"] = sorted(required.union(rule.checks))
                 entry["route"] = rule.selection
             elif path != SNAPSHOT_PLAN and (
                 path in GLOBAL_PATHS or path.startswith(GLOBAL_DIRECTORIES)
@@ -361,6 +383,8 @@ class Graph(NativeGraph):
             independent.append("attribution")
         if any(path.startswith(MOSAIC_SITE) for path in non_docs):
             checks.add("subway mosaic")
+        if fallback:
+            checks.update(REGION_COMMANDS)
         independent.extend(sorted(checks.difference(independent)))
         return {
             "format_version": 2,
@@ -704,6 +728,7 @@ def _select(
         review_available=(root / MR_REVIEW_RUNNER).is_file(),
         additions=additions,
         trace=trace,
+        regions=tools.get("region_checks") if tools else None,
         scopes=tools.get("scopes") if tools else None,
     )
     report["comparison"] = comparison
@@ -892,6 +917,8 @@ def ownership_lines(info: dict) -> list[str]:
             lines.append(f"  TLA+: {entry['model']}")
         if "workspaces" in entry:
             lines.append("  workspace: " + ", ".join(entry["workspaces"]))
+        for source, names in entry.get("suite_declarations", {}).items():
+            lines.append(f"  {source} adds {', '.join(names)}")
         for source, name in entry.get("redundant", ()):
             lines.append(f"  redundant: {source} also names {name}")
     if tools := info.get("tools"):

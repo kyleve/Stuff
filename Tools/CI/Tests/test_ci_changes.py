@@ -194,7 +194,7 @@ class CIChangesTests(unittest.TestCase):
     def test_tooling_scope_excludes_undiscovered_tests_fixtures_and_shared_inputs(self):
         for path in (
             "Apple/Shared/CreditKit/Tools/Tests/generate_attribution_test.rb",
-            "Apple/Apps/Where/RegionKit/Tools/Tests/test_convert_boundaries.py",
+            "Apple/Apps/Where/RegionKit/Tools/Boundaries/Tests/test_convert_boundaries.py",
             "Apple/Apps/Where/Tools/Tests/Commands/Fixtures/test_page.py",
             "Apple/Apps/Where/Sources/Tools/Tests/Commands/test_page.py",
             "Apple/Apps/Where/Tools/Tests/Commands/nested/test_page.py",
@@ -683,11 +683,59 @@ class CIChangesTests(unittest.TestCase):
         self.repo.commit()
         self.assertTrue(self.decision(base=base).run_installer_preflight)
 
+    def test_region_work_is_additive_and_verified_against_the_pinned_diff(self):
+        tools = ci_paths.REGION_TOOLS
+        converter = tools + "Boundaries/Tests/test_europe.py"
+        report = tools + "Boundaries/Inputs/release/report.json"
+        self.repo.write(tools + "Tests/Commands/region_test.rb", "")
+        self.repo.write("Tools/Other/Tests/test_other.py", "")
+        self.repo.write(
+            tools + "Boundaries/Inputs/.ciconfig",
+            '{"version":2,"alsoSuites":["region:offline"]}',
+        )
+        self.repo.write(report, "{}")
+        self.repo.write(converter, "# original")
+        base = self.repo.commit()
+        self.repo.write(converter, "# edit")
+        split = self.repo.commit()
+        gis = self.decision(base=base)
+        self.assertTrue(gis.run_boundary_tests)
+        self.assertFalse(gis.run_native or gis.run_region_check)
+        self.assertEqual(gis.tool_groups, ":empty")
+        self.repo.write(report, '{"changed":true}')
+        head = self.repo.commit()
+        release = self.decision(base=split)
+        self.assertTrue(release.run_region_check)
+        self.assertFalse(release.run_native or release.run_boundary_tests)
+        self.assertEqual(release.tool_groups, "RegionKit")
+        both = self.decision(base=base)
+        self.assertTrue(both.run_region_check and both.run_boundary_tests)
+        self.assertEqual(both.tool_groups, "RegionKit")
+        env = dict(
+            GITHUB_EVENT_NAME="pull_request",
+            CI_BASE_SHA=base,
+            CI_HEAD_SHA=head,
+            GITHUB_SHA=head,
+        )
+        self.assertTrue(
+            ci_changes._verified_assignment(self.repo.root, both.outputs(), env)
+        )
+        self.assertFalse(
+            ci_changes._verified_assignment(self.repo.root, release.outputs(), env)
+        )
+
+    def test_generator_declaration_retains_models_on_a_route_without_tools(self):
+        models = ci_changes.path_inputs(["Specifications/Where/Sync/Sync.tla"])
+        combined = ci_changes.with_regions(models, {"region:offline"})
+        self.assertEqual(combined.selection, "full")
+        self.assertEqual(combined.tla_specs, ("Sync",))
+        self.assertTrue(combined.run_region_check)
+
     def test_boundary_inputs_select_the_fixture_suite(self):
         for path in (
-            "Apple/Apps/Where/RegionKit/Tools/convert_boundaries.py",
-            "Apple/Apps/Where/RegionKit/Tools/Tests/test_tracking_accuracy.py",
-            "Apple/Apps/Where/RegionKit/Tools/requirements-boundaries.txt",
+            "Apple/Apps/Where/RegionKit/Tools/Boundaries/Sources/convert_boundaries.py",
+            "Apple/Apps/Where/RegionKit/Tools/Boundaries/Tests/test_tracking_accuracy.py",
+            "Apple/Apps/Where/RegionKit/Tools/Boundaries/requirements-boundaries.txt",
             ".github/workflows/ci.yml",
             ".mise.toml",
             "Tools/CI/Sources/ci_changes.py",
@@ -696,7 +744,9 @@ class CIChangesTests(unittest.TestCase):
                 self.assertTrue(ci_changes.path_inputs([path]).run_boundary_tests)
 
     def test_removing_a_boundary_input_from_its_directory_runs_the_suite(self):
-        original = "Apple/Apps/Where/RegionKit/Tools/tracking_accuracy.py"
+        original = (
+            "Apple/Apps/Where/RegionKit/Tools/Boundaries/Sources/tracking_accuracy.py"
+        )
         self.repo.write(original, "fixture = True\n")
         base = self.repo.commit()
         self.repo.git("mv", original, "moved.py")
@@ -909,10 +959,14 @@ class CIChangesTests(unittest.TestCase):
                 ),
                 patch.dict(
                     os.environ,
+                    CI_BASE_SHA=self.repo.base,
+                    CI_HEAD_SHA=self.repo.base,
+                    GITHUB_SHA=self.repo.base,
                     CI_DECISION=json.dumps(outputs),
                     CI_MODEL_RESULT=result,
                     GITHUB_EVENT_NAME="pull_request",
                 ),
+                patch.object(ci_changes, "classify_diff", return_value=decision),
                 contextlib.redirect_stdout(stdout),
                 contextlib.redirect_stderr(stderr),
             ):

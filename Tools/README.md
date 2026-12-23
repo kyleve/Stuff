@@ -226,7 +226,7 @@ The workflow retains its triggers and required job names.
 Workflow-level path filters can leave required checks pending, so selection uses job conditions.
 See [GitHub's conditional-job behavior](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions).
 
-Tool Tests runs the offline RegionKit boundary fixtures when a PR changes `Apple/Apps/Where/RegionKit/Tools/`, the CI workflow, the classifier, or the mise configuration. Manual and fallback full runs also exercise the fixtures.
+Tool Tests treats RegionKit conversion and reproduction separately. The Python 3.12 GIS fixtures verify the converter against pinned wheels. The offline Ruby check compiles the artwork exporter and compares every shipped byte with a clean rebuild. Its [Swift input list](../Apple/Apps/Where/RegionKit/Tools/Artwork/sources.json) also drives selection. A compiler input or shipped resource keeps its native consumers. Full, manual and nightly runs require both checks.
 
 CircleCI starts with [`.circleci/config.yml`](../.circleci/config.yml) on Linux.
 [`ci_circleci.py`](CI/Sources/ci_circleci.py) passes the decision to [`.circleci/continue.yml`](../.circleci/continue.yml) through the continuation API.
@@ -542,6 +542,8 @@ Read `explanation.effective` for the predicted CI suites, jobs and commands. The
 
 - `explanation.tools.required` lists groups reached through imports, scripts and fixture readers. `groups` can be broader when an edge or Git mode is uncertain. Compare `assigned` and `unassigned` to check the language steps. To run the group for `Tools/Reports/Sources/ci_cost_selection.py`, use `python3 -m Tools.Testing.tool_tests --group Reports`. Repeat `--group` for additional consumers.
 - `explanation.web.sites` lists the affected workspaces. `assigned` belongs to the [CircleCI web worker](#web-checks-on-circleci), `elsewhere` to other steps and `omitted` to the unused part of the web inventory. With `worker: null`, GitHub still verifies the empty assignment.
+
+A version 2 `.ciconfig` may also add generator suites alongside optional `alsoTests`. For example, [the parent of RegionKit’s normalized release](../Apple/Apps/Where/RegionKit/Tools/Boundaries/Inputs/.ciconfig) adds `region:offline`. The declaration survives release replacement. Only registered suites are accepted. Declarations from either side of a change add obligations and cannot prove that other checks are safe to omit.
 
 Prefer the SwiftPM and Tuist manifests, npm workspaces, model manifests and test discovery. When a directory has an additional iOS test consumer that inference misses, add a regular non-executable `.ciconfig` there. For example, `{"version":1,"alsoTests":["ToolsSnapshotTests"]}` adds that registered bundle to the directory and its descendants. Ancestors contribute cumulatively. A declaration cannot remove work or choose a runner. Declarations inside top-level `Plans/` are inert. Invalid declarations and proven omissions block. Uncertain changes retain full coverage and report the reason.
 

@@ -103,6 +103,7 @@ class ActionsEvidenceTests(unittest.TestCase):
             "run_review_tests": decision.review_available,
             "run_review_architecture": reader,
             "run_boundary_tests": decision.run_boundary_tests,
+            "run_region_check": decision.run_region_check,
             "run_installer_preflight": decision.run_installer_preflight,
         }
         for name, declaration in self.config["steps"].items():

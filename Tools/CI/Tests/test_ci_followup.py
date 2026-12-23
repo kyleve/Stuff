@@ -106,6 +106,17 @@ class DocumentationFollowupTests(unittest.TestCase):
         after = self.change("guide.md", "Edited")
         self.assertFalse(_docs_only(self.repo.root, before, after))
 
+    def test_inherited_generator_cannot_reuse_earlier_documentation_checks(self):
+        before = self.change(
+            "Docs/.ciconfig", '{"version":2,"alsoSuites":["region:gis"]}'
+        )
+        head = self.change("Docs/sub/Guide.md")
+        self.assertFalse(_docs_only(self.repo.root, before, head))
+        changed = self.change(
+            "Docs/.ciconfig", '{"version":2,"alsoSuites":["region:offline"]}'
+        )
+        self.assertFalse(_docs_only(self.repo.root, head, changed))
+
     def test_inherited_consumer_prevents_reuse_of_mixed_pr(self):
         self.declared_base()
         code = self.change("App.swift", "// code")

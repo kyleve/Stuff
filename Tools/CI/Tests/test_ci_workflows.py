@@ -706,18 +706,24 @@ fi
                 values["inputs.circleci_pipeline"] = manual
                 self.assertEqual(self.condition(pipeline, values), nightly or manual)
 
-    def test_boundary_fixtures_run_in_tool_tests_unless_classified_as_unrelated(self):
+    def test_region_checks_run_independently_in_tool_tests(self):
         jobs = self.github["jobs"]
-        step = next(
-            step
-            for step in jobs["test-tools"]["steps"]
-            if "unittest discover -s Apple/Apps/Where/RegionKit/Tools "
-            in step.get("run", "")
-        )
-        self.assertIn(
-            "Apple/Apps/Where/RegionKit/Tools/requirements-boundaries.txt", step["run"]
-        )
-        self.assertIn("needs.changes.outputs.run_boundary_tests", step["if"])
+        steps = {step.get("name"): step for step in jobs["test-tools"]["steps"]}
+        for gis, offline in itertools.product(("true", "false"), repeat=2):
+            values = self.worker_values(
+                {"run_boundary_tests": gis, "run_region_check": offline}
+            )
+            for name, suite, flag in (
+                ("RegionKit boundary converter tests", "region:gis", gis),
+                ("RegionKit offline reproduction", "region:offline", offline),
+            ):
+                step = steps[name]
+                self.assertEqual(
+                    step["run"],
+                    f"python3 -m Tools.CI.Sources.ci_observation run {suite}",
+                )
+                self.assertNotIn("continue-on-error", step)
+                self.assertEqual(self.condition(step["if"], values), flag == "true")
 
     def test_mac_jobs_require_the_review_runner(self):
         steps = self.github["jobs"]["test-macos"]["steps"]
@@ -1319,6 +1325,7 @@ fi
         checks = {
             ("format", "Test lint rules"): "run_tools",
             ("test-tools", "RegionKit boundary converter tests"): "run_boundary_tests",
+            ("test-tools", "RegionKit offline reproduction"): "run_region_check",
             ("test-macos", "Host-side regression tests"): "run_host_tests",
             (
                 "architecture",

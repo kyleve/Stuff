@@ -38,6 +38,7 @@
       "CircleCI helper tests": {"job": "Tool Tests", "flag": "run_tools"},
       "Snapshot shard plan": {"job": "Tool Tests", "flag": "run_tools"},
       "RegionKit boundary converter tests": {"job": "Tool Tests", "flag": "run_boundary_tests"},
+      "RegionKit offline reproduction": {"job": "Tool Tests", "flag": "run_region_check"},
       "Verify tool suites": {"job": "Tool Tests", "flag": "run_tools"},
       "Verify CircleCI web assignment": {"job": "Web Checks & Tests", "flag": "run_web"},
       "Preserve web verification": {"job": "Web Checks & Tests", "flag": "run_web"},

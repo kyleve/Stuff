@@ -19,7 +19,14 @@ import stat
 import subprocess
 
 from Tools.CI.Sources.ci_declarations import ownership_input
-from Tools.CI.Sources.ci_paths import SITE_FILES, documentation_path
+from Tools.CI.Sources.ci_paths import (
+    REGION_COMPILER,
+    REGION_TOOLS,
+    REGION_KIT,
+    SITE_FILES,
+    documentation_path,
+    region_checks,
+)
 from Tools.repository import (
     FLYOVER_WORKSPACE,
     INSTALLER_WORKSPACE,
@@ -52,7 +59,7 @@ def _source(path, mode):
                 "/Project.swift",
             )
         )
-        or path == "package.json"
+        or path in {"package.json", REGION_COMPILER}
         or path.startswith((".circleci/", ".github/workflows/"))
         and path.endswith(".yml")
         or mode == "100755"
@@ -659,6 +666,30 @@ class _Consumers:
         return result
 
 
+def _compiler_inputs(snapshots):
+    # The artwork exporter also reads this list. Preserve the previous inputs
+    # during a move. An unreadable list makes every RegionKit Swift file a candidate.
+    result = set()
+    for modes, files in snapshots:
+        try:
+            names = json.loads(files[REGION_COMPILER])
+            if (
+                modes[REGION_COMPILER] != "100644"
+                or not isinstance(names, list)
+                or not names
+                or not all(
+                    isinstance(name, str) and re.fullmatch(r"[A-Za-z_]\w*\.swift", name)
+                    for name in names
+                )
+                or len(set(names)) != len(names)
+            ):
+                return None
+        except (ValueError, KeyError):
+            return None
+        result.update(REGION_KIT + "Sources/" + name for name in names)
+    return result or None
+
+
 def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
     """Return the proposed groups and shortest path to each downstream consumer."""
     changed = set(paths)
@@ -685,6 +716,8 @@ def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
         problems.add("No tool test groups found")
     chains, modes, required = {}, {}, set()
     scopes = {}
+    compiler = _compiler_inputs(snapshots)
+    regions = {}
     proven_empty = False
     for path in sorted(changed):
         endpoints = consumers.chains(path)
@@ -695,6 +728,31 @@ def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
             for name in endpoints
             if name.startswith("group:")
         }
+        checks = region_checks(path, compiler)
+        if checks and not documentation_path(path):
+            regions[path] = sorted(checks)
+        regular = all(tree.get(path) == "100644" for tree in consumers.modes)
+        boundary = path.startswith(REGION_TOOLS + "Boundaries/") and checks == {
+            "region:gis"
+        }
+        generator = path.startswith(REGION_TOOLS) and (
+            path.startswith(
+                (
+                    REGION_TOOLS + "Sources/",
+                    REGION_TOOLS + "Artwork/",
+                    REGION_TOOLS + "Boundaries/Inputs/release/",
+                )
+            )
+            or path in {REGION_TOOLS + "aliases.json", REGION_TOOLS + "europe.json"}
+        )
+        if generator and "RegionKit" in inventory:
+            groups.add("RegionKit")
+        if (
+            regular
+            and not uncertainty
+            and (boundary or generator and "RegionKit" in groups)
+        ):
+            scopes[path] = "region:gis" if boundary else "tool groups"
         site = consumers.site_scope(path)
         if site and not uncertainty:
             scopes[path] = site
@@ -707,6 +765,7 @@ def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
             and not consumers.callers[path]
             and path.rsplit("/tests/", 1)[0] in consumers.test_sites
         )
+        isolated = isolated or (boundary and path in scopes and not groups)
         if workspace_test(path) and path.startswith(str(FLYOVER_WORKSPACE) + "/"):
             groups.add("Flyover")
         required.update(groups)
@@ -735,6 +794,7 @@ def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
     groups = sorted(inventory if audit or problems else required)
     return {
         "scopes": scopes,
+        "region_checks": regions,
         "empty": proven_empty and not required and not problems and not audit,
         "inventory": inventory,
         "groups": groups,

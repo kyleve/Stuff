@@ -58,8 +58,8 @@ class ToolObservationTests(unittest.TestCase):
             self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         return result.stdout
 
-    def verify(self, groups, **kwargs):
-        flags = Decision("tools", "").outputs()
+    def verify(self, groups, *, decision=None, **kwargs):
+        flags = (decision or Decision("tools", "")).outputs()
         flags.update(verified="success", tool_groups=groups)
         selection = json.dumps({"result": "success", "outputs": flags})
         self.command("verify", CI_SELECTION=selection, **kwargs)
@@ -67,6 +67,37 @@ class ToolObservationTests(unittest.TestCase):
     def other_steps(self):
         for name in ("python:.circleci/Tests", "snapshot-shards:check"):
             ci_observation.record(name, "success", self.env)
+
+    def test_each_selected_region_command_must_finish_once_and_succeed(self):
+        from Tools.CI.Sources.ci_paths import REGION_COMMANDS
+
+        self.repo.write(
+            "mise",
+            '#!/bin/sh\necho "$@"\nif [ -n "$FAIL" ]; then echo drift >&2; exit 1; fi\n',
+        )
+        (self.repo.root / "mise").chmod(0o755)
+        self.env["PATH"] = str(self.repo.root) + os.pathsep + self.env["PATH"]
+        self.command("tools", CI_TOOL_GROUPS=":empty")
+        self.other_steps()
+        gis = Decision("tools", "", run_boundary_tests=True)
+        both = Decision("tools", "", run_boundary_tests=True, run_region_check=True)
+        self.verify(":empty", decision=gis, error="unverified: region:gis")
+        output = self.command("run", "region:gis")
+        self.assertEqual(
+            "mise " + output.strip(), " ".join(REGION_COMMANDS["region:gis"])
+        )
+        self.verify(":empty", decision=gis)
+        self.verify(":empty", decision=both, error="unverified: region:offline")
+        output = self.command("run", "region:offline")
+        self.assertEqual(
+            "mise " + output.strip(), " ".join(REGION_COMMANDS["region:offline"])
+        )
+        self.verify(":empty", decision=both)
+        self.verify(
+            ":empty", decision=gis, error="unexpected invocation: region:offline"
+        )
+        self.command("run", "region:offline", FAIL="1", error="drift")
+        self.verify(":empty", decision=both, error="failure: region:offline")
 
     def test_proven_empty_requires_receipts_for_both_languages(self):
         groups = ":empty"

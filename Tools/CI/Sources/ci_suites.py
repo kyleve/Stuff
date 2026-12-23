@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import json
+import shlex
 from Tools.Testing.Sources.native_graph import family_bundles, read_projects
-from Tools.CI.Sources.ci_paths import MR_REVIEW_RUNNER, mr_review_path
+from Tools.CI.Sources.ci_paths import MR_REVIEW_RUNNER, REGION_COMMANDS, mr_review_path
 from Tools.CI.Sources.web_selection import (
     playwright_projects as playwright_projects,
     workspaces as workspaces,
@@ -12,6 +13,8 @@ from Tools.CI.Sources.web_selection import (
 
 
 def _command(suite: str) -> str:
+    if suite in REGION_COMMANDS:
+        return shlex.join(REGION_COMMANDS[suite])
     if suite.startswith("npm:"):
         _, name, script = suite.split(":", 2)
         workspace = "" if name == "stuff-web-tooling" else f" --workspace {name}"
@@ -147,13 +150,16 @@ def assignment_errors(rows, required, ios, catalog, focused=()):
 
 
 def assignments(root, report, trace, unsafe, *, audit, products=(), scopes=None):
-    from Tools.CI.Sources.ci_changes import full, path_inputs
+    from Tools.CI.Sources.ci_changes import full, path_inputs, with_regions
     from Tools.CI.Sources.ci_controls import controls
     from Tools.CI.Sources.ci_declarations import ownership_input
 
     jobs = json.loads((root / "Tools/CI/ci-validation-jobs.json").read_text())
     github, circle = jobs["github_actions"], jobs["circleci"]
     baseline = path_inputs(trace, unsafe=unsafe, scopes=scopes)
+    baseline = with_regions(
+        baseline, {check for entry in trace.values() for check in entry["checks"]}
+    )
     if audit or any(
         ownership_input(path) or data.get("declarations")
         for path, data in trace.items()
@@ -207,6 +213,8 @@ def assignments(root, report, trace, unsafe, *, audit, products=(), scopes=None)
         for bundles in item.get("declarations", {}).values():
             required.update(bundles)
         for check in item["checks"]:
+            if check in REGION_COMMANDS:
+                required.add(check)
             required.update(
                 {
                     "Python tool tests": ("python:Tools/Tests",),

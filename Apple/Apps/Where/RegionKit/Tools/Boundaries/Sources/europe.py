@@ -12,9 +12,9 @@ import tempfile
 import shapely
 
 from convert_boundaries import canonical, counts, digest, write_json
-from tracking_accuracy import certify_tracking, decode_twkb
+from tracking_accuracy import ENCODER, certify_tracking, decode_twkb
 
-TOOLS = Path(__file__).resolve().parent
+TOOLS = Path(__file__).resolve().parents[2]
 ROLES = {"tracking": "is_territorial", "display": "is_land"}
 # Witnesses in the reviewed territorial overlaps. Exact source hashes and
 # geometric equality below protect the entire seams, including gaps.
@@ -145,7 +145,7 @@ def build(pin, cache, out):
                         "ruby",
                         "-rjson",
                         "-r",
-                        str(TOOLS / "tiny_wkb.rb"),
+                        str(ENCODER),
                         "-e",
                         "STDOUT.binmode.write(TinyWKB.encode(JSON.parse(STDIN.read)))",
                     ],

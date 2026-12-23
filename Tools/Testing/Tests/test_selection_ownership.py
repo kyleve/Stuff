@@ -17,6 +17,10 @@ class ShortcutTests(unittest.TestCase):
             ("Specifications/Where", "Specifications/Where/NewCase/NewCase.tla"),
             ("Web/SubwayMosaic/src", "Web/SubwayMosaic/src/preview.ts"),
             ("Tools/Reports", "Tools/Reports/Sources/cost.py"),
+            (
+                "Apple/Apps/Where/RegionKit/Tools/Boundaries",
+                "Apple/Apps/Where/RegionKit/Tools/Boundaries/Sources/europe.py",
+            ),
             ("Tools/Tests", "Tools/Tests/test_report.py"),
             ("Tools/Reports/Tests", "Tools/Reports/Tests/test_report.py"),
             (

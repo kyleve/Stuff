@@ -1,6 +1,6 @@
 # 10 — Separate RegionKit conversion, generation and shipped data
 
-- Status: executing
+- Status: complete
 - Depends on: [09](09-tool-sources.md)
 - Shared context: [Overview](README.md)
 
@@ -30,7 +30,7 @@ Arrows show required checks for an edit. The catalog is called out separately fr
 
 ## Steps
 
-1. **Pin the baseline.** Read the [RegionKit contract](../../Apple/Apps/Where/RegionKit/AGENTS.md), [release procedure](../../Apple/Apps/Where/RegionKit/README.md#regenerating) and [artwork compiler](../../Apple/Apps/Where/RegionKit/Tools/region_artwork.rb). Record the Python cases and Ruby command cases, installed source pins and output tree. Run the offline check first. Investigate pre-existing drift before moving anything.
+1. **Pin the baseline.** Read the [RegionKit contract](../../Apple/Apps/Where/RegionKit/AGENTS.md), [release procedure](../../Apple/Apps/Where/RegionKit/README.md#regenerating) and [artwork compiler](../../Apple/Apps/Where/RegionKit/Tools/Artwork/Sources/region_artwork.rb). Record the Python cases and Ruby command cases, installed source pins and output tree. Run the offline check first. Investigate pre-existing drift before moving anything.
 2. **Map the moves before changing paths.** Record the following destinations and every caller in the migration fixture. All paths here are relative to `Apple/Apps/Where/RegionKit/`. Keep `Tools/generate-regions.rb` as the stable entry point and lock target. Plan to extract release implementation into `Tools/Sources/`, the Python converter and fixtures into `Tools/Boundaries/{Sources,Tests}/` with their pinned requirements, and the Ruby and Swift exporter into `Tools/Artwork/Sources/`. Keep Ruby discovery in `Tools/Tests/Commands/`. Preserve a single shared TinyWKB encoder. Keep the release journal, public Europe links and pinned source identity intact. Group private normalized inputs under `Tools/Boundaries/Inputs/` only where offline generation, replay and adoption (installing a prepared release) can move together. Leave published source paths stable. Shipped output stays in `Sources/Resources/{regions.json,Regions/}` relative to RegionKit.
 3. **Move each consumer with its input.** Apply the layout from step 2 one component at a time. In the same commit as each move update relative requires, the copied checkout in `region_release_test.rb`, Swift compiler paths, Python imports, CI discovery and observation, release docs and active links. Share one data list of the nine Foundation sources between the compiler and selection. Test every list member and a newly added member. The CLI still locks the same file, stages before validation and recovers an interrupted adoption. Exercise adoption only in isolated fixtures.
 4. **Register and verify the checks before narrowing.** Add the offline `--check` as an observed suite in GitHub Tool Tests with Ruby and `swiftc`. Preserve dedicated GIS discovery with Python 3.12 and its locked wheels. Include both checks in full, manual, nightly and fallback validation. Give plain `./test` the same affected commands. For GIS compare discovered case IDs with completed results so a green partial run cannot pass. Keep each check once per environment.
@@ -78,17 +78,19 @@ On 2026-12-22 the owner approved the RegionKit split and small declarations when
 
 ## Progress
 
-- [ ] Complete the ordered steps and record the [short comparison](README.md#adding-a-project-after-phase-07).
-- [ ] Verify acceptance, review the diff and publish.
+- [x] Complete the ordered steps and record the [short comparison](README.md#adding-a-project-after-phase-07).
+- [x] Verify acceptance, review the diff and publish.
 
 ## Execution record
 
-Planning only. No implementation results yet.
+The offline check matched 385 geometries and 79 nodes before and after the moves. The installed source tree stayed at `5586692c1` and the normalized release at `04a3b01db`. A temporary broken conversion fixture failed GIS while offline reproduction stayed green. Verified 19 GIS cases including completion guards, 18 isolated Ruby command cases and 102 RegionKit tests on iPhone 17, iOS 27.2. The copied checkout preserves the real declaration across adoption and recovery. No live data was refreshed.
+
+Pinned fixtures verify the union of old and new compiler inputs, a tenth Swift source, inherited rules and missing outputs. Review added native glob guards and kept model requirements when a declaration widens a route. The ownership audit found no violations. Guidance, shell and Swift formatting checks passed.
 
 ## Resume point
 
-After authorization and the prerequisite delivery, verify the CLI lock, release pins and pre-move test inventories.
+Complete on [#814](https://github.com/kyleve/Stuff/pull/814). See the [overview](README.md#planning-checkpoint).
 
 ## Outcome
 
-Pending implementation.
+An edit to `Boundaries/Tests/test_europe.py` went from 15 groups, 30 bundles and three sites to the GIS suite with no groups, bundles or sites. The exporter selects RegionKit and offline reproduction. The simplifier and catalog retain eight native bundles. The catalog also retains backup coverage. The separate Python completion check, pinned list and two observed commands account for most of the new production code.

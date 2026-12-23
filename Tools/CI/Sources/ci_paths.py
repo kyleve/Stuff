@@ -23,6 +23,66 @@ DOCUMENTATION_SUFFIXES = {".md", ".markdown"}
 INPUT_DIRECTORIES = {"resources", "fixtures", "__snapshots__", "src", "public"}
 INSTALLER_SITE = INSTALLER_WORKSPACE.as_posix() + "/"
 MOSAIC_SITE = MOSAIC_WORKSPACE.as_posix() + "/"
+REGION_KIT = "Apple/Apps/Where/RegionKit/"
+REGION_TOOLS = REGION_KIT + "Tools/"
+REGION_COMPILER = REGION_TOOLS + "Artwork/sources.json"
+REGION_COMMANDS = {
+    "region:gis": (
+        "mise",
+        "exec",
+        "python@3.12",
+        "--",
+        "python",
+        "-B",
+        REGION_TOOLS + "Boundaries/Sources/run_tests.py",
+    ),
+    "region:offline": (
+        "mise",
+        "exec",
+        "--",
+        "ruby",
+        REGION_TOOLS + "generate-regions.rb",
+        "--check",
+    ),
+}
+
+
+def region_checks(path, compiler=None):
+    """Swift compiler inputs and shipped bytes retain their native consumers."""
+    if path in {
+        ".github/workflows/ci.yml",
+        ".mise.toml",
+        "Tools/CI/Sources/ci_changes.py",
+        "Tools/CI/Sources/ci_paths.py",
+    }:
+        return set(REGION_COMMANDS)
+    if not path.startswith(REGION_KIT):
+        return set()
+    if path.startswith(REGION_TOOLS):
+        relative = path.removeprefix(REGION_TOOLS)
+        if (
+            relative.startswith(("Boundaries/Tests/", "Boundaries/Sources/"))
+            or relative == "Boundaries/requirements-boundaries.txt"
+        ):
+            return {"region:gis"}
+        if relative.startswith(("Tests/Commands/", "Boundaries/Inputs/")):
+            return set()
+        if (
+            relative.startswith(("Artwork/", "Sources/"))
+            and not relative.endswith("/tiny_wkb.rb")
+            or relative in {"generate-regions.rb", "aliases.json", "europe.json"}
+        ):
+            return {"region:offline"}
+        return set(REGION_COMMANDS)
+    if path.startswith(REGION_KIT + "Sources/Resources/") or (
+        path.startswith(REGION_KIT + "Sources/")
+        and path.endswith(".swift")
+        and (compiler is None or path in compiler)
+    ):
+        return {"region:offline"}
+    return set()
+
+
 MR_REVIEW_ROOT = "Apple/Apps/MrReview"
 MR_REVIEW_RUNNER = MR_REVIEW_ROOT + "/Tools/test.rb"
 TLA_ROOT = "Specifications/Where/"

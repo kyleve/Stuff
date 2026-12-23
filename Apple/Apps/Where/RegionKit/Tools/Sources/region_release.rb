@@ -7,8 +7,7 @@ require "optparse"
 require "tmpdir"
 require "uri"
 require "zlib"
-require_relative "../../../../../Tools/Shared/Sources/file_transaction"
-require_relative "generate-regions" unless defined?(RegionGenerator)
+require_relative "region_generator"
 
 # Refresh and replay only create a candidate. Installation is a separate, offline operation.
 class RegionRelease
@@ -37,11 +36,11 @@ class RegionRelease
     end
   end
 
-  def initialize(root: File.expand_path("..", __dir__), transaction: InstallTransaction)
+  def initialize(root: File.expand_path("../..", __dir__), transaction: InstallTransaction)
     @root = root
-    @source = File.join(root, "Tools/source")
+    @tools = File.join(root, "Tools")
     @resources = File.join(root, "Sources/Resources")
-    @release = File.join(@source, "release")
+    @release = File.join(@tools, RegionGenerator::RELEASE)
     @journal = File.join(root, ".region-adoption")
     @transaction = transaction
   end
@@ -75,7 +74,7 @@ class RegionRelease
 
     # The entry point is a stable existing inode in a checkout. Opening it read-only
     # also permits --check in read-only checkouts and leaves no lock file behind.
-    File.open(File.join(@root, "Tools/generate-regions.rb"), "r") do |file|
+    File.open(File.join(@tools, "generate-regions.rb"), "r") do |file|
       file.flock(File::LOCK_EX)
       if mode == :check
         raise "Interrupted adoption. Rerun --adopt to recover." if File.exist?(@journal)
@@ -103,7 +102,7 @@ class RegionRelease
       Dir.mkdir(stage)
       args = mode == :replay ? ["--replay", File.expand_path(options.fetch(:lock))] :
         ["--refresh", "--us-year", options.fetch(:us_year), "--us-display-year", options.fetch(:us_display_year), "--ca-year", options.fetch(:ca_year)]
-      converter = File.join(@root, "Tools/convert_boundaries.py")
+      converter = File.join(@tools, "Boundaries/Sources/convert_boundaries.py")
       python = ENV.fetch("REGIONKIT_PYTHON", "python3")
       raise "Boundary conversion failed" unless system(python, "-B", converter, *args, "--cache", cache, "--output", stage)
       lock = validate_inputs(stage)
@@ -322,7 +321,7 @@ class RegionRelease
   end
 
   def generate(resources, release)
-    RegionGenerator.new(source: @source, resources: resources).run(release: release)
+    RegionGenerator.new(tools: @tools, resources: resources).run(release: release)
   end
 
   def regenerate
@@ -352,7 +351,7 @@ class RegionRelease
     provinces = PROVINCES.map { |code| "ca-#{code}" }
     expected = states + provinces + COUNTRIES + RegionGenerator::EUROPE_IDS
     raise "Incomplete catalog" unless records.length == expected.length && by_id.keys.sort == expected.sort
-    europe = JSON.parse(File.read(File.join(@source, "europe/sources.lock.json"))).fetch("countries")
+    europe = JSON.parse(File.read(File.join(@tools, "source/europe/sources.lock.json"))).fetch("countries")
     expected.each do |id|
       node = by_id.fetch(id)
       parent = states.include?(id) ? "united-states" : (provinces.include?(id) ? "canada" : nil)

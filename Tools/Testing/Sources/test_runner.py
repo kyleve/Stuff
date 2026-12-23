@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -327,6 +328,9 @@ def main(arguments: Optional[Iterable[str]] = None) -> int:
     selection.add_argument("--skip-rule-tests", action="store_true")
     selection.add_argument("--skip-host-tests", action="store_true")
 
+    local = subparsers.add_parser("local-check")
+    local.add_argument("key")
+
     ownership = subparsers.add_parser("ownership", allow_abbrev=False)
     action = ownership.add_mutually_exclusive_group(required=True)
     action.add_argument("--audit-ownership", action="store_true")
@@ -385,6 +389,18 @@ def main(arguments: Optional[Iterable[str]] = None) -> int:
         except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
             print(f"error: cannot resolve ownership: {error}", file=sys.stderr)
             return 2
+    elif options.command == "local-check":
+        from Tools.CI.Sources.ci_paths import REGION_COMMANDS as commands
+
+        if options.key not in commands:
+            parser.error(f"unknown independent check: {options.key}")
+        command = commands[options.key]
+        print(f"==> Running {options.key}", flush=True)
+        try:
+            os.execvp(command[0], command)
+        except OSError as error:
+            print(f"error: cannot run {options.key}: {error}", file=sys.stderr)
+            return 1
     elif options.command == "selection":
         try:
             report = repository_selection(
