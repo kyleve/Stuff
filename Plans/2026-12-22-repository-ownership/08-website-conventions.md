@@ -1,6 +1,6 @@
 # 08 — Add a website through npm
 
-- Status: complete
+- Status: executing
 - Depends on: [07c](07c-focused-native.md#outcome), [05 cutover](05-weekly-audit.md#cutover)
 - Shared context: [Overview](README.md)
 
@@ -60,10 +60,13 @@ Land the inventory and runner together before enabling narrower selection. On a 
 
 On 2026-12-22 the owner approved the fourth-site test and simpler shared configuration. See the [planning horizon](README.md#planning-horizon) and [shared constraints](README.md#shared-decisions).
 
+The [post-merge selection review](README.md#when-one-site-changes-another) reopened this guarantee. Verify a fourth site both alone and as a source of InstallerKit styles. Check workspace-relative and directory readers, changes on either side of a merge and an unknown test command.
+
 ## Progress
 
 - [x] Complete the ordered steps and record the [short comparison](README.md#adding-a-project-after-phase-07).
-- [x] Verify acceptance, review the diff and publish.
+- [x] Verify the original examples and publish.
+- [ ] Recheck the additional selection cases after #815, review and publish.
 
 ## Execution record
 
@@ -73,7 +76,7 @@ The initial group run overlapped the Playwright migration. All 31 affected cases
 
 ## Resume point
 
-Complete on [#814](https://github.com/kyleve/Stuff/pull/814). See the [overview](README.md#planning-checkpoint).
+Recheck the [shared web inputs](README.md#when-one-site-changes-another) on [#814](https://github.com/kyleve/Stuff/pull/814) before the final handoff. See the [overview](README.md#planning-checkpoint).
 
 ## Outcome
 

@@ -1,6 +1,6 @@
 # 12 — Remove duplicated CI configuration
 
-- Status: complete
+- Status: executing
 - Depends on: [11](11-suite-selection.md)
 - Shared context: [Overview](README.md)
 
@@ -55,10 +55,13 @@ Revert one provider conversion with its matching adapter. Keep compatible reader
 
 On 2026-12-22 the owner approved simplifying shared configuration and checking the result with a short comparison. See the [planning horizon](README.md#planning-horizon) and [shared constraints](README.md#shared-decisions).
 
+The [post-merge selection review](README.md#when-one-site-changes-another) reopened this guarantee. Compare the actual fixture digest before and after changing the same stylesheet with and without a renderer import. Check independent provider projections, missing evidence and private tests again.
+
 ## Progress
 
 - [x] Complete the ordered steps and record the [short comparison](README.md#adding-a-project-after-phase-07).
-- [x] Verify acceptance, review the diff and publish.
+- [x] Verify the original examples and publish.
+- [ ] Recheck the additional selection cases after #815, review and publish.
 
 ## Execution record
 
@@ -77,7 +80,7 @@ The complete Python run passed 1,093 cases. The added Markdown reader regression
 
 ## Resume point
 
-Complete on [#814](https://github.com/kyleve/Stuff/pull/814). See the [overview](README.md#planning-checkpoint).
+Recheck the [shared web inputs](README.md#when-one-site-changes-another) on [#814](https://github.com/kyleve/Stuff/pull/814) before the final handoff. See the [overview](README.md#planning-checkpoint).
 
 ## Outcome
 

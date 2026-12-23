@@ -1,6 +1,6 @@
 # Repository layout and test ownership
 
-A stylesheet in the installer website can change an iOS snapshot. A stylesheet in Flyover’s website cannot. Putting both sites in `Web/` should make them easier to find while keeping that distinction visible to developers and CI.
+A stylesheet used by the installer website can change an iOS snapshot. A stylesheet used only by Flyover cannot. Putting both sites in `Web/` should make them easier to find while keeping that distinction visible to developers and CI.
 
 A contributor should be able to create a conventional module, register it with its build system and ask `./test` what will run. An unknown owner means a warning and full validation. If a proposed skip would omit a known consumer, the PR must stop even when the full suite passes. The weekly audit should show how often missing evidence forced broader runs, which omissions blocked PRs and which cases are worth fixing.
 
@@ -16,7 +16,7 @@ A contributor should be able to create a conventional module, register it with i
 | [04 · Organize Apple code and specifications](04-apple-and-specifications.md) | Keep the same test graph and model inventory through the Apple move. Verify hosted iOS work stays on CircleCI. |
 | [05 · Retire redundant rules](05-weekly-audit.md) | Select web suites by consumer and run them on CircleCI macOS. Retire proven duplicates and track avoidance, fallbacks and fixes. |
 | [06 · Simplify CI and distribution](06-ci-and-distribution.md) | Skip idle publication work, retire rollout machinery, shorten Tool Tests and build affected apps from their dependencies. |
-| [07 · Request builds by app](07-app-requests.md) | Keep only the requested PR installs live. Then [share ownership](07a-app-ownership.md), [simplify registration](07b-app-registration.md) and [generalize focused execution](07c-focused-native.md). |
+| [07 · Request builds by app](07-app-requests.md) | Keep only the requested PR installs live. Then [share ownership](07a-app-ownership.md), [simplify registration](07b-app-registration.md) and [keep focused execution for the measured workload](07c-focused-native.md). |
 | [08 · Add a website](08-website-conventions.md) | Register a fourth site with npm and get lint, unit and browser coverage without editing shared CI. |
 | [09 · Organize tools](09-tool-sources.md) | Add a sixteenth group with `Tools/<Group>/Sources/` beside `Tests/`. Find private helpers and downstream tests without a new path rule. |
 | [10 · Separate RegionKit generators](10-region-generators.md) | Check GIS conversion, reproduce shipped assets offline and select native consumers when their inputs change. |
@@ -89,9 +89,11 @@ The classifier on #807 looked for a single category covering both edits. The pro
 
 ## Planning checkpoint
 
-**Phases 08–12 complete** — [#814](https://github.com/kyleve/Stuff/pull/814) implements the [approved revision](#review-and-delivery) on `codex/apple-app-ownership`. [Phase 12](12-ci-configuration.md#execution-record) records the mixed fixture, the actual PR preview, the local checks and the provider validation limit. [STU-407](https://linear.app/kve/issue/STU-407) stays In Review until merge and acceptance. The [Phase 05 live follow-up](05-weekly-audit.md#resume-point) and the deferred app-specific [Q-13](#q-13) remain separate.
+**Selection correction on #814.** The owner requested review under #815 and authorized fixes to the verified selection gaps. The lead merged main at `b30d39f9b` on `codex/apple-app-ownership` and owns integration, validation and publication. `web_readers` covers reader discovery and `mixed_local` covers local dispatch in the same checkout. Both report their checks to the lead for the [shared decision](#when-one-site-changes-another). Recheck the affected acceptance cases in 08, 11 and 12 before closing the correction.
 
-**Phase 07a–c complete** — On December 22 the owner requested execution through the end of Phase 07 in [#814](https://github.com/kyleve/Stuff/pull/814). Starting at `9ecbb93ff`, the lead integrated the work on `codex/apple-app-ownership` in `8a1a/Stuff`. `graph7` returned the shared graph, `registry7` returned the signing and registration checks, and `trial7` returned the [paired measurements](07c-focused-native.md#outcome) from an isolated branch. The lead integrated [#813](https://github.com/kyleve/Stuff/pull/813), fixed the issues identified by independent reviewer `review7`, and published the results in #814. The current implementation ends at `610594682`. See the [07a](07a-app-ownership.md#resume-point), [07b](07b-app-registration.md#resume-point) and [07c](07c-focused-native.md#resume-point) handoffs. [STU-407](https://linear.app/kve/issue/STU-407) remains in review pending merge and acceptance.
+**Original delivery of 08–12** — [#814](https://github.com/kyleve/Stuff/pull/814) implements the [approved revision](#review-and-delivery) on `codex/apple-app-ownership`. [Phase 12](12-ci-configuration.md#execution-record) records the mixed fixture, the actual PR preview, the local checks and the provider validation limit. [STU-407](https://linear.app/kve/issue/STU-407) stays In Review until merge and acceptance. The [Phase 05 live follow-up](05-weekly-audit.md#resume-point) and the deferred app-specific [Q-13](#q-13) remain separate.
+
+**Phase 07a–c complete** — On December 22 the owner requested execution through the end of Phase 07 in [#814](https://github.com/kyleve/Stuff/pull/814). Starting at `9ecbb93ff`, the lead integrated the work on `codex/apple-app-ownership` in `8a1a/Stuff`. `graph7` returned the shared graph, `registry7` returned the signing and registration checks, and `trial7` returned the [paired measurements](07c-focused-native.md#outcome) from an isolated branch. The lead integrated [#813](https://github.com/kyleve/Stuff/pull/813), fixed the issues identified by independent reviewer `review7`, and published the results in #814. Phase 07 ended at `610594682`. See the [07a](07a-app-ownership.md#resume-point), [07b](07b-app-registration.md#resume-point) and [07c](07c-focused-native.md#resume-point) handoffs. [STU-407](https://linear.app/kve/issue/STU-407) remains in review pending merge and acceptance.
 
 **Phase 07** — On December 22, after [#812](https://github.com/kyleve/Stuff/pull/812) landed at `8557e1bc2`, the owner requested a plan and a start on execution. A fourth conventional app should need no shared CI or publishing code changes. The lead owns planning, integration, verification and publication on `codex/apple-app-ownership` in `8a1a/Stuff`. Discovery found separate checks at setup, signing, publication and retirement. The lead integrated the planner and workflow with the tested setup and feed changes returned by `setup07` and `feed07` in this worktree. After independent review by `diff07`, the lead published the first delivery in [#814](https://github.com/kyleve/Stuff/pull/814). The follow-up revision completed 07a–c in the same review. See the [resume point](07-app-requests.md#resume-point). The Mr Review agent delivered [#813](https://github.com/kyleve/Stuff/pull/813) and owns its app sources.
 
@@ -257,7 +259,7 @@ How often would both browser suites run? Among the 24 most recent successful PR 
 
 ## Planning horizon
 
-The December 22 request covered planning, then execution through 12. The addition fixtures in [12](12-ci-configuration.md#execution-record) exercise the completed site and tool conventions together. The current series has no further authorized implementation phases.
+The December 22 request covered planning, then execution through 12. The addition fixtures in [12](12-ci-configuration.md#execution-record) exercise the completed site and tool conventions together. After #815, the owner reopened the affected selection guarantees within 08, 11 and 12. Other phases retain their original scope.
 
 [Phase 07](07-app-requests.md) delivered scoped requests followed by [shared discovery](07a-app-ownership.md#outcome), [one registration](07b-app-registration.md#outcome) and [measured focused execution](07c-focused-native.md#outcome). Further Python and Ruby performance work stays outside this phase.
 
@@ -276,6 +278,20 @@ The owner selected the five-phase order and inference-first ownership on Decembe
 During migration, keep the existing decision as a coverage floor and compare the new result on the same inputs. Every move includes its callers, documentation, tests and rollback. The policy changes separately from mechanical moves. Refresh links in active plans when their targets move and preserve historical evidence with commit links.
 
 On 2026-12-22 the owner expanded the earlier focus on existing worker flags to include the commands inside each job. This replaces the assumption that current job boundaries are fixed. Keep required check identities stable. Compare assignments in 01. During each migration, remove verified repeats while covering the same suites in the same environments. Defer new skips and changes to worker groupings until 05. In 05 place all selected web work for an attempt on one CircleCI Mac, including on full runs. A proven empty web selection uses no web Mac.
+
+### When one site changes another
+
+On December 22 the owner asked for a structural review after merging [#815](https://github.com/kyleve/Stuff/pull/815) and approved correcting selection in [#814](https://github.com/kyleve/Stuff/pull/814). A fourth site exposed a gap in R-17, R-20 and R-21. The web planner followed an import into InstallerKit, but the native selector and cache still assumed that the workspace directory enclosed the renderer. A passing web test could accompany an old snapshot fixture.
+
+Keep the npm registration, one CircleCI web Mac and independent GitHub verification. Use the reader graph to determine which web files can change installer HTML. The native selector and fixture cache must consume that same result. Require positive evidence for private tests. A change that adds uncertainty can expand the required checks but cannot erase an existing one.
+
+| Same edit to a fourth site's stylesheet | Web work | Native installer snapshot | Cached HTML |
+| --- | --- | --- | --- |
+| Only that site uses it | Fourth site | Skip | Reusable |
+| InstallerKit imports it | Both sites | Run | Rebuild |
+| Reader discovery fails | All sites | Retain | Invalidate on possible input changes |
+
+Previously measured runs remain evidence for their original cases. Recheck these additional cases, a renderer import added only on main, a tool reading a directory of site tests, and local execution of a site edit combined with a global input. No change to signing or provider authority is needed.
 
 ## Questions and resolutions
 
@@ -342,6 +358,8 @@ Revisit when the next app needs a change to shared tooling. Trace one change fro
 **When is an exception simpler?** Status is `closed` for R-01 and R-19 after [review](#plan-review). On December 22 the owner allowed small local declarations when inference is possible but complex. [10](10-region-generators.md) limits them to additional verified consumers. The decision preserves the prohibition on disabling checks.
 
 ## Plan review
+
+After #815, independent readability review distinguished the historical Phase 07 checkpoint and the measured runner from the default for new apps. Architecture, simplicity and correctness reviews retraced the fourth site through execution, cache reuse and the local runner. Technical review of the [correction](#when-one-site-changes-another) added an existing site with a fixed route alongside the new workspace. Both must retain native work on the Linux preflight if they feed the renderer. The correction preserves the reviewed requirements and the original revision.
 
 - December 22, 08–12 at `cc19035e3` — Independent reader `reader_812` asked for the InstallerKit test and production comparison, concrete paths and a mixed edit mapped to jobs. The reader rechecked all five plans and the overview after clarification. The RegionKit diagram now reads left to right at 390 and 1,100 pixels.
 - Independent technical reviewer `technical_812` checked the same scope against the source. Corrections cover the sparse skip job, the 05 cutover dependency, empty-language evidence, cache invalidation, runner verification and declarations surviving release replacement. The reviewer rechecked the revisions. Local links, anchors and plan dependencies passed. These are planning checks. No implementation or hosted results are claimed for 08–12.

@@ -1,6 +1,6 @@
 # 11 — Select suites before choosing jobs
 
-- Status: complete
+- Status: executing
 - Depends on: [10](10-region-generators.md)
 - Shared context: [Overview](README.md)
 
@@ -55,10 +55,13 @@ If required and observed suites disagree, restore the affected family's broad as
 
 On 2026-12-22 the owner approved combining suite requirements before assigning jobs. See the [planning horizon](README.md#planning-horizon) and [shared constraints](README.md#shared-decisions).
 
+The [post-merge selection review](README.md#when-one-site-changes-another) reopened this guarantee. Compare the local checks for one installer source edit with the same edit plus a global input. Every site required by the first edit must survive the second.
+
 ## Progress
 
 - [x] Complete the ordered steps and record the [short comparison](README.md#adding-a-project-after-phase-07).
-- [x] Verify acceptance, review the diff and publish.
+- [x] Verify the original examples and publish.
+- [ ] Recheck the additional selection cases after #815, review and publish.
 
 ## Execution record
 
@@ -66,7 +69,7 @@ Verified the mixed Reports, downstream Ruby reader and InstallerKit unit fixture
 
 ## Resume point
 
-Complete on [#814](https://github.com/kyleve/Stuff/pull/814). See the [overview](README.md#planning-checkpoint).
+Recheck the [shared web inputs](README.md#when-one-site-changes-another) on [#814](https://github.com/kyleve/Stuff/pull/814) before the final handoff. See the [overview](README.md#planning-checkpoint).
 
 ## Outcome
 
