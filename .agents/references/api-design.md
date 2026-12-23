@@ -13,7 +13,13 @@ Separate observations, decisions and effects. That can be as simple as reading i
 | Perform a straightforward operation | Call the system directly. | [`Repository.root`](../../Tools/repository.rb) checks the filesystem. [Temporary directories](../../Tools/Tests/repository_test.rb) exercise real files and symlinks. |
 | Vary behavior between callers or control timing and failures | Inject the specific operation. | [CircleCI polling](../../Tools/circleci_pipeline.py) takes a lookup function, a clock and a sleep function. A single lookup result would hide changes between polls. |
 
-Let the owner of a shared resource create it once per lifetime, supply it to consumers and arrange cleanup. Keep that choice out of individual helpers.
+## Who chooses the dependencies?
+
+**Inject dependencies down. The code under test should not know it is under test.** Choose live or controlled implementations where you assemble the app, command or session. Pass each consumer just the values or operations it needs through the same interface in both cases.
+
+Let the owner of a shared resource create it once per lifetime and arrange cleanup. Keep replacements local to the instance so two sessions can run side by side with different clocks or connections. Avoid global overrides.
+
+Test factories can assemble these dependencies. Keep required safeguards such as [preventing crash reporting under XCTest](../../Apple/Apps/Where/WhereCrashReporting/AGENTS.md#scope-and-invariants) at the integration boundary. A consumer should never check a test flag, inspect the runner or recognize a fake to change its behavior. See [test harnesses](test-design.md#what-should-the-harness-control).
 
 ## What must the caller distinguish?
 
