@@ -6,11 +6,11 @@ require 'minitest/autorun'
 require 'open3'
 require 'tmpdir'
 require_relative '../../repository'
-require_relative '../signing_preflight'
+require_relative '../Sources/signing_preflight'
 
 class SigningPreflightTest < Minitest::Test
   ROOT = Repository.root(__FILE__)
-  PREFLIGHT = File.join(ROOT, 'Tools/InstallerKit/signing_preflight.rb')
+  PREFLIGHT = File.join(ROOT, 'Tools/InstallerKit/Sources/signing_preflight.rb')
 
   def setup
     @directory = Dir.mktmpdir('signing preflight ')

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "minitest/autorun"
-require_relative "../agent_markdown"
+require_relative "../Sources/agent_markdown"
 
 class AgentMarkdownTest < Minitest::Test
   def test_inline_reference_multiline_and_image_links_with_titles_and_balanced_paths

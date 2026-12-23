@@ -1,10 +1,18 @@
 # Stuff Tools
 
+## Adding a tool
+
+Put implementation in `Tools/<Group>/Sources/` and keep `Tests/` beside it.
+Use qualified Python imports such as `from Tools.Reports.Sources import ci_cost` or literal Ruby `require_relative` paths.
+Keep private support and fixtures under that group's tests. Use `Tools/Tests/Fixtures/` for shared test data.
+Run `python3 -m Tools.Testing.tool_tests --group <Group>` and check the affected readers with `./test --explain PATH --json`.
+Keep public commands thin and use the existing repository locators to find resources.
+
 ## Standalone reports
 
 [Reports/Sources/](Reports/Sources/) contains Python modules that read repository or provider data for people. The weekly CI audit and PR change counts live here. Keep their entry points stable with `python3 -m Tools.ci_cost` and `./pr-change-counts`. Keep tests beside each group under its own `Tests/` directory.
 
-Keep shared libraries and code used by builds, validation, publication or generated fixtures outside this directory. For example, the audit reads CircleCI data, but the shared CircleCI transport also serves publication and stays in `Tools/`.
+Keep shared libraries and code used by builds, validation, publication or generated fixtures outside this directory. For example, the audit reads CircleCI data, but the shared CircleCI transport also serves publication and stays in `Tools/Shared/Sources/`.
 
 ## Swift layout
 
@@ -14,7 +22,7 @@ the model factory is a closure literal, write it as the first trailing closure
 and label the view closure `content:`. A named factory stays inside parentheses.
 
 The macOS Tool Tests job checks those additional conventions with Xcode's SwiftSyntax. Run
-`python3 -m Tools.Architecture.swift_layout_lint` to check tracked Swift files or pass paths
+`python3 -m Tools.Architecture.Sources.swift_layout_lint` to check tracked Swift files or pass paths
 to check individual files.
 
 ## Python and web lint
@@ -81,7 +89,7 @@ owns experiment design, browser verification, and handoff evidence.
 `flyover_ci.py` captures all registered apps serially. `flyover_bundle.py` validates the ZIP transport and captured identities.
 `flyover_distribution.py` requests CircleCI capture and publishes a complete bundle as an immutable prerelease asset.
 `flyover_pages.py` includes the latest bundle in the existing install-site deployment.
-`circleci_pipeline.py` owns shared CircleCI transport. Installer-specific IPA policy remains in `InstallerKit`.
+`Shared/Sources/circleci_pipeline.py` owns shared CircleCI transport. Installer-specific IPA policy remains in `InstallerKit`.
 Pipeline and workflow discovery retry HTTP 404 responses within the existing polling deadline.
 The client closes discarded HTTP error responses before each retry.
 Other HTTP failures propagate immediately, including missing jobs or artifacts.
@@ -159,7 +167,7 @@ owns the shared test host and the bundles that run inside it.
 `Tuist/Package.resolved` pins that graph. The root `Package.resolved` also includes
 the host-only architecture tooling. Update the shared dependency pins together.
 
-`InstallerKit/signing_profiles.py` validates registered apps' ad hoc profiles and generates export settings.
+`InstallerKit/Sources/signing_profiles.py` validates registered apps' ad hoc profiles and generates export settings.
 `repository.repository_root` (Python) and `Repository.root` in `repository.rb` (Ruby) find a tool's checkout through its nearest `.git` directory or worktree file.
 Use it for checkout-relative resources instead of fixed parent-directory counts.
 `./install --app <id> --dry-run` previews the registered scheme, device, build product and launch identity. Omit `--dry-run` to build and install. Where’s launcher also supports its Beta and Release audiences and CloudKit validation.
@@ -172,8 +180,8 @@ Use `--dry-run` to check registration and PR eligibility without changing signin
 `Apple/Apps/Where/archive` is its Where-specific convenience wrapper.
 `Gemfile.lock` pins Fastlane and its transitive dependencies, isolated in ignored `vendor/bundle/`. Run `./ide --install --no-open` to install them.
 [`InstallerKit/`](InstallerKit/README.md) owns shared app registration, publication, build stamping, and install-site generation.
-Its private Python modules use qualified imports under `Tools.InstallerKit`.
-Run their commands from the repository root with `python3 -m Tools.InstallerKit.<module>`.
+Its private Python modules use qualified imports under `Tools.InstallerKit.Sources`.
+Run their commands from the repository root with `python3 -m Tools.InstallerKit.Sources.<module>`.
 Tests use the same module imports without changing Python's search path.
 The [Astro project](../Web/InstallerKit/README.md) owns routes, components, and styles.
 [Where's distribution guide](../Apple/Apps/Where/DISTRIBUTION.md) owns its signing setup and device validation.

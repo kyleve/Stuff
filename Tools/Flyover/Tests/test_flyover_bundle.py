@@ -6,7 +6,11 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-from Tools.Flyover.flyover_bundle import pack_bundle, unpack_bundle, validate_bundle
+from Tools.Flyover.Sources.flyover_bundle import (
+    pack_bundle,
+    unpack_bundle,
+    validate_bundle,
+)
 from Tools.Flyover.Tests.flyover_bundle_support import SHA, create_bundle
 
 
@@ -75,7 +79,7 @@ class FlyoverBundleTests(unittest.TestCase):
                 destination = root / "destination"
                 destination.mkdir()
                 with patch(
-                    "Tools.Flyover.flyover_bundle.MAX_BYTES",
+                    "Tools.Flyover.Sources.flyover_bundle.MAX_BYTES",
                     2 if name == "large" else 1000,
                 ):
                     with self.assertRaises(ValueError):
@@ -88,7 +92,7 @@ class FlyoverBundleTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate_bundle(source, "b" * 40)
             with (
-                patch("Tools.Flyover.flyover_bundle.MAX_FILES", 1),
+                patch("Tools.Flyover.Sources.flyover_bundle.MAX_FILES", 1),
                 self.assertRaises(ValueError),
             ):
                 validate_bundle(source)

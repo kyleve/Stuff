@@ -12,11 +12,11 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from Tools.InstallerKit.github_releases import asset_url
-from Tools.InstallerKit.installer_installation import manifest_url
-from Tools.InstallerKit.installer_apps import AppPresentation, load_app
-from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
-from Tools.InstallerKit.installer_update_site import (
+from Tools.InstallerKit.Sources.github_releases import asset_url
+from Tools.InstallerKit.Sources.installer_installation import manifest_url
+from Tools.InstallerKit.Sources.installer_apps import AppPresentation, load_app
+from Tools.InstallerKit.Sources.installer_update_feed import GitHubUpdateFeed
+from Tools.InstallerKit.Sources.installer_update_site import (
     BUILD_ROOT,
     build_astro,
     main,
@@ -44,7 +44,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             output = Path(temporary) / "site"
             with (
                 patch(
-                    "Tools.InstallerKit.installer_update_site.GitHubUpdateFeed",
+                    "Tools.InstallerKit.Sources.installer_update_site.GitHubUpdateFeed",
                     return_value=feed,
                 ),
                 redirect_stdout(io.StringIO()) as stdout,
@@ -116,7 +116,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             output = Path(temporary) / "site"
             with (
                 patch(
-                    "Tools.InstallerKit.installer_update_site.GitHubUpdateFeed",
+                    "Tools.InstallerKit.Sources.installer_update_site.GitHubUpdateFeed",
                     return_value=feed,
                 ),
                 redirect_stdout(io.StringIO()) as stdout,
@@ -171,10 +171,10 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             source.write_text(json.dumps(catalog()))
             with (
                 patch(
-                    "Tools.InstallerKit.installer_update_site.render_site",
+                    "Tools.InstallerKit.Sources.installer_update_site.render_site",
                     return_value={"apps/index.html": b"installer"},
                 ),
-                patch("Tools.InstallerKit.installer_update_site.run_build"),
+                patch("Tools.InstallerKit.Sources.installer_update_site.run_build"),
                 redirect_stdout(io.StringIO()) as stdout,
                 redirect_stderr(io.StringIO()) as stderr,
             ):
@@ -209,10 +209,10 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                 output = Path(temporary) / "site"
                 with (
                     patch(
-                        "Tools.InstallerKit.installer_update_site.GitHubUpdateFeed"
+                        "Tools.InstallerKit.Sources.installer_update_site.GitHubUpdateFeed"
                     ) as feed,
                     patch(
-                        "Tools.InstallerKit.installer_update_site.render_site"
+                        "Tools.InstallerKit.Sources.installer_update_site.render_site"
                     ) as render,
                     redirect_stdout(io.StringIO()) as stdout,
                     redirect_stderr(io.StringIO()) as stderr,
@@ -346,7 +346,11 @@ class InstallerUpdateSiteTests(unittest.TestCase):
     def test_public_command_handles_paths_with_spaces_and_help_outside_the_repository(
         self,
     ):
-        command = [sys.executable, "-m", "Tools.InstallerKit.installer_update_site"]
+        command = [
+            sys.executable,
+            "-m",
+            "Tools.InstallerKit.Sources.installer_update_site",
+        ]
         environment = {
             "PATH": "/usr/bin:/bin",
             "PYTHONDONTWRITEBYTECODE": "1",
@@ -449,7 +453,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             source.write_text(json.dumps(catalog()))
             with (
                 patch(
-                    "Tools.InstallerKit.installer_site_data.load_site_apps",
+                    "Tools.InstallerKit.Sources.installer_site_data.load_site_apps",
                     return_value={"where": broken},
                 ),
                 redirect_stdout(io.StringIO()) as stdout,
@@ -528,7 +532,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             )
             with (
                 patch(
-                    "Tools.InstallerKit.installer_update_site.subprocess.run",
+                    "Tools.InstallerKit.Sources.installer_update_site.subprocess.run",
                     return_value=failure,
                 ),
                 redirect_stdout(io.StringIO()) as stdout,
@@ -555,7 +559,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
     def test_astro_preserves_exact_publication_files_and_does_not_ship_client_scripts(
         self,
     ):
-        from Tools.InstallerKit.installer_site_data import prepare_site
+        from Tools.InstallerKit.Sources.installer_site_data import prepare_site
 
         value = catalog()
         expected = prepare_site(value, REPO, FEED_URL).files
@@ -584,7 +588,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         self.assertNotIn("apps/first/index.html", results[1])
 
     def test_dependency_optimizer_cache_is_written_inside_the_build_workspace(self):
-        from Tools.InstallerKit.installer_site_data import prepare_site
+        from Tools.InstallerKit.Sources.installer_site_data import prepare_site
 
         BUILD_ROOT.mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="cache-", dir=BUILD_ROOT) as temporary:

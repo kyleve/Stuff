@@ -55,7 +55,7 @@ jobs:
           INSTALLER_VARIABLES: ${{ toJSON(vars) }}
           INSTALLER_FEED_URL: ${{ vars.INSTALLER_FEED_URL || format('https://{0}.github.io/{1}/updates.json', github.repository_owner, github.event.repository.name) }}
         run: >-
-          python3 -m Tools.InstallerKit.installer_distribution plan
+          python3 -m Tools.InstallerKit.Sources.installer_distribution plan
           --event "$GITHUB_EVENT_PATH" --event-name "$GITHUB_EVENT_NAME"
           --repository "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --sha "$GITHUB_SHA"
           --output "$GITHUB_OUTPUT"
@@ -85,7 +85,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
-          python3 -m Tools.InstallerKit.installer_distribution retire
+          python3 -m Tools.InstallerKit.Sources.installer_distribution retire
           --event "$GITHUB_EVENT_PATH" --event-name "$GITHUB_EVENT_NAME"
           --repository "$GITHUB_REPOSITORY" --ref "$GITHUB_REF" --sha "$GITHUB_SHA"
 

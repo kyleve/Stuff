@@ -28,7 +28,7 @@ class InstallerSnapshotFixtureCacheTests(unittest.TestCase):
         for path in (
             SCRIPT,
             Path("Tools/repository.py"),
-            Path("Tools/InstallerKit/installer_apps.py"),
+            Path("Tools/InstallerKit/Sources/installer_apps.py"),
         ):
             destination = self.root / path
             destination.parent.mkdir(parents=True, exist_ok=True)
@@ -38,7 +38,7 @@ class InstallerSnapshotFixtureCacheTests(unittest.TestCase):
         self.write(".github/installer-apps.json", json.dumps(registry))
         self.write("art/main.png", "light")
         self.write("art/dark.png", "dark")
-        self.write("Tools/Web/astro_site.py", "# renderer")
+        self.write("Tools/Web/Sources/astro_site.py", "# renderer")
         self.write("Tests/Project.swift", "// installer fixture script")
         self.write(".gitignore", ".build/\nnode_modules/\n")
         self.write(
@@ -101,7 +101,7 @@ if os.environ.get('FAIL_GENERATOR'):
         for name in (
             "art/main.png",
             "art/dark.png",
-            "Tools/Web/astro_site.py",
+            "Tools/Web/Sources/astro_site.py",
             "Tests/Project.swift",
         ):
             with self.subTest(name=name):
@@ -177,7 +177,7 @@ if os.environ.get('FAIL_GENERATOR'):
         self.assertEqual(self.receipt.read_bytes(), receipt)
 
     def test_hit_across_checkouts_with_different_untracked_bytecode(self):
-        bytecode = Path("Tools/InstallerKit/__pycache__/render.pyc")
+        bytecode = Path("Tools/InstallerKit/Sources/__pycache__/render.pyc")
         key = self.command("key").stdout
         self.write(bytecode, "first checkout")
         self.assertIn("fixture miss", self.command("prepare").stdout)

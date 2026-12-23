@@ -8,7 +8,7 @@ from Tools.Flyover.Tests.flyover_test_support import (
     png_fixture,
     write_manifest,
 )
-from Tools.Flyover import flyover_manifest
+from Tools.Flyover.Sources import flyover_manifest
 
 
 class FlyoverManifestTests(unittest.TestCase):

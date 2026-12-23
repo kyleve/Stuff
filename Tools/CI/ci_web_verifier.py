@@ -13,7 +13,7 @@ from urllib.request import build_opener
 
 from Tools.CI import web_evidence as web
 from Tools.CI.ci_native_evidence import public_circleci_get, status_second
-from Tools.circleci_pipeline import ArtifactRedirects, artifact_url, uuid
+from Tools.Shared.Sources.circleci_pipeline import ArtifactRedirects, artifact_url, uuid
 from Tools.repository import repository_root
 
 

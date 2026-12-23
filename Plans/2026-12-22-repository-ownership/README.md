@@ -176,7 +176,7 @@ The [web selector](../../Tools/CI/web_selection.py) parses two Playwright source
 
 ### Where is app identity repeated?
 
-At `8557e1bc2`, the [planner](../../Tools/InstallerKit/installer_distribution.py) asks for all enabled apps on labeled PRs. [Setup](../../Tools/InstallerKit/installer_setup_pr.py) stores a single boolean. The [registry](../../.github/installer-apps.json) and [signing descriptors](https://github.com/kyleve/Stuff/blob/9ecbb93ff745058c5b45d60bb8b118105c04e0aa/.github/installer-signing-apps.json) repeat bundle information. [Focused iOS validation](../../.circleci/mr_review_tests.py) recognizes a product by test name. [#813](https://github.com/kyleve/Stuff/pull/813) separates the reader from its server. These are independent concerns even when they share one directory.
+At `8557e1bc2`, the [planner](../../Tools/InstallerKit/Sources/installer_distribution.py) asks for all enabled apps on labeled PRs. [Setup](../../Tools/InstallerKit/Sources/installer_setup_pr.py) stores a single boolean. The [registry](../../.github/installer-apps.json) and [signing descriptors](https://github.com/kyleve/Stuff/blob/9ecbb93ff745058c5b45d60bb8b118105c04e0aa/.github/installer-signing-apps.json) repeat bundle information. [Focused iOS validation](../../.circleci/mr_review_tests.py) recognizes a product by test name. [#813](https://github.com/kyleve/Stuff/pull/813) separates the reader from its server. These are independent concerns even when they share one directory.
 
 ### Why start with evidence?
 
@@ -229,7 +229,7 @@ At `29170c11c` the preview `./test --explain Tools/Reports/ci_cost_selection.py 
 
 The current job also runs Ruby, CircleCI helpers and shard validation. Check each obligation independently. These counts alone cannot establish safe omissions or savings.
 
-The [observation code](../../Tools/CI/ci_observation.py) currently restores a flat test prefix. [Signing preflight](../../Tools/InstallerKit/signing_preflight.rb) checks optional app directories before validating them. The [CircleCI reader](../../Tools/Reports/Sources/ci_cost_circleci.py) joins workflow charges but discards attempt identities when constructing its summary. These are the main reasons to change discovery first, compare deployed callers and attach diagnostics before aggregating.
+The [observation code](../../Tools/CI/ci_observation.py) currently restores a flat test prefix. [Signing preflight](../../Tools/InstallerKit/Sources/signing_preflight.rb) checks optional app directories before validating them. The [CircleCI reader](../../Tools/Reports/Sources/ci_cost_circleci.py) joins workflow charges but discards attempt identities when constructing its summary. These are the main reasons to change discovery first, compare deployed callers and attach diagnostics before aggregating.
 
 ### Why did #808 run full?
 

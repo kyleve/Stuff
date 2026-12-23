@@ -15,8 +15,8 @@ class RegionReleaseTest < Minitest::Test
     @candidate = File.join(@work, "candidate")
     @source = File.join(@tools, "source")
     @resources = File.join(@root, "Sources/Resources")
-    FileUtils.mkdir_p([@source, @candidate, @resources, File.join(@work, "Tools")])
-    FileUtils.cp(File.join(Repository.root(__FILE__), "Tools/file_transaction.rb"), File.join(@work, "Tools"))
+    FileUtils.mkdir_p([@source, @candidate, @resources, File.join(@work, "Tools/Shared/Sources")])
+    FileUtils.cp(File.join(Repository.root(__FILE__), "Tools/Shared/Sources/file_transaction.rb"), File.join(@work, "Tools/Shared/Sources"))
     %w[generate-regions.rb region_release.rb tiny_wkb.rb region_artwork.rb ExportArtwork.swift europe.json aliases.json].each do |file|
       FileUtils.cp(File.join(__dir__, "../..", file), @tools)
     end

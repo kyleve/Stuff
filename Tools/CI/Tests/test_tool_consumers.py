@@ -38,9 +38,9 @@ class ToolComparisonTests(unittest.TestCase):
         self.write("Tools/Other/Tests/test_amount.py", "raise AssertionError()")
 
     def test_tool_setup_uses_the_requested_revision_and_checks_input_modes(self):
-        self.write("Tools/Web/astro_site.py", "def build(): pass")
+        self.write("Tools/Web/Sources/astro_site.py", "def build(): pass")
         self.write("Gemfile", "")
-        self.write(READER, "from Tools.Web.astro_site import build")
+        self.write(READER, "from Tools.Web.Sources.astro_site import build")
         self.write("Tools/Reader/Tests/gems_test.rb", "File.join(ROOT, 'Gemfile')")
         self.git("add", ".")
         self.git(
@@ -54,7 +54,8 @@ class ToolComparisonTests(unittest.TestCase):
         )
         head = self.git("rev-parse", "HEAD")
         self.write(
-            "Tools/Reports/Tests/test_site.py", "from Tools.Web.astro_site import build"
+            "Tools/Reports/Tests/test_site.py",
+            "from Tools.Web.Sources.astro_site import build",
         )
         self.assertEqual(
             tool_setup(self.root, "Reports"), {"npm": True, "bundler": False}

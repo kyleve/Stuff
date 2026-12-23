@@ -2,9 +2,9 @@ import plistlib
 import unittest
 from urllib.parse import parse_qs, urlsplit
 
-from Tools.InstallerKit.github_releases import asset_url
-from Tools.InstallerKit.installer_apps import load_app
-from Tools.InstallerKit.installer_installation import (
+from Tools.InstallerKit.Sources.github_releases import asset_url
+from Tools.InstallerKit.Sources.installer_apps import load_app
+from Tools.InstallerKit.Sources.installer_installation import (
     install_url,
     manifest,
     manifest_url,

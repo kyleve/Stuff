@@ -42,7 +42,7 @@ from Tools.Testing.native_graph import (
     read_projects,
     target_sources as target_sources,
 )
-from Tools.TLA.tla_selection import affected_models
+from Tools.TLA.Sources.tla_selection import affected_models
 
 
 GLOBAL_PATHS = {
@@ -67,9 +67,9 @@ MR_REVIEW_HOST = "MrReviewHostTests"
 # Other unowned tools conservatively select everything.
 SITE_INPUTS = (
     INSTALLER_SITE,
-    "Tools/InstallerKit/installer_update_site.py",
-    "Tools/InstallerKit/installer_site_data.py",
-    "Tools/Web/astro_site.py",
+    "Tools/InstallerKit/Sources/installer_update_site.py",
+    "Tools/InstallerKit/Sources/installer_site_data.py",
+    "Tools/Web/Sources/astro_site.py",
     "Tools/Tests/Fixtures/installer_update_fixtures.py",
     "Tools/Tests/Fixtures/installer_update_site_snapshots.py",
     "package.json",
@@ -457,7 +457,7 @@ def git_changes(
 
 
 def registered_artwork(root: Path, head: str | None = None) -> set[str]:
-    from Tools.InstallerKit.installer_apps import registered_presentations
+    from Tools.InstallerKit.Sources.installer_apps import registered_presentations
 
     registry = ".github/installer-apps.json"
     if head:
@@ -516,7 +516,7 @@ def validate_shortcuts(root: Path) -> None:
 
 def registration_warnings(root: Path, graph: NativeGraph, tracked: dict) -> list[str]:
     """A conventional directory can suggest registration but never authorize it."""
-    from Tools.InstallerKit.installer_apps import load_apps
+    from Tools.InstallerKit.Sources.installer_apps import load_apps
 
     registry = root / ".github/installer-apps.json"
     if registry.resolve() != registry:

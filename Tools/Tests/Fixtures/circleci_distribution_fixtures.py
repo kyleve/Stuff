@@ -1,6 +1,6 @@
 """Offline CircleCI responses and a signed-identity IPA fixture."""
 
-from Tools.InstallerKit.circleci_archive import ArchiveRequest
+from Tools.InstallerKit.Sources.circleci_archive import ArchiveRequest
 from .where_distribution_fixtures import SHA, write_ipa
 
 

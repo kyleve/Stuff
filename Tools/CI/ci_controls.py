@@ -167,7 +167,7 @@ def _circle(worker, root, jobs, decision):
         )
     for command in (
         "python3 -m unittest Tools.Architecture.Tests.test_direct_imports",
-        "python3 -m Tools.Architecture.swift_layout_lint",
+        "python3 -m Tools.Architecture.Sources.swift_layout_lint",
         "mise exec -- tuist inspect dependencies --only implicit",
     ):
         build(
@@ -259,7 +259,7 @@ def _circle(worker, root, jobs, decision):
         capture(
             "publication",
             "Capture registered Flyover apps",
-            "python3 -m Tools.Flyover.flyover_ci",
+            "python3 -m Tools.Flyover.Sources.flyover_ci",
             when="separate flyover_export request on main",
         )
         archive = worker("circleci", "Archive App", "macOS", xcode=xcode)

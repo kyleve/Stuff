@@ -6,21 +6,21 @@ import tempfile
 import unittest
 import zipfile
 
-from Tools.InstallerKit.installer_apps import (
+from Tools.InstallerKit.Sources.installer_apps import (
     enabled_apps,
     load_app,
     load_site_apps,
     REGISTRY,
     validate_app_id,
 )
-from Tools.InstallerKit.installer_distribution import (
+from Tools.InstallerKit.Sources.installer_distribution import (
     Publication,
     source_available,
     validate_ipa,
 )
 from Tools.InstallerKit.Tests.installer_source_fixtures import source_trees
-from Tools.InstallerKit.installer_requests import requested
-from Tools.InstallerKit.installer_site_data import prepare_site
+from Tools.InstallerKit.Sources.installer_requests import requested
+from Tools.InstallerKit.Sources.installer_site_data import prepare_site
 from Tools.Tests.Fixtures.installer_update_fixtures import catalog, FEED_URL, REPO
 
 
@@ -255,7 +255,7 @@ class InstallerAppsTests(unittest.TestCase):
                 [
                     sys.executable,
                     "-m",
-                    "Tools.InstallerKit.installer_apps",
+                    "Tools.InstallerKit.Sources.installer_apps",
                     "--output",
                     str(output),
                 ],

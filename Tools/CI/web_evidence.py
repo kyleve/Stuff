@@ -9,7 +9,7 @@ from collections import defaultdict
 import re
 import subprocess
 
-from Tools.circleci_pipeline import uuid
+from Tools.Shared.Sources.circleci_pipeline import uuid
 
 
 WORKFLOW = "Web CI"

@@ -22,7 +22,7 @@ Suppose an old Claude copy matches version A of a skill. If an update installs v
 2. When old skill copies match, replace them with a staged directory of relative links before fetching updates. A later fetch failure leaves those links usable. Retry the failed installation under the [per-skill replacement guarantee](02-installation.md).
 3. After installation, validate the canonical tree and reconcile links with the installed skills. When there were no copies to migrate, this is the first time sync applies changes to Claude files.
 
-Each migration uses [FileTransaction](../../Tools/file_transaction.rb). Sync removes only old generated instructions identified by their first-line marker outside `.claude/`. It preserves handwritten instructions and instruction symlinks. If applying changes fails, the transaction restores the old directory and marked files. Keep recovery material if rollback fails.
+Each migration uses [FileTransaction](../../Tools/Shared/Sources/file_transaction.rb). Sync removes only old generated instructions identified by their first-line marker outside `.claude/`. It preserves handwritten instructions and instruction symlinks. If applying changes fails, the transaction restores the old directory and marked files. Keep recovery material if rollback fails.
 
 The offline checker tolerates absent local links on a clean checkout. It rejects legacy copies and incorrect links. It cannot inspect outside ancestors, user settings, or the installed Claude version.
 

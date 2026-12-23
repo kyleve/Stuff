@@ -1,6 +1,6 @@
 import unittest
 
-from Tools.Flyover.flyover_schema_values import (
+from Tools.Flyover.Sources.flyover_schema_values import (
     FlyoverArtifactError,
     integer,
     number,

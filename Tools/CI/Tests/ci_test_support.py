@@ -25,7 +25,7 @@ class GitRepository:
             "CI/ci_paths",
             "CI/ci_routing",
             "CI/ci_web_verifier",
-            "InstallerKit/installer_apps",
+            "InstallerKit/Sources/installer_apps",
             "CI/ci_circleci",
             "CI/ci_circleci_policy",
             "CI/ci_merge_validation",
@@ -37,13 +37,13 @@ class GitRepository:
             "CI/web_evidence",
             "CI/tool_consumers",
             "CI/ci_controls",
-            "circleci_pipeline",
+            "Shared/Sources/circleci_pipeline",
             "repository",
             "Testing/tool_tests",
             "Testing/test_selection",
             "Testing/native_graph",
-            "TLA/tla_check",
-            "TLA/tla_selection",
+            "TLA/Sources/tla_check",
+            "TLA/Sources/tla_selection",
         ):
             target = self.root / f"Tools/{name}.py"
             target.parent.mkdir(exist_ok=True, parents=True)

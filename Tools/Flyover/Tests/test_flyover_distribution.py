@@ -7,8 +7,13 @@ import unittest
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
-from Tools.Flyover.flyover_distribution import CaptureRequest, download, main, publish
-from Tools.circleci_pipeline import CircleCI, wait_for_archive
+from Tools.Flyover.Sources.flyover_distribution import (
+    CaptureRequest,
+    download,
+    main,
+    publish,
+)
+from Tools.Shared.Sources.circleci_pipeline import CircleCI, wait_for_archive
 from Tools.Flyover.Tests.flyover_bundle_support import SHA
 from Tools.Tests.Fixtures.circleci_distribution_fixtures import (
     PROJECT,
@@ -47,10 +52,11 @@ class FlyoverDistributionTests(unittest.TestCase):
                 self.subTest(status=status),
                 patch.dict("os.environ", environment),
                 patch(
-                    "Tools.Flyover.flyover_distribution.CircleCI", return_value=client
+                    "Tools.Flyover.Sources.flyover_distribution.CircleCI",
+                    return_value=client,
                 ),
                 patch(
-                    "Tools.Flyover.flyover_distribution.wait_for_archive",
+                    "Tools.Flyover.Sources.flyover_distribution.wait_for_archive",
                     wraps=partial(
                         wait_for_archive,
                         clock=Mock(side_effect=[0, 0, 3601]),
@@ -58,9 +64,11 @@ class FlyoverDistributionTests(unittest.TestCase):
                     ),
                 ),
                 patch(
-                    "Tools.Flyover.flyover_distribution.download"
+                    "Tools.Flyover.Sources.flyover_distribution.download"
                 ) as download_archive,
-                patch("Tools.Flyover.flyover_distribution.subprocess.run") as run,
+                patch(
+                    "Tools.Flyover.Sources.flyover_distribution.subprocess.run"
+                ) as run,
                 patch("sys.stdout", new_callable=io.StringIO) as stdout,
                 patch("sys.stderr", new_callable=io.StringIO) as stderr,
             ):
@@ -121,7 +129,10 @@ class FlyoverDistributionTests(unittest.TestCase):
                 self.subTest(error=type(error).__name__),
                 patch.dict("os.environ", environment),
                 patch("sys.stderr", new_callable=io.StringIO) as output,
-                patch("Tools.Flyover.flyover_distribution.publish", side_effect=error),
+                patch(
+                    "Tools.Flyover.Sources.flyover_distribution.publish",
+                    side_effect=error,
+                ),
             ):
                 self.assertEqual(main(["--sha", SHA]), 1)
                 self.assertNotIn("secret", output.getvalue())
@@ -143,7 +154,7 @@ class FlyoverDistributionTests(unittest.TestCase):
             patch.dict("os.environ", environment),
             patch("sys.stderr", new_callable=io.StringIO) as output,
             patch(
-                "Tools.Flyover.flyover_distribution.publish",
+                "Tools.Flyover.Sources.flyover_distribution.publish",
                 side_effect=HTTPError("https://host/secret", 403, "secret", {}, body),
             ),
         ):
@@ -157,15 +168,15 @@ class FlyoverDistributionTests(unittest.TestCase):
 
         with (
             patch.dict("os.environ", {"CIRCLECI_TOKEN": "token"}),
-            patch("Tools.Flyover.flyover_distribution.CircleCI"),
+            patch("Tools.Flyover.Sources.flyover_distribution.CircleCI"),
             patch(
-                "Tools.Flyover.flyover_distribution.wait_for_archive",
+                "Tools.Flyover.Sources.flyover_distribution.wait_for_archive",
                 return_value="url",
             ),
-            patch("Tools.Flyover.flyover_distribution.download"),
-            patch("Tools.Flyover.flyover_distribution.unpack_bundle"),
+            patch("Tools.Flyover.Sources.flyover_distribution.download"),
+            patch("Tools.Flyover.Sources.flyover_distribution.unpack_bundle"),
             patch(
-                "Tools.Flyover.flyover_distribution.subprocess.run",
+                "Tools.Flyover.Sources.flyover_distribution.subprocess.run",
                 side_effect=subprocess.CalledProcessError(1, "gh"),
             ) as run,
         ):
@@ -186,21 +197,24 @@ class FlyoverDistributionTests(unittest.TestCase):
         client = Mock(token="token")
         with (
             patch.dict("os.environ", {"CIRCLECI_TOKEN": "token"}),
-            patch("Tools.Flyover.flyover_distribution.CircleCI", return_value=client),
             patch(
-                "Tools.Flyover.flyover_distribution.wait_for_archive",
+                "Tools.Flyover.Sources.flyover_distribution.CircleCI",
+                return_value=client,
+            ),
+            patch(
+                "Tools.Flyover.Sources.flyover_distribution.wait_for_archive",
                 return_value="url",
             ),
             patch(
-                "Tools.Flyover.flyover_distribution.download",
+                "Tools.Flyover.Sources.flyover_distribution.download",
                 side_effect=lambda *args: events.append("download"),
             ),
             patch(
-                "Tools.Flyover.flyover_distribution.unpack_bundle",
+                "Tools.Flyover.Sources.flyover_distribution.unpack_bundle",
                 side_effect=lambda *args: events.append("validate"),
             ),
             patch(
-                "Tools.Flyover.flyover_distribution.subprocess.run",
+                "Tools.Flyover.Sources.flyover_distribution.subprocess.run",
                 side_effect=lambda argv, **kwargs: events.append(argv),
             ),
         ):
@@ -213,17 +227,17 @@ class FlyoverDistributionTests(unittest.TestCase):
     def test_failed_capture_validation_never_creates_a_release(self):
         with (
             patch.dict("os.environ", {"CIRCLECI_TOKEN": "token"}),
-            patch("Tools.Flyover.flyover_distribution.CircleCI"),
+            patch("Tools.Flyover.Sources.flyover_distribution.CircleCI"),
             patch(
-                "Tools.Flyover.flyover_distribution.wait_for_archive",
+                "Tools.Flyover.Sources.flyover_distribution.wait_for_archive",
                 return_value="url",
             ),
-            patch("Tools.Flyover.flyover_distribution.download"),
+            patch("Tools.Flyover.Sources.flyover_distribution.download"),
             patch(
-                "Tools.Flyover.flyover_distribution.unpack_bundle",
+                "Tools.Flyover.Sources.flyover_distribution.unpack_bundle",
                 side_effect=ValueError("invalid"),
             ),
-            patch("Tools.Flyover.flyover_distribution.subprocess.run") as run,
+            patch("Tools.Flyover.Sources.flyover_distribution.subprocess.run") as run,
         ):
             with self.assertRaises(ValueError):
                 publish("project", "definition", "owner/repo", SHA, "10", "1")
@@ -232,8 +246,8 @@ class FlyoverDistributionTests(unittest.TestCase):
     def test_download_is_bounded_and_does_not_redirect_credentials(self):
         with (
             tempfile.TemporaryDirectory() as temporary,
-            patch("Tools.Flyover.flyover_distribution.build_opener") as opener,
-            patch("Tools.Flyover.flyover_distribution.MAX_BYTES", 2),
+            patch("Tools.Flyover.Sources.flyover_distribution.build_opener") as opener,
+            patch("Tools.Flyover.Sources.flyover_distribution.MAX_BYTES", 2),
         ):
             opener.return_value.open.return_value = io.BytesIO(b"123")
             with self.assertRaisesRegex(ValueError, "size budget"):
@@ -298,18 +312,22 @@ class FlyoverDistributionTests(unittest.TestCase):
                 with (
                     patch.dict("os.environ", environment),
                     patch(
-                        "Tools.Flyover.flyover_distribution.CircleCI",
+                        "Tools.Flyover.Sources.flyover_distribution.CircleCI",
                         return_value=client,
                     ),
                     patch(
-                        "Tools.Flyover.flyover_distribution.wait_for_archive",
+                        "Tools.Flyover.Sources.flyover_distribution.wait_for_archive",
                         side_effect=wait,
                     ),
-                    patch("Tools.Flyover.flyover_distribution.download") as download,
                     patch(
-                        "Tools.Flyover.flyover_distribution.unpack_bundle"
+                        "Tools.Flyover.Sources.flyover_distribution.download"
+                    ) as download,
+                    patch(
+                        "Tools.Flyover.Sources.flyover_distribution.unpack_bundle"
                     ) as validate,
-                    patch("Tools.Flyover.flyover_distribution.subprocess.run") as run,
+                    patch(
+                        "Tools.Flyover.Sources.flyover_distribution.subprocess.run"
+                    ) as run,
                     patch("sys.stdout", new_callable=io.StringIO) as stdout,
                     patch("sys.stderr", new_callable=io.StringIO) as stderr,
                 ):

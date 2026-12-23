@@ -28,7 +28,7 @@ class WorktreeCommandTests(unittest.TestCase):
         (self.checkout / ".git").write_text("gitdir: unused-by-cleanup\n")
         for source in (
             "worktree",
-            "Tools/Environments/worktree_cleanup.py",
+            "Tools/Environments/Sources/worktree_cleanup.py",
             "Tools/repository.py",
         ):
             (self.checkout / source).parent.mkdir(parents=True, exist_ok=True)
@@ -140,7 +140,8 @@ class WorktreeCommandTests(unittest.TestCase):
                 result = self.run_command(mode)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(
-                    result.stdout, f"-B -m Tools.Environments.worktree_cleanup {mode}\n"
+                    result.stdout,
+                    f"-B -m Tools.Environments.Sources.worktree_cleanup {mode}\n",
                 )
                 self.assertEqual(result.stderr, "")
                 if mode == "--cleanup":

@@ -82,18 +82,18 @@ class FlyoverWorkflowTests(unittest.TestCase):
         self.assertIn("cron: '23 9 * * *'", daily)
         self.assertIn("github.ref == 'refs/heads/main'", daily)
         self.assertIn("persist-credentials: false", daily)
-        self.assertIn("Tools.Flyover.flyover_distribution", daily)
+        self.assertIn("Tools.Flyover.Sources.flyover_distribution", daily)
         self.assertNotIn("deploy-pages", daily)
         pages = (root / ".github/workflows/installer-pages.yml").read_text()
         self.assertLess(
-            pages.index("Tools.Flyover.flyover_pages"),
+            pages.index("Tools.Flyover.Sources.flyover_pages"),
             pages.index("actions/upload-pages-artifact"),
         )
 
     def test_unsigned_worker_is_main_only_and_serial(self):
         text = (repository_root(__file__) / ".circleci/continue.yml").read_text()
         job = text.split("  export-flyover:", 1)[1].split("  archive-app:", 1)[0]
-        self.assertIn("Tools.Flyover.flyover_ci", job)
+        self.assertIn("Tools.Flyover.Sources.flyover_ci", job)
         self.assertNotIn("context:", job)
         self.assertNotIn("parallelism:", job)
         workflow = text.split('  "Flyover Export":', 1)[1].split('  "iOS CI":', 1)[0]

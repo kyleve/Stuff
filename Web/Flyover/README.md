@@ -33,12 +33,12 @@ Direct `file://` viewing is unsupported. Viewers need no Node installation.
 ## Ownership
 
 The root npm workspace supplies the locked Astro, TypeScript, and Node type dependencies for all three websites.
-`Tools/Web/astro_site.py` resolves the pinned Node runtime and isolates generated Astro state.
-`Tools/Flyover/flyover_site.py` builds the shell and starts Astro dev or preview.
-`Tools/Flyover/flyover_manifest.py` validates captures and the generated `web-assets.json` inventory.
-The root `flyover` launcher delegates to `Tools/Flyover/flyover_cli.py`.
-`Tools/Flyover/flyover_export.py` composes capture and validation. `Tools/Flyover/flyover_publication.py` owns staging, rollback, and publication.
-`Tools/Flyover/flyover_artifact_access.py` supplies secure file access independently of the server.
+`Tools/Web/Sources/astro_site.py` resolves the pinned Node runtime and isolates generated Astro state.
+`Tools/Flyover/Sources/flyover_site.py` builds the shell and starts Astro dev or preview.
+`Tools/Flyover/Sources/flyover_manifest.py` validates captures and the generated `web-assets.json` inventory.
+The root `flyover` launcher delegates to `Tools/Flyover/Sources/flyover_cli.py`.
+`Tools/Flyover/Sources/flyover_export.py` composes capture and validation. `Tools/Flyover/Sources/flyover_publication.py` owns staging, rollback, and publication.
+`Tools/Flyover/Sources/flyover_artifact_access.py` supplies secure file access independently of the server.
 
 `src/layouts/` and `src/pages/` own the document and loading state.
 `src/scripts/load-atlas.ts` owns loading and visible errors.

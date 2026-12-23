@@ -19,7 +19,11 @@ class SyncAgentsCommandTest < Minitest::Test
     File.write(File.join(@root, "AGENTS.md"), "# Root\n")
     FileUtils.cp(File.join(REPOSITORY, "sync-agents"), @root)
     %w[repository file_transaction agent_skill agent_skill_installer agent_files agent_markdown agent_guidance agent_compatibility].each do |name|
-      directory = name.start_with?("agent_") ? "Tools/Agents" : "Tools"
+      directory = case name
+      when "repository" then "Tools"
+      when "file_transaction" then "Tools/Shared/Sources"
+      else "Tools/Agents/Sources"
+      end
       FileUtils.mkdir_p(File.join(@root, directory))
       FileUtils.cp(File.join(REPOSITORY, directory, "#{name}.rb"), File.join(@root, directory))
     end

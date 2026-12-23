@@ -11,8 +11,8 @@ from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
-from Tools.InstallerKit.installer_apps import load_app
-from Tools.InstallerKit.installer_update_feed import (
+from Tools.InstallerKit.Sources.installer_apps import load_app
+from Tools.InstallerKit.Sources.installer_update_feed import (
     BuildStatus,
     ClearPreparing,
     GitHubUpdateFeed,
@@ -25,9 +25,9 @@ from Tools.InstallerKit.installer_update_feed import (
 from Tools.Tests.Fixtures.where_distribution_fixtures import SHA
 from Tools.Tests.Fixtures.installer_update_fixtures import catalog as app_catalog
 from Tools.Tests.Fixtures.installer_update_fixtures import multiple_apps
-from Tools.InstallerKit.installer_installation import manifest_url
-from Tools.InstallerKit.github_releases import asset_url
-from Tools.InstallerKit.installer_update_site import render_site
+from Tools.InstallerKit.Sources.installer_installation import manifest_url
+from Tools.InstallerKit.Sources.github_releases import asset_url
+from Tools.InstallerKit.Sources.installer_update_site import render_site
 
 APP = load_app("where")
 REPO = "fixture/Stuff"
@@ -280,11 +280,11 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                 feed.save.side_effect = save
                 with (
                     patch(
-                        "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed",
+                        "Tools.InstallerKit.Sources.installer_update_feed.GitHubUpdateFeed",
                         return_value=feed,
                     ),
                     patch(
-                        "Tools.InstallerKit.installer_distribution.github_fetch",
+                        "Tools.InstallerKit.Sources.installer_distribution.github_fetch",
                         return_value={"object": {"sha": head}},
                     ),
                     redirect_stderr(io.StringIO()),
@@ -309,11 +309,11 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                 patch.object(feed, "ensure_branch"),
                 patch.object(feed, "load", return_value=(catalog, "revision")),
                 patch(
-                    "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed",
+                    "Tools.InstallerKit.Sources.installer_update_feed.GitHubUpdateFeed",
                     return_value=feed,
                 ),
                 patch(
-                    "Tools.InstallerKit.installer_distribution.github_fetch",
+                    "Tools.InstallerKit.Sources.installer_distribution.github_fetch",
                     return_value={"object": {"sha": "b" * 40}},
                 ),
             ):
@@ -350,11 +350,11 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                         feed, "load", side_effect=lambda: (catalog, "revision")
                     ),
                     patch(
-                        "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed",
+                        "Tools.InstallerKit.Sources.installer_update_feed.GitHubUpdateFeed",
                         return_value=feed,
                     ),
                     patch(
-                        "Tools.InstallerKit.installer_distribution.github_fetch",
+                        "Tools.InstallerKit.Sources.installer_distribution.github_fetch",
                         return_value={"object": {"sha": "b" * 40}},
                     ),
                     redirect_stderr(io.StringIO()),
@@ -447,11 +447,11 @@ class InstallerUpdateFeedTests(unittest.TestCase):
                     self.subTest(action=action),
                     HTTPError("fixture", 409, "conflict", {}, io.BytesIO()) as conflict,
                     patch(
-                        "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed",
+                        "Tools.InstallerKit.Sources.installer_update_feed.GitHubUpdateFeed",
                         return_value=feed,
                     ),
                     patch(
-                        "Tools.InstallerKit.installer_distribution.github_fetch",
+                        "Tools.InstallerKit.Sources.installer_distribution.github_fetch",
                         side_effect=[
                             open_pr("installable:where"),
                             open_pr("installable:mrreview"),
@@ -520,11 +520,11 @@ class InstallerUpdateFeedTests(unittest.TestCase):
             ]
             with (
                 patch(
-                    "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed",
+                    "Tools.InstallerKit.Sources.installer_update_feed.GitHubUpdateFeed",
                     return_value=feed,
                 ),
                 patch(
-                    "Tools.InstallerKit.installer_distribution.github_fetch",
+                    "Tools.InstallerKit.Sources.installer_distribution.github_fetch",
                     return_value={"object": {"sha": SHA}},
                 ),
                 redirect_stdout(io.StringIO()) as stdout,
@@ -897,11 +897,11 @@ class InstallerUpdateFeedTests(unittest.TestCase):
             feed = GitHubUpdateFeed(REPO, "fixture-token", transport)
             with (
                 patch(
-                    "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed",
+                    "Tools.InstallerKit.Sources.installer_update_feed.GitHubUpdateFeed",
                     return_value=feed,
                 ),
                 patch(
-                    "Tools.InstallerKit.installer_distribution.github_fetch",
+                    "Tools.InstallerKit.Sources.installer_distribution.github_fetch",
                     return_value={"object": {"sha": SHA}},
                 ),
                 redirect_stdout(io.StringIO()) as stdout,
@@ -1003,7 +1003,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
             with (
                 redirect_stdout(io.StringIO()) as stdout,
                 patch(
-                    "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed"
+                    "Tools.InstallerKit.Sources.installer_update_feed.GitHubUpdateFeed"
                 ) as feed,
             ):
                 self.assertEqual(main(args), 0)
@@ -1014,7 +1014,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
             )
             with (
                 patch(
-                    "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed"
+                    "Tools.InstallerKit.Sources.installer_update_feed.GitHubUpdateFeed"
                 ) as feed,
                 redirect_stderr(io.StringIO()) as stderr,
             ):

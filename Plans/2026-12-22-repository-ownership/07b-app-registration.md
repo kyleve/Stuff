@@ -26,7 +26,7 @@ From the root run `python3 -m Tools.Testing.tool_tests --group InstallerKit --gr
 
 ## Outcome
 
-[#814](https://github.com/kyleve/Stuff/pull/814) consolidated the three registrations in `2df619603`. In `a5831fa97`, [device installation](../../install) and [artwork discovery](../../Tools/Icons/app_catalog.py) started reading that registration and the app’s declared resources. Where retains its audience overrides and both launchers. Mr Review uses the default host directory after [#813](https://github.com/kyleve/Stuff/pull/813). Throw retains its explicit path until its sources move. Both remain optional on main.
+[#814](https://github.com/kyleve/Stuff/pull/814) consolidated the three registrations in `2df619603`. In `a5831fa97`, [device installation](../../install) and [artwork discovery](../../Tools/Icons/Sources/app_catalog.py) started reading that registration and the app’s declared resources. Where retains its audience overrides and both launchers. Mr Review uses the default host directory after [#813](https://github.com/kyleve/Stuff/pull/813). Throw retains its explicit path until its sources move. Both remain optional on main.
 
 The original and proposed registrations produced identical signed bundle paths, bundle identifiers, required metadata, schemes, configurations, targets and profile settings. With the regenerated workspace, the original controller on `0303266cd`, the new preflight against that controller and the proposed controller all accepted Where, WhereWidgets and WhereShareExtension. A server-only Mr Review directory cannot authorize a build. Historical site data remains readable without current signing fields.
 

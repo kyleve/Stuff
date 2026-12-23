@@ -3,7 +3,7 @@ set -euo pipefail
 
 # install — build an app and install it on a connected iPhone, no Xcode UI.
 #
-# Shell owns project/build/process orchestration. Tools/Environments/device_selection.rb owns
+# Shell owns project/build/process orchestration. Tools/Environments/Sources/device_selection.rb owns
 # exact physical-device decoding so the policy is directly tested without Xcode.
 
 cd "$(dirname "$0")"
@@ -91,7 +91,7 @@ if [ "$CLOUDKIT" = true ] && [ "$APP_ID" != where ]; then
     echo "error: --cloudkit is only available for Where" >&2
     exit 1
 fi
-settings="$(python3 -m Tools.InstallerKit.local_install "$APP_ID" "$CONFIGURATION")"
+settings="$(python3 -m Tools.InstallerKit.Sources.local_install "$APP_ID" "$CONFIGURATION")"
 IFS=$'\t' read -r PRODUCT SCHEME CONFIGURATION BUNDLE_ID <<< "$settings"
 
 # A device build must be signed by a real team. Preserve mise failures so a
@@ -158,7 +158,7 @@ fi
 
 echo "==> resolving device"
 xcrun devicectl list devices --json-output "$DEVICES_JSON" >/dev/null
-DEVICE_SELECTION="$(mise exec -- ruby Tools/Environments/device_selection.rb --filter "$DEVICE" <"$DEVICES_JSON")"
+DEVICE_SELECTION="$(mise exec -- ruby Tools/Environments/Sources/device_selection.rb --filter "$DEVICE" <"$DEVICES_JSON")"
 DEVICE_UDID="${DEVICE_SELECTION%%$'\t'*}"
 DEVICE_NAME="${DEVICE_SELECTION#*$'\t'}"
 

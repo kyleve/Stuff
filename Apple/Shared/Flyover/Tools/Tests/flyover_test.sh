@@ -7,7 +7,7 @@ trap 'rm -rf "$TEMP"' EXIT INT TERM
 
 # Build the production shell once; repeated command transactions use those exact files.
 mkdir -p "$TEMP/web-shell"
-(cd "$ROOT" && python3 -m Tools.Flyover.flyover_site build "$TEMP/web-shell")
+(cd "$ROOT" && python3 -m Tools.Flyover.Sources.flyover_site build "$TEMP/web-shell")
 export FLYOVER_TEST_WEB_SHELL="$TEMP/web-shell"
 export FLYOVER_WEB_BUILD_RUNNER="$TEMP/web-builder"
 cat >"$FLYOVER_WEB_BUILD_RUNNER" <<'BUILDER'
@@ -322,7 +322,7 @@ python3 - "$PREVIEW_ARGUMENTS" "$ROOT" "$OUTPUT" <<'PY'
 import pathlib, sys
 arguments = pathlib.Path(sys.argv[1]).read_text().splitlines()
 expected = [
-    '-m', 'Tools.Flyover.flyover_site',
+    '-m', 'Tools.Flyover.Sources.flyover_site',
     'preview',
     str(pathlib.Path(sys.argv[3]).resolve()),
     '--port',
@@ -344,7 +344,7 @@ python3 - "$PREVIEW_ARGUMENTS" "$ROOT" "$CALLER/.build/flyover/where" <<'PY'
 import pathlib, sys
 arguments = pathlib.Path(sys.argv[1]).read_text().splitlines()
 expected = [
-    '-m', 'Tools.Flyover.flyover_site',
+    '-m', 'Tools.Flyover.Sources.flyover_site',
     'preview',
     str(pathlib.Path(sys.argv[3]).resolve()),
     '--port',
@@ -512,11 +512,11 @@ REAL_PYTHON="$(command -v python3)"
 
 CLEAN_REPO="$TEMP/clean-repo"
 mkdir -p "$CLEAN_REPO/Web/Flyover/src/scripts" "$CLEAN_REPO/Web/Flyover/src/styles"
-mkdir -p "$CLEAN_REPO/Tools/Flyover"
+mkdir -p "$CLEAN_REPO/Tools/Flyover/Sources"
 mkdir -p "$CLEAN_REPO/.github"
 cp "$ROOT/.github/flyover-apps.json" "$CLEAN_REPO/.github/flyover-apps.json"
 cp "$ROOT/flyover" "$CLEAN_REPO/flyover"
-cp "$ROOT"/Tools/Flyover/flyover_*.py "$CLEAN_REPO/Tools/Flyover/"
+cp "$ROOT"/Tools/Flyover/Sources/flyover_*.py "$CLEAN_REPO/Tools/Flyover/Sources"
 cp "$ROOT/Tools/repository.py" "$CLEAN_REPO/Tools/"
 cp "$ROOT/Web/Flyover/src/scripts/viewer.ts" "$CLEAN_REPO/Web/Flyover/src/scripts/viewer.ts"
 cp "$ROOT/Web/Flyover/src/styles/styles.css" "$CLEAN_REPO/Web/Flyover/src/styles/styles.css"
@@ -539,7 +539,7 @@ if dirty:
     subprocess.run(['git', '-C', str(pathlib.Path(sys.argv[1]).parent.parent), 'status', '--porcelain'])
     raise SystemExit('staging a clean in-repository export marked the source dirty')
 PY
-[[ ! -e "$CLEAN_REPO/Tools/__pycache__" && ! -e "$CLEAN_REPO/Tools/Flyover/__pycache__" ]] \
+[[ ! -e "$CLEAN_REPO/Tools/__pycache__" && ! -e "$CLEAN_REPO/Tools/Flyover/Sources/__pycache__" ]] \
     || fail "Flyover Python tooling wrote bytecode into the source tree"
 
 FAILING_GIT_BIN="$TEMP/failing-git-bin"

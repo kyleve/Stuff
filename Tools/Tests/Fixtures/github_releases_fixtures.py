@@ -3,7 +3,7 @@
 import hashlib
 import json
 
-from Tools.InstallerKit.github_releases import asset_url
+from Tools.InstallerKit.Sources.github_releases import asset_url
 
 
 class ReleaseServer:

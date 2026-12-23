@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from Tools.InstallerKit.github_releases import GitHubReleases, asset_url
+from Tools.InstallerKit.Sources.github_releases import GitHubReleases, asset_url
 from Tools.Tests.Fixtures.github_releases_fixtures import ReleaseServer
 
 

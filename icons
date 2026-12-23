@@ -65,7 +65,7 @@ USAGE
 
 if [ "${1:-}" = --catalog ]; then
     if [ "$#" -ne 2 ]; then echo "error: --catalog requires one app id" >&2; exit 1; fi
-    exec python3 -m Tools.Icons.app_catalog "$2"
+    exec python3 -m Tools.Icons.Sources.app_catalog "$2"
 fi
 
 MODE=""
@@ -116,9 +116,9 @@ if [ "$DRY_RUN" = true ] && [ "$MODE" = list ]; then
     exit 1
 fi
 
-APP_CATALOG="$(python3 -m Tools.Icons.app_catalog where picker)"
+APP_CATALOG="$(python3 -m Tools.Icons.Sources.app_catalog where picker)"
 ROOT="$PWD" MODE="$MODE" DRY_RUN="$DRY_RUN" \
     APP_CATALOG="$APP_CATALOG" PREVIEW_CATALOG="$PREVIEW_CATALOG" MANIFEST="$MANIFEST" \
     PROJECT_MANIFEST="$PROJECT_MANIFEST" \
     LIGHT="$LIGHT" NAME="$NAME" ID="$ID" DARK="$DARK" TINTED="$TINTED" TARGET="$TARGET" \
-    mise exec -- ruby Tools/Icons/icon_catalog.rb
+    mise exec -- ruby Tools/Icons/Sources/icon_catalog.rb

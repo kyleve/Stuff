@@ -2,7 +2,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from Tools.Icons.app_catalog import catalog, icon_resources
+from Tools.Icons.Sources.app_catalog import catalog, icon_resources
 
 
 class AppCatalogTests(unittest.TestCase):

@@ -136,7 +136,7 @@ class SelectionPolicyTests(unittest.TestCase):
     def test_generated_site_inputs_and_unknown_tooling(self):
         for path in (
             "Web/InstallerKit/src/components/EmptyState.astro",
-            "Tools/InstallerKit/installer_update_site.py",
+            "Tools/InstallerKit/Sources/installer_update_site.py",
             "Tools/Tests/Fixtures/installer_update_fixtures.py",
             "Tools/Tests/Fixtures/installer_update_site_snapshots.py",
             "package-lock.json",
@@ -152,7 +152,7 @@ class SelectionPolicyTests(unittest.TestCase):
             "Tests/Project.swift",
             "Workspace.swift",
             "Tuist/ProjectDescriptionHelpers/TestSuites.swift",
-            "Tools/InstallerKit/stamp-installer-info.sh",
+            "Tools/InstallerKit/Sources/stamp-installer-info.sh",
         ):
             report = self.graph.select([path])
             self.assertEqual("full", report["mode"])
@@ -531,7 +531,7 @@ class SelectionCommandTests(SelectionCommandFixture):
         write_model(self.root, "Capture")
         for path, expected in (
             ("tla-check", ["Capture", "Replay"]),
-            ("Tools/TLA/tla_selection.py", ["Capture", "Replay"]),
+            ("Tools/TLA/Sources/tla_selection.py", ["Capture", "Replay"]),
             ("Specifications/Where/NoSuchModel/Model.tla", ["Capture", "Replay"]),
         ):
             with self.subTest(path=path):
