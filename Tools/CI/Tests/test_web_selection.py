@@ -24,6 +24,7 @@ RENDERINGS = "Web/SubwayMosaic/tests/browser/renderings.spec.ts"
 INSTALLER_PAGE = "Web/InstallerKit/src/pages/apps/index.astro"
 NATIVE = "Apple/Apps/Where/WhereCore/Sources/About/BuildInfo.swift"
 REPORT = "Tools/Reports/Sources/ci_cost_selection.py"
+GUIDANCE = ("AGENTS.md", ".agents/references/agent-maintenance.md", "Tools/AGENTS.md")
 
 
 class SiteSelectionTests(unittest.TestCase):
@@ -31,6 +32,7 @@ class SiteSelectionTests(unittest.TestCase):
     def setUpClass(cls):
         cls.root = repository_root(__file__)
         cls.inputs = [
+            *GUIDANCE,
             FLYOVER_CSS,
             RENDERINGS,
             INSTALLER_PAGE,
@@ -121,6 +123,20 @@ class SiteSelectionTests(unittest.TestCase):
                 self.assertEqual(result["inventory"], result["omitted"])
                 self.assertTrue(set(PUBLICATION).isdisjoint(result["omitted"]))
                 self.assertIn("no web worker", "\n".join(web_lines(result)))
+
+    def test_guidance_validation_stops_before_developer_setup(self):
+        from Tools.CI.Sources.ci_routing import _trace
+
+        # Both the validator and the installer handle agent files. Only setup
+        # is reachable from project generation during real Flyover captures.
+        self.assertIn("command:check-agents", self.tools["chains"]["AGENTS.md"])
+        for path in GUIDANCE:
+            with self.subTest(path=path):
+                self.assertNotIn("command:ide", self.tools["chains"][path])
+                self.assertIsNone(self.select(path, kind="documentation")["worker"])
+        changes = dict.fromkeys((*GUIDANCE, RENDERINGS), (b"100644", b"100644"))
+        mixed = web_comparison(self.root, _trace(changes, set()), self.tools)
+        self.assertEqual(mixed["sites"], [MOSAIC_SITE])
 
     def test_real_browser_projects_on_one_worker_with_no_duplicate_children(self):
         projects = playwright_projects(self.root)

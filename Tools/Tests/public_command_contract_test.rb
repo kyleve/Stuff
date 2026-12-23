@@ -21,6 +21,7 @@ class PublicCommandContractTest < Minitest::Test
     ide
     swiftformat
     sf-symbols
+    check-agents
     sync-agents
     worktree
     xcstrings
@@ -62,6 +63,7 @@ class PublicCommandContractTest < Minitest::Test
     assertions = [
       ["ide", ["--unknown"], "unknown option"],
       ["ide", ["--team-id"], "requires a value"],
+      ["check-agents", ["--install"], "unexpected argument"],
       ["sync-agents", ["--unknown"], "unknown option"],
       ["sync-agents", ["--add"], "requires a GitHub URL"],
       ["shellcheck", ["--unknown"], "unknown option"],

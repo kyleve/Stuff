@@ -15,4 +15,4 @@ Read the [repository contract](../AGENTS.md). [Maintenance](references/agent-mai
 Limits are 8 KiB for the root contract, 28 KiB per combined instruction chain including separators, and 12 KiB per owned `SKILL.md`, counted as UTF-8 bytes.
 Do not increase loading limits to hide oversized guidance.
 
-Run `./sync-agents`, then `./sync-agents --check`. See [checker scope](../Tools/README.md#agent-guidance-tools) for coverage and parser limits.
+Run `./sync-agents`, then `./check-agents`. See [checker scope](../Tools/README.md#agent-guidance-tools) for coverage and parser limits.

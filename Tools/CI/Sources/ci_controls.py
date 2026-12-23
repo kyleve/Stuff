@@ -63,7 +63,7 @@ def _actions(worker, github, decision):
     classify(
         "verification",
         "Agent guidance check",
-        "mise exec ruby -- ./sync-agents --check",
+        "mise exec ruby -- ./check-agents",
     )
     for key, job in github["job_names"].items():
         if flags[github["workers"][job]] != "true":

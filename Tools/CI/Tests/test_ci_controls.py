@@ -128,7 +128,7 @@ class ControlTests(unittest.TestCase):
             },
         )
         self.assertIn(
-            "mise exec ruby -- ./sync-agents --check", [row["command"] for row in rows]
+            "mise exec ruby -- ./check-agents", [row["command"] for row in rows]
         )
         self.assertEqual(rows[-1]["role"], "skip")
         self.assertEqual(

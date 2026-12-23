@@ -921,7 +921,7 @@ fi
             (jobs["format"], "Agent guidance check"),
         ):
             check = next(step for step in job["steps"] if step.get("name") == name)
-            self.assertEqual(check["run"], "mise exec ruby -- ./sync-agents --check")
+            self.assertEqual(check["run"], "mise exec ruby -- ./check-agents")
             self.assertNotIn("if", check)
             self.assertNotIn("continue-on-error", check)
             self.assertNotIn("continue-on-error", job)

@@ -66,7 +66,7 @@ class AgentCompatibility
 
   def warnings
     manual_documents.map do |path|
-      "#{relative(path)}: preserved local Claude instructions; these can suppress native AGENTS.md loading. See .agents/references/agent-maintenance.md"
+      "#{relative(path)}: preserved local Claude instructions; these can suppress native AGENTS.md loading. Use /context to verify loaded instructions."
     end
   end
 

@@ -1,0 +1,18 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+if __FILE__ == $PROGRAM_NAME
+  if ARGV == ["--help"] || ARGV == ["-h"]
+    puts "Usage: ./check-agents\n\nCheck agent instructions, skills and local links offline without changing files."
+    exit 0
+  end
+  abort "error: unexpected argument '#{ARGV.first}'. Usage: ./check-agents" unless ARGV.empty?
+
+  require_relative "Tools/repository"
+  require_relative "Tools/Agents/Sources/agent_guidance"
+
+  checker = AgentGuidance.new(Repository.root(__FILE__))
+  valid = checker.check
+  checker.report(output: $stdout, diagnostics: $stderr)
+  exit 1 unless valid
+end

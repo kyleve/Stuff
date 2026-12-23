@@ -41,7 +41,7 @@ def _command(suite: str) -> str:
             else f"python3 -m unittest {name}"
         )
     return {
-        "guidance": "./sync-agents --check",
+        "guidance": "./check-agents",
         "shellcheck": "./shellcheck",
         "swiftformat": "./swiftformat --lint",
         "sf-symbols": "./sf-symbols --lint",

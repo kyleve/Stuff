@@ -36,7 +36,6 @@ require "tmpdir"
 require "open3"
 require_relative "Tools/repository"
 require_relative "Tools/Agents/Sources/agent_skill_installer"
-require_relative "Tools/Agents/Sources/agent_guidance"
 require_relative "Tools/Agents/Sources/agent_compatibility"
 
 REPO_ROOT = Repository.root(__FILE__)
@@ -50,12 +49,6 @@ class SyncAgents
   end
 
   def run(args)
-    if args == ["--check"]
-      checker = AgentGuidance.new(@repository_root)
-      valid = checker.check
-      checker.report(output: $stdout, diagnostics: $stderr)
-      return valid
-    end
     load_manifest.each { |name, entry| AgentSkill.new(name, entry) }
     if (index = args.index("--add"))
       url = args[index + 1]
@@ -262,12 +255,10 @@ end
 def usage(output = $stdout)
   output << <<~USAGE
     Usage: ./sync-agents [--install | --update | --add URL [NAME]] [--git-add]
-           ./sync-agents --check
 
     Remove legacy instruction copies and link Claude skills to .agents/skills/.
 
     Options:
-      --check         Check guidance offline without writing, fetching, or staging.
       --install       Fetch missing or invalid external skills at pinned revisions.
       --update        Refresh external skills and their pinned revisions.
       --add URL NAME  Add one external skill; NAME is optional for one-skill repos.
@@ -277,10 +268,7 @@ def usage(output = $stdout)
 end
 
 def validate_arguments(arguments)
-  if arguments.include?("--check")
-    abort "error: --check cannot be combined with other options" unless arguments == ["--check"]
-    return
-  end
+  abort "error: --check moved to the check-agents command" if arguments.include?("--check")
   action_count = arguments.count { |argument| %w[--install --update --add].include?(argument) }
   abort "error: choose only one of --install, --update, or --add" if action_count > 1
 
@@ -305,8 +293,7 @@ if __FILE__ == $PROGRAM_NAME
   end
   validate_arguments(ARGV)
   begin
-    result = SyncAgents.new.run(ARGV)
-    exit 1 if ARGV == ["--check"] && !result
+    SyncAgents.new.run(ARGV)
   rescue AgentSkill::Error, FileTransaction::Error, JSON::ParserError, SystemCallError, IOError => error
     abort "error: #{error.message}"
   end

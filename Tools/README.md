@@ -466,8 +466,10 @@ owns sample selection and publication.
 
 ## Agent guidance tools
 
-`./sync-agents --check` checks guidance without writing, fetching, installing, or staging files.
-It rejects combinations with mutating options. Run ordinary `./sync-agents` to migrate legacy copies and create Claude skill links.
+`./check-agents` checks guidance without writing, fetching, installing, or staging files. It replaces `./sync-agents --check`.
+Run `./sync-agents` to migrate legacy copies and create Claude skill links.
+Keep validation in its own command. Project generation installs skills through `./sync-agents --install`.
+If that command loads the validator, the dependency graph treats instruction files as inputs to every caller of project generation, including Flyover capture.
 
 The checker reads tracked and untracked, nonignored repository files through Git.
 It validates every repository `AGENTS.md` and `AGENTS.override.md` chain, including hidden directories.

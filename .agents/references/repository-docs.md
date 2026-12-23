@@ -14,7 +14,7 @@ Module groups such as Broadway and Periscope carry the same documentation pair.
 
 Update affected documentation when architecture, public API, conventions, or documented behavior changes.
 Update the root contract only when its rules or task routes change.
-After adding or renaming instructions, run `./sync-agents --check`.
+After adding or renaming instructions, run `./check-agents`.
 
 ## Repo-level docs
 

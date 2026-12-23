@@ -17,7 +17,7 @@ class SyncAgentsCommandTest < Minitest::Test
     _, error, status = Open3.capture3("git", "init", "-q", @root)
     raise error unless status.success?
     File.write(File.join(@root, "AGENTS.md"), "# Root\n")
-    FileUtils.cp(File.join(REPOSITORY, "sync-agents"), @root)
+    %w[sync-agents check-agents].each { |name| FileUtils.cp(File.join(REPOSITORY, name), @root) }
     %w[repository file_transaction agent_skill agent_skill_installer agent_files agent_markdown agent_guidance agent_compatibility].each do |name|
       directory = case name
       when "repository" then "Tools"
@@ -60,7 +60,7 @@ class SyncAgentsCommandTest < Minitest::Test
     FileUtils.mkdir_p(File.join(@root, ".agents/skills/local"))
     File.write(File.join(@root, ".agents/skills/local/SKILL.md"), "---\nname: local\ndescription: Test\n---\n")
     before = snapshot
-    stdout, stderr, status = run_command("--check")
+    stdout, stderr, status = check_guidance
     assert_predicate status, :success?, stderr
     assert_empty stderr
     assert_includes stdout, "checks passed"
@@ -77,7 +77,7 @@ class SyncAgentsCommandTest < Minitest::Test
     FileUtils.cp_r(File.join(@root, ".agents/skills"), File.join(@root, ".claude/skills"))
     File.write(File.join(@root, "CLAUDE.md"), "<!-- Generated from AGENTS.md — do not edit directly -->\n\n# Root\n")
     before = snapshot
-    stdout, stderr, status = run_command("--check")
+    stdout, stderr, status = check_guidance
     assert_equal 1, status.exitstatus
     assert_includes stdout, "checks failed"
     assert_includes stderr, "legacy generated instructions"
@@ -120,25 +120,45 @@ class SyncAgentsCommandTest < Minitest::Test
 
   def test_check_fails_on_invalid_installed_guidance_without_repairing_it
     before = snapshot
-    stdout, stderr, status = run_command("--check")
+    stdout, stderr, status = check_guidance
     assert_equal 1, status.exitstatus
     assert_includes stderr, "missing YAML frontmatter"
     assert_includes stdout, "checks failed"
     assert_equal before, snapshot
   end
 
-  def test_check_rejects_every_mutating_combination_before_work
+  def test_broken_link_fails_the_checker_but_does_not_block_setup
+    FileUtils.rm_r(File.dirname(@skill))
+    File.write(File.join(@root, "AGENTS.md"), "[Missing](gone.md)\n")
     before = snapshot
-    [["--install"], ["--update"], ["--add", "https://github.com/owner/repo"], ["--git-add"]].each do |arguments|
+    stdout, stderr, status = check_guidance
+    assert_equal 1, status.exitstatus
+    assert_includes stdout, "checks failed"
+    assert_includes stderr, "AGENTS.md:1: missing local link gone.md"
+    assert_equal before, snapshot
+
+    FileUtils.rm(File.join(@root, "Tools/Agents/Sources/agent_guidance.rb"))
+    File.write(@manifest, "{}")
+    _, stderr, status = run_command("--install")
+    assert_predicate status, :success?, stderr
+  end
+
+  def test_old_check_flag_never_runs_a_sync
+    before = snapshot
+    [[], ["--install"], ["--update"], ["--add", "https://github.com/owner/repo"], ["--git-add"]].each do |arguments|
       stdout, stderr, status = run_command("--check", *arguments)
       assert_equal 1, status.exitstatus
       assert_empty stdout
-      assert_includes stderr, "--check cannot be combined"
+      assert_includes stderr, "check-agents"
     end
     assert_equal before, snapshot
   end
 
   private
+
+  def check_guidance
+    Open3.capture3(RbConfig.ruby, File.join(@root, "check-agents"), chdir: Dir.tmpdir)
+  end
 
   def run_command(*arguments)
     Open3.capture3(RbConfig.ruby, File.join(@root, "sync-agents"), *arguments, chdir: Dir.tmpdir)
