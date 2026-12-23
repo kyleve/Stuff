@@ -37,6 +37,7 @@ actor Library {
     // ends. The checkpoint already holds the new value in case the mini exits.
     var deferredInboxDetails = [String: InboxDetail]()
     var preparation = PullPreparation()
+    var storageMeasurement: Task<StorageFootprint, any Error>?
     let pullWork: PullWork
     var worktreeDocuments = [UUID: PlanLibrary]()
     var worktreeIssues = [UUID: String]()
@@ -160,6 +161,7 @@ actor Library {
 
         // Keep the installation lock until both transfer lanes and any
         // speculative patch read have left the bare repository.
+        _ = await preparation.maintenance?.result
         await preparation.worker?.value
         for task in preparation.active.values {
             _ = await task.result
@@ -700,7 +702,7 @@ actor Library {
               !hosting || listening
         else { throw HostProblem("Service starting or stopping. Retry shortly.") }
         switch command {
-            case .status, .adminStatus, .devices, .revoke, .maintenance: break
+            case .status, .adminStatus, .storage, .cleanup, .devices, .revoke, .maintenance: break
             case let .catalog(action) where !action.needsScan: break
             default:
                 try await reconcilePlans()
@@ -716,6 +718,13 @@ actor Library {
                 try refresh()
                 return result
             case let .catalog(action): return try await performCatalog(action)
+            case .storage:
+                guard listening else { throw Access.unavailable }
+                return try await storageInventory()
+            case let .cleanup(previewID):
+                guard listening else { throw Access.unavailable }
+                try await cleanStorage(previewID: previewID)
+                return try await storageInventory()
             case .adminStatus:
                 guard listening else { throw Access.unavailable }
                 let repositories = enabledSources.map { enabled in

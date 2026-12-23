@@ -58,22 +58,45 @@ struct PullFiles: Sendable {
     let directory: URL
     let git: PullGit
 
-    func save(_ pin: PinnedPull) throws -> String {
+    static let speculativePrefix = "prefetch-"
+
+    /// A digest exposed to a reader may already be in a shared link or a
+    /// disconnected device's drafts. Only new, unpublished bytes can expire.
+    func stage(_ pin: PinnedPull) throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         let bytes = try encoder.encode(pin)
         let comparison = digest(bytes)
         try Installation.secureDirectory(directory)
-        let url = directory.appending(path: comparison)
+        let published = directory.appending(path: comparison)
+        let url = FileManager.default.fileExists(atPath: published.path)
+            ? published : directory.appending(path: Self.speculativePrefix + comparison)
         // Recreating an exact comparison also repairs damaged cached bytes
         // at its digest. Readers always see a complete file.
         try bytes.write(to: url, options: .atomic)
         return comparison
     }
 
-    func read(_ comparison: String, id: PullID) throws -> PinnedPull {
+    /// Only currentComparison publishes a new pin. A reader joining a
+    /// speculative transfer must promote its bytes before returning the ID.
+    func publish(_ comparison: String) throws {
         guard PullGit.isHex(comparison, length: 64) else { throw Access.invalid }
-        let url = directory.appending(path: comparison)
+        let published = directory.appending(path: comparison)
+        guard !FileManager.default.fileExists(atPath: published.path) else { return }
+        let staged = directory.appending(path: Self.speculativePrefix + comparison)
+        try FileManager.default.moveItem(at: staged, to: published)
+    }
+
+    func read(_ comparison: String, id: PullID) throws -> PinnedPull {
+        try read(comparison, id: id, includeStaged: false)
+    }
+
+    func read(_ comparison: String, id: PullID, includeStaged: Bool) throws -> PinnedPull {
+        guard PullGit.isHex(comparison, length: 64) else { throw Access.invalid }
+        var url = directory.appending(path: comparison)
+        if includeStaged, !FileManager.default.fileExists(atPath: url.path) {
+            url = directory.appending(path: Self.speculativePrefix + comparison)
+        }
         guard FileManager.default.fileExists(atPath: url.path) else { throw Access.missing }
         let bytes = try Data(contentsOf: url)
         guard digest(bytes) == comparison else { throw Access.stale }

@@ -11,7 +11,7 @@ The fixture sends each operation without a credential, then repeats it with the 
 
 | Fixture | What it checks |
 | --- | --- |
-| [Access](MrReviewServiceCoreTests/WorldCoveragePlan.swift) | Pairing, generation replacement, current and indexed sync, a live edit after recording a revision, a figure in the old revision and evidence retained by a comment. |
+| [Access](MrReviewServiceCoreTests/WorldCoveragePlan.swift) | Pairing, an explicit device storage report, generation replacement, current and indexed sync, a live edit after recording a revision, a figure in the old revision and evidence retained by a comment. |
 | [Discussion](MrReviewServiceCoreTests/WorldCoverageDiscussion.swift) | A private draft read on the second device, batch selection and reminders, owner and agent permissions, interrupted edits, thread lifetime and guidance decisions. Local fixture writes supply agent proposals and an interrupted edit. |
 | [Progress](MrReviewServiceCoreTests/WorldCoveragePlan.swift) | The mini accepts decisions for the selected page. The other device sees the bookmark, changed page and acknowledgement of the removed page. Comparison reads retain the prior figure. |
 | [Comparison](MrReviewServiceCoreTests/WorldCoveragePull.swift) | Two Git heads, comparison files, Markdown and binary assets, private drafts, a private code question and rejection of stale or unknown GitHub commands. The phone inspects the protocol manifest against the exact revision marked on the Mac. |

@@ -1,4 +1,5 @@
 import Foundation
+import MrReviewAPI
 import ServiceManagement
 
 /// The signed login item is also the app's installation manifest. Never get paths
@@ -130,7 +131,10 @@ actor ServerControl {
         self.installation = installation
     }
 
-    private func invoke(_ arguments: [String]) throws -> Data {
+    private nonisolated func invoke(
+        _ arguments: [String],
+        timeoutSeconds: Int = 12,
+    ) throws -> Data {
         let process = Process()
         let output = Pipe()
         process.executableURL = installation.executable
@@ -146,7 +150,10 @@ actor ServerControl {
                 process.terminate()
             }
         }
-        DispatchQueue.global().asyncAfter(deadline: .now() + 12, execute: timeout)
+        DispatchQueue.global().asyncAfter(
+            deadline: .now() + .seconds(timeoutSeconds),
+            execute: timeout,
+        )
         defer { timeout.cancel() }
         let bytes = try output.fileHandleForReading.readToEnd() ?? Data()
         process.waitUntilExit()
@@ -165,6 +172,23 @@ actor ServerControl {
                 .st_uid == getuid()
         } ?? false
         return ServerSnapshot(status: status, devices: devices, socketReady: socketReady)
+    }
+
+    /// A large checkout can take several minutes to measure. Keep status and
+    /// registration checks responsive while the helper scans it.
+    @concurrent nonisolated func storage() async throws -> ServerStorageInventory {
+        try inventory(["storage"])
+    }
+
+    func cleanup(_ preview: ServerStorageInventory.Cleanup) throws -> ServerStorageInventory {
+        try inventory(["cleanup", preview.previewID])
+    }
+
+    private nonisolated func inventory(_ arguments: [String]) throws -> ServerStorageInventory {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let response = try invoke(arguments, timeoutSeconds: 300)
+        return try decoder.decode(ServerStorageInventory.self, from: response)
     }
 
     func pair() throws -> ServerPairing {

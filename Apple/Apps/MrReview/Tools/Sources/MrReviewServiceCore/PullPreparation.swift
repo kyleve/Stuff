@@ -12,6 +12,11 @@ extension PullSummary {
     fileprivate var comparisonKey: [String] {
         [String(id.number), baseRef, base, head]
     }
+
+    func indexName() throws -> String {
+        let key = try JSONEncoder().encode(comparisonKey)
+        return "git-" + digest(key)
+    }
 }
 
 extension PullFiles {
@@ -19,8 +24,7 @@ extension PullFiles {
     /// Only the current inventory selects a head. A late capture can add an
     /// entry for an old commit without moving a reader back to it.
     private func index(_ summary: PullSummary) throws -> URL {
-        let key = try JSONEncoder().encode(summary.comparisonKey)
-        return directory.appending(path: "git-" + digest(key))
+        try directory.appending(path: summary.indexName())
     }
 
     /// These hints are disposable. A missing, damaged or mismatched entry
@@ -30,7 +34,7 @@ extension PullFiles {
         let summary = metadata.summary
         do {
             let comparison = try known ?? String(contentsOf: index(summary), encoding: .utf8)
-            let old = try read(comparison, id: summary.id)
+            let old = try read(comparison, id: summary.id, includeStaged: true)
             guard old.diff.base == summary.base, old.diff.head == summary.head,
                   old.metadata.summary.baseRef == summary.baseRef else { return nil }
             return PreparedPull(pin: old, comparison: comparison)
@@ -55,7 +59,7 @@ extension PullFiles {
         } else {
             value = try capture(metadata, diff: pin(metadata.summary))
         }
-        let comparison = try save(value)
+        let comparison = try stage(value)
         try Data(comparison.utf8).write(to: index(metadata.summary), options: .atomic)
         return PreparedPull(pin: value, comparison: comparison)
     }
@@ -101,6 +105,9 @@ struct PullPreparation {
     var opening = [UUID: Int]()
     var waiting = [Request]()
     var worker: Task<Void, Never>?
+    let retention = PullCaptures(label: "retention")
+    var maintenance: Task<Void, Error>?
+    var readersOpening = 0
 
     mutating func retire(_ registration: UUID) {
         opening[registration] = nil
@@ -168,6 +175,11 @@ extension Library {
         _ request: PullPreparation.Request,
         on queue: PullCaptures,
     ) async throws -> PreparedPull {
+        if let maintenance = preparation.maintenance {
+            // A failed cleanup must not prevent a new capture. Its caller
+            // receives the error. Readers only need to wait for Git to exit.
+            _ = await maintenance.result
+        }
         let summary = request.metadata.summary
         let transfer = PullPreparation.Transfer(
             registration: request.source.registration,
@@ -219,8 +231,10 @@ extension Library {
         token: String?,
         fresh: Bool = false,
     ) async throws -> PreparedPull {
+        preparation.readersOpening += 1
         preparation.opening[source.registration] = id.number
         defer {
+            preparation.readersOpening -= 1
             if preparation.opening[source.registration] == id.number {
                 preparation.opening[source.registration] = nil
             }
@@ -254,6 +268,7 @@ extension Library {
             (current == nil && observed == nil && latest?.generation == observation?.generation)
         else { throw Access.stale }
         let prepared = try result.get()
+        try files(source).publish(prepared.comparison)
         if current == nil, latest?.latest?.issue == nil, metadata.issue == nil {
             pullObservations[source.registration]?.supplemental[id.number] = metadata
         }

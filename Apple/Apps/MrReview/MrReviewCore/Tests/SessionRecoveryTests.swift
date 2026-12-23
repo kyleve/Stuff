@@ -3005,6 +3005,7 @@ struct SessionRecoveryTests {
     )
     try await store.queueCode(draft, scope: "one")
     try await store.queueCode(draft, scope: "one")
+    try await store.updateDownloads(.clear, scope: "one")
     let restored = try DeviceStore(modelContainer: ReviewStorage.makeContainer(at: url))
     #expect(try await restored.pendingCode("one") == [draft])
     #expect(try await restored.pendingCode("two").isEmpty)

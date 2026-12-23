@@ -39,7 +39,7 @@ struct ServerDevices: View {
 }
 
 extension ServerDevice {
-    fileprivate var symbol: SFSymbol {
+    var symbol: SFSymbol {
         switch platform {
             case "mac": .laptopcomputer
             case "ios": .iphone

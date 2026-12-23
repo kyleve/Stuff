@@ -10,6 +10,7 @@ let package = Package(
         .macOS(.v26),
     ],
     products: [
+        .library(name: "MrReviewAPI", targets: ["MrReviewAPI"]),
         .library(name: "InstallerKit", targets: ["InstallerKit"]),
         .library(name: "InstallerKitUI", targets: ["InstallerKitUI"]),
         .library(name: "CreditKit", targets: ["CreditKit"]),
@@ -49,6 +50,10 @@ let package = Package(
         .package(url: "https://github.com/swiftlang/swift-syntax", exact: "603.0.2"),
     ],
     targets: [
+        .target(
+            name: "MrReviewAPI",
+            path: "Apple/Apps/MrReview/API/Sources/MrReviewAPI",
+        ),
         .macro(
             name: "PeriscopeMacros",
             dependencies: [

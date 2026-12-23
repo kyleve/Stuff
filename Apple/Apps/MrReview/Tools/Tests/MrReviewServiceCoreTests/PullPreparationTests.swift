@@ -252,7 +252,7 @@ func openingAnotherPullFinishesWhileTheSpeculativeTransferIsBlocked() async thro
         let source = try await library.pullSource(id: Fixture.id, token: fixture.token)
         let files = await library.files(source)
         let comparison = try #require(await library.preparation.ready.values.first)
-        let pin = try files.read(comparison, id: Fixture.id)
+        let pin = try files.read(comparison, id: Fixture.id, includeStaged: true)
         #expect(pin.diff.files.map(\.path) == ["a.png", "binary", "empty", "file", "last"])
         for file in pin.diff.files {
             let target = PullRead(
@@ -311,6 +311,9 @@ func aBlockedNewHeadLeavesPinnedReadsAvailableAndSharesItsTransfer() async throw
     }
     await library.observePulls(now: .now.advanced(by: .seconds(120)))
     for await _ in began {}
+    await #expect(throws: HostProblem.self) {
+        try await library.cleanStorage(previewID: "busy")
+    }
     async let desktop = library.pullReview(id: Fixture.id, token: token)
     async let phone = library.pullReview(id: Fixture.id, token: token)
     #expect(try await library.pinnedReview(pin, token: token).diff.id == original.diff.id)
@@ -502,4 +505,237 @@ func aScheduledProbeCannotPublishStackMembershipWithdrawnDuringTheDiscussionRead
     #expect(detail.membershipChecked == nil)
     #expect(detail.inaccessible)
     await library.shutdown()
+}
+
+struct PullRetentionTests {
+    private func age(_ url: URL) throws {
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date().addingTimeInterval(-31 * 86400)],
+            ofItemAtPath: url.path,
+        )
+    }
+
+    @Test func metadataOnlyEditKeepsSharedGitAndThePublishedPinAcrossRestart() async throws {
+        let remote = try Remote()
+        let fixture = try await CatalogFixture(github: remote.github, transfer: remote)
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let library = fixture.library
+        await library.observePulls()
+        await library.completePreparation()
+        let source = try await library.pullSource(id: Fixture.id, token: fixture.token)
+        let files = await library.files(source)
+        let staged = try #require(await library.preparation.ready.values.first)
+        let url = files.directory.appending(path: PullFiles.speculativePrefix + staged)
+        let expected = try Data(contentsOf: url)
+        try age(url)
+        #expect(throws: Access.missing) { try files.read(staged, id: Fixture.id) }
+        #expect(try await library.storagePreview().eligibleCount == 0)
+
+        remote.state.withLock { $0.body = "Revised summary" }
+        await library.observePulls(now: .now.advanced(by: .seconds(120)))
+        await library.completePreparation()
+        let revised = try await library.pullReview(id: Fixture.id, token: fixture.token)
+        let pin = PullDestination(
+            id: Fixture.id,
+            registration: source.registration,
+            comparison: revised.diff.id,
+            fileID: nil,
+            side: nil,
+            lines: nil,
+        )
+        try age(files.directory.appending(path: revised.diff.id))
+        let report = try await library.storagePreview()
+        let previewID = try #require(report.previewID)
+        #expect(report.eligibleCount == 1)
+        #expect(report.comparisonCount == 2)
+        #expect(report.referenceCount == 0)
+        let allocation = try url.resourceValues(forKeys: [.totalFileAllocatedSizeKey])
+        #expect(report.eligibleBytes == allocation.totalFileAllocatedSize.map(Int64.init))
+        #expect(try await library.storagePreview().previewID == previewID)
+        #expect(try Data(contentsOf: url) == expected)
+
+        try await library.cleanStorage(previewID: previewID)
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+        #expect(try await library.storagePreview().previewID == nil)
+        #expect(try files.git.load(
+            number: Fixture.id.number,
+            baseRef: revised.metadata.summary.baseRef,
+            id: files.read(pin.comparison, id: Fixture.id).diff.id,
+        ).head == revised.diff.head)
+        await library.shutdown()
+        let reopened = try await fixture.reopen(remote: remote)
+        let restored = try await reopened.pinnedReview(pin, token: fixture.token)
+        #expect(restored.metadata.body == "Revised summary")
+        #expect(remote.state.withLock { $0.transfers } == 1)
+        await reopened.shutdown()
+    }
+
+    @Test func closeAndReopenInvalidatesThePreviewBeforeDeletingOnlyExpiredRefs() async throws {
+        let remote = try Remote()
+        let second = try remote.addSecondPull()
+        let fixture = try await CatalogFixture(github: remote.github, transfer: remote)
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let library = fixture.library
+        await library.observePulls()
+        await library.completePreparation()
+        let opened = try await library.pullReview(id: Fixture.id, token: fixture.token)
+        let files = await library.files(opened.repository)
+        let first = try files.read(opened.diff.id, id: Fixture.id)
+        let other = try #require(await library.preparation.ready
+            .first(where: { $0.key.metadata.summary.id.number == 3 }))
+        let url = files.directory.appending(path: PullFiles.speculativePrefix + other.value)
+        let index = try files.directory.appending(path: other.key.metadata.summary.indexName())
+
+        remote.state.withLock { $0.secondHead = nil }
+        await library.observePulls(now: .now.advanced(by: .seconds(120)))
+        await library.completePreparation()
+        #expect(try await library.storagePreview().previewID == nil)
+        try age(url)
+        let report = try await library.storagePreview()
+        let previewID = try #require(report.previewID)
+        #expect(report.referenceCount == 3)
+
+        remote.state.withLock { $0.secondHead = second }
+        await library.observePulls(now: .now.advanced(by: .seconds(240)))
+        await library.completePreparation()
+        await #expect(throws: Access.stale) { try await library.cleanStorage(previewID: previewID) }
+        #expect(FileManager.default.fileExists(atPath: url.path))
+
+        remote.state.withLock {
+            $0.secondHead = nil
+            $0.beforeListing = { throw Access.unavailable }
+        }
+        await library.observePulls(now: .now.advanced(by: .seconds(360)))
+        await library.completePreparation()
+        let failed = try await library.storagePreview()
+        #expect(failed.previewID == nil)
+        #expect(failed.unavailableCount == 1)
+
+        remote.state.withLock { $0.beforeListing = {} }
+        await library.observePulls(now: .now.advanced(by: .seconds(480)))
+        await library.completePreparation()
+        try await library.cleanStorage(previewID: previewID)
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+        #expect(!FileManager.default.fileExists(atPath: index.path))
+        let refs = try files.git.git(["for-each-ref", "--format=%(refname)", "refs/comparisons"])
+        let names = String(decoding: refs, as: UTF8.self).split(separator: "\n")
+        #expect(names.count == 3)
+        #expect(names.allSatisfy { $0.hasPrefix("refs/comparisons/\(first.diff.id)/") })
+        #expect(try files.git.blob(commit: first.diff.head, path: "file") == Data("new\n".utf8))
+        await library.shutdown()
+    }
+
+    @Test func incompleteStackOrDamagedHistoryCannotReleaseAnOpenComparison() async throws {
+        let remote = try Remote()
+        let incomplete = Mutex(false)
+        let github = GitHubPulls { args in
+            if incomplete.withLock({ $0 }), args.contains(where: { $0.contains("pullRequests(") }) {
+                let page = Fixture.page(Fixture.pull(2), more: false, total: 1)
+                return Fixture.response(",\"pullRequests\":\(page)")
+            }
+            return try remote.github.invoke(args)
+        }
+        let fixture = try await CatalogFixture(github: github, transfer: remote)
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let library = fixture.library
+        await library.observePulls()
+        await library.completePreparation()
+        let source = try await library.pullSource(id: Fixture.id, token: fixture.token)
+        let files = await library.files(source)
+        let staged = try #require(await library.preparation.ready.values.first)
+        let url = files.directory.appending(path: PullFiles.speculativePrefix + staged)
+        try age(url)
+
+        incomplete.withLock { $0 = true }
+        await library.observePulls(now: .now.advanced(by: .seconds(120)))
+        await library.completePreparation()
+        let listing = try #require(await library.pullObservations[source.registration])
+        #expect(listing.latest?.pulls.count == 1)
+        #expect(listing.metadata.isEmpty)
+        #expect(try await library.storagePreview().previewID == nil)
+
+        incomplete.withLock { $0 = false }
+        remote.state.withLock { $0.body = "A newer description" }
+        await library.observePulls(now: .now.advanced(by: .seconds(240)))
+        await library.completePreparation()
+        let review = try await library.pullReview(id: Fixture.id, token: fixture.token)
+        let preview = try #require(try await library.storagePreview().previewID)
+        try Data("damaged".utf8).write(to: files.directory.appending(path: review.diff.id))
+        let blocked = try await library.storagePreview()
+        #expect(blocked.unavailableCount == 1)
+        #expect(blocked.previewID == nil)
+        await #expect(throws: Access.stale) { try await library.cleanStorage(previewID: preview) }
+        #expect(FileManager.default.fileExists(atPath: url.path))
+        await library.shutdown()
+    }
+
+    enum Retry {
+        case locked
+        case interruptedAfterRefs
+        case republished
+    }
+
+    @Test(arguments: [Retry.locked, .interruptedAfterRefs, .republished])
+    func anInterruptedCleanupCanResumeAfterARefLockIsReleased(_ retry: Retry) async throws {
+        let remote = try Remote()
+        let head = try remote.addSecondPull()
+        let fixture = try await CatalogFixture(github: remote.github, transfer: remote)
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let library = fixture.library
+        await library.observePulls()
+        await library.completePreparation()
+        let other = try #require(await library.preparation.ready
+            .first(where: { $0.key.metadata.summary.id.number == 3 }))
+        let files = await library.files(other.key.source)
+        let id = other.key.metadata.summary.id
+        let pin = try files.read(other.value, id: id, includeStaged: true)
+        let staged = files.directory.appending(path: PullFiles.speculativePrefix + other.value)
+        try age(staged)
+        remote.state.withLock { $0.secondHead = nil }
+        await library.observePulls(now: .now.advanced(by: .seconds(120)))
+        await library.completePreparation()
+
+        let preview = try #require(try await library.storagePreview().previewID)
+        let prefix = "refs/comparisons/\(pin.diff.id)/"
+        let lock = files.git.root.appending(path: prefix + "head.lock")
+        try Data().write(to: lock, options: .withoutOverwriting)
+        await #expect(throws: HostProblem.self) {
+            try await library.cleanStorage(previewID: preview)
+        }
+        #expect(!FileManager.default.fileExists(atPath: staged.path))
+        #expect(throws: Access.missing) { try files.read(other.value, id: id, includeStaged: true) }
+        try FileManager.default.removeItem(at: lock)
+
+        switch retry {
+            case .locked:
+                #expect(try await library.storagePreview().referenceCount == 3)
+            case .interruptedAfterRefs:
+                try PullGitProcess.updateRefs(files.git.root, commands: [
+                    "delete " + prefix + "head",
+                    "delete " + prefix + "base",
+                    "delete " + prefix + "merge",
+                ])
+                #expect(try await library.storagePreview().referenceCount == 0)
+            case .republished:
+                remote.state.withLock { $0.secondHead = head }
+                await library.observePulls(now: .now.advanced(by: .seconds(240)))
+                await library.completePreparation()
+                let opened = try await library.pullReview(id: id, token: fixture.token)
+                #expect(opened.diff.id == other.value)
+                #expect(try await library.storagePreview().referenceCount == 0)
+        }
+        let confirmation = try #require(try await library.storagePreview().previewID)
+        try await library.cleanStorage(previewID: confirmation)
+        #expect(try await library.storagePreview().previewID == nil)
+        let refs = try files.git.git(["for-each-ref", prefix])
+        switch retry {
+            case .locked, .interruptedAfterRefs:
+                #expect(refs.isEmpty)
+            case .republished:
+                #expect(!refs.isEmpty)
+                #expect(try files.read(other.value, id: id).diff.head == head)
+                #expect(files.cached(other.key.metadata)?.comparison == other.value)
+        }
+        await library.shutdown()
+    }
 }

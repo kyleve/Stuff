@@ -5,6 +5,7 @@ enum ServerPage: CaseIterable {
     case overview
     case library
     case devices
+    case storage
     case activity
     case settings
 
@@ -13,6 +14,7 @@ enum ServerPage: CaseIterable {
             case .overview: "Overview"
             case .library: "Library"
             case .devices: "Devices"
+            case .storage: "Storage"
             case .activity: "Activity"
             case .settings: "Settings"
         }
@@ -23,6 +25,7 @@ enum ServerPage: CaseIterable {
             case .overview: .display
             case .library: .booksVertical
             case .devices: .iphone
+            case .storage: .internaldrive
             case .activity: .waveformPathEcg
             case .settings: .gearshape
         }
