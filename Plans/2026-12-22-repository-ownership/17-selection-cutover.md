@@ -72,4 +72,4 @@ On December 22 the owner requested a simplification pass. Verification includes 
 
 ## Resume point
 
-Use the 15c reader evidence, a positive 15d result and 16 assignments to refine this outline. Pin the comparison revisions and evidence. List exact deletion candidates and rollback commits before authorizing a switch.
+The [15d outcome](15d-module-inputs.md#outcome) paused assignment and cutover. Revisit this outline only after the owner accepts a new design and [16](16-suite-assignment.md#refinement-trigger) verifies its assignments. Pin the comparison revisions and list deletion candidates and rollback commits before authorizing a switch.

@@ -6,7 +6,7 @@ A contributor should be able to create a conventional module, register it with i
 
 [STU-407](https://linear.app/kve/issue/STU-407) tracks this proposal. It follows the [shared selection rollout](../2026-12-21-shared-test-selection/README.md) and [#807](https://github.com/kyleve/Stuff/pull/807). Their verification and rollout records stay with those changes.
 
-**Current work.** [Can module inputs replace discovery code?](15d-module-inputs.md) The [15c proposal](15c-dependency-graph.md#what-did-the-graph-find) found all 48 expected relationships. It still needed wider coverage on 183 paths, and collecting its dependencies added substantial code. Prove an entire source analyzer can go and [measure what replaces it](#what-did-we-pay-for-discovery) before assigning jobs. Live scheduling stays in place.
+**The selection redesign is paused.** In [15d](15d-module-inputs.md#which-test-would-we-have-skipped), changing one Flyover color broke a temporary InstallerKit test. The trial selector skipped that test before the build could enforce any restrictions. The live policy and [15c comparison](15c-dependency-graph.md#outcome) both caught it. Neither changed. [16 and 17](#planning-horizon) await a fresh decision.
 
 ## Execution order
 
@@ -34,7 +34,7 @@ A contributor should be able to create a conventional module, register it with i
 | [15 · Select affected modules](15-affected-modules.md) | Enforce private test boundaries and compare proposed requirements with live assignments. |
 | [15b · Standardize module boundaries](15b-module-boundaries.md) | Follow smaller production modules while keeping whole test groups. Verify the moved consumers and repeat the comparison. |
 | [15c · Select tests from the repository’s own targets](15c-dependency-graph.md) | Follow real consumers to whole test groups. Prove that required work can be selected without the old scanner. |
-| [15d · Make module inputs replace discovery code](15d-module-inputs.md) | Try enforcing dependencies at the command. Only a smaller, verified implementation advances to 16. |
+| [15d · Make module inputs replace discovery code](15d-module-inputs.md) | Rejected at the [web checkpoint](15d-module-inputs.md#outcome). The trial skipped a failing test. |
 | [16 · Assign suites](16-suite-assignment.md) | Derive local commands and hosted assignments from the required suites. Verify what ran independently. |
 | [17 · Retire old policy](17-selection-cutover.md) | Replay representative changes, switch safely and delete the redundant selection paths. |
 
@@ -88,9 +88,9 @@ The classifier on #807 looked for a single category covering both edits. The pro
 
 ## Review focus
 
-- [Can the installer still read a sibling’s stylesheet?](15d-module-inputs.md#2-can-the-installer-read-a-private-stylesheet) A link back into the checkout could make a skipped snapshot depend on the changed CSS.
-- [Can a private test avoid web setup?](15d-module-inputs.md#5-decide-what-to-load-from-the-edit) Check that the same optimization keeps a second edit and an older reader visible.
-- [What would make us stop?](15d-module-inputs.md#how-will-we-know-it-got-smaller) A deletion can hide more code in build scripts or make every contributor maintain a second dependency list.
+- [Which test would we have skipped?](15d-module-inputs.md#which-test-would-we-have-skipped) Why did a direct edit and a reader introduced only on main give different protection?
+- [What did enforcement buy?](15d-module-inputs.md#what-did-enforcement-buy) Why did the Mac build catch the private import while site selection missed it?
+- [How much code was at stake?](15d-module-inputs.md#how-much-code-was-at-stake) Which responsibilities were still missing from the smaller implementation?
 
 Earlier decisions remain reviewable below.
 
@@ -127,7 +127,7 @@ Earlier decisions remain reviewable below.
 
 ## Planning checkpoint
 
-**Phase 15d · ready on [#814](https://github.com/kyleve/Stuff/pull/814).** December 23. The owner requested a plan at `afea01a81` and shortened the trial at `942690520`. The lead on `codex/apple-app-ownership` in `8a1a/Stuff` verified the [baseline](#what-did-we-pay-for-discovery), integrated [independent reviews](#plan-review) and owns publication and [STU-407](https://linear.app/kve/issue/STU-407). [Q-31](#q-31) closes planning only. Await an execution request before [starting the three-hour trial](15d-module-inputs.md#resume-point). Keep 16–17 as outlines pending a positive result.
+**Phase 15d · complete on [#814](https://github.com/kyleve/Stuff/pull/814).** The owner requested execution on December 23 at `a86493425`. The lead on `codex/apple-app-ownership` in `8a1a/Stuff` ran the disposable trial, verified the [negative result](15d-module-inputs.md#outcome) and owns publication and [STU-407](https://linear.app/kve/issue/STU-407). [Next decision](15d-module-inputs.md#resume-point).
 
 **Phase 15c · delivered in [#814](https://github.com/kyleve/Stuff/pull/814).** December 23. The owner requested [15c](15c-dependency-graph.md) at `c28f39d94`. The lead on `codex/apple-app-ownership` in `8a1a/Stuff` implemented [`181dd7b31`](https://github.com/kyleve/Stuff/commit/181dd7b31eac74ef6036be608be188b871527153), reconciled [independent reviews and verification](15c-dependency-graph.md#verification-and-review) and owns publication and STU-407. The owner subsequently requested 15d before [the original handoff](15c-dependency-graph.md#resume-point) to 16.
 
@@ -243,9 +243,9 @@ At `afea01a81` we ran `python3 -B -m Tools.CI.Tests.Support.compare_affected --c
 | Prepared | Reports | None | 5 of 17 | 1 of 17 |
 | Only Node unavailable | Reports | Tools, web and native | 17 of 17 | 17 of 17 |
 
-[GitHub](../../.github/workflows/ci.yml) and [CircleCI](../../.circleci/config.yml) need decisions before installing selected dependencies. The second run also lost the proposed HTML key. Require a real cold-checkout check in [15d](15d-module-inputs.md#acceptance-and-verification). Installing everything first would defeat selection.
+[GitHub](../../.github/workflows/ci.yml) and [CircleCI](../../.circleci/config.yml) need decisions before installing selected dependencies. The second run also lost the proposed HTML key. The [15d baseline](15d-module-inputs.md#verification-and-review) repeated this with no installed npm packages. Narrow selection on a cold checkout remains unproven.
 
-**Why start with websites?** The proposed reader parsed 270 web sources. It found 855 references inside a workspace, 158 to packages or built-ins and two other inputs. Flyover’s `manifest-v1.json` already has an additive declaration. The installer catalog enters through a [dedicated adapter](../../Web/InstallerKit/src/site-input.mjs). We removed the links attributed to workspace imports and imported resources in memory after parsing. Exactly one link disappeared. Across 4,706 single edits the suite sets, widening, violations and execution inputs including the proposed HTML key stayed identical. The Flyover example lost one alternate explanation. That exercise retained validation. A new sibling import could still invalidate a snapshot. [The CSS experiment](15d-module-inputs.md#2-can-the-installer-read-a-private-stylesheet) asks whether a real build can enforce the boundary instead.
+**Why start with websites?** The proposed reader parsed 270 web sources. It found 855 references inside a workspace, 158 to packages or built-ins and two other inputs. Flyover’s `manifest-v1.json` already has an additive declaration. The installer catalog enters through a [dedicated adapter](../../Web/InstallerKit/src/site-input.mjs). We removed the links attributed to workspace imports and imported resources in memory after parsing. Exactly one link disappeared. Across 4,706 single edits the suite sets, widening, violations and execution inputs including the proposed HTML key stayed identical. The Flyover example lost one alternate explanation. That exercise retained validation. A new sibling import could still invalidate a snapshot. [The CSS experiment](15d-module-inputs.md#what-did-enforcement-buy) showed where build enforcement stops.
 
 **Why keep ordinary imports on trial?** The same inventory yielded 595 import links including 46 distinct module-to-module pairs and 43 command input lists. Repeating all imports in `.ciconfig` adds a second authority. [Private package experiments](13-module-boundaries.md#should-each-tool-become-a-package) also left sibling sources accessible. Prefer the smaller enforced alternative for each real command. No external capability claim or new dependency is needed to set up this experiment.
 
@@ -550,7 +550,7 @@ How often would both browser suites run? Among the 24 most recent successful PR 
 
 ## Planning horizon
 
-[15d](15d-module-inputs.md) is the current horizon. The owner requested a plan after [15c](15c-dependency-graph.md#outcome) demonstrated independent selection. [16](16-suite-assignment.md#refinement-trigger) and [17](17-selection-cutover.md) remain outlines. A positive [decision](15d-module-inputs.md#decision) is required to refine 16. A negative result pauses the series for a fresh design decision.
+The [15d outcome](15d-module-inputs.md#outcome) stops the handoff under [Q-31](#q-31). [16](16-suite-assignment.md#refinement-trigger) and [17](17-selection-cutover.md#resume-point) remain outlines. The next owner decision is whether to revisit selection from the build commands and required coverage. No rewrite or cutover is authorized.
 
 The December 22 request covered planning, then execution through 12. The addition fixtures in [12](12-ci-configuration.md#execution-record) exercise the completed site and tool conventions together. After #815, the owner reopened the affected selection guarantees within 08, 11 and 12. Other phases retain their original scope.
 
@@ -581,7 +581,7 @@ Judge each input and obligation before combining changes or applying fallback. C
 | Ownership or a relationship remains uncertain | Warn, preserve broader work and show what information is missing. The replacement must detect the uncertainty without the old scanner. |
 | Invalid policy, private access or a production dependency cycle in the execution tree | Report the offending source and fail validation. Historical uncertainty preserves coverage. |
 
-Recheck these findings against each revision. Keep the evidence with tests and the execution record. Never use the disputed paths as a runtime exception list. [15c](15c-dependency-graph.md) proves what must run, [15d](15d-module-inputs.md) tests whether the same proof can cost less code, [16](16-suite-assignment.md) proves it is assigned and observed, and [17](17-selection-cutover.md) uses both results before retiring policy.
+Recheck these findings against each revision. Keep the evidence with tests and the execution record. Never use the disputed paths as a runtime exception list. [15c](15c-dependency-graph.md) proves what must run. [15d](15d-module-inputs.md#outcome) lost part of that proof. [16](16-suite-assignment.md) and [17](17-selection-cutover.md) would need it before assigning suites and retiring policy.
 
 ### Modules and test groups
 
@@ -635,7 +635,7 @@ On 2026-12-22 the owner expanded the earlier focus on existing worker flags to i
 
 ### When one site changes another
 
-The table below describes the live rules. [15d](15d-module-inputs.md#2-can-the-installer-read-a-private-stylesheet) tries a stricter contract. Both consumers would use the same shared resource through their build inputs or a package. Direct private access must fail. Historical readers still require coverage.
+The table below describes the live rules. [15d](15d-module-inputs.md#what-did-enforcement-buy) tested a stricter contract. Both consumers would use the same shared resource through their build inputs or a package. Direct private access must fail. Historical readers still require coverage.
 
 On December 22 the owner asked for a structural review after merging [#815](https://github.com/kyleve/Stuff/pull/815) and approved correcting selection in [#814](https://github.com/kyleve/Stuff/pull/814). A fourth site exposed a gap in R-17, R-20 and R-21. The web planner followed an import into InstallerKit, but the native selector and cache still assumed that the workspace directory enclosed the renderer. A passing web test could accompany an old snapshot fixture.
 
@@ -783,7 +783,7 @@ Q-16 through Q-22 blocked the corresponding steps of 13. The owner answered them
 
 ### Q-31
 
-**What would justify another iteration?** Status is `closed` for R-01, R-17, R-22 and R-24–30 after [review](#plan-review). On December 23 the owner authorized architectural changes, requested a plan for 15d after repeated growth and suggested starting over if it fails. This blocked the handoff from 15c. [15d](15d-module-inputs.md#decision) tests whether an enforced boundary can replace source analysis at a net reduction. A failed trial stops the handoff. The outcome is unknown by design. Later that day the owner requested a few hours for the trial. The [revised limit](15d-module-inputs.md#experiment-design) keeps the acceptance criteria. Neither execution nor a rewrite has been requested.
+**What would justify another iteration?** Status is `closed` for R-01, R-17, R-22 and R-24–30 after [review](#plan-review). On December 23 the owner authorized architectural changes, requested a plan for 15d after repeated growth and suggested starting over if it fails. This blocked the handoff from 15c. [15d](15d-module-inputs.md#decision) tested whether an enforced boundary can replace source analysis at a net reduction. The owner then shortened the trial to [three hours](15d-module-inputs.md#experiment-design) and requested execution. The [first checkpoint](15d-module-inputs.md#which-test-would-we-have-skipped) rejected the design under R-30. The experiment is complete. The requirement to simplify while preserving coverage remains unmet.
 
 ## Plan review
 
@@ -867,7 +867,7 @@ A separate technical reviewer reproduced the recent job counts and found that a 
 
 ## Review and delivery
 
-Current proposal **Make module inputs replace discovery code** · `a9ec3783-47d8-4789-9a1a-ddbe4dd735bb` · [planning PR #814](https://github.com/kyleve/Stuff/pull/814) · [phase 15d](15d-module-inputs.md). Execution awaits a separate request.
+Current proposal **Make module inputs replace discovery code** · `a9ec3783-47d8-4789-9a1a-ddbe4dd735bb` · [planning PR #814](https://github.com/kyleve/Stuff/pull/814) · [phase 15d](15d-module-inputs.md) · [negative result](15d-module-inputs.md#outcome).
 
 The [first 15d revision](https://github.com/kyleve/Stuff/blob/9426905204359f1d127fa9aedf870849676356bc/Plans/2026-12-22-repository-ownership/15d-module-inputs.md) on [#814](https://github.com/kyleve/Stuff/pull/814), `28277523-f2d5-491a-a2f2-5d7e0acb8b98`, was superseded before execution when the owner shortened the trial.
 
@@ -909,4 +909,4 @@ Phases 01–04 landed in [#808](https://github.com/kyleve/Stuff/pull/808). Use `
 
 [Phases 13 through 15b](15b-module-boundaries.md#outcome) separate publishing from testing, reuse one inventory per tree and follow production modules to whole test groups. The comparison retains conservative coverage for unresolved readers. The live selector still determines assignments.
 
-[15c](15c-dependency-graph.md#outcome) computes requirements independently. [15d](15d-module-inputs.md) asks whether the inputs that support those requirements can be simpler to maintain.
+[15c](15c-dependency-graph.md#outcome) computes requirements independently. [15d](15d-module-inputs.md#outcome) rejected replacing web discovery with command restrictions. The live selector and HTML cache still own their decisions.

@@ -48,7 +48,7 @@ Use the [job catalog](../../Tools/CI/ci-validation-jobs.json), [observations](..
 
 ## Refinement trigger
 
-Proceed only after a [positive 15d decision](15d-module-inputs.md#decision) and a request to refine this phase. A negative result pauses the series. Verify the accepted inputs before any setup step that depends on them. Repeat the [cold Reports and mixed cases](15d-module-inputs.md#acceptance-and-verification) through actual assignments. No worker may need to install a tool merely to find out it can skip it. Count any adapters against the retained discovery savings.
+Paused by the [negative 15d decision](15d-module-inputs.md#outcome). Refinement requires a new owner decision and proof that skips preserve all required readers. Verify the accepted inputs before any setup step that depends on them. Repeat the [cold Reports and mixed cases](15d-module-inputs.md#acceptance-and-verification) through actual assignments. No worker may need to install a tool merely to find out it can skip it. Count any adapters against the retained discovery savings.
 
 Start at the [composition boundary and scanner callers](15c-dependency-graph.md#decision-for-assignment). Requirements imports CI policy. Calling it back from the same CI product would create a cycle. Trace both the InstallerKit examples and Where’s archive command through assignment. Exercise [15c’s independent requirements](15c-dependency-graph.md#verification-and-review) and the [reviewed reader cases](README.md#which-readers-must-the-graph-preserve) with the scanner unavailable to the proposed path. Preserve reasons and source versions through assignment. A signing edit requires the whole InstallerKit group once per applicable language and both unsigned results. Recheck the [six dynamic loads resolved in 15b](15b-module-boundaries.md#6-resolve-the-six-dynamic-loads). Older trees loaded code at runtime without a visible import. Keep coverage broad where the older reader is still uncertain.
 
@@ -74,4 +74,4 @@ On December 22 the owner agreed to compute required suites before assigning jobs
 
 ## Resume point
 
-After a [positive 15d outcome](15d-module-inputs.md#outcome), use [15c’s replay](15c-dependency-graph.md#what-did-the-graph-find) to refine this outline. Compare independently expected work to the actual local and hosted projections before removing any control path.
+Keep this outline on hold. If the owner selects a new approach, check it against [15d’s failing case](15d-module-inputs.md#which-test-would-we-have-skipped) and [15c’s replay](15c-dependency-graph.md#what-did-the-graph-find) before refining assignments.

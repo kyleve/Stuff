@@ -1,8 +1,10 @@
 # 15d — Make module inputs replace discovery code
 
-- Status: ready
+- Status: complete
 - Depends on: [15c · Independent suite requirements](15c-dependency-graph.md#outcome)
 - Shared decisions: [Where dependencies belong](README.md#where-should-a-new-dependency-live) · [What a skip must prove](README.md#what-counts-as-a-correct-selection)
+
+**[Rejected at the first checkpoint](#which-test-would-we-have-skipped).** The experiment is complete. No selector or cache change shipped.
 
 ## Deliverable
 
@@ -156,16 +158,93 @@ December 23. [Q-31](README.md#q-31) records the owner’s direction. The owner s
 
 ## Progress
 
-December 23. [Review of the shorter trial](README.md#plan-review) complete. The experiment awaits an execution request.
+December 23. The owner requested execution of [revision `a9ec3783-47d8-4789-9a1a-ddbe4dd735bb`](https://github.com/kyleve/Stuff/blob/a864934252232044acb6eb1928985bc18f21c225/Plans/2026-12-22-repository-ownership/15d-module-inputs.md) on [#814](https://github.com/kyleve/Stuff/pull/814). The [trial](#experiment-design) started at 18:18 UTC. A reproducible failure ended prototyping by 18:43, before the 19:18 web checkpoint. The 21:18 deadline included verification and review.
 
 ## Execution record
 
-No prototype has run. Record the pinned baseline, attempted deletions, matched results and decision here during execution.
+### Which test would we have skipped?
+
+**A build can refuse a private input only if it runs.** The [worker](../../Tools/CI/Sources/web_worker.py) starts commands for selected sites. By the time the [Astro build](../../Tools/Web/Astro/Sources/astro_site.py) could check permissions, the selector had already skipped the consumer. InstallerKit’s [unit command](../../Web/InstallerKit/package.json) also runs independently of Astro.
+
+In a disposable checkout, change only `--accent` in [Flyover’s tokens.css](../../Web/Flyover/src/styles/tokens.css) from `#3157e8` to `#196283`. In separate temporary histories, add a reader on the target branch and keep it in the prospective merge. Both readers are synthetic.
+
+| Reader on the target branch | 15c requirements beyond Flyover | Trial requirements beyond Flyover | What happened when forced |
+| --- | --- | --- | --- |
+| None | None | None | Flyover passed 17/17 and InstallerKit 4/4 with both colors. |
+| An InstallerKit test asserts the old accent | InstallerKit site | None | Flyover stayed at 17/17. InstallerKit fell from 5/5 to 4/5. |
+| The installer layout imports the CSS | InstallerKit site, InstallerKit and Pages groups, `ToolsSnapshotTests` | None | The original build emitted each color. The Mac trial rejected the import and named the layout. |
+
+The trial reported no violation or uncertainty in any row. The [live selector](../../Tools/CI/Sources/tool_consumers.py) retained InstallerKit units and native snapshots for both readers. It skipped both in the control. These are replay results.
+
+To reproduce the test failure, add this as `Web/InstallerKit/tests/boundary.test.ts` on the target branch. Run `mise exec -- npm run test:unit --workspace stuff-installer-site` there and on the prospective merge. Repeat for `stuff-flyover-site`.
+
+```ts
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+void test('theme has the expected value', () => {
+  const css = readFileSync(new URL('../../Flyover/src/styles/tokens.css', import.meta.url), 'utf8');
+  assert.match(css, /--accent: #3157e8;/);
+});
+```
+
+For the production case, add `import '../../../Flyover/src/styles/tokens.css'` to [SiteLayout.astro](../../Web/InstallerKit/src/layouts/SiteLayout.astro) instead. Editing the layout on the PR itself selected InstallerKit. With only the color change on the PR, the trial returned the same 56-path HTML key as the private control. It also returned that key when the import existed only in the index or only in the common ancestor. In all three cases 15c included the CSS among 94 input paths.
+
+The merge and index should fail validation. A removed ancestor import needs historical coverage or conservative checks without reuse. Inspecting the CSS separately prevented another changed file from masking the omission.
+
+**To reproduce the selection miss**, start both branches at `a86493425`. Put one reader on the target and just the color change on the PR head. The trial applied only the `Tools/` edits to the original three-site tree. We also reproduced all three rows with a single temporary `return` immediately [before web source analysis](https://github.com/kyleve/Stuff/blob/a864934252232044acb6eb1928985bc18f21c225/Tools/CI/Requirements/Sources/ci_targets.py#L292). Run this [comparison](../../Tools/CI/Tests/Support/compare_affected.py) from the checkout root before and after that edit. Set `target` and `head` to the two commit IDs. A hypothetical head-only replay misses the new reader on the target.
+
+```sh
+mise exec -- python3 -B - "$target" "$head" <<'PY'
+from pathlib import Path
+import sys
+from Tools.CI.Sources.ci_inventory import Inventory
+from Tools.CI.Tests.Support.compare_affected import replay
+from Tools.repository import git_changes
+
+target, head = sys.argv[1:]
+root = Path.cwd()
+changes, info, problem = git_changes(root, target, head)
+assert not problem
+result = replay(Inventory(root), info, [changes], candidate_only=True)
+print(result["comparisons"][0]["proposed"])
+PY
+```
+
+### What did enforcement buy?
+
+We registered a fourth site (`Web/First`) in the npm workspace and used a local catalog with the [offline installer build](../../Web/InstallerKit/README.md#production-build). Adjacent [input lists](../../Tools/repository.py) named one shared stylesheet for the fourth site and installer.
+
+- A relative import reached shipped CSS. Copying the project and limiting Node reads blocked that form, but `import 'trial-first/src/theme.css'` through the installed workspace link and a direct absolute import still emitted `--phase-proof:pipers-3157`.
+- A Mac filesystem rule around the actual Astro process blocked the tested private imports. Changing only the fourth site’s private CSS left all 13 installer files and both the live and proposed HTML keys unchanged. Changing `Web/Shared/Theme/theme.css` changed both sites’ output and both keys. The proposal required both sites, one Pages integration and native snapshots.
+- That rule used `/usr/bin/sandbox-exec`. It cannot run in the [Ubuntu Pages job](../../.github/workflows/installer-pages.yml). The fourth site’s Node entry point still read the shared file independently of its list. When the installer list first appeared on the target branch, selection found both sites but withheld the proposed key because the list was missing from the PR head.
+
+### How much code was at stake?
+
+`git diff --cached --find-renames --numstat a86493425` in the disposable checkout included all 19 files. Implementation includes all handwritten examples and registration. The [PR-wide measurement](README.md#what-did-we-pay-for-discovery) remains separate.
+
+| Partial experiment | Added | Removed | Net |
+| --- | ---: | ---: | ---: |
+| Maintained code, commands, configuration and inputs | 66 | 280 | −214 |
+| Verification in the diff | 0 | 94 | −94 |
+| Generated npm lockfile | 10 | 1 | +9 |
+
+The provisional reduction removed [both parser programs](../../Tools/Web/Imports/Sources), the web import cache and the resolver in [Targets](../../Tools/CI/Requirements/Sources/ci_targets.py). It omitted the cost of portable enforcement, independent validation before skipping a consumer, historical compatibility and replacement tests. Discarded probes and removed tests earn no savings. The delivered change adds zero implementation lines.
+
+### Verification and review
+
+- Started at `a86493425` against `04ee60039` with Xcode 27.2, Swift 6.4.2, Python 3.9.6, Ruby 3.4.10, Node 24.22.0 and npm 11.19.1. Before npm installation, the [private Reports comparison](#5-decide-what-to-load-from-the-edit) found Reports and widened tools, web and native coverage. All 17 groups became eligible for both setup steps. No fixture key was available.
+- After `mise exec -- npm ci --offline --no-audit --no-fund`, the [four baseline comparisons](15c-dependency-graph.md#acceptance-and-verification) agreed on proposed results for 4,707 individual paths and the 750-path PR diff. [48 required pairs and seven exclusions](README.md#what-exactly-should-the-replay-check) passed. 183 paths widened. The prepared Reports request selected Reports alone.
+- Compared six real Git diffs in candidate-only mode on both implementations. Checked live coverage separately on the matching three-site checkout. Used pinned trees for the ancestor and index cases with [AffectedModules](../../Tools/CI/Requirements/Sources/ci_affected.py).
+- `mise exec -- npm run lint:web` and `mise exec -- npm run check --workspace stuff-installer-site` passed with each private reader. `mise exec -- python3 -B -m unittest Tools.CI.Tests.test_web_selection.WorkspaceDiscoveryTests` passed all 20 tests on the starting tree. Seven trial methods reported 14 failures including private access and imports added on the target branch.
+- Independent architecture and simplicity reviews confirmed that restricting the build still misses the skipped unit and the historical import. Correctness review prompted the three-site control and the one-line reproduction above. Both were rerun.
+- Stopped before the remaining renderer, tool and cold selection changes, browser tests and native verification. No Linux build or hosted trial ran.
 
 ## Resume point
 
-After an execution request, start with [the baseline](#1-freeze-the-examples-before-deleting-anything). Keep 16 and 17 as outlines.
+Pause [16](16-suite-assignment.md#refinement-trigger) and [17](17-selection-cutover.md#resume-point) under [Q-31](README.md#q-31). The next design needs a fresh owner decision. Compare running all web checks on a web change with enforcing package boundaries independently of test selection. Use the same color change to show what a selector can verify before it skips a site.
 
 ## Outcome
 
-Pending. A negative result closes this experiment and keeps 16 on hold.
+**Reject the command-only replacement.** A declared shared file worked. An undeclared reader could still fail a skipped suite. [#814](https://github.com/kyleve/Stuff/pull/814) retains the 15c comparison, live selection and existing cache authority. No trial implementation survives.
