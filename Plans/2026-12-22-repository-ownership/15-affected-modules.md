@@ -1,6 +1,6 @@
 # 15 — Select affected modules
 
-- Status: executing
+- Status: complete
 - Depends on: [14 · Repository inventory](14-repository-inventory.md#outcome)
 - Shared context: [How a change reaches a runner](README.md#how-a-change-reaches-a-runner)
 
@@ -119,7 +119,7 @@ On December 22 the owner chose module-level selection and [shared test support w
 - [x] Move shared code and prove discovery.
 - [x] Reject private dependencies and record unresolved boundaries.
 - [x] Compute suite requirements with reasons.
-- [ ] Compare all paths and histories, review differences and hand off to 16.
+- [x] Compare all paths and histories, review differences and hand off to 16.
 
 ## Execution record
 
@@ -147,12 +147,42 @@ Separate checkouts passed Architecture, Testing, TLA, Flyover, Pages, InstallerK
 
 The [module index](../../Tools/CI/Sources/ci_affected.py) combines observations from every relevant version before following production dependencies. It stops at private suites. For a given path and suite it keeps a short chain and additional direct causes, with a source, rule and observed versions for each link. A declaration can add a native requirement to an unknown path. The missing owner still requires full coverage.
 
-[Sixteen resolver tests](../../Tools/CI/Tests/test_ci_affected.py) exercise real Git histories, the staged rename, optional access, distinct helper consumers, product cycles and a missing blob. Review found three positive reasons that a broad fallback could hide. The shell regression calls the Flyover launcher, the attribution test reads its fixtures and Reports reads the job catalog. All three now have regression checks. For now retain positive file evidence for command, resource and web references until there is an independent way to verify each boundary. An absent reference authorizes no skip.
+[Seventeen resolver tests](../../Tools/CI/Tests/test_ci_affected.py) exercise real Git histories, the staged rename, optional access, distinct helper consumers, product cycles and a missing blob. Review found three positive reasons that a broad fallback could hide. The shell regression calls the Flyover launcher, the attribution test reads its fixtures and Reports reads the job catalog. All three now have regression checks. For now retain positive file evidence for command, resource and web references until there is an independent way to verify each boundary. An absent reference authorizes no skip.
+
+### Matched comparison
+
+On December 23 the Mac [replayed each tracked file](../../Tools/README.md#comparing-affected-suites) at [282bf8840](https://github.com/kyleve/Stuff/commit/282bf8840441a44503218154e092c58f35d738af). Each hypothetical change edits just that file. Count a group once per input, even if it runs both Python and Ruby. The live rules named 1,947 groups and the proposed rules named 1,639, down 308 (15.8%) **before fallback**. Each file has equal weight here. This measures neither actual PR frequency nor runtime.
+
+| Positive requirements for the same input | Paths |
+| --- | ---: |
+| Identical | 4,358 |
+| Only the live rules name additional suites | 163 |
+| Only the proposed rules name additional suites | 36 |
+| Each names something the other misses | 59 |
+| Total | 4,616 |
+
+**What gets smaller?** The public Reports entry point retains Reports through a normal import. The shared Xcode helper keeps its three groups. The Flyover artifact helper goes from seven groups to Flyover and Pages, with the viewer and shell regression still required. These are positive reasons, not permission to drop other jobs.
+
+- Seven Flyover viewer tests intentionally stop at their site. The current rules also select the Python group and export. The 29 Mosaic test paths still need reconciliation with the existing Pages integration rule. Keep them covered.
+- On 170 other paths a live group chain includes an inferred link. For example, a temporary checkout can mention the same name as a real command. The remaining 16 differences on this side concern direct checks, sites or integrations, including the Flyover manifest example. These 215 cases require broad coverage until independently resolved. None was dismissed just because a test passed.
+
+**What gets bigger?** Of the 95 inputs with additional proposed obligations, 47 would add work beyond the live assignments. All additions are tool groups or their associated checks. InstallerKit accounts for 28. For example, a signing change reaches Architecture because Testing reads InstallerKit and an Architecture test imports Testing. This is an intentional cost of selecting whole products in a dependency cycle. Consider narrowing production interfaces before refining the granularity of tests. The other 48 paths already receive the coverage. The seven Flyover and two Mosaic site additions all have their current Mac checks. No additional native bundle or browser project was missing from the assigned rows.
+
+**A verified live gap.** A real two-commit change to [FileTransaction](../../Tools/Shared/Sources/file_transaction.rb) omitted offline regeneration. [The generator](../../Apple/Apps/Where/RegionKit/Tools/Sources/region_generator.rb) uses it to install the region files. The [additive declaration](../../Tools/Shared/Sources/.ciconfig) now covers both Shared sources. That deliberately includes the Python pipeline helper. A pinned classifier test and the Mac preview require the offline check. Regeneration matched all 385 geometry files and 79 catalog nodes. The separate GIS environment stays independent.
+
+### Verification and review
+
+- The live audit of 4,616 paths reported 189 gaps, 83 global inputs and zero violations. The 24 newly unowned paths are 15 fixture lists and nine shared support modules. Four old helper paths disappeared. These gaps keep broad coverage. The Reports preview still selects Reports alone.
+- All original IDs survived. Final discovery found 1,215 Python cases and 162 Ruby cases. The full runs passed 1,212 Python cases and all 162 Ruby cases. Subsequent targeted runs covered the added comparisons and region checks and the revised Reports test. The Ruby run had 1,773 assertions. All 88 CircleCI helpers, repository lint, shell checks, guidance checks and the [product checks above](#shared-fixtures) passed. Two temporary Git repositories initially failed during cleanup. Disabling background maintenance in those disposable repositories allowed both full Python reruns to finish cleanly.
+- The actual diff against the approved plan and a mixed Reports, shared transaction and editor edit passed the comparison. Removing a group or a helper independently from one input failed the per-path guard even with another input retaining the same suite. The final replay found no proven omissions. It also caught a command test that passed a computed module name. The live scanner classified every input as uncertain. Keeping the literal command and asserting the public import separately restored the narrow preview.
+- Independent review caught Ruby resolution against the wrong tree, missing direct readers, misleading host chains, aggregation masking a missing check and manifest verification occurring after SwiftPM. The fixes use the pinned inventory, separate direct requirements from inferred ones, and reject a mismatched execution manifest before evaluation. A stylesheet read only on the target branch still reaches both sites and the native snapshots. [Hosted checks](https://github.com/kyleve/Stuff/pull/814/checks) are separate from the local evidence.
 
 ## Resume point
 
-Compare both policies on the same inventory and record unresolved readers separately from policy fallback.
+Refine [16](16-suite-assignment.md#refinement-trigger) from the comparison JSON and actual receipts. Derive setup from real consumers. [Installer signing](../../Tools/InstallerKit/Tests/signing_workflow_test.rb) invokes Bundler. [Pages](../../Tools/Pages/Tests/test_publication.py) invokes npm. A private Reports edit needs neither for its tool tests.
+
+**Cutover remains blocked.** All 4,616 comparisons widen tools because three CircleCI helpers dynamically import Python, InstallerKit loads a Python script and dynamically requires Ruby, and the agent sync test loads Ruby dynamically. Give these readers stable interfaces or explicit, verifiable inputs. Resolve the 215 unmatched cases, repeat isolation and replay, and retain positive launcher, resource and web evidence until those boundaries are proven. Keep the existing selector through 16. Retire the comparison driver and old scanner together in [17](17-selection-cutover.md).
 
 ## Outcome
 
-Not started.
+[PR #814](https://github.com/kyleve/Stuff/pull/814) implements shared test support, enforceable private imports, the offline region correction and a comparison-only module selector. No provider changed jobs or gained new skip authority. [The implementation diff](https://github.com/kyleve/Stuff/compare/cf4461b0e0c222dc1da58aad5f95f2dce8b72182...282bf8840441a44503218154e092c58f35d738af) includes both policies during migration.

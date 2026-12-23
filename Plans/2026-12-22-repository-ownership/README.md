@@ -6,7 +6,7 @@ A contributor should be able to create a conventional module, register it with i
 
 [STU-407](https://linear.app/kve/issue/STU-407) tracks this proposal. It follows the [shared selection rollout](../2026-12-21-shared-test-selection/README.md) and [#807](https://github.com/kyleve/Stuff/pull/807). Their verification and rollout records stay with those changes.
 
-**Current work.** [Phase 14](14-repository-inventory.md#outcome) shares repository reads within each command and shows where a dependency came from. A Reports preview now scans the checkout once. [Phase 15](15-affected-modules.md) proposes shared test support and a comparison of whole-suite decisions. Live selection stays in place through 16.
+**Current work.** [Phase 15](15-affected-modules.md#matched-comparison) separated reusable test support from private tests and compared 4,616 edits. The proposed rules named fewer groups overall but six dynamic loads still make every tool comparison uncertain. The existing selector remains active. Next, refine [suite assignment](16-suite-assignment.md#refinement-trigger) with those limits visible.
 
 ## Execution order
 
@@ -115,7 +115,7 @@ Earlier decisions remain reviewable below.
 
 ## Planning checkpoint
 
-**Phase 15 · executing on [#814](https://github.com/kyleve/Stuff/pull/814).** On December 22 the owner authorized [the reviewed plan](15-affected-modules.md) at `cf4461b0e`. On `codex/apple-app-ownership` in `8a1a/Stuff`, the lead owns the [baseline and comparison](15-affected-modules.md#steps), integration and publication. `helpers15` migrates shared tool fixtures, `products15` migrates Flyover and InstallerKit fixtures and `boundaries15` implements portable boundary validation. Each reports verification and unresolved risks to the lead. [Resume point](15-affected-modules.md#resume-point).
+**Phase 15 · delivered in [#814](https://github.com/kyleve/Stuff/pull/814).** The owner authorized the [reviewed plan](15-affected-modules.md) at `cf4461b0e` on December 22. On `codex/apple-app-ownership` in `8a1a/Stuff`, the lead integrated the helper, product and boundary work from `helpers15`, `products15` and `boundaries15`. The lead verified the [implementation and comparison](15-affected-modules.md#verification-and-review) through `282bf8840` on December 23 and owns publication. [Handoff to 16](15-affected-modules.md#resume-point).
 
 **Phase 14 · delivered on [#814](https://github.com/kyleve/Stuff/pull/814).** On December 22 the owner authorized [14](14-repository-inventory.md#execution-record) at `cea72ca58`. On `codex/apple-app-ownership` in `8a1a/Stuff`, `trees14` delivered shared reads and declaration checks, `hosted14` the provider and TLA+ changes, and `preview14` the explanations. The lead integrated [the changes](https://github.com/kyleve/Stuff/compare/8080d57dff426cacb831c605a4708d643f6dcf1e...fb0ab67e170a2f1c101d1873db1478dd9f983206), replayed the [baseline](#what-gets-read-twice) and handled review and publication. The [review findings](14-repository-inventory.md#review-and-design-decision) inform 15.
 
@@ -404,7 +404,7 @@ How often would both browser suites run? Among the 24 most recent successful PR 
 
 ## Planning horizon
 
-[15](15-affected-modules.md) is the current planning horizon. [The package trial](13-module-boundaries.md#probe-and-reader-trial) settled how to discover tool groups. [The matched previews](14-repository-inventory.md#measured-results) establish a baseline for deciding which dependencies to follow. Use the resulting suite requirements for [16](16-suite-assignment.md) and observed assignments for [17](17-selection-cutover.md). Each later outline names the evidence it needs.
+[16](16-suite-assignment.md) is next for refinement. The [module comparison](15-affected-modules.md#matched-comparison) shows where broader assignments already cover a proposed reader. Use the same inputs and actual observations to distinguish required suites, setup and proof in 16. [17](17-selection-cutover.md) remains an outline pending those results and the [cutover conditions](15-affected-modules.md#resume-point).
 
 The December 22 request covered planning, then execution through 12. The addition fixtures in [12](12-ci-configuration.md#execution-record) exercise the completed site and tool conventions together. After #815, the owner reopened the affected selection guarantees within 08, 11 and 12. Other phases retain their original scope.
 
@@ -594,7 +594,7 @@ Q-16 through Q-22 blocked the corresponding steps of 13. The owner answered them
 
 ## Plan review
 
-December 22, Phase 15 planning against `b87f84c44`. The lead checked the [reader experiments](#can-we-tell-which-file-a-test-reads) and the [production cycle](#which-products-use-each-other) against the source. The review covers the design. The proposed boundaries and resolver still need implementation evidence.
+December 22, Phase 15 planning against `b87f84c44`. The lead checked the [reader experiments](#can-we-tell-which-file-a-test-reads) and the [production cycle](#which-products-use-each-other) against the source. This review covered the design. The [execution review](15-affected-modules.md#verification-and-review) records findings and corrections from the implementation.
 
 - Independent reader `reader15` needed to see the missed reader beside the false match. The [opening comparison](15-affected-modules.md#deliverable) now shows both. [14](14-repository-inventory.md#which-version-answers-which-question) identifies the two checkouts and explains stacked PRs. The reader confirmed both revisions and the distinction between routine and migration checks.
 - Independent technical reviewer `technical15` traced callers and found a transitive Flyover dependency, the shared model fixture and a risk of deriving expected suites from broad assignments. [The migration](15-affected-modules.md#2-give-shared-code-one-home) includes both helper chains. [The comparison](15-affected-modules.md#5-compare-without-changing-dispatch) separates positive reasons from actual coverage. Recheck also confirmed direct checks, isolation timing and the native manifest fallback. No blocking finding remains.
@@ -647,7 +647,7 @@ A separate technical reviewer reproduced the recent job counts and found that a 
 
 ## Review and delivery
 
-Current proposal **Select affected modules** · `85ea6377-be9e-4ad9-8978-98138a018534` · [planning PR #814](https://github.com/kyleve/Stuff/pull/814) · [phase 15](15-affected-modules.md). Phases 16–17 remain outlines.
+Current proposal **Select affected modules** · `85ea6377-be9e-4ad9-8978-98138a018534` · [planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) · [phase 15 delivered](15-affected-modules.md#outcome). Phases 16–17 remain outlines.
 
 Previous proposal **Read each repository tree once** · `9dc0cfb5-9cd6-4285-8dee-4cbaf08ec14b` · [planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) · [phase 14 delivered](14-repository-inventory.md#outcome).
 
