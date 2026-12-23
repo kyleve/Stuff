@@ -1,5 +1,10 @@
 # Stuff — Repository contract
 
+**Optimize for the resulting system.** Treat every substantial change as an opportunity to improve the architecture it touches.
+Investigate structural causes of complexity before accommodating them. Prefer consistent conventions, clear ownership and designs that make ordinary future changes straightforward.
+Accept additional implementation effort when it meaningfully improves simplicity, maintainability or safety.
+Reassess the design as implementation reveals new information, and leave the affected system easier to understand, extend and verify.
+
 Read the descendant `AGENTS.md` files for affected paths, including source directories; they are not all loaded when starting at the root.
 Task-specific references below carry the owning instructions' authority.
 
@@ -10,10 +15,11 @@ Read exact tool versions from `.mise.toml`, lockfiles, and `.xcode-version`.
 
 ## Required task guidance
 
-Read the matching reference before implementation or review. Read only relevant sections of long references.
+Read the matching guidance before design, implementation or review. Read only relevant sections of long references.
 
 | Task | Required guidance |
 | --- | --- |
+| Durable plans and substantial ad hoc changes, such as work across owners, new shared abstractions or growing exceptions | [Architecture and prework](.agents/references/architecture.md) |
 | Any Swift source or test change | [Swift conventions](.agents/references/swift-conventions.md) |
 | Build tools, project generation, icons, audiences, metadata, attribution, or architecture enforcement | [Build system](.agents/references/build-system.md) |
 | Target graph, package links, snapshots, deployment, signing, or distribution | [Targets and distribution](.agents/references/targets.md) |
