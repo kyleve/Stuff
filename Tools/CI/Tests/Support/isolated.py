@@ -14,11 +14,25 @@ def export_group(root, group, destination):
         ["git", "ls-files", "-z"], cwd=root, text=True
     ).split("\0")[:-1]
     owners = {path: private_owner(path) for path in paths}
-    if group not in owners.values():
+    # A family export includes its members. A module export deliberately
+    # omits even sibling tests so an accidental private import fails.
+    included = {
+        owner
+        for owner in owners.values()
+        if owner
+        and (
+            owner == group
+            or owner.partition("/")[0] == group
+            and not owner.startswith("Apple/")
+        )
+    }
+    if not included:
         raise ValueError(f"Unknown private test group: {group}")
     destination.mkdir()
     allowed = "".join(
-        path + "\0" for path, owner in owners.items() if owner in (None, group)
+        path + "\0"
+        for path, owner in owners.items()
+        if owner is None or owner in included
     )
     subprocess.run(
         [

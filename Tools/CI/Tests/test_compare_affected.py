@@ -16,7 +16,18 @@ from Tools.Tests.Support.git_repository import GitRepository
 
 class ComparisonTests(unittest.TestCase):
     def test_another_edit_cannot_mask_a_dropped_group_or_a_direct_check(self):
-        required = {"group:CI", HELPERS}
+        self.assert_guard_detects_missing(
+            "Tools/CI/Tests/test_a.py",
+            "Tools/CI/Tests/test_b.py",
+            {"group:CI", HELPERS},
+        )
+
+    def test_a_second_signing_input_cannot_mask_either_missing_controller(self):
+        self.assert_guard_detects_missing(
+            "signing", "Gemfile", {"installer:deployed", "installer:proposed"}
+        )
+
+    def assert_guard_detects_missing(self, first, second, required):
         coverage = expanded(
             [{"suite": "python:Tools/Tests"}, {"suite": HELPERS}],
             {"CI": {"python"}, "Other": {"ruby"}},
@@ -24,7 +35,6 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(coverage, {"python:group:CI", HELPERS})
         with TemporaryDirectory() as folder:
             repo = GitRepository(folder)
-            first, second = "Tools/CI/Tests/test_a.py", "Tools/CI/Tests/test_b.py"
             for path in (first, second):
                 repo.write(path, "")
             revision = repo.commit()

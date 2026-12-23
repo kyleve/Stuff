@@ -235,13 +235,26 @@ def group_test_root(directory: str, *, include_parents: bool = False) -> bool:
     def matches(part, expected):
         if expected != "*":
             return part == expected
-        if part == "SnapshotTests" or (
-            parts[0] == "Apple" and part in {"Sources", "Resources", "Tests", "Tools"}
+        if (
+            part == "SnapshotTests"
+            or (
+                parts[0] == "Tools"
+                and part in {"Sources", "Resources", "Fixtures", "Tests"}
+            )
+            or (
+                parts[0] == "Apple"
+                and part in {"Sources", "Resources", "Tests", "Tools"}
+            )
         ):
             return False
         return re.fullmatch(r"[A-Za-z]\w*", part, re.ASCII) is not None
 
-    for pattern in GROUP_TEST_ROOTS:
+    # Discovery alone cannot grant new skips. Guard native globs against
+    # future module tests as well, without broadening the live shortcut.
+    roots = GROUP_TEST_ROOTS
+    if include_parents:
+        roots = (*roots, "Tools/*/*/Tests")
+    for pattern in roots:
         root = pattern.split("/")
         if len(parts) == len(root) or (include_parents and len(parts) < len(root)):
             if all(matches(part, token) for part, token in zip(parts, root)):

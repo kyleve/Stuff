@@ -306,6 +306,10 @@ def _inputs(changes, scope, scopes=None):
     )
 
 
+def installer_preflight_input(path):
+    return any(fnmatchcase(path, pattern) for pattern in INSTALLER_PREFLIGHT_INPUTS)
+
+
 def _route(changes, scope, scopes):
     if not changes:
         return full(f"Empty {scope} diff. Running full CI.", all_models=True)
@@ -327,6 +331,15 @@ def _route(changes, scope, scopes):
             )
         return Decision(
             "documentation", f"The complete {scope} diff changes only documentation."
+        )
+    # A tools-only route suppresses the entire macOS job. It cannot run
+    # either controller, even if the individual step flags are true.
+    if any(installer_preflight_input(path) for path, _ in ordinary):
+        return Decision(
+            "native",
+            f"Checking installer handoff for the {scope}.",
+            specs,
+            run_installer_preflight=True,
         )
     selections = set()
     for path, modes in ordinary:
@@ -352,17 +365,7 @@ def _route(changes, scope, scopes):
         for path, modes in ordinary
     ):
         return Decision("review", f"Running Mr Review checks for the {scope}.", specs)
-    paths = {path for path, _ in ordinary}
-    return Decision(
-        "native",
-        f"Running native validation for the {scope}.",
-        specs,
-        run_installer_preflight=any(
-            fnmatchcase(path, pattern)
-            for path in paths
-            for pattern in INSTALLER_PREFLIGHT_INPUTS
-        ),
-    )
+    return Decision("native", f"Running native validation for the {scope}.", specs)
 
 
 def review_runner(inventory, head):

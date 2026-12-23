@@ -123,6 +123,44 @@ class AffectedModuleTests(unittest.TestCase):
         )
         self.assertEqual(result.json()["widen"], {})
 
+    def test_only_changed_modules_reach_consumers_and_both_languages_still_run(self):
+        first = "Tools/Family/Registry/Sources/load.py"
+        second = "Tools/Family/Signing/Sources/load.py"
+        for path in (first, second):
+            self.repo.write(path, "")
+        self.case("Family/Registry")
+        self.repo.write("Tools/Family/Signing/Tests/profile_test.rb", "")
+        self.case("Icons", "from Tools.Family.Registry.Sources import load")
+        self.case("Archive", "from Tools.Family.Signing.Sources import load")
+        resolver = self.resolver()
+        self.assertEqual(resolver.groups["Family"], {"python", "ruby"})
+        result = select_tools(resolver, first, second)
+        self.assertEqual(result.reasons[first].keys(), {"group:Family", "group:Icons"})
+        self.assertEqual(
+            result.reasons[second].keys(), {"group:Family", "group:Archive"}
+        )
+        self.assertFalse(result.violations or result.json()["widen"])
+
+    def test_private_helpers_are_isolated_even_when_siblings_share_a_job(self):
+        helper = "Tools/Family/A/Tests/Support/payload.py"
+        self.repo.write(helper, "")
+        self.repo.write("Tools/Family/A/Tests/Support/payload.rb", "")
+        self.case("Family/A")
+        reader = self.case(
+            "Family/B", "from Tools.Family.A.Tests.Support import payload"
+        )
+        ruby = "Tools/Family/B/Tests/profile_test.rb"
+        self.repo.write(ruby, 'require_relative "../../A/Tests/Support/payload"')
+        self.repo.commit()
+        self.assertEqual(
+            {line.split(":")[0] for line in self.resolver().violations}, {reader, ruby}
+        )
+        with tempfile.TemporaryDirectory() as root:
+            destination = Path(root) / "isolated"
+            export_group(self.repo.root, "Family/B", destination)
+            self.assertTrue((destination / reader).exists())
+            self.assertFalse((destination / helper).exists())
+
     def test_a_ruby_import_selects_every_current_language_of_its_group(self):
         provider = "Tools/Ledger/Sources/amount.rb"
         self.repo.write(provider, "")

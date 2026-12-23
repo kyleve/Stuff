@@ -1,6 +1,6 @@
 # 15b — Standardize module boundaries
 
-- Status: ready
+- Status: executing
 - Depends on: [15 · Affected modules](15-affected-modules.md#outcome)
 - Shared context: [Modules and test groups](README.md#modules-and-test-groups) and [matched comparison](README.md#why-does-signing-reach-architecture)
 
@@ -148,18 +148,24 @@ December 23. [Q-28](README.md#q-28) establishes the module and group distinction
 
 ## Progress
 
-- [ ] Freeze evidence and verify discovery.
+- [x] Freeze evidence and verify discovery.
 - [ ] Separate shared interfaces, archive tests and product responsibilities.
 - [ ] Resolve dynamic loads and verify both migration risks.
 - [ ] Compare coverage and hand off remaining uncertainty.
 
 ## Execution record
 
-Implementation has not started.
+December 23. Started from the reviewed revision at `bcf278955`. No feedback was pending on #814.
+
+### Baseline and discovery
+
+At `bcf278955` the [comparison](../../Tools/README.md#comparing-affected-suites) covered 4,617 paths, one more plan page than in 15. The 47 inputs still added 420 checks, 215 had unreconciled readers and six loads widened every comparison. The audit showed 189 gaps, 83 global inputs and zero violations. Discovery listed 1,215 Python and 162 Ruby tests. The nine offline catalogs generated fixture SHA-256 `f9e06371df17e21104b2263b90da75f71a7b8bcb3e5012cb3ca56f4b1aa7fd30`.
+
+The discovery and preflight change passed 142 tests across the runner, classification, native overlap, comparison and privacy suites. The Mac audit and real working diff comparison passed. The fixtures include a missing module beside a runnable sibling and an omitted controller in a mixed edit.
 
 ## Resume point
 
-After explicit execution approval, refresh [#814](https://github.com/kyleve/Stuff/pull/814) and [STU-407](https://linear.app/kve/issue/STU-407), then pin the inputs in step 1 before moving files.
+Integrate the four shared interfaces, test transfers and remaining loaders. Compare with the frozen inputs before handing off to 16.
 
 ## Outcome
 

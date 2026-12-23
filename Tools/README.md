@@ -2,7 +2,8 @@
 
 ## Adding a tool
 
-Put implementation in `Tools/<Group>/Sources/` and keep `Tests/` beside it.
+Use `Tools/<Group>/Sources/` with `Tests/` beside it. When products have different readers, use one more level, `Tools/<Group>/<Module>/{Sources,Tests}`. Both forms can coexist. For example, a registry and a renderer can share one test group. A renderer edit runs the whole group without making consumers of the registry depend on the renderer.
+Keep tests private to their module, including among siblings.
 Put private helpers in `Tests/Support/` and test data in `Tests/Fixtures/`. To share a helper, extract it from the test case into a focused module under [Tools/Tests/Support](Tests/Support). Shared test data lives in `Tools/Tests/Fixtures/`. A preview or other product command that uses the same fixture needs a public input with its product, such as [InstallerKit’s catalogs](InstallerKit/Fixtures).
 Use qualified Python imports such as `from Tools.Reports.Sources import ci_cost` or literal Ruby `require_relative` paths.
 For a temporary checkout that copies repository files, list the inputs in a sibling `<module>.inputs.txt`, one repository-relative path per line. [The copy helper](Tests/Support/checkout.py) and test selection read that list.
@@ -25,7 +26,7 @@ Pass multiple paths to model one mixed change at HEAD. Omit paths and base to re
 
 Version 1 groups results under `comparisons`. Compare `active.positive` with `proposed.reasons` and `proposed.also` before fallback. The two `only_*` lists show the differences. Inspect `active.origins` and the roles on each proposed link when a change involves multiple revisions. `additional_coverage` lists proposed children absent from current assignments, after expanding aggregate rows and accounting for shared lint. These are forecasts. A proposed `widen` keeps the stated scope broad even if the direct list is short. Proven losses and invalid comparisons exit nonzero.
 
-To exercise the boundary separately, run `python3 -B -m Tools.CI.Tests.Support.isolated Reports NEW_DIRECTORY`. This exports the index without other groups' private tests. Run the group's tests inside that new directory with a clean import path. Keep repository-layout tests in the full checkout.
+To exercise the boundary separately, run `python3 -B -m Tools.CI.Tests.Support.isolated Reports NEW_DIRECTORY`. This exports the index without other groups' private tests. Run the group's tests inside that new directory with a clean import path. Pass `Group/Module` to also exclude sibling tests. Keep repository-layout tests in the full checkout.
 
 ## Standalone reports
 

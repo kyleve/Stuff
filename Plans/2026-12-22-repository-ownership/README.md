@@ -119,7 +119,7 @@ Earlier decisions remain reviewable below.
 
 ## Planning checkpoint
 
-**Phase 15b · ready for execution on [#814](https://github.com/kyleve/Stuff/pull/814).** December 23. The owner requested a plan between 15 and 16 in [Q-28](#q-28). On `codex/apple-app-ownership` the lead verified [STU-407](https://linear.app/kve/issue/STU-407), replayed the comparison, completed [both reviews](#plan-review) and updated the dependent outlines. Implementation awaits a separate request. Start at the [15b resume point](15b-module-boundaries.md#resume-point).
+**Phase 15b · executing on [#814](https://github.com/kyleve/Stuff/pull/814).** December 23. The owner authorized execution of the reviewed [15b plan](15b-module-boundaries.md) at `bcf278955`. The lead on `codex/apple-app-ownership` in `8a1a/Stuff` owns selection, integration, verification, publication and reporting to [STU-407](https://linear.app/kve/issue/STU-407). Workers `installer15b`, `tools15b` and `loads15b` prepare InstallerKit, related tools and loader changes in disposable copies of this branch for the lead. [Resume here](15b-module-boundaries.md#resume-point).
 
 **Phase 15 · delivered in [#814](https://github.com/kyleve/Stuff/pull/814).** The owner authorized the [reviewed plan](15-affected-modules.md) at `cf4461b0e` on December 22. On `codex/apple-app-ownership` in `8a1a/Stuff`, the lead integrated the helper, product and boundary work from `helpers15`, `products15` and `boundaries15`. The lead verified the [implementation and comparison](15-affected-modules.md#verification-and-review) through `282bf8840` on December 23 and owns publication. [Handoff to 16](15-affected-modules.md#resume-point).
 

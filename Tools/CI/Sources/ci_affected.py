@@ -6,6 +6,7 @@ from collections import defaultdict, deque
 from dataclasses import dataclass, field
 import subprocess
 
+from Tools.CI.Sources.ci_changes import installer_preflight_input
 from Tools.CI.Sources.ci_declarations import ownership_input
 from Tools.CI.Sources.ci_paths import (
     HELPERS,
@@ -32,6 +33,7 @@ from Tools.repository import (
     fixture_inputs,
     fixture_reader,
     test_group,
+    tool_location,
     workspace_test,
     workspace_guidance,
 )
@@ -69,9 +71,9 @@ _DIRECT = (
 
 
 def _product(path):
-    parts = path.split("/")
-    if len(parts) > 3 and parts[0] == "Tools" and parts[2] == "Sources":
-        return "product:" + parts[1]
+    location = tool_location(path)
+    if location and location.section == "Sources":
+        return "product:" + location.module
     return None
 
 
@@ -79,8 +81,8 @@ def _consumer(path):
     owner = private_owner(path)
     if owner == ".circleci":
         return HELPERS
-    if owner and "/" not in owner:
-        return "group:" + owner
+    if owner and not owner.startswith("Apple/"):
+        return "group:" + owner.partition("/")[0]
     return _product(path) or path
 
 
@@ -192,25 +194,20 @@ class AffectedModules:
                 continue
             node = _consumer(path)
             self._edge(path, node, path, "owner", roles)
-            if node.startswith("product:"):
-                self._edge(
-                    node,
-                    "group:" + node[8:],
-                    path.split("/Sources/")[0],
-                    "product tests",
-                    roles,
-                )
-            elif path.startswith("Tools/") and not private_owner(path):
-                # A top-level resource such as CI's job catalog is part of
-                # the product. Nesting it in Tests would make it private.
-                owner = path.split("/")[1]
-                if owner in groups:
-                    product = "product:" + owner
-                    self._edge(path, product, path, "resource", roles)
+            if path.startswith("Tools/") and not private_owner(path):
+                # Resources have both their module's readers and direct readers,
+                # e.g. a shared example imported by website tests.
+                location = tool_location(path)
+                module = location.module if location else path.split("/")[1]
+                group = module.partition("/")[0]
+                if location or group in groups:
+                    product = "product:" + module
+                    if node != product:
+                        self._edge(path, product, path, "resource", roles)
                     self._edge(
                         product,
-                        "group:" + owner,
-                        "Tools/" + owner,
+                        "group:" + group,
+                        "Tools/" + module,
                         "product tests",
                         roles,
                     )
@@ -373,6 +370,15 @@ class AffectedModules:
         for path in changed:
             reasons = result.reasons.setdefault(path, {})
             self._reachable(path, result)
+            if installer_preflight_input(path) and not documentation_path(path):
+                for suite in ("installer:deployed", "installer:proposed"):
+                    result.require(
+                        path,
+                        suite,
+                        path,
+                        "unsigned preflight",
+                        self.inputs.get(path, ()),
+                    )
             for model, inputs in models.items():
                 if path in inputs:
                     result.require(path, "tla:" + model, path, "model", [self.current])

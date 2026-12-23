@@ -9,7 +9,7 @@ import json
 import subprocess
 import sys
 
-from Tools.CI.Sources import tool_consumers
+from Tools.CI.Sources import ci_changes, tool_consumers
 from Tools.CI.Sources.ci_affected import AffectedModules
 from Tools.CI.Sources.ci_inventory import Inventory
 from Tools.CI.Sources.ci_paths import HOST_FILES, direct_tool_check, tool_checks
@@ -116,6 +116,8 @@ class Comparison:
             required.update("site:" + site for site in entry.get("workspaces", ()))
         if entry.get("generated") == INSTALLER_HTML:
             required.add("site:" + self.sites[str(INSTALLER_WORKSPACE)])
+        if ci_changes.path_inputs([path]).run_installer_preflight:
+            required.update(("installer:deployed", "installer:proposed"))
         check_required(result, path, required)
         positive = required | set(tools["direct_checks"].get(path, ()))
         positive.update(

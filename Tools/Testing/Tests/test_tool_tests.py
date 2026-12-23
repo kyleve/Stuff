@@ -86,6 +86,27 @@ class ToolDiscoveryTests(unittest.TestCase):
             ["Tools.Reports.Tests.test_same", "Tools.New.Tests.test_same"],
         )
 
+    def test_sibling_modules_run_as_one_bilingual_group(self):
+        first = "Tools/New/Reader/Tests/test_same.py"
+        second = "Tools/New/Writer/Tests/test_same.py"
+        ruby = "Tools/New/Writer/Tests/case_test.rb"
+        for path in (first, second):
+            self.write(path, PYTHON)
+        self.write(ruby, RUBY)
+        self.write("Tools/New/Sources/Tests/test_not_a_case.py", "raise RuntimeError")
+        rows = [
+            json.loads(line)
+            for line in self.command("--group", "New", "--list").splitlines()
+        ]
+        self.assertCountEqual([row["file"] for row in rows], [first, second, ruby])
+        self.assertEqual({row["group"] for row in rows}, {"New"})
+        output = self.command("--group", "New")
+        for name in ("Reader.Tests.test_same", "Writer.Tests.test_same", "ran Ruby"):
+            self.assertIn(name, output)
+        subprocess.run(["git", "add", "."], cwd=self.root, check=True)
+        (self.root / first).unlink()
+        self.command("--group", "New", "--list", error=first)
+
     def test_group_runs_both_languages_and_supports_explicit_language(self):
         self.write("Tools/New/Tests/test_case.py", PYTHON)
         self.write("Tools/New/Tests/nested/case_test.rb", RUBY)

@@ -709,6 +709,13 @@ class CIChangesTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue(ci_changes.path_inputs([path]).run_installer_preflight)
 
+    def test_tools_shortcut_cannot_disable_the_unsigned_host_job(self):
+        path = "Tools/InstallerKit/Sources/signing_preflight.rb"
+        for paths in ([path], [path, "Tools/Reports/Tests/test_report.py"]):
+            decision = ci_changes.path_inputs(paths, scopes={path: "tool groups"})
+            self.assertTrue(decision.run_native and decision.run_installer_preflight)
+            self.assertTrue(ci_changes.consistent_outputs(decision.outputs()))
+
     def test_moving_the_old_project_out_of_its_path_selects_preflight(self):
         self.repo.write("Project.swift", "project definition\n")
         base = self.repo.commit()

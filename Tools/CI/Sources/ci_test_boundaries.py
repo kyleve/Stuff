@@ -10,16 +10,22 @@ from pathlib import Path, PurePosixPath
 import posixpath
 import subprocess
 
-from Tools.repository import FIXTURE_INPUTS, fixture_inputs, fixture_reader, test_group
+from Tools.repository import (
+    FIXTURE_INPUTS,
+    fixture_inputs,
+    fixture_reader,
+    tool_location,
+)
 
 
 _SHARED = ("Tools/Tests/Support/", "Tools/Tests/Fixtures/")
 
 
 def private_owner(path: str) -> str | None:
-    """Use the containing group for private helpers with no discoverable cases."""
-    if group := test_group(path):
-        return group
+    """A sibling can run in the same group without seeing this module's tests."""
+    location = tool_location(path)
+    if location and location.section == "Tests":
+        return location.module
     if path.startswith(_SHARED):
         return None
     if path.startswith(".circleci/Tests/"):
@@ -27,8 +33,6 @@ def private_owner(path: str) -> str | None:
     if path.startswith("Tools/Tests/"):
         return "Shared"
     parts = path.split("/")
-    if len(parts) > 3 and parts[0] == "Tools" and parts[2] == "Tests":
-        return parts[1]
     if parts[0] == "Apple" and "Tools" in parts and "Tests" in parts:
         if "/Tools/Tests/Commands/" in path:
             return parts[parts.index("Tools") - 1]

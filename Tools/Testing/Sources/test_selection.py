@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-import re
 from pathlib import Path, PurePosixPath
 import stat
 import subprocess
@@ -39,6 +38,7 @@ from Tools.CI.Sources.ci_declarations import (
 )
 from Tools.repository import (
     WorkspaceError,
+    tool_location,
     INSTALLER_WORKSPACE,
     PROJECT_MANIFESTS,
     git_changes,
@@ -76,12 +76,15 @@ class Graph(NativeGraph):
             | {root for roots in self.roots.values() for root in roots}
         ):
             prefix = _prefix(pattern)
-            if re.match(
-                r"Tools/\w+/(?:Sources|Tests/(?:Support|Fixtures))(?:/|$)", prefix
-            ) and (
-                not PurePosixPath(prefix).suffix
-                or prefix.endswith((".py", ".rb"))
-                or "/Tests/" in prefix
+            location = tool_location(prefix)
+            if (
+                location
+                and location.section in {"Sources", "Tests"}
+                and (
+                    not PurePosixPath(prefix).suffix
+                    or prefix.endswith((".py", ".rb"))
+                    or location.section == "Tests"
+                )
             ):
                 raise UnsafeShortcut(f"Native input overlaps a tool group: {pattern}")
         patterns = set(SITE_INPUTS) | artwork | self.resources

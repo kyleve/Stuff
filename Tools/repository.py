@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
 from copy import deepcopy
+from dataclasses import dataclass
+from functools import lru_cache
 from io import BytesIO
 import json
 import os
@@ -92,6 +94,35 @@ def fixture_inputs(source: str) -> list[str]:
     return paths
 
 
+@dataclass(frozen=True)
+class ToolLocation:
+    """One producer may share its entire test run with sibling producers."""
+
+    module: str
+    section: str
+
+    @property
+    def group(self):
+        return self.module.partition("/")[0]
+
+
+@lru_cache(maxsize=8192)
+def tool_location(path: str) -> ToolLocation | None:
+    """Recognize the first layout boundary, never nested fixture contents."""
+    parts = path.split("/", 4)
+    if len(parts) < 3 or parts[0] != "Tools" or parts[1] == "Tests":
+        return None
+    for depth in (2, 3):
+        if len(parts) > depth and parts[depth] in {
+            "Sources",
+            "Tests",
+            "Resources",
+            "Fixtures",
+        }:
+            return ToolLocation("/".join(parts[1:depth]), parts[depth])
+    return None
+
+
 def test_group(path):
     """Map a checkout-relative test path to its group without importing any tests."""
     path = Path(path)
@@ -104,8 +135,9 @@ def test_group(path):
         return None
     if parts[:2] == ("Tools", "Tests"):
         return "Shared"
-    if len(parts) >= 4 and parts[0] == "Tools" and parts[2] == "Tests":
-        return parts[1]
+    location = tool_location(path.as_posix())
+    if location and location.section == "Tests":
+        return location.group
     # Product command tests use the ordinary tool environment. Other tests in
     # the same product can require a GIS environment or a separate host runner.
     if parts[0] == "Apple":
