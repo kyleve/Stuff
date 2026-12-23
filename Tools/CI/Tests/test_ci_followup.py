@@ -244,7 +244,7 @@ class DocumentationFollowupTests(unittest.TestCase):
         self.assertTrue(self.classify(force=True).all_models)
 
     def test_report_refresh_can_reuse_tools_but_a_test_edit_cannot(self):
-        tested = self.change("Tools/Reports/ci_cost.py", "# report")
+        tested = self.change("Tools/Reports/Sources/ci_cost.py", "# report")
         self.change("CI_COST.md")
         self.assertEqual(self.classify().selection, "reused")
         self.assertEqual(self.matches.call_args.args[-1].selection, "tools")

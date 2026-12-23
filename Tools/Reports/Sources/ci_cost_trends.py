@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 from datetime import timedelta
 from statistics import median
 
-from Tools.Reports.ci_cost_records import VIOLATIONS
+from Tools.Reports.Sources.ci_cost_records import VIOLATIONS
 
 
 WEEK = timedelta(days=7)

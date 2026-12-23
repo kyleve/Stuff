@@ -163,7 +163,8 @@ class CIChangesTests(unittest.TestCase):
 
     def test_reports_and_discovered_tests_keep_lint_and_tool_tests(self):
         for path in (
-            "Tools/Reports/new_report.py",
+            "Tools/Reports/old_report.py",
+            "Tools/Reports/Sources/new_report.py",
             "Tools/Tests/test_new_report.py",
             "Tools/Tests/new_command_test.rb",
             "Tools/README.md",
@@ -249,14 +250,14 @@ class CIChangesTests(unittest.TestCase):
                     self.assertEqual(ci_changes.diff_inputs(raw).selection, expected)
 
     def test_tooling_rename_and_unsafe_modes_keep_native_coverage(self):
-        self.repo.write("Tools/Reports/summary.py", "report")
-        self.repo.git("mv", "app.py", "Tools/Reports/moved.py")
+        self.repo.write("Tools/Reports/Sources/summary.py", "report")
+        self.repo.git("mv", "app.py", "Tools/Reports/Sources/moved.py")
         base = self.repo.commit()
         self.assertEqual(self.decision().selection, "native")
-        (self.repo.root / "Tools/Reports/summary.py").chmod(0o755)
+        (self.repo.root / "Tools/Reports/Sources/summary.py").chmod(0o755)
         executable = self.repo.commit()
         self.assertEqual(self.decision(base=base).selection, "native")
-        self.repo.git("rm", "Tools/Reports/summary.py")
+        self.repo.git("rm", "Tools/Reports/Sources/summary.py")
         deleted = self.repo.commit()
         self.assertEqual(self.decision(base=executable).selection, "native")
         (self.repo.root / "Tools/Tests").mkdir(exist_ok=True)

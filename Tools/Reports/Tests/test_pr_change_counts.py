@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 import unittest
 
-from Tools.Reports.pr_change_counts import framework_name
+from Tools.Reports.Sources.pr_change_counts import framework_name
 from Tools.repository import repository_root
 
 
@@ -58,7 +58,7 @@ class PRChangeCountsTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.outside = Path(temporary.name)
         self.checkout = self.outside / "checkout ü"
-        (self.checkout / "Tools/Reports").mkdir(parents=True)
+        (self.checkout / "Tools/Reports/Sources").mkdir(parents=True)
         self.environment = {
             **os.environ,
             "GIT_CONFIG_GLOBAL": os.devnull,
@@ -66,7 +66,7 @@ class PRChangeCountsTests(unittest.TestCase):
         }
         for name in (
             "pr-change-counts",
-            "Tools/Reports/pr_change_counts.py",
+            "Tools/Reports/Sources/pr_change_counts.py",
             "Tools/repository.py",
         ):
             shutil.copy2(repository_root(__file__) / name, self.checkout / name)

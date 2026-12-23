@@ -1,6 +1,6 @@
 """Keep the weekly audit's python3 -m Tools.ci_cost entry point."""
 
-from Tools.Reports.ci_cost import main
+from Tools.Reports.Sources.ci_cost import main
 
 
 if __name__ == "__main__":

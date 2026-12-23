@@ -12,9 +12,9 @@ from typing import Optional
 from urllib.parse import quote, urlencode
 
 from Tools.circleci_pipeline import uuid
-from Tools.Reports import ci_cost_web
-from Tools.Reports.ci_cost_records import REPOSITORY, circle_records, decision
-from Tools.Reports.ci_cost_selection import Native, jobs_config, selection
+from Tools.Reports.Sources import ci_cost_web
+from Tools.Reports.Sources.ci_cost_records import REPOSITORY, circle_records, decision
+from Tools.Reports.Sources.ci_cost_selection import Native, jobs_config, selection
 
 
 SETUP = "Select workflows"

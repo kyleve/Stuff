@@ -597,7 +597,7 @@ class SelectionCommandTests(SelectionCommandFixture):
         self.assertIn("broken worker", result.stderr)
 
     def test_standalone_tooling_runs_the_previewed_suites_without_a_simulator(self):
-        self.write("Tools/Reports/report.py", "report")
+        self.write("Tools/Reports/Sources/report.py", "report")
         self.write("CI_COST.md", "weekly report")
         report = self.preview()
         self.assertEqual(["Python tool tests"], report["independent_checks"])

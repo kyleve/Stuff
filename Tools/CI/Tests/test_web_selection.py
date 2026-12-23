@@ -19,7 +19,7 @@ FLYOVER_CSS = "Web/Flyover/src/styles/base.css"
 RENDERINGS = "Web/SubwayMosaic/tests/browser/renderings.spec.ts"
 INSTALLER_PAGE = "Web/InstallerKit/src/pages/apps/index.astro"
 NATIVE = "Apple/Apps/Where/WhereCore/Sources/About/BuildInfo.swift"
-REPORT = "Tools/Reports/ci_cost_selection.py"
+REPORT = "Tools/Reports/Sources/ci_cost_selection.py"
 
 
 class SiteSelectionTests(unittest.TestCase):

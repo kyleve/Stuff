@@ -15,11 +15,11 @@ from Tools.CI.tool_consumers import (
 )
 
 
-REPORT = "Tools/Reports/amount.py"
+REPORT = "Tools/Reports/Sources/amount.py"
 READER = "Tools/Reader/Tests/test_display.py"
 CASE = """
 import unittest
-from Tools.Reports.amount import cost
+from Tools.Reports.Sources.amount import cost
 
 class PriceTests(unittest.TestCase):
     def test_single(self):
@@ -89,24 +89,24 @@ class ToolComparisonTests(unittest.TestCase):
 
     def test_python_script_and_directory_reads_add_the_consumer(self):
         for body in (
-            'subprocess.run([sys.executable, "Tools/Reports/amount.py"], check=True)',
-            'subprocess.run("python3 -m Tools.Reports.amount", shell=True)',
-            'command = "python3 -m Tools.Reports.amount"\nsubprocess.run(args=command, shell=True)',
-            'def check(name):\n    (Path("Tools/Reports") / name).read_text()\ncheck("amount.py")',
-            'directory = Path("Tools/Reports")\ntarget = directory / name\nopen(target)',
-            '(root / "Tools" / "Reports" / name).open("rb")',
-            'list(Path("Tools/Reports").glob("*.py"))',
-            'list(Path("Tools/Reports").iterdir())',
-            'from glob import glob as scan\nscan("Tools/Reports/*.py")',
-            'from glob import glob\nglob("Tools/Reports/*.py")',
-            'os.listdir("Tools/Reports")',
-            'os.walk("Tools/Reports")',
-            'directory = Path("Tools/Reports")\nlist(directory.glob("*.py"))',
-            '(Path("Tools") / "Reports" / "amount.py").read_text()',
-            'target = "Tools/Reports/amount.py"\nopen(target)',
-            'target = "Tools/Reports/amount.py"\nopen(target)\ntarget = "other"',
-            'def first():\n    path="Tools/Reports/amount.py"\n    open(path)\ndef second():\n    path="other"',
-            'directory = Path("Tools", "Reports")\n(directory / "amount.py").read_bytes()',
+            'subprocess.run([sys.executable, "Tools/Reports/Sources/amount.py"], check=True)',
+            'subprocess.run("python3 -m Tools.Reports.Sources.amount", shell=True)',
+            'command = "python3 -m Tools.Reports.Sources.amount"\nsubprocess.run(args=command, shell=True)',
+            'def check(name):\n    (Path("Tools/Reports/Sources") / name).read_text()\ncheck("amount.py")',
+            'directory = Path("Tools/Reports/Sources")\ntarget = directory / name\nopen(target)',
+            '(root / "Tools" / "Reports" / "Sources" / name).open("rb")',
+            'list(Path("Tools/Reports/Sources").glob("*.py"))',
+            'list(Path("Tools/Reports/Sources").iterdir())',
+            'from glob import glob as scan\nscan("Tools/Reports/Sources/*.py")',
+            'from glob import glob\nglob("Tools/Reports/Sources/*.py")',
+            'os.listdir("Tools/Reports/Sources")',
+            'os.walk("Tools/Reports/Sources")',
+            'directory = Path("Tools/Reports/Sources")\nlist(directory.glob("*.py"))',
+            '(Path("Tools") / "Reports" / "Sources" / "amount.py").read_text()',
+            'target = "Tools/Reports/Sources/amount.py"\nopen(target)',
+            'target = "Tools/Reports/Sources/amount.py"\nopen(target)\ntarget = "other"',
+            'def first():\n    path="Tools/Reports/Sources/amount.py"\n    open(path)\ndef second():\n    path="other"',
+            'directory = Path("Tools", "Reports", "Sources")\n(directory / "amount.py").read_bytes()',
             'directory = root / "Tools" / "Reports"\nlist(directory.rglob("*.py"))',
         ):
             with self.subTest(body=body):
@@ -151,13 +151,17 @@ class ToolComparisonTests(unittest.TestCase):
         self.assertIn("Ran 2 tests", result.stderr)
 
     def test_helper_and_ruby_command_reach_tests_in_another_group(self):
-        launcher = self.write("report", "#!/bin/sh\npython3 -m Tools.Reports.amount")
+        launcher = self.write(
+            "report", "#!/bin/sh\npython3 -m Tools.Reports.Sources.amount"
+        )
         launcher.chmod(0o755)
         self.write("Tools/Ruby/call.rb", 'system("./report")')
         target = "Tools/Reader/Tests/price_test.rb"
         self.write(target, 'require_relative "../../Ruby/call"')
         self.write(READER, "from .. import display")
-        self.write("Tools/Reader/display.py", "from Tools.Reports import amount")
+        self.write(
+            "Tools/Reader/display.py", "from Tools.Reports.Sources import amount"
+        )
         self.write(
             ".circleci/Tests/test_price.py",
             "from Tools.Reader.Tests import test_display",
@@ -226,7 +230,10 @@ class ToolComparisonTests(unittest.TestCase):
             (READER, "from importlib import import_module as get\nget(name)"),
             (READER, "from Tools.Unknown import module"),
             (READER, "open(f'Tools/{name}/source.py')"),
-            (READER, "subprocess.run([sys.executable, f'Tools/Reports/{name}.py'])"),
+            (
+                READER,
+                "subprocess.run([sys.executable, f'Tools/Reports/Sources/{name}.py'])",
+            ),
             (
                 READER,
                 "target = f'Tools/{name}.py'\nsubprocess.run(['python3', target])",
@@ -286,7 +293,9 @@ class ToolComparisonTests(unittest.TestCase):
         self.assertFalse(linked["omitted"])
 
     def test_audit_is_complete_and_deterministic(self):
-        self.write("Tools/Tests/test_contract.py", "import Tools.Reports.amount")
+        self.write(
+            "Tools/Tests/test_contract.py", "import Tools.Reports.Sources.amount"
+        )
         result = tool_comparison(self.root, [REPORT], audit=True)
         self.assertEqual(["Other", "Reports", "Shared"], result["groups"])
         self.assertFalse(result["omitted"])

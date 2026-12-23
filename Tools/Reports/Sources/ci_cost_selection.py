@@ -8,7 +8,7 @@ from typing import Optional
 
 from Tools.circleci_pipeline import uuid
 from Tools.repository import repository_root
-from Tools.Reports.ci_cost_records import REPOSITORY, circle_records
+from Tools.Reports.Sources.ci_cost_records import REPOSITORY, circle_records
 
 
 @cache

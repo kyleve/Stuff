@@ -2,7 +2,7 @@
 
 ## Standalone reports
 
-[Reports/](Reports/) contains Python modules that read repository or provider data for people. The weekly CI audit and PR change counts live here. Keep their entry points stable with `python3 -m Tools.ci_cost` and `./pr-change-counts`. Keep tests beside each group under its own `Tests/` directory.
+[Reports/Sources/](Reports/Sources/) contains Python modules that read repository or provider data for people. The weekly CI audit and PR change counts live here. Keep their entry points stable with `python3 -m Tools.ci_cost` and `./pr-change-counts`. Keep tests beside each group under its own `Tests/` directory.
 
 Keep shared libraries and code used by builds, validation, publication or generated fixtures outside this directory. For example, the audit reads CircleCI data, but the shared CircleCI transport also serves publication and stays in `Tools/`.
 
@@ -295,7 +295,7 @@ The [input table](CI/ci_paths.py) pairs each path with the local checks and CI w
 
 | Input | Local `./test` | Additional CI work |
 | --- | --- | --- |
-| Python modules in [Reports/](Reports/) | Python tool tests | None |
+| Python modules in [Reports/Sources/](Reports/Sources/) | Python tool tests | None |
 | `test_*.py` in [Tests/](Tests/) or an adjacent `Tools/<group>/Tests/` | Python tool tests and CircleCI helper tests that share their fixtures | None |
 | `*_test.rb` in [Tests/](Tests/) or an adjacent `Tools/<group>/Tests/` and skill metadata at `.agents/skills/<name>/agents/openai.yaml` | Ruby tool tests | None |
 | `test_*.py` in [.circleci/Tests/](../.circleci/Tests/) | CircleCI helper tests | None |
@@ -304,7 +304,7 @@ The [input table](CI/ci_paths.py) pairs each path with the local checks and CI w
 
 Report modules and test files must be direct children with names made of letters, digits and underscores before the extension. Report names start with a letter. These shortcuts cover regular, non-executable files. An existing executable tool test can qualify only if its mode stays unchanged and its consumers are proven across the compared trees. The native graph rejects overlapping ownership when a new build input would bypass the Mac builder.
 
-[Tool selection](CI/tool_consumers.py) follows imports, scripts and fixture readers across both sides of a change. An edit to `Tools/Reports/ci_cost.py` runs Reports and every downstream test group. Missing groups or uncertain dependencies keep full discovery. The job traces consumers of the Astro launcher and `Gemfile` to decide which groups need npm or Bundler. Uncertain selection keeps both installs. **Tool Tests** still runs CircleCI helper tests and checks the snapshot plan. Look for **Verified tool groups** in Actions. Python and Ruby run concurrently in separate processes. Each runner verifies its assigned groups or records an explicit empty result. The job checks both sets of results, including named publication cases.
+[Tool selection](CI/tool_consumers.py) follows imports, scripts and fixture readers across both sides of a change. An edit to `Tools/Reports/Sources/ci_cost.py` runs Reports and every downstream test group. Missing groups or uncertain dependencies keep full discovery. The job traces consumers of the Astro launcher and `Gemfile` to decide which groups need npm or Bundler. Uncertain selection keeps both installs. **Tool Tests** still runs CircleCI helper tests and checks the snapshot plan. Look for **Verified tool groups** in Actions. Python and Ruby run concurrently in separate processes. Each runner verifies its assigned groups or records an explicit empty result. The job checks both sets of results, including named publication cases.
 
 Independent changes combine. For example, editing a Bumper rule and a Flyover page adds architecture and Flyover checks without requiring an iOS build. A Bumper rule and a native unit test select the architecture checks and the affected test bundle. Use `./test --dry-run` to preview local checks and [inspect the CI assignments](#testing) separately.
 
@@ -368,7 +368,7 @@ python3 -m unittest Tools.Flyover.Tests.test_flyover_workflows
 
 The **Weekly CI cost audit** runs Tuesday at 07:00 New York time. [CircleCI Insights](https://circleci.com/docs/api/v2/index.html#operation/getProjectWorkflowMetrics) can lag by a day. Run `python3 -m Tools.ci_cost` from the root with authenticated `gh` and `circleci` CLIs to preview the last five complete UTC weeks. Run `python3 -m Tools.Testing.tool_tests --group Reports` for offline checks.
 
-[The collector](Reports/ci_cost.py) joins [CircleCI PR events](https://circleci.com/docs/api/v3/#post-apiv3runssearch) to Insights by workflow ID using `INSTALLER_CIRCLECI_PROJECT`. Setup, native and web retries contribute to the same pipeline. It reads individual diagnostics and [verified native results](../.circleci/verify_coverage.py) from the jobs that produced them. Web avoidance requires the matching setup, worker when assigned, and GitHub verification. GitHub runtime stays separate. See [report definitions](../CI_COST.md#how-to-read-the-weekly-audit) for denominators, missing evidence and matched manual controls.
+[The collector](Reports/Sources/ci_cost.py) joins [CircleCI PR events](https://circleci.com/docs/api/v3/#post-apiv3runssearch) to Insights by workflow ID using `INSTALLER_CIRCLECI_PROJECT`. Setup, native and web retries contribute to the same pipeline. It reads individual diagnostics and [verified native results](../.circleci/verify_coverage.py) from the jobs that produced them. Web avoidance requires the matching setup, worker when assigned, and GitHub verification. GitHub runtime stays separate. See [report definitions](../CI_COST.md#how-to-read-the-weekly-audit) for denominators, missing evidence and matched manual controls.
 
 #### Weekly procedure
 
@@ -528,7 +528,7 @@ A mismatch between the requested revision and local manifests forces full select
 
 Read `explanation.effective` for the predicted CI suites, jobs and commands. The `proposed` field now shows the same assignments. Only [verified execution](#checking-ownership-and-execution) establishes coverage.
 
-- `explanation.tools.required` lists groups reached through imports, scripts and fixture readers. `groups` can be broader when an edge or Git mode is uncertain. Compare `assigned` and `unassigned` to check the language steps. To run the group for `Tools/Reports/ci_cost_selection.py`, use `python3 -m Tools.Testing.tool_tests --group Reports`. Repeat `--group` for additional consumers.
+- `explanation.tools.required` lists groups reached through imports, scripts and fixture readers. `groups` can be broader when an edge or Git mode is uncertain. Compare `assigned` and `unassigned` to check the language steps. To run the group for `Tools/Reports/Sources/ci_cost_selection.py`, use `python3 -m Tools.Testing.tool_tests --group Reports`. Repeat `--group` for additional consumers.
 - `explanation.web.sites` lists the affected workspaces. `assigned` belongs to the [CircleCI web worker](#web-checks-on-circleci), `elsewhere` to other steps and `omitted` to the unused part of the web inventory. With `worker: null`, GitHub still verifies the empty assignment.
 
 Prefer the SwiftPM and Tuist manifests, npm workspaces, model manifests and test discovery. When a directory has an additional iOS test consumer that inference misses, add a regular non-executable `.ciconfig` there. For example, `{"version":1,"alsoTests":["ToolsSnapshotTests"]}` adds that registered bundle to the directory and its descendants. Ancestors contribute cumulatively. A declaration cannot remove work or choose a runner. Declarations inside top-level `Plans/` are inert. Invalid declarations and proven omissions block. Uncertain changes retain full coverage and report the reason.

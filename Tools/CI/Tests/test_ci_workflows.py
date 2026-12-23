@@ -1129,13 +1129,13 @@ fi
     def test_report_edit_runs_reports_and_its_downstream_tests(self):
         with tempfile.TemporaryDirectory() as directory:
             repo = GitRepository(directory)
-            module = "Tools/Reports/summary.py"
+            module = "Tools/Reports/Sources/summary.py"
             repo.write(module, "total = 1\n")
             repo.write("Tools/Tests/README.md", "Shared fixtures")
             for group in ("Reports", "Dashboard"):
                 repo.write(
                     f"Tools/{group}/Tests/test_summary.py",
-                    "import unittest\nfrom Tools.Reports.summary import total\n"
+                    "import unittest\nfrom Tools.Reports.Sources.summary import total\n"
                     "class Summary(unittest.TestCase):\n"
                     "    def test_total(self): self.assertEqual(total, 2)\n",
                 )
@@ -1189,10 +1189,10 @@ fi
         audit = [
             "CI_COST.md",
             "Tools/README.md",
-            "Tools/Reports/ci_cost.py",
-            "Tools/Reports/ci_cost_actions.py",
-            "Tools/Reports/ci_cost_circleci.py",
-            "Tools/Reports/ci_cost_selection.py",
+            "Tools/Reports/Sources/ci_cost.py",
+            "Tools/Reports/Sources/ci_cost_actions.py",
+            "Tools/Reports/Sources/ci_cost_circleci.py",
+            "Tools/Reports/Sources/ci_cost_selection.py",
             "Tools/Reports/Tests/test_ci_cost.py",
             "Tools/Reports/Tests/test_ci_cost_actions.py",
             "Tools/Reports/Tests/test_ci_cost_circleci.py",

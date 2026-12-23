@@ -102,8 +102,12 @@ SITE_FILES = r"(?:(?:src|public|tests)/.+|astro\.config\.mjs|playwright\.config\
 PYTHON_TEST = r"test_\w+\.py"
 RULE_CHECKS = ("architecture", "architecture rules")
 INDEPENDENT_INPUTS = (
+    # A comparison with a pre-move revision includes the old path as a deletion.
     IndependentInput(
         "Tools/Reports", r"[a-zA-Z]\w*\.py", "tools", ("Python tool tests",)
+    ),
+    IndependentInput(
+        "Tools/Reports/Sources", r"[a-zA-Z]\w*\.py", "tools", ("Python tool tests",)
     ),
     # CircleCI's comparison tests import the Actions evidence fixture from
     # Tools/Tests. Run both discovery roots so a move cannot strand that import.

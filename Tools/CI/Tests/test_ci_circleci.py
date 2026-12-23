@@ -240,7 +240,7 @@ class CICircleCITests(unittest.TestCase):
         self.assertEqual(payload["continuation-key"], "synthetic-secret")
 
     def test_reports_and_tool_tests_skip_macs_until_a_shared_input_changes(self):
-        self.repo.write("Tools/Reports/ci_cost.py", "# report")
+        self.repo.write("Tools/Reports/Sources/ci_cost.py", "# report")
         self.repo.write("Tools/Reports/Tests/test_ci_cost.py", "# test")
         head = self.repo.commit()
         self.repo.git("sparse-checkout", "set", "Tools", ".circleci")

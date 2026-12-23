@@ -10,13 +10,13 @@ from typing import Optional
 from urllib.parse import urlencode
 
 from Tools.CI.ci_actions_evidence import attempt_jobs, attempt_url, succeeded
-from Tools.Reports.ci_cost_records import (
+from Tools.Reports.Sources.ci_cost_records import (
     REPOSITORY,
     VIOLATIONS,
     decision,
     github_records,
 )
-from Tools.Reports.ci_cost_selection import jobs_config
+from Tools.Reports.Sources.ci_cost_selection import jobs_config
 
 
 def page(start, end, number):
