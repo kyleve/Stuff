@@ -1,6 +1,6 @@
 # 13 — Give shared inputs and checks an owner
 
-- Status: ready
+- Status: executing
 - Depends on: [12 · CI configuration](12-ci-configuration.md)
 - Shared context: [Selection pipeline](README.md#how-a-change-reaches-a-runner)
 
@@ -199,18 +199,31 @@ December 22. [Q-16 through Q-21](README.md#q-16) record the owner's choices and 
 
 ## Progress
 
-- [ ] Capture the baseline and packaging evidence.
+- [x] Capture the baseline and packaging evidence.
 - [ ] Verify shared inputs, the viewer test move, capture isolation and Pages assembly.
 - [ ] Verify generator, model and tool boundaries.
 - [ ] Review the completed change and record the implementation PR.
 
 ## Execution record
 
-No implementation or package experiment has run.
+December 22. Starting at `e90c1d854` with 12 complete. At 21:48 EST the open #814 named the reviewed revision. Its conversation, inline and review APIs returned no feedback.
+
+The Mac audit found 4,569 tracked paths, 165 gaps and no violations. A Reports test selected Reports alone. Worktree cleanup reached Environments and Shared. The Flyover example reached its native bundle, tool tests and viewer. The catalog builder reached CI, Flyover, InstallerKit, the installer workspace and native snapshots. These are coverage baselines, not promises that every extra reader is needed.
+
+### Probe and Reader trial
+
+With two groups, two languages and a private helper per test group, all eight helper edits stayed with their groups. Before setup the classifier read pinned Git trees with system Python 3.9.6 and site packages disabled on macOS. No Linux runtime was available. The public command contract passed both cases and 145 assertions. From an unrelated directory both ordinary Reader commands printed 7 using the source tree. One additive declaration named Reader. With it removed, qualified Python and relative Ruby imports still led to both groups and the coverage check rejected a missing Reader. Staging only declared inputs caught both missing dependencies.
+
+| Trial | Files beyond sources and tests | Removing the production dependency |
+| --- | --- | --- |
+| Python, offline uv workspace with a non-editable Reader install | Root and two project files, 31 lines plus 25 lock lines | Sync succeeded. The isolated command and test failed. Source access masked the error. Qualified imports kept Reader selected. |
+| Ruby, local Bundler path gems | Gemfile and two gemspecs, 24 lines plus 22 lock lines | Install succeeded. Isolated use failed. Source access masked the error. Even with a valid dependency, the scanner missed Reader after switching to `require 'value'`. |
+
+All four tests passed with the checkout on the search paths even when the dependency was missing. Neither variant deleted production discovery logic. Keep ordinary tools and conservative coverage. Reading Python project metadata with the standard library would also require a newer interpreter at setup. Do not execute installation hooks or gemspecs to inspect a change. Removed the temporary packages, environments and locks.
 
 ## Resume point
 
-Await an execution request. Start with the baseline and bounded trial in step 1.
+Verify consumer additions and shared inputs. The independent capture isolation can land before the viewer move.
 
 ## Outcome
 
