@@ -190,6 +190,10 @@ class ModelValidation:
         tree = _pinned_tree(root, head, self._tree_for)
         if tree is None:
             return _ModelInputs(root, None)
+        return self.tree_inputs(root, tree)
+
+    def tree_inputs(self, root: Path, tree: Tree) -> _ModelInputs:
+        """Read a captured tree, including a local index, without rebuilding it."""
         if tree not in self._pinned:
             self._pinned[tree] = _ModelInputs(root, tree)
         return self._pinned[tree]

@@ -2,15 +2,61 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
+import platform
+import sys
 from pathlib import Path, PurePosixPath
 
 from Tools.InstallerKit.Registry.Sources.installer_apps import registered_presentations
-from Tools.repository import ASTRO_LAUNCHERS, INSTALLER_WORKSPACE
+from Tools.repository import ASTRO_LAUNCHERS, INSTALLER_WORKSPACE, TEST_PROJECT_MANIFEST
 
 
 INSTALLER_SITE = INSTALLER_WORKSPACE.as_posix() + "/"
 INSTALLER_HTML = "installer HTML"
+SNAPSHOT_BUILDER = "Tools/Tests/Fixtures/installer_update_site_snapshots.py"
+FIXTURE_ENVIRONMENT = (
+    ".circleci/installer_snapshot_fixture.py",
+    ".circleci/continue.yml",
+    ".github/installer-apps.json",
+    ".mise.toml",
+    ".npmrc",
+    ".python-version",
+    ".xcode-version",
+    ".xcode-build-version",
+    "package-lock.json",
+    "npm-shrinkwrap.json",
+    TEST_PROJECT_MANIFEST.as_posix(),
+)
+
+
+def fixture_sources(paths, artwork):
+    """Non-import inputs to the offline renderer, including npm's shared resolution."""
+    yield from artwork
+    for path in paths:
+        if (
+            path in FIXTURE_ENVIRONMENT
+            or path == "package.json"
+            or path.endswith("/package.json")
+        ):
+            yield path
+
+
+def fixture_digest(paths, read):
+    """Keep the same key format for the preview and the real fixture cache."""
+    runtime = (
+        sys.implementation.name,
+        platform.python_version(),
+        sys.platform,
+        platform.release(),
+        platform.machine(),
+    )
+    digest = hashlib.sha256(json.dumps(runtime).encode())
+    for relative in sorted(map(Path, paths)):
+        digest.update(os.fsencode(relative) + b"\0")
+        digest.update(hashlib.sha256(read(relative.as_posix())).digest())
+    return digest.hexdigest()
 
 
 def installer_web_input(path: str, scopes) -> bool:
@@ -36,7 +82,7 @@ SITE_INPUTS = (
     "Tools/InstallerKit/Fixtures/installer_update_fixtures.py",
     # A comparison can still include the catalog before it moved out of Tests.
     "Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py",
-    "Tools/Tests/Fixtures/installer_update_site_snapshots.py",
+    SNAPSHOT_BUILDER,
     "package.json",
     "package-lock.json",
 )

@@ -6,7 +6,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import platform
 import subprocess
 import sys
 import tempfile
@@ -14,13 +13,14 @@ import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from Tools.InstallerKit.Registry.Sources.installer_inputs import (
+    FIXTURE_ENVIRONMENT,
+    fixture_digest,
     installer_web_input,
     registered_artwork,
 )
 from Tools.CI.Sources.tool_consumers import tool_comparison
 from Tools.repository import (
     ASTRO_LAUNCHERS,
-    TEST_PROJECT_MANIFEST,
     repository_root,
     tool_location,
 )
@@ -35,18 +35,8 @@ INPUT_PATHS = (
     "Tools/repository.py",
     "Tools/Shared/CircleCI/Sources/circleci_pipeline.py",
     "Tools/Shared/Sources/circleci_pipeline.py",
-    ".circleci/installer_snapshot_fixture.py",
-    ".circleci/continue.yml",
-    ".github/installer-apps.json",
-    ".mise.toml",
-    ".npmrc",
-    ".python-version",
-    ".xcode-version",
-    ".xcode-build-version",
+    *FIXTURE_ENVIRONMENT,
     ":(glob)**/package.json",
-    "package-lock.json",
-    "npm-shrinkwrap.json",
-    TEST_PROJECT_MANIFEST.as_posix(),
 )
 FIXTURE = "InstallerSiteSnapshots.json"
 
@@ -82,24 +72,15 @@ def input_digest(root):
     tracked.difference_update(
         name for name in web if not installer_web_input(name, scopes)
     )
-    paths = {Path(name) for name in tracked}
-    paths.update(Path(path) for path in registered_artwork(root))
+    tracked.update(registered_artwork(root))
 
-    runtime = (
-        sys.implementation.name,
-        platform.python_version(),
-        sys.platform,
-        platform.release(),
-        platform.machine(),
-    )
-    digest = hashlib.sha256(json.dumps(runtime).encode())
-    for relative in sorted(paths):
+    def read(relative):
         path = root / relative
         if root not in path.resolve().parents:
             raise ValueError(f"Fixture input escapes the repository: {relative}")
-        digest.update(os.fsencode(relative) + b"\0")
-        digest.update(hashlib.sha256(path.read_bytes()).digest())
-    return digest.hexdigest()
+        return path.read_bytes()
+
+    return fixture_digest(tracked, read)
 
 
 def receipt_for(fixture, key):
