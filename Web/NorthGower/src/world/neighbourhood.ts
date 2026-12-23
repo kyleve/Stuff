@@ -1,7 +1,7 @@
 import outlines from './data/buildings.json' with { type: 'json' };
 import inventory from './data/trees.json' with { type: 'json' };
 import lights from './data/lights.json' with { type: 'json' };
-import { bearing, clamp, distance, junctions, mix, nearestRoad, offset, type Point } from './roads.ts';
+import { barriers, bearing, clamp, distance, mix, nearestRoad, nearPavement, offset, type Point } from './roads.ts';
 
 export function randomAt(point: Point) {
     let state = Math.imul(Math.round(point.x * 100), 73856093) ^ Math.imul(Math.round(point.z * 100), 19349663);
@@ -19,26 +19,23 @@ export function yard(house: Building, x: number, z: number) {
     };
 }
 
-export const lots = outlines.map(house => {
-    const random = randomAt(house);
-    const street = nearestRoad(house);
-    const garage = house.width > 11 && house.depth > 6 && street.distance < 62;
-    const door = garage ? (random() > 0.5 ? 1 : -1) * (house.width / 2 - 3.6) : 0;
+function driveway(house: Building) {
+    if (house.width <= 11 || house.depth <= 6 || nearestRoad(house).distance >= 62) return;
+    const door = (randomAt(house)() > 0.5 ? 1 : -1) * (house.width / 2 - 3.6);
     const front = yard(house, door, house.depth / 2);
     const kerb = nearestRoad(front);
     const setback = kerb.distance - kerb.road.width / 2;
-    const drive = garage && setback > 3 ? {
-        front, kerb: mix(kerb, front, (kerb.road.width / 2 - 0.2) / kerb.distance),
+    if (setback <= 3) return;
+    return {
+        door, front, kerb: mix(kerb, front, (kerb.road.width / 2 - 0.2) / kerb.distance),
         width: house.width > 16 ? 5.5 : 3.6,
-    } : undefined;
-    return { ...house, door, drive };
-});
+    };
+}
+
+export const lots = outlines.map(house => ({ ...house, drive: driveway(house) }));
 
 export type Lot = typeof lots[number];
-export const lamps = lights.filter(p => {
-    const near = nearestRoad(p);
-    return near.distance > near.road.width / 2 + 0.4;
-});
+export const lamps = lights.filter(p => !nearPavement(p, 0.4));
 
 // The survey includes public trees. Supplement private gardens and windbreaks
 // separately so changing one house doesn't reshuffle an entire street.
@@ -64,8 +61,7 @@ export function clearOfBuildingsAndDrives(p: Point) {
 }
 
 function plant(t: Tree) {
-    const n = nearestRoad(t);
-    if (n.distance > n.road.width / 2 + 1.3 && clearOfBuildingsAndDrives(t)) trees.push(t);
+    if (!nearPavement(t, 1.3) && clearOfBuildingsAndDrives(t)) trees.push(t);
 }
 inventory.forEach(plant);
 // The full-grown canopy here is mostly on private lots outside the inventory.
@@ -116,10 +112,6 @@ for (const line of belts) {
         }
     }
 }
-
-export const ends = junctions.filter(node => node.approaches.length === 1);
-export const barriers = ends.filter(node => node.approaches[0].road.width >= 8);
-export const bulbs = ends.filter(node => node.approaches[0].road.width < 8);
 
 // Test the car's three overlapping discs against nearby trunks and oriented house walls.
 // The map margin keeps the car within the modelled neighbourhood even across open fields.

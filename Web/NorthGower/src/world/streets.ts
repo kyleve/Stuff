@@ -1,7 +1,7 @@
 import { Color, Group, Vector3 } from 'three';
 import { Faces } from './geometry.ts';
-import { barriers, lamps, lots, randomAt } from './neighbourhood.ts';
-import { bearing, junctions, mix, nearestRoad, offset, roads, segments, type Point } from './roads.ts';
+import { lamps, lots, randomAt } from './neighbourhood.ts';
+import { barriers, bearing, junctions, mix, nearestRoad, nearPavement, offset, roads, segments, type Point } from './roads.ts';
 import { canvas, canvasMap } from './textures.ts';
 import { tiles } from './tiles.ts';
 
@@ -18,13 +18,12 @@ function local(p: Point, angle: number) {
 }
 
 function mailboxes() {
-    return tiles(lots.filter(h => h.drive), 174, (h, batch) => {
+    return tiles(lots, 174, (h, batch) => {
         if (!h.drive) return;
-        const { kerb, front, width } = h.drive;
+        const { kerb, front, width, door } = h.drive;
         const angle = bearing(kerb, front);
-        const post = offset(kerb, angle, (width / 2 + 0.91) * (h.door < 0 ? 1 : -1), 1.62);
-        const near = nearestRoad(post);
-        if (near.distance < near.road.width / 2 + 0.49) return;
+        const post = offset(kerb, angle, (width / 2 + 0.91) * (door < 0 ? 1 : -1), 1.62);
+        if (nearPavement(post, 0.49)) return;
         const v = local(post, angle);
         const geom = batch.surface();
         const tint = randomAt(h)() < 0.77 ? night : metal;

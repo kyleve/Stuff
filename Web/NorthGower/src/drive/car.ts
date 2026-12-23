@@ -1,4 +1,4 @@
-import { clamp, nearestRoad, offset, type Point, type Pose } from '../world/roads.ts';
+import { clamp, nearPavement, offset, type Point, type Pose } from '../world/roads.ts';
 
 export interface Controls {
     throttle: boolean;
@@ -28,8 +28,7 @@ function approach(value: number, target: number, amount: number) {
 }
 
 function drive(car: Car, input: Controls, dt: number, blocked: (p: Point) => boolean) {
-    const here = nearestRoad(car);
-    car.offRoad = here.distance > here.road.width / 2 + 0.35;
+    car.offRoad = !nearPavement(car, 0.35);
     const v = car.speed;
     const braking = (input.brake && v > 0) || (input.throttle && v < 0);
     car.brakes = braking || input.handbrake;

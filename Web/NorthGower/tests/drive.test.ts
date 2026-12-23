@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { advance, parked, transmission, type Controls } from '../src/drive/car.ts';
-import { barriers, blocked } from '../src/world/neighbourhood.ts';
-import { distance, home, junctions, mix, nearestRoad, offset, segments } from '../src/world/roads.ts';
+import { blocked } from '../src/world/neighbourhood.ts';
+import { barriers, bulbs, distance, home, junctions, mix, nearestRoad, offset, onRoad, segments } from '../src/world/roads.ts';
 
 const idle: Controls = { throttle: false, brake: false, left: false, right: false, handbrake: false };
 
@@ -25,6 +25,37 @@ void test('both lanes remain clear of roadside scenery up to the edge barriers',
                 assert.ok(!blocked(point), part.road.name + ' near ' + JSON.stringify(point));
             }
         }
+    }
+});
+
+void test('the whole paved turning circle has road grip, and the lawn beyond it does not', () => {
+    assert.ok(bulbs.length > 0);
+    for (const end of bulbs) {
+        const { outward, road } = end.approaches[0];
+        for (const d of [6, 10]) {
+            const car = parked({ ...offset(end, outward, 0, -d), heading: outward });
+            car.speed = 6;
+            advance(car, idle, 1 / 120, blocked);
+            assert.equal(car.offRoad, d === 10, road.name);
+            if (d === 6) assert.ok(car.speed > 5.99, road.name);
+        }
+    }
+});
+
+void test('Prince of Wales pavement still has grip where the narrower Russvern centreline is closer', () => {
+    const car = parked({ x: -298.9, z: -67.8, heading: 0 });
+    assert.equal(nearestRoad(car).road.name, 'Russvern Drive');
+    advance(car, idle, 1 / 60, blocked);
+    assert.equal(car.offRoad, false);
+});
+
+void test('selecting a closed end of the map places the car inside it facing town', () => {
+    assert.ok(barriers.length > 0);
+    for (const end of barriers) {
+        const car = parked(onRoad(end));
+        const start = distance(end, car);
+        for (let i = 0; i < 10; i++) advance(car, { ...idle, throttle: true }, 0.1, blocked);
+        assert.ok(distance(end, car) > start + 1.7, end.approaches[0].road.name);
     }
 });
 

@@ -1,6 +1,6 @@
 import { Color, Vector3 } from 'three';
 import { clearOfBuildingsAndDrives, randomAt, trees } from './neighbourhood.ts';
-import { nearestRoad, offset, segments, type Point } from './roads.ts';
+import { nearPavement, offset, segments, type Point } from './roads.ts';
 import { canvas, canvasMap } from './textures.ts';
 import { tiles } from './tiles.ts';
 
@@ -55,8 +55,7 @@ export function verges() {
         return sites;
     });
     const shoulders = tiles(patches, 102, (p, batch) => {
-        const road = nearestRoad(p);
-        if (road.distance < road.road.width / 2 + 0.43 || !clearOfBuildingsAndDrives(p)) return;
+        if (nearPavement(p, 0.43) || !clearOfBuildingsAndDrives(p)) return;
         const random = randomAt(p);
         const bed = batch.surface(grass, true);
         const tint = new Color().multiplyScalar(0.52 + random() * 0.55);

@@ -85,7 +85,7 @@ function build(house: Lot, batch: Batch, materials: Textures & ReturnType<typeof
         box(x, height - 1.8, -0.89, 0.81, 2.61, 0.74, brick ? new Color(0x805240) : masonry);
         box(x, height + 0.8, -0.89, 0.92, 0.13, 0.83, shadow);
     }
-    const entrance = garageWidth * -Math.sign(house.door) / 2;
+    const entrance = drive ? -Math.sign(drive.door) * garageWidth / 2 : 0;
     const bays = clamp(Math.floor((width - garageWidth) / 3), 3, 9);
     const spacing = (width - garageWidth) / bays;
     const slot = Math.floor(bays / 2);
@@ -140,7 +140,7 @@ function build(house: Lot, batch: Batch, materials: Textures & ReturnType<typeof
     }
     box(door, 0, front + (porch ? 1.88 : 0.45), 1.86, 0.164, 0.84, soffit);
     if (drive) {
-        const x = house.door;
+        const x = drive.door;
         const w = Math.min(drive.width, 5.28);
         const z = front + 0.48;
         box(x, 0.01, front + 0.21, garageWidth, 2.64, 0.51, paint);

@@ -64,32 +64,31 @@ export const segments = roads.flatMap(road => road.points.slice(1).map((b, i) =>
     return { road, a, b, dx, dz, length: distance(a, b), heading: bearing(a, b) };
 }));
 
+type Segment = typeof segments[number];
+
+function projection(p: Point, part: Segment) {
+    const along = (p.x - part.a.x) * part.dx + (p.z - part.a.z) * part.dz;
+    return clamp(along / (part.length * part.length), 0, 1);
+}
+
+function separationSquared(p: Point, part: Segment) {
+    const t = projection(p, part);
+    return (p.x - part.a.x - part.dx * t) ** 2 + (p.z - part.a.z - part.dz * t) ** 2;
+}
+
 export function nearestRoad(p: Point) {
     let best = Infinity;
     let segment = segments[0];
-    let fraction = 0;
     for (const part of segments) {
-        const x = p.x - part.a.x;
-        const z = p.z - part.a.z;
-        const t = clamp((x * part.dx + z * part.dz) / (part.length * part.length), 0, 1);
-        const d2 = (x - part.dx * t) ** 2 + (z - part.dz * t) ** 2;
+        const d2 = separationSquared(p, part);
         if (d2 < best) {
             best = d2;
             segment = part;
-            fraction = t;
         }
     }
     const { road, heading, a, b } = segment;
-    return { ...mix(a, b, fraction), heading, road, distance: Math.sqrt(best) };
+    return { ...mix(a, b, projection(p, segment)), heading, road, distance: Math.sqrt(best) };
 }
-
-export function onRoad(p: Point): Pose {
-    const centre = nearestRoad(p);
-    const heading = centre.heading;
-    return { ...offset(centre, heading, centre.road.width / 4), heading };
-}
-
-export const home = onRoad({ x: 3.6, z: -9.25 });
 
 interface Approach {
     road: Road;
@@ -107,3 +106,28 @@ for (const road of roads) {
     }
 }
 export const junctions = Array.from(nodes.values());
+const ends = junctions.filter(node => node.approaches.length === 1);
+export const barriers = ends.filter(node => node.approaches[0].road.width >= 8);
+export const bulbs = ends.filter(node => node.approaches[0].road.width < 8);
+export const bulbRadius = 8.5;
+
+export function nearPavement(p: Point, clearance = 0) {
+    // A wide main road may reach beyond the edge of a nearer side street.
+    return segments.some(s => separationSquared(p, s) <= (s.road.width / 2 + clearance) ** 2) ||
+        bulbs.some(end => distance(end, p) <= bulbRadius + clearance);
+}
+
+export function onRoad(p: Point): Pose {
+    const centre = nearestRoad(p);
+    // A click beyond the map projects to the road closure itself. Start inside
+    // the barrier facing back towards town so the car can leave immediately.
+    const end = barriers.find(wall => distance(wall, centre) < 10);
+    if (end) {
+        const { road, outward } = end.approaches[0];
+        return { ...offset(end, outward, road.width / 4, 7), heading: outward };
+    }
+    const heading = centre.heading;
+    return { ...offset(centre, heading, centre.road.width / 4), heading };
+}
+
+export const home = onRoad({ x: 3.6, z: -9.25 });

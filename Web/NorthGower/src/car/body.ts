@@ -1,5 +1,4 @@
-import { CatmullRomCurve3, Vector3, type Group } from 'three';
-import { clamp } from '../world/roads.ts';
+import { CatmullRomCurve3, MathUtils, Vector3, type Group } from 'three';
 import { block, oval, sample, sides, surface, trim, type Finishes, type XYZ } from './parts.ts';
 
 export const axles = [-1.215, 1.215];
@@ -37,7 +36,7 @@ function profile(z: number, column: number) {
     const pre = stations[Math.max(0, i - 1)];
     const post = stations[Math.min(stations.length - 1, i + 2)];
     const span = b[0] - a[0];
-    const t = clamp((z - a[0]) / span, 0, 1);
+    const t = MathUtils.clamp((z - a[0]) / span, 0, 1);
     const left = (b[column] - pre[column]) / (b[0] - pre[0]) * span;
     const right = (post[column] - a[column]) / (post[0] - a[0]) * span;
     return a[column] + (b[column] - a[column]) * t * t * (3 - 2 * t)
@@ -86,7 +85,7 @@ function hullSection(z: number) {
         const x = width * 1.84 * (t - 0.5);
         // Open the passenger compartment between the sills.
         const limit = 0.613 - Math.max(z - 1.07, 0) * 0.36;
-        const cut = clamp(Math.min((z + 0.412) * 7, (1.52 - z) * 6, (limit - Math.abs(x)) * 18), 0, 1);
+        const cut = MathUtils.clamp(Math.min((z + 0.412) * 7, (1.52 - z) * 6, (limit - Math.abs(x)) * 18), 0, 1);
         return deck(x, z, -cut * 0.414);
     });
     return [...sidewall(-1).reverse(), ...crown.slice(1, -1), ...sidewall(1)];

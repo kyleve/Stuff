@@ -1,8 +1,8 @@
 import {
     CanvasTexture, Mesh, MeshLambertMaterial, PlaneGeometry, Vector2,
 } from 'three';
-import { bulbs, lots, trees } from './neighbourhood.ts';
-import { distance, roads, type Point } from './roads.ts';
+import { lots, trees } from './neighbourhood.ts';
+import { bulbRadius, bulbs, distance, roads, type Point } from './roads.ts';
 import { canvas, type Textures } from './textures.ts';
 import pavement from './pavement.glsl?raw';
 
@@ -38,7 +38,7 @@ function landCover(size: number, span: number) {
             }
             for (const end of bulbs) {
                 ctx.beginPath();
-                ctx.arc(end.x, end.z, 8.5 + overhang / 2, 0, 2 * Math.PI);
+                ctx.arc(end.x, end.z, bulbRadius + overhang / 2, 0, 2 * Math.PI);
                 ctx.fill();
             }
         }
