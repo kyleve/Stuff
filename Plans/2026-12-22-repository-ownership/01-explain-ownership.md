@@ -20,7 +20,7 @@ Extend the existing selector with an explanation for a path or diff, an ownershi
 
 ### When a declaration is justified
 
-Use source and resource roots, test hosts and reverse dependencies from [the Mac graph](../../Tools/Testing/Sources/test_selection.py). Read the [npm workspace list](../../package.json), existing test discovery patterns, registered artwork, model manifests and established build inputs before looking for overrides. A new workspace can be recognized as web code without proving that it is safe to skip iOS. Keep broad coverage until the consumers are known.
+Use source and resource roots, test hosts and reverse dependencies from [the Mac graph](https://github.com/kyleve/Stuff/blob/bcf2789550bc097ebfe52ade3a4d6e01d323bd05/Tools/Testing/Sources/test_selection.py). Read the [npm workspace list](../../package.json), existing test discovery patterns, registered artwork, model manifests and established build inputs before looking for overrides. A new workspace can be recognized as web code without proving that it is safe to skip iOS. Keep broad coverage until the consumers are known.
 
 Take the installer case. If the fixture builder already exposes a machine-readable site input, use it. Otherwise the site can supply the missing relationship in a regular, non-executable `.ciconfig`. This illustrative JSON names an existing consumer.
 
@@ -84,7 +84,7 @@ Route hosted iOS builds, simulator inventory, unit tests, UI tests and snapshots
 
 Validate the provider **and** the pinned Xcode and applicable simulator runtime. Unavailable or mismatched infrastructure leaves iOS coverage unverified. Block success and retry on CircleCI. A GitHub Mac, host result, diagnostic or earlier attempt cannot supply a missing result for the current run. This applies equally to ordinary, mixed, focused, manual, nightly and fallback runs. Keep [verified reuse](#keep-documentation-reuse-honest) separate. It can excuse a new run only under the existing rules and must identify the original proof.
 
-GitHub can run host Swift checks, conditional Mac Catalyst builds and the [unsigned installer preflight](../../Tools/InstallerKit/Sources/signing_preflight.rb). That preflight queries schemes and iOS build settings. Check the operation and destination, since an SDK reference alone is not a build. GitHub’s assignment audit is read-only. It never compiles an iOS target or launches a simulator.
+GitHub can run host Swift checks, conditional Mac Catalyst builds and the [unsigned installer preflight](https://github.com/kyleve/Stuff/blob/bcf2789550bc097ebfe52ade3a4d6e01d323bd05/Tools/InstallerKit/Sources/signing_preflight.rb). That preflight queries schemes and iOS build settings. Check the operation and destination, since an SDK reference alone is not a build. GitHub’s assignment audit is read-only. It never compiles an iOS target or launches a simulator.
 
 ### 2. Resolve once and explain the result
 
@@ -98,7 +98,7 @@ Extend [test](../../test) and [test_runner.py](../../Tools/Testing/Sources/test_
 ./test --dry-run --json --base origin/main
 ```
 
-The first two are read-only, single-path questions against the current checkout. Label them hypothetical. Reject escaping paths and incompatible execution or revision options. The third explains the actual diff, retaining staged, unstaged and untracked handling. With `--head` the diff is pinned but the [graph](../../Tools/Testing/Sources/test_selection.py) reads the current checkout’s manifests. Label both sources. If those inputs differ from the requested head, widen and require a matching checkout before using the result as proof.
+The first two are read-only, single-path questions against the current checkout. Label them hypothetical. Reject escaping paths and incompatible execution or revision options. The third explains the actual diff, retaining staged, unstaged and untracked handling. With `--head` the diff is pinned but the [graph](https://github.com/kyleve/Stuff/blob/bcf2789550bc097ebfe52ade3a4d6e01d323bd05/Tools/Testing/Sources/test_selection.py) reads the current checkout’s manifests. Label both sources. If those inputs differ from the requested head, widen and require a matching checkout before using the result as proof.
 
 Keep the version 2 top-level contract consumed by [CircleCI](../../.circleci/selection.py). Add an independently versioned explanation object keyed by path with owners, provenance, consumer chains, included checks and reason codes. Keep the selected and skipped inventories, base and head identity, and explain decisions made for the whole diff once. Stable ordering and one JSON document on stdout let tools compare runs. Send diagnostics to stderr.
 

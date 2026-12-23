@@ -38,7 +38,7 @@ At the accepted phase 01 revision, record the workspace names, lockfile dependen
 
 Use Git moves. In each slice update the workspace path and lockfile using npm bundled with the pinned Node version, ESLint and Stylelint scope, readmes, selectors, cost and change-count fixtures, CI working paths and artifact uploads. Review the lockfile for unintended dependency changes. Preserve the public scripts, launchers and command flags. Update repository-relative path arguments such as `./prototype check Web/SubwayMosaic` everywhere they are documented or called.
 
-Update `MOSAIC_ROOT` in [the installer publisher](../../Tools/InstallerKit/Sources/installer_update_site.py) **with the editor move**. Pages builds the editor through this code even while the installer website lives in its original location.
+Update `MOSAIC_ROOT` in [the installer publisher](https://github.com/kyleve/Stuff/blob/bcf2789550bc097ebfe52ade3a4d6e01d323bd05/Tools/InstallerKit/Sources/installer_update_site.py) **with the editor move**. Pages builds the editor through this code even while the installer website lives in its original location.
 
 Move [the LFS rule](../../.gitattributes) with the editor screenshots. Check attributes and object IDs before and after. Preserve focused checks, both browser engines, empty-catalog and custom-domain publication cases. A mixed PR must still cover editor and native consumers. A move itself uses broad coverage.
 
@@ -46,7 +46,7 @@ Move [the LFS rule](../../.gitattributes) with the editor screenshots. Check att
 
 Update [the shell builder](../../Tools/Flyover/Sources/flyover_site.py), the Flyover shell command fixture, production staging, relative npm launch scripts, Playwright configuration and failure artifact paths. Keep the Swift exporter and capture tools separate. Verify the command regression runs exactly once in both a website-only and a normal host run.
 
-For the installer, update [site generation](../../Tools/InstallerKit/Sources/installer_update_site.py), preview, fixture cache, native input mapping and artifact staging together. Keep trust and URL validation in Python. Retain web and native obligations through the phase 01 resolver. Add a local declaration only if an existing authoritative source cannot supply an edge.
+For the installer, update [site generation](https://github.com/kyleve/Stuff/blob/bcf2789550bc097ebfe52ade3a4d6e01d323bd05/Tools/InstallerKit/Sources/installer_update_site.py), preview, fixture cache, native input mapping and artifact staging together. Keep trust and URL validation in Python. Retain web and native obligations through the phase 01 resolver. Add a local declaration only if an existing authoritative source cannot supply an edge.
 
 ### 4. Assign web checks explicitly
 

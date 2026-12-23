@@ -57,6 +57,6 @@ The local run omitted the full app and snapshot suites. [STU-343](https://linear
 
 ## The installer artwork exception
 
-An icon already has an owner, so the unknown-file fallback cannot catch this case. The [installer registry](../../.github/installer-apps.json) names light and dark PNGs. The [site generator](../../Tools/InstallerKit/Sources/installer_site_data.py) reads them and the [offline fixture](../../Tools/Tests/Fixtures/installer_update_site_snapshots.py) embeds those bytes in the pages WebKit captures.
+An icon already has an owner, so the unknown-file fallback cannot catch this case. The [installer registry](../../.github/installer-apps.json) names light and dark PNGs. The [site generator](https://github.com/kyleve/Stuff/blob/bcf2789550bc097ebfe52ade3a4d6e01d323bd05/Tools/InstallerKit/Sources/installer_site_data.py) reads them and the [offline fixture](../../Tools/Tests/Fixtures/installer_update_site_snapshots.py) embeds those bytes in the pages WebKit captures.
 
 After merge, changing either PNG alone selected `WhereTests` and skipped `ToolsSnapshotTests`. At `e7f6b738b` the local selector still lacks that connection. Include `ToolsSnapshotTests` explicitly for such edits, or run `./test --everything`. [STU-345](https://linear.app/kve/issue/STU-345) tracks both appearances, moved artwork and unreadable registrations. That follow-up is the remaining work against the broad ownership goal in R-01.

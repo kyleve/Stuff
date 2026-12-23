@@ -6,7 +6,7 @@ A contributor should be able to create a conventional module, register it with i
 
 [STU-407](https://linear.app/kve/issue/STU-407) tracks this proposal. It follows the [shared selection rollout](../2026-12-21-shared-test-selection/README.md) and [#807](https://github.com/kyleve/Stuff/pull/807). Their verification and rollout records stay with those changes.
 
-**Current work.** [Phase 15](15-affected-modules.md#matched-comparison) found 47 edits that would add work. [15b](15b-module-boundaries.md) separates what another product can depend on from which tests we run together. The [signing example](#why-does-signing-reach-architecture) shows why both matter. The existing selector remains active.
+**Current work.** [Phase 15b](15b-module-boundaries.md#matched-comparison) brought the extra checks in [15](15-affected-modules.md#matched-comparison) down from 420 to 39 on the same inputs, counting every destination of a split file. A signing change now reaches three groups in the comparison. The existing selector stays active while [16](16-suite-assignment.md#refinement-trigger) works out where required suites run and how to prove they ran.
 
 ## Execution order
 
@@ -119,9 +119,9 @@ Earlier decisions remain reviewable below.
 
 ## Planning checkpoint
 
-**Phase 15b · executing on [#814](https://github.com/kyleve/Stuff/pull/814).** December 23. The owner authorized execution of the reviewed [15b plan](15b-module-boundaries.md) at `bcf278955`. The lead on `codex/apple-app-ownership` in `8a1a/Stuff` owns selection, integration, verification, publication and reporting to [STU-407](https://linear.app/kve/issue/STU-407). Workers `installer15b`, `tools15b` and `loads15b` prepare InstallerKit, related tools and loader changes in disposable copies of this branch for the lead. [Resume here](15b-module-boundaries.md#resume-point).
+**Phase 15b · delivered in [#814](https://github.com/kyleve/Stuff/pull/814).** December 23. The owner authorized the [reviewed plan](15b-module-boundaries.md) at `bcf278955`. The lead on `codex/apple-app-ownership` in `8a1a/Stuff` integrated the work of `installer15b`, `tools15b` and `loads15b`, verified the [comparison and review](15b-module-boundaries.md#verification-and-review) through `e63fee0a9` and owns publication and [STU-407](https://linear.app/kve/issue/STU-407). [Next is refinement of 16](15b-module-boundaries.md#resume-point). Further execution awaits a request.
 
-**Phase 15 · delivered in [#814](https://github.com/kyleve/Stuff/pull/814).** The owner authorized the [reviewed plan](15-affected-modules.md) at `cf4461b0e` on December 22. On `codex/apple-app-ownership` in `8a1a/Stuff`, the lead integrated the helper, product and boundary work from `helpers15`, `products15` and `boundaries15`. The lead verified the [implementation and comparison](15-affected-modules.md#verification-and-review) through `282bf8840` on December 23 and owns publication. [Handoff to 16](15-affected-modules.md#resume-point).
+**Phase 15 · delivered in [#814](https://github.com/kyleve/Stuff/pull/814).** The owner authorized the [reviewed plan](15-affected-modules.md) at `cf4461b0e` on December 22. On `codex/apple-app-ownership` in `8a1a/Stuff`, the lead integrated the helper, product and boundary work from `helpers15`, `products15` and `boundaries15`. The lead verified the [implementation and comparison](15-affected-modules.md#verification-and-review) through `282bf8840` on December 23 and owns publication. [Original handoff](15-affected-modules.md#resume-point). The owner later inserted 15b before 16.
 
 **Phase 14 · delivered on [#814](https://github.com/kyleve/Stuff/pull/814).** On December 22 the owner authorized [14](14-repository-inventory.md#execution-record) at `cea72ca58`. On `codex/apple-app-ownership` in `8a1a/Stuff`, `trees14` delivered shared reads and declaration checks, `hosted14` the provider and TLA+ changes, and `preview14` the explanations. The lead integrated [the changes](https://github.com/kyleve/Stuff/compare/8080d57dff426cacb831c605a4708d643f6dcf1e...fb0ab67e170a2f1c101d1873db1478dd9f983206), replayed the [baseline](#what-gets-read-twice) and handled review and publication. The [review findings](14-repository-inventory.md#review-and-design-decision) inform 15.
 
@@ -211,7 +211,7 @@ Earlier decisions remain reviewable below.
 
 ### Why does signing reach Architecture?
 
-[Architecture tests](../../Tools/Architecture/Tests/test_direct_imports.py) import the native graph. [Testing](../../Tools/Testing/Sources/test_selection.py) also reads InstallerKit's registry. If each directory under `Tools` is one product, a change to signing looks like a change to the registry, which looks like a change to the graph. Real imports between CI, Testing, Pages and InstallerKit make this spread in both directions.
+[Architecture tests](../../Tools/Architecture/Tests/test_direct_imports.py) import the native graph. [Testing](../../Tools/Testing/Selection/Sources/test_selection.py) also reads InstallerKit's registry. If each directory under `Tools` is one product, a change to signing looks like a change to the registry, which looks like a change to the graph. Real imports between CI, Testing, Pages and InstallerKit make this spread in both directions.
 
 In [15's comparison](15-affected-modules.md#matched-comparison), 47 edits added 420 checks beyond active assignments. Count each changed path and additional check once, including separate language groups and direct checks. InstallerKit supplied 28 paths and 278 checks. The other 19 paths came from Testing (7), TLA (3), Web (3), Pages (2), Shared (2), the Ruby repository helper and the shard map. Of the 47, 26 also have a different check among the 215 paths with unresolved differences in the other direction.
 
@@ -225,9 +225,9 @@ On December 23 the lead replayed those 4,616 single-file edits at `282bf8840`. E
 | Make archive builders private | 34 | 82 | 4 |
 | Move the archive integration case | 33 | 46 | 3 |
 
-The four interfaces are `installer_apps.py` and `installer_inputs.py` together, `native_graph.py`, both `tool_tests` implementations together and Pages' `sites.py`. Give each its own production identity while keeping its group's tests. Redirect the archive imports in the [shared fixture](../../Tools/Tests/Fixtures/circleci_distribution_fixtures.py) to a private helper and the archive-specific test reader in [Testing](../../Tools/Testing/Tests/test_native_graph.py) to InstallerKit. Recompute downstream requirements after each change.
+The four interfaces are `installer_apps.py` and `installer_inputs.py` together, `native_graph.py`, both `tool_tests` implementations together and Pages' `sites.py`. Give each its own production identity while keeping its group's tests. Redirect the archive imports in the [shared fixture](../../Tools/Tests/Fixtures/circleci_distribution_fixtures.py) to a private helper and the archive-specific test reader in [Testing](https://github.com/kyleve/Stuff/blob/bcf2789550bc097ebfe52ade3a4d6e01d323bd05/Tools/Testing/Tests/test_native_graph.py) to InstallerKit. Recompute downstream requirements after each change.
 
-For the signing edit the final three groups were InstallerKit, Pages and PublicCommands. The model leaves catalog reads coupled to publication. Recheck the Pages dependency after that split and retain it until the actual reader is understood. PublicCommands accounts for 28 of the remaining 46 checks across all edits. Its smoke tests really invoke commands. Preserve those readers. These are modeled requirements. The replay neither moved code nor established safe skips, controller coverage, runtime or cost. Six unresolved loads still broadened tool selection in 15.
+For the signing edit the final three groups were InstallerKit, Pages and PublicCommands. The model leaves catalog reads coupled to publication. [The implementation](15b-module-boundaries.md#what-changed-in-the-graph) confirms that Pages still has two real readers after the split. PublicCommands accounts for 28 of the remaining 46 checks across all edits. Its smoke tests really invoke commands. Preserve those readers. These are modeled requirements. The replay neither moved code nor established safe skips, controller coverage, runtime or cost. Six unresolved loads still broadened tool selection in 15.
 
 ### Can we tell which file a test reads?
 
@@ -240,15 +240,15 @@ At `1ae3312ec` on a Mac, each row used `./test --explain Tools/Reports/Tests/tes
 | Environments reads the real file by name | Environments, Reports | None | Emptying the Reports file breaks the reader. |
 | Environments reads the same file in a loop | Reports | None | Emptying the Reports file still breaks the reader. Selection missed it without a warning. |
 
-To reproduce the example, rename `test_summary` to `test_ci_cost` and `test_reader` to `test_worktree_cleanup` only within `SelectionCommandTests.test_preview_shares_reads_across_setup_and_selection` in [the Testing fixture](../../Tools/Testing/Tests/test_test_selection.py). For each real reader start clean. In [the Environments test](../../Tools/Environments/Tests/test_worktree_command.py) assert that `(REPOSITORY / "Tools/Reports/Tests/test_ci_cost.py").read_bytes()` is nonempty. Repeat with the path assigned to `name` by a loop over a one-item tuple. Run each reader directly before and after emptying the file in the disposable checkout. Both reads cross a [private boundary](#q-27). The legal comparison moves the input to shared support.
+To reproduce the example, rename `test_summary` to `test_ci_cost` and `test_reader` to `test_worktree_cleanup` only within `SelectionCommandTests.test_preview_shares_reads_across_setup_and_selection` in [the Testing fixture](https://github.com/kyleve/Stuff/blob/1ae3312ecaa342f008c32adc621db46f6e3516e3/Tools/Testing/Tests/test_test_selection.py). For each real reader start clean. In [the Environments test](https://github.com/kyleve/Stuff/blob/1ae3312ecaa342f008c32adc621db46f6e3516e3/Tools/Environments/Tests/test_worktree_command.py) assert that `(REPOSITORY / "Tools/Reports/Tests/test_ci_cost.py").read_bytes()` is nonempty. Repeat with the path assigned to `name` by a loop over a one-item tuple. Run each reader directly before and after emptying the file in the disposable checkout. Both reads cross a [private boundary](#q-27). The legal comparison moves the input to shared support.
 
 ### Which products use each other?
 
-At the same revision the [current scanner](../../Tools/CI/Sources/tool_consumers.py) considered 610 sources and discovered 17 tool groups. In the pinned tree, count distinct file pairs in its caller map where both paths are in different `Tools/<group>/Sources/` directories. Its 57 pairs reduce to 23 directed group relationships. These are candidates to verify against actual imports and inputs.
+At the same revision the [scanner at that revision](https://github.com/kyleve/Stuff/blob/1ae3312ecaa342f008c32adc621db46f6e3516e3/Tools/CI/Sources/tool_consumers.py) considered 610 sources and discovered 17 tool groups. In the pinned tree, count distinct file pairs in its caller map where both paths are in different `Tools/<group>/Sources/` directories. Its 57 pairs reduce to 23 directed group relationships. These are candidates to verify against actual imports and inputs.
 
-[CI imports Pages](../../Tools/CI/Sources/web_selection.py), [Pages imports InstallerKit](../../Tools/Pages/Sources/build.py) and [InstallerKit imports CI and Testing](../../Tools/InstallerKit/Sources/installer_dependencies.py). [Testing also imports CI](../../Tools/Testing/Sources/test_selection.py). This corrects the provisional cycle in the outline. TLA+ feeds CI from outside the cycle. Reports and Icons are among the downstream consumers.
+[CI imports Pages](https://github.com/kyleve/Stuff/blob/1ae3312ecaa342f008c32adc621db46f6e3516e3/Tools/CI/Sources/web_selection.py), [Pages imports InstallerKit](https://github.com/kyleve/Stuff/blob/1ae3312ecaa342f008c32adc621db46f6e3516e3/Tools/Pages/Sources/build.py) and [InstallerKit imports CI and Testing](https://github.com/kyleve/Stuff/blob/1ae3312ecaa342f008c32adc621db46f6e3516e3/Tools/InstallerKit/Sources/installer_dependencies.py). [Testing also imports CI](https://github.com/kyleve/Stuff/blob/1ae3312ecaa342f008c32adc621db46f6e3516e3/Tools/Testing/Sources/test_selection.py). This corrected the provisional cycle in the outline. [Phase 15b broke this cycle](15b-module-boundaries.md#what-changed-in-the-graph). TLA+ feeds CI from outside the cycle. Reports and Icons are among the downstream consumers.
 
-Three groups import helpers from Testing test cases. [Architecture](../../Tools/Architecture/Tests/test_direct_imports.py) uses its manifest builder. [CI](../../Tools/CI/Tests/test_ci_workflows.py) and [Flyover](../../Tools/Flyover/Tests/test_flyover_capture.py) use its fake Xcode checkout. Other imports cross the CI, CircleCI and Flyover test directories. [The migration](15-affected-modules.md#2-give-shared-code-one-home) separates those reusable parts from the cases.
+Three groups import helpers from Testing test cases. [Architecture](https://github.com/kyleve/Stuff/blob/1ae3312ecaa342f008c32adc621db46f6e3516e3/Tools/Architecture/Tests/test_direct_imports.py) uses its manifest builder. [CI](https://github.com/kyleve/Stuff/blob/1ae3312ecaa342f008c32adc621db46f6e3516e3/Tools/CI/Tests/test_ci_workflows.py) and [Flyover](https://github.com/kyleve/Stuff/blob/1ae3312ecaa342f008c32adc621db46f6e3516e3/Tools/Flyover/Tests/test_flyover_capture.py) use its fake Xcode checkout. Other imports cross the CI, CircleCI and Flyover test directories. [The migration](15-affected-modules.md#2-give-shared-code-one-home) separates those reusable parts from the cases.
 
 ### What gets read twice?
 
@@ -269,7 +269,7 @@ For the fourth, use the [shared style fixture](../../Tools/CI/Tests/test_web_sel
 
 ### Which dependencies does the scanner find?
 
-At [`4e74ed8fc`](https://github.com/kyleve/Stuff/tree/4e74ed8fc02d53e8c80e2bd8fb8983519bd1f354), a preview of `Tools/Reports/Tests/test_ci_cost.py` selected only Reports among tool groups. A call trace of [the preview](../../Tools/Testing/Sources/test_selection.py) found two source scans and six workspace parses for that single working tree. Selection and [tool setup](../../Tools/CI/Sources/tool_consumers.py) each built the reader graph. Web planning and verification parsed the workspace list four more times. The providers' independent checks are separate from these counts.
+At [`4e74ed8fc`](https://github.com/kyleve/Stuff/tree/4e74ed8fc02d53e8c80e2bd8fb8983519bd1f354), a preview of `Tools/Reports/Tests/test_ci_cost.py` selected only Reports among tool groups. A call trace of [the preview](../../Tools/Testing/Selection/Sources/test_selection.py) found two source scans and six workspace parses for that single working tree. Selection and [tool setup](../../Tools/CI/Sources/tool_consumers.py) each built the reader graph. Web planning and verification parsed the workspace list four more times. The providers' independent checks are separate from these counts.
 
 For this inventory, count each direct input and reader file pair once in `_Consumers.callers`. Group files by the directory under `Tools/`, treating the repository helpers and root tests as Shared and the cost launcher as Reports. Compare Python pairs with import syntax and Ruby pairs with requires.
 
@@ -294,7 +294,7 @@ Research on December 22 used the same checkout. [Tool discovery](../../Tools/rep
 | --- | --- | --- |
 | Python | [Standard project metadata](https://packaging.python.org/en/latest/specifications/pyproject-toml/) and [uv workspaces](https://docs.astral.sh/uv/concepts/projects/workspaces/) support private members with their own dependencies and one lockfile. | uv cannot prohibit undeclared imports by itself. The supported [Python 3.9](../../ruff.toml) predates [standard TOML parsing](https://docs.python.org/3/library/tomllib.html). |
 | Ruby | [Bundler path gems](https://guides.rubygems.org/gemfile/#path) can use [RubyGems specifications](https://guides.rubygems.org/specification-reference/) for runtime and development dependencies. | A gemspec runs Ruby. The current [Gemfile](../../Gemfile) pins Fastlane. Requiring it to classify a change would reverse today's setup order. Ruby 3.4.10 and Bundler 2.6.9 are the checkout pins. |
-| TLA+ | Each [concern](../../Specifications/Where/) has one manifest, read by [selection](../../Tools/TLA/Sources/tla_selection.py) and [execution](../../Tools/TLA/Sources/tla_check.py). [TLC](https://github.com/tlaplus/tlaplus) runs the models. | Thirteen concerns declare 108 cases, including 73 expected failures. All 18 direct imports use standard modules. A local helper can still be an input even if it has no case. |
+| TLA+ | Each [concern](../../Specifications/Where/) has one manifest, read by [selection](../../Tools/TLA/Manifest/Sources/tla_selection.py) and [execution](../../Tools/TLA/Sources/tla_check.py). [TLC](https://github.com/tlaplus/tlaplus) runs the models. | Thirteen concerns declare 108 cases, including 73 expected failures. All 18 direct imports use standard modules. A local helper can still be an input even if it has no case. |
 
 [npm workspaces](https://docs.npmjs.com/cli/v11/using-npm/workspaces/) can link a local library. Today's [web planner](../../Tools/CI/Sources/web_selection.py) expects runnable site scripts. [ESLint's import restriction](https://eslint.org/docs/latest/rules/no-restricted-imports) covers static imports only. [Packwerk](https://github.com/Shopify/packwerk) relies on Zeitwerk for Ruby constants, while our commands use relative requires. A package name alone cannot prove the absence of file reads or undeclared consumers.
 
@@ -306,9 +306,9 @@ These are source and tool inspections. No packaging migration or hosted trial ha
 
 ### What gets published together?
 
-The [Pages workflow](../../.github/workflows/installer-pages.yml) checks out trusted main. [InstallerKit](../../Tools/InstallerKit/Sources/installer_update_site.py) writes the app pages, update feed, manifests and Subway Mosaic. A [separate step](../../Tools/Flyover/Sources/flyover_pages.py) brings in the latest complete Flyover release. The workflow uploads the result as one [Pages artifact](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) and checks freshness before reusing a previous build. A failed deployment cannot authorize retention.
+The [Pages workflow](../../.github/workflows/installer-pages.yml) checks out trusted main. [InstallerKit](../../Tools/InstallerKit/Website/Sources/installer_update_site.py) writes the app pages, update feed, manifests and Subway Mosaic. A [separate step](../../Tools/Flyover/Sources/flyover_pages.py) brings in the latest complete Flyover release. The workflow uploads the result as one [Pages artifact](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) and checks freshness before reusing a previous build. A failed deployment cannot authorize retention.
 
-The [two editor checks](../../Tools/CI/Sources/ci_observation.py) are selected by method name. A [third test](../../Tools/InstallerKit/Tests/test_installer_update_site.py) already checks that an incomplete build exposes no installer, but it is absent from that list. A publication suite could discover all three. Whether publication builds every site is a separate decision from how an ordinary PR selects tests.
+The [two editor checks](../../Tools/CI/Sources/ci_observation.py) are selected by method name. A [third test](../../Tools/InstallerKit/Website/Tests/test_installer_update_site.py) already checks that an incomplete build exposes no installer, but it is absent from that list. A publication suite could discover all three. Whether publication builds every site is a separate decision from how an ordinary PR selects tests.
 
 On December 22, nine of the twelve latest `installer-pages.yml` runs on main through [51215340272](https://github.com/kyleve/Stuff/actions/runs/51215340272) succeeded. These medians use the successful jobs' step timestamps from GitHub Actions. The other eight runs were `51188496336`, `51188484446`, `51187425240`, `51187007234`, `51185826014`, `51182617498`, `51182452582` and `51181359421`.
 
@@ -350,11 +350,11 @@ The [web selector](../../Tools/CI/Sources/web_selection.py) parses two Playwrigh
 
 ### Where is app identity repeated?
 
-At `8557e1bc2`, the [planner](../../Tools/InstallerKit/Sources/installer_distribution.py) asks for all enabled apps on labeled PRs. [Setup](../../Tools/InstallerKit/Sources/installer_setup_pr.py) stores a single boolean. The [registry](../../.github/installer-apps.json) and [signing descriptors](https://github.com/kyleve/Stuff/blob/9ecbb93ff745058c5b45d60bb8b118105c04e0aa/.github/installer-signing-apps.json) repeat bundle information. [Focused iOS validation](../../.circleci/mr_review_tests.py) recognizes a product by test name. [#813](https://github.com/kyleve/Stuff/pull/813) separates the reader from its server. These are independent concerns even when they share one directory.
+At `8557e1bc2`, the [planner](../../Tools/InstallerKit/Distribution/Sources/installer_distribution.py) asks for all enabled apps on labeled PRs. [Setup](../../Tools/InstallerKit/Distribution/Sources/installer_setup_pr.py) stores a single boolean. The [registry](../../.github/installer-apps.json) and [signing descriptors](https://github.com/kyleve/Stuff/blob/9ecbb93ff745058c5b45d60bb8b118105c04e0aa/.github/installer-signing-apps.json) repeat bundle information. [Focused iOS validation](../../.circleci/mr_review_tests.py) recognizes a product by test name. [#813](https://github.com/kyleve/Stuff/pull/813) separates the reader from its server. These are independent concerns even when they share one directory.
 
 ### Why start with evidence?
 
-On [main at 427dd0db6](https://github.com/kyleve/Stuff/tree/427dd0db6d81da9d8bdb490241dda7959b444901), [SwiftPM and Tuist selection](../../Tools/Testing/Sources/test_selection.py) already maps native roots to bundles. [The three npm workspaces](../../package.json) still sit at three different depths. [The installer fixture cache](../../.circleci/installer_snapshot_fixture.py) covers the website only because its parent directory is an input. A move can quietly break invalidation even if every import still resolves.
+On [main at 427dd0db6](https://github.com/kyleve/Stuff/tree/427dd0db6d81da9d8bdb490241dda7959b444901), [SwiftPM and Tuist selection](../../Tools/Testing/Selection/Sources/test_selection.py) already maps native roots to bundles. [The three npm workspaces](../../package.json) still sit at three different depths. [The installer fixture cache](../../.circleci/installer_snapshot_fixture.py) covers the website only because its parent directory is an input. A move can quietly break invalidation even if every import still resolves.
 
 The [#807 replay](https://github.com/kyleve/Stuff/pull/807) found 28 candidates across 421 first-parent changes. Pinned checks narrowed 24 and kept four full when installer data was missing. The proposed phases retain that caution. Replayed selections measure scope, not billed savings.
 
@@ -403,7 +403,7 @@ At `29170c11c` the preview `./test --explain Tools/Reports/ci_cost_selection.py 
 
 The current job also runs Ruby, CircleCI helpers and shard validation. Check each obligation independently. These counts alone cannot establish safe omissions or savings.
 
-The [observation code](../../Tools/CI/Sources/ci_observation.py) currently restores a flat test prefix. [Signing preflight](../../Tools/InstallerKit/Sources/signing_preflight.rb) checks optional app directories before validating them. The [CircleCI reader](../../Tools/Reports/Sources/ci_cost_circleci.py) joins workflow charges but discards attempt identities when constructing its summary. These are the main reasons to change discovery first, compare deployed callers and attach diagnostics before aggregating.
+The [observation code](../../Tools/CI/Sources/ci_observation.py) currently restores a flat test prefix. [Signing preflight](../../Tools/InstallerKit/Signing/Sources/signing_preflight.rb) checks optional app directories before validating them. The [CircleCI reader](../../Tools/Reports/Sources/ci_cost_circleci.py) joins workflow charges but discards attempt identities when constructing its summary. These are the main reasons to change discovery first, compare deployed callers and attach diagnostics before aggregating.
 
 ### Why did #808 run full?
 
@@ -431,7 +431,7 @@ How often would both browser suites run? Among the 24 most recent successful PR 
 
 ## Planning horizon
 
-[15b](15b-module-boundaries.md) is the current horizon. It takes up [15's comparison](15-affected-modules.md#matched-comparison) before [16](16-suite-assignment.md#refinement-trigger) assigns work. Use the post-move evidence to refine 16. [17](17-selection-cutover.md) remains an outline pending verified assignments and reconciliation of coverage differences.
+The next horizon is refinement of [16](16-suite-assignment.md#refinement-trigger). Start with [15b’s measured requirements](15b-module-boundaries.md#matched-comparison) and keep all [uncertain readers](15b-module-boundaries.md#remaining-coverage-differences) covered. Both 16 and [17](17-selection-cutover.md) remain outlines. Switching selectors requires verified assignments and reconciliation of coverage differences.
 
 The December 22 request covered planning, then execution through 12. The addition fixtures in [12](12-ci-configuration.md#execution-record) exercise the completed site and tool conventions together. After #815, the owner reopened the affected selection guarantees within 08, 11 and 12. Other phases retain their original scope.
 
@@ -581,7 +581,7 @@ Revisit when the next app needs a change to shared tooling. Trace one change fro
 
 ### Q-17
 
-**Who owns the example release catalogs?** Status is `closed` for R-22. A maintainer can see how the install page handles a failed PR build without publishing an app. [Python test helpers](../../Tools/InstallerKit/Fixtures/installer_update_fixtures.py) make nine fictional catalogs. [Local previews](../../Tools/InstallerKit/Sources/installer_site_preview.py), the [website test](../../Web/InstallerKit/tests/site-data.test.ts) and [WebKit snapshots](../../Tools/Tests/Fixtures/installer_update_site_snapshots.py) use the same examples. On December 22 the owner chose to move the builders to InstallerKit and keep one shared set of examples. This keeps the Python-to-website handoff under test and avoids a second copy to refresh. See [the migration](13-module-boundaries.md#steps).
+**Who owns the example release catalogs?** Status is `closed` for R-22. A maintainer can see how the install page handles a failed PR build without publishing an app. [Python test helpers](../../Tools/InstallerKit/Website/Fixtures/installer_update_fixtures.py) make nine fictional catalogs. [Local previews](../../Tools/InstallerKit/Website/Sources/installer_site_preview.py), the [website test](../../Web/InstallerKit/tests/site-data.test.ts) and [WebKit snapshots](../../Tools/Tests/Fixtures/installer_update_site_snapshots.py) use the same examples. On December 22 the owner chose to move the builders to InstallerKit and keep one shared set of examples. This keeps the Python-to-website handoff under test and avoids a second copy to refresh. See [the migration](13-module-boundaries.md#steps).
 
 ### Q-18
 
@@ -627,7 +627,7 @@ Q-16 through Q-22 blocked the corresponding steps of 13. The owner answered them
 
 ### Q-28
 
-**Can several production modules share a test group?** Status is `closed` for R-18, R-22, R-25 and R-28 after [review](#plan-review). This blocked 15b because equating the two made a signing change reach Architecture. On December 23 the owner endorsed [separate identities](#modules-and-test-groups), the [InstallerKit responsibilities](15b-module-boundaries.md#what-belongs-in-installerkit) and the related cleanup, and requested a phase before 16. The request covers planning only.
+**Can several production modules share a test group?** Status is `closed` for R-18, R-22, R-25 and R-28 after [review](#plan-review). This blocked 15b because equating the two made a signing change reach Architecture. On December 23 the owner endorsed [separate identities](#modules-and-test-groups), the [InstallerKit responsibilities](15b-module-boundaries.md#what-belongs-in-installerkit) and the related cleanup, and requested a phase before 16. After reviewing the plan, the owner authorized [implementation](15b-module-boundaries.md#outcome).
 
 ## Plan review
 
@@ -690,7 +690,7 @@ A separate technical reviewer reproduced the recent job counts and found that a 
 
 ## Review and delivery
 
-Current proposal **Standardize module boundaries** · `a205e5c1-079e-4d89-b193-901b41cd3415` · [planning PR #814](https://github.com/kyleve/Stuff/pull/814) · [phase 15b](15b-module-boundaries.md). Phases 16–17 remain outlines.
+Current proposal **Standardize module boundaries** · `a205e5c1-079e-4d89-b193-901b41cd3415` · [planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) · [phase 15b delivered](15b-module-boundaries.md#outcome). Phases 16–17 remain outlines.
 
 Previous proposal **Select affected modules** · `85ea6377-be9e-4ad9-8978-98138a018534` · [planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) · [phase 15 delivered](15-affected-modules.md#outcome). Phases 16–17 remain outlines.
 
@@ -721,3 +721,5 @@ Phases 01–04 landed in [#808](https://github.com/kyleve/Stuff/pull/808). Use `
 [Phase 06](06-ci-and-distribution.md#outcome) landed in [#812](https://github.com/kyleve/Stuff/pull/812). Its [first main run](https://github.com/kyleve/Stuff/actions/runs/51179403020) published Where. [Phase 07](07-app-requests.md#outcome) adds requests for individual apps.
 
 [Phases 08–12](12-ci-configuration.md#execution-record) make npm workspaces and adjacent tool tests discoverable without changes to shared CI. RegionKit now checks conversion separately from offline reproduction. For a mixed edit, local and hosted runners combine all known readers before choosing workers. Uncertain inputs retain broader coverage.
+
+[Phases 13 through 15b](15b-module-boundaries.md#outcome) separate publishing from testing, reuse one inventory per tree and follow production modules to whole test groups. The comparison retains conservative coverage for unresolved readers. The live selector still determines assignments.

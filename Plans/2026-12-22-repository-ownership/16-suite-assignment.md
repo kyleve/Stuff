@@ -48,7 +48,7 @@ Use the [job catalog](../../Tools/CI/ci-validation-jobs.json), [observations](..
 
 ## Refinement trigger
 
-After [15b](15b-module-boundaries.md#acceptance-and-verification), carry forward the matched case list, remaining uncertainty and direct checks. Several modules can require the same whole group. For a signing edit, assign InstallerKit once per required language and preserve both unsigned controller checks independently. Never infer that every module changed just because its group ran.
+Start from the [matched comparison](15b-module-boundaries.md#matched-comparison). Keep the [235 unresolved paths](15b-module-boundaries.md#remaining-coverage-differences) covered. Track the seven intentional Flyover differences and the 29 Mosaic cases separately. Recheck the six historical dynamic loads when the compared revisions straddle the move. Several modules can require the same whole group. For a signing edit, assign InstallerKit once per required language and preserve both unsigned controller checks independently. Never infer that every module changed just because its group ran.
 
 Trace one Reports edit, one mixed editor and publisher change and one native edit across all three surfaces. Record the commands, setup and receipts. Substitute an old attempt, delete a child, duplicate an assignment and return a conflicting empty result. Each must fail verification. Verify a genuine empty language or site separately.
 
@@ -68,4 +68,4 @@ On December 22 the owner agreed to compute required suites before assigning jobs
 
 ## Resume point
 
-Refine after 15b. Compare independently expected work to the actual local and hosted projections before removing any control path.
+Use [15b’s handoff](15b-module-boundaries.md#resume-point) to refine this outline. Compare independently expected work to the actual local and hosted projections before removing any control path.
