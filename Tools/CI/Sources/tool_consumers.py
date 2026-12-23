@@ -10,14 +10,13 @@ from __future__ import annotations
 import ast
 from collections import Counter, defaultdict, deque
 from dataclasses import dataclass
-import json
 from pathlib import Path
 import posixpath
 import re
 import subprocess
 
 from Tools.CI.Sources.ci_declarations import ownership_input
-from Tools.CI.Sources.ci_inventory import Inventory
+from Tools.CI.Sources.ci_inventory import Inventory, group_discovery, source_input
 from Tools.InstallerKit.Registry.Sources.installer_inputs import INSTALLER_HTML
 from Tools.CI.Sources.ci_paths import (
     HELPERS,
@@ -25,8 +24,6 @@ from Tools.CI.Sources.ci_paths import (
     SHARDS,
     tool_checks,
     direct_tool_check,
-    REGION_COMPILER,
-    REGION_KIT,
     SITE_FILES,
     SITE_ROOTS,
     documentation_path,
@@ -45,53 +42,6 @@ from Tools.repository import (
 )
 
 
-def _source(path, mode):
-    if path.startswith(("Plans/", ".claude/")):
-        return False
-    return (
-        path.endswith(
-            (
-                ".py",
-                ".rb",
-                ".sh",
-                ".ts",
-                ".mjs",
-                ".js",
-                ".astro",
-                ".css",
-                "/package.json",
-                "/Project.swift",
-            )
-        )
-        or path in {"package.json", REGION_COMPILER}
-        or "/Tests/" in path
-        and path.endswith(FIXTURE_INPUTS)
-        or path.startswith((".circleci/", ".github/workflows/"))
-        and path.endswith(".yml")
-        or mode == "100755"
-        and "." not in posixpath.basename(path)
-    )
-
-
-def _read(tree):
-    """Decode only candidate sources. Asset names still participate in resolution."""
-    problems = set()
-    paths = []
-    for path, mode in tree.modes.items():
-        if mode == "040000":
-            continue
-        if mode == "000000" and (_source(path, "100755") or path.startswith("Web/")):
-            problems.add(f"Missing tool input: {path}")
-        elif _source(path, mode):
-            if mode not in ("100644", "100755"):
-                problems.add(f"Unsafe tool input: {path}")
-            else:
-                paths.append(path)
-    tree.load(paths)
-    files = {path: tree.read(path).decode() for path in paths}
-    return files, problems, _compiler_inputs(tree.modes, files)
-
-
 @dataclass(frozen=True)
 class _References:
     modules: frozenset = frozenset()
@@ -102,8 +52,6 @@ class _References:
     members: frozenset = frozenset()
     directories: frozenset = frozenset()
     # Keep syntax separate from commands and strings inferred by the live selector.
-    python_imports: tuple = ()
-    dynamic_import: bool = False
 
 
 def _literal(node):
@@ -114,12 +62,9 @@ def _literal(node):
     )
 
 
-def _python(path, source):
+def _python(path, tree):
     imports, members, subtrees = set(), set(), set()
-    statements = []
-    dynamic_import = False
     modules, paths, errors = set(), set(), set()
-    tree = ast.parse(source, filename=path)
     constants, aliases, directories = {}, {}, {}
     dynamic = set()
 
@@ -206,11 +151,9 @@ def _python(path, source):
 
     for node in source_order(tree):
         if isinstance(node, ast.Import):
-            statements.append(node)
             for alias in node.names:
                 imports.add(alias.name)
         elif isinstance(node, ast.ImportFrom):
-            statements.append(node)
             parent = node.module or ""
             if node.level:
                 prefix = path.split("/")[: -node.level]
@@ -306,19 +249,11 @@ def _python(path, source):
                     # A glob can also match newly added files under its fixed root.
                     prefix = re.split(r"[*?\[]", pattern, maxsplit=1)[0]
                     subtree(prefix if prefix == pattern else posixpath.dirname(prefix))
-            # Only this invocation loads exactly the groups from test_group.
-            if name in ("__import__", "import_module", "run_module") and not (
-                path
-                in {
-                    "Tools/Testing/Sources/tool_tests.py",
-                    "Tools/Testing/ToolRunner/Sources/tool_tests.py",
-                }
-                and name == "import_module"
-                and node.args
-                and isinstance(node.args[0], ast.Name)
-                and node.args[0].id == "name"
-            ):
-                dynamic_import = True
+            if name in (
+                "__import__",
+                "import_module",
+                "run_module",
+            ) and not group_discovery(path, node, name):
                 if (
                     node.args
                     and (module := _literal(node.args[0]))
@@ -327,8 +262,6 @@ def _python(path, source):
                     imports.add(module)
                 else:
                     errors.add("dynamic Python import")
-            if name in ("spec_from_file_location", "run_path", "SourceFileLoader"):
-                dynamic_import = True
             if name in ("spec_from_file_location", "run_path"):
                 index = int(name == "spec_from_file_location")
                 arg = node.args[index] if index < len(node.args) else None
@@ -370,8 +303,6 @@ def _python(path, source):
         imports=frozenset(imports),
         members=frozenset(members),
         directories=frozenset(subtrees),
-        python_imports=tuple(statements),
-        dynamic_import=dynamic_import,
     )
 
 
@@ -506,10 +437,16 @@ def _scripts(path, source):
     return modules, paths, errors
 
 
-def _parse(path, source):
+def _parse(path, source, inventory):
     try:
-        if path.endswith(".py"):
-            return _python(path, source)
+        if path.endswith(".py") or (
+            source.startswith("#!") and "python" in source.partition("\n")[0]
+        ):
+            tree = inventory.python_tree(path, source)
+            if tree is None:
+                return _References(errors=frozenset({"unreadable input"}))
+            if path.endswith(".py"):
+                return _python(path, tree)
         styles = set()
         if path.endswith(".css"):
             styles, errors = _stylesheet(source)
@@ -524,20 +461,11 @@ def _parse(path, source):
                     styles.update(inputs)
                     errors.update(problems)
                 paths.update(styles)
-        # Keep extensionless launchers on the live script rules while checking
-        # their Python imports with exactly the same syntax as .py modules.
-        launcher = (
-            _python(path, source)
-            if source.startswith("#!") and "python" in source.partition("\n")[0]
-            else None
-        )
         return _References(
             frozenset(modules),
             frozenset(paths),
             frozenset(errors),
             frozenset(styles),
-            python_imports=launcher.python_imports if launcher else (),
-            dynamic_import=launcher.dynamic_import if launcher else False,
         )
     except (SyntaxError, RecursionError):
         return _References(errors=frozenset({"unreadable input"}))
@@ -891,28 +819,6 @@ class _Consumers:
         return result
 
 
-def _compiler_inputs(modes, files):
-    # The artwork exporter reads the same list. An unreadable version
-    # makes every RegionKit Swift file a candidate.
-    try:
-        names = json.loads(files[REGION_COMPILER])
-    except (ValueError, KeyError):
-        return None
-    if (
-        modes[REGION_COMPILER] != "100644"
-        or not isinstance(names, list)
-        or not names
-        or not all(
-            isinstance(name, str)
-            and re.fullmatch(r"[A-Za-z_]\w*\.swift", name, re.ASCII)
-            for name in names
-        )
-        or len(set(names)) != len(names)
-    ):
-        return None
-    return {REGION_KIT + "Sources/" + name for name in names}
-
-
 def _graph(inventory, revisions, changed):
     snapshots = {}
     modes = []
@@ -925,7 +831,7 @@ def _graph(inventory, revisions, changed):
             path
             for path in changed
             if path != "Gemfile"
-            and not _source(path, "100755")
+            and not source_input(path, "100755")
             and not path.startswith("Web/")
         )
         if ":worktree" in revisions
@@ -956,7 +862,7 @@ def _graph(inventory, revisions, changed):
                         or path in extra
                         or path == "Gemfile"
                         or path.startswith("Web/")
-                        or _source(path, "100755")
+                        or source_input(path, "100755")
                     )
                 }
                 snapshots[tree] = (tree, names, files)

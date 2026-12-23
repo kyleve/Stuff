@@ -276,7 +276,7 @@ class SelectionCommandTests(SelectionCommandFixture):
     def test_preview_shares_reads_across_setup_and_selection(self):
         from unittest.mock import patch
         from Tools import repository
-        from Tools.CI.Sources import tool_consumers
+        from Tools.CI.Sources import ci_inventory, tool_consumers
         from Tools.Testing.Selection.Sources import test_selection
 
         report = "Tools/Reports/Tests/test_summary.py"
@@ -316,7 +316,7 @@ class SelectionCommandTests(SelectionCommandFixture):
                     repository, "web_workspaces", wraps=repository.web_workspaces
                 ) as parse,
                 patch.object(
-                    tool_consumers, "_read", wraps=tool_consumers._read
+                    ci_inventory, "read_sources", wraps=ci_inventory.read_sources
                 ) as scan,
                 patch.object(
                     tool_consumers, "_Consumers", wraps=tool_consumers._Consumers

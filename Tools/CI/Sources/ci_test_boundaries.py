@@ -10,6 +10,7 @@ from pathlib import Path, PurePosixPath
 import posixpath
 import subprocess
 
+from Tools.CI.Sources.ci_inventory import group_discovery
 from Tools.repository import (
     FIXTURE_INPUTS,
     fixture_inputs,
@@ -125,6 +126,37 @@ def _targets(reader, module, members, files, packages, gaps):
             yield initializer
 
 
+def _python_statements(path, syntax, gaps):
+    # A dynamic loader can resolve a module the ordinary import graph cannot see.
+    # Only the test runner restricts this operation to enumerated test groups.
+    statements, loaders = (
+        [],
+        {
+            "__import__",
+            "import_module",
+            "run_module",
+            "run_path",
+            "spec_from_file_location",
+            "SourceFileLoader",
+        },
+    )
+    calls = []
+    for node in ast.walk(syntax):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            statements.append(node)
+            if isinstance(node, ast.ImportFrom):
+                for alias in node.names:
+                    if alias.asname and alias.name in loaders:
+                        loaders.add(alias.asname)
+        elif isinstance(node, ast.Call):
+            calls.append(node)
+    for call in calls:
+        name = getattr(call.func, "attr", None) or getattr(call.func, "id", None)
+        if name in loaders and not group_discovery(path, call, name):
+            gaps.add(f"{path}: dynamic Python import")
+    return statements
+
+
 def python_imports(inventory, tree) -> Imports:
     files, _, _ = inventory.sources_for(tree)
     packages = {
@@ -148,12 +180,11 @@ def python_imports(inventory, tree) -> Imports:
             source.startswith("#!") and "python" in source.partition("\n")[0]
         ):
             continue
-        refs = inventory.references_for(path, source)
-        if "unreadable input" in refs.errors:
+        syntax = inventory.python_tree(path, source)
+        if syntax is None:
             gaps.add(f"{path}: cannot parse Python imports")
-        if refs.dynamic_import:
-            gaps.add(f"{path}: dynamic Python import")
-        for statement in refs.python_imports:
+            continue
+        for statement in _python_statements(path, syntax, gaps):
             try:
                 for module, members in _modules(path, statement):
                     for target in _targets(

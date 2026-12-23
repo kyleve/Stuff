@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools.CI.Sources import ci_changes, tool_consumers
+from Tools.CI.Sources import ci_changes, ci_inventory, tool_consumers
 from Tools.CI.Sources.ci_declarations import ownership_input
 from Tools.CI.Sources.ci_inventory import Inventory
 from Tools.CI.Sources.ci_test_boundaries import python_imports, ruby_imports
@@ -149,7 +149,9 @@ class TestBoundaries(unittest.TestCase):
         inventory = Inventory(self.root)
         with (
             patch.object(ast, "parse", wraps=ast.parse) as parse,
-            patch.object(tool_consumers, "_read", wraps=tool_consumers._read) as scan,
+            patch.object(
+                ci_inventory, "read_sources", wraps=ci_inventory.read_sources
+            ) as scan,
         ):
             tool_consumers.tool_comparison(
                 self.root, [reader], ":index", ":worktree", inventory=inventory
