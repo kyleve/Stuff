@@ -17,7 +17,8 @@ Read the matching reference before implementation or review. Read only relevant 
 | Any Swift source or test change | [Swift conventions](.agents/references/swift-conventions.md) |
 | Build tools, project generation, icons, audiences, metadata, attribution, or architecture enforcement | [Build system](.agents/references/build-system.md) |
 | Target graph, package links, snapshots, deployment, signing, or distribution | [Targets and distribution](.agents/references/targets.md) |
-| Run tests, choose coverage, debug a simulator, or review snapshot differences | [running-tests](.agents/skills/running-tests/SKILL.md) |
+| Design, write, or review tests and coverage | [Test design](.agents/references/test-design.md) |
+| Choose coverage, run checks, debug a simulator, or review snapshot differences | [running-tests](.agents/skills/running-tests/SKILL.md) |
 | Create, change, or review SwiftUI/UIKit UI, styling, accessibility, previews, or snapshots | [building-ui](.agents/skills/building-ui/SKILL.md) |
 | Add or change module documentation, repository rules, or plans | [Documentation contracts](.agents/references/repository-docs.md) |
 | Change agent instructions, skills, or their installation | [Guidance ownership](.agents/AGENTS.md) and [agent maintenance](.agents/references/agent-maintenance.md) |
@@ -64,9 +65,7 @@ For before-and-after comparisons, use the same example, framing, and scale. Mark
 
 - **Never commit on `main`.** Branch first (`git checkout -b <name>`). Keep
   every commit for one piece of work on that one branch.
-- **Run checks in proportion to risk.** Use the [testing policy](.agents/references/swift-conventions.md#testing) to choose coverage.
-  Load [`running-tests`](.agents/skills/running-tests/SKILL.md) to choose the applicable checks.
-  Never commit a known-red tree.
+- **Run checks in proportion to risk.** Never commit a known-red tree.
 - **Multi-step work lands one commit per step**, so history stays bisectable and
   can land piecewise — including pure-groundwork steps, which say so in the body.
 - **Commit and push verified work eagerly.** Finished feature work ends with a ready-for-review PR, including work without a formal plan.

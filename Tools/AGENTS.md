@@ -132,9 +132,9 @@ Shared installer tools have scoped rules in [`InstallerKit/AGENTS.md`](Installer
 - Use `xcode_results.test_duration` for profiler and JUnit execution totals.
   Sum argument and repetition durations instead of Xcode's parent averages or rounded display durations.
   Guards: `test_xcode_results.py`, `test_profile_results.py`, and `.circleci/Tests/test_xcresult_to_junit.py`.
-- For policy changes, exercise both the policy and its public command boundary.
+- For policy changes, [test the combinations directly](../.agents/references/test-design.md#where-do-the-cases-belong) and exercise the public command with representative success and failure cases.
   Assert exit status, stdout, stderr, and resulting filesystem or process operations.
-  Do not rely only on helper return values.
+  For example, [simulator commands](Environments/Tests/simulator_command_test.rb) use fake `xcrun` but real competing processes to check locking.
 - Inject failures at the affected write, rename, process, or parsing boundary.
   For ownership or concurrency changes, include stale state and competing processes.
 - Preserve the wrapper's supported interpreter and environment contract.
