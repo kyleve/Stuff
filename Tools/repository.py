@@ -14,13 +14,23 @@ PROJECT_MANIFESTS = (APP_PROJECT_MANIFEST, TEST_PROJECT_MANIFEST)
 
 
 def workspace_test(path):
-    """Only test entry points are isolated from the production site build."""
+    """A top-level test entry point may be private to the site tests."""
     parts = path.split("/")
     return (
         len(parts) == 4
         and parts[0] == "Web"
         and parts[2] == "tests"
         and parts[3].endswith(".test.ts")
+    )
+
+
+def workspace_guidance(path):
+    """Only consider instructions at the workspace root, outside assets or tests."""
+    parts = path.split("/")
+    return (
+        len(parts) == 3
+        and parts[0] == "Web"
+        and parts[2] in {"AGENTS.md", "AGENTS.override.md"}
     )
 
 

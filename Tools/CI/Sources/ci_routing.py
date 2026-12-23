@@ -90,7 +90,7 @@ def _trace(changes, artwork, scopes=None):
             modes == (b"100755", b"100755") and test_group(path)
         ):
             entry["unsafe_mode"] = True
-        if documentation_path(path):
+        if documentation_path(path, scopes):
             entry["kind"] = "documentation"
         elif where_tla_spec(path):
             entry["kind"] = "model"

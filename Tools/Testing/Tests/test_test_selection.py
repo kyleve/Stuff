@@ -134,6 +134,12 @@ class SelectionPolicyTests(unittest.TestCase):
             self.assertEqual(15, len(self.graph.select([path])["selected"]))
 
     def test_generated_site_inputs_and_unknown_tooling(self):
+        guide = "Web/InstallerKit/AGENTS.md"
+        self.assertEqual(["ToolsSnapshotTests"], self.graph.select([guide])["selected"])
+        private = self.graph.select([guide], scopes={guide: "documentation"})
+        self.assertEqual([], private["selected"])
+        self.assertEqual([guide], private["ignored_documentation"])
+
         for path in (
             "Web/InstallerKit/src/components/EmptyState.astro",
             "Tools/InstallerKit/Sources/installer_update_site.py",

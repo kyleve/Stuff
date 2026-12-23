@@ -19,6 +19,7 @@ from Tools.repository import (
     INSTALLER_WORKSPACE,
     TEST_PROJECT_MANIFEST,
     repository_root,
+    workspace_guidance,
     workspace_test,
 )
 
@@ -56,11 +57,13 @@ def input_digest(root):
         cwd=root,
     )
     tracked = {os.fsdecode(name) for name in names.split(b"\0") if name}
-    tests = {name for name in tracked if workspace_test(name)}
-    if tests:
-        # Only skip files proven private by the same reader graph as native
-        # selection. A test imported by the renderer can change the HTML.
-        tracked.difference_update(tool_comparison(root, tests, ":index")["scopes"])
+    candidates = {
+        name for name in tracked if workspace_test(name) or workspace_guidance(name)
+    }
+    if candidates:
+        # A test or a guide imported by the renderer can change the HTML.
+        # Require the same proof used for native selection.
+        tracked.difference_update(tool_comparison(root, candidates, ":index")["scopes"])
     paths = {Path(name) for name in tracked}
     for app in load_site_apps(root / ".github/installer-apps.json").values():
         for artwork in (app.presentation.icon, app.presentation.dark_icon):

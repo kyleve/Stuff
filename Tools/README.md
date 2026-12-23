@@ -219,7 +219,9 @@ A later documentation commit cannot hide an earlier code change in the PR.
 An empty diff, unavailable history, or classification error selects full CI and prints the reason.
 The existing `NO-CI` title marker remains available for prototypes.
 
-For a documentation-only PR, GitHub checks guidance during classification and verifies the [empty CircleCI web assignment](#web-checks-on-circleci). Both jobs run on Linux. No Mac is needed.
+For a documentation-only PR, GitHub checks guidance during classification and verifies the [CircleCI web assignment](#web-checks-on-circleci). Both jobs run on Linux. An empty assignment needs no Mac.
+An actual Markdown import selects the site that reads it, even inside the same workspace.
+InstallerKit also generates native snapshots. Its root agent instructions can skip the renderer and its fixture cache only when the reader graph finds no consumer in any compared tree.
 The classifier checks out the full tree without LFS objects and installs only the pinned Ruby, with mise hooks disabled.
 If classification or guidance validation fails, the required jobs run. Required lint repeats the guidance check, so invalid guidance cannot pass through a skipped lint job.
 The workflow retains its triggers and required job names.

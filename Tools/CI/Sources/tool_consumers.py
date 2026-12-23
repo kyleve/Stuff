@@ -36,6 +36,7 @@ from Tools.repository import (
     FLYOVER_WORKSPACE,
     INSTALLER_WORKSPACE,
     test_group,
+    workspace_guidance,
     workspace_test,
 )
 
@@ -402,6 +403,12 @@ def _scripts(path, source):
     )
     paths.update(re.findall(r"""\$\{?ROOT\}?/([\w./-]+)""", source))
     paths.update(re.findall(r"""File\.join\(\w+,\s*['"]([\w./-]+)['"]""", source))
+    if path.startswith("Web/"):
+        # npm runs commands in the workspace and Vite resolves leading
+        # slashes there. Keep a possible root file even with a computed prefix.
+        workspace = "/".join(path.split("/")[:2])
+        for name in re.findall(r"""['"`/]([\w.-]+\.[\w-]+)['"`?#]""", source):
+            paths.add(f"{workspace}/{name}")
     if path.startswith("Web/") and path.endswith((".ts", ".js", ".mjs", ".astro")):
         # A computed import can hide another workspace's reader.
         for match in re.finditer(r"\bimport(?:\.meta\.glob)?\s*\(([^)]+)\)", source):
@@ -666,6 +673,12 @@ class _Consumers:
         site = "/".join(path.split("/")[:2])
         if site not in (self.sites or ()) or site in SITE_ROOTS:
             return None
+        if (
+            workspace_guidance(path)
+            and not self.callers[path]
+            and all(tree.get(path) == "100644" for tree in self.modes)
+        ):
+            return "documentation"
         if site == str(INSTALLER_WORKSPACE) and (
             not workspace_test(path) or self.callers[path]
         ):
@@ -681,6 +694,14 @@ class _Consumers:
         while pending:
             chain = pending.popleft()
             for label in sorted(self.labels.get(chain[-1], ())):
+                # Membership alone cannot select a site for documentation.
+                # Keep looking for an actual import in that same workspace.
+                if (
+                    len(chain) == 1
+                    and label.startswith("workspace:")
+                    and documentation_path(path)
+                ):
+                    continue
                 if (
                     label.startswith("test:")
                     and result.get("group:" + label[5:]) == chain
@@ -751,6 +772,15 @@ def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
         endpoints = consumers.chains(path)
         if endpoints or not audit:
             chains[path] = endpoints
+        site = consumers.site_scope(path)
+        if site and not uncertainty:
+            scopes[path] = site
+        history = [tree.get(path, "000000") for tree in consumers.modes]
+        # Apply the same documentation rule in a mixed edit as on its own.
+        # Keep the chains above for real web readers and explicit checks.
+        if documentation_path(path, scopes) and set(history) <= {"100644", "000000"}:
+            proven_empty = True
+            continue
         groups = {
             name.removeprefix("group:")
             for name in endpoints
@@ -759,7 +789,7 @@ def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
         checks = region_checks(path, compiler)
         if checks and not documentation_path(path):
             regions[path] = sorted(checks)
-        regular = all(tree.get(path) == "100644" for tree in consumers.modes)
+        regular = set(history) == {"100644"}
         boundary = path.startswith(REGION_TOOLS + "Boundaries/") and checks == {
             "region:gis"
         }
@@ -781,14 +811,11 @@ def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
             and (boundary or generator and "RegionKit" in groups)
         ):
             scopes[path] = "region:gis" if boundary else "tool groups"
-        site = consumers.site_scope(path)
-        if site and not uncertainty:
-            scopes[path] = site
-        elif groups and not uncertainty and consumers.private_group(path):
+        if groups and not uncertainty and consumers.private_group(path):
             scopes[path] = "tool groups"
         isolated = (
             workspace_test(path)
-            and all(tree.get(path) == "100644" for tree in consumers.modes)
+            and regular
             and not uncertainty
             and not consumers.callers[path]
             and path.rsplit("/tests/", 1)[0] in consumers.test_sites
@@ -799,8 +826,7 @@ def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
         required.update(groups)
         if audit:
             continue
-        history = [tree.get(path, "000000") for tree in consumers.modes]
-        if set(history) != {"100644"}:
+        if not regular:
             modes[path] = history
             if (
                 len(history) < 2
@@ -812,7 +838,7 @@ def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
         if isolated:
             proven_empty = True
         if ownership_input(path) or not (
-            groups or isolated or documentation_path(path)
+            groups or isolated or documentation_path(path, scopes)
         ):
             problems.add(f"No independent tool owner: {path}")
     # Reader groups normally imply these checks. A new caller outside those

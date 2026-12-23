@@ -138,6 +138,22 @@ class SiteSelectionTests(unittest.TestCase):
         mixed = web_comparison(self.root, _trace(changes, set()), self.tools)
         self.assertEqual(mixed["sites"], [MOSAIC_SITE])
 
+    def test_guidance_does_not_expand_the_tool_assignment_in_a_mixed_change(self):
+        from Tools.CI.Sources.ci_changes import path_inputs, with_readers
+        from Tools.CI.Sources.ci_routing import group_names
+
+        self.assertEqual(group_names(tool_comparison(self.root, GUIDANCE)), ":empty")
+        for path, expected in ((REPORT, "tools"), (RENDERINGS, "sites")):
+            with self.subTest(path=path):
+                changed = [path, *GUIDANCE, "New/AGENTS.md"]
+                tools = tool_comparison(self.root, changed)
+                decision = with_readers(
+                    path_inputs(changed, scopes=tools["scopes"]), tools
+                )
+                self.assertEqual(decision.selection, expected)
+                if decision.run_tools:
+                    self.assertEqual(group_names(tools), "Reports")
+
     def test_real_browser_projects_on_one_worker_with_no_duplicate_children(self):
         projects = playwright_projects(self.root)
         self.assertEqual(len(projects[FLYOVER_SITE]), 6)
@@ -328,6 +344,67 @@ class WorkspaceDiscoveryTests(unittest.TestCase):
                 self.root, head, self.commit(), pull_request=True
             ).skip_validation
         )
+
+    def test_same_site_markdown_import_survives_the_documentation_shortcut(self):
+        from Tools.CI.Sources.ci_changes import _docs_only
+        from Tools.CI.Sources.ci_routing import _trace
+
+        path = "Web/First/AGENTS.md"
+        reader = "Web/First/src/guide.ts"
+        self.write(reader, "import guide from '../AGENTS.md?raw'")
+        self.write(path, "before")
+        base = self.commit()
+        self.write(path, "after")
+        head = self.commit()
+        tools = tool_comparison(self.root, [path], base, head)
+        trace = _trace({path: (b"100644", b"100644")}, set(), tools["scopes"])
+        plan = web_comparison(self.root, trace, tools)
+        self.assertEqual(plan["sites"], ["first"])
+        self.assertEqual(plan["chains"][path]["first"], [path, reader])
+        self.assertFalse(_docs_only(self.root, base, head))
+
+    def test_installer_guidance_needs_no_renderer_until_consumed(self):
+        from Tools.CI.Sources.ci_changes import _docs_only, classify_diff
+        from Tools.CI.Sources.ci_routing import web_plan
+
+        self.write("package.json", '{"workspaces":["Web/InstallerKit"]}')
+        self.write(
+            "Web/InstallerKit/package.json",
+            '{"name":"installer","scripts":{"check":"check","test:unit":"node --test"}}',
+        )
+        self.write(
+            ".github/installer-apps.json",
+            '[{"id":"where","name":"Where","bundleIdentifier":"com.stuff.where"}]',
+        )
+        path = "Web/InstallerKit/AGENTS.md"
+        self.write(path, "before")
+        for reader in (
+            "",
+            "import '../AGENTS.md?raw'",
+            "import '/AGENTS.md?raw'",
+            "readFileSync('AGENTS.md')",
+            "readFileSync(`${process.cwd()}/AGENTS.md`)",
+            "import.meta.glob('/*.md')",
+        ):
+            with self.subTest(reader=reader):
+                self.write("Web/InstallerKit/src/guide.ts", reader)
+                base = self.commit()
+                self.write(path, f"guide for {reader}")
+                head = self.commit()
+                decision = classify_diff(self.root, base, head, pull_request=True)
+                self.assertEqual(_docs_only(self.root, base, head), not reader)
+                self.assertEqual(
+                    decision.selection, "native" if reader else "documentation"
+                )
+                plan = web_plan(
+                    self.root,
+                    base=base,
+                    revision=head,
+                    checkout=head,
+                    selection=decision.selection,
+                )
+                self.assertEqual(plan["sites"], ["installer"] if reader else [])
+                self.assertEqual(bool(plan["fallback"]), "glob" in reader)
 
     def test_second_consumer_and_pinned_sparse_checkout(self):
         fixture = "Apple/Shared/Flyover/Tests/Fixtures/manifest-v1.json"

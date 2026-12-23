@@ -142,8 +142,8 @@ def regular_modes(modes: Iterable[bytes]) -> bool:
     return all(mode in (b"000000", b"100644") for mode in modes)
 
 
-def documentation_path(path: str) -> bool:
-    if path.startswith("Plans/"):
+def documentation_path(path: str, scopes=None) -> bool:
+    if path.startswith("Plans/") or (scopes and scopes.get(path) == "documentation"):
         return True
     file = PurePosixPath(path)
     return (
@@ -263,7 +263,7 @@ def group_test_root(directory: str, *, include_parents: bool = False) -> bool:
 
 def independent_input(path: str, scopes=None) -> IndependentInput | None:
     # A discovered shortcut needs the same positive evidence in both trees.
-    if scopes and path in scopes:
+    if scopes and path in scopes and scopes[path] != "documentation":
         check = scopes[path]
         return IndependentInput(path, "", "tools", (check,))
     directory, _, name = path.rpartition("/")

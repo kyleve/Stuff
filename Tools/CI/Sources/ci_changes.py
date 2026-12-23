@@ -272,7 +272,7 @@ def _inputs(changes, scope, scopes=None):
         {
             check
             for path, _ in changes
-            if not documentation_path(path)
+            if not documentation_path(path, scopes)
             for check in region_checks(path)
         },
     )
@@ -285,7 +285,7 @@ def _route(changes, scope, scopes):
     models = set()
     for path, modes in changes:
         if regular_modes(modes):
-            if documentation_path(path):
+            if documentation_path(path, scopes):
                 continue
             if name := where_tla_spec(path):
                 models.add(name)
@@ -463,18 +463,18 @@ def _ownership(root, decision, revisions, changed, *, divergent=()):
 
 
 def _docs_only(root, earlier, later):
-    raw = raw_diff(root, f"{earlier}..{later}")
-    decision = diff_inputs(raw)
-    if not decision.skip_validation:
-        return False
-    changed = {path: regular_modes(modes) for path, modes in raw_changes(raw)}
-    if not _ownership(root, decision, (earlier, later), changed).skip_validation:
-        return False
-    # A site can read Markdown from outside its own directory. Reusing the
-    # old empty assignment would bypass the new consumer on both providers.
     from Tools.CI.Sources.tool_consumers import tool_comparison
 
+    changes = list(raw_changes(raw_diff(root, f"{earlier}..{later}")))
+    changed = {path: regular_modes(modes) for path, modes in changes}
     evidence = tool_comparison(root, changed, earlier, later)
+    decision = _inputs(changes, "PR", evidence["scopes"])
+    if not decision.skip_validation:
+        return False
+    if not _ownership(root, decision, (earlier, later), changed).skip_validation:
+        return False
+    # A site can read Markdown even within its own directory. A previous
+    # assignment cannot cover a change to a real input.
     return not evidence["uncertainty"] and not any(
         label.startswith("workspace:") and len(chain) > 1
         for edges in evidence["chains"].values()

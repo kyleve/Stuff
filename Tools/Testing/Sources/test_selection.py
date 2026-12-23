@@ -190,7 +190,7 @@ class Graph(NativeGraph):
         non_docs = {
             path
             for path in changed
-            if not documentation_path(path)
+            if not documentation_path(path, scopes)
             or path in (unsafe or ())
             or additions.consumers(path)
             or any(owns_path(pattern, path) for pattern in self.resources)
@@ -306,7 +306,10 @@ class Graph(NativeGraph):
                 fallback = fallback or f"unowned input: {path}"
                 continue
             unknown = not (
-                owners or rule or documentation_path(path) or where_tla_spec(path)
+                owners
+                or rule
+                or documentation_path(path, scopes)
+                or where_tla_spec(path)
             )
             if unknown:
                 # An extra native obligation alone cannot establish that an

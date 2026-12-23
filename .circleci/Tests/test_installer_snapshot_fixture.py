@@ -122,6 +122,20 @@ if os.environ.get('FAIL_GENERATOR'):
         subprocess.run(["git", "add", manifest], cwd=self.root, check=True)
         self.assertNotEqual(self.command("key").stdout.strip(), before)
 
+    def test_guidance_affects_the_key_only_when_read_by_the_renderer(self):
+        original = self.command("key").stdout
+        guide = self.write("Web/InstallerKit/AGENTS.md", "guide")
+        subprocess.run(["git", "add", guide], cwd=self.root, check=True)
+        self.assertEqual(self.command("key").stdout, original)
+
+        reader = self.write(
+            "Web/InstallerKit/src/guide.ts", "import '../AGENTS.md?raw'"
+        )
+        subprocess.run(["git", "add", reader], cwd=self.root, check=True)
+        imported = self.command("key").stdout
+        self.write("Web/InstallerKit/AGENTS.md", "updated")
+        self.assertNotEqual(self.command("key").stdout, imported)
+
     def test_only_installer_styles_regenerate_the_cached_html(self):
         editor_css = "Web/SubwayMosaic/src/editor/studio.css"
 
