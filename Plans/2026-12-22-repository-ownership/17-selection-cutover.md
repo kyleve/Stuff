@@ -14,13 +14,20 @@ The owner wants fewer rules to update and no silent gaps. Give reviewers a compa
 
 ## Known design and assumptions
 
-Use the [original discovery snapshot](README.md#which-dependencies-does-the-scanner-find) at `4e74ed8fc` to measure changes in maintenance cost. Immediately before switching, pin the last active selector to compare coverage on the same edits. Check the last active selector and its proposed replacement against independently expected outcomes. For a viewer test edit, removing a redundant shell export can be intentional. Losing the same export on a viewer production edit is a defect. A historical comparison must never execute untrusted code with provider credentials.
+| Question | Baseline | Compare |
+| --- | --- | --- |
+| Is selection simpler to maintain? | [Original discovery](README.md#which-dependencies-does-the-scanner-find) at `4e74ed8fc` | Production lines and shared files touched to add a project |
+| Did a required check disappear? | Last active selector pinned immediately before switching | Suites required and observed on identical edits, checked against independent expectations |
+
+Record both selectors' outputs and the actual results for each example below. For the same viewer, an export on a test-only edit can be redundant. Losing it on a production edit blocks the switch. A historical comparison must never execute untrusted code with provider credentials.
 
 | Exercise | Evidence to preserve |
 | --- | --- |
 | Reports test, worktree cleanup and a new bilingual tool | Whole affected groups, command contracts, setup, inventory read counts and no shared routing edit |
 | Flyover example and ordinary native edit | All three readers of the example. No new website requirement for an unrelated native change. |
-| Viewer unit edit, viewer production edit, exporter edit and shell check edit | The loader cases run as viewer units. Only the latter three changes require the simulated shell export. A missing required export blocks cutover. |
+| Viewer unit edit | Viewer units cover the loader. No simulated shell export required for this edit alone. |
+| Viewer production edit, exporter edit and shell check edit, separately | Each requires the simulated shell export. A missing result blocks cutover. |
+| Nested signing change and a private InstallerKit test, separately and together | Whole InstallerKit group. Both unsigned controllers for signing. No extra Architecture work through sibling modules. A private test alone leaves the HTML key unchanged. |
 | Installer catalog builder | Installer consumers and native snapshot, with a changed HTML cache key. |
 | Production edit to an already registered fourth site in isolation | Its own checks and one Pages integration suite. No installer snapshot without a renderer dependency. |
 | Stylesheet imported by InstallerKit only on main | Retain the snapshot, verify web on the prospective merge and key the native HTML from the PR head. |
@@ -36,7 +43,9 @@ List each remaining workaround by the behavior that requires it. Can a real supp
 
 ## Refinement trigger
 
-After 16 produces independently verifiable results, compare actual assignments and executed suites on matched changes. For timing, record repeated local preview times and observed provider durations separately. Count changed shared files needed to add a project. Rehearse adding, building, testing and publishing it from the updated guide. Remove obsolete commands and duplicate instructions unless a named consumer still depends on them. Report all added and removed production logic, including work moved outside the baseline, tests and documentation separately. Aim for a net reduction in selection maintenance. If it grows again, identify the cause and reassess with the owner before claiming success.
+After 16 produces independently verifiable results, compare actual assignments and executed suites on matched changes. Reconcile [15b's comparison](15b-module-boundaries.md#acceptance-and-verification) with the post-move inventory, including the original 215 unresolved paths and any new differences. Require independent evidence for each removal or retain proven broad coverage. Verify controller compatibility before retiring old entry points.
+
+For timing, record repeated local preview times and observed provider durations separately. Count changed shared files needed to add a project. Rehearse adding, building, testing and publishing it from the updated guide. Remove obsolete commands and duplicate instructions unless a named consumer still depends on them. Report all added and removed production logic, including work moved outside the baseline, tests and documentation separately. Aim for a net reduction in selection maintenance. If it grows again, identify the cause and reassess with the owner before claiming success.
 
 Require a local replay and representative hosted evidence for each changed provider route. Check that the ordinary full safety net remains scheduled for changed main. Treat unavailable runs as pending. Forbid switching on an unexplained omission, missing verifier result or invalid narrowing. Keep the old policy active until its replacement passes, then retire the affected code and compatibility scaffolding in focused commits. Remove comparison-only switches once verified. Preserve historical record readers.
 
@@ -44,7 +53,7 @@ If the new policy drops a required suite, restore full coverage first and revert
 
 ## Requirement references
 
-[US-01–04 and US-06–08](README.md#user-stories) use [R-02–04, R-21, R-26 and R-27](README.md#requirements) to measure and safely retire obsolete paths.
+[US-01–04 and US-06–08](README.md#user-stories) use [R-02–04, R-21 and R-26–28](README.md#requirements) to measure and safely retire obsolete paths.
 
 ## Not required and explicitly avoided
 

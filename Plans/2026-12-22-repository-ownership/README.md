@@ -6,7 +6,7 @@ A contributor should be able to create a conventional module, register it with i
 
 [STU-407](https://linear.app/kve/issue/STU-407) tracks this proposal. It follows the [shared selection rollout](../2026-12-21-shared-test-selection/README.md) and [#807](https://github.com/kyleve/Stuff/pull/807). Their verification and rollout records stay with those changes.
 
-**Current work.** [Phase 15](15-affected-modules.md#matched-comparison) separated reusable test support from private tests and compared 4,616 edits. The proposed rules named fewer groups overall but six dynamic loads still make every tool comparison uncertain. The existing selector remains active. Next, refine [suite assignment](16-suite-assignment.md#refinement-trigger) with those limits visible.
+**Current work.** [Phase 15](15-affected-modules.md#matched-comparison) found 47 edits that would add work. [15b](15b-module-boundaries.md) separates what another product can depend on from which tests we run together. The [signing example](#why-does-signing-reach-architecture) shows why both matter. The existing selector remains active.
 
 ## Execution order
 
@@ -31,7 +31,8 @@ A contributor should be able to create a conventional module, register it with i
 | --- | --- |
 | [13 · Own module boundaries](13-module-boundaries.md) | Put shared inputs and integration tests with their owners. Add a site without editing InstallerKit. |
 | [14 · Read each tree once](14-repository-inventory.md) | Setup, selection and explanations use the same validated inventory inside each invocation. |
-| [15 · Select affected modules](15-affected-modules.md) | Follow production dependencies and run whole affected test groups. A private test change stays with its group. |
+| [15 · Select affected modules](15-affected-modules.md) | Enforce private test boundaries and compare proposed requirements with live assignments. |
+| [15b · Standardize module boundaries](15b-module-boundaries.md) | Follow smaller production modules while keeping whole test groups. Verify the moved consumers and repeat the comparison. |
 | [16 · Assign suites](16-suite-assignment.md) | Derive local commands and hosted assignments from the required suites. Verify what ran independently. |
 | [17 · Retire old policy](17-selection-cutover.md) | Replay representative changes, switch safely and delete the redundant selection paths. |
 
@@ -85,6 +86,9 @@ The classifier on #807 looked for a single category covering both edits. The pro
 
 ## Review focus
 
+- [What changes when signing moves?](15b-module-boundaries.md#deliverable) Can signing stop reaching Architecture without shrinking the InstallerKit tests or losing a genuine archive dependency?
+- [Unsigned preflight](15b-module-boundaries.md#unsigned-preflight) Would the old controller and the proposed one still check a moved signing file if another edit also triggers preflight? A combined green result could conceal an omission.
+
 - [Who owns a test helper?](15-affected-modules.md#what-can-another-group-use) Can a fourth group use a fake Xcode checkout without depending on another group's tests?
 - [Where does selection stop?](15-affected-modules.md#when-does-a-dependency-lead-to-more-work) Does a Pages integration run pull every site into a Subway Mosaic change?
 
@@ -114,6 +118,8 @@ Earlier decisions remain reviewable below.
 - [Weekly reporting](05-weekly-audit.md#5-add-weekly-evidence-to-the-existing-tables) — Can retries, previews or a lost report inflate the apparent savings?
 
 ## Planning checkpoint
+
+**Phase 15b · ready for execution on [#814](https://github.com/kyleve/Stuff/pull/814).** December 23. The owner requested a plan between 15 and 16 in [Q-28](#q-28). On `codex/apple-app-ownership` the lead verified [STU-407](https://linear.app/kve/issue/STU-407), replayed the comparison, completed [both reviews](#plan-review) and updated the dependent outlines. Implementation awaits a separate request. Start at the [15b resume point](15b-module-boundaries.md#resume-point).
 
 **Phase 15 · delivered in [#814](https://github.com/kyleve/Stuff/pull/814).** The owner authorized the [reviewed plan](15-affected-modules.md) at `cf4461b0e` on December 22. On `codex/apple-app-ownership` in `8a1a/Stuff`, the lead integrated the helper, product and boundary work from `helpers15`, `products15` and `boundaries15`. The lead verified the [implementation and comparison](15-affected-modules.md#verification-and-review) through `282bf8840` on December 23 and owns publication. [Handoff to 16](15-affected-modules.md#resume-point).
 
@@ -176,16 +182,17 @@ Earlier decisions remain reviewable below.
 | R-15 | Register a conventional fourth product with no shared code edits. Infer defaults while retaining explicit trusted signing policy. | US-01–03, US-05 | [07b](07b-app-registration.md) |
 | R-16 | Choose focused execution by measured workload and verified coverage. Evaluate product-local Tuist declarations only after discovery is reliable. | US-01–04 | [07c](07c-focused-native.md) |
 | R-17 | Discover site checks and browser projects from the npm workspaces. Preserve special preparation and real cross-site readers. | US-01, US-06 | [08](08-website-conventions.md) |
-| R-18 | Standardize tool implementation under `Sources/`, keep tests beside it and preserve commands, test identities and trusted execution. | US-02, US-06 | [09](09-tool-sources.md) |
+| R-18 | Standardize tool implementation under `Sources/`, keep tests beside it and preserve commands, test identities and trusted execution. | US-02, US-06 | [09](09-tool-sources.md), [15b](15b-module-boundaries.md) |
 | R-19 | Distinguish generator inputs, shared sources and shipped outputs. Allow small additive declarations where inference would be fragile or disproportionate. | US-01–03, US-06 | [10](10-region-generators.md) |
 | R-20 | Select required suites from the whole diff before choosing jobs. Explain local and hosted differences and distinguish proven empty work from missing proof. | US-01, US-03, US-04 | [11](11-suite-selection.md) |
 | R-21 | Remove duplicate policy from workflows and tooling. Preserve independently checked execution, diagnostics, publication boundaries and audit readers. | US-03, US-04, US-06 | [12](12-ci-configuration.md) |
-| R-22 | Enforce module boundaries. Keep one owner for shared inputs and use explicit additive relationships where manifests cannot express them. | US-02, US-06, US-07 | [13](13-module-boundaries.md), [15](15-affected-modules.md) |
+| R-22 | Enforce module boundaries. Keep one owner for shared inputs and use explicit additive relationships where manifests cannot express them. | US-02, US-06, US-07 | [13](13-module-boundaries.md), [15](15-affected-modules.md), [15b](15b-module-boundaries.md) |
 | R-23 | Build every registered Pages site with one setup, validate a complete artifact, preserve deployment gates and measure each contribution. | US-02, US-08 | [13](13-module-boundaries.md) |
-| R-24 | Reuse immutable facts once per distinct tree and invocation. Keep separate historical, runnable and provider identities. | US-01, US-03 | [14](14-repository-inventory.md) |
-| R-25 | Select modules and whole test groups or bundles. Project required suites onto existing runners with independent evidence. | US-01, US-03, US-07 | [15](15-affected-modules.md), [16](16-suite-assignment.md) |
+| R-24 | Reuse immutable facts once per distinct tree and invocation. Keep separate historical, runnable and provider identities. | US-01, US-03 | [14](14-repository-inventory.md), [15b](15b-module-boundaries.md) |
+| R-25 | Select modules and whole test groups or bundles. Project required suites onto existing runners with independent evidence. | US-01, US-03, US-07 | [15](15-affected-modules.md), [15b](15b-module-boundaries.md), [16](16-suite-assignment.md) |
 | R-26 | Retire redundant policy, measure the net production change and justify any broader work with matched cases. | US-04, US-06 | [17](17-selection-cutover.md) |
 | R-27 | Give each command one predictable job. Build a single site independently. Keep regression suites in test runs. Capture and publication verify the inputs and artifacts they need. | US-06, US-08 | [13](13-module-boundaries.md), [16](16-suite-assignment.md), [17](17-selection-cutover.md) |
+| R-28 | Infer separate production modules and whole test groups from one convention. Break the accidental tool cycle and show fewer excess checks on matched edits while retaining real readers. | US-01–03, US-06, US-07 | [15b](15b-module-boundaries.md), [16](16-suite-assignment.md), [17](17-selection-cutover.md) |
 
 ## Not required and explicitly avoided
 
@@ -201,6 +208,26 @@ Earlier decisions remain reviewable below.
 | X-08 | No partial Pages deploys, new deployment authority, changes to public paths or reuse of previous site output in this pass. |
 
 ## Discovery and research
+
+### Why does signing reach Architecture?
+
+[Architecture tests](../../Tools/Architecture/Tests/test_direct_imports.py) import the native graph. [Testing](../../Tools/Testing/Sources/test_selection.py) also reads InstallerKit's registry. If each directory under `Tools` is one product, a change to signing looks like a change to the registry, which looks like a change to the graph. Real imports between CI, Testing, Pages and InstallerKit make this spread in both directions.
+
+In [15's comparison](15-affected-modules.md#matched-comparison), 47 edits added 420 checks beyond active assignments. Count each changed path and additional check once, including separate language groups and direct checks. InstallerKit supplied 28 paths and 278 checks. The other 19 paths came from Testing (7), TLA (3), Web (3), Pages (2), Shared (2), the Ruby repository helper and the shard map. Of the 47, 26 also have a different check among the 215 paths with unresolved differences in the other direction.
+
+On December 23 the lead replayed those 4,616 single-file edits at `282bf8840`. Each row changes the proposed [dependency graph](../../Tools/CI/Sources/ci_affected.py) from the previous row. Hold path identities, active assignments, declarations, other readers and site and native facts constant. Count positive requirements before fallback. The last column counts distinct tool groups for the same `signing_preflight.rb` edit across all rows.
+
+| Cumulative model | Paths adding checks | Additional checks | Groups for signing |
+| --- | ---: | ---: | ---: |
+| Phase 15 | 47 | 420 | 11 |
+| Isolate signing alone | 47 | 420 | 11 |
+| Separate four shared interfaces | 36 | 165 | 7 |
+| Make archive builders private | 34 | 82 | 4 |
+| Move the archive integration case | 33 | 46 | 3 |
+
+The four interfaces are `installer_apps.py` and `installer_inputs.py` together, `native_graph.py`, both `tool_tests` implementations together and Pages' `sites.py`. Give each its own production identity while keeping its group's tests. Redirect the archive imports in the [shared fixture](../../Tools/Tests/Fixtures/circleci_distribution_fixtures.py) to a private helper and the archive-specific test reader in [Testing](../../Tools/Testing/Tests/test_native_graph.py) to InstallerKit. Recompute downstream requirements after each change.
+
+For the signing edit the final three groups were InstallerKit, Pages and PublicCommands. The model leaves catalog reads coupled to publication. Recheck the Pages dependency after that split and retain it until the actual reader is understood. PublicCommands accounts for 28 of the remaining 46 checks across all edits. Its smoke tests really invoke commands. Preserve those readers. These are modeled requirements. The replay neither moved code nor established safe skips, controller coverage, runtime or cost. Six unresolved loads still broadened tool selection in 15.
 
 ### Can we tell which file a test reads?
 
@@ -404,7 +431,7 @@ How often would both browser suites run? Among the 24 most recent successful PR 
 
 ## Planning horizon
 
-[16](16-suite-assignment.md) is next for refinement. The [module comparison](15-affected-modules.md#matched-comparison) shows where broader assignments already cover a proposed reader. Use the same inputs and actual observations to distinguish required suites, setup and proof in 16. [17](17-selection-cutover.md) remains an outline pending those results and the [cutover conditions](15-affected-modules.md#resume-point).
+[15b](15b-module-boundaries.md) is the current horizon. It takes up [15's comparison](15-affected-modules.md#matched-comparison) before [16](16-suite-assignment.md#refinement-trigger) assigns work. Use the post-move evidence to refine 16. [17](17-selection-cutover.md) remains an outline pending verified assignments and reconciliation of coverage differences.
 
 The December 22 request covered planning, then execution through 12. The addition fixtures in [12](12-ci-configuration.md#execution-record) exercise the completed site and tool conventions together. After #815, the owner reopened the affected selection guarantees within 08, 11 and 12. Other phases retain their original scope.
 
@@ -413,6 +440,12 @@ The December 22 request covered planning, then execution through 12. The additio
 Phase 06 landed in #812. The five original phases have implementation detail. On December 22 the owner authorized the switch immediately after merging #808. Check the first ordinary PR, changed-main nightly and scheduled report on the new model as they arrive. The [phase 05 resume point](05-weekly-audit.md#resume-point) owns this follow-up.
 
 ## Shared decisions
+
+### Modules and test groups
+
+[15b](15b-module-boundaries.md#what-identifies-a-module) follows production dependencies at the smallest conventional module boundary. The whole existing test group runs when any member requires it. Testing a group ends that dependency path. It does not imply that every sibling product changed. Use native project and package definitions where available and keep the existing model manifests. For tools, infer the group and module from directories. Share genuine code through imports and use additive declarations for relationships a build system cannot express simply.
+
+Moving current app readers and preserving unsigned preflight during a move leave the grants, identities, registration authority and [deferred app policy](#q-13) unchanged.
 
 ### What should a command do?
 
@@ -592,7 +625,17 @@ Q-16 through Q-22 blocked the corresponding steps of 13. The owner answered them
 
 **May another group reach into a group's tests?** Status is `closed` for R-22 and R-25 after [review](#plan-review). This blocked 15 because skipping other groups is unsafe if they read a private test. On December 22 the owner chose a shared directory or module and rejection of other cross-group test access. Use [shared support](15-affected-modules.md#what-can-another-group-use) and [enforce the boundary](15-affected-modules.md#3-reject-private-dependencies). This replaces the proposed Testing-local helper directory. Product-owned shared examples keep their explicit readers under [Q-16](#q-16) and [Q-17](#q-17). Carry unresolved risks into 16 and prohibit narrower selection in 17 until resolved.
 
+### Q-28
+
+**Can several production modules share a test group?** Status is `closed` for R-18, R-22, R-25 and R-28 after [review](#plan-review). This blocked 15b because equating the two made a signing change reach Architecture. On December 23 the owner endorsed [separate identities](#modules-and-test-groups), the [InstallerKit responsibilities](15b-module-boundaries.md#what-belongs-in-installerkit) and the related cleanup, and requested a phase before 16. The request covers planning only.
+
 ## Plan review
+
+December 23, Phase 15b against `d32940bea` on [#814](https://github.com/kyleve/Stuff/pull/814). The lead reviewed the series order, [Q-28](#q-28), 15b and both affected outlines. The PR had no conversation, review or inline feedback at 05:53 Eastern.
+
+- Independent reader `reader15b` needed the signing path, an example of a passing job with missing results and separate maintenance and coverage baselines. The revised examples and the limit on Pages inference passed rereading.
+- Independent technical reviewer `tech15b` reproduced all five [comparison rows](#why-does-signing-reach-architecture). The review caught a preflight flag without a runnable job, identical archive bases, sibling test imports and consumers outside tool discovery. The reviewer rechecked the route, distinct histories, moved policy inputs and explicit cross-language checks. The lead also checked both controller layouts, the archive fixture, the new links and phase dependencies.
+- This is a planning review. The replay uses the pinned Phase 15 inventory. No code moved, no product tests ran and there is no new provider evidence. Existing diagrams and coordination protocols are unchanged.
 
 December 22, Phase 15 planning against `b87f84c44`. The lead checked the [reader experiments](#can-we-tell-which-file-a-test-reads) and the [production cycle](#which-products-use-each-other) against the source. This review covered the design. The [execution review](15-affected-modules.md#verification-and-review) records findings and corrections from the implementation.
 
@@ -647,7 +690,9 @@ A separate technical reviewer reproduced the recent job counts and found that a 
 
 ## Review and delivery
 
-Current proposal **Select affected modules** · `85ea6377-be9e-4ad9-8978-98138a018534` · [planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) · [phase 15 delivered](15-affected-modules.md#outcome). Phases 16–17 remain outlines.
+Current proposal **Standardize module boundaries** · `a205e5c1-079e-4d89-b193-901b41cd3415` · [planning PR #814](https://github.com/kyleve/Stuff/pull/814) · [phase 15b](15b-module-boundaries.md). Phases 16–17 remain outlines.
+
+Previous proposal **Select affected modules** · `85ea6377-be9e-4ad9-8978-98138a018534` · [planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) · [phase 15 delivered](15-affected-modules.md#outcome). Phases 16–17 remain outlines.
 
 Previous proposal **Read each repository tree once** · `9dc0cfb5-9cd6-4285-8dee-4cbaf08ec14b` · [planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) · [phase 14 delivered](14-repository-inventory.md#outcome).
 
