@@ -50,7 +50,7 @@ void test('load errors remain visible and never start a partial viewer', async c
         location.protocol = scenario === 'file' ? 'file:' : 'http:';
         const request = context.mock.method(globalThis, 'fetch', () => {
             if (scenario === 'network') return Promise.reject(new Error('Network unavailable'));
-            if (scenario === 'http') return Promise.resolve(new Response(null, { status: 404 }));
+            if (scenario === 'http') return Promise.resolve(Response.json(fixture(), { status: 404 }));
             if (scenario === 'json') return Promise.resolve(new Response('{'));
             return Promise.resolve(Response.json({ schemaVersion: scenario === 'schema' ? 2 : 1 }));
         });
@@ -67,7 +67,9 @@ void test('load errors remain visible and never start a partial viewer', async c
         assert.equal(starts, scenario === 'startup' ? 1 : 0, scenario);
         assert.equal(displayed[0].getAttribute('role'), 'alert', scenario);
         assert.equal(displayed[0].children[0].textContent, 'Flyover cannot open this atlas', scenario);
-        assert.ok(displayed[0].children[1].textContent, scenario);
+        const message = displayed[0].children[1].textContent;
+        assert.ok(message, scenario);
+        if (scenario === 'http') assert.match(message, /HTTP 404/);
         assert.deepEqual(removed, ['aria-busy'], scenario);
     }
 });

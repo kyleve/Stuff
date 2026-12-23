@@ -57,19 +57,7 @@ def input_digest(root):
     tracked = {os.fsdecode(name) for name in names.split(b"\0") if name}
     # Git applies exclusions after positive pathspecs. These scenarios are
     # shared with the native renderer even though private tests are excluded.
-    tracked.update(
-        subprocess.check_output(
-            [
-                "git",
-                "ls-files",
-                "--cached",
-                "--",
-                CATALOG_FIXTURES,
-            ],
-            cwd=root,
-            text=True,
-        ).splitlines()
-    )
+    tracked.add(CATALOG_FIXTURES)
     # Another workspace can supply rendered bytes. Keep the existing global
     # manifest inputs even if their workspace contributes no source files.
     web = {
