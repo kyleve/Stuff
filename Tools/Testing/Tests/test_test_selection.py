@@ -143,7 +143,7 @@ class SelectionPolicyTests(unittest.TestCase):
         for path in (
             "Web/InstallerKit/src/components/EmptyState.astro",
             "Tools/InstallerKit/Sources/installer_update_site.py",
-            "Tools/Tests/Fixtures/installer_update_fixtures.py",
+            "Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py",
             "Tools/Tests/Fixtures/installer_update_site_snapshots.py",
             "package-lock.json",
         ):

@@ -39,7 +39,7 @@ class SiteSelectionTests(unittest.TestCase):
             NATIVE,
             REPORT,
             "Tools/Flyover/Sources/flyover_site.py",
-            "Tools/Tests/Fixtures/installer_update_fixtures.py",
+            "Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py",
             "Tools/Web/Sources/astro_site.py",
             "package-lock.json",
             "Web/Flyover/package.json",
@@ -201,7 +201,7 @@ class SiteSelectionTests(unittest.TestCase):
     def test_cross_root_inputs_include_each_consuming_site(self):
         for path, site in (
             ("Tools/Flyover/Sources/flyover_site.py", FLYOVER_SITE),
-            ("Tools/Tests/Fixtures/installer_update_fixtures.py", INSTALLER_SITE),
+            ("Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py", INSTALLER_SITE),
             (INSTALLER_PAGE, INSTALLER_SITE),
         ):
             result = self.select(path, kind="owned")

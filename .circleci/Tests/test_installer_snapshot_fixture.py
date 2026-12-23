@@ -39,10 +39,14 @@ class InstallerSnapshotFixtureCacheTests(unittest.TestCase):
         registry = json.loads((ROOT / ".github/installer-apps.json").read_text())[:1]
         registry[0]["site"].update(icon="art/main.png", darkIcon="art/dark.png")
         self.write(".github/installer-apps.json", json.dumps(registry))
+        self.write(
+            "Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py",
+            "# shared catalogs",
+        )
         self.write("art/main.png", "light")
         self.write("art/dark.png", "dark")
         self.write("Tools/Web/Sources/astro_site.py", "# renderer")
-        self.write("Tools/Testing/Sources/test_selection.py", "declarations = {}")
+        self.write("Tools/Testing/Sources/native_graph.py", "declarations = {}")
         self.write("package.json", '{"workspaces":["Web/InstallerKit"]}')
         self.write(
             "Web/InstallerKit/package.json",
@@ -108,6 +112,7 @@ if os.environ.get('FAIL_GENERATOR'):
         )
         self.assertEqual(self.command("key").stdout.strip(), before)
         for name in (
+            "Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py",
             "art/main.png",
             "art/dark.png",
             "Tools/Web/Sources/astro_site.py",

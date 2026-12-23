@@ -15,7 +15,7 @@ from Tools.InstallerKit.Sources import installer_dependencies as selection
 from Tools.InstallerKit.Sources import installer_distribution as distribution
 from Tools.InstallerKit.Sources.installer_apps import load_apps
 from Tools.InstallerKit.Sources.installer_update_feed import GitHubUpdateFeed
-from Tools.Tests.Fixtures.installer_update_fixtures import FEED_URL, REPO, catalog
+from Tools.InstallerKit.Tests.Fixtures.installer_update_fixtures import FEED_URL, REPO, catalog
 
 
 class ArchiveDependenciesTests(unittest.TestCase):

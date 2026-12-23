@@ -15,7 +15,7 @@ from Tools.InstallerKit.Sources.installer_update_site import (
 )
 from Tools.Web.Sources.astro_site import astro_command
 
-from Tools.Tests.Fixtures.installer_update_fixtures import (
+from Tools.InstallerKit.Tests.Fixtures.installer_update_fixtures import (
     site_scenarios,
     FEED_URL,
     REPO,

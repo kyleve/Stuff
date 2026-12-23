@@ -502,7 +502,7 @@ Revisit when the next app needs a change to shared tooling. Trace one change fro
 
 ### Q-17
 
-**Who owns the example release catalogs?** Status is `closed` for R-22. A maintainer can see how the install page handles a failed PR build without publishing an app. [Python test helpers](../../Tools/Tests/Fixtures/installer_update_fixtures.py) make nine fictional catalogs. [Local previews](../../Tools/InstallerKit/Sources/installer_site_preview.py), the [website test](../../Web/InstallerKit/tests/site-data.test.ts) and [WebKit snapshots](../../Tools/Tests/Fixtures/installer_update_site_snapshots.py) use the same examples. On December 22 the owner chose to move the builders to InstallerKit and keep one shared set of examples. This keeps the Python-to-website handoff under test and avoids a second copy to refresh. See [the migration](13-module-boundaries.md#steps).
+**Who owns the example release catalogs?** Status is `closed` for R-22. A maintainer can see how the install page handles a failed PR build without publishing an app. [Python test helpers](../../Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py) make nine fictional catalogs. [Local previews](../../Tools/InstallerKit/Sources/installer_site_preview.py), the [website test](../../Web/InstallerKit/tests/site-data.test.ts) and [WebKit snapshots](../../Tools/Tests/Fixtures/installer_update_site_snapshots.py) use the same examples. On December 22 the owner chose to move the builders to InstallerKit and keep one shared set of examples. This keeps the Python-to-website handoff under test and avoids a second copy to refresh. See [the migration](13-module-boundaries.md#steps).
 
 ### Q-18
 
