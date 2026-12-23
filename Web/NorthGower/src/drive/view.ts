@@ -35,12 +35,12 @@ export function drivingView() {
         const moving = speed > 0.2;
         if (!introduced) follow = car.heading;
         if (moving) introduced = true;
-        const spring = 1 - Math.exp(-4.8 * dt);
+        const spring = 1 - Math.exp(-6.6 * dt);
         const delta = car.heading - follow;
-        follow += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-7.8 * dt));
+        follow += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-14 * dt));
         if (moving && !dragging) {
             orbit -= Math.atan2(Math.sin(orbit), Math.cos(orbit)) * spring;
-            height += (2.53 - height) * spring;
+            height += (2.77 - height) * spring;
             zoom += (1 - zoom) * spring;
         }
         const portrait = clamp(1.32 / camera.aspect, 1, 2.7);

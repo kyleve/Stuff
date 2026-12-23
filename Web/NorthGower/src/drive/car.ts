@@ -31,26 +31,33 @@ function drive(car: Car, input: Controls, dt: number, blocked: (p: Point) => boo
     car.offRoad = !nearPavement(car, 0.35);
     const v = car.speed;
     const braking = (input.brake && v > 0) || (input.throttle && v < 0);
-    car.brakes = braking || input.handbrake;
+    car.brakes = braking || input.handbrake || (input.brake && input.throttle);
     // Holding the brake stops the car before reverse engages. The handbrake only stops it.
-    if (v > 0 || !input.brake || input.handbrake || input.throttle) car.reverseDelay = 0.28;
+    if (v > 0) car.reverseDelay = 0.28;
+    else if (!input.brake) car.reverseDelay = 0;
     else car.reverseDelay = Math.max(0, car.reverseDelay - dt);
-    const drag = 0.38 + v * v * 0.00095 + (car.offRoad ? Math.abs(v) * 0.64 : 0);
     let speed: number;
-    if (car.brakes || (input.brake && input.throttle)) {
-        speed = approach(v, 0, dt * (input.handbrake ? 9.5 : 7.8));
+    if (car.brakes) {
+        speed = approach(v, 0, dt * (input.handbrake ? 14.8 : 12.9));
     } else {
-        const force = input.throttle ? 4.35 / (1 + v * 0.021) : input.brake && !car.reverseDelay ? -2.9 : 0;
-        speed = approach(clamp(v + dt * force, -8, 50), 0, drag * dt);
+        // Letting go of the accelerator scrubs speed before a bend, even
+        // when both thumbs are busy changing direction on the touch controls.
+        const force = input.throttle ? 7.3 / (1 + v * 0.028) : input.brake && !car.reverseDelay ? -4.5 : 0;
+        const resistance = 0.28 + v * v * 0.00095 + (car.offRoad ? Math.abs(v) * 0.66 : 0);
+        const lift = force ? 0 : 1.12 + Math.abs(v) * 0.086;
+        speed = approach(clamp(v + dt * force, -9, 54), 0, (resistance + lift) * dt);
     }
     // Bicycle model with a speed-dependent steering lock and a lateral grip limit.
-    const lock = 0.54 / (1 + speed * speed * 0.012);
+    const lock = 0.61 / (1 + speed * speed * 0.0115);
     const target = (Number(input.right) - Number(input.left)) * lock;
-    car.steer = approach(car.steer, target, lock * dt * (target ? 4.5 : 6.5));
-    const limit = (input.handbrake ? 13 : car.offRoad ? 5 : 9.1) / Math.max(Math.abs(speed), 1);
+    // Ramp into a turn for small corrections, but centre promptly on release
+    // or a change of direction so the car doesn't keep steering past the apex.
+    const returning = target === 0 || car.steer * target < 0;
+    car.steer = approach(car.steer, target, lock * dt * (returning ? 20 : 6.4));
+    const limit = (input.handbrake ? 18 : car.offRoad ? 6.5 : 15) / Math.max(Math.abs(speed), 1);
     const turn = clamp(speed * Math.tan(car.steer) / 2.43, -limit, limit);
-    car.yawRate += (turn - car.yawRate) * (1 - Math.exp(-12 * dt));
-    car.slip += (car.yawRate * (input.handbrake ? 0.45 : 0.065) - car.slip) * (1 - Math.exp(-7 * dt));
+    car.yawRate += (turn - car.yawRate) * (1 - Math.exp(-(returning ? 50 : 24) * dt));
+    car.slip += (car.yawRate * (input.handbrake ? 0.29 : 0.026) - car.slip) * (1 - Math.exp(-12 * dt));
     const heading = car.heading + car.yawRate * dt;
     const next = offset(car, heading - car.slip, 0, speed * dt);
     car.impact = Math.max(0, car.impact - 2.5 * dt);

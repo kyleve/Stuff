@@ -42,6 +42,9 @@ void test('both lanes remain clear of roadside scenery up to the edge barriers',
 
 void test('the whole paved turning circle has road grip, and the lawn beyond it does not', () => {
     assert.ok(bulbs.length > 0);
+    const paved = parked(home);
+    paved.speed = 6;
+    advance(paved, idle, 1 / 120, blocked);
     for (const end of bulbs) {
         const { outward, road } = end.approaches[0];
         for (const d of [6, 10]) {
@@ -49,7 +52,7 @@ void test('the whole paved turning circle has road grip, and the lawn beyond it 
             car.speed = 6;
             advance(car, idle, 1 / 120, blocked);
             assert.equal(car.offRoad, d === 10, road.name);
-            if (d === 6) assert.ok(car.speed > 5.99, road.name);
+            if (d === 6) assert.equal(car.speed, paved.speed, road.name);
         }
     }
 });
@@ -105,6 +108,33 @@ void test('steering turns the other way in reverse and does not pivot a parked c
         car.speed = direction * 5;
         advance(car, { ...idle, right: true }, 0.1, blocked);
         assert.equal(Math.sign(car.heading - home.heading), direction);
+    }
+});
+
+const straight = destinations.find(d => d.name === 'Prince of Wales Drive')!.pose;
+
+void test('the GT gets to 100 km/h in about six seconds and stops within 32 m on pavement', () => {
+    const car = parked(straight);
+    for (let i = 0; i < 60; i++) advance(car, { ...idle, throttle: true }, 0.1, blocked);
+    assert.ok(car.speed * 3.6 > 98 && car.speed * 3.6 < 102);
+    const before = car.trip;
+    for (let i = 0; i < 22; i++) advance(car, { ...idle, brake: true }, 0.1, blocked);
+    assert.equal(car.speed, 0);
+    assert.ok(car.trip - before < 32 && !car.offRoad && !car.impact);
+});
+
+void test('a tap makes a small correction while a held turn mostly happens before release', () => {
+    for (const side of ['left', 'right']) {
+        for (const frames of [9, 36]) {
+            const car = parked(straight);
+            car.speed = 50 / 3.6;
+            const degrees = () => (car.heading - straight.heading) * 180 / Math.PI * (side === 'left' ? -1 : 1);
+            for (let i = 0; i < frames; i++) advance(car, { ...idle, [side]: true }, 1 / 120, blocked);
+            const held = degrees();
+            for (let i = 0; i < 60; i++) advance(car, idle, 1 / 120, blocked);
+            if (frames === 9) assert.ok(degrees() > 0.5 && degrees() < 2);
+            else assert.ok(held > 10 && degrees() - held < 3);
+        }
     }
 });
 
