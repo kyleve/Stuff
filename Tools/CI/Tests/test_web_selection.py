@@ -646,6 +646,40 @@ class WorkspaceDiscoveryTests(unittest.TestCase):
                     )
                     self.assertFalse(plan["fallback"])
 
+                    from Tools.CI.Sources.ci_declarations import Declarations
+                    from Tools.CI.Sources.ci_affected import AffectedModules
+                    from Tools.CI.Sources.ci_inventory import Inventory
+
+                    roles = {"target": base, "merge": checkout, "head": head}
+                    inventory = Inventory(self.root)
+                    edges = {}
+                    tools = tool_comparison(
+                        self.root,
+                        [style],
+                        *roles.values(),
+                        inventory=inventory,
+                        edges=edges,
+                    )
+                    index = AffectedModules(
+                        inventory, roles, "head", Declarations({}), web_edges=edges
+                    )
+                    row = {"kind": "independent"}
+                    if tools["scopes"].get(style) == "installer HTML":
+                        row.update(
+                            generated="installer HTML",
+                            chains={
+                                "ToolsSnapshotTests": ["installer HTML", "snapshot"]
+                            },
+                        )
+                    reasons = index.select([style], native={style: row}).reasons[style]
+                    self.assertIn("site:" + site.lower(), reasons)
+                    self.assertEqual("site:installerkit" in reasons, imported)
+                    self.assertEqual("ToolsSnapshotTests" in reasons, imported)
+                    if imported:
+                        link = reasons["ToolsSnapshotTests"][0]
+                        self.assertEqual(link["source"], reader)
+                        self.assertEqual(set(link["roles"]), {"target", "merge"})
+
     def test_second_consumer_and_pinned_sparse_checkout(self):
         fixture = "Apple/Shared/Flyover/Tests/Fixtures/manifest-v1.json"
         self.write(fixture, "{}")

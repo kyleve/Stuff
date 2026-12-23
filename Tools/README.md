@@ -12,6 +12,21 @@ The [public command contract](PublicCommands/Tests/public_command_contract_test.
 
 RegionKit's offline rebuild uses the shared Ruby file transaction helper. [Shared's declaration](Shared/Sources/.ciconfig) includes that check for changes to the whole module. Changes to the separate Python boundary converter still use the GIS environment.
 
+### Comparing affected suites
+
+The active preview remains `./test --explain PATH --json`. The [comparison command](CI/Tests/Support/compare_affected.py) needs a Mac with the prepared toolchain. It computes requirements without launching tests or changing dispatch.
+
+```sh
+mise exec -- python3 -B -m Tools.CI.Tests.Support.compare_affected Tools/Reports/Tests/test_ci_cost.py --json
+mise exec -- python3 -B -m Tools.CI.Tests.Support.compare_affected --base origin/main --json
+```
+
+Pass multiple paths to model one mixed change at HEAD. Omit paths and base to replay each tracked file at HEAD. The base form includes the current local changes. Without `--json` the command prints counts.
+
+Version 1 groups results under `comparisons`. Compare `active.positive` with `proposed.reasons` and `proposed.also` before fallback. The two `only_*` lists show the differences. Inspect `active.origins` and the roles on each proposed link when a change involves multiple revisions. `additional_coverage` lists proposed children absent from current assignments, after expanding aggregate rows and accounting for shared lint. These are forecasts. A proposed `widen` keeps the stated scope broad even if the direct list is short. Proven losses and invalid comparisons exit nonzero.
+
+To exercise the boundary separately, run `python3 -B -m Tools.CI.Tests.Support.isolated Reports NEW_DIRECTORY`. This exports the index without other groups' private tests. Run the group's tests inside that new directory with a clean import path. Keep repository-layout tests in the full checkout.
+
 ## Standalone reports
 
 [Reports/Sources/](Reports/Sources/) contains Python modules that read repository or provider data for people. The weekly CI audit and PR change counts live here. Keep their entry points stable with `python3 -m Tools.ci_cost` and `./pr-change-counts`. Keep tests beside each group under its own `Tests/` directory.
