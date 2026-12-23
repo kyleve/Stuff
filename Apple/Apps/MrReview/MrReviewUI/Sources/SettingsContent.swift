@@ -21,7 +21,7 @@ struct SettingsSummary {
             #if DEBUG
                 case .recordings: nil
             #endif
-            case .updates, .appearance, .recovery, .about: nil
+            case .updates, .appearance, .storage, .recovery, .about: nil
         }
     }
 }

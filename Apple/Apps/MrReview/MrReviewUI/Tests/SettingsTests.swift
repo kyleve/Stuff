@@ -18,6 +18,8 @@ struct SettingsTests {
         #expect(phone.results(for: "pending drafts") == [.page(.savedText)])
         #expect(phone.results(for: "forget mac") == [.forget])
         #expect(phone.results(for: "reset") == [.reset])
+        #expect(phone.results(for: "clear cache") == [.page(.storage)])
+        #expect(phone.results(for: "storage report") == [.page(.storage)])
         #expect(phone.results(for: "  ").isEmpty)
         let local = SettingsCatalog(updates: false, iconTitle: nil, inspect: true)
         #expect(!local.sections.joined().contains(.updates))
