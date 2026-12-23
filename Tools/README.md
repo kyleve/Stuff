@@ -22,7 +22,7 @@ to check individual files.
 Run `mise install` and `mise exec -- npm ci` after a tool-pin change.
 Run `mise exec -- npm run lint` for Python, TypeScript, Astro, and CSS correctness checks.
 Run `mise exec -- npm run test:lint` to verify the lint rules against invalid fixtures.
-The checks cover repository Python and all three web projects. Type-aware ESLint also checks TypeScript tests.
+The checks cover repository Python and all projects under `Web/`. Type-aware ESLint also checks TypeScript tests.
 Ruff targets the supported Python 3.9 command environment. Run `mise exec -- npm run format:python` to format Python files.
 The shared lint command checks formatting without changing files. Keep formatting changes in separate commits.
 CSS uses the standard Stylelint preset. The configuration preserves three Safari-prefixed properties without disabling the prefix rule.

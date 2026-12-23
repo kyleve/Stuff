@@ -163,7 +163,11 @@ class SiteSelectionTests(unittest.TestCase):
                 self.assertEqual(result["worker"]["browser_workspaces"], [])
 
     def test_shared_inputs_unknowns_and_missing_graph_widen(self):
-        all_sites = [FLYOVER_SITE, INSTALLER_SITE, MOSAIC_SITE]
+        declared = json.loads((self.root / "package.json").read_text())["workspaces"]
+        all_sites = sorted(
+            json.loads((self.root / site / "package.json").read_text())["name"]
+            for site in declared
+        )
         for path in (
             "Tools/Web/astro_site.py",
             "package-lock.json",

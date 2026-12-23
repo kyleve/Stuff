@@ -1,4 +1,4 @@
-/** Shared standard rules for both static websites. */
+/** Shared standard rules for the static websites. */
 export default {
     extends: ['stylelint-config-standard'],
     ignoreFiles: ['**/node_modules/**', '**/.build/**', '**/dist/**', '**/.astro/**'],
