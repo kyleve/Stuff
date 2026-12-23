@@ -1,26 +1,19 @@
 """Read complete CircleCI Insights workflow runs for the weekly cost audit."""
 
-from collections import defaultdict
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import date, datetime, timezone
-from functools import cache
 import json
 import re
-from statistics import median
 import subprocess
 from typing import Optional
 from urllib.parse import quote, urlencode
 
 from Tools.circleci_pipeline import uuid
-from Tools.Reports import ci_cost_web
-from Tools.Reports.ci_cost_records import REPOSITORY, circle_records, decision
-from Tools.Reports.ci_cost_selection import Native, jobs_config, selection
 
 
-SETUP = "Select workflows"
 NATIVE = "iOS CI"
-LEGACY = {SETUP, NATIVE}
-PR_WORKFLOWS = LEGACY | {ci_cost_web.WORKFLOW}
+# Older pipelines billed setup and web separately from the required workflow.
+PR_WORKFLOWS = {NATIVE, "Select workflows", "Web CI"}
 
 
 def _api(path, *options):
@@ -70,7 +63,7 @@ def workflows(start, end, project):
             raise ValueError("Invalid or duplicate CircleCI workflow name")
         names.add(name)
 
-    required = set(LEGACY)
+    required = {NATIVE}
     seen = set()
     dates = {"start-date": f"{start}T00:00:00Z", "end-date": f"{end}T00:00:00Z"}
     for name in sorted(names):
@@ -116,24 +109,6 @@ def _pages(fetch):
     raise ValueError("Too many CircleCI run search pages")
 
 
-def _workflow_jobs(pipeline, workflow):
-    # The paged workflows endpoint omits the job list returned by run search.
-    # Only use jobs explicitly attached to both this run and this workflow.
-    def fetch(cursor):
-        params = {"filter[workflow_id]": workflow, "page[limit]": 20}
-        if cursor:
-            params["page[cursor]"] = cursor
-        return _api(f"jobs?{urlencode(params)}")
-
-    items = []
-    for job in _pages(fetch):
-        refs = job["references"]
-        if refs["workflow"]["id"] != workflow or refs["run"]["id"] != pipeline:
-            raise ValueError("CircleCI returned another workflow's job")
-        items.append({**job["attributes"], "id": job["id"]})
-    return {"items": items, "total_count": len(items), "is_truncated": False}
-
-
 def _pipeline_workflows(pipeline, group):
     # Run search only embeds the first five workflows. A frequently retried
     # check can have more, and those retries contribute to the same check.
@@ -163,33 +138,15 @@ class Check:
     credits: int
     elapsed: float
     success: Optional[float]
-    selection: str
     canceled: int = 0
     failed: int = 0
-    control: Optional[float] = None
-    pipeline: str = ""
-    revision: str = ""
-    decisions: tuple = ()
-    complete: bool = False
-    native: Optional[Native] = None
-    web: Optional[ci_cost_web.Web] = None
-    web_credits: int = 0
-
-    @property
-    def comparison(self):
-        if self.native and self.native.comparison:
-            return self.native.comparison, self.web.comparison if self.web else None
 
 
-def _runs(scope, event_type):
-    expression = f'pipeline.event.name == "{event_type}"'
-    if event_type == "api":
-        expression += ' and pipeline.parameters.manual_full_gate == "true"'
-
+def _runs(scope):
     def search(cursor):
         query = {
             "scope": scope,
-            "filter": expression,
+            "filter": 'pipeline.event.name == "pull_request"',
             "include": ["workflows.jobs"],
             "page": {"limit": 20},
         }
@@ -205,11 +162,11 @@ def _runs(scope, event_type):
         started = _time(attrs["created_at"])
         if (
             run["references"]["project"]["id"] not in scope["project_ids"]
-            or event["type"] != event_type
+            or event["type"] != "pull_request"
             or pipeline in seen
             or not _time(scope["from"]) <= started < _time(scope["to"])
         ):
-            raise ValueError(f"Unexpected CircleCI {event_type} pipeline {pipeline}")
+            raise ValueError(f"Unexpected CircleCI pull_request pipeline {pipeline}")
         seen.add(pipeline)
         if attrs.get("current_outcome") == "not_run" and "workflows" not in attrs:
             continue
@@ -225,74 +182,11 @@ def _charges(run, prices, end):
         price = prices.pop(key, None)
         if price is None or price[0] != item["name"]:
             raise ValueError(f"Missing or duplicate CircleCI charge for {key}")
-        if group["is_truncated"] or item.get("jobs", {}).get("is_truncated"):
-            item = {**item, "jobs": _workflow_jobs(run["id"], key)}
         yield item, price[1], price[2]
 
 
-def _clean(charges, required):
-    # A second setup or test attempt would make retries look like savings.
-    return (
-        len(charges) == len(required)
-        and {item["name"] for item, _, status in charges if status == "success"}
-        == required
-    )
-
-
-def _job(workflow, name):
-    try:
-        group = workflow["jobs"]
-        if (
-            group["is_truncated"] is not False
-            or len(group["items"]) != group["total_count"]
-        ):
-            return None
-        [job] = [j for j in group["items"] if j["name"] == name]
-        return uuid(job["id"])
-    except (KeyError, TypeError, ValueError):
-        return None
-
-
-def _identity(pipeline, revision, number):
-    # Run search carries the PR and SHA, but only the pinned pipeline values
-    # identify the base against which this decision was made.
-    values = _api(f"api/v2/pipeline/{uuid(pipeline)}/values")
-    required = {
-        "pipeline.id": pipeline,
-        "pipeline.event.name": "pull_request" if number else "api",
-        "pipeline.git.revision": revision,
-        "pipeline.config.sha": revision,
-        "pipeline.config.repository.name": REPOSITORY,
-    }
-    if not isinstance(values, dict):
-        return None
-    base = ""
-    if number:
-        base = values.get("pipeline.event.github.pull_request.base.sha")
-        if not isinstance(base, str) or not re.fullmatch("[a-f0-9]{40}", base):
-            return None
-        required.update(
-            {
-                "pipeline.event.github.pull_request.number": number,
-                "pipeline.event.github.pull_request.head.sha": revision,
-            }
-        )
-    if any(values.get(key) != value for key, value in required.items()):
-        return None
-    return dict(
-        provider="circleci",
-        repository=REPOSITORY,
-        run=pipeline,
-        pr=str(number) if number else "",
-        base=base,
-        head=revision,
-        checkout=revision,
-    )
-
-
-def _first_success(charges, required, started):
-    if sum(item["name"] == SETUP for item, _, _ in charges) != 1:
-        return None
+def _first_success(charges, started):
+    required = {NATIVE} | {item["name"] for item, _, _ in charges}
     # A web retry may supersede a previous green job while native is still
     # running. Count only a set that was simultaneously successful.
     events = []
@@ -317,100 +211,10 @@ def _first_success(charges, required, started):
     return None
 
 
-def _decisions(items, identity):
-    for workflow, job, data, stages in items:
-        if not identity or not job:
-            yield None
-            continue
-        url = f"https://app.circleci.com/workflow/{workflow}/job/{job}"
-        yield decision(data, {**identity, "attempt": workflow, "job": job}, stages, url)
-
-
-def _diagnostics(workflows, pipeline, revision, number, read):
-    builder, _, _, verifier = jobs_config()["circleci"]["jobs"]
-    setup = None
-    assignment = None
-    diagnostics = []
-    for workflow, _, _ in workflows[SETUP]:
-        job = _job(workflow, "select-workflows")
-        records = (
-            read(job, ("setup-decision.json", "web-assignment.json")) if job else {}
-        )
-        diagnostics.append(
-            (
-                workflow["id"],
-                job,
-                records.get("setup-decision.json"),
-                {"setup", "continuation"},
-            )
-        )
-        if len(workflows[SETUP]) == 1 and job and workflow["jobs"]["total_count"] == 1:
-            if workflow["jobs"]["items"][0].get("outcome") == "succeeded":
-                setup = job
-                assignment = records.get("web-assignment.json")
-    modern = bool(assignment or any(data for _, _, data, _ in diagnostics))
-    # Once setup requests the shared builder, a missing job listing cannot
-    # turn that attempt into a shortcut with complete diagnostics.
-    requires_builder = any(
-        isinstance(record, dict)
-        and record.get("requested_scope") in ("full", "candidate")
-        for _, _, record, _ in diagnostics
-    )
-    for workflow, _, status in workflows[NATIVE]:
-        job = _job(workflow, builder)
-        if (
-            requires_builder
-            or _job(workflow, verifier)
-            or (job and (modern or status != "success"))
-        ):
-            modern = True
-            records = read(job, ("builder-decision.json",)) if job else {}
-            diagnostics.append(
-                (
-                    workflow["id"],
-                    job,
-                    records.get("builder-decision.json"),
-                    {"builder", "inventory", "preflight", "audit"},
-                )
-            )
-    identity = _identity(pipeline, revision, number) if modern else None
-    decisions = list(_decisions(diagnostics, identity))
-    return setup, assignment, identity, decisions
-
-
-def _consistent_diagnostics(records, native):
-    if native is None:
-        return records
-    # If a claimed reason contradicts the verifier, retain the actual
-    # execution counts and drop only the misleading attribution.
-    expected = {}
-    if native.coverage:
-        expected = {
-            "setup": native.coverage["event"]["scope"],
-            "builder": native.coverage["requested"],
-        }
-    elif native.mode in {"Skipped", "Mr Review"}:
-        expected = {"setup": "skip" if native.mode == "Skipped" else "mr_review"}
-    return [
-        None
-        if record
-        and record.stage in expected
-        and record.scope != expected[record.stage]
-        else record
-        for record in records
-    ]
-
-
-def _check(run, started, number, charges, proofs, read):
-    pipeline = run["id"]
-    revision = run["references"]["event"]["attributes"]["vcs"]["revision"]
-    if not re.fullmatch("[a-f0-9]{40}", revision):
-        raise ValueError("Invalid CircleCI revision")
+def _check(started, number, charges):
     elapsed = []
     canceled = failed = total = 0
-    workflows = defaultdict(list)
     for item, credits, status in charges:
-        workflows[item["name"]].append((item, credits, status))
         total += credits
         seconds = (_time(item["ended_at"]) - started).total_seconds()
         if seconds < 0:
@@ -420,92 +224,19 @@ def _check(run, started, number, charges, proofs, read):
             canceled += credits
         elif status != "success":
             failed += credits
-    setup, assignment, identity, decisions = _diagnostics(
-        workflows, pipeline, revision, number, read
-    )
-    base = identity["base"] if identity else None
-    results = [
-        selection(run, workflow, setup, base, read)
-        for workflow, _, _ in workflows[NATIVE]
-    ]
-    modes = {result.mode for result in results}
-    mode = modes.pop() if len(modes) == 1 else "Unknown"
-    web_jobs = workflows[ci_cost_web.WORKFLOW]
-    web = None
-    if (
-        identity
-        and setup
-        and assignment
-        and (not web_jobs or _clean(charges, PR_WORKFLOWS))
-    ):
-        web = ci_cost_web.verified(
-            assignment,
-            dict(
-                revision=revision,
-                pipeline_id=pipeline,
-                setup_job_id=setup,
-                event="pull_request" if number else "api",
-                pr=identity["pr"],
-                base=base,
-            ),
-            web_jobs,
-            proofs,
-            _time,
-            read,
-        )
-    # Older pipelines had no web handoff. Once either provider records one,
-    # only a verified empty assignment can explain a missing web workflow.
-    handoff = assignment is not None or any(
-        proof.get("pipeline_id") == pipeline
-        and proof.get("revision") == revision
-        and proof.get("pr") == str(number)
-        and proof.get("setup_job_id") == setup
-        for proof in proofs
-    )
-    required = PR_WORKFLOWS if web_jobs or (handoff and not web) else LEGACY
-    clean = _clean(charges, required)
-    decisions = _consistent_diagnostics(decisions, results[0] if clean else None)
     return Check(
         started.date(),
         number,
         total,
         max(elapsed),
-        _first_success(charges, required, started),
-        mode,
+        _first_success(charges, started),
         canceled,
         failed,
-        pipeline=pipeline,
-        revision=revision,
-        decisions=tuple(filter(None, decisions)),
-        complete=bool(workflows[SETUP]) and all(decisions),
-        native=results[0] if clean and results[0].coverage else None,
-        web=web if clean else None,
-        web_credits=sum(credits for _, credits, _ in web_jobs),
     )
 
 
-def _controls(scope, prices, end, revisions, read):
-    controls = defaultdict(list)
-    for run, vcs, started in _runs(scope, "api"):
-        if vcs["revision"] not in revisions:
-            continue
-        charges = list(_charges(run, prices, end))
-        if charges:
-            check = _check(run, started, 0, charges, (), read)
-            if (
-                check.selection == "Full"
-                and check.comparison
-                and check.web
-                and check.web.full
-                and check.web.assignment["tree"]
-                == check.native.coverage["event"]["tree"]
-            ):
-                controls[check.comparison].append(check.credits)
-    return {key: median(amounts) for key, amounts in controls.items()}
-
-
-def pr_checks(start, end, project, workflows, *, proofs=()):
-    """Charge setup, native and web work once per PR pipeline, including retries."""
+def pr_checks(start, end, project, workflows):
+    """Charge all validation attempts once per PR pipeline, including retries."""
     project_id = uuid(_api(f"api/v2/project/{project}")["id"])
     scope = {
         "project_ids": [project_id],
@@ -517,28 +248,11 @@ def pr_checks(start, end, project, workflows, *, proofs=()):
         if key in prices:
             raise ValueError(f"Duplicate CircleCI charge for {key}")
         prices[key] = (name, amount, status)
-    # Failed-job reruns can reference a job from a preceding attempt.
-    # Reuse each immutable record only for the duration of this collection.
-    read = cache(circle_records)
-    checks = []
-    for run, vcs, started in _runs(scope, "pull_request"):
+    for run, vcs, started in _runs(scope):
         [pr] = vcs["pull_requests"]
         number = pr["number"]
         if type(number) is not int or number < 1:
             raise ValueError(f"Invalid PR for pipeline {run['id']}")
         charges = list(_charges(run, prices, end))
         if charges:
-            checks.append(_check(run, started, number, charges, proofs, read))
-
-    eligible = [
-        c for c in checks if c.selection == "Affected" and c.comparison and c.web
-    ]
-    controls = (
-        _controls(scope, prices, end, {c.revision for c in eligible}, read)
-        if eligible
-        else {}
-    )
-    for check in checks:
-        if check.selection == "Affected" and check.comparison and check.web:
-            check = replace(check, control=controls.get(check.comparison))
-        yield check
+            yield _check(started, number, charges)

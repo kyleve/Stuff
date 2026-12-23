@@ -59,6 +59,8 @@ December 23 owner answers [Q-01–03, Q-06–07](README.md#questions-and-resolut
 
 Discovery on `04ee60039` listed 1,191 tool cases before removal. Removed the automatic archive filter. The InstallerKit group passed 189 Python and 26 Ruby cases. The narrower archive and workflow checks passed 31 cases. Ran the planner against fixtures only. No distribution was triggered.
 
+Removed the weekly audit’s dependency on selection records, including matched manual controls. All 38 Reports cases passed. GitHub attempt timing and separate CircleCI setup and web charges still appear for earlier weeks. The local mise Python shim has no default outside the checkout. Put the system Python on PATH for the temporary-directory entry point tests.
+
 ## Resume point
 
-Remove the weekly report’s dependency on selection artifacts.
+Replace the coupled workflows and local commands. Start by moving model and target inventories to their owners.
