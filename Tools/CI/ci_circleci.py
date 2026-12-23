@@ -51,7 +51,7 @@ def push_forced(environ):
     return ""
 
 
-def validation_scope(root, environ, merge=None):
+def validation_scope(root, environ):
     event = environ.get("CI_EVENT", "")
     forced = push_forced(environ)
     manual = environ.get("CI_MANUAL_FULL_GATE") == "true"
@@ -98,7 +98,6 @@ def validation_scope(root, environ, merge=None):
         branch=environ.get("CI_BRANCH", ""),
         repository=environ.get("CI_REPOSITORY", ""),
         force=manual,
-        prospective_merge=merge.checkout if merge else None,
     )
     print(decision.reason, file=sys.stderr)
     if decision.violation:
@@ -126,10 +125,7 @@ def validation_scope(root, environ, merge=None):
     return scope, "checked", reason, decision.examples
 
 
-def _merge_checkout(root, environ):
-    number = environ["CI_PR_NUMBER"]
-    base = environ["CI_BASE_SHA"]
-    revision = environ["CI_HEAD_SHA"]
+def _merge_checkout(root, number, base, revision):
     # The merge ref can briefly lag a synchronize event. Never select on a
     # previous merge, even when it has exactly the same tree.
     if not re.fullmatch(r"[1-9][0-9]*", number) or not re.fullmatch(
@@ -161,20 +157,13 @@ def _merge_checkout(root, environ):
                 stderr=subprocess.PIPE,
                 timeout=10,
             ).strip()
-            return web_evidence.pull_merge(
-                root,
-                checkout,
-                pr=number,
-                base_ref=environ["CI_BASE_REF"],
-                base=base,
-                revision=revision,
-            )
+            return checkout, web_evidence.checkout_tree(root, checkout, revision, base)
         except (ValueError, subprocess.SubprocessError):
             if delay == 5:
                 raise
 
 
-def web_assignment(root, environ, selection, merge=None):
+def web_assignment(root, environ, selection):
     from Tools.CI.ci_routing import web_plan
 
     event = environ["CI_EVENT"]
@@ -185,13 +174,7 @@ def web_assignment(root, environ, selection, merge=None):
             raise ValueError("Web assignment head differs from the pipeline")
         pr = environ["CI_PR_NUMBER"]
         base = environ["CI_BASE_SHA"]
-        if environ["CI_BASE_REF"] == "main":
-            # An ordinary PR has no lower merge. Its native selection can
-            # finish independently even if the web merge ref is unavailable.
-            merge = _merge_checkout(root, environ)
-        if merge is None:
-            raise ValueError("Missing verified stack merge")
-        checkout, tree = merge.checkout, merge.tree
+        checkout, tree = _merge_checkout(root, pr, base, revision)
     else:
         checkout = revision
         tree = web_evidence.checkout_tree(root, checkout, revision)
@@ -212,18 +195,18 @@ def web_assignment(root, environ, selection, merge=None):
         preview = web_plan(
             root, base=base, revision=revision, checkout=checkout, selection=selection
         )
-        return web_evidence.assignment(preview, merge=merge, **identity)
+        return web_evidence.assignment(preview, **identity)
 
     try:
-        return assign(selection), checkout
+        return assign(selection)
     except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError):
         if selection == "full":
             raise
         print("Cannot narrow the web assignment. Selecting all sites.", file=sys.stderr)
-        return assign("full"), checkout
+        return assign("full")
 
 
-def web_configuration(root, environ, configuration, scope, reason, merge=None):
+def web_configuration(root, environ, configuration, scope, reason):
     if environ.get("CI_MANUAL_FULL_GATE") == "true":
         selection = "full"
     elif environ.get("CI_EVENT") not in ("push", "pull_request"):
@@ -235,11 +218,10 @@ def web_configuration(root, environ, configuration, scope, reason, merge=None):
         selection = {"full": "full", "candidate": "native", "mr_review": "review"}.get(
             scope, reason
         )
-    plan, checkout = web_assignment(root, environ, selection, merge)
+    plan = web_assignment(root, environ, selection)
     marker = '"__WEB_ASSIGNMENT__"'
-    if configuration.count(marker) != 1 or configuration.count("__WEB_CHECKOUT__") != 1:
+    if configuration.count(marker) != 1:
         raise ValueError("Missing or ambiguous web assignment handoff")
-    configuration = configuration.replace("__WEB_CHECKOUT__", checkout)
     # The full suite inventory can exceed a CircleCI pipeline parameter. Pass
     # one encoded scalar so user-controlled names cannot become config syntax.
     payload = json.dumps(plan, separators=(",", ":"))
@@ -258,13 +240,8 @@ def continue_pipeline(root, environ, transport):
     if not key:
         raise ValueError("Missing continuation key")
     configuration = (root / ".circleci/continue.yml").read_text()
-    merge = None
     try:
-        # For an upper PR, merging just the event base and head locally
-        # omits changes from main. Select against the same merge as Actions.
-        if environ["CI_EVENT"] == "pull_request" and environ["CI_BASE_REF"] != "main":
-            merge = _merge_checkout(root, environ)
-        scope, result, reason, examples = validation_scope(root, environ, merge)
+        scope, result, reason, examples = validation_scope(root, environ)
     except Exception as error:
         # A failed preflight can widen validation, never cancel continuation.
         print(
@@ -279,7 +256,7 @@ def continue_pipeline(root, environ, transport):
         )
     try:
         configuration, web_scope = web_configuration(
-            root, environ, configuration, scope, reason, merge
+            root, environ, configuration, scope, reason
         )
     except Exception as error:
         # Still continue native validation. A worker without a verified checkout

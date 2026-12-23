@@ -81,9 +81,7 @@ def verify_checkout(root, setup, env):
         or setup["event"] != env.get("CI_EVENT")
         or pr
         and (
-            not env.get("CI_BASE_REF")
-            or ("stack_merge" in setup) != (env["CI_BASE_REF"] != "main")
-            or setup["base"] != env.get("CI_BASE_SHA")
+            setup["base"] != env.get("CI_BASE_SHA")
             or setup["revision"] != env.get("CI_HEAD_SHA")
             or setup["pr"] != env.get("CI_PR_NUMBER")
         )
@@ -94,15 +92,9 @@ def verify_checkout(root, setup, env):
     checkout = subprocess.check_output(
         ["git", "rev-parse", "HEAD"], cwd=root, text=True, timeout=10
     ).strip()
-    if "stack_merge" in setup:
-        # The verified commit pins every parent, including the lower PR's merge.
-        env["CI_WEB_TREE"] = evidence.checkout_tree(
-            root, checkout, setup["stack_merge"]
-        )
-    else:
-        env["CI_WEB_TREE"] = evidence.checkout_tree(
-            root, checkout, setup["revision"], setup["base"] if pr else ""
-        )
+    env["CI_WEB_TREE"] = evidence.checkout_tree(
+        root, checkout, setup["revision"], setup["base"] if pr else ""
+    )
     if observation.identity(env) != evidence.worker_identity(
         setup, env["CIRCLE_WORKFLOW_ID"], env["CIRCLE_WORKFLOW_JOB_ID"]
     ):

@@ -51,7 +51,6 @@ jobs:
       CI_BRANCH: << pipeline.git.branch >>
       CI_CHECKOUT_SHA: << pipeline.git.revision >>
       CI_REPOSITORY: << pipeline.config.repository.name >>
-      CI_BASE_REF: << pipeline.event.github.pull_request.base.ref >>
       CI_BASE_SHA: << pipeline.event.github.pull_request.base.sha >>
       CI_HEAD_SHA: << pipeline.event.github.pull_request.head.sha >>
       CI_PR_NUMBER: "<< pipeline.event.github.pull_request.number >>"
@@ -98,8 +97,7 @@ workflows:
       pipeline.config.ref == "refs/heads/main") or
       (pipeline.event.name == "push" and pipeline.git.branch == "main") or
       (pipeline.event.name == "pull_request" and
-      (pipeline.event.github.pull_request.base.ref == "main" or
-      pipeline.event.context.stack.base.ref == "main") and
+      pipeline.event.github.pull_request.base.ref == "main" and
       not (pipeline.event.github.pull_request.title matches /.*NO-CI.*/)) or
       (pipeline.event.name == "api" and
       pipeline.git.branch == "main" and

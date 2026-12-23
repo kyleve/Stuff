@@ -275,6 +275,12 @@ GitHub can build a prospective merge after main has advanced beyond the PR event
 
 The report separates proposed, actual and omitted coverage and identifies any failures. It checks the GitHub merge tree and required steps. A missing report or failed check invalidates the sample. This diagnostic cannot grant a skip or replace a successful workflow.
 
+### Stacked pull requests
+
+[GitHub Actions](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/optimizing-ci-for-stacked-pull-requests) runs CI on every PR in a stack targeting main. CircleCI selects tests only for the bottom PR, which targets main directly. On upper PRs GitHub skips **Web Checks & Tests** because there is no CircleCI assignment to verify. A skipped job provides no evidence for reuse after merging.
+
+Merge from the bottom up. After each merge, check that the next PR targets main and has fresh **iOS CI** and **Web Checks & Tests** results before merging it. The required CircleCI status can block merging several layers together. For an early check of the combined changes, use [manual full validation](#manual-full-validation) on the stack tip.
+
 ### Manual full validation
 
 For a stacked branch or a full comparison, run both providers on the same commit.
@@ -309,8 +315,6 @@ GitHub checks affected concerns on Linux for changes to `.tla`, `.cfg` and `mani
 ### Web checks on CircleCI
 
 CircleCI setup and GitHub's Linux **Web Checks & Tests** job independently [select sites](CI/ci_routing.py) from the same Git inputs. For PRs the worker runs on the prospective merge. [Site selection](CI/web_selection.py) follows workspace files, scripts, fixtures and generated HTML inputs. An unrelated Swift edit needs no web Mac. A shared Flyover fixture can select Flyover, and [installer fixtures](Tests/Fixtures/) can select both the installer site and native snapshots. Changes to the root npm lockfile or uncertain ownership select all sites.
-
-For a [stack targeting main](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/optimizing-ci-for-stacked-pull-requests), each PR gets its own validation. The event names the preceding branch as the base of an upper PR. GitHub instead builds its merge on the preceding PR’s prospective merge, which can include newer changes from main. Both providers check the published PR heads and merges back to main. The [worker](CI/web_worker.py) checks out only the commit selected by setup, even if a newer merge contains identical files. If the stack moves during validation, run both providers again on the updated stack.
 
 **Web CI** runs the [web worker](CI/web_worker.py) on one `m4pro.medium` Mac with a 30-minute budget starting before checkout. The worker installs dependencies once, runs the selected workspaces’ `check` and `test:unit` scripts, and installs browsers only when needed. If both browser suites are selected, Flyover runs first and Subway Mosaic follows on the same Mac. Each site's configured Playwright projects must report results. Configure the worker for any new browser workload.
 

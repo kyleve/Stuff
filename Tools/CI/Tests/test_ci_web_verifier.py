@@ -43,8 +43,6 @@ class WebVerifierTests(unittest.TestCase):
             GITHUB_RUN_ATTEMPT="1",
             GITHUB_SHA=self.checkout,
             CI_BASE_SHA=base,
-            CI_BASE_REF="main",
-            CI_STACK_BASE_SHA="",
             CI_HEAD_SHA=revision,
             CI_PR_NUMBER=pr,
             CI_SELECTION="tools" if empty else "full",
@@ -189,7 +187,7 @@ class WebVerifierTests(unittest.TestCase):
         self.assertIn(f"commits/{self.env['CI_HEAD_SHA']}/statuses", path)
         return self.statuses
 
-    def verify(self, *, get=None, sleep=None, git=None):
+    def verify(self, *, get=None, sleep=None):
         def plan(root, *, revision, base, checkout, selection):
             self.assertEqual(revision, self.env["CI_HEAD_SHA"])
             self.assertEqual(base, self.env["CI_BASE_SHA"])
@@ -205,8 +203,7 @@ class WebVerifierTests(unittest.TestCase):
         self.progress = StringIO()
         with (
             patch(
-                "subprocess.check_output",
-                side_effect=git or [self.checkout, self.git_tree],
+                "subprocess.check_output", side_effect=[self.checkout, self.git_tree]
             ),
             redirect_stdout(self.progress),
         ):
@@ -220,57 +217,6 @@ class WebVerifierTests(unittest.TestCase):
                 get=get or self.pages.__getitem__,
                 download=self.artifacts.__getitem__,
             )
-
-    def test_stack_requires_the_same_branch_root_merge_and_attempt_even_when_empty(
-        self,
-    ):
-        for empty in (False, True):
-            with self.subTest(empty=empty):
-                self.use_event("pull_request", empty=empty)
-                branch = "feature/lower"
-                trunk, lower = "1" * 40, "2" * 40
-                base, head = self.env["CI_BASE_SHA"], self.env["CI_HEAD_SHA"]
-                self.env.update(CI_BASE_REF=branch, CI_STACK_BASE_SHA=trunk)
-                self.values["pipeline.event.github.pull_request.base.ref"] = branch
-                self.values["pipeline.event.context.stack.base.ref"] = "main"
-                for artifact in self.artifacts.values():
-                    artifact["stack_merge"] = self.checkout
-                refs = f"""{trunk} refs/heads/main
-{base} refs/heads/{branch}
-{base} refs/pull/807/head
-{lower} refs/pull/807/merge
-{head} refs/pull/808/head
-{self.checkout} refs/pull/808/merge"""
-
-                def verify():
-                    git = [
-                        self.checkout,
-                        refs,
-                        f"{'c' * 40} {lower} {head}",
-                        f"{'a' * 40} {trunk} {base}",
-                    ]
-                    return self.verify(git=git)
-
-                self.assertTrue(verify()["verified"])
-                for key in (
-                    "pipeline.event.github.pull_request.base.ref",
-                    "pipeline.event.context.stack.base.ref",
-                ):
-                    with (
-                        patch.dict(self.values, {key: "another"}),
-                        self.assertRaises(ValueError),
-                    ):
-                        verify()
-                for artifact in self.artifacts.values():
-                    for field in ("stack_merge", "tree"):
-                        with (
-                            patch.dict(artifact, {field: "f" * 40}),
-                            self.assertRaises(ValueError),
-                        ):
-                            verify()
-                self.env["GITHUB_RUN_ATTEMPT"] = "2"
-                with self.assertRaisesRegex(ValueError, "Wrong GitHub attempt"):
-                    verify()
 
     def test_public_assignment_and_observed_worker_match(self):
         for event in ("pull_request", "push", "workflow_dispatch", "schedule"):
