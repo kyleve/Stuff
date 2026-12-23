@@ -16,8 +16,9 @@ from Tools.CI.Sources import ci_observation, web_evidence
 from Tools.CI.Sources.ci_changes import Decision, path_inputs
 from Tools.CI.Sources.ci_decision import record_classification
 from Tools.repository import repository_root
-from Tools.CI.Tests.ci_test_support import GitRepository
-from Tools.Tests.model_fixture import write_model
+from Tools.Tests.Support.git_repository import GitRepository
+from Tools.Tests.Support.model_fixture import write_model
+from Tools.Tests.Support.xcode_command import XcodeCommandFixture
 
 
 class CIWorkflowTests(unittest.TestCase):
@@ -143,8 +144,6 @@ class CIWorkflowTests(unittest.TestCase):
         )
 
     def test_host_success_cannot_hide_a_missing_failed_or_stale_child(self):
-        from Tools.Testing.Tests.test_xcode_command_contracts import XcodeCommandFixture
-
         with tempfile.TemporaryDirectory(prefix="observed wrapper ü ") as directory:
             fixture = XcodeCommandFixture(directory)
             outputs = Decision("native", "").outputs() | {"verified": "success"}

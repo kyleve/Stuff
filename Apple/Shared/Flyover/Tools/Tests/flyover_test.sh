@@ -38,7 +38,7 @@ if [ "$#" -ne 2 ] || [ "${1-}" != --only ] || [ "${2-}" != "$expected" ]; then
     echo "unexpected capture runner arguments: $*" >&2
     exit 64
 fi
-(cd "$FLYOVER_TEST_ROOT" && python3 -m Tools.Flyover.Tests.Support.flyover_capture)
+(cd "$FLYOVER_TEST_ROOT" && python3 -m Tools.Tests.Support.flyover_capture)
 if [ -n "${FLYOVER_RACE_DESTINATION:-}" ]; then
     mkdir -p "$FLYOVER_RACE_DESTINATION"
     printf '%s\n' retained >"$FLYOVER_RACE_DESTINATION/retained"

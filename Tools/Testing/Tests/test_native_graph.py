@@ -6,11 +6,12 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools.CI.Tests.ci_test_support import GitRepository
+from Tools.Tests.Support.git_repository import GitRepository
 from Tools.InstallerKit.Sources import installer_dependencies
 from Tools.Testing.Sources.native_graph import attribution_configs, family_bundles
 from Tools.Testing.Sources.test_selection import Graph
-from Tools.Testing.Tests.test_test_selection import SelectionCommandFixture, manifests
+from Tools.Testing.Tests.test_test_selection import SelectionCommandFixture
+from Tools.Tests.Support.native_manifests import manifests
 
 
 STAMP = "Apple/Apps/Fourth/App/Scripts/stamp.sh"

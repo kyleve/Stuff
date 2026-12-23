@@ -3,7 +3,6 @@
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -11,9 +10,8 @@ import unittest
 from unittest.mock import patch
 
 from Tools.InstallerKit.Sources.installer_setup import SetupFailure, setup
-from Tools.repository import repository_root
+from Tools.Tests.Support.checkout import copy_inputs
 
-ROOT = repository_root(__file__)
 SHA = "a" * 40
 
 
@@ -22,22 +20,7 @@ class InstallerSetupTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name).resolve() / "checkout with spaces ü"
-        for name in (
-            "signing",
-            "Tools/repository.rb",
-            "Tools/repository.py",
-            "Tools/InstallerKit/Sources/signing_command.rb",
-            "Tools/InstallerKit/Sources/installer_setup.py",
-            "Tools/InstallerKit/Sources/installer_apps.py",
-            "Tools/InstallerKit/Sources/installer_setup_credentials.py",
-            "Tools/InstallerKit/Sources/installer_setup_pr.py",
-            ".github/installer-apps.json",
-        ):
-            destination = self.root / name
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(ROOT / name, destination)
-        for module in (ROOT / "Tools/InstallerKit/Sources").glob("*.py"):
-            shutil.copy2(module, self.root / "Tools/InstallerKit/Sources" / module.name)
+        copy_inputs(__file__, self.root)
         (self.root / ".git").mkdir()
         (self.root / "ide").touch()
         self.source = self.root / "source checkout ü"

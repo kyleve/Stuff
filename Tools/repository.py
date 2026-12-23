@@ -22,6 +22,7 @@ APP_PROJECT_MANIFEST = Path("Apps/Project.swift")
 TEST_PROJECT_MANIFEST = Path("Tests/Project.swift")
 TEST_SUITES = Path("Tuist/ProjectDescriptionHelpers/TestSuites.swift")
 PROJECT_MANIFESTS = (APP_PROJECT_MANIFEST, TEST_PROJECT_MANIFEST)
+FIXTURE_INPUTS = ".inputs.txt"
 
 DOCUMENTATION_SUFFIXES = {".md", ".markdown"}
 # Markdown here can be rendered content or a test/build input.
@@ -66,6 +67,23 @@ def repository_root(source_file):
         if marker.is_dir() or marker.is_file():
             return directory
     raise FileNotFoundError(f"Cannot find a Git checkout containing {source_file}")
+
+
+def fixture_inputs(source: str) -> list[str]:
+    """Read the repository paths copied by the Python fixture beside this list."""
+    paths = source.splitlines()
+    if not paths or len(paths) != len(set(paths)):
+        raise ValueError("Expected a nonempty list of distinct fixture inputs")
+    for path in paths:
+        file = PurePosixPath(path)
+        if (
+            not file.parts
+            or file.is_absolute()
+            or ".." in file.parts
+            or file.as_posix() != path
+        ):
+            raise ValueError(f"Invalid fixture input: {path!r}")
+    return paths
 
 
 def test_group(path):

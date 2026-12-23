@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools.CI.Tests.ci_test_support import GitRepository
-from Tools.Tests.model_fixture import write_model
+from Tools.Tests.Support.git_repository import GitRepository
+from Tools.Tests.Support.model_fixture import write_model
 from Tools.TLA.Sources.tla_selection import affected_models, validate_models
 
 

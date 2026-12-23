@@ -16,7 +16,7 @@ from Tools.Testing.Sources.native_graph import (
     read_projects,
     target_sources,
 )
-from Tools.Testing.Tests.test_test_selection import manifests
+from Tools.Tests.Support.native_manifests import manifests
 
 
 def swift_imports(paths):

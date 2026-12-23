@@ -2,7 +2,7 @@ from copy import deepcopy
 import unittest
 
 from Tools.InstallerKit.Sources.installer_site_data import prepare_site
-from Tools.InstallerKit.Tests.Fixtures.installer_update_fixtures import (
+from Tools.InstallerKit.Fixtures.installer_update_fixtures import (
     catalog,
     multiple_apps,
     site_scenarios,

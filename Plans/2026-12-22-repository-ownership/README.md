@@ -253,7 +253,7 @@ For this inventory, count each direct input and reader file pair once in `_Consu
 | Between the three websites | Zero direct references. The shared stylesheet was a [test example](../../Tools/CI/Tests/test_web_selection.py). | Wait for an actual shared resource before creating a shared web library. |
 | Between a website and the rest of the repository | Ten genuine file reads or commands and four incidental mentions. | Comments, error messages and lint probes can create spurious dependencies. |
 
-The counts describe what the scanner found. They cannot establish completeness. The [CI fixture](../../Tools/CI/Tests/ci_test_support.py) and the [command test fixture](../../Tools/Testing/Tests/test_xcode_command_contracts.py) copy files that it missed. A temporary Gemfile in a [scanner test](../../Tools/CI/Tests/test_tool_consumers.py) also makes CI look like a Bundler consumer. An absent edge alone cannot justify dropping a check.
+The counts describe what the scanner found. They cannot establish completeness. The [CI fixture](../../Tools/Tests/Support/git_repository.py) and the [command test fixture](../../Tools/Testing/Tests/test_xcode_command_contracts.py) copy files that it missed. A temporary Gemfile in a [scanner test](../../Tools/CI/Tests/test_tool_consumers.py) also makes CI look like a Bundler consumer. An absent edge alone cannot justify dropping a check.
 
 The [public command contract](../../Tools/PublicCommands/Tests/public_command_contract_test.rb) is another example. Editing `Tools/Environments/Sources/worktree_cleanup.py` reaches that test through `worktree`. Its location selects the Shared group, which also selects CircleCI helpers, snapshot shards and lint-rule checks. That does not establish that all three checks depend on worktree cleanup.
 
@@ -548,7 +548,7 @@ Revisit when the next app needs a change to shared tooling. Trace one change fro
 
 ### Q-17
 
-**Who owns the example release catalogs?** Status is `closed` for R-22. A maintainer can see how the install page handles a failed PR build without publishing an app. [Python test helpers](../../Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py) make nine fictional catalogs. [Local previews](../../Tools/InstallerKit/Sources/installer_site_preview.py), the [website test](../../Web/InstallerKit/tests/site-data.test.ts) and [WebKit snapshots](../../Tools/Tests/Fixtures/installer_update_site_snapshots.py) use the same examples. On December 22 the owner chose to move the builders to InstallerKit and keep one shared set of examples. This keeps the Python-to-website handoff under test and avoids a second copy to refresh. See [the migration](13-module-boundaries.md#steps).
+**Who owns the example release catalogs?** Status is `closed` for R-22. A maintainer can see how the install page handles a failed PR build without publishing an app. [Python test helpers](../../Tools/InstallerKit/Fixtures/installer_update_fixtures.py) make nine fictional catalogs. [Local previews](../../Tools/InstallerKit/Sources/installer_site_preview.py), the [website test](../../Web/InstallerKit/tests/site-data.test.ts) and [WebKit snapshots](../../Tools/Tests/Fixtures/installer_update_site_snapshots.py) use the same examples. On December 22 the owner chose to move the builders to InstallerKit and keep one shared set of examples. This keeps the Python-to-website handoff under test and avoids a second copy to refresh. See [the migration](13-module-boundaries.md#steps).
 
 ### Q-18
 

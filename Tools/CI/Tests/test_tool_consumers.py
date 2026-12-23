@@ -77,6 +77,43 @@ class ToolComparisonTests(unittest.TestCase):
         result = tool_comparison(self.root, [path], base, ":worktree")
         self.assertIn(f"Missing tool input: {path}", result["uncertainty"])
 
+    def test_fixture_inputs_follow_the_list_in_each_checkout(self):
+        fixture = "Tools/Tests/Support/prices.py"
+        manifest = "Tools/Tests/Support/prices.inputs.txt"
+        self.write(READER, "from Tools.Tests.Support.prices import checkout")
+        self.write(fixture, "def checkout(): pass")
+        self.write(manifest, REPORT)
+        before = self.tree()
+        replacement = "Tools/Other/Sources/unit prices.json"
+        self.write(replacement, "{}")
+        self.write(manifest, replacement)
+        edges = {}
+        result = tool_comparison(
+            self.root, [REPORT, replacement, manifest], before, ":worktree", edges=edges
+        )
+        self.assertFalse(result["uncertainty"])
+        for path in (REPORT, replacement, manifest):
+            self.assertEqual(
+                result["chains"][path]["group:Reader"], [path, fixture, READER]
+            )
+        self.assertEqual(edges[REPORT, fixture][manifest, "fixture"], {before})
+        self.assertEqual(
+            edges[replacement, fixture][manifest, "fixture"], {":worktree"}
+        )
+
+        for invalid in (
+            "",
+            "../outside",
+            "/absolute",
+            "missing",
+            REPORT + "\n" + REPORT,
+        ):
+            with self.subTest(invalid=invalid):
+                self.write(manifest, invalid)
+                result = tool_comparison(self.root, [REPORT])
+                self.assertIn(manifest, " ".join(result["uncertainty"]))
+                self.assertEqual(result["groups"], sorted(result["inventory"]))
+
     def test_region_compiler_inputs_follow_the_exporter_in_both_trees(self):
         from Tools.CI.Sources.ci_paths import REGION_COMPILER, REGION_KIT
 

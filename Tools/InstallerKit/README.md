@@ -218,7 +218,8 @@ New apps reuse publication and update logic. They do not need another site or a 
 Python owns catalog validation and install manifests. Astro renders the pages from validated input.
 Use the [installer workspace build](../../Web/InstallerKit/README.md#production-build) for the app library, feed, manifests and assets.
 The [Pages command](../Pages/README.md) accepts the same local inputs when you also need Station Type and other registered sites.
-Local previews and WebKit snapshots share deterministic catalogs and the production templates.
+The [catalog builders](Fixtures/installer_update_fixtures.py) supply Pages tests and nine scenarios for local previews, web tests and WebKit snapshots.
+The snapshot cache tracks these fixtures and excludes private tests under `Tests/`.
 WebKit retains every page state at phone baseline. Index, app, and channel layouts
 cover both appearances and tablet; selected status pages add dark or tablet checks.
 

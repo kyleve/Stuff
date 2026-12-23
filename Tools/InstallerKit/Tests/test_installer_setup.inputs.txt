@@ -1,0 +1,14 @@
+.github/installer-apps.json
+Tools/InstallerKit/Sources/github_api.py
+Tools/InstallerKit/Sources/github_releases.py
+Tools/InstallerKit/Sources/installer_apps.py
+Tools/InstallerKit/Sources/installer_distribution.py
+Tools/InstallerKit/Sources/installer_installation.py
+Tools/InstallerKit/Sources/installer_requests.py
+Tools/InstallerKit/Sources/installer_setup.py
+Tools/InstallerKit/Sources/installer_setup_credentials.py
+Tools/InstallerKit/Sources/installer_setup_pr.py
+Tools/InstallerKit/Sources/signing_command.rb
+Tools/repository.py
+Tools/repository.rb
+signing

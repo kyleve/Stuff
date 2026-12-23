@@ -23,7 +23,7 @@ from Tools.InstallerKit.Sources.installer_update_site import (
 )
 from Tools.Web.Sources.astro_site import build_directory, write_site
 from Tools.repository import repository_root
-from Tools.InstallerKit.Tests.Fixtures.installer_update_fixtures import (
+from Tools.InstallerKit.Fixtures.installer_update_fixtures import (
     catalog,
     multiple_apps,
     FEED_URL,

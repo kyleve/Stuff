@@ -3,11 +3,9 @@
 import json
 import unittest
 
-from Tools.Testing.Tests.test_test_selection import (
-    Graph,
-    SelectionCommandFixture,
-    manifests,
-)
+from Tools.Testing.Sources.test_selection import Graph
+from Tools.Testing.Tests.test_test_selection import SelectionCommandFixture
+from Tools.Tests.Support.native_manifests import manifests
 
 
 class ShortcutTests(unittest.TestCase):

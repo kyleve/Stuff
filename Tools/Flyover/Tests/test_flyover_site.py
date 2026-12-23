@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 from Tools.Flyover.Sources import flyover_site
 from Tools.Flyover.Sources.flyover_manifest import validate_artifact
-from Tools.Flyover.Tests.Support.flyover_test_support import create_flyover_artifact
+from Tools.Tests.Support.flyover_test_support import create_flyover_artifact
 
 
 class FlyoverSiteTests(unittest.TestCase):

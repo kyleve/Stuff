@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import tempfile
 
-from Tools.repository import repository_root
+from Tools.Tests.Support.checkout import copy_inputs
 
 
 class GitRepository:
@@ -15,47 +15,7 @@ class GitRepository:
         self.git("init", "-b", "main")
         self.git("config", "user.name", "CI Test")
         self.git("config", "user.email", "ci@example.test")
-        source = repository_root(__file__)
-        for name in (
-            "CI/Sources/ci_actions_evidence",
-            "CI/Sources/ci_changes",
-            "CI/Sources/ci_decision",
-            "CI/Sources/ci_declarations",
-            "CI/Sources/ci_inventory",
-            "CI/Sources/ci_origins",
-            "CI/Sources/ci_followup",
-            "CI/Sources/ci_paths",
-            "CI/Sources/ci_routing",
-            "CI/Sources/ci_web_verifier",
-            "InstallerKit/Sources/installer_apps",
-            "InstallerKit/Sources/installer_inputs",
-            "Pages/Sources/sites",
-            "CI/Sources/ci_circleci",
-            "CI/Sources/ci_circleci_policy",
-            "CI/Sources/ci_merge_validation",
-            "CI/Sources/ci_native_evidence",
-            "CI/Sources/ci_nightly",
-            "CI/Sources/ci_observation",
-            "CI/Sources/ci_suites",
-            "CI/Sources/web_selection",
-            "CI/Sources/web_evidence",
-            "CI/Sources/tool_consumers",
-            "CI/Sources/ci_controls",
-            "Shared/Sources/circleci_pipeline",
-            "repository",
-            "Testing/Sources/tool_tests",
-            "Testing/Sources/test_selection",
-            "Testing/Sources/native_graph",
-            "TLA/Sources/tla_check",
-            "TLA/Sources/tla_selection",
-        ):
-            target = self.root / f"Tools/{name}.py"
-            target.parent.mkdir(exist_ok=True, parents=True)
-            shutil.copyfile(source / f"Tools/{name}.py", target)
-        shutil.copyfile(
-            source / "Tools/CI/ci-validation-jobs.json",
-            self.root / "Tools/CI/ci-validation-jobs.json",
-        )
+        copy_inputs(__file__, self.root)
         self.write(".circleci/continue.yml", "version: 2.1\n")
         self.write("Apple/Apps/MrReview/Tools/test.rb", "# host suite\n")
         self.write("README.md", "Original documentation\n")

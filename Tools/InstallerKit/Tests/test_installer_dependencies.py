@@ -11,12 +11,12 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools.CI.Tests.ci_test_support import GitRepository
+from Tools.Tests.Support.git_repository import GitRepository
 from Tools.InstallerKit.Sources import installer_dependencies as selection
 from Tools.InstallerKit.Sources import installer_distribution as distribution
 from Tools.InstallerKit.Sources.installer_apps import load_apps
 from Tools.InstallerKit.Sources.installer_update_feed import GitHubUpdateFeed
-from Tools.InstallerKit.Tests.Fixtures.installer_update_fixtures import (
+from Tools.InstallerKit.Fixtures.installer_update_fixtures import (
     FEED_URL,
     REPO,
     catalog,

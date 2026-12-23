@@ -11,7 +11,7 @@ from Tools.Flyover.Sources.flyover_bundle import (
     unpack_bundle,
     validate_bundle,
 )
-from Tools.Flyover.Tests.Support.flyover_bundle_support import SHA, create_bundle
+from Tools.Tests.Support.flyover_bundle_support import SHA, create_bundle
 
 
 class FlyoverBundleTests(unittest.TestCase):

@@ -13,11 +13,12 @@ from unittest.mock import patch
 
 from Tools.Flyover.Sources import flyover_pages
 from Tools.Flyover.Sources.flyover_bundle import pack_bundle
-from Tools.Flyover.Tests.Support.flyover_bundle_support import SHA, create_bundle
+from Tools.Tests.Support.flyover_bundle_support import SHA, create_bundle
 from Tools.Pages.Sources import build
 from Tools.Pages.Sources.sites import publication_sites
+from Tools.Tests.Support.checkout import copy_inputs
 from Tools.repository import repository_root
-from Tools.InstallerKit.Tests.Fixtures.installer_update_fixtures import (
+from Tools.InstallerKit.Fixtures.installer_update_fixtures import (
     FEED_URL,
     REPO,
     catalog,
@@ -163,10 +164,7 @@ writeFileSync(directory + '/index.html', '<link rel="stylesheet" href="' + new U
     def test_registered_fourth_site_with_the_installer_editor_and_flyover(self):
         # Use the checkout's real installer and editor without modifying its registration.
         (self.root / "Tools").symlink_to(ROOT / "Tools")
-        shutil.copyfile(
-            ROOT / "Web/SubwayMosaic/package.json", self.editor / "package.json"
-        )
-        shutil.copyfile(ROOT / "Web/SubwayMosaic/build.py", self.editor / "build.py")
+        copy_inputs(__file__, self.root)
         for feed, value, prefix in (
             ("https://install.example/updates.json", EMPTY, "/"),
             (FEED_URL, catalog(), "/Stuff/"),

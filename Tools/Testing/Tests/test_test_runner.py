@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools.Tests.model_fixture import write_model
+from Tools.Tests.Support.model_fixture import write_model
 from Tools.Testing.Tests.test_test_selection import SelectionCommandFixture
 
 

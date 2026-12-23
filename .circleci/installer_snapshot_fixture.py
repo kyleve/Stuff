@@ -14,7 +14,6 @@ import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from Tools.InstallerKit.Sources.installer_inputs import (
-    CATALOG_FIXTURES,
     installer_web_input,
     registered_artwork,
 )
@@ -55,9 +54,6 @@ def input_digest(root):
         cwd=root,
     )
     tracked = {os.fsdecode(name) for name in names.split(b"\0") if name}
-    # Git applies exclusions after positive pathspecs. These scenarios are
-    # shared with the native renderer even though private tests are excluded.
-    tracked.add(CATALOG_FIXTURES)
     # Another workspace can supply rendered bytes. Keep the existing global
     # manifest inputs even if their workspace contributes no source files.
     web = {

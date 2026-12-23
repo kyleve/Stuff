@@ -1,6 +1,6 @@
 import json
 
-from Tools.Flyover.Tests.Support.flyover_test_support import create_flyover_artifact
+from Tools.Tests.Support.flyover_test_support import create_flyover_artifact
 
 
 SHA = "a" * 40

@@ -15,7 +15,7 @@ and the [repository rules](../../AGENTS.md).
 - Render app names and commit subjects as escaped text. Never pass catalog text to `set:html`.
 - Use the [workspace build](README.md#production-build) for the installer. Keep previews and snapshots independent of [Pages](../../Tools/Pages/README.md) and the other sites.
   Keep generated files isolated so previews and snapshot builds can run concurrently.
-- Share fixture catalogs with `../../Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py`.
+- Share fixture catalogs with `../../Tools/InstallerKit/Fixtures/installer_update_fixtures.py`.
   Snapshots must consume the production build, including its emitted CSS and artwork.
 - Pin dependencies in the root npm workspace and commit its lockfile. Run the type check,
   retained installer tests, and `./test ToolsSnapshotTests --review` after presentation changes.

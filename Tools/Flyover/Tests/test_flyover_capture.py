@@ -7,10 +7,10 @@ import unittest
 import zipfile
 
 from Tools.Flyover.Sources.flyover_apps import load_app
-from Tools.Flyover.Tests.Support.flyover_bundle_support import SHA
-from Tools.Flyover.Tests.Support.flyover_test_support import create_flyover_artifact
-from Tools.Testing.Tests.test_xcode_command_contracts import XcodeCommandFixture
-from Tools.repository import repository_root
+from Tools.Tests.Support.checkout import copy_inputs
+from Tools.Tests.Support.flyover_bundle_support import SHA
+from Tools.Tests.Support.flyover_test_support import create_flyover_artifact
+from Tools.Tests.Support.xcode_command import XcodeCommandFixture
 
 
 class FlyoverCaptureTests(unittest.TestCase):
@@ -18,13 +18,7 @@ class FlyoverCaptureTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory(prefix="flyover-capture-")
         self.addCleanup(temporary.cleanup)
         self.fixture = fixture = XcodeCommandFixture(temporary.name)
-        fixture._copy("flyover")
-        fixture._copy(".github/flyover-apps.json")
-        repository = repository_root(__file__)
-        for source in (repository / "Tools/Flyover/Sources").glob("*.py"):
-            fixture._copy(str(source.relative_to(repository)))
-        fixture._copy("Tools/Flyover/Tests/Support/flyover_capture.py")
-        fixture._copy("Tools/Flyover/Tests/Support/flyover_test_support.py")
+        copy_inputs(__file__, fixture.root)
         self.identifier = load_app("where").test_identifier
         (fixture.root / "Tests/Project.swift").write_text(
             'unitTests(name: "WhereUISnapshotTests", sources: .paths(["//Apple/Apps/Where/UI/SnapshotTests/**"])),\n'
@@ -50,7 +44,7 @@ mise exec -- npm run test:unit --workspace stuff-flyover-site
         capture = fixture.bin / "capture"
         fixture._write_executable(
             capture,
-            "#!/bin/bash\nexec python3 -m Tools.Flyover.Tests.Support.flyover_capture\n",
+            "#!/bin/bash\nexec python3 -m Tools.Tests.Support.flyover_capture\n",
         )
         self.environment = {
             "FAKE_GIT_SHA": SHA,

@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from Tools.Tests.Fixtures import installer_update_site_snapshots as snapshots
-from Tools.InstallerKit.Tests.Fixtures.installer_update_fixtures import (
+from Tools.InstallerKit.Fixtures.installer_update_fixtures import (
     catalog,
     REPO,
     FEED_URL,

@@ -23,15 +23,15 @@ def installer_web_input(path: str, scopes) -> bool:
     )
 
 
-CATALOG_FIXTURES = "Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py"
-
 # These inputs generate ToolsSnapshotTests' HTML through the production Astro site.
 # Other unowned tools conservatively select everything.
 SITE_INPUTS = (
     "Tools/InstallerKit/Sources/installer_update_site.py",
     "Tools/InstallerKit/Sources/installer_site_data.py",
     "Tools/Web/Sources/astro_site.py",
-    CATALOG_FIXTURES,
+    "Tools/InstallerKit/Fixtures/installer_update_fixtures.py",
+    # A comparison can still include the catalog before it moved out of Tests.
+    "Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py",
     "Tools/Tests/Fixtures/installer_update_site_snapshots.py",
     "package.json",
     "package-lock.json",

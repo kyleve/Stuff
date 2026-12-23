@@ -13,7 +13,7 @@ from unittest.mock import Mock, patch
 
 from Tools.InstallerKit.Sources import installer_update_site
 from Tools.InstallerKit.Sources.installer_update_feed import GitHubUpdateFeed
-from Tools.InstallerKit.Tests.Fixtures.installer_update_fixtures import (
+from Tools.InstallerKit.Fixtures.installer_update_fixtures import (
     FEED_URL,
     REPO,
     catalog,

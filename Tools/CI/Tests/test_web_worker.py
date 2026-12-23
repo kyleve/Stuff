@@ -16,7 +16,7 @@ from uuid import uuid4
 from Tools.CI.Sources import ci_observation, web_evidence, web_worker
 from Tools.CI.Sources.ci_changes import classify_diff
 from Tools.CI.Sources.ci_routing import web_plan
-from Tools.CI.Tests.ci_test_support import GitRepository
+from Tools.Tests.Support.git_repository import GitRepository
 from Tools.CI.Sources.web_selection import (
     playwright_projects,
     workspaces,

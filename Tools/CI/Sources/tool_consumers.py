@@ -32,8 +32,10 @@ from Tools.CI.Sources.ci_paths import (
     region_input,
 )
 from Tools.repository import (
+    FIXTURE_INPUTS,
     FLYOVER_WORKSPACE,
     INSTALLER_WORKSPACE,
+    fixture_inputs,
     test_group,
     workspace_guidance,
     workspace_test,
@@ -59,6 +61,8 @@ def _source(path, mode):
             )
         )
         or path in {"package.json", REGION_COMPILER}
+        or "/Tests/" in path
+        and path.endswith(FIXTURE_INPUTS)
         or path.startswith((".circleci/", ".github/workflows/"))
         and path.endswith(".yml")
         or mode == "100755"
@@ -544,12 +548,29 @@ class _Consumers:
         versions = defaultdict(set)
         for tree, _, files in snapshots:
             for path, source in files.items():
-                versions[path, source].add(tree.identity)
+                if path.endswith(FIXTURE_INPUTS):
+                    self._fixture(tree, path, source)
+                else:
+                    versions[path, source].add(tree.identity)
         for (path, source), identities in versions.items():
             key = path, source
             if key not in parsed:
                 parsed[key] = _parse(path, source)
             self._add_source(path, source, sites, parsed[key], identities)
+
+    def _fixture(self, tree, path, source):
+        reader = path.removesuffix(FIXTURE_INPUTS) + ".py"
+        try:
+            inputs = fixture_inputs(source)
+        except ValueError as error:
+            self.problems.add(f"{path}: {error}")
+            return
+        for name in (reader, *inputs):
+            if tree.modes.get(name) not in ("100644", "100755"):
+                self.problems.add(f"{path}: missing or unsafe file {name}")
+        self._edge(path, reader, {tree.identity}, "fixture", path)
+        for name in inputs:
+            self._edge(name, reader, {tree.identity}, "fixture", path)
 
     def _edge(self, target, reader, versions, kind, source=None):
         if not reader.startswith("workspace:"):

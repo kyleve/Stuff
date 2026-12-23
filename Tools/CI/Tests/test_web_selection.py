@@ -21,6 +21,8 @@ FLYOVER_SITE = "stuff-flyover-site"
 MOSAIC_SITE = "stuff-subway-mosaic"
 INSTALLER_SITE = "stuff-installer-site"
 FLYOVER_CSS = "Web/Flyover/src/styles/base.css"
+FLYOVER_ARTIFACT = "Tools/Tests/Support/flyover_test_support.py"
+CATALOG = "Tools/InstallerKit/Fixtures/installer_update_fixtures.py"
 RENDERINGS = "Web/SubwayMosaic/tests/browser/renderings.spec.ts"
 INSTALLER_PAGE = "Web/InstallerKit/src/pages/apps/index.astro"
 NATIVE = "Apple/Apps/Where/WhereCore/Sources/About/BuildInfo.swift"
@@ -40,7 +42,8 @@ class SiteSelectionTests(unittest.TestCase):
             NATIVE,
             REPORT,
             "Tools/Flyover/Sources/flyover_site.py",
-            "Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py",
+            FLYOVER_ARTIFACT,
+            CATALOG,
             "Tools/Web/Sources/astro_site.py",
             "package-lock.json",
             "Web/Flyover/package.json",
@@ -75,6 +78,20 @@ class SiteSelectionTests(unittest.TestCase):
         self.assertEqual(
             [INSTALLER_SITE], web_comparison(self.root, trace, tools)["sites"]
         )
+
+    def test_shared_flyover_artifact_reaches_both_groups_and_the_shell_capture(self):
+        consumers = self.tools["chains"][FLYOVER_ARTIFACT]
+        self.assertIn("group:Flyover", consumers)
+        self.assertIn("group:Pages", consumers)
+        self.assertEqual(
+            consumers["workspace:Web/Flyover"],
+            [
+                FLYOVER_ARTIFACT,
+                "Tools/Tests/Support/flyover_capture.py",
+                "Apple/Shared/Flyover/Tools/Tests/flyover_test.sh",
+            ],
+        )
+        self.assertEqual(self.select(FLYOVER_ARTIFACT)["integrations"], list(FLYOVER))
 
     def test_real_projection_keeps_the_worker_and_only_proven_groups(self):
         from Tools.CI.Sources.ci_suites import assignments, project_consumers
@@ -225,12 +242,11 @@ class SiteSelectionTests(unittest.TestCase):
                 self.assertIn(f"npm:{FLYOVER_SITE}:test:unit", result["assigned"])
 
     def test_cross_root_inputs_include_each_consuming_site(self):
+        self.assertIn("group:InstallerKit", self.tools["chains"][CATALOG])
+        self.assertIn("group:Pages", self.tools["chains"][CATALOG])
         for path, site in (
             ("Tools/Flyover/Sources/flyover_site.py", FLYOVER_SITE),
-            (
-                "Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py",
-                INSTALLER_SITE,
-            ),
+            (CATALOG, INSTALLER_SITE),
             (INSTALLER_PAGE, INSTALLER_SITE),
         ):
             result = self.select(path, kind="owned")

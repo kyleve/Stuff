@@ -7,7 +7,7 @@ from unittest.mock import patch
 from Tools import repository
 from Tools.CI.Sources.ci_declarations import load_declarations, ownership_input
 from Tools.CI.Sources.ci_inventory import Inventory
-from Tools.CI.Tests.ci_test_support import GitRepository
+from Tools.Tests.Support.git_repository import GitRepository
 
 
 class InventoryTests(unittest.TestCase):

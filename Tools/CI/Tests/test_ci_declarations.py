@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from Tools.CI.Sources.ci_declarations import InvalidDeclaration, load_declarations
-from Tools.CI.Tests.ci_test_support import GitRepository
+from Tools.Tests.Support.git_repository import GitRepository
 
 
 BUNDLES = {"ToolsSnapshotTests", "WhereCoreTests", "WhereTests"}

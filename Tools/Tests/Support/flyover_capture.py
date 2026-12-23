@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 
-from Tools.Flyover.Tests.Support.flyover_test_support import (
+from Tools.Tests.Support.flyover_test_support import (
     flyover_manifest_fixture,
     png_fixture,
     write_manifest,

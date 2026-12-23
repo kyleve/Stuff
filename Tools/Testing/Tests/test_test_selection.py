@@ -7,83 +7,12 @@ import sys
 import tempfile
 import unittest
 
-from Tools.repository import repository_root
-from Tools.Tests.model_fixture import write_model
-from Tools.Testing.Tests.test_xcode_command_contracts import XcodeCommandFixture
-
+from Tools.repository import checkout_reader, repository_root, web_workspaces
 from Tools.Testing.Sources.test_selection import Graph
-
-
-def manifests():
-    package = {
-        "products": [{"name": "PublicCore", "targets": ["Core"]}],
-        "targets": [
-            {"name": "Core", "path": "Shared/Core/Sources", "dependencies": []},
-            {
-                "name": "UI",
-                "path": "Shared/UI/Sources",
-                "dependencies": [{"target": ["Core"]}],
-            },
-            {
-                "name": "MacrosTests",
-                "type": "test",
-                "path": "Macros/Tests",
-                "dependencies": [{"byName": ["Core"]}],
-            },
-        ],
-    }
-    package["products"].append({"name": "UI", "targets": ["UI"]})
-    project = """
-func unitTests() -> Target {
-    var dependencies: [TargetDependency] = [
-        .external(name: productDependency),
-        .target(name: "Host"),
-    ]
-    for product in extraPackageProducts {
-        dependencies.append(.external(name: product))
-    }
-    return .target(name: name, dependencies: dependencies)
-}
-let project = Project(
-    targets: addingGroupedLibraryTests(to: [
-        .target(
-            name: "Host",
-            product: .app,
-            sources: .paths(["//Host/Sources/**"]),
-            resources: [.glob(
-                pattern: "//Host/Resources/**",
-            )],
-            dependencies: [.target(name: "Extension")],
-        ),
-        .target(
-            name: "Extension",
-            product: .appExtension,
-            sources: .paths(["//Extension/Sources/**"]),
-            dependencies: [],
-        ),
-"""
-    for name, source, product, extra in [
-        (
-            "CoreTests",
-            "Shared/Core/Tests/**/*.swift",
-            "PublicCore",
-            'resources: [.folderReference(path: "//Shared/Core/Tests/Fixtures")],',
-        ),
-        ("UITests", "Shared/UI/Tests/**", "UI", ""),
-        ("UISnapshotTests", "Shared/UI/SnapshotTests/**", "UI", ""),
-        ("ToolsSnapshotTests", "Tools/SnapshotTests/**", "External", ""),
-    ] + [(f"Other{i}Tests", f"Other/{i}/Tests/**", "External", "") for i in range(11)]:
-        sources = json.dumps("//" + source)
-        if name == "UISnapshotTests":
-            sources += ',\n                "//Shared/UI/Tests/Support/TestStore.swift"'
-        project += f'''        unitTests(
-            name: "{name}",
-            productDependency: "{product}",
-            sources: .paths([{sources}]),
-            {extra}
-        ),
-'''
-    return package, project + "    ]),\n)"
+from Tools.Tests.Support.checkout import copy_input
+from Tools.Tests.Support.model_fixture import write_model
+from Tools.Tests.Support.native_manifests import manifests
+from Tools.Tests.Support.xcode_command import XcodeCommandFixture
 
 
 class SelectionPolicyTests(unittest.TestCase):
@@ -143,6 +72,7 @@ class SelectionPolicyTests(unittest.TestCase):
         for path in (
             "Web/InstallerKit/src/components/EmptyState.astro",
             "Tools/InstallerKit/Sources/installer_update_site.py",
+            "Tools/InstallerKit/Fixtures/installer_update_fixtures.py",
             "Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py",
             "Tools/Tests/Fixtures/installer_update_site_snapshots.py",
             "package-lock.json",
@@ -384,16 +314,13 @@ cat package-fixture.json
         self.git("init", "-q")
         self.git("config", "user.name", "Test")
         self.git("config", "user.email", "test@example.invalid")
-        self.fixture._copy("package.json")
-        for site in json.loads((self.root / "package.json").read_text())["workspaces"]:
-            self.fixture._copy(f"{site}/package.json")
-            if (
-                "test:browser"
-                in json.loads((self.root / site / "package.json").read_text())[
-                    "scripts"
-                ]
-            ):
-                self.fixture._copy(f"{site}/playwright.config.ts")
+        copy_input(self.root, "package.json")
+        workspaces = web_workspaces(checkout_reader(repository_root(__file__)))
+        for workspace in workspaces.values():
+            site = workspace["path"]
+            copy_input(self.root, f"{site}/package.json")
+            if "test:browser" in workspace["scripts"]:
+                copy_input(self.root, f"{site}/playwright.config.ts")
         (self.root / ".gitignore").write_text(
             "home/\ncommands.log\n*.xcresult/\ntest work/\ntemporary files/\n__pycache__/\n"
         )

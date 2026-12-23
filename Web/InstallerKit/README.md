@@ -38,7 +38,7 @@ mise exec -- npm run dev --prefix Web/InstallerKit -- --fixture retired --port 4
 ```
 
 Available fixtures are `full`, `retired`, `empty`, `unavailable-history`, `missing-details`, `preparing`, `failed`, `rebuilding`, and `unpublished`.
-These catalogs also supply the WebKit snapshots.
+The [same catalogs](../../Tools/InstallerKit/Fixtures/installer_update_fixtures.py) also supply the WebKit snapshots.
 
 Build and serve the production output locally:
 

@@ -10,7 +10,7 @@ from Tools.Flyover.Sources.flyover_export import (
     build_environment,
     export_atlas,
 )
-from Tools.Flyover.Tests.Support.flyover_test_support import create_flyover_artifact
+from Tools.Tests.Support.flyover_test_support import create_flyover_artifact
 
 
 class FlyoverExportTests(unittest.TestCase):

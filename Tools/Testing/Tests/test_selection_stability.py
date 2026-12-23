@@ -6,7 +6,7 @@ from unittest.mock import patch
 from Tools import repository
 from Tools.Testing.Sources import test_selection
 from Tools.Testing.Tests.test_test_selection import SelectionCommandFixture
-from Tools.Tests.model_fixture import write_model
+from Tools.Tests.Support.model_fixture import write_model
 
 
 class SelectionStabilityTests(SelectionCommandFixture):

@@ -8,8 +8,9 @@ import sys
 import tempfile
 import unittest
 
+from Tools.Tests.Support.checkout import copy_inputs
 
-ROOT = Path(__file__).resolve().parents[2]
+
 SCRIPT = Path(".circleci/installer_snapshot_fixture.py")
 INSTALLER_CSS = "Web/InstallerKit/src/styles/site.css"
 
@@ -25,26 +26,13 @@ class InstallerSnapshotFixtureCacheTests(unittest.TestCase):
             cwd=self.root,
             check=True,
         )
-        for path in (
-            SCRIPT,
-            Path("Tools/repository.py"),
-            Path("Tools/CI/Sources/ci_declarations.py"),
-            Path("Tools/CI/Sources/ci_inventory.py"),
-            Path("Tools/TLA/Sources/tla_selection.py"),
-            Path("Tools/TLA/Sources/tla_check.py"),
-            Path("Tools/CI/Sources/ci_paths.py"),
-            Path("Tools/CI/Sources/tool_consumers.py"),
-            Path("Tools/InstallerKit/Sources/installer_apps.py"),
-            Path("Tools/InstallerKit/Sources/installer_inputs.py"),
-        ):
-            destination = self.root / path
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(ROOT / path, destination)
-        registry = json.loads((ROOT / ".github/installer-apps.json").read_text())[:1]
+        copy_inputs(__file__, self.root)
+        registry_path = self.root / ".github/installer-apps.json"
+        registry = json.loads(registry_path.read_text())[:1]
         registry[0]["site"].update(icon="art/main.png", darkIcon="art/dark.png")
-        self.write(".github/installer-apps.json", json.dumps(registry))
+        registry_path.write_text(json.dumps(registry))
         self.write(
-            "Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py",
+            "Tools/InstallerKit/Fixtures/installer_update_fixtures.py",
             "# shared catalogs",
         )
         self.write("art/main.png", "light")
@@ -109,14 +97,16 @@ if os.environ.get('FAIL_GENERATOR'):
         before = self.command("key").stdout.strip()
         self.assertRegex(before, r"^[0-9a-f]{64}$")
         self.write("Unrelated.swift", "unrelated")
-        case = self.write("Tools/InstallerKit/Tests/test_site.py", "# tests only")
+        case = self.write("Tools/InstallerKit/Tests/test_site.py", "assert True")
         subprocess.run(["git", "add", case], cwd=self.root, check=True)
         self.write(
             "Web/InstallerKit/.build/render/package.json", "ignored Astro output"
         )
         self.assertEqual(self.command("key").stdout.strip(), before)
+        case.write_text("assert False")
+        self.assertEqual(self.command("key").stdout.strip(), before)
         for name in (
-            "Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py",
+            "Tools/InstallerKit/Fixtures/installer_update_fixtures.py",
             "art/main.png",
             "art/dark.png",
             "Tools/Web/Sources/astro_site.py",

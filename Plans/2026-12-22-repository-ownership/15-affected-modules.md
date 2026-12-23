@@ -49,9 +49,9 @@ Save the current group and test identities, observed setup, [matched previews](1
 
 Move definitions and callers together. Keep test classes and named tests with their owners. Use small importable modules without discoverable test names. Separate unrelated helpers so a Git fixture edit need not select every consumer of Xcode support.
 
-- Extract `manifests` from [Testing's selection tests](../../Tools/Testing/Tests/test_test_selection.py) and `XcodeCommandFixture` from [the command tests](../../Tools/Testing/Tests/test_xcode_command_contracts.py). Move the shared [Git repository helper](../../Tools/CI/Tests/ci_test_support.py) and the setup reused by [CircleCI evidence tests](../../.circleci/Tests/test_compare_selection.py) to `Tools/Tests/Support`. Extract only reused setup and data from test classes. Leave single-group helpers local.
-- Move the [bundle builder used by Pages](../../Tools/Flyover/Tests/Support/flyover_bundle_support.py) with its [artifact helpers](../../Tools/Flyover/Tests/Support/flyover_test_support.py) and [simulated capture](../../Tools/Flyover/Tests/Support/flyover_capture.py). Update the [shell regression](../../Apple/Shared/Flyover/Tools/Tests/flyover_test.sh), [temporary capture checkout](../../Tools/Flyover/Tests/test_flyover_capture.py) and all imports and copied paths. Change a shared artifact helper and prove that Pages, Flyover tools and the shell regression all see the change.
-- Move the [model helper](../../Tools/Tests/model_fixture.py) used by TLA, Testing and CI to shared support. Keep common test data in `Tools/Tests/Fixtures`. The test cases in `Tools/Tests` still belong to the Shared group. A group's own `Tests/Fixtures` stays private unless a specific fixture has public readers. Keep [Flyover's named example](README.md#q-16) with Flyover. Move the [nine InstallerKit builders](README.md#q-17) to `Tools/InstallerKit/Fixtures/` because the preview also uses them. Update the preview, Pages, web and snapshot readers, [input list](../../Tools/InstallerKit/Sources/installer_inputs.py), cache digest, sparse checkouts and documentation together. Changing a private installer assertion must leave the digest alone.
+- Extract `manifests` from [Testing's selection tests](../../Tools/Testing/Tests/test_test_selection.py) and `XcodeCommandFixture` from [the command tests](../../Tools/Testing/Tests/test_xcode_command_contracts.py). Move the shared [Git repository helper](../../Tools/Tests/Support/git_repository.py) and the setup reused by [CircleCI evidence tests](../../.circleci/Tests/test_compare_selection.py) to `Tools/Tests/Support`. Extract only reused setup and data from test classes. Leave single-group helpers local.
+- Move the [bundle builder used by Pages](../../Tools/Tests/Support/flyover_bundle_support.py) with its [artifact helpers](../../Tools/Tests/Support/flyover_test_support.py) and [simulated capture](../../Tools/Tests/Support/flyover_capture.py). Update the [shell regression](../../Apple/Shared/Flyover/Tools/Tests/flyover_test.sh), [temporary capture checkout](../../Tools/Flyover/Tests/test_flyover_capture.py) and all imports and copied paths. Change a shared artifact helper and prove that Pages, Flyover tools and the shell regression all see the change.
+- Move the [model helper](../../Tools/Tests/Support/model_fixture.py) used by TLA, Testing and CI to shared support. Keep common test data in `Tools/Tests/Fixtures`. The test cases in `Tools/Tests` still belong to the Shared group. A group's own `Tests/Fixtures` stays private unless a specific fixture has public readers. Keep [Flyover's named example](README.md#q-16) with Flyover. Move the [nine InstallerKit builders](README.md#q-17) to `Tools/InstallerKit/Fixtures/` because the preview also uses them. Update the preview, Pages, web and snapshot readers, [input list](../../Tools/InstallerKit/Sources/installer_inputs.py), cache digest, sparse checkouts and documentation together. Changing a private installer assertion must leave the digest alone.
 - For fixtures that copy production files into scratch repositories, expose the actual file lists as data read by both the fixture and the inventory. Check the files copied against the lists. Use a normal import or package relationship first. Use one additive declaration close to the owner for a relationship that is otherwise hard to express. Keep [the declaration format](../../Tools/CI/Sources/ci_declarations.py) limited to what it can prove. Naming an extra suite cannot prove a production dependency or a private boundary.
 
 Compare discovery before and after. Check named execution, all-group discovery and the minimal CircleCI checkout. Record any changes in live selection caused by moving files. Retain coverage for old and new paths through the transition.
@@ -116,7 +116,7 @@ On December 22 the owner chose module-level selection and [shared test support w
 ## Progress
 
 - [x] Record expected suites and reproduce the controls.
-- [ ] Move shared code and prove discovery.
+- [x] Move shared code and prove discovery.
 - [ ] Reject private dependencies and record unresolved boundaries.
 - [ ] Compute suite requirements with reasons.
 - [ ] Compare all paths and histories, review differences and hand off to 16.
@@ -129,9 +129,15 @@ The open PR matched the approved revision, with no review feedback outstanding. 
 
 All [four Reports probes](README.md#can-we-tell-which-file-a-test-reads) reproduced on this revision. Emptying the real file failed both readers. The temporary example passed. The [repeatable controls](../../Tools/CI/Tests/test_affected_modules.py) use fictional groups to avoid affecting selection. Require the private owner alone, reject both private reads and retain every consumer of a legal shared input regardless of spelling.
 
+### Shared fixtures
+
+The two checkout builders copy the same 32 and 44 production files through sorted input lists. The Xcode fixture selects CI, Flyover and Testing. The Git fixture selects CI, InstallerKit, TLA and Testing. Architecture now consumes only the small manifest builder. Discovery retained every original test identifier. The [Flyover artifact](../../Tools/Tests/Support/flyover_test_support.py) was deliberately broken in a disposable checkout. Flyover tools, Pages and the shell regression each failed with the injected marker.
+
+The clean shell run passed 17 viewer units. InstallerKit’s Astro check and four units, 345 Python and 29 Ruby tests across Flyover, InstallerKit and Pages, nine cache tests and the focused web, native ownership and sparse fixture checks passed. The active selector broadens a moved Flyover bundle helper to all sites because its old privacy rule no longer matches. Keep that fallback until the comparison justifies a switch.
+
 ## Resume point
 
-Move the shared fixtures and compare discovered case identities with the baseline.
+Prove the import boundaries and run the isolated checkouts.
 
 ## Outcome
 
