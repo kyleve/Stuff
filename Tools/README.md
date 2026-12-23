@@ -207,9 +207,9 @@ A later documentation commit cannot hide an earlier code change in the PR.
 An empty diff, unavailable history, or classification error selects full CI and prints the reason.
 The existing `NO-CI` title marker remains available for prototypes.
 
-For a documentation-only PR, GitHub checks guidance during classification and verifies the [empty CircleCI web assignment](#web-checks-on-circleci). Both jobs run on Linux. No Mac is needed.
+For a documentation-only PR, GitHub checks guidance during classification. When the PR targets main directly, GitHub also verifies the [empty CircleCI web assignment](#web-checks-on-circleci). Both jobs run on Linux. No Mac is needed.
 The classifier checks out the full tree without LFS objects and installs only the pinned Ruby, with mise hooks disabled.
-If classification or guidance validation fails, the required jobs run. Required lint repeats the guidance check, so invalid guidance cannot pass through a skipped lint job.
+If classification or guidance validation fails, the required jobs run subject to the [stack rules](#stacked-pull-requests). Required lint repeats the guidance check, so invalid guidance cannot pass through a skipped lint job.
 The workflow retains its triggers and required job names.
 Workflow-level path filters can leave required checks pending, so selection uses job conditions.
 See [GitHub's conditional-job behavior](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions).
@@ -277,9 +277,9 @@ The report separates proposed, actual and omitted coverage and identifies any fa
 
 ### Stacked pull requests
 
-[GitHub Actions](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/optimizing-ci-for-stacked-pull-requests) runs CI on every PR in a stack targeting main. CircleCI selects tests only for the bottom PR, which targets main directly. On upper PRs GitHub skips **Web Checks & Tests** because there is no CircleCI assignment to verify. A skipped job provides no evidence for reuse after merging.
+[GitHub Actions](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/optimizing-ci-for-stacked-pull-requests) starts CI for each PR in a stack targeting main. On upper PRs **Classify changes** checks agent guidance and affected TLA+ models. **Lint & Formatting** runs when the diff calls for it. Tool tests, architecture checks and Mac builds wait until the PR targets main directly. CircleCI also waits, so GitHub skips **Web Checks & Tests** on upper PRs. These partial runs cannot supply evidence for reuse after merging.
 
-Merge from the bottom up. After each merge, check that the next PR targets main and has fresh **iOS CI** and **Web Checks & Tests** results before merging it. The required CircleCI status can block merging several layers together. For an early check of the combined changes, use [manual full validation](#manual-full-validation) on the stack tip.
+After each squash merge, check that the next PR targets main and has fresh results from both providers. Normal test selection applies at that point. For an early check of the combined changes, use [manual full validation](#manual-full-validation) on the stack tip. InstallerKit distribution runs separately.
 
 ### Manual full validation
 
