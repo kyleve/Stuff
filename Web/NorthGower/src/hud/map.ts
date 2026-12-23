@@ -1,6 +1,6 @@
 import type { Car } from '../drive/car.ts';
 import { lots, yard } from '../world/neighbourhood.ts';
-import { distance, mix, nearestRoad, onRoad, roads, segments, type Point, type Pose } from '../world/roads.ts';
+import { destinations, distance, nearestRoad, onRoad, roads, type Point, type Pose } from '../world/roads.ts';
 
 function path(points: Point[]) {
     const line = new Path2D();
@@ -85,21 +85,20 @@ export function radar() {
     };
 }
 
-const labels = segments.filter(s => s.length > 330).sort((a, b) => b.length - a.length)
-    .filter((s, i, all) => all.findIndex(o => o.road.name === s.road.name) === i);
-
 function labelRoads(ctx: CanvasRenderingContext2D, scale: number) {
+    if (scale < 0.067) return;
     ctx.font = '600 ' + 12 / scale + 'px Barlow, sans-serif';
     ctx.textAlign = 'center';
     ctx.lineWidth = 4 / scale;
     ctx.strokeStyle = '#222b30';
     ctx.fillStyle = '#f3f4f7';
-    for (const { a, b, road } of labels) {
+    for (const street of destinations) {
+        if (!street.label) continue;
         ctx.save();
-        const centre = mix(a, b, 0.5);
+        const { centre, angle } = street.label;
         ctx.translate(centre.x, centre.z);
-        ctx.rotate(Math.atan((b.z - a.z) / (b.x - a.x)));
-        const name = road.name.replace('Drive', 'Dr').replace('Road', 'Rd');
+        ctx.rotate(angle);
+        const name = street.name.replace('Drive', 'Dr').replace('Road', 'Rd');
         ctx.strokeText(name, 0, -8 / scale);
         ctx.fillText(name, 0, -8 / scale);
         ctx.restore();
@@ -112,6 +111,13 @@ export function streetMap(moveTo: (p: Pose) => void) {
     const trip = document.querySelector('#trip')!;
     const note = document.querySelector('#map-note')!;
     const hint = note.textContent;
+    const select = document.querySelector<HTMLSelectElement>('#destinations')!;
+    for (const { name } of destinations) select.add(new Option(name, name));
+    select.addEventListener('change', () => {
+        const destination = destinations.find(d => d.name === select.value);
+        if (destination) moveTo(destination.pose);
+        select.value = '';
+    });
     let car: Pose;
     let scale = 1, x = 0, y = 0;
 
@@ -119,9 +125,9 @@ export function streetMap(moveTo: (p: Pose) => void) {
         const ratio = Math.min(devicePixelRatio, 2);
         const width = map.clientWidth, height = map.clientHeight;
         const top = width > 460 ? 104 : 76;
-        scale = Math.min((width - 36) / 3060, (height - top - 57) / 3310);
+        scale = Math.min((width - 36) / 3060, (height - top - 74) / 3310);
         x = width / 2;
-        y = (height + top - 57) / 2;
+        y = (height + top - 74) / 2;
         map.width = width * ratio;
         map.height = height * ratio;
         ctx.scale(ratio, ratio);

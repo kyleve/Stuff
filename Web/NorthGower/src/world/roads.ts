@@ -131,3 +131,18 @@ export function onRoad(p: Point): Pose {
 }
 
 export const home = onRoad({ x: 3.6, z: -9.25 });
+
+// Starting halfway along a street's longest straight leaves room to set off
+// before a bend or junction. The same straight has space for its map label.
+const straights = new Map<string, Segment>();
+for (const segment of segments) {
+    const name = segment.road.name;
+    if (name !== 'Turn Lane' && segment.length > (straights.get(name)?.length ?? 0)) {
+        straights.set(name, segment);
+    }
+}
+export const destinations = Array.from(straights.values(), ({ a, b, road, length }) => ({
+    name: road.name,
+    pose: road.name === 'Michelangelo Court' ? home : onRoad(mix(a, b, 0.5)),
+    label: length > 330 ? { centre: mix(a, b, 0.5), angle: Math.atan((b.z - a.z) / (b.x - a.x)) } : undefined,
+})).sort((a, b) => a.name.localeCompare(b.name));

@@ -95,7 +95,12 @@ const controls = [
                         <span id="trip">0.00 km</span>
                     </div>
                     <canvas id="map" aria-label="North Gower street map"></canvas>
-                    <p id="map-note">Select a road to start driving there</p>
+                    <div class="street-picker">
+                        <Icon name="pin"/>
+                        <select id="destinations" aria-label="Start on a street">
+                            <option id="map-note" value="" disabled selected>Choose a street</option>
+                        </select>
+                    </div>
                 </section>
                 <section class="options">
                     <div class="row">
@@ -118,8 +123,7 @@ const controls = [
                         </dl>
                     </section>
                     <small>
-                        Contains information licensed under the
-                        <a href="https://ottawa.ca/en/city-hall/get-know-your-city/open-data" target="_blank" rel="noopener">Open Government Licence – City of Ottawa</a>.
+                        Contains information licensed under the <a href="https://ottawa.ca/en/city-hall/get-know-your-city/open-data" target="_blank" rel="noopener">Open Government Licence – City of Ottawa</a>.
                     </small>
                 </section>
             </div>

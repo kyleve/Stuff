@@ -68,12 +68,51 @@ dd {
     font-size: 40px;
 }
 
-#map-note {
+.street-picker {
     position: absolute;
-    inset: auto 12px 22px;
-    text-align: center;
-    font-size: 14px;
+    inset: auto 0 20px;
+    margin: auto;
+    width: fit-content;
+}
+
+.street-picker .icon {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    left: 14px;
     pointer-events: none;
+    color: var(--accent);
+}
+
+.street-picker::after {
+    content: "";
+    position: absolute;
+    top: 16px;
+    right: 17px;
+    width: 7px;
+    height: 7px;
+    border: solid white;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+    pointer-events: none;
+}
+
+#destinations {
+    appearance: none;
+    width: 261px;
+    height: 44px;
+    padding: 0 36px 0 42px;
+    border: 1px solid #ffffff40;
+    border-radius: 10px;
+    background: #14191f;
+    color: white;
+    cursor: pointer;
+    font: inherit;
+}
+
+#destinations:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
 }
 
 .options {
@@ -230,9 +269,8 @@ small a:hover {
         font-size: 14px;
     }
 
-    #map-note {
+    .street-picker {
         bottom: 12px;
-        font-size: 13px;
     }
 }
 
@@ -270,7 +308,7 @@ small a:hover {
         font-size: 28px;
     }
 
-    #map-note {
+    .street-picker {
         bottom: 12px;
     }
 }

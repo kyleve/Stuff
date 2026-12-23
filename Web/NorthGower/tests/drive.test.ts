@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { advance, parked, transmission, type Controls } from '../src/drive/car.ts';
 import { blocked } from '../src/world/neighbourhood.ts';
-import { barriers, bulbs, distance, home, junctions, mix, nearestRoad, offset, onRoad, segments } from '../src/world/roads.ts';
+import { barriers, bulbs, destinations, distance, home, junctions, mix, nearestRoad, offset, onRoad, roads, segments } from '../src/world/roads.ts';
 
 const idle: Controls = { throttle: false, brake: false, left: false, right: false, handbrake: false };
 
@@ -13,6 +13,18 @@ void test('the start faces the northern bend of Michelangelo Court in the right 
     assert.ok(Math.abs(centre.distance - centre.road.width / 4) < 0.01);
     assert.ok(junctions.some(j => j.approaches.some(a => a.road.name === 'Russvern Drive') &&
         j.approaches.some(a => a.road.name === 'Prince of Wales Drive')));
+});
+
+void test('each named street is selectable and starts in a clear lane on that street', () => {
+    const names = new Set(roads.map(road => road.name));
+    names.delete('Turn Lane');
+    assert.deepEqual(new Set(destinations.map(d => d.name)), names);
+    for (const { name, pose } of destinations) {
+        const car = parked(pose);
+        assert.equal(nearestRoad(car).road.name, name);
+        for (let i = 0; i < 10; i++) advance(car, { ...idle, throttle: true }, 0.1, blocked);
+        assert.ok(car.trip > 1.7 && !car.offRoad, name);
+    }
 });
 
 void test('both lanes remain clear of roadside scenery up to the edge barriers', () => {
