@@ -51,6 +51,8 @@ These rules also apply when changing a root command or installer that calls this
 
 ## CI selection
 
+- **Design a well-structured monorepo with a small test selector.** Before adding a special case, ask what the owning module could expose through its layout, build targets, shared resources or declared inputs.
+  Prefer a boundary that the build or test also uses. Check that the next similar module can use it without another selector change. Keep coverage broad where the boundary is uncertain.
 - Keep both CI providers on `ci_changes.py` and share path ownership with local tests through `ci_paths.py`.
   Compare the complete PR from its merge base to the event's head SHA, including both sides of renames.
   Empty diffs, unavailable history, and classification failures must select full CI.
