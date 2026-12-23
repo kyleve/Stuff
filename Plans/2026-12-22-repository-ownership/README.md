@@ -90,6 +90,8 @@ The classifier on #807 looked for a single category covering both edits. The pro
 
 ## Planning checkpoint
 
+**Phases 13–17 · discovery on [#814](https://github.com/kyleve/Stuff/pull/814).** On December 22 the owner requested planning after reviewing the selector at `4e74ed8fc`. The scope is module boundaries, one inventory per tree, affected modules, suite assignment and removal of redundant policy. The owner wants to discuss [six real dependencies](#q-16) individually before designing the phases. All six ownership choices are answered. Resolve [package scope](#q-22), then integrate the decisions and review the five phases. This request authorizes planning only. [STU-407](https://linear.app/kve/issue/STU-407) remains in review.
+
 **Selection correction complete on [#814](https://github.com/kyleve/Stuff/pull/814).** After the owner requested review under #815 and authorized fixes, the lead merged main at `b30d39f9b` on `codex/apple-app-ownership` in `8a1a/Stuff`. `web_readers` returned reader discovery and `mixed_local` returned local dispatch with their tests. The lead integrated and reviewed [the shared decision](#when-one-site-changes-another) in `7346949f9` and `b40f639f6`. See the [verification record](12-ci-configuration.md#execution-record) and [hosted checks](https://github.com/kyleve/Stuff/pull/814/checks) before merge.
 
 **Original delivery of 08–12** — [#814](https://github.com/kyleve/Stuff/pull/814) implements the [approved revision](#review-and-delivery) on `codex/apple-app-ownership`. [Phase 12](12-ci-configuration.md#execution-record) records the mixed fixture, the actual PR preview, the local checks and the provider validation limit. [STU-407](https://linear.app/kve/issue/STU-407) stays In Review until merge and acceptance. The [Phase 05 live follow-up](05-weekly-audit.md#resume-point) and the deferred app-specific [Q-13](#q-13) remain separate.
@@ -160,6 +162,57 @@ The classifier on #807 looked for a single category covering both edits. The pro
 | X-06 | No generic workflow generator, mandatory per-project CI file, new performance audit or refactor of app signing and discovery under [Q-13](#q-13). |
 
 ## Discovery and research
+
+### Which dependencies does the scanner find?
+
+At [`4e74ed8fc`](https://github.com/kyleve/Stuff/tree/4e74ed8fc02d53e8c80e2bd8fb8983519bd1f354), a preview of `Tools/Reports/Tests/test_ci_cost.py` selected only Reports among tool groups. A call trace of [the preview](../../Tools/Testing/Sources/test_selection.py) found two source scans and six workspace parses for that single working tree. Selection and [tool setup](../../Tools/CI/Sources/tool_consumers.py) each built the reader graph. Web planning and verification parsed the workspace list four more times. The providers' independent checks are separate from these counts.
+
+For this inventory, count each direct input and reader file pair once in `_Consumers.callers`. Group files by the directory under `Tools/`, treating the repository helpers and root tests as Shared and the cost launcher as Reports. Compare Python pairs with import syntax and Ruby pairs with requires.
+
+| Scope at that revision | Observation | Implication |
+| --- | --- | --- |
+| Between tool groups | 184 file pairs across 26 directed group relationships. 168 Python imports, 11 Ruby requires and five other references. | All 26 relationships also appear in imports or requires. Reports already imports CI, but a change to the [job catalog](../../Tools/CI/ci-validation-jobs.json) reaches [Reports](../../Tools/Reports/Sources/ci_cost_selection.py) only if CI owns that data too. |
+| Between tool `Sources/` directories | All 45 pairs use imports or requires. CI, Testing, TLA and InstallerKit form a cycle. | Following group imports immediately could make a change to any of these four select all four. |
+| Between the three websites | Zero direct references. The shared stylesheet was a [test example](../../Tools/CI/Tests/test_web_selection.py). | Wait for an actual shared resource before creating a shared web library. |
+| Between a website and the rest of the repository | Ten genuine file reads or commands and four incidental mentions. | Comments, error messages and lint probes can create spurious dependencies. |
+
+The counts describe what the scanner found. They cannot establish completeness. The [CI fixture](../../Tools/CI/Tests/ci_test_support.py) and the [command test fixture](../../Tools/Testing/Tests/test_xcode_command_contracts.py) copy files that it missed. A temporary Gemfile in a [scanner test](../../Tools/CI/Tests/test_tool_consumers.py) also makes CI look like a Bundler consumer. An absent edge alone cannot justify dropping a check.
+
+The [public command contract](../../Tools/Tests/public_command_contract_test.rb) is another example. Editing `Tools/Environments/Sources/worktree_cleanup.py` reaches that test through `worktree`. Its location selects the Shared group, which also selects CircleCI helpers, snapshot shards and lint-rule checks. That does not establish that all three checks depend on worktree cleanup.
+
+For a reproducible size comparison, `git show` at `4e74ed8fc` returned **10,797 physical lines in 35 files**. Count every file in `Tools/CI/Sources/`, its sibling `ci-validation-jobs.json`, `Tools/repository.py`, `Tools/TLA/Sources/tla_selection.py`, `.circleci/{selection,installer_snapshot_fixture}.py` and `Tools/Testing/Sources/{test_selection.py,native_graph.py,focused.py,test_runner.py,tool_tests.py,tool_tests.rb}`. This deliberately broad baseline includes unchanged provider and runner code. Follow moved responsibilities, new package and policy metadata and any added workflow logic when comparing results. Report tests, generated locks and documentation separately. Moving a rule cannot count as deleting it.
+
+### What can standard packaging supply?
+
+Research on December 22 used the same checkout. [Tool discovery](../../Tools/repository.py) found 15 groups, six with both Python and Ruby tests. A test group and a language distribution need not be identical. [GitHub](../../.github/workflows/ci.yml) and [CircleCI](../../.circleci/config.yml) classify changes before installing project dependencies. Reading a PR, an earlier revision or a prospective merge must work without executing package setup from those trees.
+
+| Ecosystem | Available mechanism | Constraint for [Q-22](#q-22) |
+| --- | --- | --- |
+| Python | [Standard project metadata](https://packaging.python.org/en/latest/specifications/pyproject-toml/) and [uv workspaces](https://docs.astral.sh/uv/concepts/projects/workspaces/) support private members with their own dependencies and one lockfile. | uv cannot prohibit undeclared imports by itself. The supported [Python 3.9](../../ruff.toml) predates [standard TOML parsing](https://docs.python.org/3/library/tomllib.html). |
+| Ruby | [Bundler path gems](https://guides.rubygems.org/gemfile/#path) can use [RubyGems specifications](https://guides.rubygems.org/specification-reference/) for runtime and development dependencies. | A gemspec runs Ruby. The current [Gemfile](../../Gemfile) pins Fastlane. Requiring it to classify a change would reverse today's setup order. Ruby 3.4.10 and Bundler 2.6.9 are the checkout pins. |
+| TLA+ | Each [concern](../../Specifications/Where/) has one manifest, read by [selection](../../Tools/TLA/Sources/tla_selection.py) and [execution](../../Tools/TLA/Sources/tla_check.py). [TLC](https://github.com/tlaplus/tlaplus) runs the models. | Thirteen concerns declare 108 cases, including 73 expected failures. All 18 direct imports use standard modules. A local helper can still be an input even if it has no case. |
+
+[npm workspaces](https://docs.npmjs.com/cli/v11/using-npm/workspaces/) can link a local library. Today's [web planner](../../Tools/CI/Sources/web_selection.py) expects runnable site scripts. [ESLint's import restriction](https://eslint.org/docs/latest/rules/no-restricted-imports) covers static imports only. [Packwerk](https://github.com/Shopify/packwerk) relies on Zeitwerk for Ruby constants, while our commands use relative requires. A package name alone cannot prove the absence of file reads or undeclared consumers.
+
+For example, an InstallerKit contributor works on Python publication and Ruby signing. Turning that group into two packages could expose the libraries each language needs. It would still take one group to run both test suites, and a Ruby command that calls a Python command would still cross a language boundary. Metadata maintained only to satisfy CI would be another list to keep current.
+
+The existing approach can also use [Python AST](https://docs.python.org/3/library/ast.html) and [Ruby Prism](https://docs.ruby-lang.org/en/3.4/Prism.html) to recognize normal imports. These libraries parse syntax. Neither proves which paths a program might open at runtime. The [GIS converter](../../Apple/Apps/Where/RegionKit/Tools/Boundaries/) uses a dedicated Python 3.12 environment. Bringing it into a workspace with a single Python compatibility range would complicate bootstrap.
+
+These are source and tool inspections. No packaging migration or hosted trial has run. The existing [private tooling contract](../../Tools/AGENTS.md#ownership) and [isolated model capture](../../Tools/TLA/Sources/tla_capture.py) constrain any change to packaging.
+
+### What gets published together?
+
+The [Pages workflow](../../.github/workflows/installer-pages.yml) checks out trusted main. [InstallerKit](../../Tools/InstallerKit/Sources/installer_update_site.py) writes the app pages, update feed, manifests and Subway Mosaic. A [separate step](../../Tools/Flyover/Sources/flyover_pages.py) brings in the latest complete Flyover release. The workflow uploads the result as one [Pages artifact](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) and checks freshness before reusing a previous build. A failed deployment cannot authorize retention.
+
+The [two editor checks](../../Tools/CI/Sources/ci_observation.py) are selected by method name. A [third test](../../Tools/InstallerKit/Tests/test_installer_update_site.py) already checks that an incomplete build exposes no installer, but it is absent from that list. A publication suite could discover all three. Whether publication builds every site is a separate decision from how an ordinary PR selects tests.
+
+On December 22, nine of the twelve latest `installer-pages.yml` runs on main through [51215340272](https://github.com/kyleve/Stuff/actions/runs/51215340272) succeeded. These medians use the successful jobs' step timestamps from GitHub Actions. The other eight runs were `51188496336`, `51188484446`, `51187425240`, `51187007234`, `51185826014`, `51182617498`, `51182452582` and `51181359421`.
+
+| Build job | Install dependencies | Prepare installer and editor together | Add Flyover atlases | Upload artifact |
+| ---: | ---: | ---: | ---: | ---: |
+| 105 s | 53 s | 3 s | 25 s | 13 s |
+
+The joint render step ranged from three to four seconds. These timings exclude deployment and measure neither site alone. A new release catalog or atlas can arrive without a source change. Reusing outputs by commit alone could publish an old release, and a partial cache hit could still require dependency installation.
 
 ### What still causes unexpected work?
 
@@ -259,6 +312,8 @@ The Mac saved 6m 41s on web. [Tool Tests](https://github.com/kyleve/Stuff/action
 How often would both browser suites run? Among the 24 most recent successful PR runs of `ci.yml` through [run 4412](https://github.com/kyleve/Stuff/actions/runs/51119186488), one needed a retry and three skipped web. Of the 20 remaining jobs, nine ran Flyover browsers alone, nine ran Mosaic browsers alone and two ran both. This December 21–22 sample spans different selection policies and excludes failures. It describes recent usage only. Measure the actual mix after rollout.
 
 ## Planning horizon
+
+The next planning pass covers 13–17. The owner accepts module or test-bundle granularity and wants language tools to supply dependencies where possible. Keep the ownership choices open through discovery. The delivery of 01–12 remains recorded below.
 
 The December 22 request covered planning, then execution through 12. The addition fixtures in [12](12-ci-configuration.md#execution-record) exercise the completed site and tool conventions together. After #815, the owner reopened the affected selection guarantees within 08, 11 and 12. Other phases retain their original scope.
 
@@ -364,7 +419,39 @@ Revisit when the next app needs a change to shared tooling. Trace one change fro
 
 **When is an exception simpler?** Status is `closed` for R-01 and R-19 after [review](#plan-review). On December 22 the owner allowed small local declarations when inference is possible but complex. [10](10-region-generators.md) limits them to additional verified consumers. The decision preserves the prohibition on disabling checks.
 
+### Q-16
+
+**Who owns the Flyover manifest example?** Status is `answered`. On December 22 the owner chose to keep [the example](../../Apple/Shared/Flyover/Tests/Fixtures/manifest-v1.json) in Swift test fixtures. [Tuist](../../Tests/Project.swift) already includes it in FlyoverTests. Declare the [Python validator test](../../Tools/Flyover/Tests/test_flyover_schema.py) and [TypeScript catalog tests](../../Web/Flyover/tests/catalog.test.ts) as consumers. The stable example lets all three suites check the same export without generating it during a test. The location decision awaits integration into 13.
+
+### Q-17
+
+**Who owns the example release catalogs?** Status is `answered`. A maintainer can see how the install page handles a failed PR build without publishing an app. [Python test helpers](../../Tools/Tests/Fixtures/installer_update_fixtures.py) make nine fictional catalogs. [Local previews](../../Tools/InstallerKit/Sources/installer_site_preview.py), the [website test](../../Web/InstallerKit/tests/site-data.test.ts) and [WebKit snapshots](../../Tools/Tests/Fixtures/installer_update_site_snapshots.py) use the same examples. On December 22 the owner chose to move the builders to InstallerKit and keep one shared set of examples. This keeps the Python-to-website handoff under test and avoids a second copy to refresh. Integrate with 13.
+
+### Q-18
+
+**Who owns installer artwork?** Status is `answered`. The [app registry](../../.github/installer-apps.json) points directly at Where's light and dark app icons. Mr Review's two PNGs live with InstallerKit so the site can display them without the optional app sources. Throw has no registered icon and gets a monogram. On December 22 the owner chose to keep those locations and use the registry as the authority. Selection and HTML caching must agree when any registered artwork changes.
+
+### Q-19
+
+**Which Flyover regressions belong to the website?** Status is `answered`. The [command regression](../../Apple/Shared/Flyover/Tools/Tests/flyover_test.sh) builds the viewer and exercises export and recovery. It also launches a [JavaScript test](../../Apple/Shared/Flyover/Tools/Tests/load_atlas_test.js) for the viewer's loading and error behavior. On December 22 the owner chose to put the loader test with the website and run the shell check for exporter and viewer production changes and changes to the check itself. A change to a viewer unit test alone can run the web suite. Daily publishing still exercises real captures.
+
+### Q-20
+
+**Who tests Subway Mosaic publication?** Status is `answered`. A working editor can still break when pages move from `/Stuff/subway-tile/` to `/subway-tile/`. On December 22 the owner proposed a Pages pipeline for additional sites and preferred rebuilding all sites if reuse added material complexity. Based on the [timings and external inputs](#what-gets-published-together), plan one setup, independently built sites and a single complete deployment. Keep PR checks scoped. Record per-site times before considering saved outputs. The proposed design puts the integration suite with Pages because it checks the combined output. This ownership is a planning recommendation.
+
+### Q-21
+
+**How should RegionKit name its inputs?** Status is `answered`. A Python converter produces normalized boundaries. The [Ruby generator](../../Apple/Apps/Where/RegionKit/Tools/Sources/region_generator.rb) reads a local North American release to turn them into app resources. Adopting a release replaces the whole directory. A rule stored inside it could disappear and drop the offline check. A [declaration in the parent](../../Apple/Apps/Where/RegionKit/Tools/Boundaries/Inputs/.ciconfig) names the offline check. The [artwork compiler](../../Apple/Apps/Where/RegionKit/Tools/Artwork/sources.json) already lists its Swift sources. On December 22 the owner chose the existing one-line declaration and removal of repeated CI rules. A shared input manifest would require modifying the generator for little benefit while the input locations are stable.
+
+### Q-22
+
+**Should a module be an actual package?** Status is `open`. Compare Python and Ruby package metadata and TLA+ concern manifests against today's checkout, setup and selection contracts.
+
+The owner opened Q-16 through Q-22 on December 22. Each blocks the dependent decisions in 13 and their use in 14–17 until integrated and reviewed.
+
 ## Plan review
+
+During discovery at `4e74ed8fc`, a separate reader asked why keeping all group relationships still leaves gaps and how packaging affects a bilingual tool. The [examples](#which-dependencies-does-the-scanner-find) now follow the CI job catalog and the [InstallerKit languages](#what-can-standard-packaging-supply). Technical review reproduced the inventory and flagged three migration hazards. The current declaration cannot name web and Python consumers. Moving the loader unchanged would miss the TypeScript test glob. Moving the catalog builders under InstallerKit tests would exclude them from the current cache key. Carry those checks into 13.
 
 After #815, independent readability review distinguished the historical Phase 07 checkpoint and the measured runner from the default for new apps. Architecture, simplicity and correctness reviews retraced the fourth site through execution, cache reuse and the local runner. Technical review of the [correction](#when-one-site-changes-another) added an existing site with a fixed route alongside the new workspace. Both must retain native work on the Linux preflight if they feed the renderer. The correction preserves the reviewed requirements and the original revision.
 
