@@ -1,7 +1,7 @@
 # 16 — Assign required suites to runners
 
 - Status: outline
-- Depends on: [15c · Select tests from the repository’s own targets](15c-dependency-graph.md#outcome)
+- Depends on: [15d · Positive result on module inputs](15d-module-inputs.md#outcome)
 - Shared context: [Selection pipeline](README.md#how-a-change-reaches-a-runner)
 
 ## Intended outcome
@@ -36,7 +36,7 @@ Today [classification](../../Tools/CI/Sources/ci_changes.py) chooses a mode, [su
 | GitHub | Preserve required check names, guidance, applicable lint, tools and model checks. Independently reconstruct web work and verify the correct pipeline, including evidence for an empty assignment. |
 | CircleCI | Retain the Mac's SwiftPM decision, build and shard coverage, and one Mac for all selected web suites. Browser results must identify every required project. |
 
-For the [stylesheet imported only on main](README.md#when-one-site-changes-another), verify the web results against the prospective merge and the native snapshot against the PR head. One result cannot satisfy the other's requirement.
+Suppose InstallerKit starts using a shared stylesheet only on main while the PR edits that file. [Keep the snapshot](README.md#when-one-site-changes-another) and verify web against the prospective merge and native snapshots against the PR head. A sibling import removed since the common ancestor still requires historical coverage. One that survives on the merge fails current validation. One result cannot satisfy the other's requirement.
 
 Combine the requirements from each version and each changed input before assignment. Never compose a dependency chain from separate versions. An explicit check for a required environment survives deduplication. A local command preview and a hosted receipt have different meanings. An unavailable preview cannot silently remove known local checks.
 
@@ -47,6 +47,8 @@ Keep [test assignment separate from publication](13-module-boundaries.md#who-bui
 Use the [job catalog](../../Tools/CI/ci-validation-jobs.json), [observations](../../Tools/CI/Sources/ci_observation.py), current weekly report fixtures and both providers' actual results to identify consumers of the current output keys. Which keys have a real external reader? Prefer one documented interface and migrate internal callers together. Validate old records without rebuilding legacy decisions inside the selector.
 
 ## Refinement trigger
+
+Proceed only after a [positive 15d decision](15d-module-inputs.md#decision) and a request to refine this phase. A negative result pauses the series. Verify the accepted inputs before any setup step that depends on them. Repeat the [cold Reports and mixed cases](15d-module-inputs.md#acceptance-and-verification) through actual assignments. No worker may need to install a tool merely to find out it can skip it. Count any adapters against the retained discovery savings.
 
 Start at the [composition boundary and scanner callers](15c-dependency-graph.md#decision-for-assignment). Requirements imports CI policy. Calling it back from the same CI product would create a cycle. Trace both the InstallerKit examples and Where’s archive command through assignment. Exercise [15c’s independent requirements](15c-dependency-graph.md#verification-and-review) and the [reviewed reader cases](README.md#which-readers-must-the-graph-preserve) with the scanner unavailable to the proposed path. Preserve reasons and source versions through assignment. A signing edit requires the whole InstallerKit group once per applicable language and both unsigned results. Recheck the [six dynamic loads resolved in 15b](15b-module-boundaries.md#6-resolve-the-six-dynamic-loads). Older trees loaded code at runtime without a visible import. Keep coverage broad where the older reader is still uncertain.
 
@@ -60,7 +62,7 @@ Before cutover, rehearse the existing checks for trusted main reuse, a supersedi
 
 ## Requirement references
 
-[US-01, US-03 and US-04](README.md#user-stories) use [R-02–04, R-09–10, R-20–21, R-25–26 and R-28–29](README.md#requirements) for consistent, verifiable execution. [US-06 and US-08](README.md#user-stories) use [R-27](README.md#requirements) to keep publishing outside test assignment.
+[US-01, US-03 and US-04](README.md#user-stories) use [R-02–04, R-09–10, R-20–21, R-25–26 and R-28–30](README.md#requirements) for consistent, verifiable execution. [US-06 and US-08](README.md#user-stories) use [R-27](README.md#requirements) to keep publishing outside test assignment.
 
 ## Not required and explicitly avoided
 
@@ -72,4 +74,4 @@ On December 22 the owner agreed to compute required suites before assigning jobs
 
 ## Resume point
 
-Use [15c’s replay](15c-dependency-graph.md#what-did-the-graph-find) to refine this outline. Compare independently expected work to the actual local and hosted projections before removing any control path.
+After a [positive 15d outcome](15d-module-inputs.md#outcome), use [15c’s replay](15c-dependency-graph.md#what-did-the-graph-find) to refine this outline. Compare independently expected work to the actual local and hosted projections before removing any control path.

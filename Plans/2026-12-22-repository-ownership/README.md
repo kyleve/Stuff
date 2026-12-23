@@ -6,7 +6,7 @@ A contributor should be able to create a conventional module, register it with i
 
 [STU-407](https://linear.app/kve/issue/STU-407) tracks this proposal. It follows the [shared selection rollout](../2026-12-21-shared-test-selection/README.md) and [#807](https://github.com/kyleve/Stuff/pull/807). Their verification and rollout records stay with those changes.
 
-**Current work.** [Design a well-structured monorepo with a small test selector.](#where-should-a-new-dependency-live) [15c](15c-dependency-graph.md#what-did-the-graph-find) now derives whole suites independently for each version. The live selector still schedules tests. [16](16-suite-assignment.md#refinement-trigger) will check that every required suite gets an assignment and a result.
+**Current work.** [Can module inputs replace discovery code?](15d-module-inputs.md) The [15c proposal](15c-dependency-graph.md#what-did-the-graph-find) found all 48 expected relationships. It still needed wider coverage on 183 paths, and collecting its dependencies added substantial code. Prove an entire source analyzer can go and [measure what replaces it](#what-did-we-pay-for-discovery) before assigning jobs. Live scheduling stays in place.
 
 ## Execution order
 
@@ -34,6 +34,7 @@ A contributor should be able to create a conventional module, register it with i
 | [15 · Select affected modules](15-affected-modules.md) | Enforce private test boundaries and compare proposed requirements with live assignments. |
 | [15b · Standardize module boundaries](15b-module-boundaries.md) | Follow smaller production modules while keeping whole test groups. Verify the moved consumers and repeat the comparison. |
 | [15c · Select tests from the repository’s own targets](15c-dependency-graph.md) | Follow real consumers to whole test groups. Prove that required work can be selected without the old scanner. |
+| [15d · Make module inputs replace discovery code](15d-module-inputs.md) | Try enforcing dependencies at the command. Only a smaller, verified implementation advances to 16. |
 | [16 · Assign suites](16-suite-assignment.md) | Derive local commands and hosted assignments from the required suites. Verify what ran independently. |
 | [17 · Retire old policy](17-selection-cutover.md) | Replay representative changes, switch safely and delete the redundant selection paths. |
 
@@ -43,7 +44,7 @@ The fourth app exercised a useful constraint. Could a contributor add a conventi
 
 The [five example edits](#what-still-causes-unexpected-work) give the starting point for comparing selections.
 
-**How much evidence is enough?** Add a short before-and-after note to each phase's execution record. Use the same edit on both sides. Name the shared files a contributor would touch, an exception or duplicate removed, and any change in selected suites or relevant ownership gaps. Include the approximate production line delta excluding tests and documentation from the ordinary diff. Explain meaningful growth. No line budget, new dashboard or CI gate. Run the two addition fixtures again in 12.
+**How much evidence is enough?** Add a short before-and-after note to each phase's execution record. Use the same edit on both sides. Name the shared files a contributor would touch, an exception or duplicate removed, and any change in selected suites or relevant ownership gaps. Include the approximate production line delta excluding tests and documentation from the ordinary diff. Explain meaningful growth. For 08–12 no line budget, new dashboard or CI gate is required. Run the two addition fixtures again in 12. The later [15d experiment](15d-module-inputs.md#how-will-we-know-it-got-smaller) has its own acceptance test.
 
 ## What the layout tells us
 
@@ -87,6 +88,12 @@ The classifier on #807 looked for a single category covering both edits. The pro
 
 ## Review focus
 
+- [Can the installer still read a sibling’s stylesheet?](15d-module-inputs.md#2-can-the-installer-read-a-private-stylesheet) A link back into the checkout could make a skipped snapshot depend on the changed CSS.
+- [Can a private test avoid web setup?](15d-module-inputs.md#5-decide-what-to-load-from-the-edit) Check that the same optimization keeps a second edit and an older reader visible.
+- [What would make us stop?](15d-module-inputs.md#how-will-we-know-it-got-smaller) A deletion can hide more code in build scripts or make every contributor maintain a second dependency list.
+
+Earlier decisions remain reviewable below.
+
 - [Where do the example catalogs go?](15c-dependency-graph.md#deliverable) Can both consumers share one real input while an edit to one test leaves the other alone?
 - [What would Tuist or Nx replace?](15c-dependency-graph.md#build-tool-trials) Will the next module need fewer changes after counting setup and adapters?
 - [Did this dependency ever exist?](15c-dependency-graph.md#4-walk-each-version-independently) Can a historical reader still require a suite without inventing a chain across versions?
@@ -102,8 +109,6 @@ The classifier on #807 looked for a single category covering both edits. The pro
 - [One inventory](14-repository-inventory.md#which-version-answers-which-question) — Can an import on the target branch add a test while leaving the PR head’s HTML cache key alone?
 - [Reading the preview](14-repository-inventory.md#what-will-the-preview-say) — When two imports come from different versions, could a reviewer mistake them for a chain that existed in one checkout?
 - [Retirement](17-selection-cutover.md#refinement-trigger) — What evidence would justify deleting the old scanners and what would stop the switch?
-
-Earlier decisions remain reviewable below.
 
 - [Shared styles](#when-one-site-changes-another) — If main starts reading the edited stylesheet, will the PR keep the native snapshot and will a checkout containing the import rebuild its HTML?
 - [Fourth site](08-website-conventions.md#when-can-tool-tests-be-empty) — Can a web test lose a real tool consumer just because no import was recognized?
@@ -122,7 +127,9 @@ Earlier decisions remain reviewable below.
 
 ## Planning checkpoint
 
-**Phase 15c · delivered in [#814](https://github.com/kyleve/Stuff/pull/814).** December 23. The owner requested [15c](15c-dependency-graph.md) at `c28f39d94`. The lead on `codex/apple-app-ownership` in `8a1a/Stuff` implemented [`181dd7b31`](https://github.com/kyleve/Stuff/commit/181dd7b31eac74ef6036be608be188b871527153), reconciled [independent reviews and verification](15c-dependency-graph.md#verification-and-review) and owns publication and STU-407. [Next](15c-dependency-graph.md#resume-point) is refinement of 16 when requested. Assignment and cutover remain outlines.
+**Phase 15d · ready on [#814](https://github.com/kyleve/Stuff/pull/814).** December 23. At `afea01a81` the owner requested a plan and authorized a change in architecture. The lead on `codex/apple-app-ownership` in `8a1a/Stuff` verified the [baseline](#what-did-we-pay-for-discovery), integrated [independent reviews](#plan-review) and owns publication and [STU-407](https://linear.app/kve/issue/STU-407). [Q-31](#q-31) closes planning only. Await an execution request before [starting the experiment](15d-module-inputs.md#resume-point). Keep 16–17 as outlines pending a positive result.
+
+**Phase 15c · delivered in [#814](https://github.com/kyleve/Stuff/pull/814).** December 23. The owner requested [15c](15c-dependency-graph.md) at `c28f39d94`. The lead on `codex/apple-app-ownership` in `8a1a/Stuff` implemented [`181dd7b31`](https://github.com/kyleve/Stuff/commit/181dd7b31eac74ef6036be608be188b871527153), reconciled [independent reviews and verification](15c-dependency-graph.md#verification-and-review) and owns publication and STU-407. The owner subsequently requested 15d before [the original handoff](15c-dependency-graph.md#resume-point) to 16.
 
 **Phase 15b · delivered in [#814](https://github.com/kyleve/Stuff/pull/814).** December 23. The owner authorized the [reviewed plan](15b-module-boundaries.md) at `bcf278955`. The lead on `codex/apple-app-ownership` in `8a1a/Stuff` integrated the work of `installer15b`, `tools15b` and `loads15b`, verified the [comparison and review](15b-module-boundaries.md#verification-and-review) through `e63fee0a9` and owns publication and [STU-407](https://linear.app/kve/issue/STU-407). [Original handoff](15b-module-boundaries.md#resume-point). The owner subsequently requested 15c before 16.
 
@@ -170,8 +177,8 @@ Earlier decisions remain reviewable below.
 
 | ID | Required outcome | Story | Delivery |
 | --- | --- | --- | --- |
-| R-01 | Infer owners from authoritative inputs first. Local exceptions add missing consumers. New conventional modules need no CI entry. | US-01 | [01](01-explain-ownership.md), [05](05-weekly-audit.md), [14](14-repository-inventory.md), [15c](15c-dependency-graph.md) |
-| R-02 | Explain paths, chains, selected and omitted work and uncertainty in readable text and versioned JSON. | US-01 | [01](01-explain-ownership.md), [14](14-repository-inventory.md), [15](15-affected-modules.md), [15c](15c-dependency-graph.md) |
+| R-01 | Infer owners from authoritative inputs first. Local exceptions add missing consumers. New conventional modules need no CI entry. | US-01 | [01](01-explain-ownership.md), [05](05-weekly-audit.md), [14](14-repository-inventory.md), [15c](15c-dependency-graph.md), [15d](15d-module-inputs.md) |
+| R-02 | Explain paths, chains, selected and omitted work and uncertainty in readable text and versioned JSON. | US-01 | [01](01-explain-ownership.md), [14](14-repository-inventory.md), [15](15-affected-modules.md), [15c](15c-dependency-graph.md), [15d](15d-module-inputs.md) |
 | R-03 | Preserve safe fallback, pinned comparisons, manual full runs, nightly coverage, verified reuse and publication gates. Warn on gaps and block invalid policy or unsafe skips. | US-03 | [01](01-explain-ownership.md), [05](05-weekly-audit.md) and every move |
 | R-04 | Record decision failures early, keep execution proof separate and audit ownership cheaply. | US-03, US-04 | [01](01-explain-ownership.md), [05](05-weekly-audit.md) |
 | R-05 | Consolidate the sites with stable output and all consumers intact. | US-02 | [02](02-web-workspaces.md) |
@@ -186,19 +193,20 @@ Earlier decisions remain reviewable below.
 | R-14 | Adopt a common app host layout and use one graph for tests, archives, discovery and explanations. | US-01–03 | [07a](07a-app-ownership.md) |
 | R-15 | Register a conventional fourth product with no shared code edits. Infer defaults while retaining explicit trusted signing policy. | US-01–03, US-05 | [07b](07b-app-registration.md) |
 | R-16 | Choose focused execution by measured workload and verified coverage. Evaluate product-local Tuist declarations only after discovery is reliable. | US-01–04 | [07c](07c-focused-native.md) |
-| R-17 | Discover site checks and browser projects from the npm workspaces. Preserve special preparation and real cross-site readers. | US-01, US-06 | [08](08-website-conventions.md) |
+| R-17 | Discover site checks and browser projects from the npm workspaces. Preserve special preparation and real cross-site readers. | US-01, US-06 | [08](08-website-conventions.md), [15d](15d-module-inputs.md) |
 | R-18 | Standardize tool implementation under `Sources/`, keep tests beside it and preserve commands, test identities and trusted execution. | US-02, US-06 | [09](09-tool-sources.md), [15b](15b-module-boundaries.md) |
-| R-19 | Distinguish generator inputs, shared sources and shipped outputs. Allow small additive declarations where inference would be fragile or disproportionate. | US-01–03, US-06 | [10](10-region-generators.md) |
+| R-19 | Distinguish generator inputs, shared sources and shipped outputs. Allow small additive declarations where inference would be fragile or disproportionate. | US-01–03, US-06 | [10](10-region-generators.md), [15d](15d-module-inputs.md) |
 | R-20 | Select required suites from the whole diff before choosing jobs. Explain local and hosted differences and distinguish proven empty work from missing proof. | US-01, US-03, US-04 | [11](11-suite-selection.md) |
-| R-21 | Remove duplicate policy from workflows and tooling. Preserve independently checked execution, diagnostics, publication boundaries and audit readers. | US-03, US-04, US-06 | [12](12-ci-configuration.md) |
-| R-22 | Enforce module boundaries. Keep one owner for shared inputs and use explicit additive relationships where manifests cannot express them. | US-02, US-06, US-07 | [13](13-module-boundaries.md), [15](15-affected-modules.md), [15b](15b-module-boundaries.md), [15c](15c-dependency-graph.md) |
+| R-21 | Remove duplicate policy from workflows and tooling. Preserve independently checked execution, diagnostics, publication boundaries and audit readers. | US-03, US-04, US-06 | [12](12-ci-configuration.md), [15d](15d-module-inputs.md) |
+| R-22 | Enforce module boundaries. Keep one owner for shared inputs and use explicit additive relationships where manifests cannot express them. | US-02, US-06, US-07 | [13](13-module-boundaries.md), [15](15-affected-modules.md), [15b](15b-module-boundaries.md), [15c](15c-dependency-graph.md), [15d](15d-module-inputs.md) |
 | R-23 | Build every registered Pages site with one setup, validate a complete artifact, preserve deployment gates and measure each contribution. | US-02, US-08 | [13](13-module-boundaries.md) |
-| R-24 | Reuse immutable facts once per distinct tree and invocation. Keep separate historical, runnable and provider identities. | US-01, US-03 | [14](14-repository-inventory.md), [15b](15b-module-boundaries.md), [15c](15c-dependency-graph.md) |
-| R-25 | Select modules and whole test groups or bundles. Project required suites onto existing runners with independent evidence. | US-01, US-03, US-07 | [15](15-affected-modules.md), [15b](15b-module-boundaries.md), [15c](15c-dependency-graph.md), [16](16-suite-assignment.md) |
-| R-26 | Retire redundant policy, measure the net production change and justify any broader work with matched cases. | US-04, US-06 | [15c](15c-dependency-graph.md), [16](16-suite-assignment.md), [17](17-selection-cutover.md) |
+| R-24 | Reuse immutable facts once per distinct tree and invocation. Keep separate historical, runnable and provider identities. | US-01, US-03 | [14](14-repository-inventory.md), [15b](15b-module-boundaries.md), [15c](15c-dependency-graph.md), [15d](15d-module-inputs.md) |
+| R-25 | Select modules and whole test groups or bundles. Project required suites onto existing runners with independent evidence. | US-01, US-03, US-07 | [15](15-affected-modules.md), [15b](15b-module-boundaries.md), [15c](15c-dependency-graph.md), [15d](15d-module-inputs.md), [16](16-suite-assignment.md) |
+| R-26 | Retire redundant policy, measure the net production change and justify any broader work with matched cases. | US-04, US-06 | [15c](15c-dependency-graph.md), [15d](15d-module-inputs.md), [16](16-suite-assignment.md), [17](17-selection-cutover.md) |
 | R-27 | Give each command one predictable job. Build a single site independently. Keep regression suites in test runs. Capture and publication verify the inputs and artifacts they need. | US-06, US-08 | [13](13-module-boundaries.md), [16](16-suite-assignment.md), [17](17-selection-cutover.md) |
-| R-28 | Infer separate production modules and whole test groups from one convention. Remove accidental cycles. Measure changes to required work on matched edits and retain every proven reader. | US-01–03, US-06, US-07 | [15b](15b-module-boundaries.md), [15c](15c-dependency-graph.md), [16](16-suite-assignment.md), [17](17-selection-cutover.md) |
-| R-29 | Walk each tree’s production DAG independently. Combine suite requirements and explicit policy without relying on the legacy scanner or job assignments. Verify genuine readers, intentional reductions and conservative fallback separately. | US-01–04, US-06–07 | [15c](15c-dependency-graph.md), [16](16-suite-assignment.md), [17](17-selection-cutover.md) |
+| R-28 | Infer separate production modules and whole test groups from one convention. Remove accidental cycles. Measure changes to required work on matched edits and retain every proven reader. | US-01–03, US-06, US-07 | [15b](15b-module-boundaries.md), [15c](15c-dependency-graph.md), [15d](15d-module-inputs.md), [16](16-suite-assignment.md), [17](17-selection-cutover.md) |
+| R-29 | Walk each tree’s production DAG independently. Combine suite requirements and explicit policy without relying on the legacy scanner or job assignments. Verify genuine readers, intentional reductions and conservative fallback separately. | US-01–04, US-06–07 | [15c](15c-dependency-graph.md), [15d](15d-module-inputs.md), [16](16-suite-assignment.md), [17](17-selection-cutover.md) |
+| R-30 | Retire a whole discovery responsibility and shrink the maintained implementation, counting enforcement and setup. Reject the design if it cannot preserve correct cold selection and verified coverage. | US-01, US-03, US-06, US-07 | [15d](15d-module-inputs.md), [16](16-suite-assignment.md), [17](17-selection-cutover.md) |
 
 ## Not required and explicitly avoided
 
@@ -214,6 +222,47 @@ Earlier decisions remain reviewable below.
 | X-08 | No partial Pages deploys, new deployment authority, changes to public paths or reuse of previous site output in this pass. |
 
 ## Discovery and research
+
+### What did we pay for discovery?
+
+The owner's December 23 concern is about maintained code. [#814](https://github.com/kyleve/Stuff/pull/814) includes app publishing and other work. `./pr-change-counts --base 04ee60039 --head afea01a81` reports 199 files in Tooling. Grouping the same rename-aware diff by destination gives these figures. They describe the PR before 15d, including both selectors.
+
+| Tooling under | Lines added | Lines removed | Net lines |
+| --- | ---: | ---: | ---: |
+| `Tools/CI` | 4,632 | 2,007 | +2,625 |
+| `Tools/Testing` | 2,456 | 1,314 | +1,142 |
+| Remaining tooling | 4,075 | 2,501 | +1,574 |
+| Total | 11,163 | 5,822 | +5,341 |
+
+[15c alone](15c-dependency-graph.md#decision-for-assignment) added 965 net production lines by a different measure. Its graph walk and cycle check occupy 45 lines. On a prepared Mac, four local single-edit replays of `Tools/Reports/Tests/test_ci_cost.py` took a median 2.62 seconds. Collecting graph facts took 2.48 seconds and selecting from them took 0.14 milliseconds. Timers around `AffectedModules` construction and `select` are inside the replay time. These are diagnostic measurements, independent of hosted job durations.
+
+At `afea01a81` we ran `python3 -B -m Tools.CI.Tests.Support.compare_affected --candidate-only --json Tools/Reports/Tests/test_ci_cost.py` twice on that Mac. We removed Node from `PATH` for the second run, retaining the same Python, Git, Swift and Ruby. The comparison reports which groups could require setup across the repository. These counts describe eligibility. No tests or installations ran.
+
+| Same private Reports test | Direct reader | Forced wider coverage | Groups eligible for npm | For Bundler |
+| --- | --- | --- | ---: | ---: |
+| Prepared | Reports | None | 5 of 17 | 1 of 17 |
+| Only Node unavailable | Reports | Tools, web and native | 17 of 17 | 17 of 17 |
+
+[GitHub](../../.github/workflows/ci.yml) and [CircleCI](../../.circleci/config.yml) need decisions before installing selected dependencies. The second run also lost the proposed HTML key. Require a real cold-checkout check in [15d](15d-module-inputs.md#acceptance-and-verification). Installing everything first would defeat selection.
+
+**Why start with websites?** The proposed reader parsed 270 web sources. It found 855 references inside a workspace, 158 to packages or built-ins and two other inputs. Flyover’s `manifest-v1.json` already has an additive declaration. The installer catalog enters through a [dedicated adapter](../../Web/InstallerKit/src/site-input.mjs). We removed the links attributed to workspace imports and imported resources in memory after parsing. Exactly one link disappeared. Across 4,706 single edits the suite sets, widening, violations and execution inputs including the proposed HTML key stayed identical. The Flyover example lost one alternate explanation. That exercise retained validation. A new sibling import could still invalidate a snapshot. [The CSS experiment](15d-module-inputs.md#2-can-the-installer-read-a-private-stylesheet) asks whether a real build can enforce the boundary instead.
+
+**Why keep ordinary imports on trial?** The same inventory yielded 595 import links including 46 distinct module-to-module pairs and 43 command input lists. Repeating all imports in `.ciconfig` adds a second authority. [Private package experiments](13-module-boundaries.md#should-each-tool-become-a-package) also left sibling sources accessible. Prefer the smaller enforced alternative for each real command. No external capability claim or new dependency is needed to set up this experiment.
+
+### What exactly should the replay check?
+
+Reproduce the [15c score](15c-dependency-graph.md#what-did-the-graph-find) on `afea01a81` before changing the proposal. The following expectations are independent of both selectors and apply to separate edits before fallback. Keep [the checked-in cases](../../Tools/CI/Tests/Fixtures/reader_cases.json) too. Some extend this sample.
+
+| Inputs and required readers | Pairs |
+| --- | ---: |
+| [Original inventory](#which-readers-must-the-graph-preserve) plus the app registry and `Tools/repository.py` for Where | 21 |
+| `signing_preflight.rb` needs InstallerKit and both unsigned controllers. `regions.json` needs RegionKitTests and offline checks. The boundary declaration also needs offline checks. | 6 |
+| `installer_update_fixtures.py` and installer `src/site-data.ts` each need site and snapshot tests. The private `site-data.test.ts` and `installer_update_site_snapshots.py` need their respective suites. | 6 |
+| The Flyover manifest example needs all three language readers. `catalog.test.ts` needs the viewer. `flyover_test.sh`, `src/scripts/catalog.ts`, `flyover_site.py` and the root `flyover` command each need the shell export. | 8 |
+| Reports reads `test_ci_cost.py` and `ci-validation-jobs.json`. PublicCommands covers `install` and `worktree`. | 4 |
+| Mosaic `Archive.astro` needs the site and Pages. `archive.test.ts` needs the site. | 3 |
+
+The seven exclusions are RegionKit for `install`, snapshots for the private installer test, installer site checks for the snapshot builder, Pages for the Mosaic unit test, shell export for each of the Flyover example and viewer test, and Architecture for signing alone. Keep this sample out of production policy.
 
 ### What can the build tools already tell us?
 
@@ -501,7 +550,7 @@ How often would both browser suites run? Among the 24 most recent successful PR 
 
 ## Planning horizon
 
-[15c](15c-dependency-graph.md) is the current horizon. [15b](15b-module-boundaries.md#outcome) isolated production modules. Its comparison still relies on the old scanner to construct a proposed answer. Prove independence before [16](16-suite-assignment.md#refinement-trigger) assigns work. Both 16 and [17](17-selection-cutover.md) remain outlines.
+[15d](15d-module-inputs.md) is the current horizon. The owner requested a plan after [15c](15c-dependency-graph.md#outcome) demonstrated independent selection. [16](16-suite-assignment.md#refinement-trigger) and [17](17-selection-cutover.md) remain outlines. A positive [decision](15d-module-inputs.md#decision) is required to refine 16. A negative result pauses the series for a fresh design decision.
 
 The December 22 request covered planning, then execution through 12. The addition fixtures in [12](12-ci-configuration.md#execution-record) exercise the completed site and tool conventions together. After #815, the owner reopened the affected selection guarantees within 08, 11 and 12. Other phases retain their original scope.
 
@@ -517,7 +566,7 @@ On December 23 the owner asked that [the CI design rule](../../Tools/AGENTS.md#c
 
 At each remaining step, first ask what the owner could expose through its build, layout, shared resource or executable input. Prefer a change both execution and selection use. When a check is cheap, measure the cost of running it more broadly against the rules needed to narrow it. Explain that policy separately from real dependencies. Keep unproven boundaries covered.
 
-In each phase review, repeat the next similar addition. Record any shared edits, duplicate definitions or new special cases and why the owner cannot remove them. Apply this to discovery in 15c, assignment in 16 and retirement in 17. Avoid moving complexity into adapters or configuration.
+In each phase review, repeat the next similar addition. Record any shared edits, duplicate definitions or new special cases and why the owner cannot remove them. Apply this to discovery in 15c and 15d, assignment in 16 and retirement in 17. Avoid moving complexity into adapters or configuration.
 
 ### What counts as a correct selection?
 
@@ -532,7 +581,7 @@ Judge each input and obligation before combining changes or applying fallback. C
 | Ownership or a relationship remains uncertain | Warn, preserve broader work and show what information is missing. The replacement must detect the uncertainty without the old scanner. |
 | Invalid policy, private access or a production dependency cycle in the execution tree | Report the offending source and fail validation. Historical uncertainty preserves coverage. |
 
-Recheck these findings against each revision. Keep the evidence with tests and the execution record. Never use the disputed paths as a runtime exception list. [15c](15c-dependency-graph.md) proves what must run, [16](16-suite-assignment.md) proves it is assigned and observed, and [17](17-selection-cutover.md) uses both results before retiring policy.
+Recheck these findings against each revision. Keep the evidence with tests and the execution record. Never use the disputed paths as a runtime exception list. [15c](15c-dependency-graph.md) proves what must run, [15d](15d-module-inputs.md) tests whether the same proof can cost less code, [16](16-suite-assignment.md) proves it is assigned and observed, and [17](17-selection-cutover.md) uses both results before retiring policy.
 
 ### Modules and test groups
 
@@ -568,7 +617,7 @@ The arrows describe the proposed flow of information. The inventory reads packag
 
 Under [Q-30](#q-30), walk each version separately, then combine its required suites with the others. This supersedes the combined graph used by [15b](15b-module-boundaries.md#what-identifies-a-module) and proposed in the first 15c revision. Every dependency chain must hold in one version. Measure graph builds per distinct tree while keeping [14’s limits on repeated reads](14-repository-inventory.md#acceptance-and-verification). Retain all reasons and all unresolved risks. A reader found on the merge base, PR head, base tip or prospective merge may add work. Local edits also include the index and working tree. Only the intended execution checkout supplies runnable suites. A proven empty assignment needs evidence. Missing selection information widens coverage. Missing required results, contradictory assignments, invalid declarations and known omissions fail verification. These guarantees apply to every phase.
 
-The [earlier stylesheet example](#when-one-site-changes-another) remains a safety test during migration. In the proposed layout, a genuine shared style belongs in a library with package dependencies from its consumers. An undeclared direct import must be caught before dropping reader inference. Combine the required suites from all changed inputs. [Q-13](#q-13) remains deferred for app registration and signing policy.
+The [earlier stylesheet example](#when-one-site-changes-another) remains a safety test during migration. A genuinely shared style belongs to one shared resource. Each consumer names it in its build inputs or through a package dependency. An undeclared direct import must be caught before dropping reader inference. Combine the required suites from all changed inputs. [Q-13](#q-13) remains deferred for app registration and signing policy.
 
 The design preserves existing retry, cancellation and publication authority. No new coordination protocol is proposed. Exercise stale attempts and partial output with deterministic tests. Reassess protocol verification before adding cross-run reuse or changing which attempt may deploy or retire a release.
 
@@ -585,6 +634,8 @@ During comparison the existing selector controls dispatch. The [acceptance rule]
 On 2026-12-22 the owner expanded the earlier focus on existing worker flags to include the commands inside each job. This replaces the assumption that current job boundaries are fixed. Keep required check identities stable. Compare assignments in 01. During each migration, remove verified repeats while covering the same suites in the same environments. Defer new skips and changes to worker groupings until 05. In 05 place all selected web work for an attempt on one CircleCI Mac, including on full runs. A proven empty web selection uses no web Mac.
 
 ### When one site changes another
+
+The table below describes the live rules. [15d](15d-module-inputs.md#2-can-the-installer-read-a-private-stylesheet) tries a stricter contract. Both consumers would use the same shared resource through their build inputs or a package. Direct private access must fail. Historical readers still require coverage.
 
 On December 22 the owner asked for a structural review after merging [#815](https://github.com/kyleve/Stuff/pull/815) and approved correcting selection in [#814](https://github.com/kyleve/Stuff/pull/814). A fourth site exposed a gap in R-17, R-20 and R-21. The web planner followed an import into InstallerKit, but the native selector and cache still assumed that the workspace directory enclosed the renderer. A passing web test could accompany an old snapshot fixture.
 
@@ -730,7 +781,18 @@ Q-16 through Q-22 blocked the corresponding steps of 13. The owner answered them
 
 **Should the old scanner shape the replacement?** Status is `closed` for R-01, R-02, R-22 and R-24–29 after [review](#plan-review). This blocked 15c while the source of dependency information and the treatment of historical readers were changing. On December 23 the owner endorsed [starting from the build targets](#where-should-a-new-dependency-live) and requested a rewrite after [the experiments](#what-can-the-build-tools-already-tell-us). Use the old selector only for live dispatch during migration and comparison evidence. Preserve [Q-29](#q-29) and [version explanations](#q-26). Compare Tuist and Nx with smaller local alternatives under [bounded trials](15c-dependency-graph.md#2-test-how-much-the-build-tools-can-own). Adoption depends on the evidence. The trials have a conservative alternative, so the unknown results do not block planning.
 
+### Q-31
+
+**What would justify another iteration?** Status is `closed` for R-01, R-17, R-22 and R-24–30 after [review](#plan-review). On December 23 the owner authorized architectural changes, requested a plan for 15d after repeated growth and suggested starting over if it fails. This blocked the handoff from 15c. [15d](15d-module-inputs.md#decision) tests whether an enforced boundary can replace source analysis at a net reduction. A failed trial stops the handoff. The outcome is unknown by design. Neither execution nor a rewrite has been requested.
+
 ## Plan review
+
+December 23, Phase 15d on [#814](https://github.com/kyleve/Stuff/pull/814) at `afea01a81`. [Q-31](#q-31) covers the experiment and its effect on 16–17. The lead rechecked the PR and [STU-407](https://linear.app/kve/issue/STU-407) before publication. Neither had new feedback.
+
+- Early architecture reviewer `design15d` traced setup before installation and Astro’s links into the checkout. The trial now starts with actual rendered CSS and attempts to read omitted inputs.
+- Independent reader `reader15d` distinguished the comparison from live scheduling, asked how stale HTML could pass and flagged ambiguous historical readers. The reviewer rechecked the revised examples, both outlines and the optional package route.
+- Independent technical reviewer `tech15d` found that a full inventory request would invalidate the cold test and a raw import could survive into a strict merge. The reviewer rechecked the narrow command, historical cases, missing declarations, real browser checks and measurement rules. No planning blocker remains.
+- The lead checked the [measurements](#what-did-we-pay-for-discovery), compared the four pages with the requirements and rendered the unchanged flow at 375 and 1,040 pixels. The experiment changes no ordering or publication authority. Existing retry rules stand. No prototype or new provider behavior was tested.
 
 December 23, revised 15c on [#814](https://github.com/kyleve/Stuff/pull/814) against `2472d9c43`, including the guidance in `a13d2bf3f`. The owner requested planning and a standing design rule. [Q-30](#q-30) replaces the earlier design before execution.
 
@@ -803,7 +865,9 @@ A separate technical reviewer reproduced the recent job counts and found that a 
 
 ## Review and delivery
 
-Current proposal **Select tests from the repository’s own targets** · `b4107b29-fa61-4eff-9a77-33a041ccda98` · [planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) · [phase 15c delivered](15c-dependency-graph.md#outcome). Phases 16–17 remain outlines.
+Current proposal **Make module inputs replace discovery code** · `28277523-f2d5-491a-a2f2-5d7e0acb8b98` · [planning PR #814](https://github.com/kyleve/Stuff/pull/814) · [phase 15d](15d-module-inputs.md). Execution awaits a separate request.
+
+Previous proposal **Select tests from the repository’s own targets** · `b4107b29-fa61-4eff-9a77-33a041ccda98` · [planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) · [phase 15c delivered](15c-dependency-graph.md#outcome). Phases 16–17 remain outlines.
 
 The [first 15c proposal](https://github.com/kyleve/Stuff/blob/2472d9c43fc03f352ff6a7eb1937f9e002a24cf9/Plans/2026-12-22-repository-ownership/15c-dependency-graph.md) on [#814](https://github.com/kyleve/Stuff/pull/814), revision `9bb06b0c-88d2-40a9-af9d-2c027752fe08`, was superseded before execution under [Q-30](#q-30).
 
@@ -840,3 +904,5 @@ Phases 01–04 landed in [#808](https://github.com/kyleve/Stuff/pull/808). Use `
 [Phases 08–12](12-ci-configuration.md#execution-record) make npm workspaces and adjacent tool tests discoverable without changes to shared CI. RegionKit now checks conversion separately from offline reproduction. For a mixed edit, local and hosted runners combine all known readers before choosing workers. Uncertain inputs retain broader coverage.
 
 [Phases 13 through 15b](15b-module-boundaries.md#outcome) separate publishing from testing, reuse one inventory per tree and follow production modules to whole test groups. The comparison retains conservative coverage for unresolved readers. The live selector still determines assignments.
+
+[15c](15c-dependency-graph.md#outcome) computes requirements independently. [15d](15d-module-inputs.md) asks whether the inputs that support those requirements can be simpler to maintain.

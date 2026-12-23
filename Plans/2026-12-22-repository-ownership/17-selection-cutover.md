@@ -33,7 +33,7 @@ Replay every example below locally with pinned inputs and fixtures. Record both 
 | [Installer catalog, site test and snapshot builder](15c-dependency-graph.md#deliverable) separately | Both consumers and a changed HTML key for the catalog. No snapshot or changed key for a private website test. Snapshot coverage and a new key for the builder. |
 | [Ledger across revisions](15c-dependency-graph.md#4-walk-each-version-independently) | Every reported chain exists in one tree. Verify the separate edit and the merge-only chain. |
 | Production edit to an already registered fourth site in isolation | Its own checks and one Pages integration suite. No installer snapshot without a renderer dependency. |
-| Stylesheet imported by InstallerKit only on main | Retain the snapshot, verify web on the prospective merge and key the native HTML from the PR head. |
+| Shared stylesheet adopted on main, then a separate private import removed since the common ancestor | Both require snapshots. Verify the web merge and use head bytes for keys. Withhold reuse without proof. Reject a raw import surviving on the merge. |
 | Broken editor with the same local catalog | Installer-only build succeeds unchanged. Combined Pages assembly fails without exposing output. Neither invokes a regression suite. |
 | Local and daily export of the same app | One registered capture per export. Retain artifact validation and keep regression tests in CI. Recheck ordinary `./test` with its default checks. |
 | RegionKit conversion, normalized release, compiler input and shipped resource | Independent conversion, offline and native results for the applicable inputs |
@@ -46,11 +46,13 @@ List each remaining workaround by the behavior that requires it. Can a real supp
 
 ## Refinement trigger
 
+Confirm the [15d decision](15d-module-inputs.md#decision) still holds through assignment. Repeat its shared resource, forbidden sibling, pre-boundary history and cold checkout cases against the actual commands and live cache. Include all retained enforcement and adapters in the [maintenance comparison](15d-module-inputs.md#how-will-we-know-it-got-smaller). Keep the original PR comparison as well.
+
 After [16](16-suite-assignment.md#refinement-trigger), pin the final active selector and repeat the [15c replay](15c-dependency-graph.md#acceptance-and-verification) on the switch candidate. Apply the [same acceptance rule](README.md#what-counts-as-a-correct-selection) to original inputs, their successors and new differences. Demonstrate that the remaining fallback decisions work without the legacy scanner, including on mixed historical versions. Verify setup, installer HTML keys, both unsigned controllers, preview and audit consumers before removing their old dependencies. A missing requirement or an unprotected uncertainty blocks the switch. Accept an intentional difference when the tested boundary accounts for every real reader.
 
 Use the [design rule](README.md#where-should-a-new-dependency-live) to review deletions. Remove the scanner, duplicate cache and setup discovery, unused adapters and any replaced project parsing once all callers have migrated. Check architecture, archives and selection before deleting a shared reader. Update [preview documentation](../../Tools/README.md#testing), preserve historical record readers and revise the [live cross-version tests](../../Tools/Testing/Selection/Tests/test_selection_ownership.py) alongside the switch.
 
-For timing, record repeated local preview times and observed provider durations separately. Count changed shared files needed to add a project. Rehearse adding, building, testing and publishing it from the updated guide. Remove obsolete commands and duplicate instructions unless a named consumer still depends on them. Report all added and removed production logic, including work moved outside the baseline, tests and documentation separately. Aim for a net reduction in selection maintenance. If it grows again, identify the cause and reassess with the owner before claiming success.
+For timing, record repeated local preview times and observed provider durations separately. Count changed shared files needed to add a project. Rehearse adding, building, testing and publishing it from the updated guide. Remove obsolete commands and duplicate instructions unless a named consumer still depends on them. Report all added and removed production logic, including work moved outside the baseline, tests and documentation separately. The net reduction required by 15d must survive assignment and cutover, including enforcement and setup. Separately compare the entire series against `4e74ed8fc`. If that wider measure grows, explain the cause and reassess with the owner before claiming success.
 
 Require a local replay and representative hosted evidence for each changed provider route. Check that the ordinary full safety net remains scheduled for changed main. Treat unavailable runs as pending. Forbid switching on an unexplained omission, missing verifier result or invalid narrowing. Keep the old policy active until its replacement passes, then retire the affected code and compatibility scaffolding in focused commits. Remove comparison-only switches once verified. Preserve historical record readers.
 
@@ -58,7 +60,7 @@ If the new policy drops a required suite, restore full coverage first and revert
 
 ## Requirement references
 
-[US-01–04 and US-06–08](README.md#user-stories) use [R-02–04, R-21 and R-26–29](README.md#requirements) to measure and safely retire obsolete paths.
+[US-01–04 and US-06–08](README.md#user-stories) use [R-02–04, R-21 and R-26–30](README.md#requirements) to measure and safely retire obsolete paths.
 
 ## Not required and explicitly avoided
 
@@ -70,4 +72,4 @@ On December 22 the owner requested a simplification pass. Verification includes 
 
 ## Resume point
 
-Use the 15c reader evidence and 16 assignments to refine this outline. Pin the comparison revisions and evidence. List exact deletion candidates and rollback commits before authorizing a switch.
+Use the 15c reader evidence, a positive 15d result and 16 assignments to refine this outline. Pin the comparison revisions and evidence. List exact deletion candidates and rollback commits before authorizing a switch.
