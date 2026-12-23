@@ -14,11 +14,11 @@ At the start of 14, the preview found the consumer but lost which version suppli
 
 A **tree** is one version of the files, paths and modes in the repository. Several commits can have identical trees. Their roles still matter. The common ancestor starts the PR diff. The PR head is the author’s commit. The target tip is the revision the PR would merge into. The prospective merge combines those changes.
 
-After #816, [GitHub](../../.github/workflows/ci.yml) retains basic checks for upper branches in a stack. Full PR test selection on GitHub and [CircleCI](../../.circleci/config.yml) targets `main`. Locally, `./test --dry-run` defaults to `origin/main`. Use `./test --dry-run --base <ref>` to compare with another branch. The same rules apply to the selected base.
+After #816, [GitHub](../../.github/workflows/ci.yml) retains basic checks for PRs that target another feature branch in a stack. Full PR test selection on GitHub and [CircleCI](../../.circleci/config.yml) targets `main`. Locally, `./test --dry-run` defaults to `origin/main`. Use `./test --dry-run --base <ref>` to compare with another branch. The same rules apply to the selected base.
 
 A reader is a file or command that uses the changed input. InstallerKit renders HTML for a native snapshot test. Its cache key tracks the files used to generate that HTML in the checkout being tested.
 
-In the [stylesheet fixture](../../Tools/CI/Tests/test_web_selection.py), only the target tip and merge contain the import. All four versions can establish a reason to run a check. Each runner must use its own checkout to discover the tests, setup and build inputs that actually exist there.
+In the [stylesheet fixture](../../Tools/CI/Tests/test_web_selection.py), only the target tip and merge contain the import. All four versions can establish a reason to run a check. CircleCI's web worker tests the proposed merge. Its native builder tests the PR head. Each must use its own checkout to discover the tests, setup and build inputs that actually exist there.
 
 ```mermaid
 flowchart TD
@@ -205,9 +205,15 @@ A counter test initially used a real Reports filename as a fixture. The scanner 
 - `./test --audit-ownership --json` covered 4,586 tracked paths. The 169 gaps match [Phase 13](13-module-boundaries.md#boundaries-that-still-widen), with zero violations. The Flyover example retained the native, Python and web suites. The inventory source and the full PR diff selected full coverage without violations.
 - Hosted Linux classification, GitHub verification and CircleCI Mac execution remain separate evidence on [#814](https://github.com/kyleve/Stuff/pull/814/checks). The local comparisons used real Git histories and simulated provider transport. No job, provider, deployment or skip policy changed.
 
+### Hosted follow-up
+
+The first hosted run reported a checkout change during selection. A cold Python cache inside a checkout reproduced this failure before any tests ran. [The separate fix](https://github.com/kyleve/Stuff/commit/e73e3e7b994f1610074c07ba0df1571c3e6e3454) suppresses bytecode writes in the three selection entry points. The regression failed on all three before the fix. Fifteen focused tests, shell syntax, ShellCheck and Ruff passed afterward. The cold audit covered 4,586 paths with 169 gaps and zero violations.
+
+The [web worker](https://app.circleci.com/workflow/c96c4325-6a35-422c-8eba-448802f38c31/job/6573350a-107a-42cb-939e-c00d2b5e7474) correctly rejected a merge based on `04ee60039` after setup pinned `a593c0da9`. After merging #817 into the branch at `b87f84c44`, the [web checkout](https://app.circleci.com/workflow/2f0d5ae5-f6e5-4a9d-a9b1-a95d4883a764/job/66da2139-e5d9-416d-be79-0f726f730125) verified both parents and the [iOS audit](https://app.circleci.com/workflow/fe428ac1-a195-40c0-8f2a-bcb207dbc257/job/e51d91f7-685e-499e-b787-fbaab28e08e5) passed. Keep the parent check.
+
 ## Resume point
 
-Review [#814](https://github.com/kyleve/Stuff/pull/814/checks) for the published revision. Use the matched cases and the Reports fixture when refining [15](15-affected-modules.md). Its implementation awaits separate approval.
+Review [#814](https://github.com/kyleve/Stuff/pull/814/checks) for the published revision. [Phase 15](15-affected-modules.md) uses the matched cases and the Reports fixture. Its implementation awaits separate approval.
 
 ## Outcome
 

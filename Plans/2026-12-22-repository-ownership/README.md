@@ -6,7 +6,7 @@ A contributor should be able to create a conventional module, register it with i
 
 [STU-407](https://linear.app/kve/issue/STU-407) tracks this proposal. It follows the [shared selection rollout](../2026-12-21-shared-test-selection/README.md) and [#807](https://github.com/kyleve/Stuff/pull/807). Their verification and rollout records stay with those changes.
 
-**Current work.** [Phase 14](14-repository-inventory.md#outcome) shares repository reads within each command and shows where a dependency came from. A Reports preview now scans the checkout once. [Phase 15](15-affected-modules.md#refinement-trigger) is next for design. It will use the evidence from 14 to distinguish real module dependencies from examples in tests.
+**Current work.** [Phase 14](14-repository-inventory.md#outcome) shares repository reads within each command and shows where a dependency came from. A Reports preview now scans the checkout once. [Phase 15](15-affected-modules.md) proposes shared test support and a comparison of whole-suite decisions. Live selection stays in place through 16.
 
 ## Execution order
 
@@ -85,6 +85,9 @@ The classifier on #807 looked for a single category covering both edits. The pro
 
 ## Review focus
 
+- [Who owns a test helper?](15-affected-modules.md#what-can-another-group-use) Can a fourth group use a fake Xcode checkout without depending on another group's tests?
+- [Where does selection stop?](15-affected-modules.md#when-does-a-dependency-lead-to-more-work) Does a Pages integration run pull every site into a Subway Mosaic change?
+
 - [One more website](13-module-boundaries.md#publishing-a-fourth-site) — Can it join Pages without changing the installer, gaining a token or risking a partial deployment?
 - [Build scope](13-module-boundaries.md#who-builds-each-output) — Can a broken editor block an incomplete Pages deployment while the installer still builds on its own?
 - [Capture](13-module-boundaries.md#why-does-capture-use-the-test-runner) — Does each real export run only the selected capture while ordinary test runs retain their checks?
@@ -112,7 +115,9 @@ Earlier decisions remain reviewable below.
 
 ## Planning checkpoint
 
-**Phase 14 · delivered on [#814](https://github.com/kyleve/Stuff/pull/814).** On December 22 the owner authorized [14](14-repository-inventory.md#execution-record) at `cea72ca58`. On `codex/apple-app-ownership` in `8a1a/Stuff`, `trees14` delivered shared reads and declaration checks, `hosted14` the provider and TLA+ changes, and `preview14` the explanations. The lead integrated [the changes](https://github.com/kyleve/Stuff/compare/8080d57dff426cacb831c605a4708d643f6dcf1e...fb0ab67e170a2f1c101d1873db1478dd9f983206), replayed the [baseline](#what-gets-read-twice) and handled review and publication. The [review findings](14-repository-inventory.md#review-and-design-decision) inform 15. Phases 15–17 remain outlines.
+**Phase 15 · ready for review on [#814](https://github.com/kyleve/Stuff/pull/814).** On December 22 the owner asked to finalize [15](15-affected-modules.md). On `codex/apple-app-ownership` in `8a1a/Stuff`, the lead measured [reader behavior](#can-we-tell-which-file-a-test-reads) at `1ae3312ec`, verified the [separate Phase 14 fix](14-repository-inventory.md#hosted-follow-up) at `b87f84c44` and incorporated the [boundary decision](#q-27). [Review](#plan-review) is complete. Execution awaits a separate request. [Resume at step 1](15-affected-modules.md#resume-point).
+
+**Phase 14 · delivered on [#814](https://github.com/kyleve/Stuff/pull/814).** On December 22 the owner authorized [14](14-repository-inventory.md#execution-record) at `cea72ca58`. On `codex/apple-app-ownership` in `8a1a/Stuff`, `trees14` delivered shared reads and declaration checks, `hosted14` the provider and TLA+ changes, and `preview14` the explanations. The lead integrated [the changes](https://github.com/kyleve/Stuff/compare/8080d57dff426cacb831c605a4708d643f6dcf1e...fb0ab67e170a2f1c101d1873db1478dd9f983206), replayed the [baseline](#what-gets-read-twice) and handled review and publication. The [review findings](14-repository-inventory.md#review-and-design-decision) inform 15.
 
 **Phase 13 · delivered on [#814](https://github.com/kyleve/Stuff/pull/814).** On December 22 the owner requested execution of [13](13-module-boundaries.md). The lead integrated [the implementation](https://github.com/kyleve/Stuff/compare/e90c1d854fcd18058e636db3d4b8c95fca25e64d...68135e0ed69e86a74b6996b571a456fe967bcf8c) and its [verification](13-module-boundaries.md#execution-record) on `codex/apple-app-ownership` in `8a1a/Stuff`. In that checkout `trial13` reported the packaging comparison, `pages13` delivered assembly, `capture13` delivered export isolation and shared native facts, and `domain13` delivered concern, generator and command boundaries. The lead addressed correctness, architecture, test design and simplicity findings. Check [hosted results](https://github.com/kyleve/Stuff/pull/814/checks) before merge. [STU-407](https://linear.app/kve/issue/STU-407) stays in review. This delivery supplied [14’s refinement trigger](14-repository-inventory.md#refinement-trigger).
 
@@ -196,6 +201,27 @@ Earlier decisions remain reviewable below.
 | X-08 | No partial Pages deploys, new deployment authority, changes to public paths or reuse of previous site output in this pass. |
 
 ## Discovery and research
+
+### Can we tell which file a test reads?
+
+At `1ae3312ec` on a Mac, each row used `./test --explain Tools/Reports/Tests/test_ci_cost.py --json`. The Reports path was identical. Only the potential reader changed in a scratch checkout. Selection read source text before running anything. The setup column predicts extra installs for Tool Tests. Lint has its own npm setup.
+
+| Reader present at selection time | Groups selected | Additional setup | What the separate test proved |
+| --- | --- | --- | --- |
+| Original checkout | Reports | None | Baseline |
+| Testing writes the same name under a temporary root | Architecture, CI, Flyover, Reports, Testing | npm and Bundler | The temporary example passes without reading the real file. |
+| Environments reads the real file by name | Environments, Reports | None | Emptying the Reports file breaks the reader. |
+| Environments reads the same file in a loop | Reports | None | Emptying the Reports file still breaks the reader. Selection missed it without a warning. |
+
+To reproduce the example, rename `test_summary` to `test_ci_cost` and `test_reader` to `test_worktree_cleanup` only within `SelectionCommandTests.test_preview_shares_reads_across_setup_and_selection` in [the Testing fixture](../../Tools/Testing/Tests/test_test_selection.py). For each real reader start clean. In [the Environments test](../../Tools/Environments/Tests/test_worktree_command.py) assert that `(REPOSITORY / "Tools/Reports/Tests/test_ci_cost.py").read_bytes()` is nonempty. Repeat with the path assigned to `name` by a loop over a one-item tuple. Run each reader directly before and after emptying the file in the disposable checkout. Both reads cross a [private boundary](#q-27). The legal comparison moves the input to shared support.
+
+### Which products use each other?
+
+At the same revision the [current scanner](../../Tools/CI/Sources/tool_consumers.py) considered 610 sources and discovered 17 tool groups. In the pinned tree, count distinct file pairs in its caller map where both paths are in different `Tools/<group>/Sources/` directories. Its 57 pairs reduce to 23 directed group relationships. These are candidates to verify against actual imports and inputs.
+
+[CI imports Pages](../../Tools/CI/Sources/web_selection.py), [Pages imports InstallerKit](../../Tools/Pages/Sources/build.py) and [InstallerKit imports CI and Testing](../../Tools/InstallerKit/Sources/installer_dependencies.py). [Testing also imports CI](../../Tools/Testing/Sources/test_selection.py). This corrects the provisional cycle in the outline. TLA+ feeds CI from outside the cycle. Reports and Icons are among the downstream consumers.
+
+Three groups import helpers from Testing test cases. [Architecture](../../Tools/Architecture/Tests/test_direct_imports.py) uses its manifest builder. [CI](../../Tools/CI/Tests/test_ci_workflows.py) and [Flyover](../../Tools/Flyover/Tests/test_flyover_capture.py) use its fake Xcode checkout. Other imports cross the CI, CircleCI and Flyover test directories. [The migration](15-affected-modules.md#2-give-shared-code-one-home) separates those reusable parts from the cases.
 
 ### What gets read twice?
 
@@ -378,7 +404,7 @@ How often would both browser suites run? Among the 24 most recent successful PR 
 
 ## Planning horizon
 
-The next plan to refine is [15](15-affected-modules.md#refinement-trigger). [The package trial](13-module-boundaries.md#probe-and-reader-trial) settled how to discover tool groups. [The matched previews](14-repository-inventory.md#measured-results) establish a baseline for deciding which dependencies to follow. Use the resulting suite requirements for [16](16-suite-assignment.md) and observed assignments for [17](17-selection-cutover.md). Each later outline names the evidence it needs.
+[15](15-affected-modules.md) is the current planning horizon. [The package trial](13-module-boundaries.md#probe-and-reader-trial) settled how to discover tool groups. [The matched previews](14-repository-inventory.md#measured-results) establish a baseline for deciding which dependencies to follow. Use the resulting suite requirements for [16](16-suite-assignment.md) and observed assignments for [17](17-selection-cutover.md). Each later outline names the evidence it needs.
 
 The December 22 request covered planning, then execution through 12. The addition fixtures in [12](12-ci-configuration.md#execution-record) exercise the completed site and tool conventions together. After #815, the owner reopened the affected selection guarantees within 08, 11 and 12. Other phases retain their original scope.
 
@@ -562,7 +588,17 @@ Q-16 through Q-22 blocked the corresponding steps of 13. The owner answered them
 
 **How should a reviewer know which version supplied a dependency?** Status is `closed` for R-02 and R-24 after [review](#plan-review) of [the preview](14-repository-inventory.md#what-will-the-preview-say) and [acceptance](14-repository-inventory.md#acceptance-and-verification). This blocked 14 until the explanation was specified. On December 22 the owner chose a short note for surprising cases and the source of each dependency in preview JSON. The owner asked how this applies to other branches. Automatic PR checks target `main` today. A local comparison accepts another base and also includes the index and working copy. A hypothetical single-path preview only inspects the working copy.
 
+### Q-27
+
+**May another group reach into a group's tests?** Status is `closed` for R-22 and R-25 after [review](#plan-review). This blocked 15 because skipping other groups is unsafe if they read a private test. On December 22 the owner chose a shared directory or module and rejection of other cross-group test access. Use [shared support](15-affected-modules.md#what-can-another-group-use) and [enforce the boundary](15-affected-modules.md#3-reject-private-dependencies). This replaces the proposed Testing-local helper directory. Product-owned shared examples keep their explicit readers under [Q-16](#q-16) and [Q-17](#q-17). Carry unresolved risks into 16 and prohibit narrower selection in 17 until resolved.
+
 ## Plan review
+
+December 22, Phase 15 planning against `b87f84c44`. The lead checked the [reader experiments](#can-we-tell-which-file-a-test-reads) and the [production cycle](#which-products-use-each-other) against the source. The review covers the design. The proposed boundaries and resolver still need implementation evidence.
+
+- Independent reader `reader15` needed to see the missed reader beside the false match. The [opening comparison](15-affected-modules.md#deliverable) now shows both. [14](14-repository-inventory.md#which-version-answers-which-question) identifies the two checkouts and explains stacked PRs. The reader confirmed both revisions and the distinction between routine and migration checks.
+- Independent technical reviewer `technical15` traced callers and found a transitive Flyover dependency, the shared model fixture and a risk of deriving expected suites from broad assignments. [The migration](15-affected-modules.md#2-give-shared-code-one-home) includes both helper chains. [The comparison](15-affected-modules.md#5-compare-without-changing-dispatch) separates positive reasons from actual coverage. Recheck also confirmed direct checks, isolation timing and the native manifest fallback. No blocking finding remains.
+- The lead rechecked the links and the unchanged Phase 14 diagram at narrow and wide sizes. The table in 15 uses one Reports path throughout. No new provider coordination, publication authority or external tool needs a separate protocol or package trial.
 
 December 22, Phase 14 planning against `07121ca2e`. The independent architecture review by `arch14` traced the same Reports preview through setup. A historical graph can add tests while an execution graph determines installs. The proposal separates these queries over the same data. Repository source, command traces and fixtures suffice for this internal refactor.
 
@@ -611,7 +647,9 @@ A separate technical reviewer reproduced the recent job counts and found that a 
 
 ## Review and delivery
 
-Current proposal **Read each repository tree once** · `9dc0cfb5-9cd6-4285-8dee-4cbaf08ec14b` · [planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) · [phase 14 delivered](14-repository-inventory.md#outcome). Phases 15–17 remain outlines.
+Current proposal **Select affected modules** · `85ea6377-be9e-4ad9-8978-98138a018534` · [planning PR #814](https://github.com/kyleve/Stuff/pull/814) · [phase 15](15-affected-modules.md). Phases 16–17 remain outlines.
+
+Previous proposal **Read each repository tree once** · `9dc0cfb5-9cd6-4285-8dee-4cbaf08ec14b` · [planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) · [phase 14 delivered](14-repository-inventory.md#outcome).
 
 Previous proposal **Select modules and assign complete suites** · `537a8524-a7d5-430c-b0ab-f02857a5234e` · [planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) · phases 13–17. [13](13-module-boundaries.md#outcome) delivered.
 
