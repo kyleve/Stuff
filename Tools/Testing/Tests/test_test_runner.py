@@ -573,7 +573,11 @@ class ModuleSelectionTests(SelectionCommandFixture):
             ],
         )
         workspaces = json.loads((self.root / "package.json").read_text())["workspaces"]
-        for path in (".mise.toml", "Tools/InstallerKit/Sources/installer_setup.py"):
+        for path in (
+            ".mise.toml",
+            "Tools/InstallerKit/Sources/installer_setup.py",
+            "Tools/InstallerKit/Distribution/Sources/installer_setup.py",
+        ):
             with self.subTest(path=path):
                 self.write(path, "value = 2")
                 mixed = self.preview()

@@ -67,7 +67,9 @@ def ownership_input(path: str) -> bool:
             "Tools/TLA/Manifest/Sources/tla_manifest.py",
             "Tools/TLA/Manifest/Sources/tla_selection.py",
             "Tools/InstallerKit/Sources/installer_apps.py",
+            "Tools/InstallerKit/Registry/Sources/installer_apps.py",
             "Tools/InstallerKit/Sources/installer_inputs.py",
+            "Tools/InstallerKit/Registry/Sources/installer_inputs.py",
             "Tools/Pages/Sources/sites.py",
             "Tools/Pages/SiteRegistry/Sources/sites.py",
         }

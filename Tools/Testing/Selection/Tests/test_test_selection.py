@@ -70,7 +70,11 @@ class SelectionPolicyTests(unittest.TestCase):
             "Tools/Web/Sources/astro_site.py",
             "Tools/Web/Astro/Sources/astro_site.py",
             "Tools/InstallerKit/Sources/installer_update_site.py",
+            "Tools/InstallerKit/Catalog/Sources/installer_catalog.py",
+            "Tools/InstallerKit/Catalog/Sources/installer_installation.py",
+            "Tools/InstallerKit/Website/Sources/installer_update_site.py",
             "Tools/InstallerKit/Fixtures/installer_update_fixtures.py",
+            "Tools/InstallerKit/Website/Fixtures/installer_update_fixtures.py",
             "Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py",
             "Tools/Tests/Fixtures/installer_update_site_snapshots.py",
             "package-lock.json",
@@ -87,6 +91,7 @@ class SelectionPolicyTests(unittest.TestCase):
             "Workspace.swift",
             "Tuist/ProjectDescriptionHelpers/TestSuites.swift",
             "Tools/InstallerKit/Sources/stamp-installer-info.sh",
+            "Tools/InstallerKit/Distribution/Sources/stamp-installer-info.sh",
         ):
             report = self.graph.select([path])
             self.assertEqual("full", report["mode"])

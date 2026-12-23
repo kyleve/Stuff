@@ -22,8 +22,8 @@ Tools/CI/Sources/tool_consumers.py
 Tools/CI/Sources/web_evidence.py
 Tools/CI/Sources/web_selection.py
 Tools/CI/ci-validation-jobs.json
-Tools/InstallerKit/Sources/installer_apps.py
-Tools/InstallerKit/Sources/installer_inputs.py
+Tools/InstallerKit/Registry/Sources/installer_apps.py
+Tools/InstallerKit/Registry/Sources/installer_inputs.py
 Tools/Pages/SiteRegistry/Sources/sites.py
 Tools/Shared/CircleCI/Sources/circleci_pipeline.py
 Tools/TLA/Manifest/Sources/tla_manifest.py

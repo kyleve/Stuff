@@ -41,7 +41,7 @@ The script writes the commit into `WhereGitSHA` / `WhereGitStatus`. It writes ho
 was invoked into `WhereConfiguration` / `WhereSwiftOptimizationLevel` /
 `WhereSwiftCompilationMode`. All of it is read back by `WhereCore.BuildInfo`.
 Settings > About uses it. Every Periscope logging session uses it for attributes.
-Where builds call [`Tools/InstallerKit/Sources/stamp-installer-info.sh`](../../Tools/InstallerKit/Sources/stamp-installer-info.sh) before signing for shared InstallerKit identity.
+Where builds call [`Tools/InstallerKit/Distribution/Sources/stamp-installer-info.sh`](../../Tools/InstallerKit/Distribution/Sources/stamp-installer-info.sh) before signing for shared InstallerKit identity.
 The Development audience descriptor provides app, repository, feed URL, and the local channel.
 CI archives override the channel, run, and attempt. Local builds keep honest Git status and no publication identity.
 The optimization level tells you if a recorded span duration means

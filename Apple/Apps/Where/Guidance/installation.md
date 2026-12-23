@@ -16,5 +16,5 @@ Keep CI profile overrides scoped to the Development device configuration in
 `Apps/Project.swift`; validate all three profiles against generated target settings
 before archiving. Sign the app and extensions during archive, not only export.
 Shared publication rules live in [Tools/InstallerKit/AGENTS.md](../../../../Tools/InstallerKit/AGENTS.md#publication).
-Where's archive and signing guards are `Tools/InstallerKit/Tests/test_signing_profiles.py`,
+Where's archive and signing guards are `Tools/InstallerKit/Signing/Tests/test_signing_profiles.py`,
 `test_where_archive.py`, and `test_where_signing_command.py`.

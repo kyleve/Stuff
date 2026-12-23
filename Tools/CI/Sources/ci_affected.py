@@ -23,7 +23,7 @@ from Tools.CI.Sources.ci_test_boundaries import (
     ruby_imports,
 )
 from Tools.CI.Sources.web_selection import FLYOVER_COMMAND, integrations
-from Tools.InstallerKit.Sources.installer_inputs import INSTALLER_HTML
+from Tools.InstallerKit.Registry.Sources.installer_inputs import INSTALLER_HTML
 from Tools.Pages.SiteRegistry.Sources.sites import publication_sites
 from Tools.TLA.Manifest.Sources.tla_selection import affected_models
 from Tools.repository import (
@@ -81,7 +81,7 @@ def _consumer(path):
     owner = private_owner(path)
     if owner == ".circleci":
         return HELPERS
-    if owner and not owner.startswith("Apple/"):
+    if owner and ("/" not in owner or path.startswith("Tools/")):
         return "group:" + owner.partition("/")[0]
     return _product(path) or path
 

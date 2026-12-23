@@ -28,6 +28,14 @@ All paths are relative to the feed's directory. The update catalog and manifests
 The publishers share `Tools/Shared/CircleCI/Sources/circleci_pipeline.py` for pipeline polling and artifact selection.
 InstallerKit retains its signed-IPA validation and publication policy. Flyover uses a separate unsigned capture workflow.
 
+## Tool modules
+
+[Registry](Registry/README.md) supplies the registrations and presentation inputs.
+[Signing](Signing/README.md) validates targets and profiles.
+[Distribution](Distribution/README.md) coordinates setup, archives and publication.
+[Catalog](Catalog/README.md) supplies offline release validation and installation URLs to both Distribution and [Website](Website/README.md).
+The website renderer accepts catalog data without loading a publisher.
+
 ## CI cleanup failures
 
 Cleanup attempts search-list restoration, temporary keychain deletion, and owned-profile removal independently. A failure makes the job fail and retains the ownership and recovery files for a retry. It does not delete unexpected profiles or a directory whose ownership changed.
@@ -75,7 +83,7 @@ The in-app update page is optional and can be added separately.
    Use repository-relative PNG paths that already exist on trusted `main`.
    Apps without artwork use their first letter. Missing registered artwork fails the site build.
 2. **Integrate the app target.** Add ad hoc profile overrides for each signed target in `Apps/Project.swift`.
-   Call `bash "$STUFF_ROOT/Tools/InstallerKit/Sources/stamp-installer-info.sh"` in a post-build phase before signing.
+   Call `bash "$STUFF_ROOT/Tools/InstallerKit/Distribution/Sources/stamp-installer-info.sh"` in a post-build phase before signing.
    Disable dependency analysis and user-script sandboxing for that phase.
    Configure these build settings:
 
@@ -218,8 +226,8 @@ New apps reuse publication and update logic. They do not need another site or a 
 Python owns catalog validation and install manifests. Astro renders the pages from validated input.
 Use the [installer workspace build](../../Web/InstallerKit/README.md#production-build) for the app library, feed, manifests and assets.
 The [Pages command](../Pages/README.md) accepts the same local inputs when you also need Station Type and other registered sites.
-The [catalog builders](Fixtures/installer_update_fixtures.py) supply Pages tests and nine scenarios for local previews, web tests and WebKit snapshots.
-The snapshot cache tracks these fixtures and excludes private tests under `Tests/`.
+The [catalog builders](Website/Fixtures/installer_update_fixtures.py) supply Pages tests and nine scenarios for local previews, web tests and WebKit snapshots.
+The snapshot cache tracks these fixtures and excludes private tests in each module.
 WebKit retains every page state at phone baseline. Index, app, and channel layouts
 cover both appearances and tablet; selected status pages add dark or tablet checks.
 

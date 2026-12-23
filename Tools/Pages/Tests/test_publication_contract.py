@@ -47,7 +47,9 @@ class PublicationContractTests(unittest.TestCase):
             "actions/upload-pages-artifact",
         ):
             self.assertEqual(workflow.count(step), 1, step)
-        self.assertNotIn("Tools.InstallerKit.Sources.installer_update_site", workflow)
+        self.assertNotIn(
+            "Tools.InstallerKit.Website.Sources.installer_update_site", workflow
+        )
         self.assertLess(
             workflow.index("npm ci"), workflow.index("Tools.Pages.Sources.build")
         )

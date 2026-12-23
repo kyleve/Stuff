@@ -8,9 +8,8 @@ import subprocess
 import sys
 from time import monotonic
 
-from Tools.InstallerKit.Sources.installer_installation import site_url
-from Tools.InstallerKit.Sources.installer_update_feed import GitHubUpdateFeed
-from Tools.InstallerKit.Sources.installer_update_site import render_site
+from Tools.InstallerKit.Catalog.Sources.installer_installation import site_url
+from Tools.InstallerKit.Website.Sources.installer_update_site import render_site
 from Tools.Pages.Sources.assets import validate_assets
 from Tools.Pages.SiteRegistry.Sources.sites import publication_sites
 from Tools.repository import (
@@ -124,8 +123,14 @@ def main(argv=None):
         root = repository_root(__file__)
         sites = registered_sites(root)
         if args.published_catalog:
-            feed = GitHubUpdateFeed(args.repository, os.environ.get("GH_TOKEN", ""))
-            catalog = feed.load_for_deployment()
+            # Local assembly must not load the release client or its credentials.
+            from Tools.InstallerKit.Distribution.Sources.installer_update_feed import (
+                GitHubUpdateFeed,
+            )
+
+            catalog = GitHubUpdateFeed(
+                args.repository, os.environ.get("GH_TOKEN", "")
+            ).load_for_deployment()
         else:
             catalog = json.loads(args.catalog.read_text())
         assemble(

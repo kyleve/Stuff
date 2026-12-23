@@ -1,8 +1,4 @@
-"""Offline CircleCI responses and a signed-identity IPA fixture."""
-
-from Tools.InstallerKit.Sources.circleci_archive import ArchiveRequest
-from .where_distribution_fixtures import SHA, write_ipa
-
+"""Offline CircleCI workflow, job and artifact responses."""
 
 PROJECT = "circleci/fixture/project"
 PIPELINE = "11111111-1111-4111-8111-111111111111"
@@ -18,44 +14,6 @@ def setup_workflow(status):
         "name": "Select workflows",
         "tag": "setup",
         "status": status,
-    }
-
-
-def archive_request():
-    return ArchiveRequest(
-        "fixture/Stuff",
-        "where",
-        SHA,
-        "pr-42",
-        "12",
-        "2",
-        "https://fixture.github.io/Stuff/updates.json",
-    )
-
-
-def write_archive(path, changes=None):
-    request = archive_request()
-    write_ipa(
-        path,
-        {
-            "InstallerRepositoryURL": f"https://github.com/{request.repository}",
-            "InstallerChannel": request.channel,
-            "InstallerRun": request.run,
-            "InstallerAttempt": request.attempt,
-            "InstallerFeedURL": request.feed_url,
-            **(changes or {}),
-        },
-    )
-
-
-def pull_request():
-    return {
-        "number": 42,
-        "state": "open",
-        "labels": [{"name": "installable"}],
-        "mergeable": True,
-        "base": {"repo": {"full_name": "fixture/Stuff"}},
-        "head": {"sha": SHA, "repo": {"full_name": "fixture/Stuff"}},
     }
 
 

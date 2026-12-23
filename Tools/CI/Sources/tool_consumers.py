@@ -18,7 +18,7 @@ import subprocess
 
 from Tools.CI.Sources.ci_declarations import ownership_input
 from Tools.CI.Sources.ci_inventory import Inventory
-from Tools.InstallerKit.Sources.installer_inputs import INSTALLER_HTML
+from Tools.InstallerKit.Registry.Sources.installer_inputs import INSTALLER_HTML
 from Tools.CI.Sources.ci_paths import (
     HELPERS,
     LINT_RULES,

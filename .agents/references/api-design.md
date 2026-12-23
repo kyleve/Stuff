@@ -23,7 +23,7 @@ Test factories can assemble these dependencies. Keep required safeguards such as
 
 ## What must the caller distinguish?
 
-Carry the strongest existing domain type through APIs and helpers. Unwrap it only at system, storage or wire boundaries. Name roles that are easy to swap. In [installer distribution](../../Tools/InstallerKit/Tests/test_installer_distribution.py), both the controller SHA and the PR head SHA can be valid. Publishing a PR build requires its head SHA.
+Carry the strongest existing domain type through APIs and helpers. Unwrap it only at system, storage or wire boundaries. Name roles that are easy to swap. In [installer distribution](../../Tools/InstallerKit/Distribution/Tests/test_installer_distribution.py), both the controller SHA and the PR head SHA can be valid. Publishing a PR build requires its head SHA.
 
 Use a named value when callers would otherwise have to remember which fields belong together. Create identity with the entity. If an external identity is missing, keep that absence explicit.
 

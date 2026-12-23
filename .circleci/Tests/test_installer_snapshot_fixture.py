@@ -32,12 +32,15 @@ class InstallerSnapshotFixtureCacheTests(unittest.TestCase):
         registry[0]["site"].update(icon="art/main.png", darkIcon="art/dark.png")
         registry_path.write_text(json.dumps(registry))
         self.write(
-            "Tools/InstallerKit/Fixtures/installer_update_fixtures.py",
+            "Tools/InstallerKit/Website/Fixtures/installer_update_fixtures.py",
             "# shared catalogs",
         )
         self.write("art/main.png", "light")
         self.write("art/dark.png", "dark")
         self.write("Tools/Web/Astro/Sources/astro_site.py", "# renderer")
+        self.write(
+            "Tools/InstallerKit/Website/Sources/installer_site_data.py", "# renderer"
+        )
         self.write(
             "Tools/Testing/NativeGraph/Sources/native_graph.py", "declarations = {}"
         )
@@ -108,10 +111,11 @@ if os.environ.get('FAIL_GENERATOR'):
         case.write_text("assert False")
         self.assertEqual(self.command("key").stdout.strip(), before)
         for name in (
-            "Tools/InstallerKit/Fixtures/installer_update_fixtures.py",
+            "Tools/InstallerKit/Website/Fixtures/installer_update_fixtures.py",
             "art/main.png",
             "art/dark.png",
             "Tools/Web/Astro/Sources/astro_site.py",
+            "Tools/InstallerKit/Website/Sources/installer_site_data.py",
             "Tests/Project.swift",
         ):
             with self.subTest(name=name):
@@ -122,6 +126,26 @@ if os.environ.get('FAIL_GENERATOR'):
         manifest = self.write("NewApp/Web/package.json", "{}")
         subprocess.run(["git", "add", manifest], cwd=self.root, check=True)
         self.assertNotEqual(self.command("key").stdout.strip(), before)
+
+    def test_nested_private_case_reuses_html_but_missing_renderer_cannot(self):
+        self.assertIn("fixture miss", self.command("prepare").stdout)
+        original = self.output.read_bytes(), self.receipt.read_bytes()
+        case = self.write(
+            "Tools/InstallerKit/Website/Tests/test_site.py", "assert True"
+        )
+        subprocess.run(["git", "add", case], cwd=self.root, check=True)
+        self.assertIn("fixture hit", self.command("prepare", FORBID_INSTALL="1").stdout)
+        case.write_text("assert False")
+        self.assertIn("fixture hit", self.command("prepare", FORBID_INSTALL="1").stdout)
+        (
+            self.root / "Tools/InstallerKit/Website/Sources/installer_site_data.py"
+        ).unlink()
+        missing = self.command("prepare", check=False, FORBID_INSTALL="1")
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertIn("installer_site_data.py", missing.stderr)
+        self.assertEqual(
+            (self.output.read_bytes(), self.receipt.read_bytes()), original
+        )
 
     def test_guidance_affects_the_key_only_when_read_by_the_renderer(self):
         original = self.command("key").stdout
@@ -248,7 +272,7 @@ if os.environ.get('FAIL_GENERATOR'):
         self.assertEqual(json.loads(self.output.read_text())[0]["html"], "after")
 
     def test_hit_across_checkouts_with_different_untracked_bytecode(self):
-        bytecode = Path("Tools/InstallerKit/Sources/__pycache__/render.pyc")
+        bytecode = Path("Tools/InstallerKit/Website/Sources/__pycache__/render.pyc")
         key = self.command("key").stdout
         self.write(bytecode, "first checkout")
         self.assertIn("fixture miss", self.command("prepare").stdout)

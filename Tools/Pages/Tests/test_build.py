@@ -17,7 +17,7 @@ from Tools.Tests.Support.flyover_bundle_support import SHA, create_bundle
 from Tools.Pages.Sources import build
 from Tools.Tests.Support.checkout import copy_inputs
 from Tools.repository import repository_root
-from Tools.InstallerKit.Fixtures.installer_update_fixtures import (
+from Tools.InstallerKit.Website.Fixtures.installer_update_fixtures import (
     FEED_URL,
     REPO,
     catalog,

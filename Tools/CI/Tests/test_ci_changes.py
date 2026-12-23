@@ -198,6 +198,25 @@ class CIChangesTests(unittest.TestCase):
         )
         self.assertEqual(self.decision(force=True).selection, "full")
 
+    def test_moving_a_private_case_keeps_its_existing_tool_route(self):
+        old = "Tools/InstallerKit/Tests/test_installer_update_site.py"
+        moved = "Tools/InstallerKit/Website/Tests/test_installer_update_site.py"
+        self.repo.write(old, "import unittest")
+        before = self.repo.commit()
+        (self.repo.root / moved).parent.mkdir(parents=True)
+        self.repo.git("mv", old, moved)
+        self.repo.commit()
+        decision = self.decision(base=before)
+        self.assertEqual(decision.selection, "tools")
+        self.assertTrue(decision.run_tools)
+        self.assertFalse(decision.run_native or decision.run_installer_preflight)
+        for other in (
+            "Tools/InstallerKit/Website/Tests/Support/test_same.py",
+            "Tools/InstallerKit/Website/Tests/Fixtures/test_input.py",
+            "Tools/InstallerKit/Website/Tests/unknown.json",
+        ):
+            self.assertTrue(ci_changes.path_inputs([other]).run_native)
+
     def test_moving_installer_content_to_an_independent_site_keeps_both_sides(self):
         old = "Web/InstallerKit/src/theme.css"
         self.repo.write(old, "body {}")
@@ -228,7 +247,7 @@ class CIChangesTests(unittest.TestCase):
             "Tools/ReportsExtra/analysis.py",
             "Tools/Web/Tests/lint_rules.test.mjs",
             "Tools/CI/Sources/ci_changes.py",
-            "Tools/InstallerKit/Sources/installer_update_site.py",
+            "Tools/InstallerKit/Website/Sources/installer_update_site.py",
             ".circleci/Tests/Helpers/test_input.py",
             ".circleci/selection.py",
             ".agents/skills/example/other/openai.yaml",
@@ -703,6 +722,11 @@ class CIChangesTests(unittest.TestCase):
             "Tuist/Package.resolved",
             "Tools/repository.rb",
             "Tools/InstallerKit/Sources/signing_workflow.rb",
+            "Tools/InstallerKit/Signing/Sources/signing_preflight.rb",
+            "Tools/InstallerKit/Signing/Sources/signing_profiles.py",
+            "Tools/InstallerKit/Distribution/Sources/signing_command.rb",
+            "Tools/InstallerKit/Registry/Sources/installer_apps.py",
+            "Tools/InstallerKit/signing_workflow.rb",
             ".github/installer-apps.json",
             ".github/workflows/installer-distribute-app.yml",
             ".circleci/continue.yml",
@@ -718,6 +742,23 @@ class CIChangesTests(unittest.TestCase):
             self.assertTrue(decision.run_native and decision.run_installer_preflight)
             self.assertTrue(ci_changes.consistent_outputs(decision.outputs()))
 
+    def test_signing_move_and_followup_both_require_a_runnable_preflight(self):
+        old = "Tools/InstallerKit/Sources/signing_preflight.rb"
+        moved = "Tools/InstallerKit/Signing/Sources/signing_preflight.rb"
+        self.repo.write(old, "# validate")
+        base = self.repo.commit()
+        (self.repo.root / moved).parent.mkdir(parents=True, exist_ok=True)
+        self.repo.git("mv", old, moved)
+        for edit in (None, moved, "Tools/Reports/Tests/test_report.py"):
+            if edit:
+                self.repo.write(edit, "# followup")
+            self.repo.commit()
+            result = self.decision(base=base)
+            self.assertTrue(result.run_native and result.run_installer_preflight)
+            self.assertTrue(ci_changes.consistent_outputs(result.outputs()))
+            if not edit:
+                base = self.repo.git("rev-parse", "HEAD")
+
     def test_moving_the_old_project_out_of_its_path_selects_preflight(self):
         self.repo.write("Project.swift", "project definition\n")
         base = self.repo.commit()
@@ -727,6 +768,8 @@ class CIChangesTests(unittest.TestCase):
 
     def test_moved_policy_inputs_keep_full_validation_in_both_layouts(self):
         for root, module, file in (
+            ("InstallerKit", "Registry", "installer_apps.py"),
+            ("InstallerKit", "Registry", "installer_inputs.py"),
             ("Testing", "NativeGraph", "native_graph.py"),
             ("Testing", "Selection", "test_selection.py"),
             ("Testing", "ToolRunner", "tool_tests.py"),

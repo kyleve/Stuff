@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import re
 
 
-from Tools.InstallerKit.Sources.installer_inputs import installer_web_input
+from Tools.InstallerKit.Registry.Sources.installer_inputs import installer_web_input
 from Tools.repository import (
     FLYOVER_WORKSPACE,
     MOSAIC_WORKSPACE,
@@ -217,11 +217,12 @@ INDEPENDENT_INPUTS = (
 SITE_ROOTS = {rule.root for rule in INDEPENDENT_INPUTS if rule.root.startswith("Web/")}
 
 
-# Shortcuts are narrower than discovery. Only direct cases in a group, an
-# Apple family or a module of that family can stand in for Tools/Tests.
+# Preserve the direct-case route across module moves. Helpers, fixtures
+# and nested test directories remain outside this shortcut.
 # Use the same shapes to reject native globs covering future command tests.
 GROUP_TEST_ROOTS = (
     "Tools/*/Tests",
+    "Tools/*/*/Tests",
     "Apple/Apps/*/Tools/Tests/Commands",
     "Apple/Apps/*/*/Tools/Tests/Commands",
     "Apple/Shared/*/Tools/Tests/Commands",
@@ -249,12 +250,7 @@ def group_test_root(directory: str, *, include_parents: bool = False) -> bool:
             return False
         return re.fullmatch(r"[A-Za-z]\w*", part, re.ASCII) is not None
 
-    # Discovery alone cannot grant new skips. Guard native globs against
-    # future module tests as well, without broadening the live shortcut.
-    roots = GROUP_TEST_ROOTS
-    if include_parents:
-        roots = (*roots, "Tools/*/*/Tests")
-    for pattern in roots:
+    for pattern in GROUP_TEST_ROOTS:
         root = pattern.split("/")
         if len(parts) == len(root) or (include_parents and len(parts) < len(root)):
             if all(matches(part, token) for part, token in zip(parts, root)):

@@ -91,7 +91,7 @@ if [ "$CLOUDKIT" = true ] && [ "$APP_ID" != where ]; then
     echo "error: --cloudkit is only available for Where" >&2
     exit 1
 fi
-settings="$(python3 -m Tools.InstallerKit.Sources.local_install "$APP_ID" "$CONFIGURATION")"
+settings="$(python3 -m Tools.InstallerKit.Distribution.Sources.local_install "$APP_ID" "$CONFIGURATION")"
 IFS=$'\t' read -r PRODUCT SCHEME CONFIGURATION BUNDLE_ID <<< "$settings"
 
 # A device build must be signed by a real team. Preserve mise failures so a

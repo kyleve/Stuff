@@ -2,11 +2,11 @@
 
 from collections import defaultdict
 
-from Tools.InstallerKit.Sources.installer_inputs import INSTALLER_HTML
+from Tools.InstallerKit.Registry.Sources.installer_inputs import INSTALLER_HTML
 from Tools.repository import INSTALLER_WORKSPACE, PROJECT_MANIFESTS
 
 _INSTALLER = f"workspace:{INSTALLER_WORKSPACE}"
-_INSTALLER_RULE = "Tools/InstallerKit/Sources/installer_inputs.py"
+_INSTALLER_RULE = "Tools/InstallerKit/Registry/Sources/installer_inputs.py"
 
 
 def _reader_links(chains, entry, trees, edges, links, mixed):

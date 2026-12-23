@@ -4,7 +4,7 @@
 
 Use `Tools/<Group>/Sources/` with `Tests/` beside it. When products have different readers, use one more level, `Tools/<Group>/<Module>/{Sources,Tests}`. Both forms can coexist. For example, a registry and a renderer can share one test group. A renderer edit runs the whole group without making consumers of the registry depend on the renderer.
 Keep tests private to their module, including among siblings.
-Put private helpers in `Tests/Support/` and test data in `Tests/Fixtures/`. To share a helper, extract it from the test case into a focused module under [Tools/Tests/Support](Tests/Support). Shared test data lives in `Tools/Tests/Fixtures/`. A preview or other product command that uses the same fixture needs a public input with its product, such as [InstallerKit’s catalogs](InstallerKit/Fixtures).
+Put private helpers in `Tests/Support/` and test data in `Tests/Fixtures/`. To share a helper, extract it from the test case into a focused module under [Tools/Tests/Support](Tests/Support). Shared test data lives in `Tools/Tests/Fixtures/`. A preview or other product command that uses the same fixture needs a public input with its product, such as [InstallerKit’s catalogs](InstallerKit/Website/Fixtures).
 Use qualified Python imports such as `from Tools.Reports.Sources import ci_cost` or literal Ruby `require_relative` paths.
 For a temporary checkout that copies repository files, list the inputs in a sibling `<module>.inputs.txt`, one repository-relative path per line. [The copy helper](Tests/Support/checkout.py) and test selection read that list.
 Run `python3 -m Tools.Testing.tool_tests --group <Group>` and check the affected readers with `./test --explain PATH --json`.
@@ -187,7 +187,7 @@ owns the shared test host and the bundles that run inside it.
 `Tuist/Package.resolved` pins that graph. The root `Package.resolved` also includes
 the host-only architecture tooling. Update the shared dependency pins together.
 
-`InstallerKit/Sources/signing_profiles.py` validates registered apps' ad hoc profiles and generates export settings.
+`InstallerKit/Signing/Sources/signing_profiles.py` validates registered apps' ad hoc profiles and generates export settings.
 `repository.repository_root` (Python) and `Repository.root` in `repository.rb` (Ruby) find a tool's checkout through its nearest `.git` directory or worktree file.
 Use it for checkout-relative resources instead of fixed parent-directory counts.
 `./install --app <id> --dry-run` previews the registered scheme, device, build product and launch identity. Omit `--dry-run` to build and install. Where’s launcher also supports its Beta and Release audiences and CloudKit validation.
@@ -200,8 +200,7 @@ Use `--dry-run` to check registration and PR eligibility without changing signin
 `Apple/Apps/Where/archive` is its Where-specific convenience wrapper.
 `Gemfile.lock` pins Fastlane and its transitive dependencies, isolated in ignored `vendor/bundle/`. Run `./ide --install --no-open` to install them.
 [`InstallerKit/`](InstallerKit/README.md) owns shared app registration, publication, build stamping, and install-site generation.
-Its private Python modules use qualified imports under `Tools.InstallerKit.Sources`.
-Run their commands from the repository root with `python3 -m Tools.InstallerKit.Sources.<module>`.
+Run its private Python commands from the repository root, for example `python3 -m Tools.InstallerKit.Registry.Sources.installer_apps --help`.
 Tests use the same module imports without changing Python's search path.
 The [Astro project](../Web/InstallerKit/README.md) owns routes, components, and styles.
 [Where's distribution guide](../Apple/Apps/Where/DISTRIBUTION.md) owns its signing setup and device validation.
@@ -357,7 +356,7 @@ If InstallerKit imports a stylesheet from another workspace, a change to that st
 
 For a PR, selection considers the merge base, PR head, base branch tip and prospective merge. This catches an import added only on the base branch. The web job tests the prospective merge. The iOS builder still renders and caches the PR head.
 
-CircleCI setup and GitHub's Linux **Web Checks & Tests** job independently [select sites](CI/Sources/ci_routing.py) from the same Git inputs. For PRs the worker runs on the prospective merge. [Site selection](CI/Sources/web_selection.py) follows workspace files, scripts, fixtures and generated HTML inputs. An unrelated Swift edit needs no web Mac. A shared Flyover fixture can select Flyover, and [installer fixtures](InstallerKit/Fixtures/) can select both the installer site and native snapshots. Changes to the root npm lockfile or uncertain ownership select all sites.
+CircleCI setup and GitHub's Linux **Web Checks & Tests** job independently [select sites](CI/Sources/ci_routing.py) from the same Git inputs. For PRs the worker runs on the prospective merge. [Site selection](CI/Sources/web_selection.py) follows workspace files, scripts, fixtures and generated HTML inputs. An unrelated Swift edit needs no web Mac. A shared Flyover fixture can select Flyover, and [installer fixtures](InstallerKit/Website/Fixtures/) can select both the installer site and native snapshots. Changes to the root npm lockfile or uncertain ownership select all sites.
 
 **Web CI** runs the [web worker](CI/Sources/web_worker.py) on one `m4pro.medium` Mac with a 30-minute budget starting before checkout. The worker installs dependencies once, runs the selected workspaces’ `check` and `test:unit` scripts, and installs browsers only when needed. If both browser suites are selected, Flyover runs first and Subway Mosaic follows on the same Mac. Each site's configured Playwright projects must report results. Configure the worker for any new browser workload.
 

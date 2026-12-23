@@ -19,7 +19,7 @@ from Tools.CI.Sources.web_selection import (
     _required,
     integrations,
 )
-from Tools.InstallerKit.Sources.installer_inputs import INSTALLER_HTML
+from Tools.InstallerKit.Registry.Sources.installer_inputs import INSTALLER_HTML
 from Tools.Pages.SiteRegistry.Sources.sites import publication_sites
 from Tools.Testing.Selection.Sources import test_selection as native
 from Tools.repository import (

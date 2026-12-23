@@ -4,7 +4,7 @@
 
 Make invalid states unrepresentable. Group values that must agree. Give mutually exclusive outcomes distinct representations that carry the data each requires. Derive flags from that choice. Keep facts that can change independently separate.
 
-A one-time decision may need only a named result. For example, the [Python distribution planner](../../Tools/InstallerKit/Sources/installer_distribution.py) selects a `Publication`, a `Retirement` or no action. Only publication carries a commit SHA. [Its tests](../../Tools/InstallerKit/Tests/test_installer_distribution.py) can check that removing the last installable label from a same-repository PR selects retirement. If a scoped label remains, the planner can still publish that app.
+A one-time decision may need only a named result. For example, the [Python distribution planner](../../Tools/InstallerKit/Distribution/Sources/installer_distribution.py) selects a `Publication`, a `Retirement` or no action. Only publication carries a commit SHA. [Its tests](../../Tools/InstallerKit/Distribution/Tests/test_installer_distribution.py) can check that removing the last installable label from a same-repository PR selects retirement. If a scoped label remains, the planner can still publish that app.
 
 When the response to an event depends on the current phase and readers have to reconstruct those phases from flags, missing values or callback order, make the state machine explicit. Prefer a clearer model even when it takes more lines.
 

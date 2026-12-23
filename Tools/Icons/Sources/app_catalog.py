@@ -3,7 +3,7 @@
 from pathlib import Path
 import sys
 
-from Tools.InstallerKit.Sources.installer_apps import load_app
+from Tools.InstallerKit.Registry.Sources.installer_apps import load_app
 from Tools.Testing.NativeGraph.Sources.native_graph import (
     declarations,
     target_resources,

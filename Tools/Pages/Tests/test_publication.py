@@ -7,19 +7,23 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from Tools.InstallerKit.Sources import installer_update_site
-from Tools.InstallerKit.Sources.installer_update_feed import GitHubUpdateFeed
-from Tools.InstallerKit.Fixtures.installer_update_fixtures import (
+from Tools.InstallerKit.Website.Sources import installer_update_site
+from Tools.InstallerKit.Distribution.Sources.installer_update_feed import (
+    GitHubUpdateFeed,
+)
+from Tools.InstallerKit.Website.Fixtures.installer_update_fixtures import (
     FEED_URL,
     REPO,
     catalog,
     multiple_apps,
 )
 from Tools.Pages.Sources import build
+from Tools.InstallerKit.Distribution.Sources import installer_update_feed
 from Tools.repository import repository_root
 from Tools.Web.Astro.Sources.astro_site import resolve_mise
 
@@ -57,7 +61,7 @@ class PublicationTests(unittest.TestCase):
 
         with (
             patch.dict(os.environ, {"GH_TOKEN": "fixture-token"}),
-            patch.object(build, "GitHubUpdateFeed", side_effect=feed),
+            patch.object(installer_update_feed, "GitHubUpdateFeed", side_effect=feed),
             redirect_stdout(io.StringIO()) as stdout,
             redirect_stderr(io.StringIO()) as stderr,
         ):
@@ -74,6 +78,31 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(transport.call_count, len(responses))
         for call in transport.call_args_list:
             self.assertEqual(call.args[0].method, "GET")
+
+    def test_offline_pages_and_website_need_no_distributor(self):
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                "-c",
+                """
+import sys
+sys.modules["Tools.InstallerKit.Distribution"] = None
+sys.modules["Tools.InstallerKit.Signing"] = None
+from Tools.Pages.Sources import build
+from Tools.InstallerKit.Website.Sources.installer_site_data import prepare_site
+from Tools.InstallerKit.Website.Fixtures.installer_update_fixtures import catalog, REPO, FEED_URL
+
+print(prepare_site(catalog(), REPO, FEED_URL).data["apps"][0]["id"])
+""",
+            ],
+            text=True,
+            capture_output=True,
+            cwd=repository_root(__file__),
+            env={"PATH": os.environ["PATH"]},
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "where")
 
     def test_published_catalog_command_builds_an_empty_site_before_first_publication(
         self,

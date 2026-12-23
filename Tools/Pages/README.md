@@ -11,7 +11,7 @@ python3 -m Tools.Pages.Sources.build \
 
 [InstallerKit](../../Web/InstallerKit/README.md) prepares the app library, catalog, exact-build manifests and artwork. Pages builds [Station Type](../../Web/SubwayMosaic/README.md#github-pages) and every other registered site beside the library. The command prints a time for each contribution. A missing page, conflicting path, linked file or failed build discards the staging directory. The target appears only after all contributions have passed validation.
 
-In the trusted deployment, `--published-catalog` replaces `--catalog PATH`. InstallerKit uses `GH_TOKEN` to read the latest catalog. Only a confirmed absent publication branch permits an empty first catalog. [Flyover composition](../Flyover/Sources/flyover_pages.py) runs separately against the resulting directory. It adds the latest complete released atlases or an empty landing page, checks the 1 GB limit for the entire tree and returns the deployed release tag for retention. Local assembly stops before this step.
+In the trusted deployment, `--published-catalog` replaces `--catalog PATH`. Only that option loads the [authenticated reader](../InstallerKit/Distribution/Sources/installer_update_feed.py), which uses `GH_TOKEN` to read the latest catalog. The builder passes catalog data to the renderer in both modes. Only a confirmed absent publication branch permits an empty first catalog. [Flyover composition](../Flyover/Sources/flyover_pages.py) runs separately against the resulting directory. It adds the latest complete released atlases or an empty landing page, checks the 1 GB limit for the entire tree and returns the deployed release tag for retention. Local assembly stops before this step.
 
 ## Add a site
 

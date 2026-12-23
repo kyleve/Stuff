@@ -5,7 +5,7 @@ import subprocess
 
 from Tools.CI.Sources.ci_declarations import load_declarations
 from Tools.CI.Sources.ci_inventory import Inventory
-from Tools.InstallerKit.Sources.installer_inputs import (
+from Tools.InstallerKit.Registry.Sources.installer_inputs import (
     INSTALLER_HTML,
     installer_input,
     registered_artwork,

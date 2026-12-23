@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 import re
 
-from Tools.InstallerKit.Sources.installer_inputs import INSTALLER_HTML
+from Tools.InstallerKit.Registry.Sources.installer_inputs import INSTALLER_HTML
 from Tools.repository import (
     ASTRO_LAUNCHERS,
     INSTALLER_WORKSPACE,

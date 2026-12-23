@@ -519,7 +519,7 @@ jobs:
           command: |
             umask 077
             mkdir -p "$RUNNER_TEMP/eligibility"
-            python3 -m Tools.InstallerKit.Sources.circleci_archive prepare "$RUNNER_TEMP/source" --superseded-marker "$RUNNER_TEMP/eligibility/superseded-main"
+            python3 -m Tools.InstallerKit.Distribution.Sources.circleci_archive prepare "$RUNNER_TEMP/source" --superseded-marker "$RUNNER_TEMP/eligibility/superseded-main"
             if [[ ! -f "$RUNNER_TEMP/eligibility/superseded-main" ]]; then
               cmp .xcode-version "$RUNNER_TEMP/source/.xcode-version"
             fi
@@ -550,7 +550,7 @@ jobs:
             ./signing archive --app "$INSTALLER_APP_ID" --source "$RUNNER_TEMP/source" --output "$RUNNER_TEMP/output"
       - run:
           name: Validate the signed archive against the request
-          command: python3 -m Tools.InstallerKit.Sources.circleci_archive stage "$RUNNER_TEMP/output"
+          command: python3 -m Tools.InstallerKit.Distribution.Sources.circleci_archive stage "$RUNNER_TEMP/output"
       - run:
           name: Remove temporary signing material
           when: always

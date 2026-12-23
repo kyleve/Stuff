@@ -4,8 +4,8 @@ Tools/CI/Sources/ci_declarations.py
 Tools/CI/Sources/ci_inventory.py
 Tools/CI/Sources/ci_paths.py
 Tools/CI/Sources/tool_consumers.py
-Tools/InstallerKit/Sources/installer_apps.py
-Tools/InstallerKit/Sources/installer_inputs.py
+Tools/InstallerKit/Registry/Sources/installer_apps.py
+Tools/InstallerKit/Registry/Sources/installer_inputs.py
 Tools/TLA/Manifest/Sources/tla_manifest.py
 Tools/TLA/Manifest/Sources/tla_selection.py
 Tools/repository.py

@@ -142,14 +142,12 @@ class AffectedModuleTests(unittest.TestCase):
         self.assertFalse(result.violations or result.json()["widen"])
 
     def test_private_helpers_are_isolated_even_when_siblings_share_a_job(self):
-        helper = "Tools/Family/A/Tests/Support/payload.py"
+        helper = "Tools/Apple/A/Tests/Support/payload.py"
         self.repo.write(helper, "")
-        self.repo.write("Tools/Family/A/Tests/Support/payload.rb", "")
-        self.case("Family/A")
-        reader = self.case(
-            "Family/B", "from Tools.Family.A.Tests.Support import payload"
-        )
-        ruby = "Tools/Family/B/Tests/profile_test.rb"
+        self.repo.write("Tools/Apple/A/Tests/Support/payload.rb", "")
+        self.case("Apple/A")
+        reader = self.case("Apple/B", "from Tools.Apple.A.Tests.Support import payload")
+        ruby = "Tools/Apple/B/Tests/profile_test.rb"
         self.repo.write(ruby, 'require_relative "../../A/Tests/Support/payload"')
         self.repo.commit()
         self.assertEqual(
@@ -157,9 +155,15 @@ class AffectedModuleTests(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as root:
             destination = Path(root) / "isolated"
-            export_group(self.repo.root, "Family/B", destination)
+            export_group(self.repo.root, "Apple/B", destination)
             self.assertTrue((destination / reader).exists())
             self.assertFalse((destination / helper).exists())
+            family = Path(root) / "all"
+            export_group(self.repo.root, "Apple", family)
+            self.assertTrue((family / helper).exists())
+            self.assertIn(
+                "group:Apple", select_tools(self.resolver(), reader).reasons[reader]
+            )
 
     def test_a_ruby_import_selects_every_current_language_of_its_group(self):
         provider = "Tools/Ledger/Sources/amount.rb"

@@ -18,12 +18,12 @@ def export_group(root, group, destination):
     # omits even sibling tests so an accidental private import fails.
     included = {
         owner
-        for owner in owners.values()
+        for path, owner in owners.items()
         if owner
         and (
             owner == group
-            or owner.partition("/")[0] == group
-            and not owner.startswith("Apple/")
+            or path.startswith("Tools/")
+            and owner.startswith(group + "/")
         )
     }
     if not included:

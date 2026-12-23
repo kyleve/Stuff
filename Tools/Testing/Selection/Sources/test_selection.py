@@ -8,7 +8,7 @@ import stat
 import subprocess
 import time
 
-from Tools.InstallerKit.Sources.installer_inputs import (
+from Tools.InstallerKit.Registry.Sources.installer_inputs import (
     INSTALLER_HTML,
     SITE_INPUTS,
     installer_input,
@@ -545,7 +545,7 @@ def prepare_selection(
     artwork = set()
     try:
         if audit:
-            from Tools.InstallerKit.Sources.installer_apps import load_apps
+            from Tools.InstallerKit.Registry.Sources.installer_apps import load_apps
 
             registry = root / ".github/installer-apps.json"
             if registry.resolve() != registry:

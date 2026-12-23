@@ -201,7 +201,7 @@ class WhereInstallCommandTest < Minitest::Test
       @temporary = root / "tmp"
       binary = root / "bin"
       FileUtils.mkdir_p([@home, @temporary, binary, @checkout / "Apple/Apps/Where", @checkout / "Tools/Environments/Sources"])
-      %w[.git .github Apple/Apps/Where/App Apple/Apps/Sample/App Tools/InstallerKit/Sources].each do |path|
+      %w[.git .github Apple/Apps/Where/App Apple/Apps/Sample/App].each do |path|
         FileUtils.mkdir_p(@checkout / path)
       end
       registry = ".github/installer-apps.json"
@@ -212,7 +212,8 @@ class WhereInstallCommandTest < Minitest::Test
       }
       (@checkout / registry).write(JSON.generate(apps))
       %w[install Apple/Apps/Where/install Tools/Environments/Sources/device_selection.rb Tools/repository.py
-         Tools/InstallerKit/Sources/installer_apps.py Tools/InstallerKit/Sources/local_install.py].each do |path|
+         Tools/InstallerKit/Registry/Sources/installer_apps.py Tools/InstallerKit/Distribution/Sources/local_install.py].each do |path|
+        FileUtils.mkdir_p((@checkout / path).dirname)
         FileUtils.cp(File.join(@repository, path), @checkout / path, preserve: true)
       end
       ide = @checkout / "ide"

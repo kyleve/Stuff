@@ -13,24 +13,28 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from Tools.InstallerKit.Sources.installer_inputs import (
+from Tools.InstallerKit.Registry.Sources.installer_inputs import (
     installer_web_input,
     registered_artwork,
 )
 from Tools.CI.Sources.tool_consumers import tool_comparison
-from Tools.repository import ASTRO_LAUNCHERS, TEST_PROJECT_MANIFEST, repository_root
+from Tools.repository import (
+    ASTRO_LAUNCHERS,
+    TEST_PROJECT_MANIFEST,
+    repository_root,
+    tool_location,
+)
 
 
 ROOT = repository_root(__file__)
 INPUT_PATHS = (
     "Tools/InstallerKit",
-    ":(exclude)Tools/InstallerKit/Tests",
     "Web",
     "Tools/Tests/Fixtures",
     *ASTRO_LAUNCHERS,
     "Tools/repository.py",
-    "Tools/Shared/Sources/circleci_pipeline.py",
     "Tools/Shared/CircleCI/Sources/circleci_pipeline.py",
+    "Tools/Shared/Sources/circleci_pipeline.py",
     ".circleci/installer_snapshot_fixture.py",
     ".circleci/continue.yml",
     ".github/installer-apps.json",
@@ -54,7 +58,19 @@ def input_digest(root):
         ["git", "ls-files", "-z", "--cached", "--", *INPUT_PATHS],
         cwd=root,
     )
-    tracked = {os.fsdecode(name) for name in names.split(b"\0") if name}
+    tracked = set()
+    for name in filter(None, names.split(b"\0")):
+        path = os.fsdecode(name)
+        # The preview and renderer share Website/Fixtures. Only private tests
+        # can be omitted, including those beside a nested module's sources.
+        location = tool_location(path)
+        if (
+            location
+            and location.group == "InstallerKit"
+            and location.section == "Tests"
+        ):
+            continue
+        tracked.add(path)
     # Another workspace can supply rendered bytes. Keep the existing global
     # manifest inputs even if their workspace contributes no source files.
     web = {

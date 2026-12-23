@@ -38,7 +38,7 @@ mise exec -- npm run dev --prefix Web/InstallerKit -- --fixture retired --port 4
 ```
 
 Available fixtures are `full`, `retired`, `empty`, `unavailable-history`, `missing-details`, `preparing`, `failed`, `rebuilding`, and `unpublished`.
-The [same catalogs](../../Tools/InstallerKit/Fixtures/installer_update_fixtures.py) also supply the WebKit snapshots.
+The [same catalogs](../../Tools/InstallerKit/Website/Fixtures/installer_update_fixtures.py) also supply the WebKit snapshots.
 
 Build and serve the production output locally:
 
@@ -83,10 +83,10 @@ A preparing first build has no install action. During a rebuild, the previous su
 Inactive channels with no published history or progress show **No build yet**. Previously published retired channels keep their retirement page.
 Pages are static: refresh after deployment to see changed status or a newly published build.
 
-`../../Tools/InstallerKit/Sources/installer_site_data.py` validates identities and releases, then prepares assets and manifests.
-`../../Tools/InstallerKit/Sources/installer_update_site.py` renders the installer for the workspace build, Pages assembly and snapshots.
+`../../Tools/InstallerKit/Website/Sources/installer_site_data.py` validates identities and releases, then prepares assets and manifests.
+`../../Tools/InstallerKit/Website/Sources/installer_update_site.py` renders the installer for the workspace build, Pages assembly and snapshots.
 The [workflow](../../.github/workflows/installer-pages.yml) assembles the registered sites, adds Flyover from published releases and uploads the complete deployment only after every contribution succeeds.
-`../../Tools/InstallerKit/Sources/installer_site_preview.py` supplies fixture data to the same templates.
+`../../Tools/InstallerKit/Website/Sources/installer_site_preview.py` supplies fixture data to the same templates.
 The build uses the Node version in the root `.mise.toml` and dependencies in the root `package-lock.json`.
 Flyover shares this toolchain through `Tools/Web/Astro/Sources/astro_site.py`. The sites retain separate configurations, data, and outputs.
 The launcher first finds mise through `PATH`, then checks its data directory, the standalone installer location, and Homebrew locations.

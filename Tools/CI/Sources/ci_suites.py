@@ -48,8 +48,8 @@ def _command(suite: str) -> str:
         "architecture:config": "swift run bumper config .",
         "architecture:rules": "swift run bumper test .",
         "architecture:lint": "swift run bumper lint . --timings",
-        "installer:deployed": "ruby Tools/InstallerKit/Sources/signing_preflight.rb installer-controller installer-source",
-        "installer:proposed": "ruby Tools/InstallerKit/Sources/signing_preflight.rb installer-source installer-source",
+        "installer:deployed": "ruby Tools/InstallerKit/Signing/Sources/signing_preflight.rb installer-controller installer-source",
+        "installer:proposed": "ruby Tools/InstallerKit/Signing/Sources/signing_preflight.rb installer-source installer-source",
         "MrReviewHostTests": f"ruby {MR_REVIEW_RUNNER}",
         "MrReviewCatalyst": "tuist xcodebuild build -scheme MrReview (Mac Catalyst)",
     }[suite]
