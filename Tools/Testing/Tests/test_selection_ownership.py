@@ -309,6 +309,28 @@ class RegisteredArtworkTests(SelectionCommandFixture):
         for bundle in report["selected"]:
             self.assertEqual(sorted([self.light, self.dark]), report["reasons"][bundle])
         self.assertFalse(report["tests_only"])
+        links = report["explanation"]["origins"]["links"]
+        for icon in (self.light, self.dark):
+            self.assertIn(
+                dict(
+                    input=icon,
+                    reader="installer HTML",
+                    source=self.registry,
+                    kind="registration",
+                    roles=["worktree"],
+                ),
+                links,
+            )
+            self.assertIn(
+                dict(
+                    input=icon,
+                    reader="target:App",
+                    source="Apps/Project.swift",
+                    kind="manifest",
+                    roles=["worktree"],
+                ),
+                links,
+            )
 
     def test_pinned_preview_uses_committed_site_data_and_local_move_widens(self):
         self.commit_registry()
@@ -344,6 +366,75 @@ class RegisteredArtworkTests(SelectionCommandFixture):
 
 
 class OwnershipPreviewTests(SelectionCommandFixture):
+    def test_an_import_removed_before_its_input_exists_is_only_an_inference(self):
+        from Tools.Testing.Sources.test_selection import describe
+
+        source = "Tools/Reports/Sources/cost.py"
+        test = "Tools/Reader/Tests/test_report.py"
+        self.write(test, "import Tools.Reports.Sources.cost\n")
+        self.git("add", test)
+        self.git("commit", "-qm", "Reference before the module exists")
+        self.write(test, "")
+        self.write(source, "# New module\n")
+        report = self.preview("--base", "HEAD")
+        self.assertIn(
+            dict(input=source, reader=test, source=test, kind="inferred", roles=[]),
+            report["explanation"]["origins"]["links"],
+        )
+        self.assertIn(
+            f"{test} may read {source} (inferred across versions)", describe(report)
+        )
+
+    def test_a_chain_can_require_a_check_even_when_its_imports_never_coexist(self):
+        source = "Tools/Reports/Sources/cost.py"
+        bridge = "Tools/Reports/Sources/summary.py"
+        test = "Tools/Reader/Tests/test_report.py"
+        for path in (source, bridge, test):
+            self.write(path, "")
+        self.git("add", "Tools")
+        self.git("commit", "-qm", "No imports")
+        self.write(bridge, "import Tools.Reports.Sources.cost\n")
+        self.git("add", bridge)
+        self.write(bridge, "")
+        self.write(test, "import Tools.Reports.Sources.summary\n")
+        self.write(source, "# Changed")
+        info = self.preview("--base", "HEAD")["explanation"]
+        self.assertEqual(
+            info["tools"]["chains"][source]["group:Reader"], [source, bridge, test]
+        )
+        self.assertEqual(
+            [(source, bridge, ["index"]), (bridge, test, ["worktree"])],
+            [
+                (edge["input"], edge["reader"], edge["roles"])
+                for edge in info["origins"]["links"]
+                if edge.get("mixed")
+            ],
+        )
+        text = self.fixture.run("test", "--dry-run", "--base", "HEAD")
+        self.assertEqual(text.returncode, 0, text.stderr)
+        self.assertIn("No single version", text.stdout)
+
+        # Now both imports coexist in the index but an unrelated source
+        # prevents reading it. The remaining evidence cannot prove absence.
+        self.git("commit", "-qm", "The first import also exists in history")
+        self.git("add", test)
+        broken = self.root / "Tools/Reader/broken.py"
+        broken.write_bytes(b"\xff")
+        self.git("add", str(broken))
+        broken.write_text("")
+        self.assertEqual(
+            self.git("show", ":" + bridge), "import Tools.Reports.Sources.cost"
+        )
+        self.assertEqual(
+            self.git("show", ":" + test), "import Tools.Reports.Sources.summary"
+        )
+        info = self.preview("--base", "HEAD")["explanation"]
+        self.assertTrue(info["tools"]["uncertainty"])
+        self.assertEqual(
+            info["tools"]["chains"][source]["group:Reader"], [source, bridge, test]
+        )
+        self.assertFalse(any(link.get("mixed") for link in info["origins"]["links"]))
+
     def test_hypothetical_site_shows_both_consumers_without_execution(self):
         site = "Web/InstallerKit/src/data.ts"
         result = self.fixture.run("test", "--json", "--explain", site)
@@ -353,6 +444,17 @@ class OwnershipPreviewTests(SelectionCommandFixture):
         info = data["explanation"]
         self.assertTrue(info["hypothetical"])
         self.assertFalse(info["violation"])
+        self.assertEqual(info["origins"]["versions"], [{"role": "worktree"}])
+        self.assertIn(
+            dict(
+                input="installer HTML",
+                reader="target:ToolsSnapshotTests",
+                source="Tests/Project.swift",
+                kind="manifest",
+                roles=["worktree"],
+            ),
+            info["origins"]["links"],
+        )
         self.assertEqual(
             ["installer HTML", "target:ToolsSnapshotTests"],
             info["paths"][site]["chains"]["ToolsSnapshotTests"],
@@ -364,10 +466,12 @@ class OwnershipPreviewTests(SelectionCommandFixture):
         plain = self.fixture.run("test", "--explain", site)
         self.assertEqual(0, plain.returncode, plain.stderr)
         self.assertIn("Hypothetical edit", plain.stdout)
+        self.assertNotIn("(working copy)", plain.stdout)
         self.assertEqual(plain.stdout.count("CI assignments (preview)"), 1)
         # Saved v1 comparisons may still have two distinct lists.
         from Tools.Testing.Sources.test_selection import describe
 
+        del info["origins"]
         info["proposed"] = []
         self.assertEqual(describe(data).count("CI assignments (preview)"), 2)
         self.assertIn("installer HTML -> target:ToolsSnapshotTests", plain.stdout)
@@ -489,6 +593,16 @@ class OwnershipPreviewTests(SelectionCommandFixture):
         self.assertEqual("full", report["mode"])
         self.assertIn("checkout manifests", report["fallback_reason"])
         self.assertFalse(report["explanation"]["violation"])
+        self.assertIn(
+            dict(
+                input="Shared/UI/Tests/New.swift",
+                reader="target:UITests",
+                source="Tests/Project.swift",
+                kind="manifest",
+                roles=["checkout"],
+            ),
+            report["explanation"]["origins"]["links"],
+        )
 
     def test_pinned_preview_widens_for_checkout_only_web_graph_changes(self):
         self.write("Web/Flyover/src/main.ts", "feature")
@@ -524,14 +638,17 @@ class OwnershipPreviewTests(SelectionCommandFixture):
         self.fixture._write_executable(
             git,
             f"""#!/bin/bash
-if [[ "$1" == cat-file && "$2" == --batch ]]; then exit 128; fi
+if [[ "$*" == *"cat-file --batch"* ]]; then exit 128; fi
 exec "{self.git_binary}" "$@"
 """,
         )
         report = self.preview("--head", "HEAD")
         self.assertEqual("full", report["mode"])
         self.assertEqual("unavailable", report["explanation"]["reason"])
-        self.assertIn("Suite comparison unavailable", report["fallback_reason"])
+        self.assertIn("Cannot read installer artwork", report["fallback_reason"])
+        self.assertIn(
+            "Suite comparison unavailable", " ".join(report["explanation"]["warnings"])
+        )
         self.assertFalse(report["explanation"]["violation"])
         self.assertNotIn("proposed", report["explanation"])
         self.assertNotIn("effective", report["explanation"])

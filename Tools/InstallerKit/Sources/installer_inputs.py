@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path, PurePosixPath
-import subprocess
 
 from Tools.InstallerKit.Sources.installer_apps import registered_presentations
 from Tools.repository import INSTALLER_WORKSPACE
@@ -49,51 +47,33 @@ def installer_input(path: str, artwork, scopes=None) -> bool:
     )
 
 
-def registered_artwork(root: Path, head: str | None = None) -> set[str]:
+def registered_artwork(root: Path, *, tree=None) -> set[str]:
     registry = ".github/installer-apps.json"
-    if head:
-        data = subprocess.check_output(
-            ["git", "cat-file", "blob", f"{head}:{registry}"],
-            cwd=root,
-            stderr=subprocess.PIPE,
-        )
-    else:
+    if tree is None:
         source = root / registry
         if source.resolve() != source:
             raise ValueError("installer registry uses a symbolic link")
         data = source.read_bytes()
-    sites = registered_presentations(json.loads(data))
+    else:
+        data = tree.read(registry)
+    return artwork_paths(
+        root, registered_presentations(json.loads(data)).values(), tree=tree
+    )
+
+
+def artwork_paths(root, presentations, *, tree=None):
     artwork = set()
-    for site in sites.values():
+    for site in presentations:
         for path in (site.icon, site.dark_icon):
-            if path:
-                if path != PurePosixPath(path).as_posix() or (
-                    not head and (root / path).resolve() != root / path
-                ):
-                    raise ValueError(f"unsafe installer artwork path: {path}")
-                artwork.add(path)
-    if head and artwork:
-        # A link (including a linked parent) can move the real image outside
-        # its registered path. Inspect the pinned objects, even for replays
-        # where the current checkout contains completely different artwork.
-        tree = subprocess.check_output(
-            [
-                "git",
-                "--literal-pathspecs",
-                "ls-tree",
-                "-z",
-                head,
-                "--",
-                *sorted(artwork),
-            ],
-            cwd=root,
-            stderr=subprocess.PIPE,
-        )
-        files = {
-            os.fsdecode(record.split(b"\t", 1)[1])
-            for record in tree.split(b"\0")
-            if record.startswith(b"100644 blob ")
-        }
-        if files != artwork:
-            raise ValueError("missing or unsafe registered artwork")
+            if not path:
+                continue
+            # A linked parent also hides the real file from the registered path.
+            regular = (
+                (root / path).resolve() == root / path
+                if tree is None
+                else tree.modes.get(path) == "100644"
+            )
+            if path != PurePosixPath(path).as_posix() or not regular:
+                raise ValueError(f"missing or unsafe registered artwork: {path}")
+            artwork.add(path)
     return artwork

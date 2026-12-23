@@ -56,7 +56,7 @@ def prior_runs(get, branch, candidates):
 
 
 def validated_followup(
-    root,
+    inventory,
     repository,
     number,
     base,
@@ -68,6 +68,7 @@ def validated_followup(
     checkout,
     skipped,
 ):
+    root = inventory.root
     candidates = list(previous_heads(root, base, head, docs_only))
     if not candidates:
         return None
@@ -128,6 +129,7 @@ def validated_followup(
                 "reused" if reused else decision.selection,
                 web_job,
             ),
+            inventory=inventory,
             skip_native=reused or not decision.run_native,
             mr_review_only=not reused and decision.selection == "review",
             base_sha=base,

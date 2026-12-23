@@ -16,6 +16,7 @@ from Tools.CI.Sources.ci_declarations import (
     ownership_input,
 )
 from Tools.CI.Sources.ci_followup import validated_followup
+from Tools.CI.Sources.ci_inventory import Inventory
 from Tools.CI.Sources.ci_merge_validation import MissingMergeEvidence, validated_merge
 from Tools.CI.Sources.ci_paths import (
     MR_REVIEW_RUNNER,
@@ -364,15 +365,8 @@ def _route(changes, scope, scopes):
     )
 
 
-def review_runner(root, head):
-    # Check the pinned revision even when the working copy is sparse.
-    runner = subprocess.check_output(
-        ["git", "ls-tree", head, "--", MR_REVIEW_RUNNER],
-        cwd=root,
-        stderr=subprocess.PIPE,
-        timeout=10,
-    )
-    return runner.startswith((b"100644 blob ", b"100755 blob "))
+def review_runner(inventory, head):
+    return inventory.tree(head).modes.get(MR_REVIEW_RUNNER) in {"100644", "100755"}
 
 
 def _missing_independent(decision, changed):
@@ -395,7 +389,9 @@ def _missing_independent(decision, changed):
     return None
 
 
-def _ownership(root, decision, revisions, changed, *, divergent=(), declarations=None):
+def _ownership(
+    inventory, decision, revisions, changed, *, divergent=(), declarations=None
+):
     if not divergent and (missing := _missing_independent(decision, changed)):
         path, flag = missing
         return full(
@@ -406,7 +402,12 @@ def _ownership(root, decision, revisions, changed, *, divergent=(), declarations
         )
     try:
         if declarations is None:
-            declarations = load_declarations(root, *revisions)
+            declarations = load_declarations(
+                inventory.root,
+                *revisions,
+                inventory=inventory,
+                historical=revisions[0] if revisions[0] != revisions[-1] else None,
+            )
     except InvalidDeclaration as error:
         return full(
             f"{error}. Running full CI and blocking validation.",
@@ -463,16 +464,17 @@ def _ownership(root, decision, revisions, changed, *, divergent=(), declarations
     return decision
 
 
-def _docs_only(root, earlier, later):
+def _docs_only(root, earlier, later, *, inventory=None):
     from Tools.CI.Sources.tool_consumers import tool_comparison
 
+    inventory = inventory or Inventory(root)
     changes = list(raw_changes(raw_diff(root, f"{earlier}..{later}")))
     changed = {path: regular_modes(modes) for path, modes in changes}
-    evidence = tool_comparison(root, changed, earlier, later)
+    evidence = tool_comparison(root, changed, earlier, later, inventory=inventory)
     decision = _inputs(changes, "PR", evidence["scopes"])
     if not decision.skip_validation:
         return False
-    if not _ownership(root, decision, (earlier, later), changed).skip_validation:
+    if not _ownership(inventory, decision, (earlier, later), changed).skip_validation:
         return False
     # A site can read Markdown even within its own directory. A previous
     # assignment cannot cover a change to a real input.
@@ -483,7 +485,8 @@ def _docs_only(root, earlier, later):
     )
 
 
-def classify_diff(root, base, head, *, pull_request, checkout=None):
+def classify_diff(root, base, head, *, pull_request, checkout=None, inventory=None):
+    inventory = inventory or Inventory(root)
     scope = "PR" if pull_request else "push"
     try:
         if not all(re.fullmatch(r"[0-9a-f]{40}", sha) for sha in (base, head)):
@@ -525,7 +528,12 @@ def classify_diff(root, base, head, *, pull_request, checkout=None):
         tools = None
         trees = tuple(dict.fromkeys(revisions))
         try:
-            additions = load_declarations(root, *trees)
+            additions = load_declarations(
+                root,
+                *trees,
+                inventory=inventory,
+                historical=start if start != head else None,
+            )
         except InvalidDeclaration as error:
             return full(
                 f"{error}. Running full CI and blocking validation.",
@@ -541,7 +549,9 @@ def classify_diff(root, base, head, *, pull_request, checkout=None):
         ):
             from Tools.CI.Sources.tool_consumers import tool_comparison
 
-            tools = tool_comparison(root, changed, *trees, additions=additions)
+            tools = tool_comparison(
+                root, changed, *trees, additions=additions, inventory=inventory
+            )
             if tools["scopes"]:
                 decision = _inputs(list(raw_changes(raw)), scope, tools["scopes"])
             decision = with_regions(
@@ -553,7 +563,7 @@ def classify_diff(root, base, head, *, pull_request, checkout=None):
                 },
             )
         decision = _ownership(
-            root,
+            inventory,
             decision,
             revisions,
             changed,
@@ -561,7 +571,7 @@ def classify_diff(root, base, head, *, pull_request, checkout=None):
             declarations=additions,
         )
         if decision.run_native and not decision.violation:
-            runner = review_runner(root, head)
+            runner = review_runner(inventory, head)
             if decision.selection == "review" and not runner:
                 decision = full("Mr Review is unavailable. Running full CI.")
             decision = replace(decision, review_available=runner)
@@ -573,17 +583,21 @@ def classify_diff(root, base, head, *, pull_request, checkout=None):
         )
         # A missing base must not erase a clear violation in the available head.
         if re.fullmatch(r"[0-9a-f]{40}", head):
-            checked = _ownership(root, decision, (head,), {})
+            checked = _ownership(inventory, decision, (head,), {})
             if checked.violation:
                 return checked
         return decision
     try:
-        models, fallback = affected_models(root, head, changed, base=start)
+        models, fallback = affected_models(
+            root, head, changed, base=start, validation=inventory.models
+        )
         if fallback and checkout is not None and checkout != head:
             # A concern deleted on the branch can survive in the merge if
             # main added a sibling. Reject a partial concern and check any
             # restored one alongside the surviving branch models.
-            merged, _ = affected_models(root, checkout, changed, base=base)
+            merged, _ = affected_models(
+                root, checkout, changed, base=base, validation=inventory.models
+            )
             models.update(merged)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         if decision.violation:
@@ -623,8 +637,9 @@ def classify_diff(root, base, head, *, pull_request, checkout=None):
     )
 
 
-def check_checkout(root, head, checkout, decision):
+def check_checkout(inventory, head, checkout, decision):
     """Actions runs a prospective merge. Validate its complete model inputs before reuse."""
+    root = inventory.root
     actual = subprocess.check_output(
         ["git", "rev-parse", "HEAD"],
         cwd=root,
@@ -655,14 +670,16 @@ def check_checkout(root, head, checkout, decision):
         )
         if dirty:
             decision = _ownership(
-                root, decision, (":index", ":worktree"), {}, divergent=dirty
+                inventory, decision, (":index", ":worktree"), {}, divergent=dirty
             )
     names = decision.tla_specs
     if decision.all_models:
-        models, _ = affected_models(root, checkout, {}, full=True)
+        models, _ = affected_models(
+            root, checkout, {}, full=True, validation=inventory.models
+        )
         names = tuple(models)
     if decision.tla_specs:
-        validate_models(root, decision.tla_specs, checkout)
+        validate_models(root, decision.tla_specs, checkout, validation=inventory.models)
     if names:
         validate_models(root, names)
     # Even a safe base-only rename can change which inputs the proof covers.
@@ -680,14 +697,14 @@ def check_checkout(root, head, checkout, decision):
         )
     ):
         return full("The merge changed model inputs. Running full CI.", specs=names)
-    if decision.selection == "review" and not review_runner(root, checkout):
+    if decision.selection == "review" and not review_runner(inventory, checkout):
         return full(
             "Mr Review is unavailable on the merge. Running full CI.", specs=names
         )
     return replace(decision, tla_specs=names)
 
 
-def nightly_checkout(root, env):
+def nightly_checkout(inventory, env):
     sha = env["GITHUB_SHA"]
     if (
         env["GITHUB_EVENT_NAME"] != "schedule"
@@ -697,11 +714,11 @@ def nightly_checkout(root, env):
     ):
         raise ValueError("Expected a scheduled main revision")
     return check_checkout(
-        root,
+        inventory,
         sha,
         sha,
         _ownership(
-            root,
+            inventory,
             full("Running full nightly validation.", all_models=True, nightly=True),
             (sha,),
             {},
@@ -713,7 +730,7 @@ def matches_schedule(outputs, root, env):
     if env.get("GITHUB_EVENT_NAME") != "schedule":
         return outputs["selection"] != "nightly"
     # A successful check of a strict subset cannot attest to the full catalog.
-    required = nightly_checkout(root, env)
+    required = nightly_checkout(Inventory(root), env)
     if required.violation:
         return False
     if outputs["selection"] == "reused":
@@ -736,7 +753,9 @@ def classify_changes(
     push_forced="",
     token=None,
     checkout=None,
+    inventory=None,
 ):
+    inventory = inventory or Inventory(root)
     if (
         force
         or event not in {"pull_request", "push"}
@@ -748,14 +767,19 @@ def classify_changes(
             reason_code="intentional_full",
         )
         if re.fullmatch("[a-f0-9]{40}", head):
-            decision = _ownership(root, decision, (head,), {})
+            decision = _ownership(inventory, decision, (head,), {})
     else:
         decision = classify_diff(
-            root, base, head, pull_request=event == "pull_request", checkout=checkout
+            root,
+            base,
+            head,
+            pull_request=event == "pull_request",
+            checkout=checkout,
+            inventory=inventory,
         )
     if checkout is not None and not decision.model_error:
         try:
-            decision = check_checkout(root, head, checkout, decision)
+            decision = check_checkout(inventory, head, checkout, decision)
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             if decision.violation:
                 return replace(decision, model_error=True)
@@ -770,14 +794,16 @@ def classify_changes(
 
         landed = None
 
-        def classify_push(before):
+        def classify_push(before, *, inventory):
             nonlocal landed
-            landed = classify_diff(root, before, head, pull_request=False)
+            landed = classify_diff(
+                root, before, head, pull_request=False, inventory=inventory
+            )
             return landed
 
         try:
             evidence = validated_merge(
-                root,
+                inventory,
                 repository,
                 head,
                 token,
@@ -802,11 +828,11 @@ def classify_changes(
     if decision.can_reuse and repository and re.fullmatch(r"[1-9][0-9]*", pr_number):
 
         def docs_only(earlier, later):
-            return _docs_only(root, earlier, later)
+            return _docs_only(root, earlier, later, inventory=inventory)
 
         try:
             evidence = validated_followup(
-                root,
+                inventory,
                 repository,
                 int(pr_number),
                 base,

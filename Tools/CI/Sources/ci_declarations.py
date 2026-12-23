@@ -196,7 +196,9 @@ def _sites(path, tree, scope):
             raise ValueError("Unsafe workspace manifest")
         return sites
     except (KeyError, TypeError, ValueError) as error:
-        raise InvalidDeclaration(path, "invalid workspace inventory") from error
+        raise InvalidDeclaration(
+            path, f"invalid workspace inventory ({error})"
+        ) from error
 
 
 def _facts(tree: Tree, registered, paths):
@@ -264,8 +266,6 @@ def load_declarations(
     allowed = None if bundles is None else frozenset(bundles)
     entries, suite_entries, origins = {}, {}, {}
     ordered = list(dict.fromkeys(revisions))
-    if historical is None and len(ordered) > 1:
-        historical = ordered[0]
     for revision in reversed(ordered):
         tree = inventory.tree(revision)
         scope = tracked if revision == ":worktree" else None

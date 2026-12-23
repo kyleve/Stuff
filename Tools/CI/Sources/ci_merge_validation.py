@@ -12,6 +12,7 @@ from Tools.CI.Sources.ci_actions_evidence import (
     validated_actions_run,
     verified_pipeline,
 )
+from Tools.CI.Sources.ci_inventory import Inventory
 from Tools.CI.Sources.ci_native_evidence import WebAttempt, validated_native_run
 from Tools.Shared.Sources.circleci_pipeline import NoRedirects
 
@@ -20,29 +21,21 @@ class MissingMergeEvidence(Exception):
     """A provider has not shown the evidence required to reuse a PR run."""
 
 
-def validated_merge(root, repository, revision, token, *, before, classify_push):
+def validated_merge(inventory, repository, revision, token, *, before, classify_push):
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repository, re.ASCII) or not re.fullmatch(
         r"[0-9a-f]{40}", revision
     ):
         return None
-    commit, tree = subprocess.check_output(
-        ["git", "log", "-1", "--format=%H %T", "HEAD"],
-        cwd=root,
-        text=True,
-        timeout=10,
-    ).split()
-    if commit != revision:
-        return None
     get = github_reader(repository, token)
     try:
-        return validated_pr(
-            root, repository, revision, tree, get, before, classify_push
-        )
+        return validated_pr(inventory, repository, revision, get, before, classify_push)
     except MissingMergeEvidence as error:
         # GitHub can cache the association and commit statuses for 60 seconds.
         print(f"{error}. Checking again in 65 seconds.", file=sys.stderr, flush=True)
         sleep(65)
-    return validated_pr(root, repository, revision, tree, get, before, classify_push)
+    return validated_pr(
+        Inventory(inventory.root), repository, revision, get, before, classify_push
+    )
 
 
 def github_reader(repository, token):
@@ -115,7 +108,16 @@ def contains_main(root, get, before, head):
     )
 
 
-def validated_pr(root, repository, revision, tree, get, before, classify_push):
+def validated_pr(inventory, repository, revision, get, before, classify_push):
+    root = inventory.root
+    commit, tree = subprocess.check_output(
+        ["git", "log", "-1", "--format=%H %T", "HEAD"],
+        cwd=root,
+        text=True,
+        timeout=10,
+    ).split()
+    if commit != revision:
+        return None
     # An associated PR alone can also describe an older ancestor or a commit
     # pushed directly to main. Require this exact commit to be the PR's merge.
     pulls = get(f"commits/{revision}/pulls?per_page=2")
@@ -159,7 +161,7 @@ def validated_pr(root, repository, revision, tree, get, before, classify_push):
             )
     # A push can include earlier commits outside this PR. Even a full
     # workflow only runs TLC on the models selected for its own diff.
-    landed = classify_push(before)
+    landed = classify_push(before, inventory=inventory)
     if not (landed.can_reuse or landed.skip_validation):
         return None
     # The selected three-dot PR diff must start at the actual previous main
@@ -203,6 +205,7 @@ def validated_pr(root, repository, revision, tree, get, before, classify_push):
             landed.selection,
             web_job,
         ),
+        inventory=inventory,
         skip_native=not landed.run_native,
         mr_review_only=landed.selection == "review",
         base_sha=before,

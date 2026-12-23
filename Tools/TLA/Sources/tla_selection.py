@@ -4,14 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
 import json
-import os
 from pathlib import Path
 import re
 import stat
-import subprocess
 import sys
 
-from Tools.repository import documentation_path
+from Tools.repository import Tree, documentation_path, tree_id
 from Tools.TLA.Sources.tla_check import TlaCheckError, parse_manifest
 
 
@@ -37,29 +35,34 @@ def where_tla_spec(path: str) -> str | None:
     return match[1] if match else None
 
 
-def _git(root: Path, *args: str) -> bytes:
-    return subprocess.check_output(
-        ["git", "--no-replace-objects", *args],
-        cwd=root,
-        stderr=subprocess.PIPE,
-        timeout=15,
-    )
+def _pinned_tree(root, head, tree_for):
+    if head is None:
+        return None
+    if not re.fullmatch("[a-f0-9]{40}", head):
+        raise ValueError("Expected the pinned model revision")
+    if tree_for:
+        return tree_for(head)
+    # Standalone TLA+ commands need only these roots and their ancestors.
+    paths = tuple(prefix.split("/")[0] for prefix in TLA_ROOTS)
+    return Tree(root, tree_id(root, head), {}, paths=paths)
 
 
 def model_root(root: Path, head: str | None) -> str:
     """Resolve a single layout from the requested tree, even in a sparse checkout."""
-    if head is not None and not re.fullmatch("[a-f0-9]{40}", head):
-        raise ValueError("Expected the pinned model revision")
+    return _prefix(root, _pinned_tree(root, head, None))
+
+
+def _prefix(root: Path, tree: Tree | None) -> str:
     found = []
     for prefix in TLA_ROOTS:
         directory = Path()
         for part in Path(prefix).parts:
             directory /= part
-            if head:
-                record = _git(root, "ls-tree", "-z", head, "--", directory.as_posix())
-                if not record:
+            if tree is not None:
+                mode = tree.modes.get(directory.as_posix())
+                if not mode:
                     break
-                safe = record.startswith(b"040000 tree ")
+                safe = mode == "040000"
             else:
                 try:
                     safe = stat.S_ISDIR((root / directory).lstat().st_mode)
@@ -71,7 +74,7 @@ def model_root(root: Path, head: str | None) -> str:
             found.append(prefix)
     if len(found) > 1:
         raise ValueError("Ambiguous model inventory under both specification roots")
-    if not head and found and found[0] != TLA_ROOT:
+    if tree is None and found and found[0] != TLA_ROOT:
         raise ValueError(f"Missing current specification root {TLA_ROOT}")
     return found[0] if found else TLA_ROOT
 
@@ -92,14 +95,6 @@ def _checkout_files(root: Path, prefix: str) -> Iterator[tuple[str, bool]]:
             )
 
 
-def _tree_files(root: Path, head: str, prefix: str) -> Iterator[tuple[str, bool]]:
-    tree = _git(root, "ls-tree", "-rz", head, "--", prefix.rstrip("/"))
-    for record in tree.split(b"\0"):
-        if record:
-            metadata, path = record.split(b"\t", 1)
-            yield os.fsdecode(path), metadata.startswith(b"100644 blob ")
-
-
 def _non_model_input(path: str, regular: bool) -> bool:
     # Ownership declarations are validated separately on both revisions.
     # A symlink or executable in the model directory is still an unsafe sibling.
@@ -114,9 +109,17 @@ def _non_model_input(path: str, regular: bool) -> bool:
     )
 
 
-def _inventory(root: Path, head: str | None) -> tuple[str, dict[str, dict[str, bool]]]:
-    prefix = model_root(root, head)
-    files = _tree_files(root, head, prefix) if head else _checkout_files(root, prefix)
+def _inventory(root: Path, tree: Tree | None) -> tuple[str, dict[str, dict[str, bool]]]:
+    prefix = _prefix(root, tree)
+    if tree is None:
+        # The live checker also sees ignored siblings absent from Git.
+        files = _checkout_files(root, prefix)
+    else:
+        files = (
+            (path, mode == "100644")
+            for path, mode in tree.modes.items()
+            if path.startswith(prefix) and mode != "040000"
+        )
     inventory: dict[str, dict[str, bool]] = {}
     for path, regular in files:
         if not path.startswith(prefix):
@@ -129,7 +132,7 @@ def _inventory(root: Path, head: str | None) -> tuple[str, dict[str, dict[str, b
 
 
 def _validate(
-    root: Path, head: str | None, prefix: str, name: str, files: dict[str, bool]
+    root: Path, tree: Tree | None, prefix: str, name: str, files: dict[str, bool]
 ) -> None:
     if not TLA_SPEC_NAME.fullmatch(name):
         raise ValueError(f"Unsafe model name {name!r}")
@@ -141,8 +144,8 @@ def _validate(
     if "manifest.json" not in files:
         raise ValueError(f"Missing {manifest}")
     data = (
-        _git(root, "cat-file", "blob", f"{head}:{manifest}")
-        if head
+        tree.read(manifest.as_posix())
+        if tree is not None
         else (root / manifest).read_bytes()
     )
     try:
@@ -159,11 +162,48 @@ def _validate(
             raise ValueError(f"Invalid or missing config in {manifest}")
 
 
-def validate_models(root: Path, names: Iterable[str], head: str | None = None) -> None:
+class _ModelInputs:
+    def __init__(self, root: Path, tree: Tree | None):
+        self._root = root
+        self._tree = tree
+        self.prefix, self.files = _inventory(root, tree)
+        self._checked = set()
+
+    def check(self, name: str):
+        if name not in self._checked:
+            _validate(
+                self._root, self._tree, self.prefix, name, self.files.get(name, {})
+            )
+            self._checked.add(name)
+
+
+class ModelValidation:
+    """Share successful checks only within one command and one pinned tree."""
+
+    def __init__(self, tree_for=None):
+        self._tree_for = tree_for
+        self._pinned = {}
+
+    def inputs(self, root: Path, head: str | None) -> _ModelInputs:
+        tree = _pinned_tree(root, head, self._tree_for)
+        if tree is None:
+            return _ModelInputs(root, None)
+        if tree not in self._pinned:
+            self._pinned[tree] = _ModelInputs(root, tree)
+        return self._pinned[tree]
+
+
+def validate_models(
+    root: Path,
+    names: Iterable[str],
+    head: str | None = None,
+    *,
+    validation: ModelValidation | None = None,
+) -> None:
     """Recheck the named inputs against the tree that will actually run TLC."""
-    prefix, inventory = _inventory(root, head)
+    inputs = (validation or ModelValidation()).inputs(root, head)
     for name in names:
-        _validate(root, head, prefix, name, inventory.get(name, {}))
+        inputs.check(name)
 
 
 def affected_models(
@@ -173,6 +213,7 @@ def affected_models(
     *,
     base: str | None = None,
     full: bool = False,
+    validation: ModelValidation | None = None,
 ) -> tuple[dict[str, list[str]], str]:
     """Return sorted model reasons and any reason to widen native coverage."""
     shared = sorted(CHECKER_INPUTS.intersection(changed))
@@ -193,7 +234,9 @@ def affected_models(
                     fallback = fallback or f"Unsafe model change: {path}"
     if not shared and not affected:
         return {}, ""
-    prefix, inventory = _inventory(root, head)
+    validation = validation or ModelValidation()
+    current = validation.inputs(root, head)
+    prefix, inventory = current.prefix, current.files
     if not inventory:
         raise ValueError(f"No models found under {prefix}")
 
@@ -201,18 +244,18 @@ def affected_models(
     # tell us whether its former owner survived. Compare the two inventories,
     # including siblings that were unchanged in the diff.
     if base and affected:
-        old_prefix, old = _inventory(root, base)
-        removed = sorted(old.keys() - inventory.keys())
+        old = validation.inputs(root, base)
+        removed = sorted(old.files.keys() - inventory.keys())
         if removed:
             fallback = fallback or f"Removed model: {removed[0]}"
-        if old and old_prefix != prefix:
+        if old.files and old.prefix != prefix:
             fallback = fallback or "Model root moved"
-        for name, files in old.items():
+        for name, files in old.files.items():
             if files.keys() - inventory.get(name, {}).keys():
                 fallback = fallback or f"Removed model input in {name}"
         if fallback:
-            for name, files in old.items():
-                _validate(root, base, old_prefix, name, files)
+            for name in old.files:
+                old.check(name)
     if roots - {prefix}:
         fallback = fallback or "Model root moved"
     for name in sorted(affected.keys() - inventory.keys()):
@@ -223,7 +266,7 @@ def affected_models(
     selected = {}
     for name, reasons in sorted(affected.items()):
         if name in inventory:
-            _validate(root, head, prefix, name, inventory[name])
+            current.check(name)
             selected[name] = sorted(reasons)
     return selected, fallback
 

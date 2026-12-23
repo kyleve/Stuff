@@ -466,6 +466,20 @@ class MergedValidationTests(unittest.TestCase):
         self.assertEqual(paths, [self.pulls_path, f"git/commits/{self.head}"] * 2)
         self.assertEqual(self.actions.call_count, 2)
         self.assertEqual(self.native.call_count, 2)
+        first, retry = (call.kwargs["inventory"] for call in self.native.call_args_list)
+        # The classifier and the provider check must agree within each attempt.
+        # Even identical contents get a new verification after the delay.
+        self.assertIsNot(first.versions[self.landed], retry.versions[self.landed])
+        self.assertEqual(retry.versions[self.landed].identity, self.tree)
+
+    def test_retry_cannot_reuse_a_previous_checkout(self):
+        self.native.side_effect = [None, self.native.return_value]
+        self.sleep.side_effect = lambda seconds: self.repo.git(
+            "checkout", "--detach", self.head
+        )
+        self.assertFalse(self.classify().skip_validation)
+        self.sleep.assert_called_once_with(65)
+        self.native.assert_called_once()
 
     def test_retry_rejects_a_newly_disqualifying_tree(self):
         self.native.side_effect = [None, self.native.return_value]

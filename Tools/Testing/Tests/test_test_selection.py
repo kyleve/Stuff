@@ -465,6 +465,180 @@ exit "${CHECKER_STATUS:-0}"
 
 
 class SelectionCommandTests(SelectionCommandFixture):
+    def test_preview_shares_reads_across_setup_and_selection(self):
+        from unittest.mock import patch
+        from Tools import repository
+        from Tools.CI.Sources import tool_consumers
+        from Tools.Testing.Sources import test_selection
+
+        report = "Tools/Reports/Tests/test_summary.py"
+        reader = "Tools/Environments/Tests/test_reader.py"
+        self.write(report, "# Original")
+        self.write(reader, "# Original")
+        self.write("Tools/Web/Sources/astro_site.py", "")
+        self.write("Gemfile", "")
+        self.write("Tools/Other/Tests/gems_test.rb", "File.join(ROOT, 'Gemfile')")
+        self.write(
+            "Tools/Other/Tests/test_site.py", "import Tools.Web.Sources.astro_site"
+        )
+        self.git("add", ".")
+        self.git("commit", "-qm", "Two independent groups")
+        self.write(reader, "from Tools.Reports.Tests import test_summary")
+        self.git("add", reader)
+        self.write(reader, "# Working copy")
+        self.write(report, "# Changed")
+        self.root = self.root.resolve()
+        package = json.loads((self.root / "package-fixture.json").read_text())
+        read = repository.working_bytes
+        seen = set()
+
+        def once(path, key):
+            self.assertNotIn(path, seen)
+            seen.add(path)
+            return read(path, key)
+
+        for local in (False, True):
+            seen.clear()
+            with (
+                self.subTest(local=local),
+                patch.object(test_selection, "read_package", return_value=package),
+                patch.object(repository, "working_bytes", side_effect=once),
+                patch.object(
+                    repository, "web_workspaces", wraps=repository.web_workspaces
+                ) as parse,
+                patch.object(
+                    tool_consumers, "_read", wraps=tool_consumers._read
+                ) as scan,
+                patch.object(
+                    tool_consumers, "_Consumers", wraps=tool_consumers._Consumers
+                ) as graph,
+            ):
+                result = (
+                    test_selection.repository_selection(self.root, "HEAD", None)
+                    if local
+                    else test_selection.explain_path(self.root, report)
+                )
+                expected = ["Environments", "Reports"] if local else ["Reports"]
+                self.assertEqual(result["explanation"]["tools"]["groups"], expected)
+                self.assertIn(self.root / report, seen)
+                identities = [":worktree"]
+                if local:
+                    identities.extend([":index", self.git("rev-parse", "HEAD^{tree}")])
+                self.assertCountEqual(
+                    [c.args[0].identity for c in scan.call_args_list], identities
+                )
+                self.assertCountEqual(
+                    [c.args[0].__self__.identity for c in parse.call_args_list],
+                    identities,
+                )
+                self.assertEqual(graph.call_count, 2 if local else 1)
+
+    def test_origins_cover_direct_site_and_helper_chains(self):
+        for path, reader, source in (
+            (
+                "Web/Flyover/src/new.ts",
+                "workspace:Web/Flyover",
+                "Web/Flyover/package.json",
+            ),
+            (
+                ".circleci/Tests/test_helper.py",
+                "circleci:helpers",
+                ".circleci/Tests/test_helper.py",
+            ),
+        ):
+            with self.subTest(path=path):
+                result = self.fixture.run("test", "--json", "--explain", path)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                links = json.loads(result.stdout)["explanation"]["origins"]["links"]
+                self.assertTrue(
+                    any(
+                        (link["input"], link["reader"], link["source"], link["roles"])
+                        == (path, reader, source, ["worktree"])
+                        for link in links
+                    ),
+                    links,
+                )
+
+    def test_checkout_only_runner_cannot_be_attributed_to_pinned_head(self):
+        path = "Apple/Apps/MrReview/API/test.swift"
+        runner = self.root / "Apple/Apps/MrReview/Tools/test.rb"
+        runner.unlink()
+        self.write(path, "// API")
+        self.git("add", ".")
+        self.git("commit", "-qm", "No runner")
+        clean = self.preview("--head", "HEAD")
+        runner.write_text("# Local runner")
+        report = self.preview("--head", "HEAD")
+        self.assertEqual(clean, report)
+        self.assertFalse(report["explanation"]["violation"])
+        self.assertNotIn("MrReviewHostTests", report["host_tests"])
+        self.assertFalse(
+            any(
+                link["source"] == "Apple/Apps/MrReview/Tools/test.rb"
+                for link in report["explanation"]["origins"]["links"]
+            )
+        )
+
+        self.git("add", str(runner))
+        self.git("commit", "-qm", "Add the runner")
+        clean = self.preview("--head", "HEAD")
+        self.assertIn("MrReviewHostTests", clean["host_tests"])
+        runner.unlink()
+        self.assertEqual(clean, self.preview("--head", "HEAD"))
+
+    def test_staged_reader_is_explained_even_when_both_groups_already_run(self):
+        report = "Tools/Reports/Tests/test_ci_cost.py"
+        reader = "Tools/Environments/Tests/test_worktree_cleanup.py"
+        self.write(report, "# Original\n")
+        self.write(reader, "# Original\n")
+        self.git("add", "Tools")
+        self.git("commit", "-qm", "Two independent groups")
+        self.write(reader, "from Tools.Reports.Tests import test_ci_cost\n")
+        self.git("add", reader)
+        self.write(reader, "# Working copy\n")
+        self.write(report, "# Changed\n")
+
+        before = self.preview("--base", "HEAD")["explanation"]
+        dependency = dict(
+            input=report, reader=reader, source=reader, kind="import", roles=["index"]
+        )
+        self.assertIn(dependency, before["origins"]["links"])
+        text = self.fixture.run("test", "--dry-run", "--base", "HEAD")
+        self.assertEqual(text.returncode, 0, text.stderr)
+        self.assertEqual(
+            text.stdout.count(f"{reader} imports {report} (staged copy)"), 1
+        )
+
+        self.git("add", reader)
+        after = self.preview("--base", "HEAD")["explanation"]
+        for info in (before, after):
+            self.assertEqual(["Environments", "Reports"], info["tools"]["groups"])
+        self.assertNotIn("group:Environments", after["tools"]["chains"][report])
+        self.assertFalse(
+            any(link["reader"] == reader for link in after["origins"]["links"])
+        )
+
+    def test_only_the_running_copy_of_a_reports_test_requests_site_setup(self):
+        test = "Tools/Reports/Tests/test_site.py"
+        script = "import Tools.Web.Sources.astro_site\n"
+        self.write("Tools/Web/Sources/astro_site.py", "")
+        self.write("Gemfile", "")
+        self.write("Tools/Other/Tests/gems_test.rb", "File.join(ROOT, 'Gemfile')")
+        self.write("Tools/Other/Tests/test_site.py", script)
+        self.write(test, "# Original\n")
+        self.git("add", ".")
+        self.git("commit", "-qm", "Original setup consumers")
+        self.write(test, script)
+        self.git("add", test)
+        for content in ("# Working copy\n", script):
+            self.write(test, content)
+            info = self.preview("--base", "HEAD")["explanation"]
+            self.assertEqual(["Reports"], info["tools"]["groups"])
+            steps = {
+                row["step"] for row in info["controls"] if row["job"] == "Tool Tests"
+            }
+            self.assertEqual("Install site dependencies" in steps, content == script)
+
     def test_local_markdown_retains_consumers_added_on_main_or_only_in_the_index(self):
         path = "Examples/guide.md"
         policy = "Examples/.ciconfig"
@@ -494,9 +668,17 @@ class SelectionCommandTests(SelectionCommandFixture):
         self.git("add", policy)
         (self.root / policy).unlink()
         indexed = self.preview("--base", start)
-        for report in (divergent, indexed):
+        for report, roles in ((divergent, {"target", "merge"}), (indexed, {"index"})):
             info = report["explanation"]
             self.assertEqual(info["paths"][path]["suite_declarations"][policy], suites)
+            self.assertEqual(
+                {name: roles for name in suites},
+                {
+                    link["reader"]: set(link["roles"])
+                    for link in info["origins"]["links"]
+                    if link["input"] == path and link["source"] == policy
+                },
+            )
             self.assertIn("Reader", info["tools"]["required"])
             self.assertIn("stuff-subway-mosaic", info["web"]["sites"])
             self.assertNotIn(path, report["ignored_documentation"])
@@ -537,6 +719,33 @@ class SelectionCommandTests(SelectionCommandFixture):
             after["selected"], ["ToolsSnapshotTests", "UISnapshotTests", "UITests"]
         )
         self.assertEqual(after["reasons"]["ToolsSnapshotTests"], [css])
+        origins = after["explanation"]["origins"]
+        versions = {v["role"]: v for v in origins["versions"]}
+        self.assertEqual(versions["ancestor"]["commit"], common)
+        self.assertEqual(versions["target"]["commit"], main)
+        self.assertEqual(versions["head"]["commit"], self.git("rev-parse", "HEAD"))
+        self.assertEqual(
+            versions["merge"]["tree"],
+            self.git("merge-tree", "--write-tree", main, "HEAD"),
+        )
+        self.assertNotIn("commit", versions["merge"])
+        self.assertNotIn("worktree", versions)
+        reader = "Web/InstallerKit/src/base.css"
+        self.assertIn(
+            dict(
+                input=css,
+                reader=reader,
+                source=reader,
+                kind="import",
+                roles=["target", "merge"],
+            ),
+            origins["links"],
+        )
+        text = self.fixture.run("test", "--dry-run", "--base", main, "--head", "HEAD")
+        self.assertEqual(text.returncode, 0, text.stderr)
+        self.assertIn(
+            f"{reader} imports {css} (target branch, proposed merge)", text.stdout
+        )
 
     def test_pinned_registry_cannot_hide_an_unchanged_artwork_link(self):
         app = json.loads((self.root / ".github/installer-apps.json").read_text())[0]

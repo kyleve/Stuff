@@ -114,7 +114,9 @@ class ControlTests(unittest.TestCase):
             snapshot_bundles=[],
         )
         trace = {"README.md": dict(kind="documentation", chains={}, checks=[])}
-        result = assignments(ROOT, report, trace, set(), audit=False)
+        result = assignments(
+            ROOT, report, trace, set(), audit=False, graph=None, review_available=False
+        )
         self.assertEqual(result["effective"], [])
         rows = result["controls"]
         self.assertEqual({row["environment"] for row in rows}, {"Linux"})

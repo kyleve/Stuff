@@ -14,6 +14,7 @@ from urllib.request import Request
 from Tools.CI.Sources import web_evidence
 from Tools.CI.Sources.ci_changes import classify_changes, consistent_outputs
 from Tools.CI.Sources.ci_circleci_policy import handoff, record
+from Tools.CI.Sources.ci_inventory import Inventory
 from Tools.CI.Sources.ci_native_evidence import UUID, public_circleci_get
 from Tools.Shared.Sources.circleci_pipeline import request_json
 from Tools.repository import repository_root
@@ -51,7 +52,7 @@ def push_forced(environ):
     return ""
 
 
-def validation_scope(root, environ):
+def validation_scope(root, environ, *, inventory=None):
     event = environ.get("CI_EVENT", "")
     forced = push_forced(environ)
     manual = environ.get("CI_MANUAL_FULL_GATE") == "true"
@@ -98,6 +99,7 @@ def validation_scope(root, environ):
         branch=environ.get("CI_BRANCH", ""),
         repository=environ.get("CI_REPOSITORY", ""),
         force=manual,
+        inventory=inventory,
     )
     print(decision.reason, file=sys.stderr)
     if decision.violation:
@@ -163,7 +165,7 @@ def _merge_checkout(root, number, base, revision):
                 raise
 
 
-def web_assignment(root, environ, selection):
+def web_assignment(root, environ, selection, *, inventory=None):
     from Tools.CI.Sources.ci_routing import web_plan
 
     event = environ["CI_EVENT"]
@@ -191,9 +193,16 @@ def web_assignment(root, environ, selection):
         setup_job_id=environ["CIRCLE_WORKFLOW_JOB_ID"],
     )
 
+    inventory = inventory or Inventory(root)
+
     def assign(selection):
         preview = web_plan(
-            root, base=base, revision=revision, checkout=checkout, selection=selection
+            root,
+            base=base,
+            revision=revision,
+            checkout=checkout,
+            selection=selection,
+            inventory=inventory,
         )
         return web_evidence.assignment(preview, **identity)
 
@@ -206,7 +215,7 @@ def web_assignment(root, environ, selection):
         return assign("full")
 
 
-def web_configuration(root, environ, configuration, scope, reason):
+def web_configuration(root, environ, configuration, scope, reason, *, inventory=None):
     if environ.get("CI_MANUAL_FULL_GATE") == "true":
         selection = "full"
     elif environ.get("CI_EVENT") not in ("push", "pull_request"):
@@ -218,7 +227,7 @@ def web_configuration(root, environ, configuration, scope, reason):
         selection = {"full": "full", "candidate": "native", "mr_review": "review"}.get(
             scope, reason
         )
-    plan = web_assignment(root, environ, selection)
+    plan = web_assignment(root, environ, selection, inventory=inventory)
     marker = '"__WEB_ASSIGNMENT__"'
     if configuration.count(marker) != 1:
         raise ValueError("Missing or ambiguous web assignment handoff")
@@ -240,8 +249,11 @@ def continue_pipeline(root, environ, transport):
     if not key:
         raise ValueError("Missing continuation key")
     configuration = (root / ".circleci/continue.yml").read_text()
+    inventory = Inventory(root)
     try:
-        scope, result, reason, examples = validation_scope(root, environ)
+        scope, result, reason, examples = validation_scope(
+            root, environ, inventory=inventory
+        )
     except Exception as error:
         # A failed preflight can widen validation, never cancel continuation.
         print(
@@ -256,7 +268,7 @@ def continue_pipeline(root, environ, transport):
         )
     try:
         configuration, web_scope = web_configuration(
-            root, environ, configuration, scope, reason
+            root, environ, configuration, scope, reason, inventory=inventory
         )
     except Exception as error:
         # Still continue native validation. A worker without a verified checkout

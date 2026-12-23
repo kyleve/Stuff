@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import cached_property
 from pathlib import Path
 from types import MappingProxyType
 
@@ -19,13 +20,18 @@ class Inventory:
         self._blobs = {}
         self.graphs = {}
         self.sources = {}
-        self.edges = {}
         self.references = {}
         self.declarations = {}
 
     @property
     def versions(self):
         return MappingProxyType(self._versions)
+
+    @cached_property
+    def models(self):
+        from Tools.TLA.Sources.tla_selection import ModelValidation
+
+        return ModelValidation(self.tree)
 
     def tree(self, revision: str) -> Tree:
         if revision not in self._versions:

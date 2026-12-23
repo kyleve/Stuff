@@ -203,8 +203,14 @@ class ComparisonTests(unittest.TestCase):
         )
         self.assertFalse(result["failures"])
         self.assertEqual(result["github_checkout"], checkout)
+        inventory = compare.classify_diff.call_args_list[0].kwargs["inventory"]
         compare.classify_diff.assert_called_with(
-            selection.ROOT, base, head, pull_request=True, checkout=checkout
+            selection.ROOT,
+            base,
+            head,
+            pull_request=True,
+            checkout=checkout,
+            inventory=inventory,
         )
         selection.git.assert_any_call(
             "merge-tree", "--write-tree", "--no-messages", base, head

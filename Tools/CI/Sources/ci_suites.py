@@ -85,10 +85,8 @@ def _github(root, decision, steps, *, skip_review):
     from Tools.CI.Sources.ci_observation import by_step
 
     flags = decision.outputs()
-    flags["run_review_tests"] = str(
-        decision.run_native and not skip_review and (root / MR_REVIEW_RUNNER).is_file()
-    ).lower()
-    for step, children in by_step(root, flags).items():
+    flags["run_review_tests"] = str(decision.run_native and not skip_review).lower()
+    for step, children in by_step(root, flags, steps=steps).items():
         for suite in children:
             yield {
                 "provider": "github_actions",
@@ -149,7 +147,17 @@ def assignment_errors(rows, required, ios, catalog, focused=()):
 
 
 def assignments(
-    root, report, trace, unsafe, *, audit, products=(), scopes=None, tools=None
+    root,
+    report,
+    trace,
+    unsafe,
+    *,
+    audit,
+    scopes=None,
+    tools=None,
+    graph,
+    review_available,
+    comparison_failed=False,
 ):
     from Tools.CI.Sources.ci_changes import (
         full,
@@ -174,21 +182,32 @@ def assignments(
     baseline = with_regions(
         baseline, {check for entry in trace.values() for check in entry["checks"]}
     )
-    if audit or any(
-        ownership_input(path) or data.get("declarations")
-        for path, data in trace.items()
+    if (
+        audit
+        or comparison_failed
+        or any(
+            ownership_input(path) or data.get("declarations")
+            for path, data in trace.items()
+        )
     ):
         baseline = full("Inventory or policy", nightly=audit)
-    if baseline.selection == "review" and not (root / MR_REVIEW_RUNNER).is_file():
+    if baseline.selection == "review" and not review_available:
         baseline = full("Unavailable focused runner")
     if report["mode"] == "full" and not baseline.run_native:
         baseline = full("Widened selection")
 
     def actions(decision):
         skip = decision.selection == "native" and review_unaffected(
-            report, trace, products
+            report, trace, graph.products if graph else ()
         )
-        return list(_github(root, decision, github["steps"], skip_review=skip))
+        return list(
+            _github(
+                root,
+                decision,
+                github["steps"],
+                skip_review=skip or not review_available,
+            )
+        )
 
     effective = actions(baseline)
     models = [
@@ -204,7 +223,7 @@ def assignments(
     ]
     all_ios = sorted(report["unit_bundles"] + report["snapshot_bundles"])
     review = baseline.selection == "review"
-    focused = family_bundles("MrReview", *read_projects(root)) if review else set()
+    focused = graph.family_bundles("MrReview") if review else set()
     if baseline.run_native:
         if review:
             actual = sorted(focused)
@@ -280,7 +299,9 @@ def _tool_rows(rows, tools):
                 )
 
 
-def project_consumers(root, suites, trace, *, revision, full, packages=None):
+def project_consumers(
+    root, suites, trace, *, revision, full, packages=None, inventory=None
+):
     """Validate the union before presenting the jobs that will actually run."""
     from Tools.CI.Sources.ci_changes import Decision
     from Tools.CI.Sources.ci_controls import select_tool_setup, web_controls
@@ -296,7 +317,7 @@ def project_consumers(root, suites, trace, *, revision, full, packages=None):
         retained = list(_tool_rows(retained, tools))
     active = {row["suite"] for row in retained}
     if packages is None:
-        packages = workspaces(root, revision=revision)
+        packages = workspaces(root, revision=revision, inventory=inventory)
     web = web_comparison(
         root,
         trace,
@@ -347,7 +368,11 @@ def project_consumers(root, suites, trace, *, revision, full, packages=None):
     errors.extend(assignment_errors(effective, required, set(), {}))
     if not full:
         suites["controls"] = select_tool_setup(
-            root, suites["controls"], group_names(tools), revision=revision
+            root,
+            suites["controls"],
+            group_names(tools),
+            revision=revision,
+            inventory=inventory,
         )
     suites["controls"].extend(web_controls(web["worker"]))
     suites.update(

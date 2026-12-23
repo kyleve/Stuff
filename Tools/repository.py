@@ -101,22 +101,38 @@ def checkout_reader(root):
     return read
 
 
+class WorkspaceError(ValueError):
+    """A manifest path and the reason it cannot establish site ownership."""
+
+
+def _manifest(read, path):
+    try:
+        data = read(path)
+        result = json.loads(data.decode("utf-8") if isinstance(data, bytes) else data)
+    except (OSError, KeyError, ValueError, RecursionError) as error:
+        raise WorkspaceError(f"{path}: {error}") from error
+    if not isinstance(result, dict):
+        raise WorkspaceError(f"{path}: expected a JSON object")
+    return result
+
+
 def web_workspaces(read):
     result = {}
-    roots = json.loads(read("package.json"))["workspaces"]
+    roots = _manifest(read, "package.json").get("workspaces")
     if not isinstance(roots, list):
-        raise ValueError("Expected literal workspace paths")
+        raise WorkspaceError("package.json: expected literal workspace paths")
     for path in roots:
         if not isinstance(path, str) or not re.fullmatch(r"Web/[A-Za-z0-9_-]+", path):
-            raise ValueError("Invalid workspace root")
-        data = json.loads(read(path + "/package.json"))
-        name = data["name"]
-        if (
-            not isinstance(name, str)
-            or name in result
-            or not isinstance(data.get("scripts", {}), dict)
-        ):
-            raise ValueError(f"Invalid workspace {name}")
+            raise WorkspaceError(f"package.json: invalid workspace root {path!r}")
+        manifest = path + "/package.json"
+        data = _manifest(read, manifest)
+        name = data.get("name")
+        if not isinstance(name, str) or not isinstance(data.get("scripts", {}), dict):
+            raise WorkspaceError(f"{manifest}: invalid workspace name or scripts")
+        if name in result:
+            raise WorkspaceError(
+                f"{manifest}: duplicate workspace {name!r} in {result[name]['path']}"
+            )
         result[name] = {"scripts": {}, **data, "path": path}
     return result
 
@@ -312,7 +328,6 @@ class Tree:
             {name: mode for name, (mode, _) in self._entries.items()}
         )
         self._workspaces = None
-        self.validated_models = set()
 
     def _list(self):
         if self.identity == ":worktree":
@@ -364,10 +379,10 @@ class Tree:
             )
             try:
                 self._workspaces = web_workspaces(self.read)
-            except (KeyError, ValueError, TypeError, RecursionError) as error:
-                self._workspaces = error
-        if isinstance(self._workspaces, Exception):
-            raise ValueError("Invalid workspace inventory") from self._workspaces
+            except WorkspaceError as error:
+                self._workspaces = str(error)
+        if isinstance(self._workspaces, str):
+            raise WorkspaceError(self._workspaces)
         # Scripts and browser project lists are nested JSON. A consumer editing
         # its copy cannot change another caller's validation.
         return deepcopy(self._workspaces)

@@ -22,6 +22,7 @@ class GitRepository:
             "CI/Sources/ci_decision",
             "CI/Sources/ci_declarations",
             "CI/Sources/ci_inventory",
+            "CI/Sources/ci_origins",
             "CI/Sources/ci_followup",
             "CI/Sources/ci_paths",
             "CI/Sources/ci_routing",

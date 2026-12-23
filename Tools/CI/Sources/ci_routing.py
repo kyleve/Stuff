@@ -4,6 +4,7 @@ import re
 import subprocess
 
 from Tools.CI.Sources.ci_declarations import load_declarations
+from Tools.CI.Sources.ci_inventory import Inventory
 from Tools.InstallerKit.Sources.installer_inputs import (
     INSTALLER_HTML,
     installer_input,
@@ -59,7 +60,8 @@ def proven_executable(path, tools, revision_count):
     )
 
 
-def _inputs(root, base, revision, checkout):
+def _inputs(inventory, base, revision, checkout):
+    root = inventory.root
     # Keep deleted edges and both sides of moves. A squash merge can leave the
     # original PR head unavailable, so callers may supply the identical landed tree.
     start = merge_base(root, base, revision)
@@ -69,8 +71,15 @@ def _inputs(root, base, revision, checkout):
         if changes != merged:
             raise ValueError("Merge changes the input set")
     revisions = tuple(dict.fromkeys((start, revision, base, checkout)))
-    additions = load_declarations(root, *revisions)
-    tools = tool_comparison(root, changes, *revisions, additions=additions)
+    additions = load_declarations(
+        root,
+        *revisions,
+        inventory=inventory,
+        historical=start if start != revision else None,
+    )
+    tools = tool_comparison(
+        root, changes, *revisions, additions=additions, inventory=inventory
+    )
     for path, modes in changes.items():
         if modes == (b"100755", b"100755") and not proven_executable(
             path, tools, len(revisions)
@@ -81,7 +90,7 @@ def _inputs(root, base, revision, checkout):
 
 def tool_groups(root, base, revision, checkout):
     try:
-        _, tools = _inputs(root, base, revision, checkout)
+        _, tools = _inputs(Inventory(root), base, revision, checkout)
         return group_names(tools)
     except (OSError, ValueError, subprocess.SubprocessError):
         return "all"
@@ -111,10 +120,11 @@ def _trace(changes, artwork, scopes=None):
     return trace
 
 
-def web_plan(root, *, base, revision, checkout, selection):
+def web_plan(root, *, base, revision, checkout, selection, inventory=None):
     """Recompute the same site union in setup and the independent verifier."""
     from Tools.CI.Sources.ci_changes import Decision
 
+    inventory = inventory or Inventory(root)
     flags = Decision(selection, "").outputs()
     tools = {}
     trace = {}
@@ -126,9 +136,10 @@ def web_plan(root, *, base, revision, checkout, selection):
         full = False
     elif not full:
         try:
-            changes, tools = _inputs(root, base, revision, checkout)
+            changes, tools = _inputs(inventory, base, revision, checkout)
             groups = group_names(tools)
-            trace = _trace(changes, registered_artwork(root, checkout), tools["scopes"])
+            artwork = registered_artwork(root, tree=inventory.tree(checkout))
+            trace = _trace(changes, artwork, tools["scopes"])
         except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
             full = True
     return web_comparison(
@@ -136,6 +147,7 @@ def web_plan(root, *, base, revision, checkout, selection):
         trace,
         tools,
         revision=checkout,
+        inventory=inventory,
         full=full,
         reused=selection == "reused",
         lint=flags["run_lint"] == "true",

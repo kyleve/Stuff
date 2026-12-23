@@ -109,12 +109,19 @@ def verify_checkout(root, setup, env):
     # Inventory is an output of routing. Its omissions cannot be evidence
     # that another job has taken responsibility for publication or lint.
     from Tools.CI.Sources.ci_changes import classify_diff
+    from Tools.CI.Sources.ci_inventory import Inventory
     from Tools.CI.Sources.ci_routing import web_plan
 
+    inventory = Inventory(root)
     scope = env["CI_VALIDATION_SCOPE"]
     if pr and scope == "skip":
         route = classify_diff(
-            root, setup["base"], setup["revision"], pull_request=True, checkout=checkout
+            root,
+            setup["base"],
+            setup["revision"],
+            pull_request=True,
+            checkout=checkout,
+            inventory=inventory,
         ).selection
     else:
         route = {"full": "full", "candidate": "native", "mr_review": "review"}[scope]
@@ -124,6 +131,7 @@ def verify_checkout(root, setup, env):
         revision=setup["revision"],
         checkout=checkout,
         selection=route,
+        inventory=inventory,
     )
     if (
         any(actual[key] != setup[key] for key in ("inventory", "sites", "integrations"))

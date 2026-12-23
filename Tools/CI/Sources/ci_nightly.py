@@ -21,6 +21,7 @@ from Tools.CI.Sources.ci_changes import (
     write_decision,
 )
 from Tools.CI.Sources.ci_decision import record_classification
+from Tools.CI.Sources.ci_inventory import Inventory
 from Tools.CI.Sources.ci_merge_validation import github_reader
 from Tools.repository import repository_root
 
@@ -88,8 +89,9 @@ def previous_coverage(get, repository, sha, current_run, config, decision):
 
 def select_nightly(root, env):
     sha = env["GITHUB_SHA"]
-    decision = nightly_checkout(root, env)
-    decision = replace(decision, review_available=review_runner(root, sha))
+    inventory = Inventory(root)
+    decision = nightly_checkout(inventory, env)
+    decision = replace(decision, review_available=review_runner(inventory, sha))
     # Rerunning a failed schedule keeps its run ID. Excluding that ID from
     # history could otherwise expose an older green run and skip the retry.
     if (

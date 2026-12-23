@@ -61,7 +61,7 @@ def _group_ids(files, language):
     return [f"{language}:group:{group}" for group in sorted(set(files.values()))]
 
 
-def by_step(root, flags, *, verify_tools=False):
+def by_step(root, flags, *, steps, verify_tools=False):
     selection = flags.get("tool_groups") or "all"
     children = {
         **{step: [suite] for step, suite in DIRECT.items()},
@@ -100,7 +100,6 @@ def by_step(root, flags, *, verify_tools=False):
                 suites.extend(set(PUBLICATION) - set(suites))
             children["Python and Ruby tool tests"].extend(suites)
     enabled = step_flags(flags)
-    steps = catalog()["steps"]
     return {
         step: suites
         for step, suites in children.items()
@@ -111,7 +110,9 @@ def by_step(root, flags, *, verify_tools=False):
 def expected(root, flags, *, nested_only=False, verify_tools=False):
     result = defaultdict(list)
     steps = catalog()["steps"]
-    for name, suites in by_step(root, flags, verify_tools=verify_tools).items():
+    for name, suites in by_step(
+        root, flags, verify_tools=verify_tools, steps=steps
+    ).items():
         if not nested_only or name not in DIRECT:
             result[steps[name]["job"]].extend(suites)
     return dict(result)

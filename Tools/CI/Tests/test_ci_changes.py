@@ -102,6 +102,23 @@ class CIChangesTests(unittest.TestCase):
         self.assertIn("MissingTests", command.stderr)
         self.assertIn("Docs/.ciconfig", command.stderr)
 
+    def test_inventory_code_forces_full_but_a_plan_needs_no_source_scan(self):
+        self.repo.write("Tools/.ciconfig", '{"version":2,"alsoSuites":["region:gis"]}')
+        base = self.repo.commit()
+        self.repo.write("Plans/README.md", "plan only")
+        self.repo.commit()
+        with patch.object(
+            repository, "git_blobs", wraps=repository.git_blobs
+        ) as batches:
+            self.assertEqual(self.decision(base=base).selection, "documentation")
+        self.assertEqual(
+            [oid for call in batches.call_args_list for oid in call.args[1]],
+            [self.repo.git("rev-parse", "HEAD:Tools/.ciconfig").encode()],
+        )
+        self.repo.write("Tools/CI/Sources/ci_inventory.py", "# changed policy")
+        self.repo.commit()
+        self.assertEqual(self.decision(base=base).reason_code, "global_input")
+
     def test_worktree_policy_divergence_cannot_take_the_documentation_shortcut(self):
         self.repo.write("README.md", "guide")
         head = self.repo.commit()

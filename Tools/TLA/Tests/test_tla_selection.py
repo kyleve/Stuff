@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from Tools.CI.Tests.ci_test_support import GitRepository
 from Tools.Tests.model_fixture import write_model
@@ -160,6 +161,41 @@ class ModelSelectionTests(unittest.TestCase):
             affected_models(self.root, unsafe_head, {self.module: True})
         with self.assertRaisesRegex(ValueError, "Missing"):
             validate_models(self.root, ["Lifecycle"])
+
+    def test_recheck_shares_only_the_verified_git_tree(self):
+        from Tools.CI.Sources.ci_inventory import Inventory
+        from Tools.TLA.Sources import tla_selection
+
+        repo = GitRepository(self.root)
+        good = repo.base
+        tree = repo.git("rev-parse", "HEAD^{tree}")
+        inventory = Inventory(self.root)
+        validate_models(self.root, ["Lifecycle"], validation=inventory.models)
+        # The manifest is unchanged. A different tree may lack one of its inputs.
+        (self.spec / "Current.cfg").unlink()
+        broken = repo.commit()
+        repo.git("replace", broken, good)
+        with patch.object(
+            tla_selection, "parse_manifest", wraps=tla_selection.parse_manifest
+        ) as parse:
+            selected, _ = affected_models(
+                self.root, good, {self.module: True}, validation=inventory.models
+            )
+            self.assertEqual(list(selected), ["Lifecycle"])
+            validate_models(self.root, selected, tree, validation=inventory.models)
+            self.assertEqual(parse.call_count, 1)
+            validate_models(
+                self.root, selected, tree, validation=Inventory(self.root).models
+            )
+            self.assertEqual(parse.call_count, 2)
+        for revision in (broken, None):
+            with (
+                self.subTest(revision=revision),
+                self.assertRaisesRegex(ValueError, "missing config"),
+            ):
+                validate_models(
+                    self.root, selected, revision, validation=inventory.models
+                )
 
     def test_pinned_move_reads_both_inventories_without_the_worktree(self):
         write_model(self.root, "Unchanged")

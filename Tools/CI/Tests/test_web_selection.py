@@ -95,7 +95,15 @@ class SiteSelectionTests(unittest.TestCase):
             selected=[],
             host_tests=[],
         )
-        result = assignments(self.root, report, trace, set(), audit=False)
+        result = assignments(
+            self.root,
+            report,
+            trace,
+            set(),
+            audit=False,
+            graph=None,
+            review_available=False,
+        )
         result["tools"] = tool_comparison(self.root, [REPORT])
         project_consumers(self.root, result, trace, revision=None, full=False)
         self.assertFalse(result["errors"])

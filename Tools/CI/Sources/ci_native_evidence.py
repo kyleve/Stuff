@@ -89,6 +89,7 @@ def validated_native_run(
     mr_review_only=False,
     base_sha,
     web,
+    inventory=None,
     circle_get=public_circleci_get,
 ):
     """Return the successful CircleCI workflow matching this PR's validation."""
@@ -249,6 +250,7 @@ def validated_native_run(
         revision=web.revision,
         checkout=web.checkout,
         selection=web.selection,
+        inventory=inventory,
     )
     verify_pipeline(
         preview=preview,

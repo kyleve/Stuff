@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 from urllib.error import HTTPError
 
 from Tools.CI.Sources import ci_circleci, ci_circleci_policy, web_evidence
@@ -432,6 +432,7 @@ class CICircleCITests(unittest.TestCase):
             repository="kyleve/Stuff",
             pr_number="754",
             force=False,
+            inventory=ANY,
         )
         self.assertEqual(payload["parameters"], SKIP)
 
@@ -675,6 +676,74 @@ class CircleWebSetupTests(unittest.TestCase):
         self.assertEqual(plan["sites"], ["stuff-flyover-site"])
         self.assertEqual(plan["base"], self.base)
         self.assertEqual(plan["pr"], "754")
+
+    def test_diverged_setup_reads_each_tree_once_across_classification_and_routing(
+        self,
+    ):
+        from Tools import repository
+        from Tools.CI.Sources import tool_consumers
+
+        self.repo.git("sparse-checkout", "disable")
+        # A full fallback must not look like a successful two-site assignment.
+        self.repo.write(
+            "package.json",
+            '{"workspaces":["Web/Flyover","Web/InstallerKit","Web/Other"]}',
+        )
+        self.repo.write(
+            "Web/Other/package.json",
+            '{"name":"other","scripts":{"check":"check","test:unit":"test"}}',
+        )
+        style = "Web/Flyover/src/theme.css"
+        self.repo.write(style, "body { color: red }")
+        common = self.repo.commit()
+        self.repo.write(
+            "Web/InstallerKit/src/site.css", '@import "../../Flyover/src/theme.css";'
+        )
+        self.base = self.repo.commit()
+        self.repo.git("checkout", "-q", "--detach", common)
+        self.repo.write(style, "body { color: blue }")
+        self.head = self.repo.commit()
+        self.tree = self.repo.git("merge-tree", "--write-tree", self.base, self.head)
+        # Classification computes a tree. Setup fetches a merge commit with
+        # the same contents and must authenticate its parents before reuse.
+        self.merge = self.repo.git(
+            "commit-tree", self.tree, "-p", self.base, "-p", self.head, "-m", "merge"
+        )
+        self.repo.git("update-ref", "refs/pull/754/merge", self.merge)
+        self.repo.git("sparse-checkout", "set", "Tools", ".circleci")
+        self.env.update(
+            CI_BASE_SHA=self.base, CI_HEAD_SHA=self.head, CI_CHECKOUT_SHA=self.head
+        )
+
+        with (
+            patch.object(
+                repository, "git_entries", wraps=repository.git_entries
+            ) as entries,
+            patch.object(
+                repository, "git_blobs", wraps=repository.git_blobs
+            ) as batches,
+            patch.object(
+                repository, "web_workspaces", wraps=repository.web_workspaces
+            ) as packages,
+            patch.object(
+                tool_consumers, "_Consumers", wraps=tool_consumers._Consumers
+            ) as graphs,
+        ):
+            params, plan = self.continued()
+        self.assertEqual(params["validation_scope"], "candidate")
+        self.assertEqual(plan["sites"], ["stuff-flyover-site", "stuff-installer-site"])
+        self.assertCountEqual(
+            [call.args[1] for call in entries.call_args_list],
+            [
+                self.repo.git("rev-parse", revision + "^{tree}")
+                for revision in (common, self.base, self.head, self.merge)
+            ],
+        )
+        blobs = [oid for call in batches.call_args_list for oid in call.args[1]]
+        self.assertTrue(blobs)
+        self.assertEqual(len(blobs), len(set(blobs)))
+        self.assertEqual(packages.call_count, 4)
+        self.assertEqual(graphs.call_count, 1)
 
     def test_reuse_requires_an_explicit_empty_web_assignment(self):
         params, plan = self.continued(Decision("reused", "verified"))

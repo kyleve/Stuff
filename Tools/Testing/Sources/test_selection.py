@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import re
 from pathlib import Path, PurePosixPath
 import stat
@@ -14,7 +13,10 @@ from Tools.InstallerKit.Sources.installer_inputs import (
     SITE_INPUTS,
     installer_input,
     registered_artwork,
+    artwork_paths,
 )
+from Tools.CI.Sources.ci_inventory import Inventory
+from Tools.CI.Sources.ci_origins import origin_lines, origins
 from Tools.CI.Sources.ci_paths import (
     INDEPENDENT_INPUTS,
     SITE_ROOTS,
@@ -35,6 +37,7 @@ from Tools.CI.Sources.ci_declarations import (
     ownership_input,
 )
 from Tools.repository import (
+    WorkspaceError,
     INSTALLER_WORKSPACE,
     PROJECT_MANIFESTS,
     git_changes,
@@ -388,14 +391,10 @@ def validate_shortcuts(root: Path) -> None:
     graph.validate_shortcuts(registered_artwork(root))
 
 
-def registration_warnings(root: Path, graph: NativeGraph, tracked: dict) -> list[str]:
+def registration_warnings(
+    root: Path, graph: NativeGraph, tracked: dict, apps
+) -> list[str]:
     """A conventional directory can suggest registration but never authorize it."""
-    from Tools.InstallerKit.Sources.installer_apps import load_apps
-
-    registry = root / ".github/installer-apps.json"
-    if registry.resolve() != registry:
-        raise ValueError("Installer registry uses a symbolic link")
-    apps = load_apps(registry)
     hosts = set()
     for path in tracked:
         parts = path.split("/")
@@ -435,6 +434,7 @@ def _select(
     *,
     comparison: dict,
     fallback: str = "",
+    inventory: Inventory | None = None,
     hypothetical: bool = False,
     audit: bool = False,
 ) -> dict:
@@ -442,6 +442,8 @@ def _select(
     from Tools.CI.Sources import ci_routing, tool_consumers
 
     started = time.monotonic()
+    inventory = inventory or Inventory(root)
+    comparison_failed = bool(fallback)
     revision = (
         comparison.get("head_commit")
         if not comparison.get("includes_local_changes")
@@ -456,8 +458,22 @@ def _select(
             changed,
             base=comparison.get("merge_base"),
             full=bool(fallback),
+            validation=inventory.models,
         )
-    graph = Graph.read(read_package(root), *read_projects(root))
+    if revision:
+        projects = read_projects(root)
+    else:
+        try:
+            current = inventory.tree(":worktree")
+            projects = [
+                current.read(path.as_posix()).decode() for path in PROJECT_MANIFESTS
+            ]
+        except (KeyError, OSError, ValueError, subprocess.SubprocessError):
+            # Git may be unavailable. Full execution still needs the runnable
+            # bundles from this checkout and must stop if those cannot be read.
+            fallback = fallback or "Cannot verify checkout inventory"
+            projects = read_projects(root)
+    graph = Graph.read(read_package(root), *projects)
     try:
         # A pinned deletion may have been recreated as an untracked local
         # file. The manifest diff below cannot see those local additions.
@@ -469,11 +485,7 @@ def _select(
     graph_time = time.monotonic()
     errors = []
     warnings = []
-    if audit:
-        try:
-            warnings.extend(registration_warnings(root, graph, changed))
-        except (OSError, KeyError, TypeError, ValueError) as error:
-            errors.append(f"Invalid app registration: {error}")
+    native_matches = True
     if revision:
         # The Swift graph, npm scripts and browser projects come from this
         # checkout. A different graph cannot provide exact selection evidence.
@@ -498,10 +510,23 @@ def _select(
             cwd=root,
             capture_output=True,
         ).returncode:
+            native_matches = False
             fallback = fallback or "Pinned revision differs from checkout manifests"
     artwork = set()
     try:
-        artwork = registered_artwork(root, revision)
+        if audit:
+            from Tools.InstallerKit.Sources.installer_apps import load_apps
+
+            registry = root / ".github/installer-apps.json"
+            if registry.resolve() != registry:
+                raise ValueError("Installer registry uses a symbolic link")
+            apps = load_apps(registry)
+            artwork = artwork_paths(root, (app.presentation for app in apps.values()))
+            warnings.extend(registration_warnings(root, graph, changed, apps))
+        else:
+            artwork = registered_artwork(
+                root, tree=inventory.tree(revision) if revision else None
+            )
     except (
         OSError,
         KeyError,
@@ -509,28 +534,45 @@ def _select(
         ValueError,
         subprocess.SubprocessError,
     ) as error:
+        if audit:
+            errors.append(f"Invalid app registration: {error}")
         fallback = fallback or f"Cannot read installer artwork ({type(error).__name__})"
 
     additions = Declarations({})
+    roles = {
+        role: comparison[key]
+        for role, key in (
+            ("ancestor", "merge_base"),
+            ("head", "head_commit"),
+            ("target", "base_commit"),
+        )
+        if key in comparison
+    }
+    revisions = [roles[r] for r in ("ancestor", "head") if r in roles]
+    if not revision:
+        if not (audit or hypothetical):
+            roles["index"] = ":index"
+            revisions.append(":index")
+        roles["worktree"] = ":worktree"
+        revisions.append(":worktree")
+    if "target" in roles and roles["target"] != roles.get("ancestor"):
+        try:
+            roles["merge"] = merge_tree(root, roles["target"], roles["head"])
+        except (OSError, ValueError, subprocess.SubprocessError):
+            # A conflict widens coverage. It cannot excuse invalid policy
+            # in the head, index or working copy we can still inspect.
+            fallback = fallback or "Cannot verify prospective merge"
+        revisions = [roles[r] for r in ("target", "merge") if r in roles] + revisions
     try:
-        revisions = [
-            comparison[key]
-            for key in ("merge_base", "head_commit")
-            if key in comparison
-        ]
-        if not revision:
-            if not (audit or hypothetical):
-                revisions.append(":index")
-            revisions.append(":worktree")
-        base = comparison.get("base_commit")
-        if base and base != comparison.get("merge_base"):
-            revisions = [
-                base,
-                merge_tree(root, base, comparison["head_commit"]),
-                *revisions,
-            ]
         additions = load_declarations(
-            root, *revisions, bundles=graph.bundles, paths=changed if audit else None
+            root,
+            *revisions,
+            bundles=graph.bundles,
+            paths=changed if audit else None,
+            inventory=inventory,
+            historical=roles.get("ancestor")
+            if roles.get("ancestor") != roles.get("head")
+            else None,
         )
     except InvalidDeclaration as error:
         errors.append(str(error))
@@ -544,9 +586,16 @@ def _select(
         errors.append(str(error))
     unsafe = {path for path, regular in changed.items() if not regular}
     web_edit = any(path.startswith("Web/") for path in changed)
+    edges = {}
     try:
         tools = tool_consumers.tool_comparison(
-            root, changed, *revisions, audit=audit, additions=additions
+            root,
+            changed,
+            *revisions,
+            audit=audit,
+            additions=additions,
+            inventory=inventory,
+            edges=edges,
         )
     except (
         KeyError,
@@ -556,7 +605,10 @@ def _select(
         subprocess.SubprocessError,
     ) as error:
         tools = None
-        warnings.append(f"Suite comparison unavailable ({type(error).__name__})")
+        cause = (
+            str(error) if isinstance(error, WorkspaceError) else type(error).__name__
+        )
+        warnings.append(f"Suite comparison unavailable ({cause})")
         if web_edit:
             fallback = fallback or "Cannot verify installer renderer inputs"
     if tools is not None:
@@ -577,6 +629,11 @@ def _select(
             for path in graph.scripts & unsafe:
                 if tools["modes"].get(path) == ["100755"]:
                     unsafe.discard(path)
+    review_available = (root / MR_REVIEW_RUNNER).is_file()
+    if revision:
+        from Tools.CI.Sources.ci_changes import review_runner
+
+        review_available = review_runner(inventory, revision)
     trace = {}
     report = graph.select(
         list(changed),
@@ -584,7 +641,7 @@ def _select(
         unsafe=unsafe,
         artwork=artwork,
         models=models,
-        review_available=(root / MR_REVIEW_RUNNER).is_file(),
+        review_available=review_available,
         additions=additions,
         trace=trace,
         regions=tools.get("region_checks") if tools else None,
@@ -596,7 +653,7 @@ def _select(
     suites = {}
     sites = {}
     try:
-        sites = workspaces(root, revision=revision)
+        sites = workspaces(root, revision=revision, inventory=inventory)
         for site, data in sites.items():
             for path, entry in trace.items():
                 if path.startswith(data["path"] + "/"):
@@ -607,7 +664,9 @@ def _select(
             trace,
             unsafe,
             audit=audit,
-            products=graph.products,
+            graph=graph,
+            review_available=review_available,
+            comparison_failed=comparison_failed,
             tools=tools,
             scopes=tools.get("scopes") if tools else None,
         )
@@ -624,6 +683,7 @@ def _select(
                     revision=revision,
                     full=audit or bool(errors or fallback or model_fallback),
                     packages=sites,
+                    inventory=inventory,
                 )
             )
     except (
@@ -637,7 +697,10 @@ def _select(
         # with the widened inventory would report false omissions. Preserve any
         # proven errors separately and let CI treat the comparison as missing.
         suites = {}
-        warnings.append(f"Suite comparison unavailable ({type(error).__name__})")
+        cause = (
+            str(error) if isinstance(error, WorkspaceError) else type(error).__name__
+        )
+        warnings.append(f"Suite comparison unavailable ({cause})")
     if (errors or warnings) and not report["fallback_reason"]:
         report.update(
             graph.select(
@@ -647,7 +710,7 @@ def _select(
                 models=models,
                 artwork=artwork,
                 additions=additions,
-                review_available=(root / MR_REVIEW_RUNNER).is_file(),
+                review_available=review_available,
             )
         )
     if report["unowned_paths"]:
@@ -669,24 +732,25 @@ def _select(
         reason = "declaration"
     elif report["unowned_paths"]:
         reason = "unowned"
-    local = report["independent_checks"]
-    extra = set()
-    if suites and not audit:
+    if not audit:
         from Tools.CI.Sources.ci_paths import HELPERS, TOOL_CHECKS, tool_checks
 
-        # An input can have Python or Ruby readers even when the diff contains
-        # no tool files. The same groups must run alone and in a mixed diff.
-        if (
-            tools["required"]
+        local = report["independent_checks"]
+        extra = set()
+        # A failed diff cannot justify narrowing tool checks. Otherwise
+        # keep readers even when the diff contains no tool files.
+        if comparison_failed or (
+            suites
+            and tools["required"]
             and tools.get("assigned")
             and TOOL_CHECKS.isdisjoint(local)
         ):
             extra.add("tool groups")
         if (set(local) | extra) & TOOL_CHECKS:
-            assigned = {row["suite"] for row in suites["effective"]}
-            for suite in assigned.intersection(tool_checks("all")):
-                extra.add("CircleCI helper tests" if suite == HELPERS else suite)
-    if not audit:
+            assigned = {row["suite"] for row in suites.get("effective", ())}
+            for suite in tool_checks("all"):
+                if comparison_failed or suite in assigned:
+                    extra.add("CircleCI helper tests" if suite == HELPERS else suite)
         if SNAPSHOT_PLAN in changed:
             extra.add("snapshot-shards:check")
         extra.update(local_site_checks(sites, suites.get("web"), trace))
@@ -706,6 +770,19 @@ def _select(
         **suites,
     }
     if not audit:
+        report["explanation"]["origins"] = origins(
+            comparison,
+            roles,
+            inventory,
+            additions,
+            tools,
+            trace,
+            graph,
+            artwork,
+            native_matches=native_matches,
+            edges=edges,
+            sites=sites,
+        )
         return report
     return {
         "format_version": 1,
@@ -727,12 +804,55 @@ def _select(
 
 
 def repository_selection(root: Path, base: str, head: str | None) -> dict:
+    inventory = Inventory(root)
+    if not head:
+        try:
+            inventory.tree(":index")
+            inventory.tree(":worktree")
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return _full_retry(root, None, "Cannot capture local changes")
     changed, comparison, fallback = git_changes(root, base, head)
     if head and not comparison.get("head_commit"):
         raise ValueError("Cannot resolve requested preview head")
     if fallback:
         fallback += ". Run the full suite."
-    return _select(root, changed, comparison=comparison, fallback=fallback)
+    report = _select(
+        root, changed, comparison=comparison, fallback=fallback, inventory=inventory
+    )
+    if not head:
+        try:
+            inventory.check_stable()
+        except (OSError, ValueError, subprocess.SubprocessError):
+            # The diff may describe neither version. Keep the failure visible
+            # and rebuild the full runnable inventory from a fresh observation.
+            if report["explanation"]["violation"]:
+                return report
+            return _full_retry(root, comparison, "Local files changed during selection")
+    return report
+
+
+def _full_retry(root, comparison, reason):
+    # Even a full assignment enumerates specific suites. If a second edit
+    # invalidates that list, stop instead of returning a stale inventory.
+    inventory = Inventory(root)
+    changed = {}
+    if comparison:
+        inventory.tree(":index")
+        inventory.tree(":worktree")
+        base = comparison["base"]
+        changed, comparison, _ = git_changes(
+            root, comparison.get("base_commit", base), None
+        )
+        comparison["base"] = base
+    report = _select(
+        root,
+        changed,
+        comparison=comparison or {},
+        inventory=inventory,
+        fallback=f"{reason}. Run the full suite.",
+    )
+    inventory.check_stable()
+    return report
 
 
 def explain_path(root: Path, path: str) -> dict:
@@ -745,6 +865,8 @@ def explain_path(root: Path, path: str) -> dict:
         or path == "."
     ):
         raise ValueError("Expected a normalized repository-relative file path")
+    inventory = Inventory(root)
+    inventory.tree(":worktree")
     file = root / item
     if file.parent.resolve() != file.parent:
         raise ValueError("A repository path cannot traverse a symbolic link")
@@ -756,25 +878,24 @@ def explain_path(root: Path, path: str) -> dict:
         if stat.S_ISDIR(mode):
             raise ValueError("Expected a file, not a directory")
         regular = stat.S_ISREG(mode) and not (mode & 0o111)
-    return _select(root, {path: regular}, comparison={}, hypothetical=True)
+    report = _select(
+        root, {path: regular}, comparison={}, hypothetical=True, inventory=inventory
+    )
+    inventory.check_stable()
+    return report
 
 
 def audit_ownership(root: Path) -> dict:
     start = time.monotonic()
-    raw = subprocess.check_output(["git", "ls-files", "--stage", "-z"], cwd=root)
-    tracked = {}
-    for entry in raw.split(b"\0"):
-        if not entry:
-            continue
-        details, path = entry.split(b"\t", 1)
-        mode, _, stage = details.split()
-        if stage != b"0":
-            raise ValueError("Unmerged files in the ownership inventory")
-        tracked[os.fsdecode(path)] = mode == b"100644"
+    inventory = Inventory(root)
+    tracked = {
+        path: mode == "100644" for path, mode in inventory.tree(":index").modes.items()
+    }
     if not tracked:
         raise ValueError("No tracked files in the ownership inventory")
     listed = time.monotonic()
-    report = _select(root, tracked, comparison={}, audit=True)
+    report = _select(root, tracked, comparison={}, audit=True, inventory=inventory)
+    inventory.check_stable()
     report["timings_ms"].update(
         listing=round((listed - start) * 1000, 2),
         total=round((time.monotonic() - start) * 1000, 2),
@@ -814,6 +935,7 @@ def ownership_lines(info: dict) -> list[str]:
         from Tools.CI.Sources.tool_consumers import comparison_lines
 
         lines.extend(comparison_lines(tools))
+    lines.extend(origin_lines(info.get("origins")))
     if web := info.get("web"):
         from Tools.CI.Sources.web_selection import web_lines
 

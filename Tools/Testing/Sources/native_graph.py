@@ -332,6 +332,7 @@ class NativeGraph:
     bundle_sources: dict[str, list[str]] = field(default_factory=dict)
     resource_roots: dict[str, list[str]] = field(default_factory=dict)
     attribution: dict[str, str] = field(default_factory=dict)
+    project_indices: dict[str, int] = field(default_factory=dict)
 
     @classmethod
     def read(cls, package: dict, *projects: str) -> "NativeGraph":
@@ -385,7 +386,8 @@ class NativeGraph:
             for name in names:
                 dependencies["product:" + name] = {"package:" + name}
 
-        for project in projects:
+        project_indices = {}
+        for index, project in enumerate(projects):
             helper_dependencies = _unit_test_dependencies(_without_comments(project))
             targets = declarations(project)
             if not targets:
@@ -394,6 +396,7 @@ class NativeGraph:
                 node = "target:" + name
                 if node in roots:
                     raise ValueError(f"duplicate target {name} across projects")
+                project_indices[node] = index
                 try:
                     inputs = target_resources(window)
                     resources.update(inputs)
@@ -454,6 +457,7 @@ class NativeGraph:
             app_sources=app_sources,
             bundle_sources=bundle_sources,
             resource_roots=resource_roots,
+            project_indices=project_indices,
         )
 
     def add_attribution(self, configs: dict[str, str]) -> None:

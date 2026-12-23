@@ -172,6 +172,6 @@ class DeclarationTests(unittest.TestCase):
         self.repo.write("Docs/.ciconfig", declaration("WhereTests"))
         head = self.repo.commit()
         with self.assertRaisesRegex(ValueError, "historical declaration"):
-            load_declarations(self.root, base, head, bundles=BUNDLES)
+            load_declarations(self.root, base, head, bundles=BUNDLES, historical=base)
         with self.assertRaises(InvalidDeclaration):
             load_declarations(self.root, head, base, bundles=BUNDLES)
