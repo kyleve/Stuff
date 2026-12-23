@@ -1,6 +1,6 @@
 # 15c — Select tests from the repository’s own targets
 
-- Status: executing
+- Status: complete
 - Depends on: [15b · Standardize module boundaries](15b-module-boundaries.md#outcome)
 - Shared decisions: [Design principle](README.md#where-should-a-new-dependency-live) · [Acceptance](README.md#what-counts-as-a-correct-selection)
 
@@ -8,9 +8,9 @@
 
 A contributor adds a command that produces examples for another language. They should be able to name its inputs once, run it in isolation and see the dependent tests in a preview. Adding the next command should require no change to the selector.
 
-Consider [InstallerKit’s TypeScript test](../../Web/InstallerKit/tests/site-data.test.ts). It embeds Python to turn example catalogs into JSON. A [separate builder](../../Tools/Tests/Fixtures/installer_update_site_snapshots.py) renders those same catalogs through Astro for Swift snapshots. [Tuist sees the snapshot script](../../Tests/Project.swift) but its input and output lists are empty. Today even the [fixture cache](../../.circleci/installer_snapshot_fixture.py) has to rediscover the renderer’s inputs.
+At the start of this phase, [InstallerKit’s TypeScript test](../../Web/InstallerKit/tests/site-data.test.ts) embedded Python to turn example catalogs into JSON. A [separate builder](../../Tools/Tests/Fixtures/installer_update_site_snapshots.py) rendered those same catalogs through Astro for Swift snapshots. [Tuist knew about the snapshot script](../../Tests/Project.swift) but its input and output lists were empty. Even the [fixture cache](../../.circleci/installer_snapshot_fixture.py) had to rediscover the renderer’s inputs.
 
-Give both operations real inputs and outputs. Here is the proposed impact on just these two consumers. Other tests and policy are omitted.
+The two operations now have real inputs and outputs. [Verification](#verification-and-review) confirmed these results for the two consumers. Other tests and policy are omitted.
 
 | Edit | Site tests | Swift snapshots | Why |
 | --- | --- | --- | --- |
@@ -125,7 +125,7 @@ December 23. [Q-30](README.md#q-30) revises the [first 15c proposal](https://git
 - [x] Pin inputs and independent expectations.
 - [x] Record the Tuist and Nx decisions and limits.
 - [x] Make real dependencies visible at their owners.
-- [ ] Verify separate walks, independent answers and the handoff.
+- [x] Verify separate walks, independent answers and the handoff.
 
 ## Execution record
 
@@ -157,10 +157,85 @@ The Where, CI, release, Flyover, Pages and stamp tests read the same lists as se
 
 [Model discovery](https://github.com/kyleve/Stuff/commit/27a9aa520) now checks for files under each supported root. Git commit trees include directory entries while the index and working tree omit them. The TLA group checked both layouts and rejected an ambiguous checkout without requiring CI in its temporary history.
 
+### What did the graph find?
+
+The [replay](../../Tools/README.md#comparing-affected-suites) followed `ci_affected.py` and its tests into Requirements, the checkout list into CI and the isolation helper into shared support. The last column includes 40 new paths. Each row measures hypothetical single edits on a prepared Mac. None predicts jobs saved.
+
+| Check | `c28f39d94` | `181dd7b31`, matched inputs | `181dd7b31`, all inputs |
+| --- | ---: | ---: | ---: |
+| Tracked paths | 4,666 | 4,666 | 4,706 |
+| Required pairs found before fallback | 29/48 | 48/48 | 48/48 |
+| Expected exclusions respected | 6/7 | 7/7 | 7/7 |
+| Paths needing wider coverage | 370 | 176 | 183 |
+| Paths with a live-only requirement | 242 | 305 | 308 |
+| Paths with a proposal-only requirement | 46 | 166 | 180 |
+| Paths needing extra checks beyond live assignments | 25 | 53 | 61 |
+| Extra checks after expanding groups | 29 | 87 | 122 |
+
+The [reader tests](../../Tools/CI/Tests/test_affected_modules.py) cover the [19 previously missing pairs](README.md#which-readers-must-the-graph-preserve) on 17 inputs. In a disposable checkout, deleting `install` from Where’s list failed both the source and suite assertions despite full coverage. PublicCommands remained. RegionKit’s temporary directory contributed no evidence.
+
+**The 235 disputes.** The proposal recovered 113 requirements on 92 paths. Fourteen regained every disputed requirement, 78 regained some, and 143 regained none. Of the original 235, 94 still need wider coverage and 218 still have a live-only requirement.
+
+- The [201 cases with inferred chains](README.md#what-do-the-235-differences-mean) include temporary directory names, workflow examples and CI files copied into unrelated histories. Keep real copies and workflow reads on the consumers’ lists. A string match alone creates no dependency.
+- All 29 Mosaic tests reach just the site. Of the other five inputs, the Flyover example and declaration reach three language readers without the shell export. InstallerKit guidance stays documentation, its preview belongs to Website and `ci_origins.py` retains full policy.
+- The seven separate Flyover viewer cases stay site-only. Across the 46 reverse differences, 105 of 111 requirements remain. Moving the proposal out of the shared CI product dropped six unrelated groups. Its own code still requires full validation.
+- Of the [147 pairs attributed to 26 scanner links](README.md#what-is-left-without-source-text-guesses), 145 remain. PublicCommands invokes `--help`, which exits before reading the shard JSON or app registry.
+
+**Changes since the baseline.** On matched paths, 96 proposed requirements disappeared across 87 inputs. Of those, 75 private browser inputs no longer select Pages or shell export. Four icons feed rendering, the snapshot builder feeds Swift, and the installer README feeds neither. The others follow from the help cases and removing incidental checkout and CI dependencies. PublicCommands, whole products and explicit site, workflow and launcher inputs account for most of the 337 additions on 234 paths.
+
+Live assignments changed as inputs moved. Of 441 individual checks removed across 101 paths, 358 came from separating CI from temporary histories and 60 from moving the checkout list. The remaining 23 concern `Gemfile.lock`. InstallerKit and both unsigned checks remain, with broad coverage in the proposal. Of 68 additions on five paths, 55 follow the isolation helper into shared support. CI reads three additional sources and Pages reads the installer preview.
+
+### Verification and review
+
+On the [clean implementation](https://github.com/kyleve/Stuff/commit/181dd7b31eac74ef6036be608be188b871527153), the four [acceptance invocations](#acceptance-and-verification) agreed on every proposed result, path, version and execution input with no violation or live error. The 122-path `--base c28f39d94` diff includes both sides of moves. Policy changes, earlier opaque browser reads and the old snapshot script require broad coverage. The full PR against `04ee60039` also widens with no violations. Sixteen traps for legacy readers, selection, cache discovery and assignment saw zero calls on the independent path.
+
+We repeated the [four inventory comparisons](14-repository-inventory.md#measured-results) in a disposable checkout. Sources, workspaces and graphs each cost one pass per distinct tree. SwiftPM ran once per invocation. Times are single local runs including discovery alongside other checks.
+
+| Input | Trees | Seconds | Evidence |
+| --- | ---: | ---: | --- |
+| Private Reports test | 1 | 3.27 | Reports alone, no setup |
+| Environments cleanup | 1 | 2.99 | Environments, PublicCommands and Where, no setup |
+| Astro reader only in index | 3 | 4.59 | Reports with an index note. No npm setup for the current group. |
+| Diverged target and head | 4 | 5.77 | Target’s stylesheet import keeps both sites and snapshots. Head supplies the bytes. |
+
+[The graph tests](../../Tools/CI/Requirements/Tests/test_ci_affected.py) reject a production cycle while accepting reversed edges in different versions. Only a complete chain on one tree reaches Invoice from Ledger. A Ruby test consumed a Python command returning 42 with only owner changes.
+
+Independent correctness, state, architecture, simplicity, test and readability reviews led to [history](../../Tools/CI/Tests/test_compare_affected.py) and [workspace regressions](../../Tools/CI/Tests/test_web_selection.py).
+
+- A conflict or missing blob could erase unrelated evidence. Keep readable siblings and widen. Invalid current declarations still block. We also exercised staged moves, deleted readers, untracked files and unsafe modes with file mode tracking disabled.
+- A computed import could hide a private reader. Check known imports alongside the unknown. Only the read-only catalog adapter accepts the generated input. Unknown runtime inputs or missing parsers withhold the key. All three parser inputs reproduced narrow validation before the policy guard. Each now requires full coverage.
+- Shared histories pulled in CI unnecessarily. In isolation, 75 Reports tests and 31 Requirements tests passed. The three Environments-related groups passed 41 Python and 37 Ruby tests without npm or Bundler installation.
+
+The proposal used 56 HTML inputs, all among the live 97. The catalog and builder each changed the key. Neither private test did. The [browser fixtures](../../Tools/Web/Imports/README.md) use Vite preview and Playwright streams. The new direct npm dependencies already had the same versions in the lockfile.
+
+The acceptance checks passed with 1,267 Python and 163 Ruby tool tests (1,787 assertions), 89 CircleCI tests, eight lint guards, guidance, attribution, lint and architecture checks. Site units passed (17 Flyover, 122 Mosaic, four InstallerKit). Flyover passed 199 browser cases with five expected skips for the Chromium portrait touch test. Mosaic passed 160 using its local build. The offline bytes and seven sub-visible differences on iOS 27.2 were unchanged.
+
+The live audit reported 222 gaps, 91 global inputs and no violations. Removing the shared checkout list closed one gap. Of 26 new gaps, 23 are lists. The others are the exporter, isolation helper and test data. The proposed graph finds readers for all 26 and widens tools for the data. Overall, 181 paths require full validation and two more widen tools only.
+
+### Decision for assignment
+
+Keep [one graph per tree](../../Tools/CI/Requirements/README.md). Prefer ordinary imports. For a runtime copy, give the consumer an adjacent input list that its command or test actually uses. The registry owns artwork, the catalog adapter owns its generated input and RegionKit keeps its compiler list and one folder rule.
+
+The walk, reverse lookup and cycle check take 45 lines in [Targets](../../Tools/CI/Requirements/Sources/ci_targets.py). Collecting facts and handling uncertainty cost more. From `c28f39d94` to `181dd7b31`, `git diff --numstat` shows net growth of 965 production lines, 1,307 in test directories including fixtures and replay, 78 in data and configuration and 101 in documentation. `Tests/Project.swift` counts as production. The live selector still ships.
+
+Keep PublicCommands as policy for production tools and root launchers. Three 145-assertion runs took 1.05, 1.08 and 0.99 seconds without extra setup. PublicCommands accounts for 56 of 61 paths with extra checks. Sixteen add Where, with 12 overlapping. Signing now reaches four groups because [Where’s archive test](../../Apple/Apps/Where/Tools/Tests/Commands/test_where_archive.inputs.txt) copies a command from Distribution, which imports Signing. Both unsigned results remain required.
+
+**Limits before cutover.** A second group computed a resource path and tolerated a missing file. Observing that read showed why unisolated data needs broad tool coverage. Isolation still exposes production sources. Imports cannot prove the absence of arbitrary runtime reads. Keep unknown and unsafe inputs broad. Block invalid current declarations, private test dependencies, production cycles and unsupported skips under the [shared rule](README.md#what-counts-as-a-correct-selection).
+
+[Phase 16](16-suite-assignment.md#refinement-trigger) should compose assignment above CI and Requirements. Requirements already imports CI policy. Importing it back from `ci_suites` or `ci_changes` would create a cycle. Move shared facts such as site integrations below both if needed. Compare each replacement before [17](17-selection-cutover.md) switches consumers and deletes the scanner.
+
+| Live scanner caller | Replacement to exercise in 16 |
+| --- | --- |
+| `ci_changes` and `ci_routing` | Per-input readers, policy and wider scope |
+| `ci_suites` and routing verification | Expand frozen requirements. Verify actual results independently. |
+| `ci_controls` and `ci_observation` | Filter execution setup by assigned group. |
+| `test_selection` | Render the same evidence in previews and audits. |
+| [CircleCI fixture](../../.circleci/installer_snapshot_fixture.py) | Verify checkout identity and the shared digest before authorizing reuse. |
+
 ## Resume point
 
-Verify the assembled implementation on the full path set and execution diff, record the independent reviews and check the hosted run on #814. Keep 16 and 17 as outlines.
+Refine [16](16-suite-assignment.md#refinement-trigger) from the [assignment decision](#decision-for-assignment) when requested. Keep 16 and 17 as outlines until then.
 
 ## Outcome
 
-Pending execution.
+December 23. Delivered independent selection in [#814](https://github.com/kyleve/Stuff/pull/814). All pinned readers and exclusions passed before fallback. The [trials](#build-tool-trials) support retaining the native reader and the small graph walk. Live scheduling and cache reuse remain with the existing implementation.

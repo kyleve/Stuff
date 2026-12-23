@@ -48,7 +48,7 @@ Use the [job catalog](../../Tools/CI/ci-validation-jobs.json), [observations](..
 
 ## Refinement trigger
 
-After [15c proves the graph](15c-dependency-graph.md#acceptance-and-verification), exercise its independent requirements and the [reviewed reader cases](README.md#which-readers-must-the-graph-preserve) with the scanner unavailable to the proposed path. Preserve reasons and source versions through assignment. A signing edit requires the whole InstallerKit group once per applicable language and both unsigned results. Recheck the [six dynamic loads resolved in 15b](15b-module-boundaries.md#6-resolve-the-six-dynamic-loads). Older trees loaded code at runtime without a visible import. Keep coverage broad where the older reader is still uncertain.
+Start at the [composition boundary and scanner callers](15c-dependency-graph.md#decision-for-assignment). Requirements imports CI policy. Calling it back from the same CI product would create a cycle. Trace both the InstallerKit examples and Where’s archive command through assignment. Exercise [15c’s independent requirements](15c-dependency-graph.md#verification-and-review) and the [reviewed reader cases](README.md#which-readers-must-the-graph-preserve) with the scanner unavailable to the proposed path. Preserve reasons and source versions through assignment. A signing edit requires the whole InstallerKit group once per applicable language and both unsigned results. Recheck the [six dynamic loads resolved in 15b](15b-module-boundaries.md#6-resolve-the-six-dynamic-loads). Older trees loaded code at runtime without a visible import. Keep coverage broad where the older reader is still uncertain.
 
 Apply the [acceptance rule](README.md#what-counts-as-a-correct-selection) before comparing jobs. Remove the Where test assignment for `install`, then separately remove its result. Each omission must fail verification. No RegionKit result is due from a directory name. Check the distinct scope of Mosaic test and production edits, plus a case that genuinely requires broader coverage. Verify that the broader work actually ran.
 
@@ -72,4 +72,4 @@ On December 22 the owner agreed to compute required suites before assigning jobs
 
 ## Resume point
 
-Use [15c’s acceptance evidence](15c-dependency-graph.md#acceptance-and-verification) to refine this outline. Compare independently expected work to the actual local and hosted projections before removing any control path.
+Use [15c’s replay](15c-dependency-graph.md#what-did-the-graph-find) to refine this outline. Compare independently expected work to the actual local and hosted projections before removing any control path.

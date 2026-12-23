@@ -6,7 +6,7 @@ A contributor should be able to create a conventional module, register it with i
 
 [STU-407](https://linear.app/kve/issue/STU-407) tracks this proposal. It follows the [shared selection rollout](../2026-12-21-shared-test-selection/README.md) and [#807](https://github.com/kyleve/Stuff/pull/807). Their verification and rollout records stay with those changes.
 
-**Current work.** [Design a well-structured monorepo with a small test selector.](#where-should-a-new-dependency-live) [15c](15c-dependency-graph.md) starts with what each module builds, reads and produces. Its proposal must explain required tests with the old scanner unavailable. The live selector still schedules tests.
+**Current work.** [Design a well-structured monorepo with a small test selector.](#where-should-a-new-dependency-live) [15c](15c-dependency-graph.md#what-did-the-graph-find) now derives whole suites independently for each version. The live selector still schedules tests. [16](16-suite-assignment.md#refinement-trigger) will check that every required suite gets an assignment and a result.
 
 ## Execution order
 
@@ -88,7 +88,7 @@ The classifier on #807 looked for a single category covering both edits. The pro
 ## Review focus
 
 - [Where do the example catalogs go?](15c-dependency-graph.md#deliverable) Can both consumers share one real input while an edit to one test leaves the other alone?
-- [What would Tuist or Nx replace?](15c-dependency-graph.md#2-test-how-much-the-build-tools-can-own) Will the next module need fewer changes after counting setup and adapters?
+- [What would Tuist or Nx replace?](15c-dependency-graph.md#build-tool-trials) Will the next module need fewer changes after counting setup and adapters?
 - [Did this dependency ever exist?](15c-dependency-graph.md#4-walk-each-version-independently) Can a historical reader still require a suite without inventing a chain across versions?
 - [What makes a skip safe?](#what-counts-as-a-correct-selection) Does a full run hide an omitted requirement or a failure to establish ownership?
 
@@ -122,7 +122,7 @@ Earlier decisions remain reviewable below.
 
 ## Planning checkpoint
 
-**Phase 15c · executing on [#814](https://github.com/kyleve/Stuff/pull/814).** December 23. The owner requested execution of [15c](15c-dependency-graph.md) at `c28f39d94`. The lead on `codex/apple-app-ownership` in `8a1a/Stuff` owns implementation, reviews, publication and STU-407. The build tool trials, owner changes and first assembled replay are complete. Finish verification and publication. Check [progress](15c-dependency-graph.md#progress) and [resume here](15c-dependency-graph.md#resume-point). Keep 16–17 as outlines and live assignment unchanged.
+**Phase 15c · delivered in [#814](https://github.com/kyleve/Stuff/pull/814).** December 23. The owner requested [15c](15c-dependency-graph.md) at `c28f39d94`. The lead on `codex/apple-app-ownership` in `8a1a/Stuff` implemented [`181dd7b31`](https://github.com/kyleve/Stuff/commit/181dd7b31eac74ef6036be608be188b871527153), reconciled [independent reviews and verification](15c-dependency-graph.md#verification-and-review) and owns publication and STU-407. [Next](15c-dependency-graph.md#resume-point) is refinement of 16 when requested. Assignment and cutover remain outlines.
 
 **Phase 15b · delivered in [#814](https://github.com/kyleve/Stuff/pull/814).** December 23. The owner authorized the [reviewed plan](15b-module-boundaries.md) at `bcf278955`. The lead on `codex/apple-app-ownership` in `8a1a/Stuff` integrated the work of `installer15b`, `tools15b` and `loads15b`, verified the [comparison and review](15b-module-boundaries.md#verification-and-review) through `e63fee0a9` and owns publication and [STU-407](https://linear.app/kve/issue/STU-407). [Original handoff](15b-module-boundaries.md#resume-point). The owner subsequently requested 15c before 16.
 
@@ -227,9 +227,9 @@ On December 23 we checked [`2472d9c43`](https://github.com/kyleve/Stuff/commit/2
 | Tracked Swift file and target pairs excluding the aggregate | 1,784 | 1,784 |
 | Transitive dependencies of individual tests on local targets | 253 | 253 |
 
-The extra target is [GroupedLibraryTests](../../Tests/Project.swift), assembled for full runs. Its 14 direct links duplicate members’ dependencies. Restrict the export to the root package, Apps and Tests. Resolve local products to their targets, normalize paths and exclude the aggregate when comparing sets. All four comparable sets matched. The 1,784 assignments cover 1,781 Swift files. Resource ownership, historical globs, setup cost and other callers still need verification. The snapshot script has empty input and output lists. Tuist alone cannot supply those facts.
+The extra target is [GroupedLibraryTests](../../Tests/Project.swift), assembled for full runs. Its 14 direct links duplicate members’ dependencies. Restrict the export to the root package, Apps and Tests. Resolve local products to their targets, normalize paths and exclude the aggregate when comparing sets. All four comparable sets matched. The 1,784 assignments cover 1,781 Swift files. At this revision the snapshot script had empty input and output lists. The [execution trial](15c-dependency-graph.md#build-tool-trials) checked resource ownership, historical globs, setup cost and other callers.
 
-[Meta’s Buck2 change detector](https://github.com/facebookincubator/buck2-change-detector) uses changed files and before-and-after target graphs. [Bazel runtime data](https://bazel.build/reference/be/common-definitions#common.data) can include executable targets as well as files. Both are useful precedents without a build migration. [Nx 24](https://nx.dev/blog/nx-24-release) selects [affected tasks](https://nx.dev/docs/features/ci-features/affected) by inputs and outputs. Ordering alone does not propagate changes. [Other languages](https://nx.dev/docs/getting-started/tutorials/managing-dependencies) need declarations or plugins. The [trial](15c-dependency-graph.md#2-test-how-much-the-build-tools-can-own) must count those adapters. Nx has not been run here.
+[Meta’s Buck2 change detector](https://github.com/facebookincubator/buck2-change-detector) uses changed files and before-and-after target graphs. [Bazel runtime data](https://bazel.build/reference/be/common-definitions#common.data) can include executable targets as well as files. Both are useful precedents without a build migration. [Nx 24](https://nx.dev/blog/nx-24-release) selects [affected tasks](https://nx.dev/docs/features/ci-features/affected) by inputs and outputs. Ordering alone does not propagate changes. [Other languages](https://nx.dev/docs/getting-started/tutorials/managing-dependencies) need declarations or plugins. The [Nx trial](15c-dependency-graph.md#build-tool-trials) preserved the simple examples but lost staged and removed readers.
 
 Of 24 conventional Tools source modules, six contain both Python and Ruby. The [package trial](13-module-boundaries.md#probe-and-reader-trial) showed that source access can hide missing dependencies. The 19 `.inputs.txt` lists contain 190 entries for 120 distinct paths. Prefer a shared input owned by the command when several fixtures would repeat the same list.
 
@@ -803,7 +803,7 @@ A separate technical reviewer reproduced the recent job counts and found that a 
 
 ## Review and delivery
 
-Current proposal **Select tests from the repository’s own targets** · `b4107b29-fa61-4eff-9a77-33a041ccda98` · [planning PR #814](https://github.com/kyleve/Stuff/pull/814) · [phase 15c](15c-dependency-graph.md). Phases 16–17 remain outlines.
+Current proposal **Select tests from the repository’s own targets** · `b4107b29-fa61-4eff-9a77-33a041ccda98` · [planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) · [phase 15c delivered](15c-dependency-graph.md#outcome). Phases 16–17 remain outlines.
 
 The [first 15c proposal](https://github.com/kyleve/Stuff/blob/2472d9c43fc03f352ff6a7eb1937f9e002a24cf9/Plans/2026-12-22-repository-ownership/15c-dependency-graph.md) on [#814](https://github.com/kyleve/Stuff/pull/814), revision `9bb06b0c-88d2-40a9-af9d-2c027752fe08`, was superseded before execution under [Q-30](#q-30).
 
