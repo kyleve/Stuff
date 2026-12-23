@@ -5,21 +5,23 @@ description: Select independent reviewers for substantial design work and review
 
 # Code review
 
-For early design input, use [independent review](#independent-review). For a change review, cover the complete diff and affected callers against the request and local contracts. Record the base (parent for a stack slice), head, working changes and any unreviewed scope. Review alone does not authorize edits, posting or merging.
+For early design input, use [independent review](#independent-review). For a change review, cover the complete diff and affected callers against the request and local contracts. Check shared boundaries across stack slices. Record the base (parent for a stack slice), head, working changes and any unreviewed scope. Review alone does not authorize edits, posting or merging.
 
 ## Independent review
 
 The lead selects reviewers and owns the combined result. Give each available reviewer a fresh context with the request, scope, decisions, governing rules and relevant source or raw artifacts at the revisions under review. Withhold the author's conclusions and other reviews. Delegated reviewers return their findings to the lead without starting further reviews.
 
 - **Before committing to a substantial design**, ask an architecture reviewer to start with the requirements and existing subsystem. No diff is needed. This input informs [planning](../planning/SKILL.md) or ad hoc work and leaves the plan's readability and technical passes intact.
-- **When implementation changes behavior or contracts**, run a fresh correctness review of the whole diff before publication or handoff. Add specialists when the risks below warrant them. Mechanical and documentation-only changes are exempt from independent review by default.
-- **For a major phase or substantial implementation with or without a plan**, add separate architecture and simplicity reviewers of the result. Cover shared boundaries across slices. A final phase review can cover the whole delivery when it examines both.
+- **When implementation changes behavior or contracts**, run a fresh correctness review of the whole diff before publication or handoff.
+- **For a major phase or substantial implementation with or without a plan**, add separate architecture and simplicity reviewers of the result. A final phase review can cover the whole delivery when it examines both.
+
+Select other specialists by risk, including test design for significant test-only changes. Mechanical and documentation-only changes are exempt from independent diff review by default.
 
 | Reviewer | Question to investigate |
 | --- | --- |
 | Correctness | Which input, failure or existing caller could expose a regression, data loss or broken guarantee? |
-| Architecture | Trace the [next similar change](../../../.agents/references/architecture.md). Where do owners disagree or repeat decisions? Which differences are essential? |
-| Simplicity | What could disappear? Demonstrate a simpler alternative and check each safeguard against a reachable failure. |
+| Architecture | Trace the [next similar change](../../../.agents/references/architecture.md). Where do owners disagree or repeat decisions? Show the consequence and what moving a decision would cost. |
+| Simplicity | What could disappear? Check which reachable failure justifies each safeguard, including any you propose. |
 | State and lifecycle | When ownership or timing changes, who can transition state, and what if cancellation, replacement or teardown happens first? |
 | Test design | For significant test or harness work, which defects can escape and which [test boundaries](../../../.agents/references/test-design.md) add avoidable machinery? |
 | Readability and style | For consequential APIs or convention changes, can a maintainer follow ordinary use and recognize the local conventions and exceptions? |
