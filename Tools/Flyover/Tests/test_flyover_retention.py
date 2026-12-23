@@ -213,7 +213,7 @@ class FlyoverRetentionTests(unittest.TestCase):
             "${{ needs.build.outputs.flyover-release }}",
         )
         self.assertIn(
-            'Tools.Flyover.Sources.flyover_retention --deployed-release "$DEPLOYED_RELEASE"',
+            'Tools.Flyover.flyover_retention --deployed-release "$DEPLOYED_RELEASE"',
             cleanup["run"],
         )
 

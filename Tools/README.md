@@ -14,6 +14,9 @@ The [websites](../Web/) own their pages and their workspace scripts.
 
 Run commands through their existing entry points. For example, `python3 -m Tools.ci_cost`
 delegates to the [weekly report](Reports/Sources/ci_cost.py).
+A workflow can run against a newer checkout. The web worker, Flyover publisher
+and installer publication commands therefore keep stable launchers at the
+group root. Their implementation modules live in `Sources/`.
 Keep public arguments, bootstrap and orchestration in the command and put
 the policy in an importable module. [AGENTS.md](AGENTS.md) covers failure
 propagation, transactional replacement, simulator ownership and command tests.
@@ -168,7 +171,7 @@ owns the shared test host and the bundles that run inside it.
 `Tuist/Package.resolved` pins that graph. The root `Package.resolved` also includes
 the host-only architecture tooling. Update the shared dependency pins together.
 
-`InstallerKit/signing_profiles.py` validates registered apps' ad hoc profiles and generates export settings.
+[InstallerKit/Sources/signing_profiles.py](InstallerKit/Sources/signing_profiles.py) validates registered apps' ad hoc profiles and generates export settings.
 `repository.repository_root` (Python) and `Repository.root` in `repository.rb` (Ruby) find a tool's checkout through its nearest `.git` directory or worktree file.
 Use it for checkout-relative resources instead of fixed parent-directory counts.
 `./signing` calls the shared Fastlane workflow for local maintenance and read-only archives.
@@ -179,8 +182,9 @@ Use `--dry-run` to check registration and PR eligibility without changing signin
 `Apple/Apps/Where/archive` is its Where-specific convenience wrapper.
 `Gemfile.lock` pins Fastlane and its transitive dependencies, isolated in ignored `vendor/bundle/`. Run `./ide --install --no-open` to install them.
 [`InstallerKit/`](InstallerKit/README.md) owns shared app registration, publication, build stamping, and install-site generation.
-Its private Python modules use qualified imports under `Tools.InstallerKit`.
-Run their commands from the repository root with `python3 -m Tools.InstallerKit.<module>`.
+Import private modules under `Tools.InstallerKit.Sources`. Run the site builder from
+the repository root with `python3 -m Tools.InstallerKit.installer_update_site --help`
+to see its options.
 Tests use the same module imports without changing Python's search path.
 The [Astro project](../Web/InstallerKit/README.md) owns routes, components, and styles.
 [Where's distribution guide](../Apple/Apps/Where/DISTRIBUTION.md) owns its signing setup and device validation.

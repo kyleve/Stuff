@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 import tempfile
 import subprocess
+import sys
 import unittest
 
 from Tools.CI.Sources import ci_observation, web_evidence
@@ -1901,7 +1902,14 @@ fi
         pin, execute, proof, diagnostics = job["steps"]
         self.assertEqual(pin, "pin_validation_event")
         command = execute["run_with_timeout"]["command"]
-        self.assertEqual(command.count("python3 -m Tools.CI.Sources.web_worker"), 1)
+        # The PR head supplies this command, but the merge checkout runs it.
+        self.assertEqual(command.count("python3 -m Tools.CI.web_worker"), 1)
+        help_output = subprocess.check_output(
+            [sys.executable, "-B", "-m", "Tools.CI.web_worker", "--help"],
+            cwd=repository_root(__file__),
+            text=True,
+        )
+        self.assertIn("--assignment", help_output)
         self.assertIn(
             '--assignment "$TMPDIR/web-assignment.json" --output ci-web-results',
             command,

@@ -410,7 +410,7 @@ class CircleCIDistributionTests(unittest.TestCase):
                 [
                     sys.executable,
                     "-m",
-                    "Tools.InstallerKit.Sources.circleci_distribution",
+                    "Tools.InstallerKit.circleci_distribution",
                     "--help",
                 ],
                 cwd=temporary,

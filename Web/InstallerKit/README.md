@@ -52,7 +52,7 @@ Dependency installation needs network access. Rendering and fixture previews wor
 The existing Python command remains the publication entry point:
 
 ```bash
-python3 -m Tools.InstallerKit.Sources.installer_update_site \
+python3 -m Tools.InstallerKit.installer_update_site \
   --catalog /path/to/updates.json \
   --repository kyleve/Stuff \
   --feed-url https://kyleve.github.io/Stuff/updates.json \

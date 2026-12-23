@@ -82,11 +82,11 @@ class FlyoverWorkflowTests(unittest.TestCase):
         self.assertIn("cron: '23 9 * * *'", daily)
         self.assertIn("github.ref == 'refs/heads/main'", daily)
         self.assertIn("persist-credentials: false", daily)
-        self.assertIn("Tools.Flyover.Sources.flyover_distribution", daily)
+        self.assertIn("Tools.Flyover.flyover_distribution", daily)
         self.assertNotIn("deploy-pages", daily)
         pages = (root / ".github/workflows/installer-pages.yml").read_text()
         self.assertLess(
-            pages.index("Tools.Flyover.Sources.flyover_pages"),
+            pages.index("Tools.Flyover.flyover_pages"),
             pages.index("actions/upload-pages-artifact"),
         )
 

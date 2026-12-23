@@ -44,7 +44,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
-          python3 -m Tools.InstallerKit.Sources.installer_update_site
+          python3 -m Tools.InstallerKit.installer_update_site
           --published-catalog
           --repository "$GITHUB_REPOSITORY"
           --feed-url "$INSTALLER_FEED_URL"
@@ -53,7 +53,7 @@ jobs:
         id: flyover
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 -m Tools.Flyover.Sources.flyover_pages --output "$RUNNER_TEMP/installer-pages"
+        run: python3 -m Tools.Flyover.flyover_pages --output "$RUNNER_TEMP/installer-pages"
       - uses: actions/upload-pages-artifact@v3
         with:
           name: ${{ env.PAGES_ARTIFACT }}
@@ -128,4 +128,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           DEPLOYED_RELEASE: ${{ needs.build.outputs.flyover-release }}
-        run: python3 -m Tools.Flyover.Sources.flyover_retention --deployed-release "$DEPLOYED_RELEASE"
+        run: python3 -m Tools.Flyover.flyover_retention --deployed-release "$DEPLOYED_RELEASE"

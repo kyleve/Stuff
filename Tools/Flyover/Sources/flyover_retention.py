@@ -103,7 +103,3 @@ def main(arguments=None) -> int:
         print(f"Flyover retention failed: {error}", file=sys.stderr)
         return 1
     return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

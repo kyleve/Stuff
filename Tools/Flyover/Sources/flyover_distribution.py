@@ -154,7 +154,3 @@ def main(arguments=None) -> int:
         print(f"flyover publication: {message}", file=sys.stderr)
         return 1
     return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

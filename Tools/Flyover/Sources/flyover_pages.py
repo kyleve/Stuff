@@ -152,7 +152,3 @@ def main(arguments=None) -> None:
     if tag is not None and "GITHUB_OUTPUT" in os.environ:
         with open(os.environ["GITHUB_OUTPUT"], "a") as stream:
             stream.write(f"release={tag}\n")
-
-
-if __name__ == "__main__":
-    main()

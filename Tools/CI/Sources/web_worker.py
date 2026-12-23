@@ -301,7 +301,3 @@ def main(argv, env):
         returncode = 0
     (args.output / "web.json").write_text(json.dumps(record) + "\n")
     return returncode
-
-
-if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], os.environ))

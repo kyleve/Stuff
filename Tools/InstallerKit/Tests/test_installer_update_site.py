@@ -349,7 +349,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         command = [
             sys.executable,
             "-m",
-            "Tools.InstallerKit.Sources.installer_update_site",
+            "Tools.InstallerKit.installer_update_site",
         ]
         environment = {
             "PATH": "/usr/bin:/bin",

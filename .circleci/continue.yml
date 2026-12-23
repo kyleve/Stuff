@@ -451,7 +451,7 @@ jobs:
             fi
             brew install mise
             export PATH="$(brew --prefix mise)/bin:$PATH"
-            exec python3 -m Tools.CI.Sources.web_worker --started "$started" \
+            exec python3 -m Tools.CI.web_worker --started "$started" \
               --assignment "$TMPDIR/web-assignment.json" --output ci-web-results
       - store_artifacts:
           path: ci-web-results/web.json

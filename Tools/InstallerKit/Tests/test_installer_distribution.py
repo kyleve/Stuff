@@ -358,7 +358,7 @@ from Tools.InstallerKit.Sources.installer_update_feed import GitHubUpdateFeed
 channel = {"name": "pr-42", "active": True, "releases": []}
 GitHubUpdateFeed.load = Mock(return_value=({"apps": [{"channels": [channel]}]}, "revision"))
 try:
-    runpy.run_module("Tools.InstallerKit.Sources.installer_distribution", run_name="__main__")
+    runpy.run_module("Tools.InstallerKit.installer_distribution", run_name="__main__")
 finally:
     methods = [call.args[0].get_method() for call in github_api.request_json.call_args_list]
     assert methods == ["GET", "PUT", "POST"], methods
