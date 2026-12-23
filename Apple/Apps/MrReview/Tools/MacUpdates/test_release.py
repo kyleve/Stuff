@@ -469,6 +469,31 @@ class Rehearsal(unittest.TestCase):
         self.assertEqual(self.feed.read_bytes(), self.feed_for(5))
         self.assertFalse((self.public.parent / "pending-switch").exists())
 
+    def test_release_rotates_verified_backups_only_after_activation(self):
+        from Apple.Apps.MrReview.Tools.ServerApp import switch
+
+        self.stage_upgrade()
+        backups = []
+        for number in range(3):
+            folder = self.public.parent / f"server-backup-{number}"
+            folder.mkdir(mode=0o700)
+            shutil.copytree(self.home, folder / "registration")
+            (folder / "previous.bundle").mkdir()
+            switch.rotate_backups(self.home, completed=folder)
+            backups.append(folder)
+        self.fail_remote_feed = True
+        with self.assertRaisesRegex(ValueError, "remote verification failed"):
+            self.invoke(BOTH)
+        self.assertTrue((self.public.parent / "pending-switch").exists())
+        self.assertTrue(all(folder.exists() for folder in backups))
+        self.fail_remote_feed = False
+        self.invoke(BOTH)
+        self.assertFalse(backups[0].exists())
+        self.assertTrue(all(folder.exists() for folder in backups[1:]))
+        (latest,) = self.public.parent.glob("releases/*/server-backup-*")
+        self.assertTrue((latest / "previous.bundle").exists())
+        self.assertTrue((latest / switch.BACKUP_RECEIPT).exists())
+
     def test_incompatible_store_restarts_only_the_previous_server(self):
         self.stage_upgrade()
 
