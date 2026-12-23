@@ -6,6 +6,8 @@ A contributor should be able to create a conventional module, register it with i
 
 [STU-407](https://linear.app/kve/issue/STU-407) tracks this proposal. It follows the [shared selection rollout](../2026-12-21-shared-test-selection/README.md) and [#807](https://github.com/kyleve/Stuff/pull/807). Their verification and rollout records stay with those changes.
 
+**Current proposal.** Adding a website should mean registering its package, build and public path. The next contributor should be able to change its tests without changing CI, publishing unrelated apps or teaching a scanner to recognize another programming pattern. Start with [the five follow-ups](#simplifying-test-selection) and [the decisions to review](#review-focus).
+
 ## Execution order
 
 | Phase | What a contributor gets |
@@ -22,6 +24,16 @@ A contributor should be able to create a conventional module, register it with i
 | [10 · Separate RegionKit generators](10-region-generators.md) | Check GIS conversion, reproduce shipped assets offline and select native consumers when their inputs change. |
 | [11 · Select suites before jobs](11-suite-selection.md) | Explain the union of checks for a mixed diff and assign each once per required environment. |
 | [12 · Simplify CI configuration](12-ci-configuration.md) | Remove duplicate routing and command lists while independently checking the results of each attempt. |
+
+### Simplifying test selection
+
+| Order | What changes for contributors |
+| --- | --- |
+| [13 · Own module boundaries](13-module-boundaries.md) | Put shared inputs and integration tests with their owners. Add a site without editing InstallerKit. |
+| [14 · Read each tree once](14-repository-inventory.md) | Setup, selection and explanations use the same validated inventory inside each invocation. |
+| [15 · Select affected modules](15-affected-modules.md) | Follow production dependencies and run whole affected test groups. A private test change stays with its group. |
+| [16 · Assign suites](16-suite-assignment.md) | Derive local commands and hosted assignments from the required suites. Verify what ran independently. |
+| [17 · Retire old policy](17-selection-cutover.md) | Replay representative changes, switch safely and delete the redundant selection paths. |
 
 ## Adding a project after Phase 07
 
@@ -73,6 +85,13 @@ The classifier on #807 looked for a single category covering both edits. The pro
 
 ## Review focus
 
+- [One more website](13-module-boundaries.md#publishing-a-fourth-site) — Can it join Pages without changing the installer, gaining a token or risking a partial deployment?
+- [Boundaries](13-module-boundaries.md#what-is-a-module) — If a test starts consuming another module's fixture, what prevents a silent skip?
+- [One inventory](14-repository-inventory.md#known-design-and-assumptions) — Can an import present only on main still select its consumer without accidentally running tests that exist only on main?
+- [Retirement](17-selection-cutover.md#refinement-trigger) — What evidence would justify deleting the old scanners and what would stop the switch?
+
+Earlier decisions remain reviewable below.
+
 - [Shared styles](#when-one-site-changes-another) — If main starts reading the edited stylesheet, will the PR keep the native snapshot and will a checkout containing the import rebuild its HTML?
 - [Fourth site](08-website-conventions.md#when-can-tool-tests-be-empty) — Can a web test lose a real tool consumer just because no import was recognized?
 - [Tool entry points](09-tool-sources.md#what-stays-callable) — When the layouts differ, which checkout supplies signing code?
@@ -90,7 +109,7 @@ The classifier on #807 looked for a single category covering both edits. The pro
 
 ## Planning checkpoint
 
-**Phases 13–17 · discovery on [#814](https://github.com/kyleve/Stuff/pull/814).** On December 22 the owner requested planning after reviewing the selector at `4e74ed8fc`. The scope is module boundaries, one inventory per tree, affected modules, suite assignment and removal of redundant policy. The owner wants to discuss [six real dependencies](#q-16) individually before designing the phases. All six ownership choices are answered. Resolve [package scope](#q-22), then integrate the decisions and review the five phases. This request authorizes planning only. [STU-407](https://linear.app/kve/issue/STU-407) remains in review.
+**Phases 13–17 · planning complete on [#814](https://github.com/kyleve/Stuff/pull/814).** On December 22 the owner requested a plan after reviewing the selector at `4e74ed8fc`. The lead integrated [the six ownership decisions](#q-16) and [a bounded package trial](#q-22) on `codex/apple-app-ownership` in `8a1a/Stuff`. [13](13-module-boundaries.md#resume-point) is ready. [14–17](#simplifying-test-selection) remain outlines pending evidence from their predecessors. No implementation was requested. Await an execution request before starting the trial. [STU-407](https://linear.app/kve/issue/STU-407) remains in review.
 
 **Selection correction complete on [#814](https://github.com/kyleve/Stuff/pull/814).** After the owner requested review under #815 and authorized fixes, the lead merged main at `b30d39f9b` on `codex/apple-app-ownership` in `8a1a/Stuff`. `web_readers` returned reader discovery and `mixed_local` returned local dispatch with their tests. The lead integrated and reviewed [the shared decision](#when-one-site-changes-another) in `7346949f9` and `b40f639f6`. See the [verification record](12-ci-configuration.md#execution-record) and [hosted checks](https://github.com/kyleve/Stuff/pull/814/checks) before merge.
 
@@ -123,6 +142,8 @@ The classifier on #807 looked for a single category covering both edits. The pro
 | US-04 | As the person paying for CI I can see why a check was expensive, how much work actually ran and whether there is a reproducible fix. |
 | US-05 | As a reviewer I can request one or more apps on a PR and withdraw any of them without losing another app’s install page. |
 | US-06 | As a maintainer I can add a site, tool or generator without repeating the same ownership decision across scripts, workflows and verifiers. |
+| US-07 | As a tool author I can add a dependency once and get a useful failure if I cross an undeclared boundary. |
+| US-08 | As a site author I can add another site to the existing Pages deployment without changing another product's publisher. |
 
 ## Requirements
 
@@ -149,6 +170,11 @@ The classifier on #807 looked for a single category covering both edits. The pro
 | R-19 | Distinguish generator inputs, shared sources and shipped outputs. Allow small additive declarations where inference would be fragile or disproportionate. | US-01–03, US-06 | [10](10-region-generators.md) |
 | R-20 | Select required suites from the whole diff before choosing jobs. Explain local and hosted differences and distinguish proven empty work from missing proof. | US-01, US-03, US-04 | [11](11-suite-selection.md) |
 | R-21 | Remove duplicate policy from workflows and tooling. Preserve independently checked execution, diagnostics, publication boundaries and audit readers. | US-03, US-04, US-06 | [12](12-ci-configuration.md) |
+| R-22 | Enforce module boundaries. Keep one owner for shared inputs and use explicit additive relationships where manifests cannot express them. | US-02, US-06, US-07 | [13](13-module-boundaries.md), [15](15-affected-modules.md) |
+| R-23 | Build every registered Pages site with one setup, validate a complete artifact, preserve deployment gates and measure each contribution. | US-02, US-08 | [13](13-module-boundaries.md) |
+| R-24 | Reuse immutable facts once per distinct tree and invocation. Keep separate historical, runnable and provider identities. | US-01, US-03 | [14](14-repository-inventory.md) |
+| R-25 | Select modules and whole test groups or bundles. Project required suites onto existing runners with independent evidence. | US-01, US-03, US-07 | [15](15-affected-modules.md), [16](16-suite-assignment.md) |
+| R-26 | Retire redundant policy, measure the net production change and justify any broader work with matched cases. | US-04, US-06 | [17](17-selection-cutover.md) |
 
 ## Not required and explicitly avoided
 
@@ -160,6 +186,8 @@ The classifier on #807 looked for a single category covering both edits. The pro
 | X-04 | No spending threshold, speculative dollar savings, new paid controls for the weekly report, automatic merge or fixes bundled into the report PR. |
 | X-05 | No iOS execution on GitHub or substitute provider, even if CircleCI is unavailable. Avoid a dedicated job per suite and keep required check names stable. |
 | X-06 | No generic workflow generator, mandatory per-project CI file, new performance audit or refactor of app signing and discovery under [Q-13](#q-13). |
+| X-07 | No new language interpreter, selection of individual cases within a suite, registry publication of private code or permanent parallel selector. Test runners still verify individual results. |
+| X-08 | No partial Pages deploys, new deployment authority, changes to public paths or reuse of previous site output in this pass. |
 
 ## Discovery and research
 
@@ -313,7 +341,7 @@ How often would both browser suites run? Among the 24 most recent successful PR 
 
 ## Planning horizon
 
-The next planning pass covers 13–17. The owner accepts module or test-bundle granularity and wants language tools to supply dependencies where possible. Keep the ownership choices open through discovery. The delivery of 01–12 remains recorded below.
+[13](13-module-boundaries.md) is the current horizon. The package trial and actual module boundaries determine what the inventory can trust. Refine [14](14-repository-inventory.md) from those results. Use its measured inventory to refine [15](15-affected-modules.md), the resulting suite requirements for [16](16-suite-assignment.md) and observed assignments for [17](17-selection-cutover.md). Each later outline names the evidence it needs. The delivery of 01–12 remains recorded below.
 
 The December 22 request covered planning, then execution through 12. The addition fixtures in [12](12-ci-configuration.md#execution-record) exercise the completed site and tool conventions together. After #815, the owner reopened the affected selection guarantees within 08, 11 and 12. Other phases retain their original scope.
 
@@ -322,6 +350,32 @@ The December 22 request covered planning, then execution through 12. The additio
 Phase 06 landed in #812. The five original phases have implementation detail. On December 22 the owner authorized the switch immediately after merging #808. Check the first ordinary PR, changed-main nightly and scheduled report on the new model as they arrive. The [phase 05 resume point](05-weekly-audit.md#resume-point) owns this follow-up.
 
 ## Shared decisions
+
+### How a change reaches a runner
+
+On December 22 the owner chose module and bundle granularity, language-owned dependencies and enforceable boundaries. This proposal replaces the fine-grained searches used to justify some skips in 08–12. Keep those checks until a replacement can detect an undeclared dependency. A directory convention by itself proves too little.
+
+```mermaid
+flowchart TD
+    A["Changes and trees"] --> B["Inventory per tree"]
+    M["Manifests and rules"] --> B
+    B --> C["Affected modules"]
+    C --> D["Required suites and reasons"]
+    D --> E["Local"]
+    D --> F["GitHub"]
+    D --> G["CircleCI"]
+    E --> H["Verify results"]
+    F --> H
+    G --> H
+```
+
+The arrows describe the proposed flow of information. The inventory reads package metadata and local declarations. Affected modules include downstream consumers. Each provider derives its own assignments and checks its own evidence. Linux can decide portable work and whether the native Mac is required. The Mac supplies SwiftPM facts before selecting iOS bundles. A missing native fact cannot authorize a Linux skip. Apple builds stay on CircleCI, selected sites share one CircleCI Mac and GitHub independently checks provider results.
+
+A reader found on the merge base, PR head, base tip or prospective merge may add work. Local edits also include the index and working tree. Only the intended execution checkout supplies runnable suites. A proven empty assignment needs evidence. Missing selection information widens coverage. Missing required results, contradictory assignments, invalid declarations and known omissions fail verification. These guarantees apply to every phase.
+
+The [earlier stylesheet example](#when-one-site-changes-another) remains a safety test during migration. In the proposed layout, a genuine shared style belongs in a library with package dependencies from its consumers. An undeclared direct import must be caught before dropping reader inference. Mixed changes still take the union. [Q-13](#q-13) remains deferred for app registration and signing policy.
+
+The design preserves existing retry, cancellation and publication authority. No new coordination protocol is proposed. Exercise stale attempts and partial output with deterministic tests. Reassess protocol verification before adding cross-run reuse or changing which attempt may deploy or retire a release.
 
 For 08–12 follow [Tools guidance](../../Tools/AGENTS.md#ci-selection), the [testing skill](../../.agents/skills/running-tests/SKILL.md) and the [CI contract](../../.agents/references/environments.md). Paths in the plans describe the starting checkout. Update live callers and links as owners move. Run checks from the repository root. Make each step a verified commit, review the complete diff and record actual results and remaining limits before publication.
 
@@ -421,37 +475,43 @@ Revisit when the next app needs a change to shared tooling. Trace one change fro
 
 ### Q-16
 
-**Who owns the Flyover manifest example?** Status is `answered`. On December 22 the owner chose to keep [the example](../../Apple/Shared/Flyover/Tests/Fixtures/manifest-v1.json) in Swift test fixtures. [Tuist](../../Tests/Project.swift) already includes it in FlyoverTests. Declare the [Python validator test](../../Tools/Flyover/Tests/test_flyover_schema.py) and [TypeScript catalog tests](../../Web/Flyover/tests/catalog.test.ts) as consumers. The stable example lets all three suites check the same export without generating it during a test. The location decision awaits integration into 13.
+**Who owns the Flyover manifest example?** Status is `closed` for R-22. On December 22 the owner chose to keep [the example](../../Apple/Shared/Flyover/Tests/Fixtures/manifest-v1.json) in Swift test fixtures. [Tuist](../../Tests/Project.swift) already includes it in FlyoverTests. Declare the [Python validator test](../../Tools/Flyover/Tests/test_flyover_schema.py) and [TypeScript catalog tests](../../Web/Flyover/tests/catalog.test.ts) as consumers. The stable example lets all three suites check the same export without generating it during a test. See [the boundary check](13-module-boundaries.md#what-is-a-module).
 
 ### Q-17
 
-**Who owns the example release catalogs?** Status is `answered`. A maintainer can see how the install page handles a failed PR build without publishing an app. [Python test helpers](../../Tools/Tests/Fixtures/installer_update_fixtures.py) make nine fictional catalogs. [Local previews](../../Tools/InstallerKit/Sources/installer_site_preview.py), the [website test](../../Web/InstallerKit/tests/site-data.test.ts) and [WebKit snapshots](../../Tools/Tests/Fixtures/installer_update_site_snapshots.py) use the same examples. On December 22 the owner chose to move the builders to InstallerKit and keep one shared set of examples. This keeps the Python-to-website handoff under test and avoids a second copy to refresh. Integrate with 13.
+**Who owns the example release catalogs?** Status is `closed` for R-22. A maintainer can see how the install page handles a failed PR build without publishing an app. [Python test helpers](../../Tools/Tests/Fixtures/installer_update_fixtures.py) make nine fictional catalogs. [Local previews](../../Tools/InstallerKit/Sources/installer_site_preview.py), the [website test](../../Web/InstallerKit/tests/site-data.test.ts) and [WebKit snapshots](../../Tools/Tests/Fixtures/installer_update_site_snapshots.py) use the same examples. On December 22 the owner chose to move the builders to InstallerKit and keep one shared set of examples. This keeps the Python-to-website handoff under test and avoids a second copy to refresh. See [the migration](13-module-boundaries.md#steps).
 
 ### Q-18
 
-**Who owns installer artwork?** Status is `answered`. The [app registry](../../.github/installer-apps.json) points directly at Where's light and dark app icons. Mr Review's two PNGs live with InstallerKit so the site can display them without the optional app sources. Throw has no registered icon and gets a monogram. On December 22 the owner chose to keep those locations and use the registry as the authority. Selection and HTML caching must agree when any registered artwork changes.
+**Who owns installer artwork?** Status is `closed` for R-22. The [app registry](../../.github/installer-apps.json) points directly at Where's light and dark app icons. Mr Review's two PNGs live with InstallerKit so the site can display them without the optional app sources. Throw has no registered icon and gets a monogram. On December 22 the owner chose to keep those locations and use the registry as the authority. Selection and HTML caching must agree when any registered artwork changes. See [step 3](13-module-boundaries.md#steps).
 
 ### Q-19
 
-**Which Flyover regressions belong to the website?** Status is `answered`. The [command regression](../../Apple/Shared/Flyover/Tools/Tests/flyover_test.sh) builds the viewer and exercises export and recovery. It also launches a [JavaScript test](../../Apple/Shared/Flyover/Tools/Tests/load_atlas_test.js) for the viewer's loading and error behavior. On December 22 the owner chose to put the loader test with the website and run the shell check for exporter and viewer production changes and changes to the check itself. A change to a viewer unit test alone can run the web suite. Daily publishing still exercises real captures.
+**Which Flyover regressions belong to the website?** Status is `closed` for R-22. The [command regression](../../Apple/Shared/Flyover/Tools/Tests/flyover_test.sh) builds the viewer and exercises export and recovery. It also launches a [JavaScript test](../../Apple/Shared/Flyover/Tools/Tests/load_atlas_test.js) for the viewer's loading and error behavior. On December 22 the owner chose to put the loader test with the website and run the shell check for exporter and viewer production changes and changes to the check itself. A change to a viewer unit test alone can run the web suite. Daily publishing still exercises real captures. See [the four cases](13-module-boundaries.md#how-does-ci-verify-a-conditional-check).
 
 ### Q-20
 
-**Who tests Subway Mosaic publication?** Status is `answered`. A working editor can still break when pages move from `/Stuff/subway-tile/` to `/subway-tile/`. On December 22 the owner proposed a Pages pipeline for additional sites and preferred rebuilding all sites if reuse added material complexity. Based on the [timings and external inputs](#what-gets-published-together), plan one setup, independently built sites and a single complete deployment. Keep PR checks scoped. Record per-site times before considering saved outputs. The proposed design puts the integration suite with Pages because it checks the combined output. This ownership is a planning recommendation.
+**Who tests Subway Mosaic publication?** Status is `closed` for R-23. A working editor can still break when pages move from `/Stuff/subway-tile/` to `/subway-tile/`. On December 22 the owner proposed a Pages pipeline for additional sites and preferred rebuilding all sites if reuse added material complexity. Based on the [timings and external inputs](#what-gets-published-together), plan one setup, independently built sites and a single complete deployment. Keep PR checks scoped. Record per-site times before considering saved outputs. The proposed design puts the integration suite with Pages because it checks the combined output. This ownership is a planning recommendation. See [the fourth site](13-module-boundaries.md#publishing-a-fourth-site).
 
 ### Q-21
 
-**How should RegionKit name its inputs?** Status is `answered`. A Python converter produces normalized boundaries. The [Ruby generator](../../Apple/Apps/Where/RegionKit/Tools/Sources/region_generator.rb) reads a local North American release to turn them into app resources. Adopting a release replaces the whole directory. A rule stored inside it could disappear and drop the offline check. A [declaration in the parent](../../Apple/Apps/Where/RegionKit/Tools/Boundaries/Inputs/.ciconfig) names the offline check. The [artwork compiler](../../Apple/Apps/Where/RegionKit/Tools/Artwork/sources.json) already lists its Swift sources. On December 22 the owner chose the existing one-line declaration and removal of repeated CI rules. A shared input manifest would require modifying the generator for little benefit while the input locations are stable.
+**How should RegionKit name its inputs?** Status is `closed` for R-22. A Python converter produces normalized boundaries. The [Ruby generator](../../Apple/Apps/Where/RegionKit/Tools/Sources/region_generator.rb) reads a local North American release to turn them into app resources. Adopting a release replaces the whole directory. A rule stored inside it could disappear and drop the offline check. A [declaration in the parent](../../Apple/Apps/Where/RegionKit/Tools/Boundaries/Inputs/.ciconfig) names the offline check. The [artwork compiler](../../Apple/Apps/Where/RegionKit/Tools/Artwork/sources.json) already lists its Swift sources. On December 22 the owner chose the existing one-line declaration and removal of repeated CI rules. A shared input manifest would require modifying the generator for little benefit while the input locations are stable. See [step 7](13-module-boundaries.md#steps).
 
 ### Q-22
 
-**Should a module be an actual package?** Status is `open`. Compare Python and Ruby package metadata and TLA+ concern manifests against today's checkout, setup and selection contracts.
+**Should a module be an actual package?** Status is `closed` for R-22. On December 22 the owner preferred [a small Python and Ruby trial](13-module-boundaries.md#should-each-tool-become-a-package) before converting all tools. A workspace can expose an undeclared import. Packaging every group could add setup while leaving discovery in place. Test both risks and count removable logic per language. For TLA+ retain one existing manifest per concern. The trial's result informs [14](14-repository-inventory.md#questions-and-learning-needed) and does not authorize expansion.
 
-The owner opened Q-16 through Q-22 on December 22. Each blocks the dependent decisions in 13 and their use in 14–17 until integrated and reviewed.
+Q-16 through Q-22 blocked the corresponding steps of 13. The owner answered them on December 22. They closed that day after [review](#plan-review) of the integrated decisions, [acceptance checks](13-module-boundaries.md#acceptance-and-verification) and their use in 14–17. The package trial itself is still ahead.
 
 ## Plan review
 
-During discovery at `4e74ed8fc`, a separate reader asked why keeping all group relationships still leaves gaps and how packaging affects a bilingual tool. The [examples](#which-dependencies-does-the-scanner-find) now follow the CI job catalog and the [InstallerKit languages](#what-can-standard-packaging-supply). Technical review reproduced the inventory and flagged three migration hazards. The current declaration cannot name web and Python consumers. Moving the loader unchanged would miss the TypeScript test glob. Moving the catalog builders under InstallerKit tests would exclude them from the current cache key. Carry those checks into 13.
+On December 22 the lead reviewed the series against `4e74ed8fc`, including [13](13-module-boundaries.md) for execution and 14–17 for scope, dependencies and refinement. Phase 13 is ready. The four outlines depend on the preceding results.
+
+- Independent reader `boundary_plan_reader` asked which tree adds a requirement, which runs it and what proves completion. The revised pages trace the same stylesheet through 14–17. The reader rechecked those examples, the package comparison, offline builds and the distinction between an absent reason and permission to skip.
+- Independent technical reviewer `boundary_technical13` identified assumptions tying publication to the editor, shell export to every viewer edit and extra suites to generator flags. [Phase 13](13-module-boundaries.md#changing-what-the-verifier-expects) now exercises a declaration the scanner cannot infer, both Pages execution routes and loss of a case before or after discovery. Recheck covered the offline command, browser checks, final artifact budget and release handoff.
+- Local checks verified links, identifiers, dependencies, the 35-file baseline and the Mermaid rendering at 360 and 1024 pixels. GitHub rendering was not checked. These are planning checks. The package experiment, hosted comparisons and deployment behavior remain untested for this proposal.
+
+During discovery at `4e74ed8fc`, a separate reader asked why keeping all group relationships still leaves gaps and how packaging affects a bilingual tool. The [examples](#which-dependencies-does-the-scanner-find) now follow the CI job catalog and the [InstallerKit languages](#what-can-standard-packaging-supply). Technical review reproduced the inventory and flagged three migration hazards. The current declaration cannot name web and Python consumers. Moving the loader unchanged would miss the TypeScript test glob. Moving the catalog builders under InstallerKit tests would exclude them from the current cache key. Step 3 restores the builders to the digest after exclusions. Steps 2 and 4 cover the declaration and loader changes.
 
 After #815, independent readability review distinguished the historical Phase 07 checkpoint and the measured runner from the default for new apps. Architecture, simplicity and correctness reviews retraced the fourth site through execution, cache reuse and the local runner. Technical review of the [correction](#when-one-site-changes-another) added an existing site with a fixed route alongside the new workspace. Both must retain native work on the Linux preflight if they feed the renderer. The correction preserves the reviewed requirements and the original revision.
 
@@ -481,7 +541,9 @@ A separate technical reviewer reproduced the recent job counts and found that a 
 
 ## Review and delivery
 
-Current proposal **Add websites and tools without changing shared CI** · `e18ee4ab-a695-4be5-b671-033b3ab2f093` · [planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) · phases 08–12. The owner approved execution after reviewing the five plans at `b583fb45c`.
+Current proposal **Select modules and assign complete suites** · `537a8524-a7d5-430c-b0ab-f02857a5234e` · [planning PR #814](https://github.com/kyleve/Stuff/pull/814) · phases 13–17. Planning only. No implementation is authorized.
+
+Previous proposal **Add websites and tools without changing shared CI** · `e18ee4ab-a695-4be5-b671-033b3ab2f093` · [planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) · phases 08–12. The owner approved execution after reviewing the five plans at `b583fb45c`.
 
 Previous proposal **Discover apps and verify focused execution** · `c7599829-926d-461e-b376-f47d582db0b3` · [#814](https://github.com/kyleve/Stuff/pull/814) expands the first Phase 07 proposal for 07a–c.
 
