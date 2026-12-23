@@ -3,6 +3,7 @@
 import re
 import subprocess
 
+from Tools.CI.Sources.ci_declarations import load_declarations
 from Tools.CI.Sources.ci_paths import (
     INSTALLER_HTML,
     documentation_path,
@@ -62,7 +63,8 @@ def _inputs(root, base, revision, checkout):
         if changes != merged:
             raise ValueError("Merge changes the input set")
     revisions = tuple(dict.fromkeys((start, revision, base, checkout)))
-    tools = tool_comparison(root, changes, *revisions)
+    additions = load_declarations(root, *revisions)
+    tools = tool_comparison(root, changes, *revisions, additions=additions)
     for path, modes in changes.items():
         if modes == (b"100755", b"100755") and not proven_executable(
             path, tools, len(revisions)

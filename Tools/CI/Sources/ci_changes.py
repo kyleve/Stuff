@@ -233,6 +233,27 @@ def path_inputs(paths, *, unsafe=(), scopes=None):
     )
 
 
+def with_consumers(decision, suites):
+    """Declarations can add runners even for an otherwise documentation-only edit."""
+    groups = any(name.startswith("group:") for name in suites)
+    sites = any(name.startswith("site:") for name in suites)
+    if groups and decision.selection == "review":
+        return full(
+            "Focused review cannot cover additional tools.", specs=decision.tla_specs
+        )
+    if (groups or sites) and decision.selection in {
+        "documentation",
+        "independent",
+        "sites",
+    }:
+        return replace(
+            decision,
+            selection="tools" if groups else "sites",
+            reason="Checking declared consumers.",
+        )
+    return decision
+
+
 def with_readers(decision, tools):
     """A site's own validation cannot replace a reader in Tool Tests."""
     if (
@@ -402,7 +423,7 @@ def _missing_independent(decision, changed):
     return None
 
 
-def _ownership(root, decision, revisions, changed, *, divergent=()):
+def _ownership(root, decision, revisions, changed, *, divergent=(), declarations=None):
     if not divergent and (missing := _missing_independent(decision, changed)):
         path, flag = missing
         return full(
@@ -412,7 +433,8 @@ def _ownership(root, decision, revisions, changed, *, divergent=()):
             reason_code="unsafe_omission",
         )
     try:
-        declarations = load_declarations(root, *revisions)
+        if declarations is None:
+            declarations = load_declarations(root, *revisions)
     except InvalidDeclaration as error:
         return full(
             f"{error}. Running full CI and blocking validation.",
@@ -448,6 +470,8 @@ def _ownership(root, decision, revisions, changed, *, divergent=()):
             examples=tuple(global_inputs[:5]),
         )
     extra = {suite for path in changed for suite in declarations.suites(path)}
+    decision = with_consumers(decision, extra)
+    extra.intersection_update(REGION_COMMANDS)
     if extra:
         if decision.run_boundary_tests:
             extra.add("region:gis")
@@ -528,14 +552,24 @@ def classify_diff(root, base, head, *, pull_request, checkout=None):
             )
         tools = None
         trees = tuple(dict.fromkeys(revisions))
+        try:
+            additions = load_declarations(root, *trees)
+        except InvalidDeclaration as error:
+            return full(
+                f"{error}. Running full CI and blocking validation.",
+                violation=True,
+                examples=(error.path,),
+                reason_code="invalid_policy",
+                all_models=True,
+            )
         # A site can import a guide as content. Resolve the readers before
         # committing to the documentation shortcut for a web workspace.
         if decision.selection in TOOL_SELECTIONS | {"native", "sites"} or any(
-            path.startswith("Web/") for path in changed
+            path.startswith("Web/") or additions.suites(path) for path in changed
         ):
             from Tools.CI.Sources.tool_consumers import tool_comparison
 
-            tools = tool_comparison(root, changed, *trees)
+            tools = tool_comparison(root, changed, *trees, additions=additions)
             if tools["scopes"]:
                 decision = _inputs(list(raw_changes(raw)), scope, tools["scopes"])
             decision = with_regions(
@@ -546,7 +580,14 @@ def classify_diff(root, base, head, *, pull_request, checkout=None):
                     for check in checks
                 },
             )
-        decision = _ownership(root, decision, revisions, changed, divergent=divergent)
+        decision = _ownership(
+            root,
+            decision,
+            revisions,
+            changed,
+            divergent=divergent,
+            declarations=additions,
+        )
         if decision.run_native and not decision.violation:
             runner = review_runner(root, head)
             if decision.selection == "review" and not runner:

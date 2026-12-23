@@ -53,6 +53,18 @@ class SiteSelectionTests(unittest.TestCase):
         trace = {path: {"kind": kind} for path in paths}
         return web_comparison(self.root, trace, self.tools, **flags)
 
+    def test_flyover_readers_remain_visible_without_the_declaration(self):
+        from Tools.CI.Sources.ci_declarations import load_declarations
+
+        path = "Apple/Shared/Flyover/Tests/Fixtures/manifest-v1.json"
+        expected = {"group:Flyover", "site:" + FLYOVER_SITE}
+        self.assertEqual(
+            load_declarations(self.root, ":worktree").suites(path), expected
+        )
+        discovered = tool_comparison(self.root, [path])
+        self.assertIn("Flyover", discovered["required"])
+        self.assertIn("workspace:Web/Flyover", discovered["chains"][path])
+
     def test_linux_traces_generated_fixtures_to_the_installer_site(self):
         from Tools.CI.Sources.ci_routing import _trace
 
@@ -258,6 +270,80 @@ class WorkspaceDiscoveryTests(unittest.TestCase):
         self.git("add", "--all")
         self.git("commit", "-qm", "Fixture")
         return self.git("rev-parse", "HEAD")
+
+    def test_declared_consumers_prevent_markdown_reuse_without_a_scanner_edge(self):
+        from Tools.CI.Sources.ci_changes import classify_diff, _docs_only
+        from Tools.CI.Sources.ci_routing import web_plan, tool_groups
+        from Tools.CI.Sources.ci_declarations import (
+            load_declarations,
+            InvalidDeclaration,
+        )
+
+        path = "Examples/guide.md"
+        policy = "Examples/.ciconfig"
+        self.write(path, "first")
+        self.write(
+            ".github/installer-apps.json",
+            '[{"id":"where","name":"Where","bundleIdentifier":"com.stuff.where"}]',
+        )
+        for group in ("Reader", "Other"):
+            self.write(f"Tools/{group}/Tests/test_example.py", "import unittest")
+        self.write(policy, '{"version":2,"alsoSuites":["group:Reader","site:third"]}')
+        base = self.commit()
+        self.write(path, "second")
+        head = self.commit()
+        selection = classify_diff(self.root, base, head, pull_request=True)
+        self.assertEqual(selection.selection, "tools", selection.reason)
+        self.assertEqual(selection.tool_groups, "Reader")
+        self.assertFalse(_docs_only(self.root, base, head))
+        self.assertEqual(tool_groups(self.root, base, head, head), "Reader")
+        web = web_plan(
+            self.root, base=base, revision=head, checkout=head, selection="tools"
+        )
+        self.assertEqual(web["sites"], ["third"])
+        self.assertEqual(web["chains"][path]["third"], [path, policy])
+
+        (self.root / policy).unlink()
+        self.assertFalse(load_declarations(self.root, ":worktree").suites(path))
+        self.assertEqual(
+            load_declarations(self.root, ":index", ":worktree").suites(path),
+            {"site:third", "group:Reader"},
+        )
+        for target in ("site:absent", "group:absent", "job:test-tools"):
+            self.write(policy, json.dumps({"version": 2, "alsoSuites": [target]}))
+            with self.assertRaises(InvalidDeclaration):
+                load_declarations(self.root, ":worktree")
+            bad = self.commit()
+            self.assertTrue(
+                classify_diff(self.root, head, bad, pull_request=True).violation
+            )
+
+    def test_additions_from_either_side_of_a_divergent_change_survive(self):
+        from Tools.CI.Sources.ci_declarations import load_declarations
+        from Tools.CI.Sources.tool_consumers import assignment_errors
+
+        path = "Examples/guide.md"
+        self.write(path, "first")
+        self.write("Tools/Reader/Tests/test_example.py", "import unittest")
+        start = self.commit()
+        self.write(path, "second")
+        head = self.commit()
+        self.git("checkout", "-q", "--detach", start)
+        self.write(
+            "Examples/.ciconfig",
+            '{"version":2,"alsoSuites":["group:Reader","site:third"]}',
+        )
+        base = self.commit()
+        merged = self.git("merge-tree", "--write-tree", base, head)
+        for tree in (base, merged, ":index"):
+            with self.subTest(tree=tree):
+                revisions = (start, tree, head)
+                rules = load_declarations(self.root, *revisions)
+                tools = tool_comparison(self.root, [path], *revisions, additions=rules)
+                self.assertEqual(tools["required"], ["Reader"])
+                self.assertTrue(assignment_errors(tools, []))
+                self.assertIn("site:third", tools["chains"][path])
+        self.assertFalse(load_declarations(self.root, start, head).suites(path))
 
     def test_fourth_site_is_discovered_from_the_pinned_merge(self):
         from Tools.CI.Sources.ci_routing import web_plan

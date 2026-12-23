@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 import re
 
 from Tools.CI.Sources.ci_paths import INSTALLER_HTML
-from Tools.repository import INSTALLER_WORKSPACE, MOSAIC_WORKSPACE
+from Tools.repository import (
+    INSTALLER_WORKSPACE,
+    MOSAIC_WORKSPACE,
+    checkout_reader,
+    web_workspaces,
+)
 
 WEB_INPUTS = {
     ".npmrc",
@@ -34,37 +38,11 @@ def _reader(root, revision):
 
         return pinned_sources(root, revision).__getitem__
 
-    def read(path):
-        file = root / path
-        if file.resolve() != file.absolute() or not file.is_file():
-            raise ValueError(f"Invalid workspace input: {path}")
-        return file.read_text(encoding="utf-8")
-
-    return read
-
-
-def _workspaces(read):
-    result = {}
-    roots = json.loads(read("package.json"))["workspaces"]
-    if not isinstance(roots, list):
-        raise ValueError("Expected literal workspace paths")
-    for path in roots:
-        if not isinstance(path, str) or not re.fullmatch(r"Web/[A-Za-z0-9_-]+", path):
-            raise ValueError("Invalid workspace root")
-        data = json.loads(read(path + "/package.json"))
-        name = data["name"]
-        if (
-            not isinstance(name, str)
-            or name in result
-            or not isinstance(data.get("scripts"), dict)
-        ):
-            raise ValueError(f"Invalid workspace {name}")
-        result[name] = {**data, "path": path}
-    return result
+    return checkout_reader(root)
 
 
 def workspaces(root: Path, *, revision=None) -> dict[str, dict]:
-    return _workspaces(_reader(root, revision))
+    return web_workspaces(_reader(root, revision))
 
 
 def _projects(packages):
@@ -154,7 +132,13 @@ def _consumers(trace, tools, packages):
             continue
         reached = {}
         for key, chain in edges.items():
-            if key.startswith("workspace:"):
+            if key.startswith("site:"):
+                name = key.removeprefix("site:")
+                if name not in packages:
+                    reasons.add(f"Missing declared workspace: {name}")
+                else:
+                    reached[name] = chain
+            elif key.startswith("workspace:"):
                 site = names.get(key.removeprefix("workspace:"))
                 if not site or not chain or chain[0] != path:
                     reasons.add(f"Unresolved web consumer: {path}")
@@ -202,7 +186,7 @@ def web_comparison(
     if not all(type(flag) is bool for flag in (full, reused, publication, lint)):
         raise ValueError("Expected explicit web ownership flags")
     read = _reader(root, revision)
-    packages = _workspaces(read)
+    packages = web_workspaces(read)
     projects = _projects(packages)
     required = _required(packages, projects)
     if reused and (full or trace or tools):

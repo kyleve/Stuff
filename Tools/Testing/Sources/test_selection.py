@@ -218,8 +218,8 @@ class Graph(NativeGraph):
             for key, names in extra.items():
                 for name in sorted(names & required):
                     entry.setdefault("redundant", []).append([key, name])
-                required.update(names)
-            if path not in non_docs and not extra:
+                required.update(names & REGION_COMMANDS.keys())
+            if path not in non_docs and not required:
                 ignored.append(path)
                 entry["kind"] = "documentation"
                 continue
@@ -688,12 +688,19 @@ def _select(
             if not (audit or hypothetical):
                 revisions.append(":index")
             revisions.append(":worktree")
+        base = comparison.get("base_commit")
+        if base and base != comparison.get("merge_base"):
+            revisions = [
+                base,
+                merge_tree(root, base, comparison["head_commit"]),
+                *revisions,
+            ]
         additions = load_declarations(
             root, *revisions, bundles=graph.bundles, paths=changed if audit else None
         )
     except InvalidDeclaration as error:
         errors.append(str(error))
-    except (ValueError, OSError, subprocess.SubprocessError) as error:
+    except (KeyError, ValueError, OSError, subprocess.SubprocessError) as error:
         fallback = (
             fallback or f"Cannot read ownership declarations ({type(error).__name__})"
         )
@@ -704,17 +711,9 @@ def _select(
     unsafe = {path for path, regular in changed.items() if not regular}
     web_edit = any(path.startswith("Web/") for path in changed)
     try:
-        # A PR can change a stylesheet while main adds its first renderer
-        # import. The Mac must retain that reader just as Linux does.
-        base = comparison.get("base_commit")
-        if web_edit and base and base != comparison.get("merge_base"):
-            # The last tree still owns the runnable tests in this checkout.
-            revisions = [
-                base,
-                merge_tree(root, base, comparison["head_commit"]),
-                *revisions,
-            ]
-        tools = tool_consumers.tool_comparison(root, changed, *revisions, audit=audit)
+        tools = tool_consumers.tool_comparison(
+            root, changed, *revisions, audit=audit, additions=additions
+        )
     except (
         KeyError,
         ValueError,

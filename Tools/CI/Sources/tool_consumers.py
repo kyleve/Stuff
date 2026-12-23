@@ -39,6 +39,7 @@ from Tools.repository import (
     test_group,
     workspace_guidance,
     workspace_test,
+    web_workspaces,
 )
 
 
@@ -620,16 +621,13 @@ class _Consumers:
             packages = {}
             readers = defaultdict(set)
             try:
-                for site in json.loads(files.get("package.json", "{}")).get(
-                    "workspaces", []
-                ):
+                workspaces = (
+                    web_workspaces(files.__getitem__) if "package.json" in files else {}
+                )
+                for name, package in workspaces.items():
+                    site = package["path"]
                     manifest = site + "/package.json"
-                    package = json.loads(files[manifest])
-                    name = package["name"]
-                    if (
-                        re.fullmatch(r"Web/[A-Za-z0-9_-]+", site)
-                        and {"check", "test:unit"} <= package.get("scripts", {}).keys()
-                    ):
+                    if {"check", "test:unit"} <= package["scripts"].keys():
                         registered.add(site)
                         if (
                             package["scripts"]["test:unit"]
@@ -857,7 +855,9 @@ def _compiler_inputs(snapshots):
     return result or None
 
 
-def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
+def tool_comparison(
+    root: Path, paths, *revisions: str, audit=False, additions=None
+) -> dict:
     """Return the proposed groups and shortest path to each downstream consumer."""
     changed = set(paths)
     snapshots = []
@@ -888,6 +888,13 @@ def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
     proven_empty = False
     for path in sorted(changed):
         endpoints = consumers.chains(path)
+        declared = additions.suites_for_path(path) if additions else {}
+        for source, suites in declared.items():
+            for suite in sorted(suites):
+                if suite.startswith(("group:", "site:")):
+                    endpoints.setdefault(suite, [path, source])
+                    if suite.startswith("group:"):
+                        required.add(suite.removeprefix("group:"))
         if endpoints or not audit:
             chains[path] = endpoints
         history = [tree.get(path, "000000") for tree in consumers.modes]

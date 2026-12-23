@@ -163,6 +163,7 @@ def assignments(
         path_inputs,
         with_regions,
         with_readers,
+        with_consumers,
     )
     from Tools.CI.Sources.ci_controls import controls
     from Tools.CI.Sources.ci_declarations import ownership_input
@@ -170,7 +171,13 @@ def assignments(
     jobs = json.loads((root / "Tools/CI/ci-validation-jobs.json").read_text())
     github, circle = jobs["github_actions"], jobs["circleci"]
     baseline = path_inputs(trace, unsafe=unsafe, scopes=scopes)
-    baseline = with_readers(baseline, tools)
+    declared = {
+        name
+        for item in trace.values()
+        for names in item.get("suite_declarations", {}).values()
+        for name in names
+    }
+    baseline = with_readers(with_consumers(baseline, declared), tools)
     baseline = with_regions(
         baseline, {check for entry in trace.values() for check in entry["checks"]}
     )
@@ -333,6 +340,18 @@ def project_consumers(root, suites, trace, *, revision, full):
                     required.add(f"npm:{site}:{script}")
             for project in projects.get(site, ()):
                 required.add(f"npm:{site}:test:browser:{project}")
+    for item in trace.values():
+        for names in item.get("suite_declarations", {}).values():
+            for name in names:
+                kind, _, target = name.partition(":")
+                if kind == "site" and target in work and target not in web["sites"]:
+                    errors.append(f"Missing declared site: {target}")
+                if (
+                    kind == "group"
+                    and target in tools["inventory"]
+                    and target not in tools["assigned"]
+                ):
+                    errors.append(f"Missing declared tool group: {target}")
     errors.extend(assignment_errors(effective, required, set(), {}))
     if not full:
         suites["controls"] = select_tool_setup(

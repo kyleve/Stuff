@@ -1,4 +1,4 @@
-"""Additive, directory-scoped native and generator checks from pinned or local inputs."""
+"""Additive, directory-scoped checks from pinned or local inputs."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import stat
 import subprocess
 
 from Tools.CI.Sources.ci_paths import REGION_COMMANDS
-from Tools.repository import PROJECT_MANIFESTS
+from Tools.repository import PROJECT_MANIFESTS, test_group, web_workspaces
 
 
 CONFIG = ".ciconfig"
@@ -129,7 +129,9 @@ def _parse(path: str, data: bytes) -> tuple[frozenset[str], frozenset[str]]:
         if not isinstance(names, list) or not names:
             raise InvalidDeclaration(path, "expected a nonempty alsoSuites list")
         for name in names:
-            if not isinstance(name, str) or name not in GENERATOR_SUITES:
+            if not isinstance(name, str) or not (
+                name in GENERATOR_SUITES or name.startswith(("group:", "site:"))
+            ):
                 raise InvalidDeclaration(path, f"unknown suite {name!r}")
         suites = frozenset(names)
     elif meta["version"] != 1 or meta.keys() != {"version", "alsoTests"}:
@@ -164,7 +166,13 @@ def _config(path: str) -> bool:
     return path.rpartition("/")[2] == CONFIG
 
 
-def _files(root: Path, revision: str, need_projects: bool) -> dict[str, bytes]:
+def _manifest(path: str) -> bool:
+    return path == "package.json" or (
+        path.startswith("Web/") and path.endswith("/package.json")
+    )
+
+
+def _files(root: Path, revision: str, need_projects: bool):
     if revision == ":index":
         records = _git(root, "ls-files", "--stage", "-z")
     else:
@@ -172,12 +180,20 @@ def _files(root: Path, revision: str, need_projects: bool) -> dict[str, bytes]:
             raise ValueError("Expected a pinned revision or tree")
         records = _git(root, "ls-tree", "-rtz", revision)
     objects = {}
+    groups = set()
     for record in records.split(b"\0"):
         if not record:
             continue
         meta, name = record.split(b"\t", 1)
         path = os.fsdecode(name)
-        if not _config(path) and not (need_projects and path in PROJECTS):
+        if path.endswith((".py", ".rb")) and meta.startswith((b"100644 ", b"100755 ")):
+            if group := test_group(path):
+                groups.add(group)
+        if (
+            not _config(path)
+            and not _manifest(path)
+            and not (need_projects and path in PROJECTS)
+        ):
             continue
         if revision == ":index":
             mode, oid, stage = meta.split()
@@ -186,12 +202,14 @@ def _files(root: Path, revision: str, need_projects: bool) -> dict[str, bytes]:
         else:
             mode, _, oid = meta.split()
         if mode != b"100644":
+            if _manifest(path):
+                continue
             if path in PROJECTS:
                 raise ValueError("Unsafe project manifest")
             raise InvalidDeclaration(path, "expected a regular non-executable file")
         objects[path] = oid
-    if not objects.keys() - PROJECTS:
-        return {}
+    if not any(_config(name) for name in objects):
+        return {}, groups
     # Read by object ID, never by interpolating an untrusted path into batch
     # commands. A checkout may not contain any of the files under comparison.
     oids = sorted(set(objects.values()))
@@ -204,17 +222,26 @@ def _files(root: Path, revision: str, need_projects: bool) -> dict[str, bytes]:
         blobs[oid] = stream.read(int(size))
         if stream.read(1) != b"\n":
             raise ValueError("Incomplete ownership object")
-    return {path: blobs[oid] for path, oid in objects.items()}
+    return {path: blobs[oid] for path, oid in objects.items()}, groups
 
 
-def _local(root: Path, paths: Iterable[str] | None) -> dict[str, bytes]:
+def _local(root: Path, paths: Iterable[str] | None):
     if paths is None:
         names = _git(
             root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"
         )
         paths = (os.fsdecode(name) for name in names.split(b"\0") if name)
     result = {}
+    groups = set()
     for path in paths:
+        if path.endswith((".py", ".rb")) and (group := test_group(path)):
+            file = root / path
+            if file.is_file() and file.resolve() == file.absolute():
+                groups.add(group)
+        if _manifest(path):
+            file = root / path
+            if file.is_file() and file.resolve() == file.absolute():
+                result[path] = file.read_bytes()
         if not _config(path):
             continue
         file = root / path
@@ -228,12 +255,12 @@ def _local(root: Path, paths: Iterable[str] | None) -> dict[str, bytes]:
         if not stat.S_ISREG(mode) or mode & 0o111:
             raise InvalidDeclaration(path, "expected a regular non-executable file")
         result[path] = file.read_bytes()
-    return result
+    return result, groups
 
 
 def _registered(files: dict[str, bytes]) -> set[str]:
     # Linux can read the same literal target names as Graph without SwiftPM.
-    from Tools.Testing.Sources.test_selection import declarations
+    from Tools.Testing.Sources.native_graph import declarations
 
     if not files.keys() & PROJECTS:
         raise ValueError("Cannot verify native consumers without project manifests")
@@ -264,21 +291,44 @@ def load_declarations(
     for revision in reversed(ordered):
         try:
             if revision == ":worktree":
-                files = _local(root, paths)
+                files, groups = _local(root, paths)
                 if files and allowed is None:
                     for project in PROJECTS:
                         file = root / project
                         if file.is_file() and file.resolve() == file.absolute():
                             files[project] = file.read_bytes()
             else:
-                files = _files(root, revision, allowed is None)
+                files, groups = _files(root, revision, allowed is None)
             parsed = {
                 path: _parse(path, content)
                 for path, content in files.items()
-                if path not in PROJECTS
+                if _config(path)
             }
+            sites = None
             registered = allowed
             for path, (names, suites) in parsed.items():
+                for suite in suites:
+                    kind, _, name = suite.partition(":")
+                    if kind == "group" and (
+                        name not in groups
+                        or name == "all"
+                        or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", name)
+                    ):
+                        raise InvalidDeclaration(path, f"unknown tool group {name!r}")
+                    if kind == "site":
+                        if sites is None:
+                            try:
+                                sites = web_workspaces(files.__getitem__)
+                            except (KeyError, TypeError, ValueError) as error:
+                                raise InvalidDeclaration(
+                                    path, "invalid workspace inventory"
+                                ) from error
+                        if (
+                            name not in sites
+                            or not {"check", "test:unit"}
+                            <= sites[name]["scripts"].keys()
+                        ):
+                            raise InvalidDeclaration(path, f"unknown site {name!r}")
                 if suites:
                     suite_entries[path] = suite_entries.get(path, frozenset()) | suites
                 if not names:

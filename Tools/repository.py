@@ -1,6 +1,8 @@
 """Locate the checkout that owns a tool without assuming its directory depth."""
 
-from pathlib import Path
+import json
+from pathlib import Path, PurePosixPath
+import re
 
 
 INSTALLER_WORKSPACE = Path("Web/InstallerKit")
@@ -11,6 +13,20 @@ APP_PROJECT_MANIFEST = Path("Apps/Project.swift")
 TEST_PROJECT_MANIFEST = Path("Tests/Project.swift")
 TEST_SUITES = Path("Tuist/ProjectDescriptionHelpers/TestSuites.swift")
 PROJECT_MANIFESTS = (APP_PROJECT_MANIFEST, TEST_PROJECT_MANIFEST)
+
+DOCUMENTATION_SUFFIXES = {".md", ".markdown"}
+# Markdown here can be rendered content or a test/build input.
+INPUT_DIRECTORIES = {"resources", "fixtures", "__snapshots__", "src", "public"}
+
+
+def documentation_path(path: str) -> bool:
+    """Recognize documentation by location. A known reader can still require checks."""
+    file = PurePosixPath(path)
+    return path.startswith("Plans/") or (
+        file.suffix.lower() in DOCUMENTATION_SUFFIXES
+        and not any(part.lower() in INPUT_DIRECTORIES for part in file.parts[:-1])
+        and not re.match(r"Web/[^/]+/tests/", path)
+    )
 
 
 def workspace_test(path):
@@ -64,3 +80,33 @@ def test_group(path):
             if parts[index : index + 3] == ("Tools", "Tests", "Commands"):
                 return parts[index - 1]
     return None
+
+
+def checkout_reader(root):
+    def read(path):
+        file = root / path
+        if file.resolve() != file.absolute() or not file.is_file():
+            raise ValueError(f"Invalid workspace input: {path}")
+        return file.read_text(encoding="utf-8")
+
+    return read
+
+
+def web_workspaces(read):
+    result = {}
+    roots = json.loads(read("package.json"))["workspaces"]
+    if not isinstance(roots, list):
+        raise ValueError("Expected literal workspace paths")
+    for path in roots:
+        if not isinstance(path, str) or not re.fullmatch(r"Web/[A-Za-z0-9_-]+", path):
+            raise ValueError("Invalid workspace root")
+        data = json.loads(read(path + "/package.json"))
+        name = data["name"]
+        if (
+            not isinstance(name, str)
+            or name in result
+            or not isinstance(data.get("scripts", {}), dict)
+        ):
+            raise ValueError(f"Invalid workspace {name}")
+        result[name] = {"scripts": {}, **data, "path": path}
+    return result
