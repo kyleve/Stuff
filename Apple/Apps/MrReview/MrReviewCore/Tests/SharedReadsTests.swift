@@ -3,7 +3,9 @@ import Testing
 
 @MainActor
 struct SharedReadsTests {
-    private enum Resource: Sendable { case file }
+    private enum Resource: Sendable {
+        case file
+    }
 
     /// A transport can finish after cancellation. Hold its result until the
     /// competing window has joined the read or started a replacement.
