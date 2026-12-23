@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { buffer } from 'node:stream/consumers';
 import { expect, test, type Page } from '@playwright/test';
 import { webGLTimeout, prepareWebGL, requireWebGL } from './webgl.ts';
 import { AxeBuilder } from '@axe-core/playwright';
@@ -256,7 +256,7 @@ test('PNG and SVG downloads reflect the current design and crop', { tag: '@png' 
         await page.getByRole('button', { name: 'Download ' + type }).click();
         const download = await pending;
         expect(download.suggestedFilename()).toBe('23rd-st-ind.' + type.toLowerCase());
-        const bytes = await readFile(await download.path());
+        const bytes = await buffer(await download.createReadStream());
         if (type === 'PNG') {
             expect(bytes.toString('ascii', 1, 4)).toBe('PNG');
             expect(bytes.readUInt32BE(16)).toBe(4096);

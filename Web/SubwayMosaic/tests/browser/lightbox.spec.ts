@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { buffer } from 'node:stream/consumers';
 import { expect, test, type Page } from '@playwright/test';
 import { disableWebGL, waitForPreview } from './preview.ts';
 import { webGLTimeout, prepareWebGL } from './webgl.ts';
@@ -22,7 +22,7 @@ async function ready(page: Page) {
 async function download(page: Page) {
     const pending = page.waitForEvent('download');
     await page.locator('#download').click();
-    return readFile(await (await pending).path());
+    return buffer(await (await pending).createReadStream());
 }
 
 test('a legacy lightbox opens in 3D and exports as a flat SVG or transparent scene', async ({ page }) => {

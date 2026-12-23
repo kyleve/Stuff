@@ -26,6 +26,7 @@ The standalone shell regression also runs this suite. When a caller already runs
 The [workspace manifest](package.json) lists the browser projects and engines in execution order.
 [Playwright](playwright.config.ts) pairs each project with its desktop, portrait or landscape layout.
 CI reads the same list and checks the results for every selected project.
+The [browser harness](tests/browser/server.mjs) builds the real shell once and serves the temporary output through Vite on loopback. The test supplies a synthetic manifest and captures.
 
 The preview command serves the existing generated viewer. The dev command uses current source with the existing captures.
 Each server owns a temporary copy. Restart the server after a new export.

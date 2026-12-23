@@ -338,7 +338,10 @@ def _web_file_reads(source, workspace, paths, errors):
         source,
     ):
         argument = source[read.end() :]
-        # Playwright downloads and temporary build outputs come from the running job.
+        # A zero-argument stream method takes no filesystem path.
+        if argument.startswith(")"):
+            continue
+        # Older trees read Playwright downloads and temporary build outputs.
         if re.match(r"await\s+(?:\w+|\(await\s+\w+\))\.path\(\)\s*[,)]", argument):
             continue
         if variable := re.match(r"(\w+)\s*[,)]", argument):

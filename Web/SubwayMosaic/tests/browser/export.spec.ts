@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { buffer } from 'node:stream/consumers';
 import { expect, test, type Page } from '@playwright/test';
 import { requireWebGL, webGLTimeout } from './webgl.ts';
 import { draftExportProof, interactionPreview } from './preview.ts';
@@ -18,7 +18,7 @@ async function openExport(page: Page, { hash = '', draft = false } = {}) {
 async function downloadFile(page: Page, format: 'PNG' | 'SVG' = 'PNG') {
     const pending = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Download ' + format }).click();
-    return readFile(await (await pending).path());
+    return buffer(await (await pending).createReadStream());
 }
 
 function recordPaints(page: Page) {

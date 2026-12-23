@@ -462,6 +462,19 @@ class ToolComparisonTests(unittest.TestCase):
         current = tool_comparison(self.root, trace, after)
         self.assertEqual(web_comparison(self.root, trace, current)["sites"], ["other"])
 
+    def test_only_streams_with_path_arguments_can_be_file_reads(self):
+        self.workspaces("Example")
+        reader = "Web/Example/tests/download.ts"
+        self.write(reader, "const result = await download.createReadStream()")
+        self.assertFalse(
+            tool_comparison(self.root, [reader], self.tree())["uncertainty"]
+        )
+        self.write(reader, "const result = fs.createReadStream(name)")
+        self.assertIn(
+            "dynamic web file read",
+            " ".join(tool_comparison(self.root, [reader], self.tree())["uncertainty"]),
+        )
+
     def test_unresolved_web_reads_widen_the_selection(self):
         self.workspaces("Example")
         path = "Web/Example/tests/view.test.ts"

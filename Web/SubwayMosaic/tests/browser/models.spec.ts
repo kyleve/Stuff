@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { text } from 'node:stream/consumers';
 import { expect, test, type Page } from '@playwright/test';
 import { webGLTimeout, prepareWebGL } from './webgl.ts';
 import { waitForPreview } from './preview.ts';
@@ -74,7 +74,7 @@ test('a legacy MTA sign opens in 3D and keeps its lettering through Flat and cop
     await page.locator('input[value=svg]').check();
     const file = page.waitForEvent('download');
     await page.locator('#download').click();
-    const svg = await readFile(await (await file).path(), 'utf8');
+    const svg = await text(await (await file).createReadStream());
     expect(svg).toContain('Mineola');
     expect(svg).toContain('Westbound');
     expect(svg).not.toContain('<image');

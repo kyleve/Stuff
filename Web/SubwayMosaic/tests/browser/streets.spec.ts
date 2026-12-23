@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { text } from 'node:stream/consumers';
 import { expect, test, type Page } from '@playwright/test';
 import { interactionPreview, waitForPreview } from './preview.ts';
 import { webGLTimeout, prepareWebGL } from './webgl.ts';
@@ -65,7 +65,7 @@ test('street library examples, editable links and vector exports use the same pl
     await page.locator('input[value=svg]').check();
     const pending = page.waitForEvent('download');
     await page.locator('#download').click();
-    const svg = await readFile(await (await pending).path(), 'utf8');
+    const svg = await text(await (await pending).createReadStream());
     expect(svg).toContain('<path');
     expect(svg).not.toMatch(/<image|<text/);
 });

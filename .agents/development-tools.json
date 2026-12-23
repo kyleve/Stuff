@@ -54,6 +54,11 @@
     "ref": "c2c43a99f4d50676456c137ff88359579f78bf5c",
     "version": "7.4.0"
   },
+  "Vite": {
+    "repo": "vitejs/vite",
+    "ref": "b6c20f6a8126d8561891e5fb9368e8fc9da37538",
+    "version": "8.3.4"
+  },
   "Astro Check": {
     "repo": "withastro/astro",
     "ref": "112d3ea14cf997218239fd8a436707e56a3815fb",
