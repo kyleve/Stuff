@@ -9,8 +9,8 @@ from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 
 from Tools.CI.Sources.ci_changes import classify_changes, classify_diff, main
-from Tools.CI.Tests.ci_test_support import GitRepository
-from Tools.Tests.model_fixture import write_model
+from Tools.Tests.Support.ci_test_support import GitRepository
+from Tools.Tests.Support.model_fixture import write_model
 
 
 class MergedValidationTests(unittest.TestCase):

@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from Tools.Flyover.Sources.flyover_apps import FlyoverApp
 from Tools.Flyover.Sources.flyover_ci import build
-from Tools.Flyover.Tests.flyover_bundle_support import SHA
+from Tools.Flyover.Tests.Support.flyover_bundle_support import SHA
 
 
 class FlyoverCITests(unittest.TestCase):

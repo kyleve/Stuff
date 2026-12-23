@@ -14,8 +14,8 @@ from urllib.error import HTTPError
 from Tools.CI.Sources import ci_circleci, ci_circleci_policy, web_evidence
 from Tools.repository import repository_root
 from Tools.CI.Sources.ci_changes import Decision
-from Tools.CI.Tests.ci_test_support import GitRepository
-from Tools.Tests.model_fixture import write_model
+from Tools.Tests.Support.ci_test_support import GitRepository
+from Tools.Tests.Support.model_fixture import write_model
 
 
 PIPELINE_ID = "207b800f-996b-4496-a121-3a17d71f6e9e"

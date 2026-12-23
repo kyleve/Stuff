@@ -41,6 +41,7 @@ class XcodeCommandFixture:
             "Testing/Sources/periscope_macro_package.py",
             "Testing/Sources/profile_results.py",
             "Testing/Sources/snapshot_reports.py",
+            "Testing/tool_tests.py",
             "Testing/Sources/tool_tests.py",
             "Testing/Sources/test_runner.py",
             "Testing/Sources/test_selection.py",

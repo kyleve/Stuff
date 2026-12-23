@@ -14,7 +14,7 @@ from Tools.Flyover.Sources.flyover_distribution import (
     publish,
 )
 from Tools.Shared.Sources.circleci_pipeline import CircleCI, wait_for_archive
-from Tools.Flyover.Tests.flyover_bundle_support import SHA
+from Tools.Flyover.Tests.Support.flyover_bundle_support import SHA
 from Tools.Tests.Fixtures.circleci_distribution_fixtures import (
     PROJECT,
     PIPELINE,

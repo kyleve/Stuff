@@ -5,6 +5,10 @@
 A tool group keeps its implementation in `Sources/` and its tests in `Tests/`.
 For example, [the site build helper](Web/Sources/astro_site.py) and
 [its tests](Web/Tests/test_astro_site.py) live together under `Tools/Web/`.
+A private test helper lives under the group’s `Tests/Support/`.
+[Shared test helpers](Tests/Support/) and [fixtures](Tests/Fixtures/) live
+under `Tools/Tests/`. Keep named tests in the group that runs them.
+
 The [websites](../Web/) own their pages and their workspace scripts.
 [Shared/Sources/](Shared/Sources/) holds libraries used across tool groups.
 

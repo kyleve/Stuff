@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools.CI.Tests.ci_test_support import GitRepository
+from Tools.Tests.Support.ci_test_support import GitRepository
 from Tools.InstallerKit.Sources import installer_dependencies as selection
 from Tools.InstallerKit.Sources import installer_distribution as distribution
 from Tools.InstallerKit.Sources.installer_apps import load_apps

@@ -2,7 +2,7 @@
 
 require "minitest/autorun"
 require_relative "../Sources/agent_compatibility"
-require_relative "agent_guidance_test_support"
+require_relative "Support/agent_guidance_test_support"
 
 class AgentCompatibilityTest < Minitest::Test
   include AgentGuidanceTestSupport

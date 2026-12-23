@@ -10,7 +10,7 @@ import unittest
 
 from Tools.CI.Sources import ci_observation
 from Tools.CI.Sources.ci_changes import Decision
-from Tools.CI.Tests.ci_test_support import GitRepository
+from Tools.Tests.Support.ci_test_support import GitRepository
 from Tools.repository import repository_root
 
 

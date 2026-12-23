@@ -9,7 +9,7 @@ import unittest
 
 from Tools.repository import repository_root
 
-from Tools.CI.Tests.ci_test_support import GitRepository
+from Tools.Tests.Support.ci_test_support import GitRepository
 
 
 ROOT = repository_root(__file__)

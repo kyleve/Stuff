@@ -14,7 +14,7 @@ from unittest import mock
 from uuid import uuid4
 
 from Tools.CI.Sources import ci_observation, web_evidence, web_worker
-from Tools.CI.Tests.ci_test_support import GitRepository
+from Tools.Tests.Support.ci_test_support import GitRepository
 from Tools.CI.Sources.web_selection import (
     playwright_projects,
     web_comparison,

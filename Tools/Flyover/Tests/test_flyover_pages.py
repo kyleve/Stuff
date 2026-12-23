@@ -13,8 +13,8 @@ from Tools.Flyover.Sources.flyover_pages import (
     main,
     version_images,
 )
-from Tools.Flyover.Tests.flyover_bundle_support import SHA, create_bundle
-from Tools.Flyover.Tests.flyover_test_support import png_fixture
+from Tools.Flyover.Tests.Support.flyover_bundle_support import SHA, create_bundle
+from Tools.Flyover.Tests.Support.flyover_test_support import png_fixture
 
 
 class FlyoverPagesTests(unittest.TestCase):

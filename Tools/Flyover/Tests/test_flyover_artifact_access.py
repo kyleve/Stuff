@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from Tools.Flyover.Tests.flyover_test_support import create_flyover_artifact
+from Tools.Flyover.Tests.Support.flyover_test_support import create_flyover_artifact
 from Tools.Flyover.Sources.flyover_manifest import validate_artifact
 from Tools.Flyover.Sources import flyover_artifact_access
 from Tools.repository import repository_root

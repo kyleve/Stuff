@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 from Tools.repository import repository_root
-from Tools.Tests.model_fixture import write_model
+from Tools.Tests.Support.model_fixture import write_model
 from Tools.Testing.Tests.test_xcode_command_contracts import XcodeCommandFixture
 
 from Tools.Testing.Sources.test_selection import Graph
