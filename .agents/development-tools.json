@@ -59,6 +59,21 @@
     "ref": "112d3ea14cf997218239fd8a436707e56a3815fb",
     "version": "0.9.10"
   },
+  "Astro ESLint Parser": {
+    "repo": "ota-meshi/astro-eslint-parser",
+    "ref": "5d69536152b31571c241fed26b7c6a8cb2cc8fcd",
+    "version": "3.2.0"
+  },
+  "PostCSS": {
+    "repo": "postcss/postcss",
+    "ref": "f1aca7ec68ab0cfb96cc9e69520a87f641c5a9e4",
+    "version": "8.5.30"
+  },
+  "PostCSS Value Parser": {
+    "repo": "TrySound/postcss-value-parser",
+    "ref": "d4a582692533fc87cbab348136e1dbea365d5a94",
+    "version": "4.2.0"
+  },
   "Fastlane": {
     "repo": "fastlane/fastlane",
     "ref": "452f0b4e0c7129d9e99dc6a1aa4b8780ebd334f5",
