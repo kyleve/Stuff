@@ -61,9 +61,17 @@ def _prefix(root: Path, tree: Tree | None) -> str:
         for part in Path(prefix).parts:
             directory /= part
             if tree is not None:
-                mode = tree.modes.get(directory.as_posix())
-                if not mode:
-                    break
+                key = directory.as_posix()
+                mode = tree.modes.get(key)
+                if mode in (None, "000000"):
+                    # Only committed trees contain directory entries. A staged
+                    # or working directory exists if it has surviving contents.
+                    if not any(
+                        p.startswith(key + "/") and m != "000000"
+                        for p, m in tree.modes.items()
+                    ):
+                        break
+                    continue
                 safe = mode == "040000"
             else:
                 try:
@@ -120,7 +128,7 @@ def _inventory(root: Path, tree: Tree | None) -> tuple[str, dict[str, dict[str, 
         files = (
             (path, mode == "100644")
             for path, mode in tree.modes.items()
-            if path.startswith(prefix) and mode != "040000"
+            if path.startswith(prefix) and mode not in ("040000", "000000")
         )
     inventory: dict[str, dict[str, bool]] = {}
     for path, regular in files:
@@ -212,6 +220,19 @@ def validate_models(
         inputs.check(name)
 
 
+def model_change(old, current) -> str:
+    """A move or removal requires all remaining concerns in the runnable tree."""
+    removed = sorted(old.files.keys() - current.files.keys())
+    if removed:
+        return f"Removed model: {removed[0]}"
+    if old.files and old.prefix != current.prefix:
+        return "Model root moved"
+    for name, files in old.files.items():
+        if files.keys() - current.files[name].keys():
+            return f"Removed model input in {name}"
+    return ""
+
+
 def affected_models(
     root: Path,
     head: str | None,
@@ -251,14 +272,7 @@ def affected_models(
     # including siblings that were unchanged in the diff.
     if base and affected:
         old = validation.inputs(root, base)
-        removed = sorted(old.files.keys() - inventory.keys())
-        if removed:
-            fallback = fallback or f"Removed model: {removed[0]}"
-        if old.files and old.prefix != prefix:
-            fallback = fallback or "Model root moved"
-        for name, files in old.files.items():
-            if files.keys() - inventory.get(name, {}).keys():
-                fallback = fallback or f"Removed model input in {name}"
+        fallback = fallback or model_change(old, current)
         if fallback:
             for name in old.files:
                 old.check(name)

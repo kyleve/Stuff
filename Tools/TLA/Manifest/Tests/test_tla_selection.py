@@ -9,14 +9,19 @@ from unittest.mock import patch
 
 from Tools.Tests.Support.git_repository import GitRepository
 from Tools.Tests.Support.model_fixture import write_model
-from Tools.TLA.Manifest.Sources.tla_selection import affected_models, validate_models
+from Tools.TLA.Manifest.Sources.tla_selection import (
+    affected_models,
+    validate_models,
+    ModelValidation,
+)
+from Tools.repository import Tree
 
 
 class ModelSelectionTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(prefix="TLA+ ü ")
         self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name)
+        self.root = Path(temporary.name).resolve()
         self.spec = write_model(self.root, "Lifecycle")
         self.manifest = self.spec / "manifest.json"
         self.module = "Specifications/Where/Lifecycle/Lifecycle.tla"
@@ -79,6 +84,18 @@ class ModelSelectionTests(unittest.TestCase):
                     ({"Lifecycle": [helper]}, ""),
                     affected_models(self.root, revision, {helper: True}),
                 )
+
+        for version in (":index", ":worktree"):
+            captured = ModelValidation().tree_inputs(
+                self.root, Tree(self.root, version, {})
+            )
+            self.assertEqual(captured.prefix, "Where/Specifications/")
+            captured.check("Lifecycle")
+        write_model(self.root, "Third")
+        repo.git("add", "Specifications")
+        for version in (":index", ":worktree"):
+            with self.assertRaisesRegex(ValueError, "Ambiguous"):
+                ModelValidation().tree_inputs(self.root, Tree(self.root, version, {}))
 
     def test_cross_concern_move_preserves_both_owners_and_reports_removal(self):
         write_model(self.root, "New")
