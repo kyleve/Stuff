@@ -7,50 +7,18 @@ import re
 import subprocess
 import sys
 import time
-from typing import Callable, Iterable, Mapping, Optional, Sequence, TextIO
+from typing import Callable, Iterable, Mapping, Optional, TextIO
 
 from Tools.Testing.grouped_tests import GROUPED_BUNDLE, GroupedTestSuites
 from Tools.Testing.xcode_results import test_cases
-from Tools.repository import PROJECT_MANIFESTS, TEST_PROJECT_MANIFEST, repository_root
-from Tools.Testing.test_selection import (
-    Graph,
-    audit_ownership,
-    declarations,
-    describe,
-    explain_path,
-    ownership_lines,
-    read_package,
-    read_projects,
-    repository_selection,
-)
-
-
-def project_checkout(project: Optional[Path]) -> Optional[Path]:
-    """Either workspace manifest selects its checkout. Other files are standalone fixtures."""
-    if project is None:
-        return repository_root(__file__)
-    try:
-        root = repository_root(project)
-    except FileNotFoundError:
-        return None
-    return root if project.resolve().relative_to(root) in PROJECT_MANIFESTS else None
+from Tools.repository import TEST_PROJECT_MANIFEST, repository_root
+from Tools.Testing.test_targets import declarations
 
 
 def snapshot_bundles(project_text: str) -> list[str]:
     return sorted(
         name for name in declarations(project_text) if name.endswith("SnapshotTests")
     )
-
-
-def affected_bundles(
-    changed: Sequence[str],
-    package: Mapping[str, object],
-    *projects: str,
-) -> list[str]:
-    """Compatibility entry point for callers with an explicit changed-path list."""
-    if not changed:
-        return []
-    return Graph.read(package, *projects).select(list(changed))["selected"]
 
 
 def grouped_filters(identifiers: Iterable[str], suites: GroupedTestSuites) -> list[str]:
@@ -78,7 +46,6 @@ def grouped_filters(identifiers: Iterable[str], suites: GroupedTestSuites) -> li
 def failure_report(
     document: Mapping[str, object],
     result_path: str,
-    project: Optional[Path] = None,
     manifest: Optional[Path] = None,
 ) -> str:
     failures = [case for case in test_cases(document) if case.result == "failed"]
@@ -86,7 +53,7 @@ def failure_report(
     if any(case.bundle == GROUPED_BUNDLE for case in failures):
         try:
             owners = GroupedTestSuites.from_manifest_or_repository(
-                repository_root(project or __file__), manifest
+                repository_root(__file__), manifest
             ).owners
         except (OSError, ValueError, subprocess.CalledProcessError) as error:
             print(
@@ -311,30 +278,9 @@ def main(arguments: Optional[Iterable[str]] = None) -> int:
     timing.add_argument("scheme", nargs="?", default="")
     timing.add_argument("status", nargs="?", type=int, default=0)
 
-    snapshots = subparsers.add_parser("snapshot-bundles")
-    snapshots.add_argument("--project", type=Path)
-
-    affected = subparsers.add_parser("affected-bundles")
-    affected.add_argument("--project", type=Path)
-
-    selection = subparsers.add_parser("selection")
-    selection.add_argument("--base", default="origin/main")
-    selection.add_argument("--head")
-    selection.add_argument(
-        "--format", choices=("text", "json", "execution"), default="text"
-    )
-    selection.add_argument("--skip-architecture", action="store_true")
-    selection.add_argument("--skip-rule-tests", action="store_true")
-    selection.add_argument("--skip-host-tests", action="store_true")
-
-    ownership = subparsers.add_parser("ownership", allow_abbrev=False)
-    action = ownership.add_mutually_exclusive_group(required=True)
-    action.add_argument("--audit-ownership", action="store_true")
-    action.add_argument("--explain", action="append")
-    ownership.add_argument("--json", action="store_true")
+    subparsers.add_parser("snapshot-bundles")
 
     filters = subparsers.add_parser("grouped-filters")
-    filters.add_argument("--project", type=Path)
     filters.add_argument("--manifest", type=Path)
 
     progress = subparsers.add_parser("progress")
@@ -362,92 +308,8 @@ def main(arguments: Optional[Iterable[str]] = None) -> int:
             payload["scheme"] = options.scheme
         print("CI_TIMING " + json.dumps(payload, separators=(",", ":")), flush=True)
     elif options.command == "snapshot-bundles":
-        root = project_checkout(options.project)
-        project = root / TEST_PROJECT_MANIFEST if root else options.project
+        project = repository_root(__file__) / TEST_PROJECT_MANIFEST
         print("\n".join(snapshot_bundles(project.read_text())))
-    elif options.command == "ownership":
-        try:
-            root = repository_root(__file__)
-            if options.audit_ownership:
-                report = audit_ownership(root)
-                summary = f"Audited {report['tracked']} tracked paths, {len(report['gaps'])} gaps."
-                print(
-                    json.dumps(report, sort_keys=True)
-                    if options.json
-                    else "\n".join([summary, *ownership_lines(report)])
-                )
-                return int(report["violation"])
-            if len(options.explain) != 1:
-                parser.error("provide one path to --explain")
-            report = explain_path(root, options.explain[0])
-            print(json.dumps(report, indent=2) if options.json else describe(report))
-            return int(report["explanation"]["violation"])
-        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
-            print(f"error: cannot resolve ownership: {error}", file=sys.stderr)
-            return 2
-    elif options.command == "selection":
-        try:
-            report = repository_selection(
-                repository_root(__file__), options.base, options.head
-            )
-        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
-            print(f"error: cannot resolve affected tests: {error}", file=sys.stderr)
-            print(
-                "Run all iOS tests separately with ./test --everything", file=sys.stderr
-            )
-            return 2
-        architecture_checks = {"architecture", "architecture rules"}
-        report["independent_checks"] = [
-            check
-            for check in report["independent_checks"]
-            if not (options.skip_architecture and check in architecture_checks)
-            and not (options.skip_rule_tests and check == "architecture rules")
-            and not (options.skip_host_tests and check not in architecture_checks)
-        ]
-        if options.skip_host_tests:
-            for name in report["host_tests"]:
-                del report["reasons"][name]
-            report["host_tests"] = []
-            if (
-                not report["selected"]
-                and not report["tla_specs"]
-                and report["mode"] == "affected"
-            ):
-                report["mode"] = "empty"
-        if options.format == "json":
-            print(json.dumps(report, indent=2, ensure_ascii=True))
-        elif options.format == "execution":
-            if report["explanation"]["violation"]:
-                for error in report["explanation"]["errors"]:
-                    print(f"error: {error}", file=sys.stderr)
-                return 1
-            if report["fallback_reason"]:
-                print("warning: " + report["fallback_reason"], file=sys.stderr)
-            for spec in report["tla_specs"]:
-                print("tla:" + spec)
-            for check in report["independent_checks"]:
-                print("check:" + check)
-            for name in report["host_tests"]:
-                print(name)
-            if report["mode"] == "full":
-                print("--everything")
-            else:
-                print("\n".join(report["selected"]))
-        else:
-            print(describe(report))
-    elif options.command == "affected-bundles":
-        changed = [line for line in sys.stdin.read().splitlines() if line.strip()]
-        if not changed:
-            return 0
-        try:
-            root = project_checkout(options.project)
-            projects = read_projects(root) if root else [options.project.read_text()]
-            package = read_package(root or Path.cwd())
-            selected = affected_bundles(changed, package, *projects)
-        except (OSError, ValueError, subprocess.SubprocessError) as error:
-            print(error, file=sys.stderr)
-            return 2
-        print("\n".join(selected))
     elif options.command == "grouped-filters":
         identifiers = sys.stdin.read().splitlines()
         try:
@@ -455,7 +317,7 @@ def main(arguments: Optional[Iterable[str]] = None) -> int:
                 item.partition("/")[0] != GROUPED_BUNDLE for item in identifiers
             ):
                 suites = GroupedTestSuites.from_manifest_or_repository(
-                    repository_root(options.project or __file__),
+                    repository_root(__file__),
                     options.manifest,
                     require_manifest=options.manifest is not None,
                 )

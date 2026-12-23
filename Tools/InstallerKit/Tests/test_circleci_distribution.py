@@ -30,7 +30,6 @@ from Tools.Tests.Fixtures.circleci_distribution_fixtures import (
     PROJECT,
     CircleCIServer,
     archive_request,
-    setup_workflow,
     write_archive,
 )
 
@@ -464,12 +463,11 @@ class CircleCIDistributionTests(unittest.TestCase):
             start.assert_not_called()
             self.assertFalse(output.exists())
 
-    def test_command_reports_setup_failure_without_waiting_or_downloading(self):
+    def test_command_reports_workflow_failure_without_waiting_or_downloading(self):
         request = archive_request()
         for status in ("failed", "canceled"):
             sleep = Mock()
-            self.server.pipeline["state"] = "setup"
-            self.server.workflows = [setup_workflow(status)]
+            self.server.workflows[0]["status"] = status
             with (
                 self.subTest(status=status),
                 tempfile.TemporaryDirectory() as temporary,

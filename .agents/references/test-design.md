@@ -7,17 +7,17 @@ Skip tests solely for generated equality, hashing or ordinary field assignment. 
 
 ## Where do the cases belong?
 
-Consider a change to how CI selects tests for an edit to a shared tool.
+Consider a change to how CI verifies native test coverage.
 
 | Boundary | What to exercise | Example |
 | --- | --- | --- |
-| Unit | Decisions over ordinary values | Vary source text and file modes in memory. Which suites consume the tool? |
-| Component | Coordination and failure handling | Inject an inventory reader that fails. Does selection widen safely? |
-| Integration | The real dependency's semantics | In a temporary Git repository, remove an import in the index and edit the working copy again. Does discovery read the requested tree? |
-| End to end | The public entry point and observable results | Run a representative change through the command. Check the selected work, exit status and diagnostics. |
+| Unit | Decisions over ordinary values | Given a JUnit report in memory, does a suite with only skipped cases count as covered? |
+| Component | Coordination and failure handling | Leave out one worker’s report. Does verification fail even if its shard was empty? |
+| Integration | The real dependency's semantics | Convert a result bundle from Xcode. Can the verifier recover the original modules of tests that ran in the shared host? |
+| End to end | The public entry point and observable results | Follow a build through both schemes and all workers. Do the reported cases cover the full inventory on this revision? |
 
 Put the combinations where the decision lives. Keep representative cases across boundaries, including failures only the assembled system can reveal.
-When moving coverage, identify what each real interaction proved and retain a check for it. A fake returning the expected inventory cannot catch a broken Git invocation.
+When moving coverage, identify what each real interaction proved and retain a check for it. A synthetic JUnit file cannot catch a change in Xcode’s result format.
 
 ## What should the harness control?
 

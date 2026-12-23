@@ -229,12 +229,12 @@ Signing reads target settings from `Apps/Stuff.xcodeproj` and archives through
 `Stuff.xcodeproj` contains the Swift package. Merge `main` into branches that
 predate the workspace split before requesting an installable build.
 
-On PRs that change project generation, signing, or the build toolchain, the
-macOS CI job generates the exact PR source and checks the project, workspace,
-scheme, and non-secret signing settings with the deployed controller from `main`. It
-also checks the proposed controller against that generated source so a signing
-change can be validated before deployment. This preflight uses Xcode's
-build-settings and scheme queries without importing profiles or signing an IPA.
+Every full macOS CI run generates the installer source project. On PRs this
+uses the exact head commit that an installable build would archive. CI checks
+the project, workspace, scheme and non-secret signing settings twice, once
+with the deployed controller from `main` and once with the proposed controller.
+Both preflights query Xcode build settings and schemes without importing
+profiles or signing an IPA.
 
 The `installable` label opts a same-repository PR into builds for every enabled app present at its head commit.
 It authorizes signing that branch's code, including later commits. Fork PRs are excluded.

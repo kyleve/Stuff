@@ -41,41 +41,23 @@ class XcodeCommandFixture:
             "Testing/periscope_macro_package.py",
             "Testing/profile_results.py",
             "Testing/snapshot_reports.py",
-            "Testing/tool_tests.py",
             "Testing/test_runner.py",
-            "Testing/test_selection.py",
-            "CI/ci_suites.py",
-            "CI/ci_routing.py",
-            "CI/ci_web_verifier.py",
-            "CI/web_selection.py",
-            "CI/web_evidence.py",
-            "CI/tool_consumers.py",
-            "CI/ci_controls.py",
-            "CI/ci_observation.py",
-            "CI/ci-validation-jobs.json",
-            "CI/ci_declarations.py",
-            "CI/ci_changes.py",
-            "CI/ci_followup.py",
-            "CI/ci_merge_validation.py",
-            "CI/ci_native_evidence.py",
-            "CI/ci_actions_evidence.py",
-            "CI/ci_decision.py",
-            "circleci_pipeline.py",
-            "CI/ci_paths.py",
-            "TLA/tla_selection.py",
-            "TLA/tla_check.py",
-            "InstallerKit/installer_apps.py",
+            "Testing/test_targets.py",
             "repository.py",
             "Testing/xcode_results.py",
         ):
             self._copy(f"Tools/{module}")
-        self._copy(".github/installer-apps.json")
-        for app in json.loads((self.root / ".github/installer-apps.json").read_text()):
-            for key in ("icon", "darkIcon"):
-                if relative := app.get("site", {}).get(key):
-                    icon = self.root / relative
-                    icon.parent.mkdir(exist_ok=True, parents=True)
-                    icon.write_bytes(b"fixture")
+        self._write_executable(
+            self.root / "tla-check",
+            '#!/bin/bash\necho "models $#" >>"$TOOL_LOG"\nexit "${MODEL_STATUS:-0}"\n',
+        )
+        self._write_executable(
+            self.bin / "swift",
+            '#!/bin/bash\necho "swift $*" >>"$TOOL_LOG"\n',
+        )
+        flyover = self.root / "Apple/Shared/Flyover/Tools/Tests/flyover_test.sh"
+        flyover.parent.mkdir(parents=True)
+        self._write_executable(flyover, '#!/bin/bash\necho flyover >>"$TOOL_LOG"\n')
         (self.root / ".git").mkdir()
         (self.root / "Package.swift").write_text("let package = Package()\n")
         (self.root / "Package.resolved").write_text(
@@ -417,30 +399,87 @@ class XcodeCommandContractTests(unittest.TestCase):
             fixture.command_log(),
         )
 
-    def test_observed_mac_job_leaves_flyover_to_the_web_worker(self):
+    def test_default_runs_all_models_and_native_schemes_without_git_history(self):
+        fixture = self.fixture()
+        fixture._write_executable(fixture.bin / "git", "#!/bin/bash\nexit 65\n")
+        result = fixture.run("test")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        log = fixture.command_log()
+        self.assertEqual(log.splitlines()[0], "models 0")
+        self.assertEqual(log.count("models "), 1)
+        self.assertIn("swift run bumper test .", log)
+        self.assertRegex(log, MACRO_COMMAND)
+        self.assertIn("flyover", log)
+        self.assertIn("ruby Apple/Apps/MrReview/Tools/test.rb", log)
+        self.assertIn("upgrade_backup_test.rb", log)
+        self.assertIn("generate_attribution_test.rb", log)
+        self.assertEqual(log.count("test-without-building "), 2)
+        self.assertIn("-scheme Stuff-iOS-FullTests ", log)
+        self.assertIn("-scheme StuffSnapshotTests ", log)
+        self.assertNotIn("-only-testing", log)
+
+    def test_model_failure_stops_default_before_native_setup(self):
+        fixture = self.fixture()
+        result = fixture.run("test", "--record", "never", MODEL_STATUS="43")
+        self.assertEqual(result.returncode, 43)
+        self.assertEqual(fixture.command_log().splitlines(), ["models 0"])
+
+    def test_retired_options_fail_before_setup(self):
+        fixture = self.fixture()
+        for flag in (
+            "--dry-run",
+            "--json",
+            "--base",
+            "--head",
+            "--audit-ownership",
+            "--explain",
+            "--skip-rule-tests",
+        ):
+            with self.subTest(flag=flag):
+                result = fixture.run("test", flag)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("unknown option", result.stderr)
+                self.assertEqual(fixture.command_log(), "")
+
+    def test_explicit_and_artifact_scopes_do_not_check_models(self):
+        for args in (
+            ("--all",),
+            ("--everything",),
+            ("--snapshots",),
+            ("CoreTests",),
+            ("--only", "CoreTests/Example"),
+            ("--architecture-only",),
+            ("--build-artifacts", "build"),
+        ):
+            with self.subTest(args=args):
+                fixture = self.fixture()
+                if "--build-artifacts" in args:
+                    fixture.grouped_modules()
+                result = fixture.run("test", *args, MODEL_STATUS="43")
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+                self.assertNotIn("models ", fixture.command_log())
+
+    def test_unit_identifier_alongside_an_image_bundle_keeps_the_backup_regression(
+        self,
+    ):
+        fixture = self.fixture()
+        result = fixture.run(
+            "test", "ExampleSnapshotTests", "--only", "CoreTests/Example"
+        )
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("upgrade_backup_test.rb", fixture.command_log())
+
+    def test_mac_job_leaves_flyover_to_the_web_worker(self):
         fixture = self.fixture()
         shell = fixture.root / "Apple/Shared/Flyover/Tools/Tests/flyover_test.sh"
-        shell.parent.mkdir(parents=True)
         fixture._write_executable(shell, "#!/bin/bash\nexit 59\n")
         args = ("test", "--skip-architecture", "PeriscopeMacrosTests")
         self.assertEqual(59, fixture.run(*args).returncode)
-        result = fixture.run(
-            *args,
-            CI_OBSERVE_SUITES="true",
-            GITHUB_REPOSITORY="owner/Stuff",
-            GITHUB_SHA="fixture-commit",
-            GITHUB_JOB="test-macos",
-            GITHUB_RUN_ID="42",
-            GITHUB_RUN_ATTEMPT="1",
-            RUNNER_TEMP=str(fixture.root),
-        )
+        result = fixture.run(*args, FLYOVER_COMMAND_IN_WEB_JOB="true")
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertNotIn("Testing flyover command", result.stdout)
-        rows = (fixture.root / "suite-results.jsonl").read_text().splitlines()
-        self.assertCountEqual(
-            [json.loads(row)["suite"] for row in rows],
-            ["attribution:generator", "backup:upgrader", "PeriscopeMacrosTests"],
-        )
+        self.assertIn("generate_attribution_test.rb", fixture.command_log())
+        self.assertIn("upgrade_backup_test.rb", fixture.command_log())
 
     def test_host_regression_failure_fails_the_command(self):
         fixture = self.fixture()
@@ -689,19 +728,12 @@ class XcodeCommandContractTests(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertNotIn("xcodebuild -version", fixture.command_log())
 
-    def test_unit_run_does_not_require_the_flyover_command_fixture(self):
+    def test_missing_flyover_command_fails_a_full_host_run(self):
         fixture = self.fixture()
-
-        result = fixture.run(
-            "test",
-            "--skip-architecture",
-            "--no-generate",
-            "--no-build",
-            "CoreTests",
-        )
-
-        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        self.assertNotIn("Testing flyover command", result.stdout)
+        (fixture.root / "Apple/Shared/Flyover/Tools/Tests/flyover_test.sh").unlink()
+        result = fixture.run("test", "--everything")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("flyover_test.sh", result.stderr)
 
     def test_artifact_consumer_skips_host_checks_owned_by_a_separate_invocation(self):
         fixture = self.fixture()
@@ -709,7 +741,6 @@ class XcodeCommandContractTests(unittest.TestCase):
         flyover_fixture = (
             fixture.root / "Apple/Shared/Flyover/Tools/Tests/flyover_test.sh"
         )
-        flyover_fixture.parent.mkdir(parents=True)
         fixture._write_executable(flyover_fixture, "#!/bin/bash\nexit 99\n")
 
         result = fixture.run(

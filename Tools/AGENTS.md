@@ -49,27 +49,11 @@ These rules also apply when changing a root command or installer that calls this
 - Preserve assignments unless intake, the improvement threshold, or an explicit shard-count change requires an update.
   Guard: [test_snapshot_shards.py](Testing/Tests/test_snapshot_shards.py).
 
-## CI selection
+## CI validation
 
-- Keep both CI providers on `ci_changes.py` and share path ownership with local tests through `ci_paths.py`.
-  Compare the complete PR from its merge base to the event's head SHA, including both sides of renames.
-  Empty diffs, unavailable history, and classification failures must select full CI.
-- Add Markdown build, rendered-content, or fixture directories to the classifier's exclusions before introducing those consumers.
-  Keep build and test inputs outside the top-level `Plans/` directory because all file extensions there qualify as documentation.
-  Keep executable and symlink changes outside the documentation shortcut.
-- Preserve required check names when skipping work. Allocate CircleCI macOS runners only after selection.
-  Reuse validation on a non-forced main push only when the landed tree matches one merged PR and both providers completed its required checks. For documentation or product shortcuts, require matching evidence from both providers and reclassify the entire landed range under the same policy. If another product starts consuming a scoped product, expand coverage or disable that shortcut before relying on it. Run full validation when evidence is missing or ambiguous.
-  Manual full runs and publication workflows keep their own gates.
-  Guards: [test_ci_changes.py](CI/Tests/test_ci_changes.py), [test_ci_circleci.py](CI/Tests/test_ci_circleci.py), and [test_ci_workflows.py](CI/Tests/test_ci_workflows.py).
-- Infer tool groups and web consumers across the original and changed trees. A deleted import can still affect its former consumer. Widen uncertain selections to all groups or all sites.
-  Verify each selected language and group, including named publication tests where assigned. A language with no cases needs an explicit empty result.
-  See [test_tool_consumers.py](CI/Tests/test_tool_consumers.py) and [test_ci_observation.py](CI/Tests/test_ci_observation.py).
-- Keep the web assignment independent of iOS selection. Run selected sites together on one CircleCI Mac. GitHub must recompute the assignment and match the setup, merge tree and job results for the same attempt. An empty assignment requires setup evidence and no web worker. Missing or contradictory evidence fails the required check.
-  See [test_web_selection.py](CI/Tests/test_web_selection.py), [test_web_evidence.py](CI/Tests/test_web_evidence.py) and [test_ci_web_verifier.py](CI/Tests/test_ci_web_verifier.py).
-- Validate guidance in Linux classification before the documentation shortcut and repeat it in required lint.
-  A guidance failure must fail classification and reach required lint through its failure fallback.
-- Stop publication polling when a setup workflow fails before the requested publication workflow exists.
-  Guards: [test_circleci_pipeline.py](Tests/test_circleci_pipeline.py) and the installer and Flyover controller command tests.
+- Run the complete [validation matrix](README.md#continuous-integration) for every PR targeting main directly and every main push. Upper PRs keep guidance and lint. The `NO-CI` title marker applies only to PR validation. Keep manual and publication gates independent.
+- Keep the required check names stable. Check both parents before executing the PR merge on CircleCI. Keep privileged archive and publication jobs on trusted main. Guards live in [test_ci_workflows.py](CI/Tests/test_ci_workflows.py) and [test_circleci_pipeline.py](Tests/test_circleci_pipeline.py).
+- Verify actual results against the full native inventory, including grouped bundles and the empty intake shard. Keep website checks in the required CircleCI workflow. See [the coverage tests](../.circleci/Tests/test_verify_coverage.py) and [web worker tests](CI/Tests/test_web_worker.py).
 
 ## Agent skills
 
@@ -118,7 +102,7 @@ Shared installer tools have scoped rules in [`InstallerKit/AGENTS.md`](Installer
 ## Install-site snapshots
 
 - Generate the HTML fixtures through `installer_update_site.render_site` and the production
-  [Astro project](../Web/InstallerKit/AGENTS.md). Local builds generate fresh fixtures. The iOS test builder may reuse verified output keyed by all renderer inputs, including registered artwork.
+  [Astro project](../Web/InstallerKit/AGENTS.md). Render fresh fixtures locally and on the iOS builder, including registered artwork.
   Keep fixture catalogs deterministic and offline.
   Inline the generated CSS and artwork in those fixtures without changing the rendered layout.
   Do not copy generated HTML into the test sources.

@@ -70,6 +70,20 @@ class TlaCheckCommandTest < Minitest::Test
     end
   end
 
+  def test_default_checks_every_model_and_preserves_an_early_failure
+    with_fixture do |fixture|
+      write_spec(fixture.root, "Second")
+      manifests = %w[Example Second].map { |name| "/#{name}/manifest.json" }
+
+      [nil, manifests.first].each do |failure|
+        fixture.log.unlink if fixture.log.exist?
+        stdout, stderr, status = fixture.run("FAIL_MANIFEST" => failure)
+        assert_equal failure.nil?, status.success?, stdout + stderr
+        assert_equal manifests, fixture.python_calls.map { |call| call[%r{/\w+/manifest\.json}] }
+      end
+    end
+  end
+
   def test_invalid_model_inputs_stop_named_and_full_runs_before_download
     with_fixture do |fixture|
       stdout, stderr, status = fixture.run("--list")
@@ -128,7 +142,7 @@ class TlaCheckCommandTest < Minitest::Test
       FileUtils.mkdir_p([bin, outside, root / "home", root / "temporary files"])
       FileUtils.cp(File.join(REPOSITORY, "tla-check"), root / "tla-check")
       FileUtils.chmod(0o755, root / "tla-check")
-      %w[TLA/tla_check.py TLA/tla_selection.py CI/ci_paths.py repository.py].each do |file|
+      %w[TLA/tla_check.py TLA/model_inventory.py].each do |file|
         target = root / "Tools" / file
         FileUtils.mkdir_p(target.dirname)
         FileUtils.cp(File.join(REPOSITORY, "Tools", file), target)
@@ -149,8 +163,8 @@ class TlaCheckCommandTest < Minitest::Test
     end
   end
 
-  def write_spec(root)
-    spec = root / "Specifications" / "Where" / "Example"
+  def write_spec(root, name = "Example")
+    spec = root / "Specifications" / "Where" / name
     FileUtils.mkdir_p(spec)
     File.write(spec / "Example.tla", "---- MODULE Example ----\n")
     File.write(spec / "Current.cfg", "SPECIFICATION Spec\n")
@@ -186,10 +200,11 @@ class TlaCheckCommandTest < Minitest::Test
     BASH
     write_executable(bin / "python3", <<~'BASH')
       #!/bin/bash
-      if [[ "$1" == "-m" && "$2" == "Tools.TLA.tla_selection" ]]; then
+      if [[ "$1" == "-m" && "$2" == "Tools.TLA.model_inventory" ]]; then
         exec /usr/bin/python3 "$@"
       fi
       printf 'python %s\n' "$*" >>"$TOOL_LOG"
+      if [[ -n "$FAIL_MANIFEST" && "$2" == *"$FAIL_MANIFEST" ]]; then exit 1; fi
       exit 0
     BASH
   end

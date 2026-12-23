@@ -113,7 +113,7 @@ The December 20 tables retain the last selection breakdown. New reports track ac
 <details>
 <summary>Historical measurements, rates and provider comparisons</summary>
 
-All dates are UTC. Costs are in USD. The sections below describe the configurations at the time of measurement. See [the current CI policy](Tools/README.md#manual-full-validation) for today’s jobs.
+All dates are UTC. Costs are in USD. The sections below describe the configurations at the time of measurement. See [the current CI policy](Tools/README.md#continuous-integration) for today’s jobs.
 
 ## Test selection baseline on December 22, 2026
 
@@ -417,7 +417,7 @@ At the November 6 baseline, main pushes repeated full validation. A merge can no
 If the provider APIs do not yet show the merge or its verified PR run, the Linux selectors check again after 65 seconds before allocating test runners.
 A documentation-only merge can reuse its lightweight PR checks when both providers passed them on the landed tree and the full main push also qualifies.
 Between PRs #469 and #544, 10 of 47 main changes met the earlier Markdown-only policy. Their full native workflows used 111,580 compute credits ($66.95 at the report's rate), before the latest snapshot savings. [Example main run](https://app.circleci.com/workflow/6c276bee-f086-49a1-9862-e20b625de925)
-The documented [CI selection contract](Tools/AGENTS.md#ci-selection) owns eligibility.
+The [historical selection contract](https://github.com/kyleve/Stuff/blob/04ee600398a170de52c5b326573f2a8fbb910a63/Tools/AGENTS.md#ci-selection) defined eligibility then.
 
 The October 7–November 5 GitHub sample contained 1,199 CI attempts:
 770 successful, 370 canceled, and 59 with other outcomes.

@@ -11,7 +11,7 @@ Use `./snapshot-shards`; its `--help` owns flags and [its implementation](../../
 ## Select timing samples
 
 - Start from current `origin/main` in a clean branch/worktree, or continue an unfinished matching rebalance PR.
-- Run `./snapshot-shards check` and read `.circleci/continue.yml` for current inventory and worker count.
+- Run `./snapshot-shards check` and read `.circleci/config.yml` for current inventory and worker count.
 - Select the latest three successful snapshot jobs from distinct main commits with compatible toolchains, runner classes, and selections. Prefer runs after relevant infrastructure/suite changes. Report fewer samples when fewer comparable jobs exist.
 - Obtain CircleCI job UUIDs from `gh api` commit statuses. Download with `./circleci-artifacts JOB_UUID`.
 - Use only `snapshot-timings/results-*.xml`, including worker `exec-NNNN` directories. Each job must cover the current inventory exactly once, without failures, skipped tests, or invalid durations. Empty intake has no timing file.
