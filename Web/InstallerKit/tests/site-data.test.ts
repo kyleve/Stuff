@@ -5,13 +5,10 @@ import { fileURLToPath } from 'node:url';
 import { parseSite } from '../src/site-data.ts';
 
 // Exercise the real Python-to-Astro boundary, including every retained preview state.
-const result = spawnSync('python3', ['-c', `
-import json
-from Tools.InstallerKit.Website.Sources.installer_site_data import prepare_site
-from Tools.InstallerKit.Website.Fixtures.installer_update_fixtures import site_scenarios, REPO, FEED_URL
-print(json.dumps([prepare_site(catalog, REPO, FEED_URL, registered_apps={}).data
-                 for catalog in site_scenarios().values()]))
-`], { cwd: fileURLToPath(new URL('../../../', import.meta.url)), encoding: 'utf8' });
+const result = spawnSync('python3', ['-m', 'Tools.InstallerKit.Website.Fixtures'], {
+  cwd: fileURLToPath(new URL('../../../', import.meta.url)),
+  encoding: 'utf8',
+});
 assert.equal(result.error, undefined);
 assert.equal(result.status, 0, result.stderr);
 const prepared: unknown = JSON.parse(result.stdout);
@@ -20,7 +17,7 @@ const sites = prepared.map((value: unknown) => parseSite(value));
 const populated = sites.find(site => site.apps.some(app => app.channels.some(channel => channel.state === 'active')))!;
 
 void test('Python presentation scenarios cover all channel states and legacy release details', () => {
-  assert.ok(sites.length > 1);
+  assert.equal(sites.length, 9);
   const channels = sites.flatMap(site => site.apps.flatMap(app => app.channels));
   assert.deepEqual([...new Set(channels.map(channel => channel.state))].sort(), ['active', 'failed', 'preparing', 'retired', 'unpublished']);
   assert.ok(channels.some(channel => channel.state === 'active' && channel.release.buildDetails === undefined));
