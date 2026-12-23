@@ -111,9 +111,12 @@ class SigningPreflightTest < Minitest::Test
     end
 
     FileUtils.mkdir_p(File.join(root, 'App'))
-    [ROOT, legacy].each do |controller|
+    # Both controllers know MrReview. Only the proposed registry also knows
+    # Where, so checking the app list catches running one controller twice.
+    { ROOT => %w[mrreview where], legacy => %w[mrreview] }.each do |controller, apps|
       stdout, stderr, status = preflight({ 'READER_ID' => 'com.stuff.mrreview' }, controller: controller)
       assert status.success?, stderr
+      assert_equal apps, stdout.lines.map { |line| line.partition(':').first }.sort
       assert_includes stdout, 'mrreview: MrReview in StuffApps.xcworkspace (MrReview)'
 
       _stdout, stderr, status = preflight({ 'READER_ID' => 'invalid' }, controller: controller)

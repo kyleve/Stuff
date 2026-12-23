@@ -805,11 +805,19 @@ fi
         self.assertEqual(generate["working-directory"], source["with"]["path"])
         self.assertIn("./ide --no-open", generate["run"])
         verify = steps["Verify the unsigned installer handoff"]
-        self.assertIn(
-            "signing_preflight.rb installer-controller installer-source", verify["run"]
+        observe = "python3 -m Tools.CI.Sources.ci_observation run"
+        validator = (
+            "mise exec -- ruby Tools/InstallerKit/Signing/Sources/signing_preflight.rb"
         )
-        self.assertIn(
-            "signing_preflight.rb installer-source installer-source", verify["run"]
+        deployed = controller["with"]["path"]
+        proposed = source["with"]["path"]
+        self.assertNotEqual(deployed, proposed)
+        self.assertEqual(
+            verify["run"].splitlines(),
+            [
+                f"{observe} installer:deployed {validator} {deployed} {proposed}",
+                f"{observe} installer:proposed {validator} {proposed} {proposed}",
+            ],
         )
         for step in (source, controller, generate, verify):
             self.assertEqual(step["if"], "env.RUN_INSTALLER_PREFLIGHT == 'true'")
