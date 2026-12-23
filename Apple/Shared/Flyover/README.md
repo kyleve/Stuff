@@ -16,6 +16,10 @@ The daily workflow captures every app in [the export registry](../../../.github/
 Where is the first adapter. Add an app ID, title, and hosted test identifier to register another adapter.
 Use `./flyover export --app where` for a local export. Each app defaults to `.build/flyover/<app>`.
 
+Local and daily exports build the snapshot scheme and run only the registered capture.
+Ordinary validation still runs the command regression, viewer tests, attribution and architecture checks.
+Custom runners set through `FLYOVER_CAPTURE_RUNNER` receive just `--only` and the registered test identifier.
+
 GitHub schedules the controller at 09:23 UTC. CircleCI captures the native views serially, without signing credentials.
 The default profiles are `phone-light` and `phone-dark`.
 GitHub retains each complete bundle as a prerelease asset. Failed captures do not replace the previous bundle.

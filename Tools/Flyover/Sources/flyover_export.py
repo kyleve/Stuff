@@ -100,12 +100,16 @@ def export_atlas(request: ExportRequest, workspace: Path) -> None:
             f"==> Exporting {len(request.profiles)} profile(s) to {request.destination}",
             flush=True,
         )
+        # The test wrapper runs host and architecture checks before applying --only.
+        # Only the built-in runner understands the flags that isolate capture.
+        runner = os.environ.get("FLYOVER_CAPTURE_RUNNER")
+        command = (
+            [runner]
+            if runner is not None
+            else [str(workspace / "test"), "--skip-host-tests", "--skip-architecture"]
+        )
         run_capture_process(
-            [
-                os.environ.get("FLYOVER_CAPTURE_RUNNER", str(workspace / "test")),
-                "--only",
-                app.test_identifier,
-            ],
+            [*command, "--only", app.test_identifier],
             environment={
                 **os.environ,
                 **metadata,

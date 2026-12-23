@@ -37,10 +37,11 @@ Use `--no-generate` only while project-generation inputs remain unchanged.
 ## Architecture and host checks
 
 Native runs include Bumper Bowling. `--architecture-only` selects it alone.
-`--skip-architecture` is for CI jobs whose dedicated Bumper job owns that check.
 
 Unit-capable scopes include the backup-upgrader regression. `--all` and `--everything` also include host-side `PeriscopeMacrosTests`; snapshot-only scopes include neither.
-Use `--skip-host-tests` only when another invocation owns those checks. Artifact consumers and CircleCI delegates follow their CI configuration.
+Keep the default checks for ordinary tests, including `./test --only`. CI can use `--skip-host-tests` or `--skip-architecture` when another job owns those checks.
+
+Use `./flyover export` to produce an atlas. Local and daily exports pass both skip flags to the built-in test runner so only the registered capture runs. A successful export does not establish test coverage.
 
 Run `python3 -m Tools.Testing.tool_tests` for both tool languages, or add `--group Reports` for a group. Tool changes also need the applicable [direct/public-command checks](../../../Tools/README.md#testing); shell changes use `./shellcheck`.
 

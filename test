@@ -134,11 +134,14 @@ Scope:
 
 Independent checks:
   --architecture-only  Run only the Bumper configuration, rule tests, and lint
-  --skip-architecture  Skip Bumper checks because another CI job owns them
+  --skip-architecture  Skip Bumper checks
   --skip-rule-tests    Skip Bumper's rule tests, keeping configuration and lint
   --skip-host-tests    Skip host checks including macros and Mr Review packages
-                       because another CI job owns them. Models still run
-                       in the default affected scope
+                       Models still run in the default affected scope
+
+  Leave these checks enabled for ordinary tests, including --only.
+  CI can assign them to another job. Local and daily Flyover exports
+  skip both sets of checks to run just the registered capture.
 
 Running:
   --no-build        Reuse the last build (test-without-building)

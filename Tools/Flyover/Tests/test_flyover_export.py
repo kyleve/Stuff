@@ -27,8 +27,11 @@ class FlyoverExportTests(unittest.TestCase):
                 else:
                     events.append("capture")
                     self.assertEqual(
-                        arguments[1:],
+                        arguments,
                         [
+                            str(root / "test"),
+                            "--skip-host-tests",
+                            "--skip-architecture",
                             "--only",
                             "WhereUISnapshotTests/WhereFlyoverWebExportTests/exportsRequestedAtlas()",
                         ],
@@ -39,7 +42,9 @@ class FlyoverExportTests(unittest.TestCase):
                     self.assertFalse(destination.exists())
 
             with (
-                patch.dict(os.environ, {"FLYOVER_WEB_BUILD_RUNNER": "build"}),
+                patch.dict(
+                    os.environ, {"FLYOVER_WEB_BUILD_RUNNER": "build"}, clear=True
+                ),
                 patch(
                     "Tools.Flyover.Sources.flyover_export.build_environment",
                     return_value={},

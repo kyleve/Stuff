@@ -28,6 +28,7 @@ expect_failure() {
     fi
 }
 
+export FLYOVER_TEST_ROOT="$ROOT"
 SUCCESS_RUNNER="$TEMP/success-runner"
 cat >"$SUCCESS_RUNNER" <<'RUNNER'
 #!/bin/bash
@@ -37,98 +38,7 @@ if [ "$#" -ne 2 ] || [ "${1-}" != --only ] || [ "${2-}" != "$expected" ]; then
     echo "unexpected capture runner arguments: $*" >&2
     exit 64
 fi
-python3 - <<'PY'
-import json, os, pathlib
-root = pathlib.Path(os.environ['FLYOVER_EXPORT_DIRECTORY'])
-profiles = os.environ['FLYOVER_EXPORT_PROFILES'].split(',')
-images = []
-paths = {}
-for index, profile in enumerate(profiles, 1):
-    relative = f'images/screen-0001/variant-0001/{profile}.png'
-    path = root / relative
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(bytes.fromhex('89504e470d0a1a0a0000000d49484452000000030000000308000000007343ea630000000b49444154789c6360400000000c00017c4c44c20000000049454e44ae426082'))
-    paths[profile] = relative
-    images.append({'screenID': 'screen', 'variantID': 'default', 'profileID': profile,
-                   'relativePath': relative, 'pointWidth': 1, 'pointHeight': 1,
-                   'pixelWidth': 3, 'pixelHeight': 3, 'scale': 3,
-                   'captureExtent': 'viewport'})
-manifest = {
-    'schemaVersion': 1,
-    'application': {'id': 'where', 'title': 'Where'},
-    'build': {
-        'commit': os.environ['FLYOVER_EXPORT_COMMIT'],
-        'dirty': os.environ.get('FLYOVER_EXPORT_DIRTY') == 'true',
-        'branch': os.environ.get('FLYOVER_EXPORT_BRANCH') or None,
-        'generatedAt': os.environ['FLYOVER_EXPORT_GENERATED_AT'],
-        'xcodeVersion': os.environ['FLYOVER_EXPORT_XCODE_VERSION'],
-        'simulatorDevice': os.environ['FLYOVER_EXPORT_SIMULATOR_DEVICE'],
-        'simulatorOS': os.environ['FLYOVER_EXPORT_SIMULATOR_OS'],
-    },
-    'profiles': [{
-        'id': profile,
-        'title': profile,
-        'device': 'phone',
-        'orientation': 'portrait',
-        'colorScheme': 'dark' if profile == 'phone-dark' else 'light',
-        'dynamicType': 'large',
-        'contrast': 'standard',
-        'layoutDirection': 'left-to-right',
-        'legibilityWeight': 'regular',
-        'snapshotType': 'standard',
-    } for profile in profiles],
-    'canvas': {
-        'size': {'width': 500, 'height': 700},
-        'initialFitSize': {'width': 500, 'height': 700},
-        'groupFrames': [{
-            'id': 'group',
-            'frame': {'x': 0, 'y': 0, 'width': 500, 'height': 700},
-        }],
-        'depthBandFrames': [{
-            'groupID': 'group',
-            'kind': 'route',
-            'depth': 0,
-            'frame': {'x': 20, 'y': 20, 'width': 460, 'height': 660},
-        }],
-        'screenFrames': [{
-            'id': 'screen',
-            'frame': {'x': 50, 'y': 50, 'width': 300, 'height': 650},
-        }],
-        'connectors': [],
-    },
-    'groups': [{
-        'id': 'group',
-        'title': 'Group',
-        'order': 0,
-        'rootScreenID': 'screen',
-        'screenIDs': ['screen'],
-    }],
-    'screens': [{
-        'id': 'screen',
-        'title': 'Screen',
-        'groupID': 'group',
-        'groupOrder': 0,
-        'screenOrder': 0,
-        'viewport': {'kind': 'device'},
-        'navigationContainer': 'stack',
-        'frame': {'x': 50, 'y': 50, 'width': 300, 'height': 650},
-        'variants': [{
-            'id': 'default',
-            'title': 'Default',
-            'captureExtent': 'viewport',
-            'imagesByProfile': paths,
-        }],
-        'incomingRouteIDs': [],
-        'outgoingRouteIDs': [],
-    }],
-    'routes': [],
-    'images': images,
-}
-if os.environ.get('FLYOVER_INVALID_MANIFEST') == 'missing-application':
-    del manifest['application']
-data = json.dumps(manifest, sort_keys=True, indent=2)
-(root / 'manifest.json').write_text(data)
-PY
+(cd "$FLYOVER_TEST_ROOT" && python3 -m Tools.Flyover.Tests.Support.flyover_capture)
 if [ -n "${FLYOVER_RACE_DESTINATION:-}" ]; then
     mkdir -p "$FLYOVER_RACE_DESTINATION"
     printf '%s\n' retained >"$FLYOVER_RACE_DESTINATION/retained"

@@ -266,8 +266,9 @@ let targets = [
         self._write_executable(
             self.bin / "git",
             """#!/bin/bash
+if [ "$1" = "-C" ]; then shift 2; fi
 if [ "$*" = "rev-parse HEAD" ]; then
-  printf 'fixture-commit\n'
+  printf '%s\\n' "${FAKE_GIT_SHA:-fixture-commit}"
   exit 0
 fi
 exit 0
@@ -293,6 +294,14 @@ exit 0
 printf 'xcodebuild %s\\n' "$*" >>"$TOOL_LOG"
 if [ "$1" = "test-without-building" ]; then
   env | grep '^TEST_RUNNER_' >>"$TOOL_LOG"
+  if [ -n "${XCODE_TEST_COMMAND:-}" ]; then
+    # Only the forwarded values reach the test process, without Xcode's prefix.
+    settings=()
+    for name in "${!TEST_RUNNER_@}"; do
+      settings+=("${name#TEST_RUNNER_}=${!name}")
+    done
+    env -i PATH="$PATH" "${settings[@]}" "$XCODE_TEST_COMMAND" || exit $?
+  fi
 fi
 if [ "$*" = "-version" ]; then
   printf 'Xcode %s\\nBuild version %s\\n' "${FAKE_XCODE_VERSION:?}" "${FAKE_XCODE_BUILD:?}"
