@@ -184,7 +184,7 @@ private struct SettingsIcon: View {
                 SettingsContent(
                     catalog: SettingsCatalog(updates: true, iconTitle: "App Icon", inspect: true),
                     summary: SettingsSummary(
-                        connection: .current,
+                        connection: .current(.init()),
                         notifications: true,
                         recovered: 2,
                     ),

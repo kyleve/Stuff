@@ -87,20 +87,15 @@ final class DiscussionReader {
     private(set) var versionID = UUID()
     var notice: String? {
         guard let id = lastSubmission else { return nil }
-        if outbox.receipts[id] != nil {
+        let box = outbox
+        if box.receipt(for: id) != nil {
             return "Saved on Mac mini · See Sign-off and completion for publication status"
         }
-        if let issue = outbox
-            .problems[id]
-        {
+        guard let send = box.sends.first(where: { $0.mutation.id == id }) else { return nil }
+        if let issue = send.refusal {
             return issue + " Open Drafts to review the pending send."
         }
-        if outbox.pending
-            .contains(where: { $0.id == id })
-        {
-            return "On this device · Awaiting a receipt from the Mac mini"
-        }
-        return nil
+        return "On this device · Awaiting a receipt from the Mac mini"
     }
 
     var discussion: ReviewDiscussion?

@@ -13,7 +13,7 @@ struct SavedTextSettings: View {
     var body: some View {
         let plans = session.reviews.filter { review in
             let box = session.outbox(review.id)
-            return !box.drafts.isEmpty || !box.pending.isEmpty
+            return !box.drafts.isEmpty || !box.sends.isEmpty
         }
         Form {
             if !session.recoveredText.isEmpty {
@@ -110,7 +110,7 @@ private struct SavedPlanSection: View {
 
     var body: some View {
         Section(title) {
-            Text("\(box.drafts.count) drafts · \(box.pending.count) pending sends")
+            Text("\(box.drafts.count) drafts · \(box.sends.count) pending sends")
             Text(
                 "Copy or sync anything you want to keep. A reset retires pending actions. Forgetting this Mac also removes all local copies.",
             )
@@ -129,8 +129,9 @@ private struct SavedReviewText: View {
             ForEach(box.drafts, id: \.versionID) { draft in
                 Text(verbatim: text(draft)).textSelection(.enabled)
             }
-            ForEach(box.pending) { send in
-                Text(verbatim: send.action.title + "\n" + send.action.body).textSelection(.enabled)
+            ForEach(box.sends) { send in
+                Text(verbatim: send.mutation.action.title + "\n" + send.mutation.action.body)
+                    .textSelection(.enabled)
             }
         }
     }

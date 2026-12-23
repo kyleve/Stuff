@@ -280,7 +280,7 @@
         private func browser(rows: [InboxRow]) -> some View {
             let status = InboxStatus(
                 connection: interrupted ? .interrupted(URLError(.notConnectedToInternet)) :
-                    .current,
+                    .current(.init()),
                 showingSaved: interrupted,
                 page: InboxPage(
                     revision: "saved",
