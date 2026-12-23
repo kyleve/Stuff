@@ -123,7 +123,7 @@ December 23. [Q-30](README.md#q-30) revises the [first 15c proposal](https://git
 ## Progress
 
 - [x] Pin inputs and independent expectations.
-- [ ] Record the Tuist and Nx decisions and limits.
+- [x] Record the Tuist and Nx decisions and limits.
 - [ ] Make real dependencies visible at their owners.
 - [ ] Verify separate walks, independent answers and the handoff.
 
@@ -135,9 +135,21 @@ December 23 at 09:40 Eastern. The owner requested execution on [#814](https://gi
 
 On the clean Mac, `compare_affected --json` reproduced all 4,665 previous rows after excluding Git identities. Only this plan page was new. [The 235 disputes](README.md#what-do-the-235-differences-mean), seven viewer cases and 46 reverse differences remain. `./test --audit-ownership --json` found 4,666 paths, 197 gaps, 85 global inputs and no violations. `tool_tests --list` found 1,230 Python and 163 Ruby cases. Saved both replays and the `install` preview outside Git. Pinned expectations from the [reader inventory](README.md#which-readers-must-the-graph-preserve), generated outputs, independent policy and adjacent negative controls before changing discovery. Of 48 required pairs the proposal missed 19. One of seven negative controls failed because the snapshot builder also selected the site tests.
 
+### Build tool trials
+
+Both trials used `c28f39d94` files in disposable directories on the same Mac. Times are wall seconds for discovery on this machine. They exclude the comparison assertions. Neither tool changes the setup of a preview.
+
+**Keep NativeGraph.** The step 2 command with Tuist 4.200.5 failed in 1.22 s before `tuist install`. The existing SwiftPM and project reader took 0.51 s in the same clean checkout and 0.19 s on repeat. Cloning the prepared local package directory took 0.85 s, excluding any downloads. Its absolute checkout paths initially gave a successful export with only 37 local targets. After correcting the scratch package state, export took 1.63 s then 0.71 and 0.70 s. Removing SFSafeSymbols broke export again. Previews must work before that setup.
+
+After flattening local product aliases and excluding the aggregate test bundle, both paths found the same 61 targets, 31 test bundles including hosted tests, extensions, 226 local links and 1,784 Swift ownership pairs. Both gained one pair under a glob and lost one link after editing a product dependency. Tuist omitted the deleted Flyover example. The reader retained its owner. A before and after check of membership and Swift blobs rejected a changed helper and untracked test for pinned discovery. The untracked test counted in its own local tree. Both settings of `TUIST_PREBUILT_INSTALLER_SITE_FIXTURE` produced a script with empty input and output lists. Export alone cannot identify the HTML dependencies. Adding an export adapter would keep the existing historical reader and [other native consumers](../../Tools/Testing/NativeGraph/README.md) and need checkout validation, path and product normalization and missing-resource recovery.
+
+**Use the small reverse walk.** Installed Nx 24.1.1 with Node 24.22.0 in the trial only. Installation added 91 packages in four seconds. With daemon and cloud disabled, `nx affected -t test --base=<base> --head=<head> --explain` and `--explain=stdout` read nine project definitions, 149 lines including explicit task inputs, dependencies and generated outputs. No task ran. Discovery took 0.44 s cold and 0.15–0.18 s on repeat. A Python walk over the same loaded definitions took 0.36 ms for eleven paths, excluding fact collection. This measures different amounts of work.
+
+The eight isolated edits agreed. Mosaic tests stayed local, production reached Pages, the two InstallerKit consumers followed their respective outputs, `install` reached PublicCommands and Where, and the private Reports and Where tests stayed local. Nx named both the changed input and the producer for the generated examples. Deleting Where's reader and project selected all six surviving test tasks. Nx explained the removed configuration but lost Where as a reader of `install`. A Reports dependency on `install` added only to the index did not appear with `--base=<base>` and the file changed on disk. We would still have to translate the non-JavaScript inputs for each version, preserve removed readers, merge answers and implement the safety checks. The walk costs less to maintain and needs no npm install for classification.
+
 ## Resume point
 
-Compare the two build tool trials against the pinned cases in step 2.
+Expose the inputs and generated outputs at their consumers in step 3.
 
 ## Outcome
 
