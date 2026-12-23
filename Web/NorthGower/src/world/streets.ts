@@ -1,0 +1,165 @@
+import { Color, Group, Vector3 } from 'three';
+import { Faces } from './geometry.ts';
+import { barriers, lamps, lots, randomAt } from './neighbourhood.ts';
+import { bearing, junctions, mix, nearestRoad, offset, roads, segments, type Point } from './roads.ts';
+import { canvas, canvasMap } from './textures.ts';
+import { tiles } from './tiles.ts';
+
+const metal = new Color(0x969b9c), night = new Color(0x252a2d);
+const white = new Color(0xf8f7eb), wood = new Color(0x8b7358);
+const red = new Color(0xd33a20), yellow = new Color(0xe1b340);
+
+function at(p: Point, y: number) {
+    return new Vector3(p.x, y, p.z);
+}
+
+function local(p: Point, angle: number) {
+    return (x: number, y: number, z: number) => at(offset(p, angle, x, z), y);
+}
+
+function mailboxes() {
+    return tiles(lots.filter(h => h.drive), 174, (h, batch) => {
+        if (!h.drive) return;
+        const { kerb, front, width } = h.drive;
+        const angle = bearing(kerb, front);
+        const post = offset(kerb, angle, (width / 2 + 0.91) * (h.door < 0 ? 1 : -1), 1.62);
+        const near = nearestRoad(post);
+        if (near.distance < near.road.width / 2 + 0.49) return;
+        const v = local(post, angle);
+        const geom = batch.surface();
+        const tint = randomAt(h)() < 0.77 ? night : metal;
+        geom.beam(v(0, 0, 0), v(0, 1.09, 0), 0.078, 0.076, wood, 4);
+        geom.beam(v(0, 0.72, 0), v(0, 1.04, -0.34), 0.05, 0.048, wood, 4);
+        geom.beam(v(0, 1.05, 0.1), v(0, 1.05, -0.58), 0.079, 0.079, wood, 4);
+        geom.beam(v(0, 1.246, -0.53), v(0, 1.246, 0.034), 0.139, 0.139, tint, 14);
+        for (const side of [-1, 1]) {
+            const x = side * 0.137;
+            geom.quad(v(x, 1.104, -0.53), v(x, 1.104, 0.034), v(x, 1.25, 0.034), v(x, 1.25, -0.53), tint);
+        }
+        for (const z of [-0.53, 0.034]) {
+            geom.quad(v(-0.137, 1.104, z), v(0.137, 1.104, z), v(0.137, 1.25, z), v(-0.137, 1.25, z), night);
+            for (let j = 0; j < 8; j++) {
+                const tip = (a: number) => v(Math.cos(a) * 0.137, 1.25 + Math.sin(a) * 0.137, z);
+                geom.quad(v(0, 1.25, z), tip(j * Math.PI / 8), tip((j + 1) * Math.PI / 8), v(0, 1.25, z), night);
+            }
+        }
+        geom.beam(v(0.15, 1.2, -0.25), v(0.15, 1.52, -0.25), 0.015, 0.015, red, 4);
+        geom.quad(v(0.15, 1.43, -0.25), v(0.15, 1.43, -0.36), v(0.15, 1.52, -0.36), v(0.15, 1.52, -0.25), red);
+        geom.beam(v(0, 1.38, -0.56), v(0, 1.38, -0.48), 0.018, 0.018, metal, 4);
+    });
+}
+
+function stopSign() {
+    const ctx = canvas(256, 256);
+    ctx.translate(128, 128);
+    for (const [color, radius] of [['#aaa69b', 136], ['white', 134], ['#bc1910', 125]] as const) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+            const angle = (i + 0.5) * Math.PI / 4;
+            ctx.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
+        }
+        ctx.fill();
+    }
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'white';
+    ctx.font = 'bold 78px Arial';
+    ctx.fillText('STOP', 0, 26, 219);
+    return canvasMap(ctx);
+}
+
+function blade(name: string) {
+    const ctx = canvas(512, 80);
+    ctx.fillStyle = '#12448b';
+    ctx.fillRect(0, 0, 512, 80);
+    ctx.strokeStyle = ctx.fillStyle = 'white';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(4, 4, 504, 72);
+    ctx.font = 'bold 49px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText(name, 256, 57, 472);
+    return canvasMap(ctx);
+}
+
+function signs() {
+    const stop = stopSign();
+    const names = new Map([...new Set(roads.map(r => r.name))].map(name => [name, blade(name)]));
+    return tiles(junctions, 213, (node, batch) => {
+        const geom = batch.surface();
+        const approach = node.approaches;
+        if (barriers.includes(node)) {
+            const v = local(node, approach[0].outward);
+            for (const x of [-4, -1, 1, 4]) geom.beam(v(x, 0, 0), v(x, 1.14, 0), 0.08, 0.08, metal, 6);
+            for (let i = -12; i < 12; i++) {
+                const x = i * 0.4;
+                geom.quad(v(x, 0.5, 0), v(x + 0.4, 0.5, 0), v(x + 0.7, 1.08, 0), v(x + 0.3, 1.08, 0),
+                    i % 2 ? white : red);
+            }
+        }
+        if (approach.length < 3 || approach.some(a => a.road.name === 'Turn Lane')) return;
+        const widest = Math.max(...approach.map(a => a.road.width));
+        let named = false;
+        for (const { road, outward } of approach) {
+            if (road.width >= widest && approach.filter(a => a.road.name === road.name).length > 1) continue;
+            const post = offset(node, outward, -road.width / 2 - 1.26, widest / 2 + 3.4);
+            const nearest = nearestRoad(post);
+            if (nearest.distance < nearest.road.width / 2 + 0.35) continue;
+            const v = local(post, outward);
+            geom.beam(v(0, 0, 0), v(0, named ? 2.4 : 3.22, 0), 0.044, 0.044, metal);
+            batch.surface(stop, true).quad(v(-0.39, 1.76, 0.065), v(0.39, 1.76, 0.065),
+                v(0.39, 2.54, 0.065), v(-0.39, 2.54, 0.065), white);
+            if (named) continue;
+            named = true;
+            const blades = new Set<string>();
+            for (const a of approach) {
+                if (blades.has(a.road.name)) continue;
+                const y = 2.64 + blades.size * 0.32;
+                blades.add(a.road.name);
+                for (const side of [-1, 1]) {
+                    const plane = local(post, a.outward + side * Math.PI / 2);
+                    batch.surface(names.get(a.road.name)).quad(
+                        plane(0.95, y, 0.021), plane(-0.95, y, 0.021), plane(-0.95, y + 0.292, 0.021), plane(0.95, y + 0.292, 0.021), white);
+                }
+            }
+        }
+    });
+}
+
+function markings() {
+    const paint = new Faces(), poles = new Faces();
+    for (const { a, b, road, heading } of segments) {
+        if (road.width < 8) continue;
+        for (const side of [-1, 0, 1]) {
+            const x = side * (road.width / 2 - 0.43);
+            const l = x - 0.064, r = x + 0.064;
+            paint.quad(at(offset(a, heading, l), 0.016), at(offset(a, heading, r), 0.016),
+                at(offset(b, heading, r), 0.016), at(offset(b, heading, l), 0.016), side ? white : yellow);
+        }
+    }
+    for (const p of lamps) {
+        const street = nearestRoad(p);
+        const y = p.height;
+        const end = mix(p, street, 0.45);
+        poles.beam(at(p, 0), at(p, y), 0.128, 0.066, metal, 8);
+        poles.beam(at(p, y - 0.57), at(end, y + 0.19), 0.045, 0.031, metal);
+        poles.beam(at(end, y + 0.04), at(end, y + 0.26), 0.26, 0.15, metal, 9);
+    }
+    const group = new Group();
+    const lines = paint.mesh();
+    lines.castShadow = false;
+    group.add(lines, poles.mesh());
+    return group;
+}
+
+export function streets() {
+    const group = new Group();
+    const boxes = mailboxes(), junctionSigns = signs();
+    group.add(markings(), boxes.group, junctionSigns.group);
+    return {
+        group,
+        follow(p: Point) {
+            boxes.follow(p);
+            junctionSigns.follow(p);
+        },
+    };
+}

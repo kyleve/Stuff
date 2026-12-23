@@ -1,7 +1,7 @@
 import outlines from './data/buildings.json' with { type: 'json' };
 import inventory from './data/trees.json' with { type: 'json' };
 import lights from './data/lights.json' with { type: 'json' };
-import { bearing, distance, junctions, mix, nearestRoad, offset, type Point } from './roads.ts';
+import { bearing, clamp, distance, junctions, mix, nearestRoad, offset, type Point } from './roads.ts';
 
 export function randomAt(point: Point) {
     let state = Math.imul(Math.round(point.x * 100), 73856093) ^ Math.imul(Math.round(point.z * 100), 19349663);
@@ -44,11 +44,35 @@ export const lamps = lights.filter(p => {
 // separately so changing one house doesn't reshuffle an entire street.
 type Tree = typeof inventory[number];
 export const trees: Tree[] = [];
+function inside(p: Point, h: Building, clearance: number) {
+    const x = p.x - h.x, z = p.z - h.z;
+    if (Math.abs(x) + Math.abs(z) > h.width + h.depth + clearance * 2) return false;
+    return Math.abs(x * Math.cos(h.yaw) - z * Math.sin(h.yaw)) < h.width / 2 + clearance &&
+        Math.abs(x * Math.sin(h.yaw) + z * Math.cos(h.yaw)) < h.depth / 2 + clearance;
+}
+
+export function clearOfBuildingsAndDrives(p: Point) {
+    for (const h of lots) {
+        if (inside(p, h, 1.2)) return false;
+        if (!h.drive || (h.x - p.x) ** 2 + (h.z - p.z) ** 2 > 95 ** 2) continue;
+        const { front, kerb, width } = h.drive;
+        const dx = front.x - kerb.x, dz = front.z - kerb.z;
+        const t = clamp(((p.x - kerb.x) * dx + (p.z - kerb.z) * dz) / (dx * dx + dz * dz), 0, 1);
+        if (distance(p, mix(kerb, front, t)) < width / 2 + 0.65) return false;
+    }
+    return true;
+}
+
 function plant(t: Tree) {
     const n = nearestRoad(t);
-    if (n.distance > n.road.width / 2 + 1.3) trees.push(t);
+    if (n.distance > n.road.width / 2 + 1.3 && clearOfBuildingsAndDrives(t)) trees.push(t);
 }
 inventory.forEach(plant);
+// The full-grown canopy here is mostly on private lots outside the inventory.
+for (const [x, z, height] of [
+    [-14, 28, 17], [-21, 1, 15], [13, 18, 15], [13, -23, 9],
+    [20, -28, 14], [-7, -8, 10], [3, -38, 13], [31, -44, 16], [2, -63, 18],
+]) plant({ x, z, height, evergreen: false });
 for (const house of lots) {
     const random = randomAt(house);
     if (house.drive) {
@@ -108,10 +132,7 @@ export function blocked(p: Point) {
             Math.abs(z * Math.cos(angle) - x * Math.sin(angle)) < 1.1) return true;
     }
     for (const h of lots) {
-        const x = p.x - h.x, z = p.z - h.z;
-        if (Math.abs(x) + Math.abs(z) > h.width + h.depth + 3) continue;
-        if (Math.abs(x * Math.cos(h.yaw) - z * Math.sin(h.yaw)) < h.width / 2 + 0.8 &&
-            Math.abs(x * Math.sin(h.yaw) + z * Math.cos(h.yaw)) < h.depth / 2 + 0.8) return true;
+        if (inside(p, h, 0.8)) return true;
     }
     for (const pole of lamps) {
         if ((p.x - pole.x) ** 2 + (p.z - pole.z) ** 2 < 0.8) return true;

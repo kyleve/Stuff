@@ -89,7 +89,7 @@ export function onRoad(p: Point): Pose {
     return { ...offset(centre, heading, centre.road.width / 4), heading };
 }
 
-export const home = onRoad({ x: -1, z: 7 });
+export const home = onRoad({ x: 3.6, z: -9.25 });
 
 interface Approach {
     road: Road;

@@ -1,0 +1,73 @@
+import {
+    BackSide, CubeCamera, DirectionalLight, FogExp2, HemisphereLight, LinearMipmapLinearFilter,
+    Mesh, PerspectiveCamera, RepeatWrapping, Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLCubeRenderTarget,
+    type Texture, type WebGLRenderer,
+} from 'three';
+import type { Point } from './roads.ts';
+
+const sun = new Vector3(-0.88, 0.72, 0.38).normalize();
+
+export function daylight(scene: Scene, texture: Texture) {
+    scene.fog = new FogExp2(0xc4d0dc, 0.0045);
+    texture.wrapS = RepeatWrapping;
+    const sky = new Mesh(new SphereGeometry(450, 36, 24), new ShaderMaterial({
+        side: BackSide, depthWrite: false,
+        uniforms: { sky: { value: texture }, sun: { value: sun } },
+        vertexShader: `
+            varying vec3 direction;
+            void main() {
+                direction = position;
+                gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
+                gl_Position.z = gl_Position.w;
+            }`,
+        fragmentShader: `
+            uniform sampler2D sky;
+            uniform vec3 sun;
+            varying vec3 direction;
+            void main() {
+                vec3 d = normalize(direction);
+                float u = (atan(d.z, d.x) - atan(sun.z, sun.x)) / 6.2831853 + 0.595;
+                float v = atan(d.y * 1.71, length(d.xz)) / 1.5707963;
+                vec3 c = texture2D(sky, vec2(u, clamp(v, 0.001, 0.999))).rgb * 1.36;
+                float glare = max(dot(d, sun), 0.0);
+                c += vec3(1.0, 0.78, 0.45) * (0.21 * pow(glare, 32.0) + pow(glare, 880.0));
+                gl_FragColor = vec4(mix(vec3(0.66, 0.73, 0.77), c, smoothstep(-0.035, 0.09, d.y)), 1.0);
+                #include <colorspace_fragment>
+            }`,
+    }));
+    sky.frustumCulled = false;
+    sky.renderOrder = 10;
+    const key = new DirectionalLight(0xffdeb4, 3.68);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    Object.assign(key.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 150 });
+    key.shadow.camera.updateProjectionMatrix();
+    key.shadow.bias = -0.00017;
+    key.shadow.normalBias = 0.019;
+    key.shadow.radius = 2;
+    scene.add(sky, new HemisphereLight(0xd0e2ff, 0x836a52, 1.05), key, key.target);
+
+    // The body catches the actual road, trees and rooftops at driving height.
+    // Only refresh the reflection probe after travelling beyond its immediate surroundings.
+    const target = new WebGLCubeRenderTarget(256, { generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
+    const probe = new CubeCamera(0.15, 440, target);
+    const last = new Vector3(Infinity, 0, Infinity);
+    function follow(p: Point, camera: PerspectiveCamera, renderer: WebGLRenderer) {
+        const aim = camera.getWorldDirection(new Vector3());
+        aim.multiplyScalar(10);
+        aim.x += p.x;
+        aim.z += p.z;
+        aim.y = 0;
+        key.target.position.copy(aim);
+        key.position.copy(aim).addScaledVector(sun, 68);
+        if (Math.hypot(last.x - p.x, last.z - p.z) < 34) return;
+        last.set(p.x, 1.3, p.z);
+        probe.position.copy(last);
+        renderer.shadowMap.autoUpdate = false;
+        probe.update(renderer, scene);
+        renderer.shadowMap.autoUpdate = true;
+        scene.environment = target.texture;
+        scene.environmentIntensity = 1.6;
+    }
+    return { follow, target };
+}

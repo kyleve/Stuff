@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 export default defineConfig({
     output: 'static',
     base: process.env.NORTH_GOWER_BASE ?? '/',
+    trailingSlash: 'always',
     devToolbar: { enabled: false },
     vite: {
         cacheDir: './node_modules/.vite',
