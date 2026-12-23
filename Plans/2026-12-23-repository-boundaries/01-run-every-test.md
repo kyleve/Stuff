@@ -8,6 +8,8 @@
 
 Editing a README on a bottom PR should exercise the same checks as changing a shared library. A main push must get its own results even if the PR was green. Today a Linux setup, a Mac preview, separate web assignments and a prior-run lookup can all reduce the work. Remove those paths. Keep the independently useful proof that the build and workers actually ran the tests.
 
+[Four historical runs](../../CI_COST.md#what-a-full-run-costs) cost $5.10–$5.42 each for native validation alone. This excludes websites, GitHub jobs, additional audience builds and signed archives. Expect higher spend while the base is active.
+
 ## How it works
 
 | Event | GitHub Actions | CircleCI |
@@ -20,7 +22,7 @@ Editing a README on a bottom PR should exercise the same checks as changing a sh
 
 Use GitHub's prospective merge for PR validation. Fetch the matching merge ref on CircleCI and check both parents before running PR code. A moving ref should fail visibly. Let a new PR head cancel superseded PR work. Give main pushes and manual dispatches distinct concurrency groups so each gets a run. Keep all lint on upper PRs, including the Python and web checks. Skip lint regression tests there.
 
-The six protected contexts are **Lint & Formatting**, **Web Checks & Tests**, **Tool Tests**, **Build & Test (macOS)**, **Bumper Bowling** and **iOS CI - 5f599fdc**. Run all models on Linux. Require success in **Tool Tests** even on a timeout or missing result. A model failure must not turn the required job into a successful skip. For the two unsigned installer preflights use the actual PR source with both deployed and proposed controllers. Signing remains exclusive to trusted main.
+The six protected contexts are **Lint & Formatting**, **Web Checks & Tests**, **Tool Tests**, **Build & Test (macOS)**, **Bumper Bowling** and **iOS CI - 5f599fdc**. Run all models on Linux. **Tool Tests** must fail if either the model or tools job fails, times out or reports no result. For the two unsigned installer preflights use the actual PR source with both deployed and proposed controllers. Signing remains exclusive to trusted main.
 
 For example, a README edit in a PR still builds and tests the proposed merge. The two preflights check the separate PR head because that is the source an installable build would use. They exercise non-secret settings without a signing context. An ordinary unlabelled PR gets no signed build. After a push to main the planner requests a fresh archive for every enabled app present at that revision, even for this README edit. Superseded revisions still stop before publication.
 
@@ -42,7 +44,7 @@ Work from the repository root using [the tool contract](../../Tools/AGENTS.md) a
 
 | Scope | Check | Expected result |
 | --- | --- | --- |
-| R-01, R-03 | Exercise workflow triggers with PR, upper, opt-out, push, manual and publication inputs. Compare the six check names with branch protection. Simulate consecutive pushes, an upper PR and failed or unavailable model results. Run `python3 -m Tools.Testing.tool_tests` and `python3 -m unittest discover -s .circleci/Tests`. | No diff-based work. Empty workers are permitted only for a verified empty shard. Simulated signing and failure paths remain covered. |
+| R-01, R-03 | Exercise workflow triggers with PR, upper, opt-out, push, manual and publication inputs. Compare the six check names with branch protection. Simulate consecutive pushes, an upper PR and failed or unavailable model results. Run `python3 -m Tools.Testing.tool_tests` and `python3 -B -m Tools.Testing.run_unittests .circleci/Tests`. | No diff-based work. Empty workers are permitted only for a verified empty shard. Simulated signing and failure paths remain covered. |
 | R-01 | Run `./snapshot-shards check`, `mise exec -- npm run check`, `mise exec -- npm run test:unit --workspaces`, the browser worker and RegionKit tests in the pinned GIS environment. | Every registered workspace, browser project and shard is accounted for. |
 | R-02 | Run the default via command tests with fake processes, `./test --help`, and a real `./test --record never`. Check explicit and invalid scopes as well as model failure. | Default runs the entire model inventory and both iOS schemes. Explicit filters reach the requested scope. No reference changes. |
 | R-01–03 | Run `mise exec -- npm run lint`, `mise exec -- npm run test:lint`, `./shellcheck`, `./swiftformat --lint`, `./sync-agents`, `./sync-agents --check`, `./attribution --check` and `git diff --check`. Inspect hosted PR checks. | Current guidance and all active contracts agree. Record hosted limits separately. |
@@ -55,7 +57,7 @@ For the GIS checks, use a temporary directory as the virtual environment and run
 venv="$(mktemp -d)"
 mise exec python@3.12 -- python -m venv "$venv"
 "$venv/bin/python" -m pip install --only-binary=:all: -r Apple/Apps/Where/RegionKit/Tools/requirements-boundaries.txt
-mise exec -- "$venv/bin/python" -B -m unittest discover -s Apple/Apps/Where/RegionKit/Tools -p 'test_*.py'
+mise exec -- "$venv/bin/python" -B -m Tools.Testing.run_unittests Apple/Apps/Where/RegionKit/Tools
 ```
 
 ## Recovery
@@ -76,6 +78,10 @@ December 23. Removed the main archive filter and the planner’s Mac dependency.
 
 December 23. Removed selection diagnostics and controls. All 37 offline report tests passed using system Python with the unconfigured mise shim removed from PATH. A read-only five-week preview reproduced the published PR economics, workflow costs and GitHub runtime through December 20, including $495.64 across 177 PR checks in the last week.
 
+December 23. Local site runs found 141 workspace cases and two loader cases. Playwright reported 199 passes and five skips in Flyover and 160 passes in Mosaic. The production fixture script reflected a one-line color change on each of its 12 pages. CircleCI validated the static configuration. The first local native run finished both schemes but an edit to the running script broke the trailing summary. The verifier matched all 3,315 unit and 93 snapshot results after conversion and local repartitioning. A second unchanged `./test --record never --review` exited successfully on iPhone 17 with iOS 27.2. It ran the 108 model configurations, 36 architecture tests, 28 macro tests, Flyover command checks and the attribution and backup regressions. Native results contained 3,313 passing units, two operator skips and 93 passing snapshots. Replaying the second run matched 24 unit bundles and 85 snapshot suites across the four workers, including an empty fourth worker. No reference changes.
+
+December 23. Cutover `200e02f32`. Passed 589 Python and 157 Ruby tool tests, 17 GIS tests, 27 CircleCI helper tests, the shard check, lint including eight regression cases, guidance, attribution and diff checks. Review exposed gaps in empty-suite detection, mixed worker attempts and browser discovery. Breaking a fourth workspace's browser script, omitting a test group or mixing job attempts now fails validation. The local replay checks the result files and worker contract. It cannot demonstrate the hosted workspace transfer.
+
 ## Resume point
 
-Complete the shared runner and CI cutover.
+Inspect hosted results and record the publication and limits.
