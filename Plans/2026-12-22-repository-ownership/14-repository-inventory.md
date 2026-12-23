@@ -1,6 +1,6 @@
 # 14 — Read each repository tree once
 
-- Status: executing
+- Status: complete
 - Depends on: [13 · Module boundaries](13-module-boundaries.md#outcome)
 - Shared context: [How a change reaches a runner](README.md#how-a-change-reaches-a-runner)
 
@@ -8,13 +8,13 @@
 
 A PR changes a stylesheet in one site. The target branch has started importing it into InstallerKit since the author branched. The reviewer should see why the installer’s web checks and native snapshots are required, even though searching the PR head for that import turns up nothing.
 
-Today the preview can find the consumer but loses which version supplied the import. Several callers also reconstruct the same inputs. Even a single [Reports preview](README.md#what-gets-read-twice) scans 606 sources twice and parses the workspaces four times. Give each selection command one validated inventory per distinct tree it needs. Use those facts to explain the existing decisions. [Phase 15](15-affected-modules.md) changes how we select modules.
+At the start of 14, the preview found the consumer but lost which version supplied the import. Even a single [Reports preview](README.md#what-gets-read-twice) scanned 606 sources twice and parsed the workspaces four times. Give each selection command one validated inventory per distinct tree it needs. Use those facts to explain the existing decisions. [Phase 15](15-affected-modules.md) changes how we select modules.
 
 ## Which version answers which question?
 
 A **tree** is one version of the files, paths and modes in the repository. Several commits can have identical trees. Their roles still matter. The common ancestor starts the PR diff. The PR head is the author’s commit. The target tip is the revision the PR would merge into. The prospective merge combines those changes.
 
-Automatic PR validation on [GitHub](../../.github/workflows/ci.yml) and [CircleCI](../../.circleci/config.yml) currently targets `main`. Locally, `./test --dry-run` defaults to `origin/main`. Use `./test --dry-run --base <ref>` to compare with another branch. The same rules apply to the selected base.
+After #816, [GitHub](../../.github/workflows/ci.yml) retains basic checks for upper branches in a stack. Full PR test selection on GitHub and [CircleCI](../../.circleci/config.yml) targets `main`. Locally, `./test --dry-run` defaults to `origin/main`. Use `./test --dry-run --base <ref>` to compare with another branch. The same rules apply to the selected base.
 
 A reader is a file or command that uses the changed input. InstallerKit renders HTML for a native snapshot test. Its cache key tracks the files used to generate that HTML in the checkout being tested.
 
@@ -32,7 +32,7 @@ flowchart TD
     N --> Y["Keep head cache inputs"]
 ```
 
-This is the proposed flow for one PR. Each provider verifies its own checkout and results. The arrows omit the other site’s checks. The native snapshot can be required even when the changed stylesheet is absent from its HTML cache key. A stale import can add work. It cannot supply a runnable test that has since been deleted.
+This illustrates one PR. Each provider verifies its own checkout and results. The arrows omit the other site’s checks. The native snapshot can be required even when the changed stylesheet is absent from its HTML cache key. A stale import can add work. It cannot supply a runnable test that has since been deleted.
 
 A local dry run also considers staged files (the Git index) and the working copy, including untracked inputs. The working copy supplies the runnable tests. With `--head`, omit local edits and retain the current manifest checks. A hypothetical `./test --explain PATH` looks only at the working copy.
 
@@ -62,7 +62,7 @@ If a relationship is only a possibility from the existing scanner, label the inf
 
 [Phase 13](13-module-boundaries.md#probe-and-reader-trial) kept ordinary Python and Ruby tools. Both package trials could hide missing dependencies when tests had access to the checkout. Neither eliminated discovery code. Keep adjacent test groups, npm workspaces, native manifests, TLA+ concerns and additive declarations. Do not add package metadata just to make discovery easier.
 
-[Reader discovery](../../Tools/CI/Sources/tool_consumers.py) and [declarations](../../Tools/CI/Sources/ci_declarations.py) each list paths, read Git objects and parse the same workspace data. [Web planning](../../Tools/CI/Sources/web_selection.py) can load an entire source tree just to read the packages. Caching these functions separately would keep three ways to interpret the files. Passing the combined graph to setup would let old imports determine today’s installations.
+[Reader discovery](../../Tools/CI/Sources/tool_consumers.py) and [declarations](../../Tools/CI/Sources/ci_declarations.py) previously listed paths, read Git objects and parsed the same workspace data independently. [Web planning](../../Tools/CI/Sources/web_selection.py) could load an entire source tree just to read the packages. Caching these functions separately would keep three ways to interpret the files. Passing the combined graph to setup would let old imports determine today’s installations.
 
 Instead, share facts at the point where the callers first need the same information.
 
@@ -165,18 +165,50 @@ If selection, setup or the cache inputs differ on an unchanged fixture, stop the
 ## Progress
 
 - [x] Capture the comparison fixtures and expected decisions.
-- [ ] Replace duplicate reads and validate domain facts.
-- [ ] Switch callers, expose origins and retire superseded paths.
-- [ ] Verify, review and publish the implementation.
+- [x] Replace duplicate reads and validate domain facts.
+- [x] Switch callers, expose origins and retire superseded paths.
+- [x] Verify, review and publish the implementation.
 
 ## Execution record
 
 December 22. The owner approved [the reviewed plan](https://github.com/kyleve/Stuff/blob/cea72ca58886e0b1d1dde5aeab7b46577cf170d5/Plans/2026-12-22-repository-ownership/14-repository-inventory.md). At that revision [#814](https://github.com/kyleve/Stuff/pull/814) named `9dc0cfb5-9cd6-4285-8dee-4cbaf08ec14b`. Its review and comment APIs returned no feedback. In a disposable checkout the three local previews and the divergent setup fixture reproduced [all four measurements](README.md#what-gets-read-twice). Retain those decisions for comparison. The incoming web job exited before loading the worker and GitHub reported a conflict with #816.
 
+At 23:15 EST the PR still pointed to `cea72ca58` with no feedback. [The setup fixture](https://github.com/kyleve/Stuff/commit/647a82db3f343c673cb614064175c71ecb84b364) preceded the merge of #816 in `8080d57df`. The merge preserved the stack gates and passed 51 workflow tests. [The implementation](https://github.com/kyleve/Stuff/compare/8080d57dff426cacb831c605a4708d643f6dcf1e...fb0ab67e170a2f1c101d1873db1478dd9f983206) adds the shared reader in `268ab8b39`, resolves consumers in `59aeae47a` and switches local, hosted and verification callers together in `fb0ab67e1`.
+
+### Measured results
+
+Repeated [the same four cases](#1-replay-the-same-inputs) at `cea72ca58` and `fb0ab67e1` on the Mac. Each cell shows calls before → after. The repository grew from 606 to 610 candidate sources per version. Counts measure work within one invocation, without promising a runner time or cost reduction.
+
+| Comparison | Source scans | Workspace parses | Reader graphs |
+| --- | ---: | ---: | ---: |
+| Explain Reports | 2 → 1 | 4 → 1 | 2 → 1 |
+| Explain Environments | 2 → 1 | 4 → 1 | 2 → 1 |
+| Staged reader | 5 → 3 | 9 → 3 | 2 → 2 |
+| Diverged PR setup | 9 → 4 | 9 → 4 | 2 → 1 |
+
+The three local JSON results matched after setting aside the different commits and new origins. Reports ran alone. Environments included PublicCommands and npm. Neither selected a site or a native bundle. Removing the staged import removed its note and JSON link while retaining both affected groups. Only the on-disk Astro import requested npm. The [command tests](../../Tools/Testing/Tests/test_test_selection.py) count scans by version and reject a second byte read of the same working file.
+
+The target-only stylesheet import retained both sites and `ToolsSnapshotTests` alongside both UI bundles. The head cache key was stable and the merged key changed. [CircleCI setup](../../Tools/CI/Tests/test_ci_circleci.py) also verified the merge parents, read four distinct trees without repeating a blob and omitted the unrelated third site. Independent verification still rejects missing work, a different merge and reused attempts.
+
+### Review and design decision
+
+Keep a single [inventory](../../Tools/CI/Sources/ci_inventory.py) per command and distinct queries for reader history and runnable setup. In the staged case, removing the second graph would allow a staged import to select npm for a working copy that does not need it. The two graphs share parsed inputs. Separate processes and provider retries start fresh.
+
+Independent architecture, correctness, state, test design and simplicity reviews found issues in error handling and attribution. The [stability tests](../../Tools/Testing/Tests/test_selection_stability.py) now cover a stage change during discovery, a second edit during fallback, invalid current policy at an identical head or conflicting merge and malformed workspace evidence. The fresh full comparison must run every tool group and helper even when the original diff contained only Swift. The selector and assignment now agree on the pinned Mr Review runner. Historical edges keep deleted inputs, namespace changes and moved workspace names. Incomplete reads cannot rule out a chain.
+
+A counter test initially used a real Reports filename as a fixture. The scanner inferred a reader and expanded one group to five. A dedicated example restored the matched result. Keep this case for [15](15-affected-modules.md#refinement-trigger). Group boundaries and declared shared inputs can address this class of false dependency. Phase 14 retains the conservative scanner.
+
+### Verification
+
+- The six groups in [acceptance](#acceptance-and-verification) ran on the Mac. All 962 Python tests and 43 Ruby tests passed.
+- All 88 CircleCI helper tests passed, including the renderer cache fixtures. The small checkout needed both TLA+ modules after inventory validation moved under the model reader. `mise exec -- npm run lint` and `./test --architecture-only` passed. SwiftPM emitted existing ZIPFoundation and unhandled guidance-file warnings.
+- `./test --audit-ownership --json` covered 4,586 tracked paths. The 169 gaps match [Phase 13](13-module-boundaries.md#boundaries-that-still-widen), with zero violations. The Flyover example retained the native, Python and web suites. The inventory source and the full PR diff selected full coverage without violations.
+- Hosted Linux classification, GitHub verification and CircleCI Mac execution remain separate evidence on [#814](https://github.com/kyleve/Stuff/pull/814/checks). The local comparisons used real Git histories and simulated provider transport. No job, provider, deployment or skip policy changed.
+
 ## Resume point
 
-Integrate #816, switch the readers and compare against step 1.
+Review [#814](https://github.com/kyleve/Stuff/pull/814/checks) for the published revision. Use the matched cases and the Reports fixture when refining [15](15-affected-modules.md). Its implementation awaits separate approval.
 
 ## Outcome
 
-Pending implementation.
+[Phase 14 on #814](https://github.com/kyleve/Stuff/compare/8080d57dff426cacb831c605a4708d643f6dcf1e...fb0ab67e170a2f1c101d1873db1478dd9f983206) meets all four read budgets. A reviewer can trace each dependency to the observed versions in [preview JSON](../../Tools/README.md#testing) and see a short note when a reader exists only outside the execution version.

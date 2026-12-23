@@ -6,7 +6,7 @@ A contributor should be able to create a conventional module, register it with i
 
 [STU-407](https://linear.app/kve/issue/STU-407) tracks this proposal. It follows the [shared selection rollout](../2026-12-21-shared-test-selection/README.md) and [#807](https://github.com/kyleve/Stuff/pull/807). Their verification and rollout records stay with those changes.
 
-**Current work.** [Phase 14](14-repository-inventory.md) proposes reading each version of the repository once inside a selection command. If a test depends on an import found only on the target branch or in staged changes, the preview will say so. [Phase 13](13-module-boundaries.md#outcome) established the boundaries. [15–17](#simplifying-test-selection) cover module selection, assignment and retirement of the old policy.
+**Current work.** [Phase 14](14-repository-inventory.md#outcome) shares repository reads within each command and shows where a dependency came from. A Reports preview now scans the checkout once. [Phase 15](15-affected-modules.md#refinement-trigger) is next for design. It will use the evidence from 14 to distinguish real module dependencies from examples in tests.
 
 ## Execution order
 
@@ -112,7 +112,7 @@ Earlier decisions remain reviewable below.
 
 ## Planning checkpoint
 
-**Phase 14 · executing on [#814](https://github.com/kyleve/Stuff/pull/814).** On December 22 the owner approved [14](14-repository-inventory.md#execution-record) at `cea72ca58`. On `codex/apple-app-ownership` in `8a1a/Stuff`, `trees14` owns the shared reads and declarations, `hosted14` the hosted call sites and `preview14` the explanations. They return changes, checks and limits to the lead for integration, review and publication. The lead reproduced the [baseline](#what-gets-read-twice). Continue from [14’s resume point](14-repository-inventory.md#resume-point). Phases 15–17 remain outlines.
+**Phase 14 · delivered on [#814](https://github.com/kyleve/Stuff/pull/814).** On December 22 the owner authorized [14](14-repository-inventory.md#execution-record) at `cea72ca58`. On `codex/apple-app-ownership` in `8a1a/Stuff`, `trees14` delivered shared reads and declaration checks, `hosted14` the provider and TLA+ changes, and `preview14` the explanations. The lead integrated [the changes](https://github.com/kyleve/Stuff/compare/8080d57dff426cacb831c605a4708d643f6dcf1e...fb0ab67e170a2f1c101d1873db1478dd9f983206), replayed the [baseline](#what-gets-read-twice) and handled review and publication. The [review findings](14-repository-inventory.md#review-and-design-decision) inform 15. Phases 15–17 remain outlines.
 
 **Phase 13 · delivered on [#814](https://github.com/kyleve/Stuff/pull/814).** On December 22 the owner requested execution of [13](13-module-boundaries.md). The lead integrated [the implementation](https://github.com/kyleve/Stuff/compare/e90c1d854fcd18058e636db3d4b8c95fca25e64d...68135e0ed69e86a74b6996b571a456fe967bcf8c) and its [verification](13-module-boundaries.md#execution-record) on `codex/apple-app-ownership` in `8a1a/Stuff`. In that checkout `trial13` reported the packaging comparison, `pages13` delivered assembly, `capture13` delivered export isolation and shared native facts, and `domain13` delivered concern, generator and command boundaries. The lead addressed correctness, architecture, test design and simplicity findings. Check [hosted results](https://github.com/kyleve/Stuff/pull/814/checks) before merge. [STU-407](https://linear.app/kve/issue/STU-407) stays in review. This delivery supplied [14’s refinement trigger](14-repository-inventory.md#refinement-trigger).
 
@@ -378,7 +378,7 @@ How often would both browser suites run? Among the 24 most recent successful PR 
 
 ## Planning horizon
 
-The current horizon is [14](14-repository-inventory.md). [The package trial](13-module-boundaries.md#probe-and-reader-trial) settled how to discover tool groups. [The measurements](#what-gets-read-twice) show where a shared read can replace repeated work without changing selection. Use 14's validated facts to refine [15](15-affected-modules.md), the resulting suite requirements for [16](16-suite-assignment.md) and observed assignments for [17](17-selection-cutover.md). Each later outline names the evidence it needs. The delivery of 01–13 remains recorded below.
+The next plan to refine is [15](15-affected-modules.md#refinement-trigger). [The package trial](13-module-boundaries.md#probe-and-reader-trial) settled how to discover tool groups. [The matched previews](14-repository-inventory.md#measured-results) establish a baseline for deciding which dependencies to follow. Use the resulting suite requirements for [16](16-suite-assignment.md) and observed assignments for [17](17-selection-cutover.md). Each later outline names the evidence it needs.
 
 The December 22 request covered planning, then execution through 12. The addition fixtures in [12](12-ci-configuration.md#execution-record) exercise the completed site and tool conventions together. After #815, the owner reopened the affected selection guarantees within 08, 11 and 12. Other phases retain their original scope.
 
@@ -611,7 +611,7 @@ A separate technical reviewer reproduced the recent job counts and found that a 
 
 ## Review and delivery
 
-Current proposal **Read each repository tree once** · `9dc0cfb5-9cd6-4285-8dee-4cbaf08ec14b` · [planning PR #814](https://github.com/kyleve/Stuff/pull/814) · phase 14. Phases 15–17 remain outlines.
+Current proposal **Read each repository tree once** · `9dc0cfb5-9cd6-4285-8dee-4cbaf08ec14b` · [planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) · [phase 14 delivered](14-repository-inventory.md#outcome). Phases 15–17 remain outlines.
 
 Previous proposal **Select modules and assign complete suites** · `537a8524-a7d5-430c-b0ab-f02857a5234e` · [planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) · phases 13–17. [13](13-module-boundaries.md#outcome) delivered.
 

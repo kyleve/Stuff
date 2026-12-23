@@ -34,7 +34,9 @@ Which dynamic accesses remain after 13? Which are safe to represent with a decla
 
 ## Refinement trigger
 
-Once 14 supplies stable facts, compare the new decision with the current decision for each tracked path and for mixed, deleted and moved inputs. Recreate the removed import and the main-only import in temporary Git histories. Compare reasons, groups, sites, setup, native bundles and model names. Classify differences as a deliberate broader suite, removal of a false dependency, or a defect.
+[Phase 14](14-repository-inventory.md#measured-results) established the matched previews. Recreate the [Reports fixture](14-repository-inventory.md#review-and-design-decision) that looked like a production dependency. Pair it with a test that actually reads another module’s shared input. The first should stay local and the second must retain the real consumer.
+
+Compare the new decision with the current decision for each tracked path and for mixed, deleted and moved inputs. Recreate the removed import and the main-only import in temporary Git histories. Compare reasons, groups, sites, setup, native bundles and model names. Classify differences as a deliberate broader suite, removal of a false dependency, or a defect.
 
 A change to the Flyover example must retain all three readers. A change only to agent guidance must avoid product work unless a product actually reads it. Add a genuine cross-package reader, then deliberately hide it. The second case must block or widen. Never enable narrower selection on an unexplained difference.
 
@@ -52,4 +54,4 @@ The owner accepted module-level granularity on December 22. Some additional inex
 
 ## Resume point
 
-After 14, establish an expected result independent of both selectors for the representative changes. Use it to refine migration and rollback. Implementation has not started.
+Establish an expected result independent of both selectors for the representative changes. Use it to refine migration and rollback. Implementation has not started.
