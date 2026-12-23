@@ -109,7 +109,15 @@ fi
     def select(self, site=None, **flags):
         preview = web_comparison(self.root, {}, {}, full=True, **flags)
         if site:
-            rows = [row for row in preview["proposed"] if row["step"] == site]
+            from Tools.CI.Sources.web_selection import integrations
+
+            shared = integrations([site]) & set(preview["inventory"])
+            preview["integrations"] = sorted(shared)
+            rows = [
+                row
+                for row in preview["proposed"]
+                if row["step"] == site or row["suite"] in shared
+            ]
             preview.update(
                 sites=[site],
                 proposed=rows,
@@ -255,8 +263,6 @@ fi
                 ci_observation.record(suite, "success", env)
                 if suite == "flyover:command":
                     self.assertEqual(overrides["FLYOVER_UNITS_IN_WEB_JOB"], "true")
-                    self.assertEqual(overrides["CI_OBSERVE_SUITES"], "true")
-                    ci_observation.record("flyover:load-atlas", "success", env)
             elif "--workspace" in args:
                 ci_observation.record(f"npm:{args[-1]}:{args[-3]}", "success", env)
 
@@ -301,11 +307,18 @@ fi
 
     def test_dropping_flyover_commands_from_the_inventory_blocks_install(self):
         self.select(web_worker.FLYOVER)
-        for key in ("inventory", "expected"):
+        for key in ("inventory", "expected", "integrations"):
             for suite in ci_observation.FLYOVER:
                 self.setup[key].remove(suite)
         self.assertEqual(self.invoke(), 1)
         self.assertIn("inventory disagrees", self.errors.getvalue())
+        self.assertFalse((self.out / "commands").exists())
+
+    def test_suppressing_the_export_in_both_lists_still_blocks_install(self):
+        self.select(web_worker.FLYOVER)
+        for key in ("expected", "integrations"):
+            self.setup[key].remove("flyover:command")
+        self.assertEqual(self.invoke(), 1)
         self.assertFalse((self.out / "commands").exists())
 
     def test_flyover_browser_failure_preserves_result(self):

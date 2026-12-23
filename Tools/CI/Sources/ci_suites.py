@@ -48,7 +48,6 @@ def _command(suite: str) -> str:
         "xcstrings": "./xcstrings --lint",
         "attribution": "./attribution --check",
         "flyover:command": shlex.join(FLYOVER_COMMAND),
-        "flyover:load-atlas": shlex.join(FLYOVER_COMMAND),
         "attribution:generator": "ruby Apple/Shared/CreditKit/Tools/Tests/generate_attribution_test.rb",
         "backup:upgrader": "ruby Apple/Apps/Where/Tools/Tests/upgrade_backup_test.rb",
         "PeriscopeMacrosTests": "./test --skip-architecture PeriscopeMacrosTests",

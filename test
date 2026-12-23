@@ -450,7 +450,7 @@ if [ "$RUN_HOST_TESTS" = true ]; then
         mise exec -- npm run test:unit --workspace "$site"
         if [ "$site" = Web/Flyover ]; then flyover_units_run=true; fi
     done
-    # The CircleCI web worker runs the Flyover shell and loader for its
+    # The CircleCI web worker runs the Flyover shell and viewer units for its
     # selected site. Local host checks still exercise the real command.
     if [ "${CI_OBSERVE_SUITES:-}" = true ] && [ "${GITHUB_JOB:-}" = test-macos ]; then
         RUN_FLYOVER=false

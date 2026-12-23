@@ -17,6 +17,7 @@ JOB = "Web Checks & Tests"
 SHA = r"[0-9a-f]{40}"
 NUMBER = r"[1-9][0-9]*"
 PACKAGE = r"(?:@[a-z0-9_.-]+/)?[a-z0-9][a-z0-9_.-]*"
+VERSION = 2
 FIELDS = {
     "version",
     "provider",
@@ -80,7 +81,7 @@ def checkout_tree(root, checkout, revision, base=""):
     return tree
 
 
-def _suite_site(suite):
+def _suite_site(suite, *, legacy=False):
     match = re.fullmatch(
         rf"npm:({PACKAGE}):(?:check|test:unit|test:browser:[\w-]+)", suite, re.ASCII
     )
@@ -88,8 +89,10 @@ def _suite_site(suite):
         return match[1]
     from Tools.CI.Sources.ci_observation import FLYOVER, PUBLICATION
 
-    if suite in FLYOVER:
+    if legacy and suite in ("flyover:load-atlas", "flyover:command"):
         return "stuff-flyover-site"
+    if not legacy and suite in FLYOVER:
+        return "integration"
     if suite in (*PUBLICATION, "mosaic:eslint", "mosaic:stylelint"):
         return "stuff-subway-mosaic"
     raise ValueError("Unknown web suite")
@@ -97,13 +100,15 @@ def _suite_site(suite):
 
 def validate_assignment(record):
     """Validate shape and internal consistency, independently of the full catalog."""
+    legacy = isinstance(record, dict) and record.get("version") == 1
+    fields = FIELDS if legacy else FIELDS | {"integrations"}
     _require(
-        isinstance(record, dict) and record.keys() == FIELDS,
+        isinstance(record, dict) and record.keys() == fields,
         "Incomplete web assignment",
     )
     _require(
         type(record["version"]) is int
-        and record["version"] == 1
+        and record["version"] in (1, VERSION)
         and record["provider"] == "circleci"
         and record["environment"] == "macOS"
         and _match(r"[\w.-]+/[\w.-]+", record["repository"])
@@ -129,7 +134,7 @@ def validate_assignment(record):
             ),
             "Invalid main or manual identity",
         )
-    for key in ("inventory", "sites", "expected"):
+    for key in fields & {"inventory", "sites", "expected", "integrations"}:
         values = record[key]
         _require(
             isinstance(values, list)
@@ -137,13 +142,18 @@ def validate_assignment(record):
             and values == sorted(set(values)),
             f"Invalid web {key}",
         )
-    inventory = {suite: _suite_site(suite) for suite in record["inventory"]}
+    inventory = {
+        suite: _suite_site(suite, legacy=legacy) for suite in record["inventory"]
+    }
     selected = set(record["sites"])
+    shared = set(record.get("integrations", []))
+    expected = {suite for suite, site in inventory.items() if site in selected}
     _require(
         inventory
-        and selected <= set(inventory.values())
-        and record["expected"]
-        == [suite for suite, site in inventory.items() if site in selected]
+        and selected <= set(inventory.values()) - {"integration"}
+        and shared
+        <= {suite for suite, step in inventory.items() if step == "integration"}
+        and record["expected"] == sorted(expected | shared)
         and (event != "api" or record["expected"] == record["inventory"]),
         "Incomplete web selection",
     )
@@ -156,6 +166,7 @@ def assignment(preview, **identity):
         "environment": "macOS",
         "version": preview["version"],
         "sites": preview["sites"],
+        "integrations": preview["integrations"],
         "inventory": preview["inventory"],
         "expected": preview["assigned"],
     }
@@ -345,6 +356,7 @@ def verify_attempt(
     """
     validate_assignment(expected)
     validate_assignment(setup)
+    _require(expected["version"] == VERSION, "Stale web assignment version")
     _require(expected == setup, "Setup disagrees with independent selection")
     items = provider_items(workflows)
     _require(

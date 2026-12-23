@@ -12,12 +12,16 @@ mise exec -- npm ci
 ./flyover export
 ./flyover preview --lan
 ./flyover dev
-mise exec -- npm run check
+mise exec -- npm run check --workspace Web/Flyover
+mise exec -- npm run test:unit --workspace Web/Flyover
 bash Apple/Shared/Flyover/Tools/Tests/flyover_test.sh
 python3 -m Tools.Testing.tool_tests --group Flyover --group Web
 mise exec -- npx playwright install chromium webkit
 mise exec -- npm run test:browser --workspace stuff-flyover-site
 ```
+
+The unit suite discovers `tests/*.test.ts`, including [manifest loading and error handling](tests/load-atlas.test.ts).
+The standalone shell regression also runs this suite. When a caller already runs the units, it sets `FLYOVER_UNITS_IN_WEB_JOB=true` to avoid running them twice.
 
 The [workspace manifest](package.json) lists the browser projects and engines in execution order.
 [Playwright](playwright.config.ts) pairs each project with its desktop, portrait or landscape layout.

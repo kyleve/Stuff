@@ -510,7 +510,7 @@ Revisit when the next app needs a change to shared tooling. Trace one change fro
 
 ### Q-19
 
-**Which Flyover regressions belong to the website?** Status is `closed` for R-22. The [command regression](../../Apple/Shared/Flyover/Tools/Tests/flyover_test.sh) builds the viewer and exercises export and recovery. It also launches a [JavaScript test](../../Apple/Shared/Flyover/Tools/Tests/load_atlas_test.js) for the viewer's loading and error behavior. On December 22 the owner chose to put the loader test with the website and run the shell check for exporter and viewer production changes and changes to the check itself. A change to a viewer unit test alone can run the web suite. Daily publishing still exercises real captures. See [the four cases](13-module-boundaries.md#how-does-ci-verify-a-conditional-check).
+**Which Flyover regressions belong to the website?** Status is `closed` for R-22. The [command regression](../../Apple/Shared/Flyover/Tools/Tests/flyover_test.sh) builds the viewer and exercises export and recovery. It also launches a [JavaScript test](../../Web/Flyover/tests/load-atlas.test.ts) for the viewer's loading and error behavior. On December 22 the owner chose to put the loader test with the website and run the shell check for exporter and viewer production changes and changes to the check itself. A change to a viewer unit test alone can run the web suite. Daily publishing still exercises real captures. See [the four cases](13-module-boundaries.md#how-does-ci-verify-a-conditional-check).
 
 ### Q-20
 

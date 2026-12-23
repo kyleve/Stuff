@@ -15,7 +15,7 @@ from Tools.CI.Sources.ci_paths import HELPERS, HELPER_DISCOVERY, tool_checks
 from Tools.repository import repository_root
 
 
-FLYOVER = ("flyover:command", "flyover:load-atlas")
+FLYOVER = ("flyover:command",)
 HOST = ("attribution:generator", "backup:upgrader", "PeriscopeMacrosTests")
 ARCHITECTURE = ("architecture:config", "architecture:rules", "architecture:lint")
 PUBLICATION = (

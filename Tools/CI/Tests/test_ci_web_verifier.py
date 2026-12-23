@@ -85,10 +85,11 @@ class WebVerifierTests(unittest.TestCase):
             creator={"id": CIRCLECI_BOT_ID},
         )
         self.statuses = [dict(status, state="success"), dict(status, state="pending")]
-        site = "stuff-flyover-site"
+        site = "example"
         suite = f"npm:{site}:check"
         self.preview = dict(
-            version=1,
+            version=web.VERSION,
+            integrations=[],
             inventory=[suite],
             sites=[] if empty else [site],
             assigned=[] if empty else [suite],

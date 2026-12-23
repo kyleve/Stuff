@@ -103,8 +103,23 @@ class WebProofTests(unittest.TestCase):
         self.inputs["workflows"]["items"].reverse()
         self.assertEqual(web.verify_attempt(**self.inputs), record)
 
+    def test_historical_export_is_readable_but_cannot_prove_current_work(self):
+        legacy = dict(self.setup, version=1)
+        legacy.pop("integrations")
+        for key in ("inventory", "expected"):
+            legacy[key] = sorted([*legacy[key], "flyover:load-atlas"])
+        web.validate_assignment(legacy)
+        with self.assertRaises(ValueError):
+            web.verify_attempt(**{**self.inputs, "expected": legacy, "setup": legacy})
+        for changes in (
+            {"integrations": []},
+            {"integrations": ["flyover:command"] * 2},
+        ):
+            with self.assertRaises(ValueError):
+                web.validate_assignment(dict(self.setup, **changes))
+
     def test_empty_requires_matching_explicit_empty_setup_and_no_worker(self):
-        empty = dict(self.setup, sites=[], expected=[])
+        empty = dict(self.setup, sites=[], integrations=[], expected=[])
         inputs = dict(
             self.inputs,
             expected=empty,

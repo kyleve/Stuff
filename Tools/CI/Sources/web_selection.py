@@ -81,7 +81,7 @@ def playwright_projects(root: Path, *, revision=None) -> dict[str, tuple[str, ..
 
 
 def _required(packages, projects):
-    from Tools.CI.Sources.ci_observation import FLYOVER, PUBLICATION
+    from Tools.CI.Sources.ci_observation import PUBLICATION
     from Tools.CI.Sources.web_evidence import PACKAGE
 
     required = {}
@@ -104,8 +104,6 @@ def _required(packages, projects):
             isinstance(script, str) and script.strip() for script in scripts.values()
         ):
             raise ValueError(f"Missing workspace validation: {name!r}")
-        if name == "stuff-flyover-site":
-            suites.extend(FLYOVER)
         if name == "stuff-subway-mosaic":
             suites.extend((*PUBLICATION, *SCOPED_LINT))
         required[name] = suites
@@ -167,6 +165,13 @@ def _consumers(trace, tools, packages):
     return chains, sorted(reasons)
 
 
+def integrations(sites):
+    """An integration can have several producers but only one assignment."""
+    from Tools.CI.Sources.ci_observation import FLYOVER
+
+    return set(FLYOVER) if "stuff-flyover-site" in sites else set()
+
+
 def web_comparison(
     root,
     trace,
@@ -181,7 +186,7 @@ def web_comparison(
     """Project an independently computed union onto zero or one proposed worker."""
     from Tools.CI.Sources.ci_observation import PUBLICATION
     from Tools.CI.Sources.ci_suites import _command
-    from Tools.CI.Sources.web_evidence import JOB, WORKFLOW
+    from Tools.CI.Sources.web_evidence import JOB, WORKFLOW, VERSION
 
     if not all(type(flag) is bool for flag in (full, reused, publication, lint)):
         raise ValueError("Expected explicit web ownership flags")
@@ -207,27 +212,34 @@ def web_comparison(
         elsewhere.update(PUBLICATION)
     if lint:
         elsewhere.update(SCOPED_LINT)
-    selected = {suite for site in sites for suite in required[site]}
-    # A worker can omit only suites in its own inventory. A publication test
-    # running under Tool Tests must not also appear as saved web work.
-    inventory = {suite for suites in required.values() for suite in suites} - elsewhere
-    assigned = selected & inventory
-    rows = []
-    for site in sites:
-        for suite in required[site]:
-            if suite in assigned:
-                rows.append(
-                    {
-                        "provider": "circleci",
-                        "environment": "macOS",
-                        "suite": suite,
-                        "job": JOB,
-                        "step": site,
-                        "command": _command(suite),
-                    }
-                )
+    # The active policy still runs the export on test-only viewer edits.
+    # Compare the narrower production boundary without dropping a check.
+    shared = integrations(sites) - elsewhere
+    assigned_by_step = {site: set(required[site]) - elsewhere for site in sites}
+    assigned_by_step["integration"] = shared
+    inventory = (
+        {suite for suites in required.values() for suite in suites}
+        | integrations(required)
+    ) - elsewhere
+    assigned = set().union(*assigned_by_step.values())
+    selected = {suite for site in sites for suite in required[site]} | integrations(
+        sites
+    )
+    rows = [
+        {
+            "provider": "circleci",
+            "environment": "macOS",
+            "suite": suite,
+            "job": JOB,
+            "step": step,
+            "command": _command(suite),
+        }
+        for step, suites in assigned_by_step.items()
+        for suite in sorted(suites)
+    ]
     return {
-        "version": 1,
+        "version": VERSION,
+        "integrations": sorted(shared),
         "sites": sites,
         "full": full or bool(fallback),
         "inventory": sorted(inventory),

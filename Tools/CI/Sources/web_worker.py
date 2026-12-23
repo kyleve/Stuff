@@ -73,6 +73,8 @@ def run(root, env, *args, **overrides):
 
 def verify_checkout(root, setup, env):
     evidence.validate_assignment(setup)
+    if setup["version"] != evidence.VERSION:
+        raise ValueError("Stale web assignment version")
     pr = setup["event"] == "pull_request"
     if (
         sys.platform != "darwin"
@@ -115,7 +117,12 @@ def verify_checkout(root, setup, env):
         publication=inventory.isdisjoint(observation.PUBLICATION),
         lint="mosaic:eslint" not in inventory,
     )
-    if actual["inventory"] != setup["inventory"]:
+    from Tools.CI.Sources.web_selection import integrations
+
+    if (
+        actual["inventory"] != setup["inventory"]
+        or sorted(integrations(setup["sites"]) & inventory) != setup["integrations"]
+    ):
         raise ValueError("Web inventory disagrees with checkout")
 
 
@@ -199,7 +206,6 @@ def execute(root, setup, env):
             "run",
             "flyover:command",
             *FLYOVER_COMMAND,
-            CI_OBSERVE_SUITES="true",
             FLYOVER_UNITS_IN_WEB_JOB=str(
                 f"npm:{FLYOVER}:test:unit" in expected
             ).lower(),
@@ -277,7 +283,7 @@ def main(argv, env):
             record = worker(repository_root(__file__), args, env)
     except (Exception, KeyboardInterrupt) as exc:
         record = dict(
-            version=1,
+            version=evidence.VERSION,
             verified=False,
             error=type(exc).__name__,
             workflow_id=env.get("CIRCLE_WORKFLOW_ID"),
