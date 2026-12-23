@@ -77,7 +77,7 @@ For an authorized interactive browser prototype, read [Browser prototypes with A
 5. After meaningful steps, record progress, actual commands/results, relevant revisions or artifacts, and the resume point.
    Keep concise evidence in tracked files rather than relying on ignored logs or chat.
 6. [Reassess the result](../../../.agents/references/architecture.md#reassess-the-result) when unexpected complexity emerges, after a substantial phase and before completing a plan. At the end of a series trace the whole change across deliveries.
-   Record material decisions in the existing execution record or shared decisions. Revise affected plans before dependent work continues.
+   Link the [decision](../../../Plans/AGENTS.md#structure-and-ownership) from the execution record alongside the evidence. Revise affected plans before dependent work continues.
    Integrate experiment results through the question loop. Resolve routine details within scope; record externally blocked work with its next action.
 7. Use [code-review](../code-review/SKILL.md) for the completed change and github-workflow for publication. Complete plans under the [completion rules](../../../Plans/AGENTS.md#status), recording the outcome and implementation PR or requested local-only handoff.
    Reconcile linked issues through [Linear issue lifecycle](../github-workflow/SKILL.md#linear-issue-lifecycle).

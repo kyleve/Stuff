@@ -70,7 +70,7 @@
 | [Unknown tied to a requirement or decision] | [Observed, inferred, or unresolved. Source path or URL and relevant revision/version.] | [Design decision, constraint, or remaining gap] |
 
 [If external research is unnecessary, state why and cite the repository evidence used.]
-[Record meaningful alternatives and the selected approach in Shared decisions.]
+[Link the resulting decision and the alternatives considered.]
 
 <!-- If a design sketch spans multiple plans, include it here and link to it from those plans. -->
 

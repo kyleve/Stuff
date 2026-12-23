@@ -27,7 +27,7 @@ Record delegation scope and the decisions made within it. Distinguish proposals,
 ## Examine the existing design
 
 Before choosing an approach or ordering deliverables, follow [architecture and prework](../../../../.agents/references/architecture.md#before-choosing-a-design), including early independent input for substantial work.
-In Discovery, use a concrete change to explain any structural obstacle and what prework could eliminate. Record material tradeoffs in Shared decisions and route scope choices through [the question loop](#resolve-questions).
+In Discovery, use a concrete change to explain any structural obstacle and what prework could eliminate. Record material tradeoffs with [the decision](../../../../Plans/AGENTS.md#structure-and-ownership) and route scope choices through [the question loop](#resolve-questions).
 On revision or refinement, revisit assumptions affected by changed requirements, evidence or decisions.
 
 ## Research the unknowns

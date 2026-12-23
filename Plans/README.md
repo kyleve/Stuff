@@ -24,7 +24,7 @@ For example: "Use $planning to plan the backup migration. Publish the plan for r
 The agent starts by discovering requirements and current behavior. For substantial work, an architecture reviewer examines the existing system while the approach is still open.
 If the next ordinary change would require another exception, the agent compares doing the work directly with removing the cause first. Independently verifiable prework can be a numbered plan with its own acceptance checks.
 
-The agent researches material unknowns, asks focused questions and records evidence, assumptions and decisions in the overview.
+The agent researches material unknowns, asks focused questions and records evidence, assumptions and shared decisions in the overview.
 Before marking plans ready, it reviews contradictions, missing requirements, scope additions, and agreement with repository constraints.
 Unresolved decisions remain visible with their impact and next action.
 The overview records the current operation, scope, planning stage, and next action before numbered plans exist.

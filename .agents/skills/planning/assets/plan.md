@@ -109,4 +109,4 @@
 ## Outcome
 
 [Not started. At completion, describe the result and link any deferred backlog items.]
-[For an experiment, record the conclusion, supporting evidence, limitations, and resulting decision. Link affected questions and dependent plan revisions.]
+[For an experiment, record the conclusion, supporting evidence and limitations. Link the resulting decision, affected questions and dependent plan revisions.]
