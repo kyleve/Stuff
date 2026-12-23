@@ -65,12 +65,13 @@ Use the [question register and statuses](../../../../Plans/AGENTS.md#questions) 
 1. Reuse the existing question ID for the same decision. Resolve factual questions from available evidence before asking the user.
    Ask a small batch of remaining questions, with concrete options and trade-offs, prioritizing blockers. Reuse applicable answers.
 2. Record each answer's source and date; link GitHub comments. Mark complete answers `answered`, leaving partial or conflicting answers `open` with the remaining uncertainty.
-3. Integrate through [Apply a revision](revise-plan.md). Link its affected sections and review result before closing the question.
+3. Integrate through [Apply a revision](revise-plan.md). Link the affected sections and the returned review result before closing the question.
+   If closing it removes a blocker, use that review to reassess readiness.
    For a question that no longer applies, record the scope decision that removed it.
    During product discovery, reflect the emerging workflow and consequential assumptions to the user after each answer batch. Ask another focused batch only if material choices remain; no minimum number of questions or rounds is required.
 4. Apply the contract's deferral rules. File work outside the series through todo-triage; keep current-horizon plans blocked where the answer is still required.
    A later question also blocks earlier work that embeds its answer in a model, API, or acceptance criterion. Independently testable groundwork does not bypass that product dependency.
-5. [Review the plan](#review-the-plan) after integration. Reopen invalidated answers or due deferrals, retaining their history; repeat only affected research and review.
+5. Reopen invalidated answers or due deferrals and retain their history. Repeat only the research and review that later changes invalidate.
 6. While input is pending, continue independent work. Do not spin, repeat answered questions, or treat elapsed time as an answer.
    Return unresolved questions with their next actions.
 

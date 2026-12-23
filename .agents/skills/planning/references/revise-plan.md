@@ -12,4 +12,4 @@ This procedure integrates feedback, answers, and execution findings. Its caller 
 5. Label invalidated verification stale and identify checks to repeat. Reset affected progress/status while retaining execution history.
    Material revisions remain `draft` until reviewed, or `blocked` pending a required answer. Unselected outlines remain `outline`.
 6. [Review the plan](develop-plan.md#review-the-plan). During early discovery, review integration into existing sections and record unfinished drafting without claiming readiness.
-   Return integrated, declined, deferred, and unresolved changes with their execution impact. Do not recursively resolve new questions or publish here.
+   Return the review result and list integrated, declined, deferred and unresolved changes with their execution impact. Do not recursively resolve new questions or publish here.
