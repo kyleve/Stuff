@@ -1,6 +1,6 @@
 # State and lifecycle
 
-Compare the states the workflow permits with those the model can represent. If you have to infer phases from flags, optionals or callback order, recommend an [explicit state machine](../../../../.agents/references/modeling-state.md). Show how to make invalid states unrepresentable while keeping independent facts separate.
+Compare the states the workflow permits with those the model can represent. If the model allows an invalid combination, show how to make it unrepresentable. Use the [shared modeling criteria](../../../../.agents/references/modeling-state.md#which-facts-can-coexist) to judge when an explicit state machine helps.
 
 For example, can a delete confirmation appear without a target? Carrying the target in `confirmingDeletion(Item.ID)` lets the view derive visibility from the phase. An unrelated sort preference can still change independently.
 
