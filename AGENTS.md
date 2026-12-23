@@ -20,6 +20,7 @@ Read the matching guidance before design, implementation or review. Read only re
 | Task | Required guidance |
 | --- | --- |
 | Durable plans and substantial ad hoc changes, such as work across owners, new shared abstractions or growing exceptions | [Architecture and prework](.agents/references/architecture.md) |
+| Design, change or review function inputs and results, dependencies, error handling or data formats in any language | [API design](.agents/references/api-design.md) |
 | Design or review coupled state, mutually exclusive outcomes or transitions in any language | [Modeling state](.agents/references/modeling-state.md) |
 | Any Swift source or test change | [Swift conventions](.agents/references/swift-conventions.md) |
 | Build tools, project generation, icons, audiences, metadata, attribution, or architecture enforcement | [Build system](.agents/references/build-system.md) |

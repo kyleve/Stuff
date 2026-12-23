@@ -29,7 +29,7 @@ Use independent subagents when available. Otherwise follow each selected brief s
 
 ## Can a maintainer follow the behavior?
 
-Trace an ordinary use from caller to result. Check that names and [explanations](../../../AGENTS.md#writing) match what happens. For enum decisions, display text and failure injection, see [ordinary path](references/repository-checks.md#ordinary-path).
+Trace an ordinary use from caller to result. Check that names and [explanations](../../../AGENTS.md#writing) match what happens. For exhaustive decisions, display text and failure injection, see [ordinary path](references/repository-checks.md#ordinary-path).
 
 Challenge unnecessary complexity even when tests pass. Check who owns each decision and which transitions flags and callbacks permit. Show how any proposed simplification preserves supported behavior and compatibility. For substantial changes, [reassess the resulting system](../../../.agents/references/architecture.md#reassess-the-result).
 

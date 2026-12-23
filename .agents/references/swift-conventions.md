@@ -7,7 +7,6 @@ Module instructions add local contracts to these repository conventions.
 ### Testing
 
 - Apply [test design](test-design.md) and use Swift Testing (`import Testing`) for unit tests.
-- Do not add tests solely for synthesized equality, hashing, or ordinary stored-property mutation. Preserve custom behavior and persisted or wire-format identity checks.
 - Do not copy authored stylesheet constants into assertions. Follow [Broadway coverage guidance](../skills/building-ui/references/broadway.md) for styling tests.
 - Host views to verify behavior that needs the mounted hierarchy. A view-exists assertion adds no useful coverage to a snapshot-covered surface.
 - Name test files after the behavior or source they cover, such as `FooTests.swift`. A source file does not require a test file. Keep shared fixtures in support files.
@@ -15,10 +14,11 @@ Module instructions add local contracts to these repository conventions.
 - For restartable operations, cover cancelled and superseded completions using the [race guidance](test-design.md#when-setup-overwhelms-the-behavior).
 - Put test/preview-only hooks behind `@_spi(Testing)`, with `#if DEBUG` when release must exclude them. Use the corresponding SPI import.
   Inject small test limits through those hooks or test factories, not production parameters.
-- Test doubles and production implementations conform to the same protocol. Do not add fake-behavior enum branches to production types.
-- Consider seeded, replayable adversarial tests for state machines with many branches.
+- Test doubles and production implementations conform to the same protocol.
 
 ### Types, state, and API design
+
+Apply [API design](api-design.md) with these Swift constraints.
 
 - Shorthand type aliases preserve the final component: `typealias Episode = FlightGroundInference.Episode`. Keep the qualified name when it conflicts locally.
 - Use named structs for multi-field values that escape a function. Tuples are limited to ad-hoc local returns, not properties, collection elements, or public API.
@@ -27,11 +27,8 @@ Module instructions add local contracts to these repository conventions.
 - Group large flat types into nested values and focused child types.
 - Keep identities `Hashable` and domain-specific, including UUID identities. Prefer concrete types or generics; use `AnyHashable` only at heterogeneous or nongeneric boundaries.
   Never use raw strings as identity types.
-- Carry the strongest existing domain type through API/helper boundaries. Unwrap it only at persistence, wire, or system boundaries.
-  If a raw scalar is unavoidable, label its role (`sampleID`, not `id`).
-- Create identity when creating its entity. Represent unavailable persisted/system identity explicitly; never invent a fallback UUID.
+- If a raw scalar is unavoidable, label its role (`sampleID`, not `id`). Never invent a fallback UUID for a missing persisted or system identity.
 - Core/store APIs require explicit arguments. Defaults are limited to SwiftUI convenience initializers or zero values whose omission cannot change semantics.
-  An empty collection that suppresses evidence is not such a default.
 - For `Equatable` stored values, guard `oldValue != newValue` before `didSet` side effects.
 - When deriving a value or choosing behavior from an enum, use an exhaustive `switch`. Name every case, including nested cases that drive the decision. This includes Boolean and optional getters, so a new case requires an explicit choice. Reserve `if case` and `guard case` for extracting a particular event's payload. Use `@unknown default` only for non-frozen external enums.
   [Bumper Bowling](../../.bumper/RULES.md#boolean-enum-decisions) checks simple Boolean fallbacks.
@@ -49,7 +46,7 @@ Module instructions add local contracts to these repository conventions.
 
 - Prefer synthesized `Codable`. Document a custom conformance's reason on the conformance itself.
   The supported exceptions are a single-value wire shape and a composite identity using Where's `WhereStoreURLCodable`/`StoreURL`, never joined `type:value` strings.
-- Persisted formats must survive Swift-side renames. Associated-value enum synthesis persists case names.
+- Associated-value enum synthesis persists case names. Check [format compatibility](api-design.md#which-readers-depend-on-the-format) before renaming them.
   Do not add custom keyed decoding merely to fill missing fields from an older shape; obey the owning module's migration policy.
 - Persist coupled preferences as one encoded domain value. State missing and invalid-value policies at the owning preference.
 

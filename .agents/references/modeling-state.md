@@ -10,6 +10,12 @@ When the response to an event depends on the current phase and readers have to r
 
 Validate external inputs before relying on those guarantees. Where the language cannot enforce a constraint, check it when constructing the value and prevent later writes from breaking it. Keep missing, invalid and empty inputs distinct when they call for different actions.
 
+## What happens when a case is added?
+
+For decisions over a closed set of cases, make an omitted choice visible. For example, adding a [CI selection mode](../../Tools/CI/ci_changes.py) should force a decision about running native tests and allowing reuse. A catch-all answer can silently choose both.
+
+Use exhaustive checks where the language supports them. Otherwise, a test can compare the cases covered by a decision table with the full set declared by the model. Keep the policy for unknown external inputs separate.
+
 ## Who can change the state?
 
 Let the owner expose only legal transitions from the current state. A result can be valid yet belong to an obsolete request. Check that the request is still active before applying it.
@@ -18,7 +24,7 @@ When operations share a resource but finish independently, let each operation ow
 
 ## Can a test supply the facts directly?
 
-Separate the observations, the decision and its effects. Consider the [Ruby simulator registry](../../Tools/Environments/simulator_registry.rb). A saved device is gone and another has its name. Give the policy the [saved claim and current inventory](../../Tools/Environments/Tests/simulator_registry_test.rb). A fake that just reports a stale claim would bypass the comparison.
+Consider the [Ruby simulator registry](../../Tools/Environments/simulator_registry.rb). A saved device is gone and another has its name. Give the policy the [saved claim and current inventory](../../Tools/Environments/Tests/simulator_registry_test.rb). A fake that just reports a stale claim would bypass the comparison.
 
 A deletion decision requires a device ID. A dedicated result or validated constructor could enforce that rule. The [ownership checks](../../Tools/AGENTS.md#mutations) still have to establish that this checkout may delete that device.
 
