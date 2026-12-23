@@ -21,7 +21,7 @@ from Tools.InstallerKit.Fixtures.installer_update_fixtures import (
 )
 from Tools.Pages.Sources import build
 from Tools.repository import repository_root
-from Tools.Web.Sources.astro_site import resolve_mise
+from Tools.Web.Astro.Sources.astro_site import resolve_mise
 
 
 def published(catalog):

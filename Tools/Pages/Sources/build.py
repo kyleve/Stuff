@@ -19,7 +19,7 @@ from Tools.repository import (
     repository_root,
     web_workspaces,
 )
-from Tools.Web.Sources.astro_site import (
+from Tools.Web.Astro.Sources.astro_site import (
     build_environment,
     resolve_mise,
     site_files,

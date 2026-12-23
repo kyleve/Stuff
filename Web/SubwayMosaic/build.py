@@ -7,7 +7,7 @@ import sys
 from urllib.parse import urlsplit
 
 from Tools.repository import MOSAIC_WORKSPACE, repository_root
-from Tools.Web.Sources.astro_site import (
+from Tools.Web.Astro.Sources.astro_site import (
     build_directory,
     build_environment,
     run_build,

@@ -88,7 +88,7 @@ Pages are static: refresh after deployment to see changed status or a newly publ
 The [workflow](../../.github/workflows/installer-pages.yml) assembles the registered sites, adds Flyover from published releases and uploads the complete deployment only after every contribution succeeds.
 `../../Tools/InstallerKit/Sources/installer_site_preview.py` supplies fixture data to the same templates.
 The build uses the Node version in the root `.mise.toml` and dependencies in the root `package-lock.json`.
-Flyover shares this toolchain through `Tools/Web/Sources/astro_site.py`. The sites retain separate configurations, data, and outputs.
+Flyover shares this toolchain through `Tools/Web/Astro/Sources/astro_site.py`. The sites retain separate configurations, data, and outputs.
 The launcher first finds mise through `PATH`, then checks its data directory, the standalone installer location, and Homebrew locations.
 Data directory discovery honors `MISE_DATA_DIR`, then `XDG_DATA_HOME`, with `~/.local/share/mise` as the default.
 This also supports Xcode and snapshot commands with a minimal `PATH`.

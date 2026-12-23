@@ -18,7 +18,7 @@ from Tools.InstallerKit.Sources.installer_inputs import (
     registered_artwork,
 )
 from Tools.CI.Sources.tool_consumers import tool_comparison
-from Tools.repository import TEST_PROJECT_MANIFEST, repository_root
+from Tools.repository import ASTRO_LAUNCHERS, TEST_PROJECT_MANIFEST, repository_root
 
 
 ROOT = repository_root(__file__)
@@ -27,7 +27,7 @@ INPUT_PATHS = (
     ":(exclude)Tools/InstallerKit/Tests",
     "Web",
     "Tools/Tests/Fixtures",
-    "Tools/Web/Sources/astro_site.py",
+    *ASTRO_LAUNCHERS,
     "Tools/repository.py",
     "Tools/Shared/Sources/circleci_pipeline.py",
     "Tools/Shared/CircleCI/Sources/circleci_pipeline.py",

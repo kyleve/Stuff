@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools.Web.Sources.astro_site import (
+from Tools.Web.Astro.Sources.astro_site import (
     astro_command,
     build_directory,
     resolve_mise,
@@ -24,8 +24,13 @@ class AstroMiseResolutionTests(unittest.TestCase):
         )
         for replacement in (
             patch.dict(os.environ, {"PATH": "/usr/bin:/bin"}, clear=True),
-            patch("Tools.Web.Sources.astro_site.Path.home", return_value=self.home),
-            patch("Tools.Web.Sources.astro_site.SYSTEM_MISE_PATHS", self.system_paths),
+            patch(
+                "Tools.Web.Astro.Sources.astro_site.Path.home", return_value=self.home
+            ),
+            patch(
+                "Tools.Web.Astro.Sources.astro_site.SYSTEM_MISE_PATHS",
+                self.system_paths,
+            ),
         ):
             replacement.start()
             self.addCleanup(replacement.stop)
@@ -108,7 +113,7 @@ class AstroWorkspaceTests(unittest.TestCase):
             project.mkdir(parents=True)
             (root / ".build").symlink_to(project)
             with (
-                patch("Tools.Web.Sources.astro_site.SOURCE_ROOT", root),
+                patch("Tools.Web.Astro.Sources.astro_site.SOURCE_ROOT", root),
                 self.assertRaisesRegex(ValueError, "unlinked"),
                 build_directory(project),
             ):
@@ -121,7 +126,7 @@ class AstroWorkspaceTests(unittest.TestCase):
             project = root / "Web/Editor"
             project.mkdir(parents=True)
             with (
-                patch("Tools.Web.Sources.astro_site.SOURCE_ROOT", root),
+                patch("Tools.Web.Astro.Sources.astro_site.SOURCE_ROOT", root),
                 build_directory(project) as first,
                 build_directory(project) as second,
             ):
@@ -143,9 +148,9 @@ class AstroWorkspaceTests(unittest.TestCase):
             for name in ("package.json", "tsconfig.json", "astro.config.mjs"):
                 (site / name).write_text("{}")
             with (
-                patch("Tools.Web.Sources.astro_site.SOURCE_ROOT", root),
+                patch("Tools.Web.Astro.Sources.astro_site.SOURCE_ROOT", root),
                 patch(
-                    "Tools.Web.Sources.astro_site.resolve_mise",
+                    "Tools.Web.Astro.Sources.astro_site.resolve_mise",
                     return_value="/pinned/mise",
                 ),
             ):
@@ -170,7 +175,7 @@ class AstroWorkspaceTests(unittest.TestCase):
     def test_missing_dependencies_report_the_shared_install_command(self):
         with (
             tempfile.TemporaryDirectory() as temporary,
-            patch("Tools.Web.Sources.astro_site.SOURCE_ROOT", Path(temporary)),
+            patch("Tools.Web.Astro.Sources.astro_site.SOURCE_ROOT", Path(temporary)),
         ):
             with self.assertRaisesRegex(ValueError, "mise exec -- npm ci"):
                 astro_command(Path(temporary), Path(temporary), "build")

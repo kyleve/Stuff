@@ -7,6 +7,7 @@ import re
 
 from Tools.InstallerKit.Sources.installer_inputs import INSTALLER_HTML
 from Tools.repository import (
+    ASTRO_LAUNCHERS,
     INSTALLER_WORKSPACE,
     MOSAIC_WORKSPACE,
     checkout_reader,
@@ -16,7 +17,7 @@ from Tools.repository import (
 WEB_INPUTS = {
     ".npmrc",
     ".mise.toml",
-    "Tools/Web/Sources/astro_site.py",
+    *ASTRO_LAUNCHERS,
     "Tools/Web/Sources/prototype.py",
     "prototype",
 }

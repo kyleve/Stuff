@@ -10,7 +10,7 @@ from Tools.InstallerKit.Sources.installer_update_site import (
     build_astro,
     stage_input,
 )
-from Tools.Web.Sources.astro_site import astro_command, build_directory
+from Tools.Web.Astro.Sources.astro_site import astro_command, build_directory
 
 from Tools.InstallerKit.Fixtures.installer_update_fixtures import (
     site_scenarios,

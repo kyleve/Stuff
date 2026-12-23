@@ -37,7 +37,7 @@ class InstallerSnapshotFixtureCacheTests(unittest.TestCase):
         )
         self.write("art/main.png", "light")
         self.write("art/dark.png", "dark")
-        self.write("Tools/Web/Sources/astro_site.py", "# renderer")
+        self.write("Tools/Web/Astro/Sources/astro_site.py", "# renderer")
         self.write(
             "Tools/Testing/NativeGraph/Sources/native_graph.py", "declarations = {}"
         )
@@ -111,7 +111,7 @@ if os.environ.get('FAIL_GENERATOR'):
             "Tools/InstallerKit/Fixtures/installer_update_fixtures.py",
             "art/main.png",
             "art/dark.png",
-            "Tools/Web/Sources/astro_site.py",
+            "Tools/Web/Astro/Sources/astro_site.py",
             "Tests/Project.swift",
         ):
             with self.subTest(name=name):

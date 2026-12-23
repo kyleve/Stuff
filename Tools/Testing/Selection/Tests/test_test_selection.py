@@ -67,6 +67,8 @@ class SelectionPolicyTests(unittest.TestCase):
 
         for path in (
             "Web/InstallerKit/src/components/EmptyState.astro",
+            "Tools/Web/Sources/astro_site.py",
+            "Tools/Web/Astro/Sources/astro_site.py",
             "Tools/InstallerKit/Sources/installer_update_site.py",
             "Tools/InstallerKit/Fixtures/installer_update_fixtures.py",
             "Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py",
@@ -276,11 +278,12 @@ class SelectionCommandTests(SelectionCommandFixture):
         reader = "Tools/Environments/Tests/test_reader.py"
         self.write(report, "# Original")
         self.write(reader, "# Original")
-        self.write("Tools/Web/Sources/astro_site.py", "")
+        self.write("Tools/Web/Astro/Sources/astro_site.py", "")
         self.write("Gemfile", "")
         self.write("Tools/Other/Tests/gems_test.rb", "File.join(ROOT, 'Gemfile')")
         self.write(
-            "Tools/Other/Tests/test_site.py", "import Tools.Web.Sources.astro_site"
+            "Tools/Other/Tests/test_site.py",
+            "import Tools.Web.Astro.Sources.astro_site",
         )
         self.git("add", ".")
         self.git("commit", "-qm", "Two independent groups")
@@ -421,8 +424,8 @@ class SelectionCommandTests(SelectionCommandFixture):
 
     def test_only_the_running_copy_of_a_reports_test_requests_site_setup(self):
         test = "Tools/Reports/Tests/test_site.py"
-        script = "import Tools.Web.Sources.astro_site\n"
-        self.write("Tools/Web/Sources/astro_site.py", "")
+        script = "import Tools.Web.Astro.Sources.astro_site\n"
+        self.write("Tools/Web/Astro/Sources/astro_site.py", "")
         self.write("Gemfile", "")
         self.write("Tools/Other/Tests/gems_test.rb", "File.join(ROOT, 'Gemfile')")
         self.write("Tools/Other/Tests/test_site.py", script)

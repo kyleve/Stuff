@@ -16,7 +16,7 @@ import sys
 import time
 from urllib.parse import urlsplit
 
-from Tools.Web.Sources.astro_site import SOURCE_ROOT, astro_command, resolve_mise
+from Tools.Web.Astro.Sources.astro_site import SOURCE_ROOT, astro_command, resolve_mise
 from Tools.repository import repository_root
 
 

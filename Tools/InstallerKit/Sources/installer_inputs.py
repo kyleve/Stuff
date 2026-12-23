@@ -6,7 +6,7 @@ import json
 from pathlib import Path, PurePosixPath
 
 from Tools.InstallerKit.Sources.installer_apps import registered_presentations
-from Tools.repository import INSTALLER_WORKSPACE
+from Tools.repository import ASTRO_LAUNCHERS, INSTALLER_WORKSPACE
 
 
 INSTALLER_SITE = INSTALLER_WORKSPACE.as_posix() + "/"
@@ -28,7 +28,7 @@ def installer_web_input(path: str, scopes) -> bool:
 SITE_INPUTS = (
     "Tools/InstallerKit/Sources/installer_update_site.py",
     "Tools/InstallerKit/Sources/installer_site_data.py",
-    "Tools/Web/Sources/astro_site.py",
+    *ASTRO_LAUNCHERS,
     "Tools/InstallerKit/Fixtures/installer_update_fixtures.py",
     # A comparison can still include the catalog before it moved out of Tests.
     "Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py",

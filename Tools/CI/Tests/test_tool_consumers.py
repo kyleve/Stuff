@@ -196,13 +196,14 @@ class ToolComparisonTests(unittest.TestCase):
         )
 
     def test_staged_reader_adds_a_group_but_setup_uses_the_running_copy(self):
-        launcher = "Tools/Web/Sources/astro_site.py"
+        launcher = "Tools/Web/Astro/Sources/astro_site.py"
         self.write(launcher, "def build(): pass")
         self.write("Gemfile", "")
         self.write("Tools/Other/Tests/gems_test.rb", "File.join(ROOT, 'Gemfile')")
-        self.write(READER, "from Tools.Web.Sources.astro_site import build")
+        self.write(READER, "from Tools.Web.Astro.Sources.astro_site import build")
         self.write(
-            "Tools/Reports/Tests/test_site.py", "import Tools.Web.Sources.astro_site"
+            "Tools/Reports/Tests/test_site.py",
+            "import Tools.Web.Astro.Sources.astro_site",
         )
         self.git("add", ".")
         self.write("Tools/Reports/Tests/test_site.py", "# Removed on disk")
@@ -212,10 +213,41 @@ class ToolComparisonTests(unittest.TestCase):
             tool_setup(self.root, "Reports"), {"npm": False, "bundler": False}
         )
 
-    def test_tool_setup_uses_the_requested_revision_and_checks_input_modes(self):
-        self.write("Tools/Web/Sources/astro_site.py", "def build(): pass")
+    def test_setup_tracks_the_launcher_in_each_tree_across_a_move(self):
+        original = "Tools/Web/Sources/astro_site.py"
+        moved = "Tools/Web/Astro/Sources/astro_site.py"
         self.write("Gemfile", "")
+        self.write("Tools/Other/Tests/gems_test.rb", "File.join(ROOT, 'Gemfile')")
+        self.write(original, "def build(): pass")
         self.write(READER, "from Tools.Web.Sources.astro_site import build")
+        before = self.tree()
+        self.write(moved, "def build(): pass")
+        both = self.tree()
+        (self.root / original).unlink()
+        self.write(READER, "from Tools.Web.Astro.Sources.astro_site import build")
+        after = self.tree()
+        for revision in (before, after):
+            with self.subTest(revision=revision):
+                self.assertEqual(
+                    tool_setup(self.root, "Reader", revision=revision),
+                    {"npm": True, "bundler": False},
+                )
+                self.assertEqual(
+                    tool_setup(self.root, "Reports", revision=revision),
+                    {"npm": False, "bundler": False},
+                )
+        self.assertEqual(
+            tool_setup(self.root, "Reports", revision=both),
+            {"npm": True, "bundler": True},
+        )
+        result = tool_comparison(self.root, [original, moved], before, after)
+        for path in (original, moved):
+            self.assertEqual(result["chains"][path]["group:Reader"], [path, READER])
+
+    def test_tool_setup_uses_the_requested_revision_and_checks_input_modes(self):
+        self.write("Tools/Web/Astro/Sources/astro_site.py", "def build(): pass")
+        self.write("Gemfile", "")
+        self.write(READER, "from Tools.Web.Astro.Sources.astro_site import build")
         self.write("Tools/Reader/Tests/gems_test.rb", "File.join(ROOT, 'Gemfile')")
         self.git("add", ".")
         self.git(
@@ -230,7 +262,7 @@ class ToolComparisonTests(unittest.TestCase):
         head = self.git("rev-parse", "HEAD")
         self.write(
             "Tools/Reports/Tests/test_site.py",
-            "from Tools.Web.Sources.astro_site import build",
+            "from Tools.Web.Astro.Sources.astro_site import build",
         )
         self.assertEqual(
             tool_setup(self.root, "Reports"), {"npm": True, "bundler": False}

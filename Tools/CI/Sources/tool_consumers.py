@@ -33,6 +33,7 @@ from Tools.CI.Sources.ci_paths import (
     region_input,
 )
 from Tools.repository import (
+    ASTRO_LAUNCHERS,
     FIXTURE_INPUTS,
     FLYOVER_WORKSPACE,
     INSTALLER_WORKSPACE,
@@ -1124,7 +1125,7 @@ def tool_comparison(
 
 def tool_setup(root, selection, *, revision=None, inventory=None):
     """Trace test groups back to the shared Astro launcher and locked gems."""
-    inputs = {"npm": "Tools/Web/Sources/astro_site.py", "bundler": "Gemfile"}
+    inputs = {"npm": ASTRO_LAUNCHERS, "bundler": ("Gemfile",)}
     full = dict.fromkeys(inputs, True)
     if selection == ":empty":
         return dict.fromkeys(inputs, False)
@@ -1132,12 +1133,19 @@ def tool_setup(root, selection, *, revision=None, inventory=None):
         return full
     groups = set(selection.split(" "))
     graph, modes, problems, _ = _graph(
-        inventory or Inventory(root), (revision or ":worktree",), set(inputs.values())
+        inventory or Inventory(root),
+        (revision or ":worktree",),
+        set().union(*inputs.values()),
     )
     if problems or not groups <= graph.inventory.keys():
         return full
     setup = {}
-    for key, path in inputs.items():
+    for key, candidates in inputs.items():
+        # A missing or ambiguous launcher cannot prove which groups skip setup.
+        present = modes[0].keys() & candidates
+        if len(present) != 1:
+            return full
+        path = present.pop()
         endpoints = graph.chains(path)
         consumers = {
             name.removeprefix("group:")

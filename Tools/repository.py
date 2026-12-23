@@ -20,6 +20,12 @@ INSTALLER_WORKSPACE = Path("Web/InstallerKit")
 FLYOVER_WORKSPACE = Path("Web/Flyover")
 MOSAIC_WORKSPACE = Path("Web/SubwayMosaic")
 
+# Compared revisions can include the shared launcher before and after its move.
+ASTRO_LAUNCHERS = (
+    "Tools/Web/Astro/Sources/astro_site.py",
+    "Tools/Web/Sources/astro_site.py",
+)
+
 APP_PROJECT_MANIFEST = Path("Apps/Project.swift")
 TEST_PROJECT_MANIFEST = Path("Tests/Project.swift")
 TEST_SUITES = Path("Tuist/ProjectDescriptionHelpers/TestSuites.swift")

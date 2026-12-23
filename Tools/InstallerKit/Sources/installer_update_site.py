@@ -8,7 +8,7 @@ import sys
 
 from Tools.InstallerKit.Sources.installer_site_data import prepare_site
 from Tools.repository import INSTALLER_WORKSPACE, repository_root
-from Tools.Web.Sources.astro_site import (
+from Tools.Web.Astro.Sources.astro_site import (
     build_directory,
     build_environment,
     run_build,

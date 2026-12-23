@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tempfile
 
-from Tools.Web.Sources.astro_site import astro_command, stage_workspace
+from Tools.Web.Astro.Sources.astro_site import astro_command, stage_workspace
 from Tools.Flyover.Sources.flyover_manifest import validate_artifact
 from Tools.Flyover.Sources.flyover_artifact_access import (
     open_artifact_root,

@@ -21,7 +21,7 @@ from Tools.InstallerKit.Sources.installer_update_site import (
     render_site,
     stage_input,
 )
-from Tools.Web.Sources.astro_site import build_directory, write_site
+from Tools.Web.Astro.Sources.astro_site import build_directory, write_site
 from Tools.repository import repository_root
 from Tools.InstallerKit.Fixtures.installer_update_fixtures import (
     catalog,
@@ -332,7 +332,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             )
             with (
                 patch(
-                    "Tools.Web.Sources.astro_site.subprocess.run",
+                    "Tools.Web.Astro.Sources.astro_site.subprocess.run",
                     return_value=failure,
                 ),
                 redirect_stdout(io.StringIO()) as stdout,

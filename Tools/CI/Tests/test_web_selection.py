@@ -45,6 +45,7 @@ class SiteSelectionTests(unittest.TestCase):
             FLYOVER_ARTIFACT,
             CATALOG,
             "Tools/Web/Sources/astro_site.py",
+            "Tools/Web/Astro/Sources/astro_site.py",
             "package-lock.json",
             "Web/Flyover/package.json",
             "Future/unknown",
@@ -255,10 +256,22 @@ class SiteSelectionTests(unittest.TestCase):
             if site == INSTALLER_SITE:
                 self.assertEqual(result["worker"]["browser_workspaces"], [])
 
+    def test_both_astro_launchers_keep_all_registered_sites(self):
+        for path in (
+            "Tools/Web/Sources/astro_site.py",
+            "Tools/Web/Astro/Sources/astro_site.py",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    self.select(path, kind="owned")["sites"],
+                    sorted(workspaces(self.root)),
+                )
+
     def test_shared_inputs_unknowns_and_missing_graph_widen(self):
         all_sites = sorted(workspaces(self.root))
         for path in (
             "Tools/Web/Sources/astro_site.py",
+            "Tools/Web/Astro/Sources/astro_site.py",
             "package-lock.json",
             "Web/Flyover/package.json",
             "Future/unknown",
