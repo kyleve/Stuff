@@ -93,4 +93,4 @@ Complete on [#814](https://github.com/kyleve/Stuff/pull/814). See the [overview]
 
 ## Outcome
 
-An edit to `Boundaries/Tests/test_europe.py` went from 15 groups, 30 bundles and three sites to the GIS suite with no groups, bundles or sites. The exporter selects RegionKit and offline reproduction. The simplifier and catalog retain eight native bundles. The catalog also retains backup coverage. The separate Python completion check, pinned list and two observed commands account for most of the new production code.
+An edit to `Boundaries/Tests/test_europe.py` went from 15 groups, 30 bundles and three sites to the GIS suite with no groups, bundles or sites. The exporter selects RegionKit and offline reproduction. The simplifier and catalog retain eight native bundles. The catalog also retains backup coverage. The separate Python completion check, pinned list and two observed commands account for most of the roughly 360 net production lines. The audit fell from 183 to 164 gaps.

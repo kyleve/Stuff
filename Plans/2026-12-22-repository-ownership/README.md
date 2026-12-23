@@ -89,7 +89,7 @@ The classifier on #807 looked for a single category covering both edits. The pro
 
 ## Planning checkpoint
 
-**Executing 08–12** — On 2026-12-22 the owner requested five follow-up plans on the existing series, including consistent tool source directories, simple declarations for expensive inference and lightweight checks for simplification. All five plans are ready under the [current revision](#review-and-delivery) in [#814](https://github.com/kyleve/Stuff/pull/814). [Q-14](#q-14) and [Q-15](#q-15) are resolved. On December 22 the owner approved execution through 12. At `b583fb45c` on `codex/apple-app-ownership` in `8a1a/Stuff` the lead owns integration, review, checks and publication on #814. `site8` owns the website inventory and runner in this worktree. `moves9` and `kit10` return rehearsed tooling and RegionKit moves from temporary copies with checks and remaining risks. Integrate them in phase order. `suites11` prepares hosted tool checks in an isolated copy and returns tests to the lead. Continue with [Phase 12](12-ci-configuration.md#resume-point). Phases 01–04 and 06–07 are complete. The [05 cutover](05-weekly-audit.md#cutover) shipped, with [live follow-up](05-weekly-audit.md#resume-point) still open independently. The app-specific [Q-13](#q-13) stays deferred.
+**Phases 08–12 complete** — [#814](https://github.com/kyleve/Stuff/pull/814) implements the [approved revision](#review-and-delivery) on `codex/apple-app-ownership`. [Phase 12](12-ci-configuration.md#execution-record) records the mixed fixture, the actual PR preview, the local checks and the provider validation limit. [STU-407](https://linear.app/kve/issue/STU-407) stays In Review until merge and acceptance. The [Phase 05 live follow-up](05-weekly-audit.md#resume-point) and the deferred app-specific [Q-13](#q-13) remain separate.
 
 **Phase 07a–c complete** — On December 22 the owner requested execution through the end of Phase 07 in [#814](https://github.com/kyleve/Stuff/pull/814). Starting at `9ecbb93ff`, the lead integrated the work on `codex/apple-app-ownership` in `8a1a/Stuff`. `graph7` returned the shared graph, `registry7` returned the signing and registration checks, and `trial7` returned the [paired measurements](07c-focused-native.md#outcome) from an isolated branch. The lead integrated [#813](https://github.com/kyleve/Stuff/pull/813), fixed the issues identified by independent reviewer `review7`, and published the results in #814. The current implementation ends at `610594682`. See the [07a](07a-app-ownership.md#resume-point), [07b](07b-app-registration.md#resume-point) and [07c](07c-focused-native.md#resume-point) handoffs. [STU-407](https://linear.app/kve/issue/STU-407) remains in review pending merge and acceptance.
 
@@ -257,7 +257,7 @@ How often would both browser suites run? Among the 24 most recent successful PR 
 
 ## Planning horizon
 
-The December 22 request extends the planning horizon through 12. All five changes have concrete examples in today's repository. Detail them together so the website and tool conventions can be checked against the eventual job simplification. Execute in order only after a new request. At each handoff recheck the next phase against actual paths, inventories and evidence. Revise affected steps before continuing if the implementation changes a premise.
+The December 22 request covered planning, then execution through 12. The addition fixtures in [12](12-ci-configuration.md#execution-record) exercise the completed site and tool conventions together. The current series has no further authorized implementation phases.
 
 [Phase 07](07-app-requests.md) delivered scoped requests followed by [shared discovery](07a-app-ownership.md#outcome), [one registration](07b-app-registration.md#outcome) and [measured focused execution](07c-focused-native.md#outcome). Further Python and Ruby performance work stays outside this phase.
 
@@ -369,7 +369,7 @@ A separate technical reviewer reproduced the recent job counts and found that a 
 
 ## Review and delivery
 
-Current proposal **Add websites and tools without changing shared CI** · `e18ee4ab-a695-4be5-b671-033b3ab2f093` · [planning PR #814](https://github.com/kyleve/Stuff/pull/814) · phases 08–12. Planning only.
+Current proposal **Add websites and tools without changing shared CI** · `e18ee4ab-a695-4be5-b671-033b3ab2f093` · [planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) · phases 08–12. The owner approved execution after reviewing the five plans at `b583fb45c`.
 
 Previous proposal **Discover apps and verify focused execution** · `c7599829-926d-461e-b376-f47d582db0b3` · [#814](https://github.com/kyleve/Stuff/pull/814) expands the first Phase 07 proposal for 07a–c.
 
@@ -390,3 +390,5 @@ Initial proposal **Repository layout and test ownership** · `ea1f0eb1-19a9-4f72
 Phases 01–04 landed in [#808](https://github.com/kyleve/Stuff/pull/808). Use `./Apple/Apps/Where/install` and `./Apple/Apps/Where/archive` in private scripts. [Phase 05](05-weekly-audit.md#outcome) activates tool groups, site selection and the weekly investigation procedure. CircleCI runs hosted iOS and the selected web suites. GitHub verifies the web assignment, including an empty one.
 
 [Phase 06](06-ci-and-distribution.md#outcome) landed in [#812](https://github.com/kyleve/Stuff/pull/812). Its [first main run](https://github.com/kyleve/Stuff/actions/runs/51179403020) published Where. [Phase 07](07-app-requests.md#outcome) adds requests for individual apps.
+
+[Phases 08–12](12-ci-configuration.md#execution-record) make npm workspaces and adjacent tool tests discoverable without changes to shared CI. RegionKit now checks conversion separately from offline reproduction. For a mixed edit, local and hosted runners combine all known readers before choosing workers. Uncertain inputs retain broader coverage.

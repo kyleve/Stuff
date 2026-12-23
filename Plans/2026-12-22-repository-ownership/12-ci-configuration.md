@@ -1,6 +1,6 @@
 # 12 — Remove duplicated CI configuration
 
-- Status: executing
+- Status: complete
 - Depends on: [11](11-suite-selection.md)
 - Shared context: [Overview](README.md)
 
@@ -57,17 +57,28 @@ On 2026-12-22 the owner approved simplifying shared configuration and checking t
 
 ## Progress
 
-- [ ] Complete the ordered steps and record the [short comparison](README.md#adding-a-project-after-phase-07).
-- [ ] Verify acceptance, review the diff and publish.
+- [x] Complete the ordered steps and record the [short comparison](README.md#adding-a-project-after-phase-07).
+- [x] Verify acceptance, review the diff and publish.
 
 ## Execution record
 
-Planning only. No implementation results yet.
+[04e9a9497](https://github.com/kyleve/Stuff/commit/04e9a9497055142068ece7a7541183cd4d1b90c4) completed the runner changes. The local preview, Actions decision and CircleCI projection agreed in a pinned four-site, sixteen-group checkout.
+
+| Fixture change | Tool Tests | CircleCI web | iOS |
+| --- | --- | --- | --- |
+| Private Probe helper | Probe Python and Ruby | Empty | Skipped |
+| Reports source | Reports Python and empty Ruby | Empty | Skipped |
+| Reports and fourth-site unit test | Same Reports results | Fourth site only, including its phone project | Skipped |
+| Same edits plus the selector | All 16 groups | All four sites, 20 suites | All fixture bundles |
+
+The local mixed run executed the Reports case once and captured one site check and unit command with test doubles. Browser and device work in this fixture was projected. Phase 08 ran a real fourth-site worker. The current PR changes policy, so `./test --dry-run --base origin/main --head HEAD --json` selected all 30 iOS bundles, all 15 real groups, three sites, 13 models and both generator checks. All 87 assignments were unique. The audit retained 164 gaps with no violations.
+
+The complete Python run passed 1,093 cases. The added Markdown reader regression passed in the final 43-case rerun. Ruby passed 161 cases and CircleCI passed 86. The 213 provider and 101 selection cases covered merge, nightly, retry and missing or conflicting evidence. Guidance, attribution, SF Symbols, shard plan, shell, Swift and web/Python lint passed. The local YAML check preserved all job and workflow identities. CircleCI returned HTTP 403 to both validation and processing commands, including validation with the project organization UUID. Check [hosted results](https://github.com/kyleve/Stuff/pull/814/checks) for this revision separately.
 
 ## Resume point
 
-After authorization and the prerequisite delivery, trace Tool Tests from an 11 assignment to its recorded children.
+Complete on [#814](https://github.com/kyleve/Stuff/pull/814). See the [overview](README.md#planning-checkpoint).
 
 ## Outcome
 
-Pending implementation.
+Reports retains the Phase 11 assignment. Neither addition fixture required shared CI edits. Removed the product-specific selection mode and local switch, duplicate setup definitions, command parsing from preview text and the second internal assignment list. Version 1 still carries both keys at serialization. Verification rejects conflicting lists. Historical cost records remain readable. Real scoped lint, production serving and Flyover setup remain explicit. The phase added roughly 16 net production lines after review caught an external tool reading a site and a Markdown test fixture classified as documentation.

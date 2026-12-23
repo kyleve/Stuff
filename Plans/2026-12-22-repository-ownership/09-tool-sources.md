@@ -80,4 +80,4 @@ Complete on [#814](https://github.com/kyleve/Stuff/pull/814). See the [overview]
 
 ## Outcome
 
-The sixteenth group needs no shared routing changes. Editing either the Flyover PNG test or its support file now selects Flyover with zero native bundles and zero sites. Worktree cleanup retains Environments and Shared. Missing readers, policy changes and unverified modes stay broad. The deployed signing controller retains one compatibility entry point.
+The sixteenth group needs no shared routing changes. Editing either the Flyover PNG test or its support file now selects Flyover with zero native bundles and zero sites. Worktree cleanup retains Environments and Shared. Missing readers, policy changes and unverified modes stay broad. The deployed signing controller retains one compatibility entry point. The inventory audit moved from 186 to 183 gaps. Phase 09 added about 160 net production lines, mainly for caller checks and stable entry points.
