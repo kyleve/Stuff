@@ -14,14 +14,18 @@ The owner wants fewer rules to update and no silent gaps. Give reviewers a compa
 
 ## Known design and assumptions
 
-Use the [original discovery snapshot](README.md#which-dependencies-does-the-scanner-find) to measure changes in maintenance cost and the last working selector to validate the cutover. Compare both versions with independently expected outcomes. For a viewer test edit, removing a redundant shell export can be intentional. Losing the same export on a viewer production edit is a defect. A historical comparison must never execute untrusted code with provider credentials.
+Use the [original discovery snapshot](README.md#which-dependencies-does-the-scanner-find) at `4e74ed8fc` to measure changes in maintenance cost. Immediately before switching, pin the last active selector to compare coverage on the same edits. Check the last active selector and its proposed replacement against independently expected outcomes. For a viewer test edit, removing a redundant shell export can be intentional. Losing the same export on a viewer production edit is a defect. A historical comparison must never execute untrusted code with provider credentials.
 
 | Exercise | Evidence to preserve |
 | --- | --- |
 | Reports test, worktree cleanup and a new bilingual tool | Whole affected groups, command contracts, setup, inventory read counts and no shared routing edit |
 | Flyover example and ordinary native edit | All three readers of the example. No new website requirement for an unrelated native change. |
 | Viewer unit edit, viewer production edit, exporter edit and shell check edit | The loader cases run as viewer units. Only the latter three changes require the simulated shell export. A missing required export blocks cutover. |
-| Installer catalog, fourth site and stylesheet imported only on main | Publisher suite once and complete assembled output. Retain the snapshot, verify web on the prospective merge and key the native HTML from the PR head. |
+| Installer catalog builder | Installer consumers and native snapshot, with a changed HTML cache key. |
+| Production edit to an already registered fourth site in isolation | Its own checks and one Pages integration suite. No installer snapshot without a renderer dependency. |
+| Stylesheet imported by InstallerKit only on main | Retain the snapshot, verify web on the prospective merge and key the native HTML from the PR head. |
+| Broken editor with the same local catalog | Installer-only build succeeds unchanged. Combined Pages assembly fails without exposing output. Neither invokes a regression suite. |
+| Local and daily export of the same app | One registered capture per export. Retain artifact validation and keep regression tests in CI. Recheck ordinary `./test` with its default checks. |
 | RegionKit conversion, normalized release, compiler input and shipped resource | Independent conversion, offline and native results for the applicable inputs |
 | TLA+ case, guidance only, mixed change, rename, deletion, invalid declaration and unavailable history | Named checks, applicable skips, violations and explained widening |
 | Reused merge, fresh retry, manual full, nightly and weekly records | Complete current-attempt evidence, correct revision, and historical audit compatibility |
@@ -32,7 +36,7 @@ List each remaining workaround by the behavior that requires it. Can a real supp
 
 ## Refinement trigger
 
-After 16 produces independently verifiable results, compare actual assignments and executed suites on matched changes. For timing, record repeated local preview times and observed provider durations separately. Count changed shared files needed to add a project. Report all added and removed production logic, including work moved outside the baseline, tests and documentation separately. Aim for a net reduction in selection maintenance. If it grows again, identify the cause and reassess with the owner before claiming success.
+After 16 produces independently verifiable results, compare actual assignments and executed suites on matched changes. For timing, record repeated local preview times and observed provider durations separately. Count changed shared files needed to add a project. Rehearse adding, building, testing and publishing it from the updated guide. Remove obsolete commands and duplicate instructions unless a named consumer still depends on them. Report all added and removed production logic, including work moved outside the baseline, tests and documentation separately. Aim for a net reduction in selection maintenance. If it grows again, identify the cause and reassess with the owner before claiming success.
 
 Require a local replay and representative hosted evidence for each changed provider route. Check that the ordinary full safety net remains scheduled for changed main. Treat unavailable runs as pending. Forbid switching on an unexplained omission, missing verifier result or invalid narrowing. Keep the old policy active until its replacement passes, then retire the affected code and compatibility scaffolding in focused commits. Remove comparison-only switches once verified. Preserve historical record readers.
 
@@ -40,11 +44,11 @@ If the new policy drops a required suite, restore full coverage first and revert
 
 ## Requirement references
 
-[US-01–04 and US-06–08](README.md#user-stories) use [R-02–04, R-21 and R-26](README.md#requirements) to measure and safely retire obsolete paths.
+[US-01–04 and US-06–08](README.md#user-stories) use [R-02–04, R-21, R-26 and R-27](README.md#requirements) to measure and safely retire obsolete paths.
 
 ## Not required and explicitly avoided
 
-[X-02–08](README.md#not-required-and-explicitly-avoided) apply. Preserve existing provider and public contracts. Do not remove a real obligation to meet a line count.
+[X-02–08](README.md#not-required-and-explicitly-avoided) apply. Preserve provider contracts and public URLs. Verify the [installer command change](README.md#q-23) against its revised contract. Do not remove a real obligation to meet a line count.
 
 ## Decisions and revisions
 

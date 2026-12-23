@@ -8,7 +8,11 @@
 
 Editing one Flyover example can break Swift, Python and TypeScript tests. Today a source search has to recognize how each test opens the file. A contributor should be able to see those three consumers at the fixture and get a useful failure if a required relationship disappears.
 
-Establish those boundaries before replacing selection. Keep current coverage through the [cutover](17-selection-cutover.md). A moved check needs a working replacement in the same change. A newly proven skip can wait.
+Keep tests, builds and publication separate. Building the installer should still work if the editor's build fails. Publishing an incomplete Pages site must fail. A successful deployment cannot stand in for a test result.
+
+Use [one clear entry point per task](README.md#what-should-a-command-do). For the installer or editor, use its workspace `build` script. Use Pages to assemble those sites. The workflow adds the published Flyover atlases before upload. For a Flyover atlas, use `./flyover export`. Keep implementation helpers internal. Revise existing instructions and examples to teach the chosen path.
+
+Phase 13 stops running regressions inside exports and separates the builds. Keep current test coverage in ordinary validation. A moved check needs a working replacement in the same change. Narrowing the checks a PR requires waits for the [Phase 17 cutover](17-selection-cutover.md).
 
 ## What is a module?
 
@@ -39,7 +43,7 @@ Limit [the trial](README.md#q-22) to one working day, these two groups and two v
 
 Start clean and repeat with the checkout on the search path. Compare the discovered groups, production and test dependencies, steps before the first command, installations, files maintained and production logic that could actually disappear. Run `mise exec -- ruby Tools/Tests/public_command_contract_test.rb` before moving the contract. From outside the checkout, invoke both Reader entry points with the documented setup for each variant. Exercise normal Mac development and dependency-free Linux classification with pinned historical data. Never execute a gemspec, setup hook or a package script to inspect a proposed tree. Keep the GIS environment separate.
 
-Record a result per language. Recommend expansion only if the mutation is caught, existing entry points and early classification still work, and maintained discovery logic shrinks after counting metadata and setup. Record a negative result if a requirement fails. If time or a missing environment prevents a comparison, record the untested case and keep today's layout and conservative checks. Either outcome can finish the trial. Remove prototypes, temporary locks and environments. A rollout needs its own decision before [14](14-repository-inventory.md) relies on package metadata.
+Record a result per language. Recommend expansion only if the mutation is caught, the tools run with documented setup, a clean checkout can classify changes before setup, and maintained discovery logic shrinks after counting metadata and setup. Record a negative result if a requirement fails. If time or a missing environment prevents a comparison, record the untested case and keep today's layout and conservative checks. Either outcome can finish the trial. Remove prototypes, temporary locks and environments. A rollout needs its own decision before [14](14-repository-inventory.md) relies on package metadata.
 
 ## Publishing a fourth site
 
@@ -55,15 +59,41 @@ For example, a fourth workspace could opt in to Pages with the public directory 
 
 Build the full publication each time. The [nine successful runs](README.md#what-gets-published-together) spent a median three seconds rendering the installer and editor together. The catalog and atlas can change without a commit. Reuse would need identities for those inputs as well as the code. Time each contribution before revisiting that tradeoff. Ordinary PRs still select affected suites.
 
-### How does a local build stay offline?
+### Who builds each output?
 
-The [installer command](../../Web/InstallerKit/README.md#production-build) currently promises a complete installer and editor from a local catalog. Retain its arguments, npm entry point, dependency-free help and output behavior. Delegate assembly to the proposed `python3 -m Tools.Pages.Sources.build` with the same catalog, repository, feed URL and output arguments. Keep the installer renderer independent of that command. Pages calls the renderer directly to avoid recursion.
+The [current installer command](../../Web/InstallerKit/README.md#production-build) also builds Subway Mosaic. Preserving that behavior would make every new site's dependencies and failures part of an installer build. [The owner chose](README.md#q-23) to change its output. Use the workspace's `build` script with a local catalog and explicit output directory. It can keep delegating to the existing renderer. Keep help available without setup. There is no compatibility wrapper for the combined build.
 
-Keep the existing two publication steps. First build the installer and ordinary workspaces into private staging. The local `--catalog` path ends here, without calling GitHub. The trusted workflow then runs [Flyover composition](../../Tools/Flyover/Sources/flyover_pages.py) against that tree. It requires `apps/index.html`, writes a landing page even before the first release and checks the final 1 GB limit. Test that step with a fake release service. Only a complete result can reach upload. Keep the returned release tag for retention after a successful deploy.
+| Request with the same local catalog | Output after the change |
+| --- | --- |
+| Installer workspace `build` script, backed by `installer_update_site` | Installer pages, feed, manifests and assets only. No editor, Flyover or Pages discovery. |
+| `python3 -m Tools.Pages.Sources.build` | Installer plus the editor and other registered ordinary sites. Reuse the installer renderer. A site never calls Pages. |
+
+The proposed Pages command accepts the same `--catalog`, `--repository`, `--feed-url` and `--output` arguments. Callers expecting `subway-tile/` switch to Pages. For example, from the repository root with an existing local catalog and two new output paths, compare these proposed builds. Neither launches regression tests.
+
+```sh
+mise exec -- npm run build --workspace stuff-installer-site -- \
+  --catalog "$CATALOG" --repository kyleve/Stuff \
+  --feed-url https://kyleve.github.io/Stuff/updates.json --output "$INSTALLER_OUTPUT"
+python3 -m Tools.Pages.Sources.build \
+  --catalog "$CATALOG" --repository kyleve/Stuff \
+  --feed-url https://kyleve.github.io/Stuff/updates.json --output "$PAGES_OUTPUT"
+```
+
+Keep the existing two publication steps. The trusted workflow supplies `--published-catalog` to Pages. It reads the current feed through InstallerKit and stages the combined build. Then run [Flyover composition](../../Tools/Flyover/Sources/flyover_pages.py) against that tree. It requires `apps/index.html`, writes a landing page even before the first release and checks the final 1 GB limit. Test that step with a fake release service. Only a complete result can reach upload. Keep the returned release tag for retention after a successful deploy.
+
+Move [the deployment-only flag](../../Tools/InstallerKit/README.md) `--published-catalog` to Pages. A retry of the old workflow can check out a newer main and invoke the old command. If InstallerKit still accepted that flag, the retry could upload an installer without the editor. Reject it with a message directing the caller to Pages before reading credentials or writing output.
+
+### Why does capture use the test runner?
+
+Flyover needs a running app for screenshots. [The exporter](../../Tools/Flyover/Sources/flyover_export.py) calls `./test --only` with the registered capture identifier. [The wrapper](../../test) starts its default host and architecture checks before the native filter takes effect. For Where this runs a simulated export inside the real export, followed by viewer units. The [command replay](README.md#what-does-a-flyover-capture-actually-run) shows which checks start before the native capture.
+
+Publishing needs the capture, the right app and commit, the complete manifest, valid images and a checked release bundle. Keep those checks in production. Keep the simulated export, browser, unit, attribution and architecture suites in the validation pipeline. The Pages workflow consumes a verified release. It never initiates capture.
+
+For both local export and daily capture, pass `--skip-host-tests --skip-architecture --only <registered identifier>` at the exporter's built-in `./test` call. Restrict this to artifact production. Preserve the existing `--only <identifier>` arguments for custom capture runners. Leave ordinary `./test` behavior intact. The shared snapshot scheme may still build other fixtures. This change isolates test execution.
 
 ## How does CI verify a conditional check?
 
-Today [web verification](../../Tools/CI/Sources/web_evidence.py) expects every selected site to run every suite attached to it. It assigns the publication cases to Subway Mosaic. A fourth site could need the same check with no editor change. A viewer test edit should be able to run the Flyover units without an export. Neither case fits that rule.
+In PR tests, [web verification](../../Tools/CI/Sources/web_evidence.py) expects every selected site to run every suite attached to it. It assigns the publication cases to Subway Mosaic. A fourth site could need the same check with no editor change. A viewer test edit should be able to run the Flyover units without an export. Neither case fits that rule.
 
 Separate each site's own suites from shared integration checks. Preserve the whole required set through assignment. Use these examples as independent expectations for the proposed policy. Keep current coverage active for comparisons until 17.
 
@@ -80,12 +110,15 @@ At setup, use data from the pinned trees to require the suite. Never import test
 
 From the repository root, take one verified commit per change below. Split independent moves further when helpful. Include callers, named tests, selection, observations and affected guidance with each move.
 
-1. **Establish evidence.** Save the ownership audit, expected suites and setup for the edits below. Run the bounded trial. Document which modules can be validated without executing candidate code. Keep trial code out of production.
+1. **Establish evidence.** Save the ownership audit, expected suites and setup for the edits below. For each command in scope, identify its caller, inputs, outputs and side effects. Flag surprising work and obsolete aliases. Run the bounded trial. Document which modules can be validated without executing candidate code. Keep trial code out of production.
 2. **Allow additional consumers.** Extend [declaration validation](../../Tools/CI/Sources/ci_declarations.py) compatibly. Version 1 names native bundles. Version 2 adds generator suites. Add the smallest data-only form for discovered tool groups and website suites. Validate names against each tree's own registrations. Preserve inherited additions, both sides of a move, full checks on policy edits (including the new policy readers) and rejection of invalid or linked declarations. No commands, job names or removals. Connect the Flyover fixture and test the missing-reader case.
 3. **Put the nine catalogs with InstallerKit.** Move [the builders](../../Tools/Tests/Fixtures/installer_update_fixtures.py) to `Tools/InstallerKit/Tests/Fixtures/`. Keep one source for the preview, Python tests, TypeScript and [snapshot generator](../../Tools/Tests/Fixtures/installer_update_site_snapshots.py). Update the [native input mapping](../../Tools/Testing/Sources/test_selection.py) and [HTML digest](../../.circleci/installer_snapshot_fixture.py) together. The latter excludes ordinary InstallerKit tests. Add shared paths to the resolved digest input set after the Git exclusion. Another positive path in the same Git query would still be excluded. Use [registered artwork](../../.github/installer-apps.json) for both selection and rendering inputs, preserving optional apps and monograms.
 4. **Move viewer tests to the viewer.** Port both [loader cases](../../Apple/Shared/Flyover/Tools/Tests/load_atlas_test.js) to the site's `tests/*.test.ts` discovery. Update [the shell test](../../Apple/Shared/Flyover/Tools/Tests/flyover_test.sh), local invocation and [observed children](../../Tools/CI/Sources/ci_observation.py) together. Replace the separate loader result with evidence from the unit suite. Running the shell check on its own must still run viewer units. Daily publication retains real capture. Apply the [evidence migration](#changing-what-the-verifier-expects) with this move and again when moving Pages.
-5. **Give Pages one assembly command.** Add `Tools/Pages/Sources/`, adjacent tests and module docs. Move the editor build into its workspace with the [offline handoff](#how-does-a-local-build-stay-offline) in the same commit. Discover opted-in sites from validated npm metadata. Use a fixed build interface, with no arbitrary command in the registration. Keep catalog and atlas access in trusted steps. Pass only needed inputs and environment to all renderers, including InstallerKit. Validate each output before reading bytes. Reject links, unsafe or overlapping paths, collisions, missing output and failed builds before the final rename.
-6. **Connect the existing workflow.** Update [the build job](../../.github/workflows/installer-pages.yml) without changing its identity, main and dispatch gates, concurrency, one install, upload by attempt, freshness checks or post-deploy retention. Move both named publication tests and the omitted incomplete-editor case into the Pages suite. Migrate local, hosted and weekly evidence in that commit. Keep InstallerKit-only previews and snapshots independent of other sites.
+
+   Separately, isolate [both capture paths](#why-does-capture-use-the-test-runner) at their common caller. Update [export tests](../../Tools/Flyover/Tests/test_flyover_export.py), [command fixtures](../../Tools/Testing/Tests/test_xcode_command_contracts.py), the shell runner contract, `./test --help` and [test guidance](../../.agents/skills/running-tests/SKILL.md#architecture-and-host-checks). The exception applies to producing an artifact. Normal test runs still own those checks. This split can land with the new coverage in 13. It does not depend on changing affected selection.
+
+5. **Give Pages one assembly command.** Add `Tools/Pages/Sources/`, adjacent tests and module docs. Introduce the editor's workspace build and [Pages command](#who-builds-each-output) alongside the live path. Keep the existing caller functional until step 6. Discover opted-in sites from validated npm metadata. Use the standard build script and guard against test or publish hooks in the build lifecycle. Keep catalog and atlas access in trusted steps. Pass only needed inputs and environment to all renderers, including InstallerKit. Validate each output before reading bytes. Reject links, unsafe or overlapping paths, collisions, missing output and failed builds before the final rename.
+6. **Connect the existing workflow.** Switch [the build job](../../.github/workflows/installer-pages.yml) to Pages without changing its identity, main and dispatch gates, concurrency, one install, upload by attempt, freshness checks or post-deploy retention. In the same commit, remove the editor and deployment flag from the InstallerKit command. Migrate the deployment tests to Pages, including catalog read failures, retired history, the two named publication checks and the incomplete-editor case. Keep installer rendering and feed tests with InstallerKit. Update the tool and workspace instructions. Migrate local, hosted and weekly evidence in that commit. Keep InstallerKit-only previews and snapshots independent of other sites.
 7. **Remove repeated ownership rules.** Use [RegionKit's folder rule](../../Apple/Apps/Where/RegionKit/Tools/Boundaries/Inputs/.ciconfig) for offline generation and [the compiler source list](../../Apple/Apps/Where/RegionKit/Tools/Artwork/sources.json) for Swift. Keep conversion, shared `tiny_wkb.rb`, European data and shipped resources covered. Move concern naming and path validation from [CI paths](../../Tools/CI/Sources/ci_paths.py) to TLA. Keep each existing manifest and its expected failures. Separate public command contracts from unrelated Shared checks without losing any cases.
 8. **Remove circular imports before following modules.** Trace CI, Testing, InstallerKit and TLA imports again. Let domain owners expose facts such as registered artwork. Factor reusable tree and documentation predicates into [repository facts](../../Tools/repository.py). [Archive planning](../../Tools/InstallerKit/Sources/installer_dependencies.py) must obtain native facts without importing local selection or CI routing. Pass discovered registrations into declaration validation. Keep provider routing and local runner policy downstream of these facts. Record any cycle that remains for conservative treatment in [15](15-affected-modules.md). Avoid a new bucket of unrelated shared helpers.
 
@@ -121,10 +154,13 @@ mise exec -- ruby Apple/Apps/Where/RegionKit/Tools/generate-regions.rb --check
 ./test ToolsSnapshotTests --review
 ./test FlyoverTests
 ./test RegionKitTests
+./sync-agents
 ./check-agents
 ./shellcheck
 mise exec -- npm run lint
 ```
+
+For the two capture paths use the built-in runner. Leave `FLYOVER_CAPTURE_RUNNER` unset so the fixture exercises `./test`. Extend the fake Xcode command to emit a [valid atlas](../../Tools/Flyover/Tests/Support/flyover_test_support.py) in staging. Use one clean 40-character commit ID for both Git command forms, the atlas and daily bundle. Test the custom runner's two arguments separately.
 
 | Requirement | Exercise | Required result |
 | --- | --- | --- |
@@ -132,23 +168,26 @@ mise exec -- npm run lint
 | R-22 | Repeat the [declaration-only example](#what-would-prove-a-declaration-works) with the rule present only on the base tip, prospective merge or local index. Drop one assigned group. | The applicable comparisons include both consumers. No documentation shortcut or stale reuse loses them. An omitted consumer blocks validation. |
 | R-22 | Edit the Flyover example. Rename it across a boundary. Remove a reader declaration and try an invalid name. | All three readers covered. Lost evidence widens or fails. Invalid names block. Loader cases execute under site discovery. Suppressing a required export fails verification. |
 | R-22 | Regenerate all nine scenarios. Change a builder, unrelated test, each registered icon and a site style used by the installer. | Preview, website and native references agree. Each real HTML input changes the digest. A private test alone leaves it stable. |
-| R-23 | Build a fourth site in a fixture, using both URL bases, an empty and a populated catalog, with and without an atlas. Run all three migrated cases and add a fourth by discovery. | No shared routing edits. One setup, timed builds, complete feed and asset links, one publication suite and one artifact. No token reaches an ordinary builder. |
+| R-27 | Replay [the capture fixture](README.md#what-does-a-flyover-capture-actually-run) via local export and the daily worker. Compare with ordinary `./test --only` on the same identifier. Simulate a failed capture and corrupt atlas. | Each export requests the capture once with its directory and profiles. Neither runs the shell, viewer units, architecture or attribution. The ordinary test keeps its checks. Invalid output cannot replace a prior release. |
+| R-23 | Build a fourth site in a fixture, using both URL bases, an empty and a populated catalog, with and without an atlas. Run every migrated case and add one by discovery. | No shared routing edits. One setup, timed builds, complete feed and asset links, one publication suite and one artifact. No token reaches an ordinary builder. |
 | R-23 | Delete one original case before discovery, leaving the rest green. Separately, suppress a result after discovery. | The independent behavior check catches the first loss and the execution check catches the second. |
-| R-23 | Run the documented offline build outside the checkout with GitHub unavailable. In workflow fixtures, distinguish an absent catalog branch from a damaged catalog or failed fetch. | Offline output contains installer and editor. Only a verified first publication permits an empty catalog. A valid atlas tag reaches retention. |
+| R-23, R-27 | Run both [offline commands](#who-builds-each-output) with the same catalog and GitHub unavailable. Repeat with a broken editor build. Exercise the underlying Python module too. | Installer output stays identical with no editor directory. Only Pages attempts the editor and fails on its error. No regression suite runs during either build. |
+| R-23 | In workflow fixtures, distinguish an absent catalog branch from a damaged catalog or failed fetch. | Only a verified first publication permits an empty catalog. A valid atlas tag reaches retention. |
+| R-27 | Replay the previous workflow's exact `--published-catalog` command against the new checkout with a fake feed. Run the new workflow command against the checkout before Pages existed, simulating rollback. | Both incompatible pairs fail before fetching data or producing uploadable output. A fresh run with matching versions builds the complete site. |
 | R-23 | Try duplicate mounts, traversal, links, missing index, partial writes, a fourth site exceeding the combined budget, stale retry and failed deploy. | No incomplete upload or stale deployment. No retention after a failure. |
 | R-22, R-23 | Generate records for the [four cases](#how-does-ci-verify-a-conditional-check), full and empty runs. Test each Pages assignment route. Remove a child, duplicate it and substitute an old attempt in turn. | Valid records agree across both providers. Corrupt records fail. The weekly reader can still read earlier runs. |
 | R-22 | Replace boundary data, edit the shared decoder, a compiler Swift input, a shipped resource, a concern helper and the model runner separately. | Offline check for the release, both generator checks for shared code, applicable native consumers, one whole concern for its helper and all concerns for runner edits. Compare current and historical concern paths in fixtures. Preserve isolated capture and expected failures. |
-| R-22 | Replay the worktree cleanup edit and the command tests. Compare the group graph and deliberately omit one child. | The contract still executes. No lost tests or provider import from shared facts. Missing results fail. Record remaining conservative work. |
+| R-22 | Replay the worktree cleanup edit and the command tests. Compare the group graph and deliberately omit one child. | The command contract checks the chosen interface, including help before setup. No lost tests or provider import from shared facts. Missing results fail. Record remaining conservative work. |
 
 Review changed setup against [the tools contract](../../Tools/AGENTS.md). Run `./attribution` for any retained dependency change. Keep active documentation and plan links current through moves.
 
 ## Recovery
 
-If a move loses a consumer or a receipt, retain broad execution and revert the move with its caller and evidence changes. Discard failed staging and restart from a fresh directory. Keep the last complete deployment intact. A retry must pass existing freshness checks. Stop for [protocol review](../../.agents/skills/planning/references/develop-plan.md#assess-protocol-verification) if deployment authority or retry ordering would change.
+If a move loses a consumer or a receipt, retain broad execution and revert the move with its caller and evidence changes. Roll back the Pages caller and installer output change together so a deployment can never omit the editor. After a mismatched retry, start a fresh run with the matching workflow and checkout. Discard failed staging and restart from a fresh directory. Keep the last complete deployment intact. A retry must pass existing freshness checks. Stop for [protocol review](../../.agents/skills/planning/references/develop-plan.md#assess-protocol-verification) if deployment authority or retry ordering would change.
 
 ## User stories and requirements
 
-[US-02, US-06 and US-07](README.md#user-stories) use [R-22](README.md#requirements) for enforceable module ownership. [US-02 and US-08](README.md#user-stories) use [R-23](README.md#requirements) for complete publication.
+[US-02, US-06 and US-07](README.md#user-stories) use [R-22](README.md#requirements) for enforceable module ownership. [US-02 and US-08](README.md#user-stories) use [R-23](README.md#requirements) for complete publication. [US-06 and US-08](README.md#user-stories) use [R-27](README.md#requirements) to separate a build from tests and deployment.
 
 ## Not required and explicitly avoided
 
@@ -156,12 +195,12 @@ If a move loses a consumer or a receipt, retain broad execution and revert the m
 
 ## Decisions and revisions
 
-December 22. [Q-16 through Q-21](README.md#q-16) record the owner's choices and the Pages recommendation. [Q-22](README.md#q-22) limits the package work to the comparison above.
+December 22. [Q-16 through Q-21](README.md#q-16) record the owner's choices and the Pages recommendation. [Q-22](README.md#q-22) limits the package work to the comparison above. [Q-23](README.md#q-23) replaces the initial plan to keep the old combined installer output. [Q-24](README.md#q-24) confines both local export and daily capture to artifact production and validation. [Q-25](README.md#q-25) removes the assumption that every previous command spelling is a requirement.
 
 ## Progress
 
 - [ ] Capture the baseline and packaging evidence.
-- [ ] Verify shared inputs, the viewer test move and Pages assembly.
+- [ ] Verify shared inputs, the viewer test move, capture isolation and Pages assembly.
 - [ ] Verify generator, model and tool boundaries.
 - [ ] Review the completed change and record the implementation PR.
 

@@ -86,6 +86,8 @@ The classifier on #807 looked for a single category covering both edits. The pro
 ## Review focus
 
 - [One more website](13-module-boundaries.md#publishing-a-fourth-site) — Can it join Pages without changing the installer, gaining a token or risking a partial deployment?
+- [Build scope](13-module-boundaries.md#who-builds-each-output) — Can a broken editor block an incomplete Pages deployment while the installer still builds on its own?
+- [Capture](13-module-boundaries.md#why-does-capture-use-the-test-runner) — Does each real export run only the selected capture while ordinary test runs retain their checks?
 - [Boundaries](13-module-boundaries.md#what-is-a-module) — If a test starts consuming another module's fixture, what prevents a silent skip?
 - [One inventory](14-repository-inventory.md#known-design-and-assumptions) — Can an import present only on main still select its consumer without accidentally running tests that exist only on main?
 - [Retirement](17-selection-cutover.md#refinement-trigger) — What evidence would justify deleting the old scanners and what would stop the switch?
@@ -109,7 +111,7 @@ Earlier decisions remain reviewable below.
 
 ## Planning checkpoint
 
-**Phases 13–17 · planning complete on [#814](https://github.com/kyleve/Stuff/pull/814).** On December 22 the owner requested a plan after reviewing the selector at `4e74ed8fc`. The lead integrated [the six ownership decisions](#q-16) and [a bounded package trial](#q-22) on `codex/apple-app-ownership` in `8a1a/Stuff`. [13](13-module-boundaries.md#resume-point) is ready. [14–17](#simplifying-test-selection) remain outlines pending evidence from their predecessors. No implementation was requested. Await an execution request before starting the trial. [STU-407](https://linear.app/kve/issue/STU-407) remains in review.
+**Phases 13–17 · planning complete on [#814](https://github.com/kyleve/Stuff/pull/814).** On December 22 the owner requested a plan after reviewing the selector at `4e74ed8fc`. On `codex/apple-app-ownership` in `8a1a/Stuff`, the lead integrated [the ownership decisions](#q-16), [a package trial](#q-22) and the subsequent [separation of builds, tests and publishing](#what-should-a-command-do). [13](13-module-boundaries.md#resume-point) is ready. [14–17](#simplifying-test-selection) are outlines to refine from their predecessors' results. Await an execution request. [STU-407](https://linear.app/kve/issue/STU-407) remains in review.
 
 **Selection correction complete on [#814](https://github.com/kyleve/Stuff/pull/814).** After the owner requested review under #815 and authorized fixes, the lead merged main at `b30d39f9b` on `codex/apple-app-ownership` in `8a1a/Stuff`. `web_readers` returned reader discovery and `mixed_local` returned local dispatch with their tests. The lead integrated and reviewed [the shared decision](#when-one-site-changes-another) in `7346949f9` and `b40f639f6`. See the [verification record](12-ci-configuration.md#execution-record) and [hosted checks](https://github.com/kyleve/Stuff/pull/814/checks) before merge.
 
@@ -175,6 +177,7 @@ Earlier decisions remain reviewable below.
 | R-24 | Reuse immutable facts once per distinct tree and invocation. Keep separate historical, runnable and provider identities. | US-01, US-03 | [14](14-repository-inventory.md) |
 | R-25 | Select modules and whole test groups or bundles. Project required suites onto existing runners with independent evidence. | US-01, US-03, US-07 | [15](15-affected-modules.md), [16](16-suite-assignment.md) |
 | R-26 | Retire redundant policy, measure the net production change and justify any broader work with matched cases. | US-04, US-06 | [17](17-selection-cutover.md) |
+| R-27 | Give each command one predictable job. Build a single site independently. Keep regression suites in test runs. Capture and publication verify the inputs and artifacts they need. | US-06, US-08 | [13](13-module-boundaries.md), [16](16-suite-assignment.md), [17](17-selection-cutover.md) |
 
 ## Not required and explicitly avoided
 
@@ -241,6 +244,20 @@ On December 22, nine of the twelve latest `installer-pages.yml` runs on main thr
 | 105 s | 53 s | 3 s | 25 s | 13 s |
 
 The joint render step ranged from three to four seconds. These timings exclude deployment and measure neither site alone. A new release catalog or atlas can arrive without a source change. Reusing outputs by commit alone could publish an old release, and a partial cache hit could still require dependency installation.
+
+### What does a Flyover capture actually run?
+
+The [daily workflow](../../.github/workflows/flyover-daily.yml) asks [the capture worker](../../Tools/Flyover/Sources/flyover_ci.py) to run `./flyover export` for each registered app. [Export](../../Tools/Flyover/Sources/flyover_export.py) invokes [the test wrapper](../../test) with `--only` and the registered identifier. This filter selects the native capture. The wrapper runs its default checks before that filter takes effect.
+
+On December 22 at `0c33f7ac7` the lead ran three commands against the same [command fixture](../../Tools/Testing/Tests/test_xcode_command_contracts.py). Use the Where snapshot bundle name in its test project, the [registered capture identifier](../../.github/flyover-apps.json) and an export directory. Log Swift and the Flyover shell check with stand-ins alongside the fixture's fake Xcode and mise. Vary only the flags before `--only`.
+
+| Flags for the same capture | Architecture commands | Flyover shell | Attribution test | Matching capture filter and directory |
+| --- | ---: | ---: | ---: | --- |
+| None | 3 | 1 | 1 | Yes |
+| `--skip-host-tests` | 3 | 0 | 0 | Yes |
+| `--skip-host-tests --skip-architecture` | 0 | 0 | 0 | Yes |
+
+The [real shell check](../../Apple/Shared/Flyover/Tools/Tests/flyover_test.sh) also invokes the loader and viewer units. The fixture measured command dispatch only. It did not run those tests or take screenshots. The capture still builds the shared snapshot scheme, which may prepare installer HTML. Changing what the scheme builds is a separate decision.
 
 ### What still causes unexpected work?
 
@@ -350,6 +367,12 @@ The December 22 request covered planning, then execution through 12. The additio
 Phase 06 landed in #812. The five original phases have implementation detail. On December 22 the owner authorized the switch immediately after merging #808. Check the first ordinary PR, changed-main nightly and scheduled report on the new model as they arrive. The [phase 05 resume point](05-weekly-audit.md#resume-point) owns this follow-up.
 
 ## Shared decisions
+
+### What should a command do?
+
+On December 22 the owner asked us to reconsider inherited behavior throughout 13–17. Start with what a caller is trying to do. A build consumes inputs and produces an artifact. A test command checks behavior. An export creates content. Pages assembles a complete site, and the trusted workflow deploys it.
+
+For each changed command, choose one documented way to request the operation. Keep an old name, flag or adapter only when an identified caller still needs it. Update the callers, examples, help and tests in the same change. A test of an old spelling can change. A test that prevents incomplete publication still needs an owner. Preserve coverage, public URLs, credentials and verifiable results. These constraints have consequences beyond the command itself.
 
 ### How a change reaches a runner
 
@@ -503,7 +526,25 @@ Revisit when the next app needs a change to shared tooling. Trace one change fro
 
 Q-16 through Q-22 blocked the corresponding steps of 13. The owner answered them on December 22. They closed that day after [review](#plan-review) of the integrated decisions, [acceptance checks](13-module-boundaries.md#acceptance-and-verification) and their use in 14–17. The package trial itself is still ahead.
 
+### Q-23
+
+**Should a local installer build include Subway Mosaic?** Status is `closed` for R-27 after [review](#plan-review). On December 22 the owner chose installer-only output from the existing command. The initial draft preserved the [documented combined output](../../Web/InstallerKit/README.md#production-build). Move the [combined build to Pages](13-module-boundaries.md#who-builds-each-output). Migrate its workflow and document the changed output for anyone calling the old command directly.
+
+### Q-24
+
+**Which export paths should run regression tests?** Status is `closed` for R-27 after [review](#plan-review). On December 22 the owner chose to isolate both local and daily exports. The [command replay](#what-does-a-flyover-capture-actually-run) showed that filtering native tests left host and architecture checks active. [Both exports](13-module-boundaries.md#why-does-capture-use-the-test-runner) retain capture and artifact validation. Ordinary tests keep their existing responsibilities.
+
+### Q-25
+
+**How much compatibility should shape the design?** Status is `closed` for R-27 after [review](#plan-review). On December 22 the owner prioritized [predictable responsibilities](#what-should-a-command-do) over preserving commands and documentation that grew organically. The [package comparison](13-module-boundaries.md#should-each-tool-become-a-package) checks the cost of getting started. [Cutover](17-selection-cutover.md#refinement-trigger) checks whether old entry points are still justified.
+
 ## Plan review
+
+December 22 revision of `0c33f7ac7`. Q-23–25 blocked the corresponding command decisions until [13](13-module-boundaries.md), [16](16-suite-assignment.md) and [17](17-selection-cutover.md) were revised and rechecked. They closed on December 22. Phase 13 is ready and 14–17 remain outlines.
+
+- Independent reader `capture_reader` prompted a clearer distinction between separating builds in 13 and changing PR selection in 17. The revised examples show the two outputs, the required result for a mixed edit and the two comparison baselines. Recheck clarified which actions need setup.
+- Independent technical reviewer `capture_technical` checked the capture flags, test fixtures and deployment handoff. A retry can run old workflow code against new main. The plan moves the deployment flag to Pages and tests incompatible revisions in both directions. Recheck confirmed the repair. The lead clarified that the workflow adds Flyover after offline assembly.
+- The [command replay](#what-does-a-flyover-capture-actually-run) used stand-ins. Both proposed shell examples parse in Bash and Zsh. No real export, release, deployment or trial ran.
 
 On December 22 the lead reviewed the series against `4e74ed8fc`, including [13](13-module-boundaries.md) for execution and 14–17 for scope, dependencies and refinement. Phase 13 is ready. The four outlines depend on the preceding results.
 

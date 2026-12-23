@@ -10,7 +10,9 @@ A reviewer sees one explanation of what must run. Local development, GitHub and 
 
 ## User stories and requirements
 
-A production edit to Subway Mosaic and an edit to the Pages publisher both require the Pages integration suite. Count it once per required environment. If GitHub Tool Tests covers it, the web worker can omit that copy. The verifier must still find the suite's results from Tool Tests for this attempt. Deleting one required child result must fail verification even if the enclosing job passed.
+A PR changes Subway Mosaic and the Pages publisher together. Both edits require the same Pages integration suite. In this example GitHub Tool Tests runs it once and the CircleCI web worker runs the editor checks. The verifier must find the Pages test results from Tool Tests for this attempt. A green site build or an earlier attempt cannot replace a missing result.
+
+A second run is necessary only when the suite requires another environment. For example, testing the viewer in Chromium does not cover a required WebKit project.
 
 ## Known design and assumptions
 
@@ -30,9 +32,11 @@ For the [stylesheet imported only on main](README.md#when-one-site-changes-anoth
 
 A mixed change takes the union before assignment. An explicit check for a required environment survives deduplication. A local command preview and a hosted receipt have different meanings. An unavailable preview cannot silently remove known local checks.
 
+Keep [test assignment separate from publication](13-module-boundaries.md#who-builds-each-output). A successful Pages build proves that the sites assembled. It cannot supply a missing Pages integration test result. A passing simulated export cannot substitute for the real atlas. The publisher still validates its release and assembled artifact, independently of the PR's results.
+
 ## Questions and learning needed
 
-Use the [job catalog](../../Tools/CI/ci-validation-jobs.json), [observations](../../Tools/CI/Sources/ci_observation.py), current weekly report fixtures and both providers' actual results to identify consumers of the current output keys. Which keys must survive at the serialization boundary? Validate old records without rebuilding legacy decisions inside the selector.
+Use the [job catalog](../../Tools/CI/ci-validation-jobs.json), [observations](../../Tools/CI/Sources/ci_observation.py), current weekly report fixtures and both providers' actual results to identify consumers of the current output keys. Which keys have a real external reader? Prefer one documented interface and migrate internal callers together. Validate old records without rebuilding legacy decisions inside the selector.
 
 ## Refinement trigger
 
@@ -42,7 +46,7 @@ Before cutover, rehearse the existing checks for trusted main reuse, a supersedi
 
 ## Requirement references
 
-[US-01, US-03 and US-04](README.md#user-stories) use [R-02–04, R-09–10, R-20–21 and R-25](README.md#requirements) for consistent, verifiable execution.
+[US-01, US-03 and US-04](README.md#user-stories) use [R-02–04, R-09–10, R-20–21 and R-25](README.md#requirements) for consistent, verifiable execution. [US-06 and US-08](README.md#user-stories) use [R-27](README.md#requirements) to keep publishing outside test assignment.
 
 ## Not required and explicitly avoided
 
