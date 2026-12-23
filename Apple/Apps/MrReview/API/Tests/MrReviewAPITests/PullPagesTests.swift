@@ -45,6 +45,42 @@ private func review(_ count: Int, archives: [PullArchive]? = nil) -> PullReview 
     )
 }
 
+@Test func firstPageFromAnOlder0013ServiceLeavesArchiveSupportUnknown() throws {
+    let saved = Data("""
+    {
+        "repository": {
+            "id": "repo", "name": "example/project", "account": "reviewer",
+            "registration": "C966BA8B-F88F-48DA-91B2-183D7BF028F9"
+        },
+        "metadata": {
+            "summary": {
+                "id": {"repository": "example/project", "number": 4},
+                "title": "Snapshots", "baseRef": "main", "headRef": "topic",
+                "base": "base", "head": "head", "draft": false, "state": "OPEN"
+            },
+            "stack": []
+        },
+        "base": "base", "mergeBase": "merge", "head": "head", "focus": [], "plans": [],
+        "page": {
+            "request": {
+                "id": {"repository": "example/project", "number": 4},
+                "registration": "C966BA8B-F88F-48DA-91B2-183D7BF028F9",
+                "comparison": "comparison", "offset": 0
+            },
+            "total": 1,
+            "files": [{
+                "id": "0", "status": "D", "additions": 0, "deletions": 1,
+                "old": {"path": "gone-0", "mode": "100644", "oid": "old", "rawPath": "Z29uZS0w"}
+            }]
+        }
+    }
+    """.utf8)
+    let start = try JSONDecoder().decode(PullReviewStart.self, from: saved)
+    let decoded = try PullInventory(start).review()
+    #expect(decoded.archives == nil)
+    #expect(decoded.diff == review(1).diff)
+}
+
 @Test func comparisonPreservesArchiveAvailabilityAcrossServiceUpgrades() throws {
     let archive = PullArchive(
         series: "example",
@@ -57,6 +93,8 @@ private func review(_ count: Int, archives: [PullArchive]? = nil) -> PullReview 
     for groups: [PullArchive]? in [nil, [], [archive]] {
         let input = review(1, archives: groups)
         let bytes = try JSONEncoder().encode(PullReviewStart(input))
+        let fields = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        #expect((fields["archives"] as? [Any])?.count == groups?.count)
         let start = try JSONDecoder().decode(PullReviewStart.self, from: bytes)
         let decoded = try PullInventory(start).review()
         #expect(decoded.archives == groups)

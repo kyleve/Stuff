@@ -14,49 +14,15 @@ func requireMessage(_ value: String) throws {
 
 extension DiscussionActor {
     var isOwner: Bool {
-        if case .owner = self {
-            return true
+        switch self {
+            case .owner: true
+            case .agent: false
         }
-        return false
     }
 
     var name: String {
         switch self {
             case let .owner(name), let .agent(name): name
-        }
-    }
-}
-
-extension DiscussionAction {
-    var recordID: String? {
-        switch self {
-            case let .post(_, _, _, _, _, id, _), let .guide(_, _, _, _, _, _, id, _, _): id
-            case let .reply(id, _, _, _, _), let .transfer(id, _, _, _, _), let .cancel(id, _, _),
-                 let .startEdit(id, _, _), let .reconcile(id, _, _), let .resolve(id, _),
-                 let .reopen(
-                     id,
-                     _,
-                 ),
-                 let .reattach(id, _, _), let .adopt(id, _, _), let .decline(id, _, _),
-                 let .withdraw(id, _, _, _), let .queueEdit(id, _), let .evidence(id, _, _, _): id
-        }
-    }
-
-    var text: String? {
-        switch self {
-            case let .post(_, text, _, _, _, _, _), let .reply(_, _, _, _, text),
-                 let .guide(_, text, _, _, _, _, _, _, _), let .evidence(_, _, text, _),
-                 let .reconcile(_, _, text), let .adopt(_, _, text), let .decline(_, _, text),
-                 let .withdraw(_, _, text, _): text
-            case .transfer, .cancel, .startEdit, .resolve, .reopen, .reattach, .queueEdit: nil
-        }
-    }
-
-    var target: DiscussionAnchor? {
-        switch self {
-            case let .post(anchor, _, _, _, _, nil, _), let .reattach(_, _, anchor): anchor
-            case let .guide(anchor, _, _, _, _, _, _, _, _): anchor
-            default: nil
         }
     }
 }
