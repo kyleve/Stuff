@@ -8,6 +8,8 @@ A contributor should be able to create a conventional module, register it with i
 
 **The selection redesign is paused.** In [15d](15d-module-inputs.md#which-test-would-we-have-skipped), changing one Flyover color broke a temporary InstallerKit test. The trial selector skipped that test before the build could enforce any restrictions. The live policy and [15c comparison](15c-dependency-graph.md#outcome) both caught it. Neither changed. [16 and 17](#planning-horizon) await a fresh decision.
 
+[Lessons from the experiment](LESSONS.md) separate the layout conventions worth keeping from the evidence needed to skip a test.
+
 ## Execution order
 
 | Phase | What a contributor gets |
@@ -126,6 +128,8 @@ Earlier decisions remain reviewable below.
 - [Weekly reporting](05-weekly-audit.md#5-add-weekly-evidence-to-the-existing-tables) — Can retries, previews or a lost report inflate the apparent savings?
 
 ## Planning checkpoint
+
+**December 23 · retrospective.** After the 15d decision the owner asked to [record the lessons](LESSONS.md) here and carry the layout changes separately from `main`. That work preserves main’s selection behavior. It does not resume 16 or 17.
 
 **Phase 15d · complete on [#814](https://github.com/kyleve/Stuff/pull/814).** The owner requested execution on December 23 at `a86493425`. The lead on `codex/apple-app-ownership` in `8a1a/Stuff` ran the disposable trial, verified the [negative result](15d-module-inputs.md#outcome) and owns publication and [STU-407](https://linear.app/kve/issue/STU-407). [Next decision](15d-module-inputs.md#resume-point).
 
