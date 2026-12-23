@@ -9,7 +9,7 @@ import unittest
 
 from Tools.repository import repository_root
 
-from Tools.Testing.test_selection import (
+from Tools.Testing.Sources.test_selection import (
     Graph,
     declarations,
     read_package,

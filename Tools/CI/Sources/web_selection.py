@@ -11,7 +11,7 @@ from Tools.repository import INSTALLER_WORKSPACE
 
 def _reader(root, revision):
     if revision is not None:
-        from Tools.CI.tool_consumers import pinned_sources
+        from Tools.CI.Sources.tool_consumers import pinned_sources
 
         return pinned_sources(root, revision).__getitem__
 
@@ -84,8 +84,8 @@ def playwright_projects(root: Path, *, revision=None) -> dict[str, tuple[str, ..
 
 
 def _required(packages, projects):
-    from Tools.CI.ci_observation import FLYOVER, PUBLICATION
-    from Tools.CI.web_evidence import PACKAGE
+    from Tools.CI.Sources.ci_observation import FLYOVER, PUBLICATION
+    from Tools.CI.Sources.web_evidence import PACKAGE
 
     required = {}
     for name, package in packages.items():
@@ -119,8 +119,8 @@ def _required(packages, projects):
 
 def _consumers(trace, tools, packages):
     """Return one concrete path per input and site. Missing proof keeps all sites."""
-    from Tools.CI.ci_changes import MOSAIC_BROWSER_INPUTS
-    from Tools.CI.ci_declarations import ownership_input
+    from Tools.CI.Sources.ci_changes import MOSAIC_BROWSER_INPUTS
+    from Tools.CI.Sources.ci_declarations import ownership_input
 
     names = {data["path"]: name for name, data in packages.items()}
     chains = {}
@@ -181,9 +181,9 @@ def web_comparison(
     lint=False,
 ):
     """Project an independently computed union onto zero or one proposed worker."""
-    from Tools.CI.ci_observation import PUBLICATION
-    from Tools.CI.ci_suites import _command
-    from Tools.CI.web_evidence import JOB, WORKFLOW
+    from Tools.CI.Sources.ci_observation import PUBLICATION
+    from Tools.CI.Sources.ci_suites import _command
+    from Tools.CI.Sources.web_evidence import JOB, WORKFLOW
 
     if not all(type(flag) is bool for flag in (full, reused, publication, lint)):
         raise ValueError("Expected explicit web ownership flags")

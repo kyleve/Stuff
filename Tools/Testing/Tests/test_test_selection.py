@@ -11,7 +11,7 @@ from Tools.repository import repository_root
 from Tools.Tests.model_fixture import write_model
 from Tools.Testing.Tests.test_xcode_command_contracts import XcodeCommandFixture
 
-from Tools.Testing.test_selection import Graph
+from Tools.Testing.Sources.test_selection import Graph
 
 
 def manifests():
@@ -145,7 +145,7 @@ class SelectionPolicyTests(unittest.TestCase):
                 ["ToolsSnapshotTests"], self.graph.select([path])["selected"]
             )
         for path in (
-            "Tools/Testing/test_runner.py",
+            "Tools/Testing/Sources/test_runner.py",
             ".circleci/continue.yml",
             "unknown.swift",
             "Apps/Project.swift",
@@ -171,7 +171,7 @@ class SelectionPolicyTests(unittest.TestCase):
                 self.assertIn("subway mosaic", mixed["independent_checks"])
         for paths in (
             ["Web/SubwayMosaic/package.json"],
-            [editor, "Tools/Testing/test_runner.py"],
+            [editor, "Tools/Testing/Sources/test_runner.py"],
         ):
             with self.subTest(paths=paths):
                 report = self.graph.select(paths)
@@ -697,7 +697,7 @@ class SelectionCommandTests(SelectionCommandFixture):
         from contextlib import redirect_stderr
         from io import StringIO
         from unittest.mock import patch
-        from Tools.CI.ci_actions_ownership import assess
+        from Tools.CI.Sources.ci_actions_ownership import assess
 
         app = self.root / "Apps/Project.swift"
         # Match the generated unit and snapshot schemes in XcodeCommandFixture.
@@ -778,7 +778,7 @@ class SelectionCommandTests(SelectionCommandFixture):
             [
                 sys.executable,
                 "-m",
-                "Tools.Testing.test_runner",
+                "Tools.Testing.Sources.test_runner",
                 command,
                 "--project",
                 project,

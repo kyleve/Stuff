@@ -10,8 +10,8 @@ import subprocess
 import sys
 
 from Tools.repository import repository_root
-from Tools.CI.ci_decision import record_actions
-from Tools.CI.ci_suites import native_omissions, review_unaffected
+from Tools.CI.Sources.ci_decision import record_actions
+from Tools.CI.Sources.ci_suites import native_omissions, review_unaffected
 
 
 @dataclass(frozen=True)
@@ -79,7 +79,7 @@ def record_comparison(env, preview, report, comparison):
 
 def missing_consumers(root, env, info):
     """Compare Mac-discovered consumers with the pinned Linux assignment."""
-    from Tools.CI.ci_routing import web_plan
+    from Tools.CI.Sources.ci_routing import web_plan
 
     outputs = json.loads(env["CI_SELECTION"])["outputs"]
     selection = outputs.get("selection")
@@ -111,7 +111,7 @@ def missing_consumers(root, env, info):
 
 
 def allow_review_skip(root, env, report):
-    from Tools.CI.ci_paths import MR_REVIEW_RUNNER
+    from Tools.CI.Sources.ci_paths import MR_REVIEW_RUNNER
 
     changes = json.loads(env["CI_SELECTION"])
     outputs = changes["outputs"]

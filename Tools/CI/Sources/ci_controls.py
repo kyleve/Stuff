@@ -2,7 +2,7 @@
 
 import re
 
-from Tools.CI.ci_actions_evidence import step_flags
+from Tools.CI.Sources.ci_actions_evidence import step_flags
 
 
 RUNTIME = "27.2"
@@ -41,14 +41,14 @@ def _actions(worker, github, decision):
     classify(
         "selection",
         "Select validation for this checkout",
-        "python3 -m Tools.CI.ci_nightly"
+        "python3 -m Tools.CI.Sources.ci_nightly"
         if nightly
-        else "python3 -m Tools.CI.ci_changes",
+        else "python3 -m Tools.CI.Sources.ci_changes",
     )
     classify(
         "verification",
         github["selection_step"],
-        "python3 -m Tools.CI.ci_changes --verify",
+        "python3 -m Tools.CI.Sources.ci_changes --verify",
     )
     # This Linux check survives a documentation skip. The Mac lint suite
     # repeats it with a different toolchain only when lint is selected.
@@ -64,7 +64,7 @@ def _actions(worker, github, decision):
             worker("github_actions", job, "Linux")(
                 "verification",
                 "Verify CircleCI web assignment",
-                "python3 -m Tools.CI.ci_web_verifier",
+                "python3 -m Tools.CI.Sources.ci_web_verifier",
             )
             continue
         mac = worker("github_actions", job, "macOS")
@@ -72,13 +72,13 @@ def _actions(worker, github, decision):
             mac(
                 "verification",
                 "Compare native ownership",
-                "python3 -m Tools.CI.ci_actions_ownership",
+                "python3 -m Tools.CI.Sources.ci_actions_ownership",
             )
         if key == "test-tools":
             mac(
                 "selection",
                 "Select tool dependencies",
-                "python3 -m Tools.CI.ci_observation setup",
+                "python3 -m Tools.CI.Sources.ci_observation setup",
             )
         if key in {"format", "test-tools"}:
             mac(
@@ -96,7 +96,11 @@ def _actions(worker, github, decision):
             )
         for name, step in github["steps"].items():
             if step["job"] == job and name.startswith("Verify ") and "suites" in name:
-                mac("verification", name, "python3 -m Tools.CI.ci_observation verify")
+                mac(
+                    "verification",
+                    name,
+                    "python3 -m Tools.CI.Sources.ci_observation verify",
+                )
 
     if nightly:
         controller = worker(
@@ -105,7 +109,7 @@ def _actions(worker, github, decision):
         controller(
             "orchestration",
             github["nightly_native_step"],
-            "python3 -m Tools.CI.ci_nightly_native",
+            "python3 -m Tools.CI.Sources.ci_nightly_native",
         )
         complete = worker(
             "github_actions", github["nightly_jobs"]["nightly-complete"], "Linux"
@@ -122,14 +126,16 @@ def _circle(worker, root, jobs, decision):
     circle = jobs["circleci"]
     setup = worker("circleci", "select-workflows", "Linux")
     setup(
-        "selection", "Select validation and continue", "python3 -m Tools.CI.ci_circleci"
+        "selection",
+        "Select validation and continue",
+        "python3 -m Tools.CI.Sources.ci_circleci",
     )
     if not decision.run_native:
         skipped = worker("circleci", circle["skipped_job"], "Linux")
         skipped(
             "skip",
             "Verify the skipped validation decision",
-            "python3 -m Tools.CI.ci_circleci_policy skip",
+            "python3 -m Tools.CI.Sources.ci_circleci_policy skip",
         )
         return
 
@@ -157,7 +163,7 @@ def _circle(worker, root, jobs, decision):
         build(
             "verification",
             "Verify the focused validation decision",
-            "python3 -m Tools.CI.ci_circleci_policy mr_review",
+            "python3 -m Tools.CI.Sources.ci_circleci_policy mr_review",
         )
     else:
         build(
@@ -272,7 +278,7 @@ def _circle(worker, root, jobs, decision):
 
 
 def select_tool_setup(root, rows, selection, *, revision=None):
-    from Tools.CI.tool_consumers import tool_setup
+    from Tools.CI.Sources.tool_consumers import tool_setup
 
     setup = tool_setup(root, selection, revision=revision)
     steps = {

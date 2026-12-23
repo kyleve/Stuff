@@ -2,7 +2,7 @@ from copy import deepcopy
 import unittest
 from unittest.mock import Mock
 
-from Tools.CI.ci_native_evidence import validated_native_run
+from Tools.CI.Sources.ci_native_evidence import validated_native_run
 
 
 HEAD = "a" * 40
@@ -82,7 +82,7 @@ class NativeEvidenceTests(unittest.TestCase):
         base_sha=BASE,
         job_page=None,
     ):
-        from Tools.CI.ci_native_evidence import WebAttempt
+        from Tools.CI.Sources.ci_native_evidence import WebAttempt
         from unittest.mock import patch
 
         job = {
@@ -110,8 +110,8 @@ class NativeEvidenceTests(unittest.TestCase):
             job_page = {"items": self.items}
         circle[f"workflow/{self.workflow['id']}/job"] = job_page
         with (
-            patch("Tools.CI.ci_routing.web_plan"),
-            patch("Tools.CI.ci_web_verifier.verify_pipeline") as self.verified,
+            patch("Tools.CI.Sources.ci_routing.web_plan"),
+            patch("Tools.CI.Sources.ci_web_verifier.verify_pipeline") as self.verified,
         ):
             result = validated_native_run(
                 get,

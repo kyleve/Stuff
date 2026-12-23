@@ -8,8 +8,8 @@ import sys
 import tempfile
 import unittest
 
-from Tools.CI import ci_observation
-from Tools.CI.ci_changes import Decision
+from Tools.CI.Sources import ci_observation
+from Tools.CI.Sources.ci_changes import Decision
 from Tools.CI.Tests.ci_test_support import GitRepository
 from Tools.repository import repository_root
 
@@ -30,7 +30,7 @@ class ToolObservationTests(unittest.TestCase):
             'require "minitest/autorun"\nclass Example < Minitest::Test\n'
             '  def test_case; puts "ran Ruby"; assert true; end\nend\n',
         )
-        module = "Tools/Testing/tool_tests.rb"
+        module = "Tools/Testing/Sources/tool_tests.rb"
         shutil.copyfile(repository_root(__file__) / module, self.repo.root / module)
         self.env = {
             "PATH": os.environ["PATH"],
@@ -45,7 +45,7 @@ class ToolObservationTests(unittest.TestCase):
 
     def command(self, *args, error=None, **env):
         result = subprocess.run(
-            [sys.executable, "-m", "Tools.CI.ci_observation", *args],
+            [sys.executable, "-m", "Tools.CI.Sources.ci_observation", *args],
             cwd=self.repo.root,
             env={**self.env, **env},
             capture_output=True,

@@ -10,7 +10,7 @@ import sys
 import tempfile
 import unittest
 
-from Tools.CI.ci_actions_evidence import step_flags
+from Tools.CI.Sources.ci_actions_evidence import step_flags
 from Tools.repository import repository_root
 
 
@@ -43,7 +43,7 @@ def catalog():
 
 
 def _tool_files(root, selection):
-    from Tools.Testing import tool_tests
+    from Tools.Testing.Sources import tool_tests
 
     # Discover both languages first. An absent language in a known group
     # earns an empty step, while an unknown group must fail the job.
@@ -126,7 +126,7 @@ def expected(root, flags, *, nested_only=False, verify_tools=False):
 
 def identity(env):
     if env.get("CIRCLECI") == "true":
-        from Tools.CI.web_evidence import observed_identity
+        from Tools.CI.Sources.web_evidence import observed_identity
 
         if not env.get("CI_WEB_OUTPUT"):
             raise ValueError("Missing CircleCI web output directory")
@@ -190,7 +190,7 @@ def verify_job(root, env, *, models=None):
         flags = changes["outputs"]
         if changes["result"] != "success" or flags.get("verified") != "success":
             # Keep all fallback workers, even if the failed classifier emitted false.
-            from Tools.CI.ci_changes import full
+            from Tools.CI.Sources.ci_changes import full
 
             flags = full("").outputs()
         name = catalog()["job_names"][env["GITHUB_JOB"]]
@@ -232,7 +232,7 @@ def run_tests(args, env, *, tools=False):
                 record(suite, self.status, env)
 
     if tools:
-        from Tools.Testing import tool_tests
+        from Tools.Testing.Sources import tool_tests
 
         [language] = args
         root = repository_root(__file__)
@@ -273,7 +273,13 @@ def run_tool_languages(env):
         with tempfile.TemporaryDirectory(dir=env["RUNNER_TEMP"]) as directory:
             child = {**env, "RUNNER_TEMP": directory}
             process = subprocess.run(
-                [sys.executable, "-m", "Tools.CI.ci_observation", "tools", language],
+                [
+                    sys.executable,
+                    "-m",
+                    "Tools.CI.Sources.ci_observation",
+                    "tools",
+                    language,
+                ],
                 env=child,
                 capture_output=True,
             )
@@ -303,7 +309,7 @@ def main(args, env):
     identity(env)
     mode, *args = args
     if mode == "setup":
-        from Tools.CI.tool_consumers import tool_setup
+        from Tools.CI.Sources.tool_consumers import tool_setup
 
         setup = tool_setup(repository_root(__file__), env.get("CI_TOOL_GROUPS"))
         with Path(env["GITHUB_OUTPUT"]).open("a") as output:

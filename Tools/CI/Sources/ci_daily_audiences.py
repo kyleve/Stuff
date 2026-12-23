@@ -6,7 +6,7 @@ import re
 import sys
 from urllib.parse import quote
 
-from Tools.CI.ci_native_evidence import public_circleci_get
+from Tools.CI.Sources.ci_native_evidence import public_circleci_get
 from Tools.Shared.Sources.circleci_pipeline import uuid
 from Tools.repository import repository_root
 

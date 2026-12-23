@@ -4,14 +4,14 @@ import json
 import subprocess
 from urllib.parse import quote
 
-from Tools.CI.ci_actions_evidence import (
+from Tools.CI.Sources.ci_actions_evidence import (
     matches_validation,
     succeeded,
     verified_pr_attempt,
     verified_pipeline,
 )
-from Tools.CI.ci_merge_validation import github_reader
-from Tools.CI.ci_native_evidence import WebAttempt, validated_native_run
+from Tools.CI.Sources.ci_merge_validation import github_reader
+from Tools.CI.Sources.ci_native_evidence import WebAttempt, validated_native_run
 
 
 def git(root, *args):

@@ -11,7 +11,7 @@ import stat
 import subprocess
 import sys
 
-from Tools.CI.ci_paths import (
+from Tools.CI.Sources.ci_paths import (
     TLA_ROOT,
     TLA_ROOTS,
     TLA_SPEC_NAME,

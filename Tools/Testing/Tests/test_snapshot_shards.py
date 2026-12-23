@@ -21,7 +21,7 @@ if __name__ == "__main__" and not __package__:
             sys.path.insert(0, str(ancestor))
             break
 
-from Tools.Testing import snapshot_shards as MODULE
+from Tools.Testing.Sources import snapshot_shards as MODULE
 from Tools.repository import repository_root
 
 COMMAND = repository_root(__file__) / "snapshot-shards"

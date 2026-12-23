@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 
 from Tools.InstallerKit.Sources.installer_apps import load_app
-from Tools.Testing.native_graph import declarations, target_resources
+from Tools.Testing.Sources.native_graph import declarations, target_resources
 from Tools.repository import APP_PROJECT_MANIFEST, repository_root
 
 

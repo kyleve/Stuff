@@ -18,8 +18,8 @@ import re
 import stat
 import subprocess
 
-from Tools.CI.ci_declarations import ownership_input
-from Tools.CI.ci_paths import SITE_FILES, documentation_path
+from Tools.CI.Sources.ci_declarations import ownership_input
+from Tools.CI.Sources.ci_paths import SITE_FILES, documentation_path
 from Tools.repository import (
     FLYOVER_WORKSPACE,
     INSTALLER_WORKSPACE,
@@ -328,7 +328,7 @@ def _python(path, source, files):
                     add_import(module)
                 # This exact invocation runs the groups returned by test_group.
                 elif not (
-                    path == "Tools/Testing/tool_tests.py"
+                    path == "Tools/Testing/Sources/tool_tests.py"
                     and name == "import_module"
                     and node.args
                     and isinstance(node.args[0], ast.Name)
@@ -393,7 +393,7 @@ def _scripts(path, source):
             r"(?m)^\s*(require_relative|require|load)\b\s*\(?\s*([^\n]+)", source
         ):
             method, argument = match.groups()
-            if path == "Tools/Testing/tool_tests.rb" and argument == "file":
+            if path == "Tools/Testing/Sources/tool_tests.rb" and argument == "file":
                 # The language adapter requires the exact files from discovery.
                 continue
             argument = argument.split(" unless ", 1)[0]

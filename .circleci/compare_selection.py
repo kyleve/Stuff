@@ -11,8 +11,8 @@ import selection
 from verify_coverage import worker_coverage
 
 sys.path.insert(0, str(selection.ROOT))
-from Tools.CI.ci_actions_evidence import validated_actions_run
-from Tools.CI.ci_changes import classify_diff
+from Tools.CI.Sources.ci_actions_evidence import validated_actions_run
+from Tools.CI.Sources.ci_changes import classify_diff
 
 
 def merge_tree(event, decision, checkout):

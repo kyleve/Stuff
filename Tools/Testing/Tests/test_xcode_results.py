@@ -1,7 +1,7 @@
 import unittest
 
 
-from Tools.Testing.xcode_results import test_cases, test_duration
+from Tools.Testing.Sources.xcode_results import test_cases, test_duration
 
 
 class XcodeResultsTests(unittest.TestCase):

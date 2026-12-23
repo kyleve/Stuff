@@ -600,7 +600,7 @@ fi
 
 observer=()
 if [ "${CI_OBSERVE_SUITES:-}" = true ]; then
-    observer=(python3 -m Tools.CI.ci_observation run flyover:load-atlas)
+    observer=(python3 -m Tools.CI.Sources.ci_observation run flyover:load-atlas)
 fi
 ${observer[@]+"${observer[@]}"} mise exec node -- node --test "$ROOT/Apple/Shared/Flyover/Tools/Tests/load_atlas_test.js" \
     || fail "the manifest loading regressions failed"

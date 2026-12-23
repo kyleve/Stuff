@@ -172,7 +172,7 @@ These are single-file previews from `./test --explain PATH --json` on that check
 | `Tools/Flyover/Tests/flyover_test_support.py` | 1 | 30 | 3 | Prove every caller is a test. |
 | `Apple/Apps/Where/RegionKit/Tools/Tests/test_europe.py` | 15 | 30 | 3 | Separate GIS validation from shipping data. |
 
-The [web selector](../../Tools/CI/web_selection.py) parses two Playwright source shapes. The [worker](../../Tools/CI/web_worker.py) separately names both browser sites. The [tool graph](../../Tools/CI/tool_consumers.py) can follow a comment in a shell script as a command reference. Prefer existing machine-readable data, then a narrow validated declaration when a parser would be harder to understand and maintain. A missing edge alone never grants a skip.
+The [web selector](../../Tools/CI/Sources/web_selection.py) parses two Playwright source shapes. The [worker](../../Tools/CI/Sources/web_worker.py) separately names both browser sites. The [tool graph](../../Tools/CI/Sources/tool_consumers.py) can follow a comment in a shell script as a command reference. Prefer existing machine-readable data, then a narrow validated declaration when a parser would be harder to understand and maintain. A missing edge alone never grants a skip.
 
 ### Where is app identity repeated?
 
@@ -180,7 +180,7 @@ At `8557e1bc2`, the [planner](../../Tools/InstallerKit/Sources/installer_distrib
 
 ### Why start with evidence?
 
-On [main at 427dd0db6](https://github.com/kyleve/Stuff/tree/427dd0db6d81da9d8bdb490241dda7959b444901), [SwiftPM and Tuist selection](../../Tools/Testing/test_selection.py) already maps native roots to bundles. [The three npm workspaces](../../package.json) still sit at three different depths. [The installer fixture cache](../../.circleci/installer_snapshot_fixture.py) covers the website only because its parent directory is an input. A move can quietly break invalidation even if every import still resolves.
+On [main at 427dd0db6](https://github.com/kyleve/Stuff/tree/427dd0db6d81da9d8bdb490241dda7959b444901), [SwiftPM and Tuist selection](../../Tools/Testing/Sources/test_selection.py) already maps native roots to bundles. [The three npm workspaces](../../package.json) still sit at three different depths. [The installer fixture cache](../../.circleci/installer_snapshot_fixture.py) covers the website only because its parent directory is an input. A move can quietly break invalidation even if every import still resolves.
 
 The [#807 replay](https://github.com/kyleve/Stuff/pull/807) found 28 candidates across 421 first-parent changes. Pinned checks narrowed 24 and kept four full when installer data was missing. The proposed phases retain that caution. Replayed selections measure scope, not billed savings.
 
@@ -229,7 +229,7 @@ At `29170c11c` the preview `./test --explain Tools/Reports/ci_cost_selection.py 
 
 The current job also runs Ruby, CircleCI helpers and shard validation. Check each obligation independently. These counts alone cannot establish safe omissions or savings.
 
-The [observation code](../../Tools/CI/ci_observation.py) currently restores a flat test prefix. [Signing preflight](../../Tools/InstallerKit/Sources/signing_preflight.rb) checks optional app directories before validating them. The [CircleCI reader](../../Tools/Reports/Sources/ci_cost_circleci.py) joins workflow charges but discards attempt identities when constructing its summary. These are the main reasons to change discovery first, compare deployed callers and attach diagnostics before aggregating.
+The [observation code](../../Tools/CI/Sources/ci_observation.py) currently restores a flat test prefix. [Signing preflight](../../Tools/InstallerKit/Sources/signing_preflight.rb) checks optional app directories before validating them. The [CircleCI reader](../../Tools/Reports/Sources/ci_cost_circleci.py) joins workflow charges but discards attempt identities when constructing its summary. These are the main reasons to change discovery first, compare deployed callers and attach diagnostics before aggregating.
 
 ### Why did #808 run full?
 

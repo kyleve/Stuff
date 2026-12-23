@@ -8,8 +8,8 @@ from unittest.mock import patch
 
 from Tools.CI.Tests.ci_test_support import GitRepository
 from Tools.InstallerKit.Sources import installer_dependencies
-from Tools.Testing.native_graph import attribution_configs, family_bundles
-from Tools.Testing.test_selection import Graph
+from Tools.Testing.Sources.native_graph import attribution_configs, family_bundles
+from Tools.Testing.Sources.test_selection import Graph
 from Tools.Testing.Tests.test_test_selection import SelectionCommandFixture, manifests
 
 

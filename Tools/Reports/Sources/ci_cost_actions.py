@@ -9,7 +9,7 @@ import subprocess
 from typing import Optional
 from urllib.parse import urlencode
 
-from Tools.CI.ci_actions_evidence import attempt_jobs, attempt_url, succeeded
+from Tools.CI.Sources.ci_actions_evidence import attempt_jobs, attempt_url, succeeded
 from Tools.Reports.Sources.ci_cost_records import (
     REPOSITORY,
     VIOLATIONS,

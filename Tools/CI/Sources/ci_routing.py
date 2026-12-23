@@ -3,15 +3,15 @@
 import re
 import subprocess
 
-from Tools.CI.ci_paths import (
+from Tools.CI.Sources.ci_paths import (
     documentation_path,
     independent_input,
     raw_changes,
     regular_modes,
     where_tla_spec,
 )
-from Tools.CI.tool_consumers import assignment_errors, tool_comparison
-from Tools.CI.web_selection import web_comparison
+from Tools.CI.Sources.tool_consumers import assignment_errors, tool_comparison
+from Tools.CI.Sources.web_selection import web_comparison
 from Tools.repository import test_group
 
 
@@ -50,7 +50,7 @@ def proven_executable(path, tools, revision_count):
 
 
 def _inputs(root, base, revision, checkout):
-    from Tools.CI.ci_changes import _git_revision, raw_diff
+    from Tools.CI.Sources.ci_changes import _git_revision, raw_diff
 
     # Keep deleted edges and both sides of moves. A squash merge can leave the
     # original PR head unavailable, so callers may supply the identical landed tree.
@@ -79,7 +79,7 @@ def tool_groups(root, base, revision, checkout):
 
 
 def _trace(changes, artwork, scopes=None):
-    from Tools.Testing.test_selection import installer_input
+    from Tools.Testing.Sources.test_selection import installer_input
 
     # The Linux decision concerns web readers only. The Apple target graph
     # and every iOS exclusion still belong to the Mac.
@@ -105,8 +105,8 @@ def _trace(changes, artwork, scopes=None):
 
 def web_plan(root, *, base, revision, checkout, selection):
     """Recompute the same site union in setup and the independent verifier."""
-    from Tools.CI.ci_changes import Decision
-    from Tools.Testing.test_selection import registered_artwork
+    from Tools.CI.Sources.ci_changes import Decision
+    from Tools.Testing.Sources.test_selection import registered_artwork
 
     flags = Decision(selection, "").outputs()
     tools = {}

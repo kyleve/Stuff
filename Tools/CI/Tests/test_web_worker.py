@@ -13,9 +13,13 @@ import unittest
 from unittest import mock
 from uuid import uuid4
 
-from Tools.CI import ci_observation, web_evidence, web_worker
+from Tools.CI.Sources import ci_observation, web_evidence, web_worker
 from Tools.CI.Tests.ci_test_support import GitRepository
-from Tools.CI.web_selection import playwright_projects, web_comparison, workspaces
+from Tools.CI.Sources.web_selection import (
+    playwright_projects,
+    web_comparison,
+    workspaces,
+)
 from Tools.repository import repository_root
 
 
@@ -34,7 +38,7 @@ class WebWorkerTests(unittest.TestCase):
                 path = Path(package["path"]) / name
                 if (source / path).exists():
                     repo.write(path, (source / path).read_text())
-        for name in ("package.json", "Tools/CI/ci_npm_shell.sh"):
+        for name in ("package.json", "Tools/CI/Sources/ci_npm_shell.sh"):
             shutil.copy(source / name, cls.root / name)
         package = json.loads((cls.root / "package.json").read_text())
         package["workspaces"].append("Web/Fourth")

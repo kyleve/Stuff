@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 
-from Tools.Testing.flaky_results import (
+from Tools.Testing.Sources.flaky_results import (
     analyze_suite_documents,
     console_report,
     flaky_rows,

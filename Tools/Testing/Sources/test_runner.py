@@ -9,10 +9,10 @@ import sys
 import time
 from typing import Callable, Iterable, Mapping, Optional, Sequence, TextIO
 
-from Tools.Testing.grouped_tests import GROUPED_BUNDLE, GroupedTestSuites
-from Tools.Testing.xcode_results import test_cases
+from Tools.Testing.Sources.grouped_tests import GROUPED_BUNDLE, GroupedTestSuites
+from Tools.Testing.Sources.xcode_results import test_cases
 from Tools.repository import PROJECT_MANIFESTS, TEST_PROJECT_MANIFEST, repository_root
-from Tools.Testing.test_selection import (
+from Tools.Testing.Sources.test_selection import (
     Graph,
     audit_ownership,
     declarations,

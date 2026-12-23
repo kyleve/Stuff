@@ -13,8 +13,8 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import selection
-from Tools.CI.ci_circleci_policy import handoff
-from Tools.CI.ci_suites import _native
+from Tools.CI.Sources.ci_circleci_policy import handoff
+from Tools.CI.Sources.ci_suites import _native
 
 
 class SelectionFixture(unittest.TestCase):

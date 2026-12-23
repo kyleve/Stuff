@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-from Tools.CI.tool_consumers import (
+from Tools.CI.Sources.tool_consumers import (
     assignment_errors,
     comparison_lines,
     tool_comparison,
@@ -89,8 +89,8 @@ class ToolComparisonTests(unittest.TestCase):
         return self.git("write-tree")
 
     def test_private_workspace_check_needs_an_unchanged_reader_and_complete_modes(self):
-        from Tools.CI.ci_routing import group_names
-        from Tools.CI.ci_changes import path_inputs
+        from Tools.CI.Sources.ci_routing import group_names
+        from Tools.CI.Sources.ci_changes import path_inputs
 
         self.write("package.json", '{"workspaces":["Web/Example"]}')
         self.write(

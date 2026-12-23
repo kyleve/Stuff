@@ -7,17 +7,21 @@ import re
 import subprocess
 import sys
 
-from Tools.CI.ci_declarations import ownership_input
-from Tools.CI.ci_paths import documentation_path, independent_input, where_tla_spec
+from Tools.CI.Sources.ci_declarations import ownership_input
+from Tools.CI.Sources.ci_paths import (
+    documentation_path,
+    independent_input,
+    where_tla_spec,
+)
 from Tools.InstallerKit.Sources.installer_apps import load_app
 from Tools.repository import PROJECT_MANIFESTS
-from Tools.Testing.native_graph import (
+from Tools.Testing.Sources.native_graph import (
     NativeGraph,
     attribution_configs,
     read_package,
     read_projects,
 )
-from Tools.Testing.test_selection import (
+from Tools.Testing.Sources.test_selection import (
     GLOBAL_DIRECTORIES,
     GLOBAL_PATHS,
     git_changes,

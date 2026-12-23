@@ -86,7 +86,7 @@ def _suite_site(suite):
     )
     if match:
         return match[1]
-    from Tools.CI.ci_observation import FLYOVER, PUBLICATION
+    from Tools.CI.Sources.ci_observation import FLYOVER, PUBLICATION
 
     if suite in FLYOVER:
         return "stuff-flyover-site"
@@ -299,7 +299,11 @@ class Pending(ValueError):
 
 def fresh_setup(statuses, since, *, includes=None):
     """Pin the unique setup started in this event window, including failed retries."""
-    from Tools.CI.ci_native_evidence import CIRCLECI_BOT_ID, JOB_URL, status_second
+    from Tools.CI.Sources.ci_native_evidence import (
+        CIRCLECI_BOT_ID,
+        JOB_URL,
+        status_second,
+    )
 
     _require(
         isinstance(statuses, list) and len(statuses) < 100, "Truncated status history"

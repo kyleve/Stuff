@@ -19,9 +19,9 @@ import tempfile
 import threading
 import time
 
-from Tools.CI import ci_observation as observation, web_evidence as evidence
-from Tools.CI.ci_suites import _command
-from Tools.CI.web_selection import web_comparison
+from Tools.CI.Sources import ci_observation as observation, web_evidence as evidence
+from Tools.CI.Sources.ci_suites import _command
+from Tools.CI.Sources.web_selection import web_comparison
 from Tools.repository import MOSAIC_WORKSPACE, repository_root
 
 
@@ -30,7 +30,7 @@ FLYOVER = "stuff-flyover-site"
 SNAPSHOTS = f"{MOSAIC_WORKSPACE}/tests/browser/__Snapshots__/*.png"
 NPM = ("mise", "exec", "--", "npm")
 NPX = ("mise", "exec", "--", "npx")
-OBSERVE = (sys.executable, "-m", "Tools.CI.ci_observation")
+OBSERVE = (sys.executable, "-m", "Tools.CI.Sources.ci_observation")
 
 
 @contextmanager
@@ -245,7 +245,7 @@ def worker(root, args, environ):
         environ,
         MISE_ENABLE_TOOLS="node",
         MISE_NO_HOOKS="1",
-        npm_config_script_shell=str(root / "Tools/CI/ci_npm_shell.sh"),
+        npm_config_script_shell=str(root / "Tools/CI/Sources/ci_npm_shell.sh"),
         CI_WEB_ROOT=str(root),
         CI_WEB_OUTPUT=str(args.output.resolve()),
         CI="true",
@@ -258,7 +258,7 @@ def worker(root, args, environ):
         raise ValueError("Missing or oversized web assignment")
     setup = json.loads(args.assignment.read_text())
     if "CI_OWNERSHIP_RESULT" in env:
-        from Tools.CI.ci_circleci_policy import setup_result
+        from Tools.CI.Sources.ci_circleci_policy import setup_result
 
         # This job and iOS must receive the same setup identity. Derive it from
         # the native handoff independently of the web assignment being checked.
