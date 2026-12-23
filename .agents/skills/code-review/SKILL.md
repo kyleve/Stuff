@@ -18,7 +18,7 @@ Use the table for planned and ad hoc work. Give each reviewer the link to their 
 | [Correctness](reviewers/correctness.md) | Before publication or handoff of behavior or contract changes | What could fail across the whole diff and its callers? |
 | [Architecture](reviewers/architecture.md) | Before choosing a substantial design and again after major phases or substantial implementation | What would the next similar change require? |
 | [Simplicity](reviewers/simplicity.md) | After major phases or substantial implementation, separately from architecture | What could disappear while preserving the guarantees? |
-| [State and lifecycle](reviewers/state-and-lifecycle.md) | When ownership, lifetime or timing presents a risk | Who can still change state after an interruption? |
+| [State and lifecycle](reviewers/state-and-lifecycle.md) | Complex state or risks around ownership, lifetime or timing | Which states can exist, and who can move between them? |
 | [Test design](reviewers/test-design.md) | Significant test or harness changes, including test-only work | Which defects could escape and which dependencies does the test need? |
 | [Readability and style](reviewers/readability-and-style.md) | Consequential API or convention changes | What could a maintainer reasonably misunderstand? |
 
