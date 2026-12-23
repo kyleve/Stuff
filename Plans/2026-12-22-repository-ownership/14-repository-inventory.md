@@ -6,7 +6,7 @@
 
 ## Intended outcome
 
-A contributor previews one Reports test edit. Selection, setup and the explanation agree because they use the same validated package and test information. Today [that preview](README.md#which-dependencies-does-the-scanner-find) scans sources twice and parses one workspace list six times. The goal is at most one scan and one parse of each necessary input per distinct tree in an invocation.
+A contributor previews one Reports test edit. Selection, setup and the explanation agree because they use the same validated package and test information. Before Phase 13, [that preview](README.md#which-dependencies-does-the-scanner-find) scanned sources twice and parsed one workspace list six times. The goal is at most one scan and one parse of each necessary input per distinct tree in an invocation.
 
 ## User stories and requirements
 
@@ -16,7 +16,7 @@ Take the [shared stylesheet](README.md#when-one-site-changes-another). A PR edit
 
 ## Known design and assumptions
 
-[Reader discovery](../../Tools/CI/Sources/tool_consumers.py) and [web planning](../../Tools/CI/Sources/web_selection.py) parse packages separately. The former can overwrite a duplicate name while the latter rejects it. [Suite projection](../../Tools/CI/Sources/ci_suites.py) asks for the inventory again when verifying coverage.
+Phase 13 gave [reader discovery](../../Tools/CI/Sources/tool_consumers.py) and [web planning](../../Tools/CI/Sources/web_selection.py) the same workspace parser. Both reject duplicate package names. Suite projection reuses the workspace data when it checks the assignment. Declaration loading, reader discovery and environment setup still collect overlapping inputs.
 
 The proposed input is a snapshot of one revision's facts. It includes path modes and identities, modules, resource ownership, dependencies, runnable suites and any validation problems. A single parser should serve both a sparse Git checkout and local files. Validate duplicate identities and unsupported data before consumers can choose narrower work. Keep jobs and runner choices out of the inventory.
 
@@ -27,11 +27,11 @@ The proposed input is a snapshot of one revision's facts. It includes path modes
 
 ## Questions and learning needed
 
-Use [13's result](13-module-boundaries.md#outcome) to decide which package records are authoritative. Identify any consumers that need distinct views of the same inventory. The archive planner can share read-only Apple facts without inheriting test policy or write authority.
+The [Phase 13 trial](13-module-boundaries.md#probe-and-reader-trial) kept ordinary Python and Ruby groups. Use the existing Swift, npm and TLA+ manifests, the test group convention and validated additions. Preserve the archive planner’s independence from the local test runner. Identify which consumers need distinct views of the same inventory.
 
 ## Refinement trigger
 
-After 13 establishes package and fixture ownership, profile the same Reports edit and an Environments edit through `./test --explain PATH --json`. Record call counts separately for source reads, workspace parsing and graph construction. Repeat for a diverged PR and local index. Turn the cases into assertions about reads per identity, never a wall-clock threshold.
+Recheck the counts after Phase 13. Profile the same Reports edit and an Environments edit through `./test --explain PATH --json`. Record call counts separately for source reads, workspace parsing and graph construction. Repeat for a diverged PR and local index. Turn the cases into assertions about reads per identity, never a wall-clock threshold.
 
 Before switching callers, compare groups, setup, reasons and cache inputs with the same checkout before the refactor. Exercise duplicate manifests, missing blobs, a linked path, changed modes and a reader present only in a sparse earlier tree. Unknown input must keep coverage. The independent verifier must still catch a deliberately omitted assignment.
 

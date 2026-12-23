@@ -6,7 +6,7 @@ A contributor should be able to create a conventional module, register it with i
 
 [STU-407](https://linear.app/kve/issue/STU-407) tracks this proposal. It follows the [shared selection rollout](../2026-12-21-shared-test-selection/README.md) and [#807](https://github.com/kyleve/Stuff/pull/807). Their verification and rollout records stay with those changes.
 
-**Current proposal.** Adding a website should mean registering its package, build and public path. The next contributor should be able to change its tests without changing CI, publishing unrelated apps or teaching a scanner to recognize another programming pattern. Start with [the five follow-ups](#simplifying-test-selection) and [the decisions to review](#review-focus).
+**Current work.** [Phase 13](13-module-boundaries.md#outcome) separates building, testing and publishing. A site registers a build and its public path in its workspace. The [remaining outlines](#simplifying-test-selection) cover reading each tree once, following module dependencies, assigning required work and retiring the old selector.
 
 ## Execution order
 
@@ -111,7 +111,7 @@ Earlier decisions remain reviewable below.
 
 ## Planning checkpoint
 
-**Phase 13 · executing on [#814](https://github.com/kyleve/Stuff/pull/814).** On December 22 the owner requested execution of [13](13-module-boundaries.md#resume-point) at `e90c1d854`. The lead owns integration, verification and publication on `codex/apple-app-ownership` in `8a1a/Stuff`. The baseline and package comparison are recorded in [13](13-module-boundaries.md#execution-record). Continue with the consumers and their checks. In this checkout `trial13` returns packaging evidence, `pages13` returns site assembly `capture13` returns export isolation and viewer units, and `domain13` returns the generator, concern and public command boundaries. Workers report their scoped changes, checks and limitations to the lead. [14–17](#simplifying-test-selection) remain outlines. [STU-407](https://linear.app/kve/issue/STU-407) remains in review.
+**Phase 13 · delivered on [#814](https://github.com/kyleve/Stuff/pull/814).** On December 22 the owner requested execution of [13](13-module-boundaries.md). The lead integrated [the implementation](https://github.com/kyleve/Stuff/compare/e90c1d854fcd18058e636db3d4b8c95fca25e64d...68135e0ed69e86a74b6996b571a456fe967bcf8c) and its [verification](13-module-boundaries.md#execution-record) on `codex/apple-app-ownership` in `8a1a/Stuff`. In that checkout `trial13` reported the packaging comparison, `pages13` delivered assembly, `capture13` delivered export isolation and shared native facts, and `domain13` delivered concern, generator and command boundaries. The lead addressed correctness, architecture, test design and simplicity findings. Check [hosted results](https://github.com/kyleve/Stuff/pull/814/checks) before merge. [STU-407](https://linear.app/kve/issue/STU-407) stays in review. [14](14-repository-inventory.md#refinement-trigger) is the next outline to refine. No execution of 14–17 was requested.
 
 **Selection correction complete on [#814](https://github.com/kyleve/Stuff/pull/814).** After the owner requested review under #815 and authorized fixes, the lead merged main at `b30d39f9b` on `codex/apple-app-ownership` in `8a1a/Stuff`. `web_readers` returned reader discovery and `mixed_local` returned local dispatch with their tests. The lead integrated and reviewed [the shared decision](#when-one-site-changes-another) in `7346949f9` and `b40f639f6`. See the [verification record](12-ci-configuration.md#execution-record) and [hosted checks](https://github.com/kyleve/Stuff/pull/814/checks) before merge.
 
@@ -358,7 +358,7 @@ How often would both browser suites run? Among the 24 most recent successful PR 
 
 ## Planning horizon
 
-[13](13-module-boundaries.md) is the current horizon. The package trial and actual module boundaries determine what the inventory can trust. Refine [14](14-repository-inventory.md) from those results. Use its measured inventory to refine [15](15-affected-modules.md), the resulting suite requirements for [16](16-suite-assignment.md) and observed assignments for [17](17-selection-cutover.md). Each later outline names the evidence it needs. The delivery of 01–12 remains recorded below.
+[14](14-repository-inventory.md) is next for refinement. Start with the [package trial and remaining boundaries](13-module-boundaries.md#outcome). Use its measured inventory to refine [15](15-affected-modules.md), the resulting suite requirements for [16](16-suite-assignment.md) and observed assignments for [17](17-selection-cutover.md). Each later outline names the evidence it needs. The delivery of 01–13 remains recorded below.
 
 The December 22 request covered planning, then execution through 12. The addition fixtures in [12](12-ci-configuration.md#execution-record) exercise the completed site and tool conventions together. After #815, the owner reopened the affected selection guarantees within 08, 11 and 12. Other phases retain their original scope.
 
@@ -510,7 +510,7 @@ Revisit when the next app needs a change to shared tooling. Trace one change fro
 
 ### Q-19
 
-**Which Flyover regressions belong to the website?** Status is `closed` for R-22. The [command regression](../../Apple/Shared/Flyover/Tools/Tests/flyover_test.sh) builds the viewer and exercises export and recovery. It also launches a [JavaScript test](../../Web/Flyover/tests/load-atlas.test.ts) for the viewer's loading and error behavior. On December 22 the owner chose to put the loader test with the website and run the shell check for exporter and viewer production changes and changes to the check itself. A change to a viewer unit test alone can run the web suite. Daily publishing still exercises real captures. See [the four cases](13-module-boundaries.md#how-does-ci-verify-a-conditional-check).
+**Which Flyover regressions belong to the website?** Status is `closed` for R-22. The [command regression](../../Apple/Shared/Flyover/Tools/Tests/flyover_test.sh) builds the viewer and exercises export and recovery. The [viewer units](../../Web/Flyover/tests/load-atlas.test.ts) exercise loading and error behavior. The standalone shell command includes those units. On December 22 the owner chose to put the loader test with the website and run the shell check for exporter and viewer production changes and changes to the check itself. A change to a viewer unit test alone can run the web suite. Daily publishing still exercises real captures. See [the four cases](13-module-boundaries.md#how-does-ci-verify-a-conditional-check).
 
 ### Q-20
 
@@ -540,13 +540,13 @@ Q-16 through Q-22 blocked the corresponding steps of 13. The owner answered them
 
 ## Plan review
 
-December 22 revision of `0c33f7ac7`. Q-23–25 blocked the corresponding command decisions until [13](13-module-boundaries.md), [16](16-suite-assignment.md) and [17](17-selection-cutover.md) were revised and rechecked. They closed on December 22. Phase 13 is ready and 14–17 remain outlines.
+December 22 revision of `0c33f7ac7`. Q-23–25 blocked the corresponding command decisions until [13](13-module-boundaries.md), [16](16-suite-assignment.md) and [17](17-selection-cutover.md) were revised and rechecked. They closed on December 22. At review, 13 was ready and 14–17 remained outlines.
 
 - Independent reader `capture_reader` prompted a clearer distinction between separating builds in 13 and changing PR selection in 17. The revised examples show the two outputs, the required result for a mixed edit and the two comparison baselines. Recheck clarified which actions need setup.
 - Independent technical reviewer `capture_technical` checked the capture flags, test fixtures and deployment handoff. A retry can run old workflow code against new main. The plan moves the deployment flag to Pages and tests incompatible revisions in both directions. Recheck confirmed the repair. The lead clarified that the workflow adds Flyover after offline assembly.
 - The [command replay](#what-does-a-flyover-capture-actually-run) used stand-ins. Both proposed shell examples parse in Bash and Zsh. No real export, release, deployment or trial ran.
 
-On December 22 the lead reviewed the series against `4e74ed8fc`, including [13](13-module-boundaries.md) for execution and 14–17 for scope, dependencies and refinement. Phase 13 is ready. The four outlines depend on the preceding results.
+On December 22 the lead reviewed the series against `4e74ed8fc`, including [13](13-module-boundaries.md) for execution and 14–17 for scope, dependencies and refinement. That review cleared Phase 13 for execution. The four outlines depend on the preceding results.
 
 - Independent reader `boundary_plan_reader` asked which tree adds a requirement, which runs it and what proves completion. The revised pages trace the same stylesheet through 14–17. The reader rechecked those examples, the package comparison, offline builds and the distinction between an absent reason and permission to skip.
 - Independent technical reviewer `boundary_technical13` identified assumptions tying publication to the editor, shell export to every viewer edit and extra suites to generator flags. [Phase 13](13-module-boundaries.md#changing-what-the-verifier-expects) now exercises a declaration the scanner cannot infer, both Pages execution routes and loss of a case before or after discovery. Recheck covered the offline command, browser checks, final artifact budget and release handoff.
@@ -582,7 +582,7 @@ A separate technical reviewer reproduced the recent job counts and found that a 
 
 ## Review and delivery
 
-Current proposal **Select modules and assign complete suites** · `537a8524-a7d5-430c-b0ab-f02857a5234e` · [planning PR #814](https://github.com/kyleve/Stuff/pull/814) · phases 13–17. Planning only. No implementation is authorized.
+Current proposal **Select modules and assign complete suites** · `537a8524-a7d5-430c-b0ab-f02857a5234e` · [planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) · phases 13–17. [13](13-module-boundaries.md#outcome) delivered. Phases 14–17 remain outlines.
 
 Previous proposal **Add websites and tools without changing shared CI** · `e18ee4ab-a695-4be5-b671-033b3ab2f093` · [planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) · phases 08–12. The owner approved execution after reviewing the five plans at `b583fb45c`.
 

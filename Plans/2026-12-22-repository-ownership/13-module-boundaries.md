@@ -1,6 +1,6 @@
 # 13 — Give shared inputs and checks an owner
 
-- Status: executing
+- Status: complete
 - Depends on: [12 · CI configuration](12-ci-configuration.md)
 - Shared context: [Selection pipeline](README.md#how-a-change-reaches-a-runner)
 
@@ -47,7 +47,7 @@ Record a result per language. Recommend expansion only if the mutation is caught
 
 ## Publishing a fourth site
 
-Today InstallerKit [builds Subway Mosaic](../../Tools/InstallerKit/Sources/installer_update_site.py). A fourth site alongside the installer, editor and Flyover would need to change another product's code to join the deployment. Put assembly and the tests for a complete publication in a small Pages tool group. Each site owns its own renderer.
+Before Phase 13, InstallerKit [built Subway Mosaic](https://github.com/kyleve/Stuff/blob/e90c1d854fcd18058e636db3d4b8c95fca25e64d/Tools/InstallerKit/Sources/installer_update_site.py). A fourth site alongside the installer, editor and Flyover would need to change another product's code to join the deployment. Put assembly and the tests for a complete publication in a small Pages tool group. Each site owns its own renderer.
 
 For example, a fourth workspace could opt in to Pages with the public directory `guide/` and its standard npm `build` script. Pages supplies the public base URL and a private output directory. Check the resulting `index.html` and asset links under both `/Stuff/guide/` and `/guide/`. The site gets no publication credentials. A library or preview that has not opted in publishes nothing.
 
@@ -61,14 +61,14 @@ Build the full publication each time. The [nine successful runs](README.md#what-
 
 ### Who builds each output?
 
-The [current installer command](../../Web/InstallerKit/README.md#production-build) also builds Subway Mosaic. Preserving that behavior would make every new site's dependencies and failures part of an installer build. [The owner chose](README.md#q-23) to change its output. Use the workspace's `build` script with a local catalog and explicit output directory. It can keep delegating to the existing renderer. Keep help available without setup. There is no compatibility wrapper for the combined build.
+The [previous installer command](https://github.com/kyleve/Stuff/blob/e90c1d854fcd18058e636db3d4b8c95fca25e64d/Web/InstallerKit/README.md#production-build) also built Subway Mosaic. Preserving that behavior would make every new site's dependencies and failures part of an installer build. [The owner chose](README.md#q-23) to change its output. Use the workspace's `build` script with a local catalog and explicit output directory. It can keep delegating to the existing renderer. Keep help available without setup. There is no compatibility wrapper for the combined build.
 
 | Request with the same local catalog | Output after the change |
 | --- | --- |
 | Installer workspace `build` script, backed by `installer_update_site` | Installer pages, feed, manifests and assets only. No editor, Flyover or Pages discovery. |
 | `python3 -m Tools.Pages.Sources.build` | Installer plus the editor and other registered ordinary sites. Reuse the installer renderer. A site never calls Pages. |
 
-The proposed Pages command accepts the same `--catalog`, `--repository`, `--feed-url` and `--output` arguments. Callers expecting `subway-tile/` switch to Pages. For example, from the repository root with an existing local catalog and two new output paths, compare these proposed builds. Neither launches regression tests.
+The Pages command accepts the same `--catalog`, `--repository`, `--feed-url` and `--output` arguments. Callers expecting `subway-tile/` switch to Pages. For example, from the repository root with an existing local catalog and two new output paths, compare these builds. Neither launches regression tests.
 
 ```sh
 mise exec -- npm run build --workspace stuff-installer-site -- \
@@ -200,9 +200,9 @@ December 22. [Q-16 through Q-21](README.md#q-16) record the owner's choices and 
 ## Progress
 
 - [x] Capture the baseline and packaging evidence.
-- [ ] Verify shared inputs, the viewer test move, capture isolation and Pages assembly.
-- [ ] Verify generator, model and tool boundaries.
-- [ ] Review the completed change and record the implementation PR.
+- [x] Verify shared inputs, the viewer test move, capture isolation and Pages assembly.
+- [x] Verify generator, model and tool boundaries.
+- [x] Review the completed change and record the implementation PR.
 
 ## Execution record
 
@@ -221,10 +221,47 @@ With two groups, two languages and a private helper per test group, all eight he
 
 All four tests passed with the checkout on the search paths even when the dependency was missing. Neither variant deleted production discovery logic. Keep ordinary tools and conservative coverage. Reading Python project metadata with the standard library would also require a newer interpreter at setup. Do not execute installation hooks or gemspecs to inspect a change. Removed the temporary packages, environments and locks.
 
+### What changed on the same inputs?
+
+| Edit or request | Before at `e90c1d854` | After at `68135e0ed` |
+| --- | --- | --- |
+| Reports test | Reports alone | Same group, no site or native suite |
+| Worktree cleanup | Environments, Shared and three helper checks | Environments and PublicCommands. Both command tests still pass all 145 assertions. |
+| Flyover example | A source search found the additional readers | The [fixture declaration](../../Apple/Shared/Flyover/Tests/Fixtures/.ciconfig) names both. The original reader check still finds them. FlyoverTests, Flyover tools and viewer checks run. |
+| Viewer loader case | Started by the shell, separate CI result | Discovered with 17 viewer units. Current validation keeps the shell. The comparison omits it for a viewer unit edit alone. |
+| Same Where capture | Three architecture operations, simulated export, viewer units and attribution before capture | One capture with the registered identifier through both the local and daily paths. Ordinary filtering retains the checks. |
+| Same local catalog with a failing editor | Failed combined build | Identical four-file installer output. Pages rejected the editor and left no output. The successful combined build produced 20 files. |
+| New ordinary website | Would need a new installer call | Register the workspace and add its build and mount there. A production edit selected the site and Pages without selecting the editor. |
+
+The nine [InstallerKit scenarios](../../Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py) still feed all four consumers. The cache digest changes with the builder, registered light and dark assets and imported styles. Private InstallerKit tests leave it stable. The Mac selected ToolsSnapshotTests for the builder and the native fixture passed without replacing references.
+
+### Acceptance and review
+
+The lead reviewed the [implementation](https://github.com/kyleve/Stuff/compare/e90c1d854fcd18058e636db3d4b8c95fca25e64d...68135e0ed69e86a74b6996b571a456fe967bcf8c) with independent correctness, architecture, simplicity and test design reviews. A full preview counted Pages twice while a mixed local edit could miss it. A worker could also mistake a missing result for work assigned elsewhere. The fixes separate aggregate groups from integrations, combine local obligations from both workers and recompute the assignment before installation. Tests remove an original publication behavior, skip a discovered case, suppress results and change attempt identity. Reports can read version 1. New assignments require version 2.
+
+The fourth website built at the project and custom-domain roots. The old workflow against the new installer and the new workflow against the old tree both failed before fetching or exposing output. A matching fake feed built successfully. No live catalog, credentials, deployment or retention changes were used. The HTML check resolves local static assets in the rendered pages. Browser coverage still matters for URLs constructed by scripts.
+
+| Verification | Result |
+| --- | --- |
+| Eleven tool groups, including Pages and PublicCommands | 1,103 Python and 63 Ruby tests passed across three runs. A temporary Git cleanup race on one earlier run passed on repeat. |
+| CircleCI helpers, agent sync and validation, ShellCheck, lint and formatting | 88 helper cases passed. All checks passed after a clean npm install. |
+| Three Astro sites | All checks passed. Flyover, InstallerKit and Subway Mosaic passed 17, 4 and 122 unit tests respectively. |
+| Browsers | Flyover passed 199 with five expected skips. The editor passed 160 on a fresh preview and 160 on the workspace production build with two workers. |
+| Native and capture | ToolsSnapshotTests passed its snapshot case, Flyover passed 69 and RegionKit passed 102. The shell and Xcode command fixture tested capture and failure paths. No daily publish was started. |
+| RegionKit and TLA+ | 19 GIS tests passed. Offline generation matched 385 geometries and 79 catalog nodes. All 13 concerns passed 108 cases including 73 expected failures. |
+
+The initial nine-worker editor run timed out in two PNG cases. Concurrent builds also caused the preview to reload because it observed temporary project files. Isolated rendering now uses the checkout's build directory. The two-worker rerun completed during concurrent builds without a project reload. Servers were stopped.
+
+### Boundaries that still widen
+
+The audit reported 169 gaps among 4,582 tracked paths and zero violations. The previous loader gap disappeared. Five paths now keep broader coverage. They are the two Pages sources, the editor build entry point and two Flyover capture helpers. Full previews now have 84 assignments instead of 87. The two named installer cases and the separate loader result moved into discovered suites. No new permission to skip uncertain product checks was added.
+
+The archive planner’s transitive Python dependencies fell from 24 modules to eight. TLA+ now reads repository facts independently. Individual modules no longer form a cycle across owners. At group granularity CI, Testing and InstallerKit still form a cycle through the shared ownership predicates and graph readers. Keep these consumers conservative in [15](15-affected-modules.md). Within groups the CI modules and the existing InstallerKit distribution and feed pair still have cycles.
+
 ## Resume point
 
-Verify consumer additions and shared inputs. The independent capture isolation can land before the viewer move.
+Delivery is on [#814](https://github.com/kyleve/Stuff/pull/814). Check hosted results before merging. Use [14’s refinement trigger](14-repository-inventory.md#refinement-trigger) for further planning.
 
 ## Outcome
 
-Pending. Record the trial results, boundaries still requiring broad validation and inputs available to [14](14-repository-inventory.md).
+On December 22 [#814](https://github.com/kyleve/Stuff/pull/814) implemented Phase 13 of revision `537a8524-a7d5-430c-b0ab-f02857a5234e`. Keep ordinary tool modules and their [conservative checks](#boundaries-that-still-widen). The next inventory can use one workspace parser, the app registry, the native graph, the TLA+ concern manifests and the additive reader declarations. Reuse facts inside each provider’s independent comparison. The production selector remains in place.
