@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from Tools import ci_cost as command
 from Tools.Reports.Sources import ci_cost as cost
 from Tools.Reports.Sources.ci_cost_circleci import Check
 from Tools.repository import repository_root
@@ -177,6 +178,7 @@ class CommandTests(unittest.TestCase):
         return status, stdout.getvalue(), stderr.getvalue()
 
     def test_help_without_network_or_repository(self):
+        self.assertIs(command.main, cost.main)
         env = {
             "PYTHONPATH": str(repository_root(__file__)),
             "PATH": os.devnull,
