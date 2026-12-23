@@ -479,6 +479,10 @@ actor Library {
         return result
     }
 
+    private struct UnconfirmedDiscussionSave: Error {
+        let cause: any Error
+    }
+
     func apply(
         id: String,
         token: String,
@@ -516,7 +520,9 @@ actor Library {
                         event: event,
                     )
                 }
-            default: nil
+            case .post(_, _, .batch, _, _, _, _), .transfer(_, _, _, _, .batch),
+                 .reply, .cancel, .startEdit, .reconcile, .resolve, .reopen, .reattach,
+                 .guide, .adopt, .decline, .withdraw, .queueEdit, .evidence: nil
         }
         let receipt = try documents.apply(
             series: series,
@@ -539,7 +545,14 @@ actor Library {
         // The verified checkout event remains the receipt after a crash. A
         // retry can recover it even if this checkpoint or response is lost.
         next.answers = state.answers
-        try refresh(proposed: next)
+        do {
+            try refresh(proposed: next)
+        } catch {
+            // The client treats a conflict as proof it can withdraw this send.
+            // A failed scan after installation cannot establish that. Preserve
+            // the cause internally and let the client retry the same operation.
+            throw UnconfirmedDiscussionSave(cause: error)
+        }
         try selected(id, token: token)
         return receipt
     }

@@ -82,35 +82,69 @@ struct ReviewTestWorldTestsConnection {
         }
     }
 
+    @Test func staleScanAfterSavingCanOnlyRetryTheSameComment() async throws {
+        let failCheckpoint = Mutex(false)
+        try await ReviewTestWorld.run(beforeCheckpoint: {
+            if failCheckpoint.withLock({ $0 }) {
+                throw Access.stale
+            }
+        }) { world in
+            let transport = try #require(world.phone.session.grant?.transport)
+            let send = try await world.post("Keep the original receipt")
+            failCheckpoint.withLock { $0 = true }
+            await #expect(throws: ReviewClientError.server(503)) {
+                try await transport.send(reviewID: world.planID, mutation: send)
+            }
+            failCheckpoint.withLock { $0 = false }
+            #expect(try world.saved().map(\.id) == [send.id])
+
+            let replay = try await transport.send(reviewID: world.planID, mutation: send)
+            #expect(replay.replayed && replay.eventID == send.id)
+            #expect(try world.saved().map(\.id) == [send.id])
+        }
+    }
+
     @Test func changedBuildCannotAuthorizeCachedDiscussion() async throws {
         try await ReviewTestWorld.run { world in
             let pairing = try #require(world.phone.session.grant?.pairing)
             let statuses = Mutex<[Int]>([])
-            let connection = WorldConnection(listener: world.listener, deliver: { _, http, bytes in
-                let attempt = statuses.withLock {
-                    $0.append(http.statusCode)
-                    return $0.count
-                }
-                guard attempt == 2 else { return (http, bytes) }
-                #expect(bytes.isEmpty)
-                var fields = try #require(http.allHeaderFields as? [String: String])
-                let key = try #require(fields.keys.first { $0.lowercased() == "x-mr-review-build" })
-                fields[key] = "other"
-                let url = try #require(http.url)
-                let changed = try #require(HTTPURLResponse(
-                    url: url,
-                    statusCode: http.statusCode,
-                    httpVersion: "HTTP/1.1",
-                    headerFields: fields,
-                ))
-                return (changed, bytes)
-            })
+            let changeBuild = Mutex(false)
+            let connection = WorldConnection(
+                listener: world.listener,
+                deliver: { request, http, bytes in
+                    guard request.httpMethod == "GET", request.url?.lastPathComponent == "discussion"
+                    else { return (http, bytes) }
+                    statuses.withLock { $0.append(http.statusCode) }
+                    guard http.statusCode == 304,
+                          request.value(forHTTPHeaderField: "If-None-Match") != nil,
+                          changeBuild.withLock({ pending in
+                              defer { pending = false }
+                              return pending
+                          })
+                    else { return (http, bytes) }
+                    #expect(bytes.isEmpty)
+                    var fields = try #require(http.allHeaderFields as? [String: String])
+                    let key = try #require(fields.keys
+                        .first { $0.lowercased() == "x-mr-review-build" })
+                    fields[key] = "other"
+                    let url = try #require(http.url)
+                    let changed = try #require(HTTPURLResponse(
+                        url: url,
+                        statusCode: http.statusCode,
+                        httpVersion: "HTTP/1.1",
+                        headerFields: fields,
+                    ))
+                    return (changed, bytes)
+                },
+            )
             let client = PairedTransport(pairing, connection: connection)
             let id = world.planID
             let first = try await client.discussion(reviewID: id, revision: nil)
+            changeBuild.withLock { $0 = true }
             await #expect(throws: ReviewClientError.differentBuild("other")) {
                 try await client.discussion(reviewID: id, revision: nil)
             }
+            #expect(!changeBuild.withLock { $0 })
             let recovered = try await client.discussion(reviewID: id, revision: nil)
             #expect(recovered.digest == first.digest)
             #expect(statuses.withLock { $0 } == [200, 304, 304])
