@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import re
 from pathlib import Path, PurePosixPath
 import stat
@@ -438,28 +439,50 @@ def _select(
     hypothetical: bool = False,
     audit: bool = False,
 ) -> dict:
-    from Tools.CI.Sources.ci_suites import assignments, project_consumers, workspaces
-    from Tools.CI.Sources import ci_routing, tool_consumers
+    prepared = prepare_selection(
+        inventory or Inventory(root),
+        comparison,
+        fallback=fallback,
+        hypothetical=hypothetical,
+        audit_paths=changed if audit else None,
+    )
+    return evaluate(prepared, changed)
 
+
+@dataclass(frozen=True)
+class PreparedSelection:
+    """Observations shared by changes evaluated against one verified checkout."""
+
+    inventory: Inventory
+    comparison: dict
+    roles: dict
+    revisions: tuple
+    graph: Graph
+    artwork: set
+    additions: Declarations
+    native_matches: bool
+    fallback: str
+    comparison_failed: bool
+    errors: tuple
+    warnings: tuple
+    hypothetical: bool
+    audit: bool
+    started: float
+    graph_time: float
+
+
+def prepare_selection(
+    inventory, comparison, *, fallback="", hypothetical=False, audit_paths=None
+):
     started = time.monotonic()
-    inventory = inventory or Inventory(root)
+    root = inventory.root
     comparison_failed = bool(fallback)
     revision = (
         comparison.get("head_commit")
         if not comparison.get("includes_local_changes")
         else None
     )
-    if audit:
-        models, model_fallback = None, ""
-    else:
-        models, model_fallback = affected_models(
-            root,
-            revision,
-            changed,
-            base=comparison.get("merge_base"),
-            full=bool(fallback),
-            validation=inventory.models,
-        )
+    audit = audit_paths is not None
     if revision:
         projects = read_projects(root)
     else:
@@ -522,7 +545,7 @@ def _select(
                 raise ValueError("Installer registry uses a symbolic link")
             apps = load_apps(registry)
             artwork = artwork_paths(root, (app.presentation for app in apps.values()))
-            warnings.extend(registration_warnings(root, graph, changed, apps))
+            warnings.extend(registration_warnings(root, graph, audit_paths, apps))
         else:
             artwork = registered_artwork(
                 root, tree=inventory.tree(revision) if revision else None
@@ -568,7 +591,7 @@ def _select(
             root,
             *revisions,
             bundles=graph.bundles,
-            paths=changed if audit else None,
+            paths=audit_paths,
             inventory=inventory,
             historical=roles.get("ancestor")
             if roles.get("ancestor") != roles.get("head")
@@ -584,6 +607,53 @@ def _select(
         graph.validate_shortcuts(artwork)
     except UnsafeShortcut as error:
         errors.append(str(error))
+    return PreparedSelection(
+        inventory,
+        comparison,
+        roles,
+        tuple(revisions),
+        graph,
+        artwork,
+        additions,
+        native_matches,
+        fallback,
+        comparison_failed,
+        tuple(errors),
+        tuple(warnings),
+        hypothetical,
+        audit,
+        started,
+        graph_time,
+    )
+
+
+def model_inputs(prepared, changed):
+    if prepared.audit:
+        return None, ""
+    return affected_models(
+        prepared.inventory.root,
+        prepared.roles.get("head") if "worktree" not in prepared.roles else None,
+        changed,
+        base=prepared.comparison.get("merge_base"),
+        full=prepared.comparison_failed,
+        validation=prepared.inventory.models,
+    )
+
+
+def evaluate(prepared, changed, *, model_evidence=None):
+    from Tools.CI.Sources.ci_suites import assignments, project_consumers, workspaces
+    from Tools.CI.Sources import ci_routing, tool_consumers
+
+    inventory = prepared.inventory
+    root = inventory.root
+    comparison = prepared.comparison
+    revision = prepared.roles.get("head") if "worktree" not in prepared.roles else None
+    graph, artwork = prepared.graph, prepared.artwork
+    revisions, roles, additions = prepared.revisions, prepared.roles, prepared.additions
+    fallback, comparison_failed = prepared.fallback, prepared.comparison_failed
+    errors, warnings = list(prepared.errors), list(prepared.warnings)
+    audit, hypothetical = prepared.audit, prepared.hypothetical
+    models, model_fallback = model_evidence or model_inputs(prepared, changed)
     unsafe = {path for path, regular in changed.items() if not regular}
     web_edit = any(path.startswith("Web/") for path in changed)
     edges = {}
@@ -779,7 +849,7 @@ def _select(
             trace,
             graph,
             artwork,
-            native_matches=native_matches,
+            native_matches=prepared.native_matches,
             edges=edges,
             sites=sites,
         )
@@ -796,8 +866,8 @@ def _select(
             [p, *pair] for p, d in trace.items() for pair in d.get("redundant", [])
         ],
         "timings_ms": {
-            "graph": round((graph_time - started) * 1000, 2),
-            "ownership": round((indexed - graph_time) * 1000, 2),
+            "graph": round((prepared.graph_time - prepared.started) * 1000, 2),
+            "ownership": round((indexed - prepared.graph_time) * 1000, 2),
             "assignments": round((time.monotonic() - indexed) * 1000, 2),
         },
     }

@@ -118,7 +118,7 @@ On December 22 the owner chose module-level selection and [shared test support w
 - [x] Record expected suites and reproduce the controls.
 - [x] Move shared code and prove discovery.
 - [x] Reject private dependencies and record unresolved boundaries.
-- [ ] Compute suite requirements with reasons.
+- [x] Compute suite requirements with reasons.
 - [ ] Compare all paths and histories, review differences and hand off to 16.
 
 ## Execution record
@@ -137,15 +137,21 @@ The clean shell run passed 17 viewer units. InstallerKit’s Astro check and fou
 
 ### Test boundaries
 
-The [GitHub verifier](../../Tools/CI/Sources/ci_changes.py) now checks Python and Ruby imports and loaded files plus fixture copy lists before accepting the assignment. Nine [boundary tests](../../Tools/CI/Tests/test_ci_test_boundaries.py) cover private names, legal imports, wildcard and dynamic loads, missing parser output and an omitted reader. All 88 CircleCI helpers passed. The live selector and verifier share the source parse. The staged checkout [isolation control](../../Tools/CI/Tests/Support/isolated.py) rejected both spellings of a private read and retained the shared form.
+The [GitHub verifier](../../Tools/CI/Sources/ci_changes.py) now checks Python and Ruby imports and loaded files plus fixture copy lists before accepting the assignment. Ten [boundary tests](../../Tools/CI/Tests/test_ci_test_boundaries.py) cover private names, legal imports, wildcard and dynamic loads, missing parser output and an omitted reader. All 88 CircleCI helpers passed. The live selector and verifier share the source parse. The staged checkout [isolation control](../../Tools/CI/Tests/Support/isolated.py) rejected both spellings of a private read and retained the shared form.
 
 Separate checkouts passed Architecture, Testing, TLA, Flyover, Pages, InstallerKit, CircleCI helpers and the shell export. CI had nine full-layout cases that require the other groups to be present. They passed on the complete checkout. One loaded named tests from Architecture directly. It now asks the public runner for the discovered IDs. Preserve the full-layout checks. Six dynamic loads remain unproven, so a green import check alone cannot authorize skipping groups.
 
 `./test ToolsSnapshotTests --review` passed on the Mac. Five captures differed from references, with the largest difference on the iPad index page (0.455% of pixels, maximum channel delta 64). The pre-move and post-move builds produced identical bytes across all 144 site files and the 12 native pages, including the 19,340,227-byte resource used in the actual run. The cause of the pixel drift remains unknown. No reference changed.
 
+### Required suites
+
+The [module index](../../Tools/CI/Sources/ci_affected.py) combines observations from every relevant version before following production dependencies. It stops at private suites. For a given path and suite it keeps a short chain and additional direct causes, with a source, rule and observed versions for each link. A declaration can add a native requirement to an unknown path. The missing owner still requires full coverage.
+
+[Sixteen resolver tests](../../Tools/CI/Tests/test_ci_affected.py) exercise real Git histories, the staged rename, optional access, distinct helper consumers, product cycles and a missing blob. Review found three positive reasons that a broad fallback could hide. The shell regression calls the Flyover launcher, the attribution test reads its fixtures and Reports reads the job catalog. All three now have regression checks. For now retain positive file evidence for command, resource and web references until there is an independent way to verify each boundary. An absent reference authorizes no skip.
+
 ## Resume point
 
-Compare whole-suite requirements and record unresolved readers separately from policy fallback.
+Compare both policies on the same inventory and record unresolved readers separately from policy fallback.
 
 ## Outcome
 
