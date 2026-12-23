@@ -23,7 +23,9 @@ from Tools.InstallerKit.Sources.installer_update_feed import (
     publish_status,
 )
 from Tools.Tests.Fixtures.where_distribution_fixtures import SHA
-from Tools.InstallerKit.Tests.Fixtures.installer_update_fixtures import catalog as app_catalog
+from Tools.InstallerKit.Tests.Fixtures.installer_update_fixtures import (
+    catalog as app_catalog,
+)
 from Tools.InstallerKit.Tests.Fixtures.installer_update_fixtures import multiple_apps
 from Tools.InstallerKit.Sources.installer_installation import manifest_url
 from Tools.InstallerKit.Sources.github_releases import asset_url

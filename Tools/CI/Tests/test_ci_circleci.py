@@ -251,7 +251,9 @@ class CICircleCITests(unittest.TestCase):
             self.request(CI_HEAD_SHA=head, CI_MANUAL_FULL_GATE="true")["parameters"],
             FULL,
         )
-        self.repo.write("Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py", "# HTML")
+        self.repo.write(
+            "Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py", "# HTML"
+        )
         self.assertEqual(
             self.request(CI_HEAD_SHA=self.repo.commit())["parameters"], CANDIDATE
         )
