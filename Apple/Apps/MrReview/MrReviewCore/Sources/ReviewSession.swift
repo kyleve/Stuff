@@ -732,7 +732,7 @@ public final class ReviewSession {
             }
             await handle(error)
             try check(epoch, reviewID)
-            if revision == nil, allowOlderCopy, error is URLError,
+            if revision == nil, allowOlderCopy, offline(error),
                let saved = try await store.content(
                    scope: grant.scope,
                    review: reviewID,

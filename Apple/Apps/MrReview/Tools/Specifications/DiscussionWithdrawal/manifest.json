@@ -1,0 +1,39 @@
+{
+  "source": "pluscal",
+  "module": "DiscussionWithdrawal.tla",
+  "cases": [
+    {
+      "name": "Mixed",
+      "config": "Mixed.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoDispatchAfterWithdrawal is violated."
+    },
+    {
+      "name": "Eligible",
+      "config": "Eligible.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "Repeated",
+      "config": "Repeated.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "Three",
+      "config": "Three.cfg",
+      "expect": "pass"
+    },
+    {
+      "name": "WithdrawalWitness",
+      "config": "WithdrawalWitness.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoWithdrawalWitness is violated."
+    },
+    {
+      "name": "RetryWitness",
+      "config": "RetryWitness.cfg",
+      "expect": "fail",
+      "outputContains": "Invariant NoRetryWitness is violated."
+    }
+  ]
+}

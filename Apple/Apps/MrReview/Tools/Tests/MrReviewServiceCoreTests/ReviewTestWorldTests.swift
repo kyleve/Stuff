@@ -31,7 +31,7 @@ struct ReviewTestWorldTests {
         let send = try await world.post("Use SwiftData")
         try await world.offlineSend(send)
         #expect(phone.session.paired)
-        #expect(phone.session.outbox(id).pending == [send])
+        #expect(phone.session.outbox(id).sends.map(\.mutation) == [send])
         #expect(try world.saved().isEmpty)
         #expect(mac.discussion?.threads.isEmpty == true)
 
@@ -40,8 +40,8 @@ struct ReviewTestWorldTests {
         try await world.settle()
         let savedBeforeRetry = fault == .loseRequest ? 0 : 1
         let box = phone.session.outbox(id)
-        trace.expect(.phone, .pending, actual: box.pending.count, expected: 1, operation: .comment)
-        #expect(box.receipts[send.id] == nil)
+        trace.expect(.phone, .pending, actual: box.sends.count, expected: 1, operation: .comment)
+        #expect(box.receipt(for: send.id) == nil)
         #expect(phone.consumedFault)
         trace.expect(
             .mini,
@@ -61,10 +61,10 @@ struct ReviewTestWorldTests {
 
         try await phone.advance(to: .poll)
         try await world.settle()
-        let receipt = try #require(phone.session.outbox(id).receipts[send.id])
+        let receipt = try #require(phone.session.outbox(id).receipt(for: send.id))
         #expect(receipt.replayed == (fault != .loseRequest))
         #expect(receipt.eventID == send.id)
-        #expect(phone.session.outbox(id).pending.isEmpty)
+        #expect(phone.session.outbox(id).sends.isEmpty)
         #expect(phone.retryWasComplete)
         try await phone.resumeChangeHints()
         try await world.settle()

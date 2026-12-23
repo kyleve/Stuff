@@ -62,7 +62,7 @@ struct ReviewTestWorldTestsRecovery {
             try await world.relaunchPhone()
             #expect(world.mac.session === other)
             #expect(world.phone.session.grant?.pairing.generation == pairing.generation)
-            #expect(world.phone.session.outbox(world.planID).pending.isEmpty)
+            #expect(world.phone.session.outbox(world.planID).sends.isEmpty)
             #expect(try world.saved().map(\.id) == [post.id])
             posts.verify()
         }
@@ -75,7 +75,7 @@ struct ReviewTestWorldTestsRecovery {
             let posts = try WorldPosts(world, sends: [post])
             try await world.phone.session.submit(post, reviewID: id)
             try await world.settle()
-            let receipt = try #require(world.phone.session.outbox(id).receipts[post.id])
+            let receipt = try #require(world.phone.session.outbox(id).receipt(for: post.id))
             try await world.restartMini()
             let discussion = try await world.mac.session.discussion(id)
             #expect(discussion.threads.map(\.id) == [receipt.recordID])
@@ -135,7 +135,7 @@ struct ReviewTestWorldTestsRecovery {
                 try await retired.transport.discussion(reviewID: id, revision: nil)
             }
             #expect(phone.session.reviews.isEmpty)
-            #expect(phone.session.outbox(id).pending.isEmpty)
+            #expect(phone.session.outbox(id).sends.isEmpty)
             #expect(try await world.mac.session.discussion(id).threads.count == 1)
         }
     }

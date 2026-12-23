@@ -50,21 +50,12 @@ extension ReviewOutbox {
                 add(text)
                 continue
             }
-            switch send.mutation.action {
-                case let .post(_, body, _, _, _, _, _), let .reply(_, _, _, _, body), let .evidence(
-                    _,
-                    _,
-                    body,
-                    _,
-                ): add(body)
-                case let .guide(_, body, _, _, source, _, _, _, reason):
-                    add([body, source, reason].compactMap(\.self).joined(separator: "\n"))
-                case let .reconcile(_, _, reason), let .adopt(_, _, reason), let .decline(
-                    _,
-                    _,
-                    reason,
-                ), let .withdraw(_, _, reason, _): add(reason)
-                default: break
+            let action = send.mutation.action
+            // Guidance can carry two more editable fields than its Git message.
+            if case let .guide(_, body, _, _, source, _, _, _, reason) = action {
+                add([body, source, reason].compactMap(\.self).joined(separator: "\n"))
+            } else {
+                add(action.text)
             }
         }
         return saved

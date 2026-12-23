@@ -334,7 +334,7 @@ Start a new scenario with [ReviewTestWorld.run](Tests/MrReviewServiceCoreTests/R
 
 Each run owns a locked directory under `MrReviewTests` in the system temporary directory. The next run reclaims abandoned directories after checking their owner and lock. Unexpected entries stop the check. Inspect them before removing anything. An active helper may still be writing there.
 
-The [coverage guide](Tests/WorldCoverage.md) maps the shared operations and seven protocol models to the suites that check them. The [host runner](host_tests.rb) checks the actual Swift Testing results in temporary XML files. A disabled inventory or missing required recovery check fails the job. The large example stays in the opt-in stress suite.
+The [coverage guide](Tests/WorldCoverage.md) maps the shared operations and the protocol models to the suites that check them. The [host runner](host_tests.rb) checks the actual Swift Testing results in temporary XML files. A disabled inventory or missing required recovery check fails the job. The large example stays in the opt-in stress suite.
 
 ### Replay a failed example
 

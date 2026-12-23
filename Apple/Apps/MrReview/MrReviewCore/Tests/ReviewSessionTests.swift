@@ -143,9 +143,9 @@ extension ReviewSessionTests {
         try queue.enqueue(mutation, draft: original)
         queue.remote = [later]
         #expect(throws: ReviewClientError.changed) { try queue.returnToDrafts(mutation.id) }
-        queue.problems[mutation.id] = "Destination changed"
+        try queue.refuse(mutation, because: .conflict("Destination changed"))
         try queue.returnToDrafts(mutation.id)
-        #expect(queue.pending.isEmpty)
+        #expect(queue.sends.isEmpty)
         #expect(queue.drafts.contains(later))
         let restored = try #require(queue.drafts.first { $0.payload == original.payload })
         #expect(restored.versionID != original.versionID)

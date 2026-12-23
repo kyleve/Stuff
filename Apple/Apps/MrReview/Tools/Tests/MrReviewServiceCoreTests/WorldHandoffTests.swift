@@ -39,7 +39,7 @@ struct ReviewTestWorldTestsHandoff {
                 nil,
             )))
             try await recover(world)
-            let receipt = try #require(phone.outbox(id).receipts[send.id])
+            let receipt = try #require(phone.outbox(id).receipt(for: send.id))
             #expect(receipt.replayed && receipt.eventID == send.id)
 
             guard case let .post(anchor, _, handler, draft, version, _, _) = send.action else {
@@ -91,19 +91,20 @@ struct ReviewTestWorldTestsHandoff {
                 try await mac.session.submit(send, reviewID: id)
                 try await world.settle()
                 let box = mac.session.outbox(id)
-                let receipt = try #require(box.receipts[send.id])
+                let receipt = try #require(box.receipt(for: send.id))
                 #expect(receipt.replayed == (send == shared))
                 #expect(receipt.eventID == (send == shared ? first.id : independent.id))
-                #expect(box.pending.isEmpty)
-                #expect(phone.session.outbox(id).pending == [first])
+                #expect(box.sends.isEmpty)
+                #expect(phone.session.outbox(id).sends.map(\.mutation) == [first])
                 let count = try world.saved().count
                 #expect(count == (send == shared ? 1 : 2))
             }
 
             try await recover(world)
-            let receipt = try #require(phone.session.outbox(id).receipts[first.id])
-            #expect(receipt.recordID == mac.session.outbox(id).receipts[shared.id]?.recordID)
-            #expect(receipt.recordID != mac.session.outbox(id).receipts[independent.id]?.recordID)
+            let receipt = try #require(phone.session.outbox(id).receipt(for: first.id))
+            #expect(receipt.recordID == mac.session.outbox(id).receipt(for: shared.id)?.recordID)
+            #expect(receipt.recordID != mac.session.outbox(id).receipt(for: independent.id)?
+                .recordID)
             #expect(try world.saved().map(\.id).sorted() == [first.id, independent.id].sorted())
             for device in [phone, mac] {
                 #expect(device.discussion?.threads.count == 2)
@@ -140,7 +141,7 @@ struct ReviewTestWorldTestsHandoff {
         try await world.phone.reconnectThroughFirstSignal()
         try await world.settle()
         #expect(world.phone.consumedFault)
-        #expect(world.phone.session.outbox(world.planID).pending == [send])
+        #expect(world.phone.session.outbox(world.planID).sends.map(\.mutation) == [send])
         #expect(try world.saved().map(\.id) == [send.id])
         #expect(world.mac.discussion?.threads.count == 1)
     }
@@ -150,6 +151,6 @@ struct ReviewTestWorldTestsHandoff {
         try await world.settle()
         try await world.phone.resumeChangeHints()
         try await world.settle()
-        #expect(world.phone.session.outbox(world.planID).pending.isEmpty)
+        #expect(world.phone.session.outbox(world.planID).sends.isEmpty)
     }
 }

@@ -65,12 +65,12 @@ struct ReviewTestWorldTestsStress {
                 mac = world.mac.session.store
                 repository = world.repository
                 let id = world.planID
-                #expect(world.phone.session.outbox(id).pending.isEmpty)
+                #expect(world.phone.session.outbox(id).sends.isEmpty)
                 let post = try await world.post("Offline comment \(index)")
                 try await world.offlineSend(post)
                 try await self.sampleTogether()
-                #expect(world.phone.session.outbox(id).pending == [post])
-                #expect(world.mac.session.outbox(id).pending.isEmpty)
+                #expect(world.phone.session.outbox(id).sends.map(\.mutation) == [post])
+                #expect(world.mac.session.outbox(id).sends.isEmpty)
                 #expect(try world.saved().isEmpty)
             }
             // Also catch an owner that outlived its scope after its files disappeared.
