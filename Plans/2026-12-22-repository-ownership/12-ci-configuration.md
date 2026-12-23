@@ -1,6 +1,6 @@
 # 12 — Remove duplicated CI configuration
 
-- Status: ready
+- Status: executing
 - Depends on: [11](11-suite-selection.md)
 - Shared context: [Overview](README.md)
 

@@ -11,6 +11,7 @@ import tempfile
 import unittest
 
 from Tools.CI.Sources.ci_actions_evidence import step_flags
+from Tools.CI.Sources.ci_paths import HELPERS, HELPER_DISCOVERY, tool_checks
 from Tools.repository import repository_root
 
 
@@ -27,7 +28,6 @@ PUBLICATION = (
 DIRECT = {
     "Agent guidance check": "guidance",
     "ShellCheck": "shellcheck",
-    "Test lint rules": "npm:stuff-web-tooling:test:lint",
     "SwiftFormat": "swiftformat",
     "SF Symbol lint": "sf-symbols",
     "String Catalog lint": "xcstrings",
@@ -65,6 +65,7 @@ def _group_ids(files, language):
 
 
 def by_step(root, flags, *, verify_tools=False):
+    selection = flags.get("tool_groups") or "all"
     children = {
         **{step: [suite] for step, suite in DIRECT.items()},
         "Python, TypeScript, and CSS lint": [
@@ -76,8 +77,8 @@ def by_step(root, flags, *, verify_tools=False):
             *PUBLICATION,
             "ruby:Tools/Tests",
         ],
-        "CircleCI helper tests": ["python:.circleci/Tests"],
-        "Snapshot shard plan": ["snapshot-shards:check"],
+        "Check tool inputs": list(tool_checks(selection, job="test-tools")),
+        "Test lint rules": list(tool_checks(selection, job="format")),
         "RegionKit boundary converter tests": ["region:gis"],
         "RegionKit offline reproduction": ["region:offline"],
         "Validate and enforce architecture": list(ARCHITECTURE),
@@ -88,7 +89,6 @@ def by_step(root, flags, *, verify_tools=False):
             "installer:proposed",
         ],
     }
-    selection = flags.get("tool_groups") or "all"
     if flags.get("run_tools") == "true" and (verify_tools or selection != "all"):
         # Local full-suite previews keep their aggregate labels. On the
         # runner even a full job needs an execution result for every group.
@@ -176,6 +176,17 @@ def verify(assigned, results, attempt):
     return int(bool(failures))
 
 
+def _selection(env):
+    changes = json.loads(env.get("CI_SELECTION") or "{}")
+    flags = changes.get("outputs") or {}
+    if changes.get("result") == "success" and flags.get("verified") == "success":
+        return flags
+    # A failed classifier can have emitted a plausible-looking partial selection.
+    from Tools.CI.Sources.ci_changes import full
+
+    return full("").outputs()
+
+
 def verify_job(root, env, *, models=None):
     checkout = subprocess.check_output(
         ["git", "rev-parse", "HEAD"], cwd=root, text=True
@@ -185,13 +196,7 @@ def verify_job(root, env, *, models=None):
     if models:
         assigned = [f"tla:{spec}" for spec in models]
     else:
-        changes = json.loads(env["CI_SELECTION"])
-        flags = changes["outputs"]
-        if changes["result"] != "success" or flags.get("verified") != "success":
-            # Keep all fallback workers, even if the failed classifier emitted false.
-            from Tools.CI.Sources.ci_changes import full
-
-            flags = full("").outputs()
+        flags = _selection(env)
         name = catalog()["job_names"][env["GITHUB_JOB"]]
         assigned = expected(
             root,
@@ -314,6 +319,17 @@ def main(args, env):
         with Path(env["GITHUB_OUTPUT"]).open("a") as output:
             for name, required in setup.items():
                 print(f"{name}={str(required).lower()}", file=output)
+        return 0
+    if mode == "checks":
+        flags = _selection(env)
+        commands = tool_checks(flags.get("tool_groups"), job=env["GITHUB_JOB"])
+        for suite, command in commands.items():
+            if suite == HELPERS:
+                status = run_tests(HELPER_DISCOVERY, env)
+            else:
+                status = main(["run", suite, *command], env)
+            if status:
+                return status
         return 0
     if mode == "verify":
         return verify_job(repository_root(__file__), env)

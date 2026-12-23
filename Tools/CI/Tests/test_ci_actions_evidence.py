@@ -142,6 +142,20 @@ class ActionsEvidenceTests(unittest.TestCase):
             steps.append(proof)
             self.assertIsNone(self.select())
 
+    def test_green_wrapper_and_group_marker_do_not_replace_child_verification(self):
+        self.populate(Decision("tools", "", tool_groups="Testing"))
+        self.assertIsNotNone(self.select())
+        for job, gate in (
+            ("Tool Tests", "Verify tool suites"),
+            ("Lint & Formatting", "Verify lint suites"),
+        ):
+            step = next(
+                step for step in self.jobs[job]["steps"] if step["name"] == gate
+            )
+            step["conclusion"] = "failure"
+            self.assertIsNone(self.select())
+            step["conclusion"] = "success"
+
     def test_reuse_rejects_another_group_or_invalid_pipeline(self):
         self.populate(Decision("tools", "", tool_groups="Reports Testing"))
         self.assertIsNotNone(self.select())

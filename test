@@ -89,13 +89,10 @@ RUN_FLYOVER=true
 RUN_ATTRIBUTION=true
 RUN_BACKUP=true
 RUN_MR_REVIEW=false
-RUN_SUBWAY_MOSAIC=false
 SITES=()
 TOOL_GROUPS=()
+RUN_TOOLS=false
 LOCAL_CHECKS=()
-RUN_PYTHON_TOOLS=false
-RUN_CIRCLECI_TESTS=false
-RUN_RUBY_TOOLS=false
 ARCHITECTURE_ONLY=false
 HAS_TEST_ARGUMENTS=false
 HOST_MACROS=false
@@ -110,9 +107,10 @@ The first model run downloads about 350 MB of tools. Model-only changes need
 no simulator. Explicit scopes and artifact commands leave models to ./tla-check.
 Normal invocations validate and enforce the Bumper Bowling rules.
 Mr Review-only changes skip unrelated host and rule tests.
-Subway Mosaic-only changes run the editor's Astro check and unit tests.
-Standalone report and tool-test changes run the relevant Python or Ruby suite.
-Use --dry-run to see which independent checks and host tests will run.
+Affected tool groups run their Python and Ruby tests together. Each selected
+site runs its Astro check and unit tests. RegionKit GIS tests use Python 3.12
+and install pinned wheels into a temporary environment.
+Use --dry-run to preview the selected checks and their prerequisites.
 
 Scope:
   (no arguments)    Tests and models affected by the diff against origin/main,
@@ -381,12 +379,8 @@ if [ "$SCOPE" = changed ] && [ "$ARCHITECTURE_ONLY" = false ]; then
             check:attribution) RUN_ATTRIBUTION=true ;;
             'check:backup upgrader') RUN_BACKUP=true ;;
             'check:site '*) SITES+=("${item#check:site }") ;;
-            'check:subway mosaic') RUN_SUBWAY_MOSAIC=true ;;
-            'check:Python tool tests') RUN_PYTHON_TOOLS=true ;;
-            'check:CircleCI helper tests') RUN_CIRCLECI_TESTS=true ;;
-            'check:Ruby tool tests') RUN_RUBY_TOOLS=true ;;
-            check:region:*) LOCAL_CHECKS+=("${item#check:}") ;;
-            check:*) echo "error: unknown independent check: $item" >&2; exit 1 ;;
+            'check:tool groups') RUN_TOOLS=true ;;
+            check:*) LOCAL_CHECKS+=("${item#check:}") ;;
             tla:*) TLA_SPECS+=("${item#tla:}") ;;
             --everything) SCOPE=everything ;;
             MrReviewHostTests) RUN_MR_REVIEW=true ;;
@@ -443,30 +437,16 @@ if [ "$RUN_HOST_TESTS" = true ]; then
     for check in ${LOCAL_CHECKS[@]+"${LOCAL_CHECKS[@]}"}; do
         python3 -m Tools.Testing.Sources.test_runner local-check "$check"
     done
-    if [ "$RUN_CIRCLECI_TESTS" = true ]; then
-        echo "==> Testing CircleCI helpers"
-        python3 -m unittest discover -s .circleci/Tests -p 'test_*.py'
+    if [ "$RUN_TOOLS" = true ]; then
+        python3 -m Tools.Testing.tool_tests ${TOOL_GROUPS[@]+"${TOOL_GROUPS[@]}"}
     fi
-    if [ "${#TOOL_GROUPS[@]}" -gt 0 ]; then
-        python3 -m Tools.Testing.tool_tests "${TOOL_GROUPS[@]}"
-    fi
-    if [ "$RUN_PYTHON_TOOLS" = true ]; then
-        echo "==> Testing Python tools"
-        python3 -m Tools.Testing.tool_tests --language python
-    fi
-    if [ "$RUN_RUBY_TOOLS" = true ]; then
-        echo "==> Testing Ruby tools"
-        python3 -m Tools.Testing.tool_tests --language ruby
-    fi
+    flyover_units_run=false
     for site in ${SITES[@]+"${SITES[@]}"}; do
+        echo "==> Checking and testing $site"
         ./prototype check "$site"
         mise exec -- npm run test:unit --workspace "$site"
+        if [ "$site" = Web/Flyover ]; then flyover_units_run=true; fi
     done
-    if [ "$RUN_SUBWAY_MOSAIC" = true ]; then
-        echo "==> Checking and testing Subway Mosaic"
-        ./prototype check Web/SubwayMosaic
-        mise exec -- npm run test:unit --workspace stuff-subway-mosaic
-    fi
     # The CircleCI web worker runs the Flyover shell and loader for its
     # selected site. Local host checks still exercise the real command.
     if [ "${CI_OBSERVE_SUITES:-}" = true ] && [ "${GITHUB_JOB:-}" = test-macos ]; then
@@ -474,7 +454,9 @@ if [ "$RUN_HOST_TESTS" = true ]; then
     fi
     if [ "$RUN_FLYOVER" = true ] && [ -f Apple/Shared/Flyover/Tools/Tests/flyover_test.sh ]; then
         echo "==> Testing flyover command"
-        run_observed_suite flyover:command bash Apple/Shared/Flyover/Tools/Tests/flyover_test.sh
+        # The standalone shell regression includes site units unless a caller ran them.
+        FLYOVER_UNITS_IN_WEB_JOB="$flyover_units_run" \
+            run_observed_suite flyover:command bash Apple/Shared/Flyover/Tools/Tests/flyover_test.sh
     fi
     if [ "$RUN_ATTRIBUTION" = true ]; then
         echo "==> Testing attribution generator"

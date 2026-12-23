@@ -1452,12 +1452,24 @@ fi
         self.assertNotEqual(result.returncode, 0)
 
     def test_full_ci_discovers_the_review_coverage_guards(self):
-        steps = self.github["jobs"]["test-tools"]["steps"]
-        self.assertTrue(
-            any(
-                "unittest discover -s .circleci/Tests" in step.get("run", "")
-                for step in steps
+        for job in ("test-tools", "format"):
+            checks = [
+                step
+                for step in self.github["jobs"][job]["steps"]
+                if step.get("run")
+                == "python3 -m Tools.CI.Sources.ci_observation checks"
+            ]
+            self.assertEqual(len(checks), 1)
+            self.assertEqual(
+                checks[0]["env"]["CI_SELECTION"], "${{ toJSON(needs.changes) }}"
             )
+        self.assertEqual(
+            set(ci_observation.tool_checks("all")),
+            {
+                "python:.circleci/Tests",
+                "snapshot-shards:check",
+                "npm:stuff-web-tooling:test:lint",
+            },
         )
 
     def test_named_tool_tests_still_resolve_in_skipped_workers(self):

@@ -5,7 +5,13 @@ from __future__ import annotations
 import json
 import shlex
 from Tools.Testing.Sources.native_graph import family_bundles, read_projects
-from Tools.CI.Sources.ci_paths import MR_REVIEW_RUNNER, REGION_COMMANDS, mr_review_path
+from Tools.CI.Sources.ci_paths import (
+    MR_REVIEW_RUNNER,
+    REGION_COMMANDS,
+    TOOL_CHECKS,
+    mr_review_path,
+    tool_checks,
+)
 from Tools.CI.Sources.web_selection import (
     playwright_projects as playwright_projects,
     workspaces as workspaces,
@@ -13,8 +19,9 @@ from Tools.CI.Sources.web_selection import (
 
 
 def _command(suite: str) -> str:
-    if suite in REGION_COMMANDS:
-        return shlex.join(REGION_COMMANDS[suite])
+    commands = REGION_COMMANDS | tool_checks("all")
+    if suite in commands:
+        return shlex.join(commands[suite])
     if suite.startswith("npm:"):
         _, name, script = suite.split(":", 2)
         workspace = "" if name == "stuff-web-tooling" else f" --workspace {name}"
@@ -38,7 +45,6 @@ def _command(suite: str) -> str:
         "sf-symbols": "./sf-symbols --lint",
         "xcstrings": "./xcstrings --lint",
         "attribution": "./attribution --check",
-        "snapshot-shards:check": "./snapshot-shards check",
         "mosaic:eslint": "eslint Web/SubwayMosaic",
         "mosaic:stylelint": "stylelint 'Web/SubwayMosaic/src/**/*.css'",
         "flyover:command": "bash Apple/Shared/Flyover/Tools/Tests/flyover_test.sh",
@@ -243,17 +249,19 @@ def assignments(root, report, trace, unsafe, *, audit, products=(), scopes=None)
 
 def _tool_rows(rows, tools):
     """Keep the existing step and worker, narrowing only a proven group list."""
-    import shlex
-
     from Tools.CI.Sources.ci_observation import PUBLICATION
 
     from Tools.CI.Sources.ci_routing import group_names
 
-    if group_names(tools) == "all":
+    selection = group_names(tools)
+    if selection == "all":
         yield from rows
         return
+    omitted = tool_checks("all").keys() - tool_checks(selection).keys()
     for row in rows:
         suite = row["suite"]
+        if suite in omitted:
+            continue
         if suite in PUBLICATION and "InstallerKit" not in tools["groups"]:
             continue
         if suite not in ("python:Tools/Tests", "ruby:Tools/Tests"):
@@ -297,9 +305,12 @@ def project_consumers(root, suites, trace, *, revision, full):
         tools,
         proposed,
         required=any(
-            check in ("Python tool tests", "Ruby tool tests")
-            for entry in trace.values()
-            for check in entry["checks"]
+            TOOL_CHECKS.intersection(item["checks"]) for item in trace.values()
+        )
+        or bool(
+            tools["required"]
+            and suites["baseline"]
+            in {"tools", "web", "architecture", "native", "full", "nightly"}
         ),
     )
     # Check direct site ownership independently of the reader graph. A
@@ -312,8 +323,6 @@ def project_consumers(root, suites, trace, *, revision, full):
             continue
         if "flyover command" in item["checks"]:
             required.update((*FLYOVER, "npm:stuff-flyover-site:test:unit"))
-        if "subway mosaic" in item["checks"]:
-            required.add("npm:stuff-subway-mosaic:test:unit")
         for site in item.get("workspaces", ()):
             for script in ("check", "test:unit"):
                 if script in work[site]["scripts"]:

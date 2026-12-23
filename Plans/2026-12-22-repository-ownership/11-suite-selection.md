@@ -1,6 +1,6 @@
 # 11 — Select suites before choosing jobs
 
-- Status: executing
+- Status: complete
 - Depends on: [10](10-region-generators.md)
 - Shared context: [Overview](README.md)
 
@@ -57,17 +57,17 @@ On 2026-12-22 the owner approved combining suite requirements before assigning j
 
 ## Progress
 
-- [ ] Complete the ordered steps and record the [short comparison](README.md#adding-a-project-after-phase-07).
-- [ ] Verify acceptance, review the diff and publish.
+- [x] Complete the ordered steps and record the [short comparison](README.md#adding-a-project-after-phase-07).
+- [x] Verify acceptance, review the diff and publish.
 
 ## Execution record
 
-Planning only. No implementation results yet.
+Verified the mixed Reports, downstream Ruby reader and InstallerKit unit fixture through plain `./test`. The unrelated broken group stayed out. A Flyover test selected its own Python reader even on its own. The hosted fixtures rejected absent child receipts, a reused wrapper and a missing language. All 85 CircleCI cases passed after the cache regression. The 183-case focused run exposed a stale fixture expectation for an untracked module. Its corrected broad run and 27 focused cases passed, including the isolated group and mixed runs. The ownership audit remained at 164 warnings for unowned inputs and no violations.
 
 ## Resume point
 
-After authorization and the prerequisite delivery, capture the Reports and mixed-site baselines using the final paths from 08–10.
+Complete on [#814](https://github.com/kyleve/Stuff/pull/814). See the [overview](README.md#planning-checkpoint).
 
 ## Outcome
 
-Pending implementation.
+A Reports-only edit now omits CircleCI helpers, snapshot planning and lint-rule tests. It retains Reports and any actual readers. Tool Tests and Lint & Formatting kept their required names. One shared command map and explicit child verification cost roughly 90 production lines. Review of the old site-only route identified a future external reader case for the allocation cleanup in 12.

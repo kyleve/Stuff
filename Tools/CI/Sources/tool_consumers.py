@@ -470,6 +470,15 @@ class _Consumers:
         # Index all known paths once. Multiple same-named matches add edges.
         for path in self.paths:
             self.names[posixpath.basename(path)].add(path)
+            if path in {
+                "Tools/Web/Tests/lint_rules.test.mjs",
+                "ruff.toml",
+                "eslint.config.mjs",
+                "stylelint.config.mjs",
+            }:
+                self.labels[path].add("guard:lint")
+            if path == ".circleci/snapshot-shards.json":
+                self.labels[path].add("command:snapshot-shards")
             if group := test_group(path):
                 if path in self.modes[-1]:
                     self.inventory[group].add(
@@ -805,6 +814,24 @@ def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
             groups or isolated or documentation_path(path)
         ):
             problems.add(f"No independent tool owner: {path}")
+    # Reader groups normally imply these checks. A new caller outside those
+    # groups must widen the assignment, including a caller removed by the PR.
+    if not audit and not problems:
+        from Tools.CI.Sources.ci_paths import (
+            HELPERS,
+            LINT_RULES,
+            SHARDS,
+            tool_checks,
+        )
+
+        checks = tool_checks(" ".join(sorted(required)) or ":empty")
+        for path, readers in chains.items():
+            if (
+                ("circleci:helpers" in readers and HELPERS not in checks)
+                or ("command:snapshot-shards" in readers and SHARDS not in checks)
+                or ("guard:lint" in readers and LINT_RULES not in checks)
+            ):
+                problems.add(f"Additional tool check required: {path}")
     if required - inventory.keys():
         problems.add("A required test group disappeared")
     if not required and not audit and not proven_empty:

@@ -382,7 +382,7 @@ class Graph(NativeGraph):
         ):
             independent.append("attribution")
         if any(path.startswith(MOSAIC_SITE) for path in non_docs):
-            checks.add("subway mosaic")
+            checks.add("site " + MOSAIC_SITE.rstrip("/"))
         if fallback:
             checks.update(REGION_COMMANDS)
         independent.extend(sorted(checks.difference(independent)))
@@ -807,6 +807,29 @@ def _select(
         reason = "declaration"
     elif report["unowned_paths"]:
         reason = "unowned"
+    if suites and not audit:
+        from Tools.CI.Sources.ci_paths import HELPERS, TOOL_CHECKS, tool_checks
+
+        local = report["independent_checks"]
+        extra = set()
+        # An input can have Python or Ruby readers even when the diff contains
+        # no tool files. The same groups must run alone and in a mixed diff.
+        if (
+            tools["required"]
+            and tools.get("assigned")
+            and TOOL_CHECKS.isdisjoint(local)
+        ):
+            extra.add("tool groups")
+        if (set(local) | extra) & TOOL_CHECKS:
+            assigned = {row["suite"] for row in suites["effective"]}
+            for suite in assigned.intersection(tool_checks("all")):
+                extra.add("CircleCI helper tests" if suite == HELPERS else suite)
+        if SNAPSHOT_PLAN in changed:
+            extra.add("snapshot-shards:check")
+        for site in suites.get("web", {}).get("sites", ()):
+            if not suites["web"]["fallback"]:
+                extra.add("site " + sites[site]["path"])
+        local.extend(sorted(extra.difference(local)))
     report["explanation"] = {
         "version": 1,
         "hypothetical": hypothetical,

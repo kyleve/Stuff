@@ -301,6 +301,27 @@ class ProgressReporter:
             self.output.flush()
 
 
+def execution_checks(report):
+    """One group invocation covers both languages, including downstream tests."""
+    from Tools.CI.Sources.ci_paths import TOOL_CHECKS
+    from Tools.CI.Sources.ci_routing import group_names
+
+    checks = dict.fromkeys(report["independent_checks"])
+    if TOOL_CHECKS.intersection(checks):
+        tools = report["explanation"].get("tools")
+        # A wide Swift selection can still have proven, narrower tool readers.
+        broad = report["explanation"].get("baseline") in {"full", "nightly"}
+        selection = group_names(tools) if tools and not broad else "all"
+        if selection != ":empty":
+            yield "check:tool groups"
+            if selection != "all":
+                for group in selection.split():
+                    yield "group:" + group
+    for check in checks:
+        if check not in TOOL_CHECKS:
+            yield "check:" + check
+
+
 def main(arguments: Optional[Iterable[str]] = None) -> int:
     parser = argparse.ArgumentParser()
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -390,8 +411,10 @@ def main(arguments: Optional[Iterable[str]] = None) -> int:
             print(f"error: cannot resolve ownership: {error}", file=sys.stderr)
             return 2
     elif options.command == "local-check":
-        from Tools.CI.Sources.ci_paths import REGION_COMMANDS as commands
+        from Tools.CI.Sources.ci_paths import HELPERS, tool_checks, REGION_COMMANDS
 
+        commands = tool_checks("all") | REGION_COMMANDS
+        commands["CircleCI helper tests"] = commands.pop(HELPERS)
         if options.key not in commands:
             parser.error(f"unknown independent check: {options.key}")
         command = commands[options.key]
@@ -441,16 +464,8 @@ def main(arguments: Optional[Iterable[str]] = None) -> int:
                 print("warning: " + report["fallback_reason"], file=sys.stderr)
             for spec in report["tla_specs"]:
                 print("tla:" + spec)
-            for check in report["independent_checks"]:
-                if check == "tool groups":
-                    groups = report["explanation"].get("tools", {}).get("groups", [])
-                    if not groups:
-                        print("error: missing tool assignment", file=sys.stderr)
-                        return 1
-                    for group in groups:
-                        print("group:" + group)
-                else:
-                    print("check:" + check)
+            for item in execution_checks(report):
+                print(item)
             for name in report["host_tests"]:
                 print(name)
             if report["mode"] == "full":

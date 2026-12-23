@@ -47,6 +47,26 @@ REGION_COMMANDS = {
 }
 
 
+TOOL_CHECKS = frozenset({"tool groups", "Python tool tests", "Ruby tool tests"})
+HELPERS = "python:.circleci/Tests"
+HELPER_DISCOVERY = ("discover", "-s", ".circleci/Tests", "-p", "test_*.py")
+SHARDS = "snapshot-shards:check"
+LINT_RULES = "npm:stuff-web-tooling:test:lint"
+
+
+def tool_checks(selection, *, job=None):
+    """The verified reader groups also own checks outside Python/Ruby discovery."""
+    groups = set((selection or "all").split())
+    broad = bool(groups & {"all", "CI", "Shared"})
+    checks = {}
+    if job in (None, "test-tools") and (broad or "Testing" in groups):
+        checks[HELPERS] = ("python3", "-m", "unittest", *HELPER_DISCOVERY)
+        checks[SHARDS] = ("./snapshot-shards", "check")
+    if job in (None, "format") and (broad or "Web" in groups):
+        checks[LINT_RULES] = ("mise", "exec", "--", "npm", "run", "test:lint")
+    return checks
+
+
 def region_checks(path, compiler=None):
     """Swift compiler inputs and shipped bytes retain their native consumers."""
     if path in {
@@ -191,14 +211,14 @@ INDEPENDENT_INPUTS = (
         FLYOVER_WORKSPACE.as_posix(),
         SITE_FILES,
         "web",
-        ("flyover command",),
+        ("flyover command", f"site {FLYOVER_WORKSPACE}"),
         recursive=True,
     ),
     IndependentInput(
         MOSAIC_WORKSPACE.as_posix(),
         SITE_FILES + r"|(?:docs/screenshots/)?[^/]+\.jpg",
         "mosaic",
-        ("subway mosaic",),
+        (f"site {MOSAIC_WORKSPACE}",),
         recursive=True,
     ),
 )
@@ -244,7 +264,7 @@ def independent_input(path: str, scopes=None) -> IndependentInput | None:
         return IndependentInput(path, "", selection, (check,))
     directory, _, name = path.rpartition("/")
     if test_group(path) and group_test_root(directory):
-        path = f"Tools/Tests/{name}"
+        return IndependentInput(path, "", "tools", ("tool groups",))
     return next((rule for rule in INDEPENDENT_INPUTS if rule.matches(path)), None)
 
 

@@ -198,6 +198,26 @@ class ToolComparisonTests(unittest.TestCase):
             ]
         )
 
+    def test_external_check_readers_cannot_vanish_behind_a_group_filter(self):
+        for path, command in (
+            (".circleci/Tests/test_cost.py", f'open("{REPORT}")'),
+            ("snapshot-shards", f'#!/bin/sh\ncat "{REPORT}"'),
+            ("eslint.config.mjs", f'readFileSync("{REPORT}")'),
+        ):
+            with self.subTest(path):
+                caller = self.write(path, command)
+                if path == "snapshot-shards":
+                    caller.chmod(0o755)
+                base = self.tree()
+                caller.unlink()
+                comparison = tool_comparison(self.root, [REPORT], base, self.tree())
+                self.assertEqual(
+                    set(comparison["groups"]), set(comparison["inventory"])
+                )
+                self.assertIn(
+                    f"Additional tool check required: {REPORT}", comparison["fallback"]
+                )
+
     def test_python_script_and_directory_reads_add_the_consumer(self):
         for body in (
             'subprocess.run([sys.executable, "Tools/Reports/Sources/amount.py"], check=True)',
@@ -279,7 +299,8 @@ class ToolComparisonTests(unittest.TestCase):
             "from Tools.Reader.Tests import test_display",
         )
         preview = tool_comparison(self.root, [REPORT])
-        self.assertEqual(preview["groups"], ["Reader", "Reports"])
+        self.assertEqual(preview["required"], ["Reader", "Reports"])
+        self.assertIn(f"Additional tool check required: {REPORT}", preview["fallback"])
         self.assertEqual(preview["inventory"]["Reader"], ["python", "ruby"])
         self.assertIn("circleci:helpers", preview["chains"][REPORT])
         result = tool_comparison(self.root, ["report"])

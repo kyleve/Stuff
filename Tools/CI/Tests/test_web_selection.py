@@ -69,7 +69,7 @@ class SiteSelectionTests(unittest.TestCase):
                 "kind": "independent",
                 "route": "tools",
                 "chains": {},
-                "checks": ["Python tool tests"],
+                "checks": ["tool groups"],
             }
         }
         report = dict(
@@ -90,6 +90,9 @@ class SiteSelectionTests(unittest.TestCase):
         self.assertEqual(result["effective"], result["proposed"])
         proposed = {row["suite"]: row for row in result["proposed"]}
         self.assertTrue(set(PUBLICATION).isdisjoint(proposed))
+        from Tools.CI.Sources.ci_paths import tool_checks
+
+        self.assertTrue(tool_checks("all").keys().isdisjoint(proposed))
         self.assertNotIn("ruby:Tools/Tests", proposed)
         self.assertNotIn("python:Tools/Tests", proposed)
         self.assertEqual(

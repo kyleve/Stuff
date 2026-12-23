@@ -150,7 +150,9 @@ jobs:
         run: mise exec -- npm run lint
       - name: Test lint rules
         if: needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_tools != 'false'
-        run: mise exec -- npm run test:lint
+        env:
+          CI_SELECTION: ${{ toJSON(needs.changes) }}
+        run: python3 -m Tools.CI.Sources.ci_observation checks
       - name: SwiftFormat
         run: ./swiftformat --lint
       - name: SF Symbol lint
@@ -212,10 +214,10 @@ jobs:
       - name: RegionKit offline reproduction
         if: ${{ needs.changes.result != 'success' || needs.changes.outputs.verified != 'success' || needs.changes.outputs.run_region_check != 'false' }}
         run: python3 -m Tools.CI.Sources.ci_observation run region:offline
-      - name: CircleCI helper tests
-        run: python3 -m Tools.CI.Sources.ci_observation unittest discover -s .circleci/Tests -p 'test_*.py'
-      - name: Snapshot shard plan
-        run: python3 -m Tools.CI.Sources.ci_observation run snapshot-shards:check ./snapshot-shards check
+      - name: Check tool inputs
+        env:
+          CI_SELECTION: ${{ toJSON(needs.changes) }}
+        run: python3 -m Tools.CI.Sources.ci_observation checks
       - name: Verify tool suites
         if: ${{ !cancelled() }}
         env:

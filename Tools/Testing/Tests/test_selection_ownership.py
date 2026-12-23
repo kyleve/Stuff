@@ -42,7 +42,7 @@ class ShortcutTests(unittest.TestCase):
                 if root.startswith("Specifications/"):
                     self.assertEqual(["NewCase"], report["tla_specs"])
                 elif root.startswith("Web/SubwayMosaic/"):
-                    self.assertIn("subway mosaic", report["independent_checks"])
+                    self.assertIn("site Web/SubwayMosaic", report["independent_checks"])
                 with self.assertRaises(ValueError):
                     graph.validate_shortcuts(set())
 

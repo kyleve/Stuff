@@ -168,7 +168,7 @@ class SelectionPolicyTests(unittest.TestCase):
                 self.assertEqual("affected", mixed["mode"])
                 self.assertEqual(expected["selected"], mixed["selected"])
                 self.assertEqual(expected["host_tests"], mixed["host_tests"])
-                self.assertIn("subway mosaic", mixed["independent_checks"])
+                self.assertIn("site Web/SubwayMosaic", mixed["independent_checks"])
         for paths in (
             ["Web/SubwayMosaic/package.json"],
             [editor, "Tools/Testing/Sources/test_runner.py"],
@@ -176,7 +176,7 @@ class SelectionPolicyTests(unittest.TestCase):
             with self.subTest(paths=paths):
                 report = self.graph.select(paths)
                 self.assertEqual("full", report["mode"])
-                self.assertIn("subway mosaic", report["independent_checks"])
+                self.assertIn("site Web/SubwayMosaic", report["independent_checks"])
                 self.assertIn("architecture", report["independent_checks"])
         self.assertEqual(
             "full", self.graph.select([editor], fallback="missing history")["mode"]
@@ -396,6 +396,10 @@ cat package-fixture.json
             ".circleci/Tests/test_helper.py", "print('discovered helper tests')\n"
         )
         self.fixture._write_executable(
+            self.root / "snapshot-shards",
+            '#!/bin/bash\nprintf "snapshot-shards %s\\n" "$*" >>"$TOOL_LOG"\n',
+        )
+        self.fixture._write_executable(
             self.root / "prototype",
             '#!/bin/bash\nprintf "prototype %s\\n" "$*" >>"$TOOL_LOG"\n',
         )
@@ -580,6 +584,7 @@ class SelectionCommandTests(SelectionCommandFixture):
                 "architecture",
                 "architecture rules",
                 "flyover command",
+                "site Web/Flyover",
             ],
             report["independent_checks"],
         )
@@ -602,7 +607,13 @@ class SelectionCommandTests(SelectionCommandFixture):
         self.write("Tools/Reports/Sources/report.py", "report")
         self.write("CI_COST.md", "weekly report")
         report = self.preview()
-        self.assertEqual(["Python tool tests"], report["independent_checks"])
+        # The new, untracked module has no known reader in the base.
+        extra = [
+            "CircleCI helper tests",
+            "npm:stuff-web-tooling:test:lint",
+            "snapshot-shards:check",
+        ]
+        self.assertEqual(["Python tool tests", *extra], report["independent_checks"])
         self.assertFalse(report["selected"] or report["host_tests"])
         self.assertIsNone(report["fallback_reason"])
         self.write("Tools/Tests/report_test.rb", "test")
@@ -611,7 +622,12 @@ class SelectionCommandTests(SelectionCommandFixture):
             "import unittest\nclass Report(unittest.TestCase):\n    def test_report(self): print('discovered report tests')\n",
         )
         self.assertEqual(
-            ["CircleCI helper tests", "Python tool tests", "Ruby tool tests"],
+            [
+                "CircleCI helper tests",
+                "Python tool tests",
+                "Ruby tool tests",
+                *extra[1:],
+            ],
             self.preview()["independent_checks"],
         )
         self.assertEqual([], self.preview("--skip-host-tests")["independent_checks"])
@@ -621,6 +637,8 @@ class SelectionCommandTests(SelectionCommandFixture):
         self.assertEqual(1, result.stdout.count("discovered helper tests"))
         self.assertIn("No iOS bundles selected", result.stdout)
         commands = self.fixture.command_log()
+        self.assertIn("snapshot-shards check", commands)
+        self.assertIn("npm run test:lint", commands)
         self.assertIn("mise exec -- ruby", commands)
         for unrelated in ("bumper", "xcodebuild", "xcrun", "prototype"):
             self.assertNotIn(unrelated, commands)
@@ -638,7 +656,7 @@ class SelectionCommandTests(SelectionCommandFixture):
         self.write("Web/SubwayMosaic/docs/screenshots/arrivals.jpg", "example")
         self.write("Web/SubwayMosaic/README.md", "guide")
         report = self.preview()
-        self.assertEqual(["subway mosaic"], report["independent_checks"])
+        self.assertEqual(["site Web/SubwayMosaic"], report["independent_checks"])
         self.assertEqual([], report["selected"])
         self.assertEqual([], report["host_tests"])
         self.assertEqual(
@@ -647,12 +665,12 @@ class SelectionCommandTests(SelectionCommandFixture):
         self.assertEqual([], self.preview("--skip-host-tests")["independent_checks"])
         result = self.fixture.run("test", "--base", "base")
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        self.assertIn("Checking and testing Subway Mosaic", result.stdout)
+        self.assertIn("Checking and testing Web/SubwayMosaic", result.stdout)
         self.assertEqual("", result.stderr)
         commands = self.fixture.command_log()
         self.assertIn("prototype check Web/SubwayMosaic", commands)
         self.assertIn(
-            "mise exec -- npm run test:unit --workspace stuff-subway-mosaic", commands
+            "mise exec -- npm run test:unit --workspace Web/SubwayMosaic", commands
         )
         for unrelated in ("bumper", "xcodebuild", "xcrun", "ruby"):
             self.assertNotIn(unrelated, commands)
