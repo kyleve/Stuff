@@ -11,7 +11,9 @@ final class DeviceInbox {
     }
 }
 
-struct InboxQueue: Codable, Sendable {
+struct InboxQueue: Codable, Equatable, Sendable {
+    // Format 3 queues written before ordering was tracked start at revision zero.
+    var revision: UInt64?
     var page: InboxPage?
     var sources = Set<UUID>()
     var plans = Set<String>()
@@ -51,12 +53,12 @@ extension DeviceStore {
         _ scope: String,
         _ edit: @Sendable (inout InboxQueue) throws -> Void,
     ) throws -> InboxQueue {
-        var queue = try inboxQueue(scope)
+        let original = try inboxQueue(scope)
+        var queue = original
         try edit(&queue)
+        guard queue != original else { return original }
+        queue.revision = (original.revision ?? 0) + 1
         let data = try JSONEncoder().encode(queue)
-        if try inboxRow(scope)?.bytes == data {
-            return queue
-        }
         try transaction(scope: scope) {
             if let row = try inboxRow(scope) {
                 row.bytes = data
@@ -86,6 +88,11 @@ extension InboxTarget {
 extension ReviewSession {
     func presentQueue(_ queue: InboxQueue, epoch: UUID) throws {
         guard generation == epoch else { throw ReviewClientError.superseded }
+        // Two windows can resume from the store in reverse order. The older
+        // callback must not make a refused reminder eligible for another send.
+        let revision = queue.revision ?? 0
+        guard senders.inboxRevision.map({ revision > $0 }) ?? true else { return }
+        senders.inboxRevision = revision
         pendingInbox = queue.pending
         openedPulls = queue.openedPulls ?? [:]
         inboxIssues = queue.issues
@@ -118,9 +125,11 @@ extension ReviewSession {
     }
 
     private func transmitInbox(_ grant: Grant, epoch: UUID) async throws {
-        guard !sendingInbox else { return }
-        sendingInbox = true
-        defer { sendingInbox = false }
+        guard generation == epoch else { throw ReviewClientError.superseded }
+        let owner = senders
+        guard !owner.sendingInbox else { return }
+        owner.sendingInbox = true
+        defer { owner.sendingInbox = false }
         while let request = pendingInbox
             .first(where: { $0.operationID.map { inboxIssues[$0] == nil } == true }),
             let id = request.operationID

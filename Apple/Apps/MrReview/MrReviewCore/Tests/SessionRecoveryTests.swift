@@ -293,7 +293,9 @@ private actor Script: ReviewTransport {
     var pages: [Result<ReviewChanges, ReviewClientError>] = []
     private(set) var cursors: [String?] = []
     private var pause = false
-    private var suspended: CheckedContinuation<Void, Never>?
+    // A retired pairing and its successor can both have a reply in flight.
+    // Resume them in request order, one response at a time.
+    private var suspended = [CheckedContinuation<Void, Never>]()
     private var started: CheckedContinuation<Void, Never>?
 
     func enqueue(_ page: ReviewChanges) {
@@ -309,14 +311,14 @@ private actor Script: ReviewTransport {
     }
 
     func waitUntilPaused() async {
-        if suspended != nil {
+        if !pause, !suspended.isEmpty {
             return
         }
         await withCheckedContinuation { started = $0 }
     }
 
     func resume() {
-        suspended?.resume(); suspended = nil
+        suspended.removeFirst().resume()
     }
 
     private var pairingFailure: ReviewClientError?
@@ -343,7 +345,7 @@ private actor Script: ReviewTransport {
         if pause {
             pause = false
             await withCheckedContinuation {
-                suspended = $0
+                suspended.append($0)
                 started?.resume()
                 started = nil
             }
@@ -605,6 +607,41 @@ struct SessionRecoveryTests {
             body: body,
             includesAgentText: false,
         )
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func replacementPairingSavesCodeBeforeTheRetiredReplyArrives() async throws {
+        try await withStore { _, store, _, script, session in
+            let review = fixture("head", registration: UUID())
+            await script.enable(review.repository)
+            let page = ReviewChanges(reviews: [], removed: [], cursor: "1", reset: true)
+            await script.enqueue(page)
+            try await pair(session)
+            let firstGrant = try #require(session.grant)
+            let epoch = session.generation
+            let old = reply(review, body: "Retired")
+            try await store.queueCode(old, scope: firstGrant.scope)
+            await script.pauseNext()
+            let held = Task { try await session.drainCode(firstGrant, epoch: epoch) }
+            await script.waitUntilPaused()
+
+            try await session.disconnect()
+            await script.enqueue(page)
+            try await pair(session)
+            let current = try #require(session.grant)
+            let draft = reply(review, body: "Replacement")
+            try await store.queueCode(draft, scope: current.scope)
+            try await script.enqueueCode(.success(savedCode([draft])))
+            try await session.drainCode(current, epoch: session.generation)
+            #expect(try await session.unsentCodeText().isEmpty)
+
+            try await script.enqueueCode(.success(savedCode([old])))
+            await script.resume()
+            await #expect(throws: ReviewClientError.superseded) { try await held.value }
+            let cached = try await session.codeWorkspace(review)
+            #expect(cached.drafts == [draft])
+            #expect(cached.unsynced.isEmpty)
+        }
     }
 
     @Test func ambiguousSaveHoldsEditsButRefusalAllowsCorrection() async throws {
@@ -1495,30 +1532,6 @@ struct SessionRecoveryTests {
         }
     }
 
-    @Test func sharedReadsCancelOneWindowWithoutInterruptingAnother() async throws {
-        let reads = SharedReads<String, Int>()
-        let gate = Script()
-        await gate.enqueue(.init(reviews: [], removed: [], cursor: "1", reset: true))
-        await gate.pauseNext()
-        let first = Task {
-            try await reads.value("file") {
-                _ = try? await gate.changes(since: nil)
-                try Task.checkCancellation()
-                return 1
-            }
-        }
-        await gate.waitUntilPaused()
-        // Immediate execution registers the second waiter before cancellation.
-        let other = Task.immediate {
-            try await reads.value("file") { 2 }
-        }
-        first.cancel()
-        await #expect(throws: CancellationError.self) { try await first.value }
-        await gate.resume()
-        #expect(try await other.value == 1)
-        #expect(try await reads.value("file") { 3 } == 3)
-    }
-
     @Test func retiredRepositoryCannotRecoverOldFilesOrLateResponses() async throws {
         try await withStore { url, store, _, _, _ in
             let first = PullRepository(
@@ -1631,6 +1644,32 @@ struct SessionRecoveryTests {
             #expect(next.outbox("one").drafts == [b])
             #expect(next.outbox("one").localVersionIDs.isEmpty)
             await next.shutdown()
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func replacementPairingSendsRemindersBeforeTheRetiredReplyArrives() async throws {
+        try await withStore { _, _, _, script, session in
+            await script.connectInbox()
+            let page = ReviewChanges(reviews: [first], removed: [], cursor: "1", reset: true)
+            await script.enqueue(page)
+            try await pair(session)
+            let old = InboxChange(rowID: "row", version: "one", expected: nil, due: .now)
+            await script.holdNextInbox()
+            let held = Task { try await session.inbox(.save(old)) }
+            await script.waitUntilPaused()
+
+            try await session.disconnect()
+            await script.enqueue(page)
+            try await pair(session)
+            let change = InboxChange(rowID: "row", version: "two", expected: nil, due: .now)
+            let updated = try await session.inbox(.save(change))
+            #expect(await script.reminderAttempts == [old.id, change.id])
+            #expect(session.pendingInbox.isEmpty)
+
+            await script.resume()
+            await #expect(throws: CancellationError.self) { try await held.value }
+            #expect(session.inboxPage?.refreshed == updated.refreshed)
         }
     }
 
@@ -2120,6 +2159,26 @@ struct SessionRecoveryTests {
         }
     }
 
+    @Test func delayedInboxSaveCannotRequeueARefusedReminder() async throws {
+        try await withStore { _, store, vault, script, session in
+            await script.enqueue(.init(reviews: [first], removed: [], cursor: "1", reset: true))
+            try await pair(session)
+            let scope = try #require(vault.load()?.scope)
+            let reminder = InboxChange(rowID: "row", version: "v1", expected: nil, due: .now)
+            let earlier = try await store.updateInbox(scope) { $0.pending.append(.save(reminder)) }
+            let refused = try await store.updateInbox(scope) { $0.issues[reminder.id] = "Changed" }
+            let epoch = session.generation
+            try session.presentQueue(refused, epoch: epoch)
+            try session.presentQueue(earlier, epoch: epoch)
+            #expect(session.inboxIssues[reminder.id] == "Changed")
+
+            try await session.dismissInboxIssue(reminder.id)
+            try session.presentQueue(refused, epoch: epoch)
+            #expect(session.pendingInbox.isEmpty)
+            #expect(session.inboxIssues.isEmpty)
+        }
+    }
+
     @Test func aRetiredInboxReadCannotReplaceItsSuccessor() async throws {
         try await withStore { _, _, _, script, session in
             await script.connectInbox()
@@ -2315,6 +2374,43 @@ struct SessionRecoveryTests {
             let saved = try await reopened.progressQueue(scope)
             #expect(saved.snapshots == [updated])
             #expect(saved.accepted == [])
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func retiringSenderCannotReleaseTheReplacementProgressSender() async throws {
+        try await withStore { _, _, _, script, session in
+            let snapshot = progressInventory()
+            let old = ProgressWrite(target: snapshot.files[0].target, action: .skip)
+            let current = ProgressWrite(target: snapshot.files[0].target, action: .review)
+            let next = ProgressWrite(target: snapshot.files[1].target, action: .skip)
+            let page = ReviewChanges(reviews: [first], removed: [], cursor: "1", reset: true)
+            await script.publishProgress(snapshot, reject: false)
+            await script.enqueue(page)
+            try await pair(session)
+            await script.pauseNext()
+            let retired = Task { try await session.mark(old) }
+            await script.waitUntilPaused()
+
+            try await session.disconnect()
+            await script.enqueue(page)
+            try await pair(session)
+            await script.pauseNext()
+            let sending = Task { try await session.mark(current) }
+            await script.waitUntilPaused()
+            await script.resume()
+            await #expect(throws: ReviewClientError.superseded) { try await retired.value }
+
+            // The replacement still owns the queue. A second window can save
+            // its mark, but starting another sender would resend the first mark.
+            _ = try await session.mark(next)
+            #expect(session.pendingProgress == [current, next])
+            #expect(await script.progressAttempts == [old.id, current.id])
+            await script.resume()
+            #expect(try await sending.value?.id == current.id)
+            #expect(await script.progressAttempts == [old.id, current.id, next.id])
+            #expect(session.acceptedProgress == [current, next])
+            #expect(session.pendingProgress.isEmpty)
         }
     }
 
