@@ -2,7 +2,7 @@ import unittest
 
 from Tools.Flyover.Sources.flyover_images import validate_images
 from Tools.Flyover.Sources.flyover_schema_values import FlyoverArtifactError
-from Tools.Flyover.Tests.flyover_test_support import flyover_manifest_fixture
+from Tools.Flyover.Tests.Support.flyover_test_support import flyover_manifest_fixture
 
 
 class FlyoverImagesTests(unittest.TestCase):

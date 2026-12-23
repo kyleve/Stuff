@@ -127,12 +127,59 @@ class ToolComparisonTests(unittest.TestCase):
             "all", group_names(tool_comparison(self.root, [path], head, self.tree()))
         )
 
+    def test_new_bilingual_group_needs_no_shared_registration(self):
+        from Tools.CI.Sources.ci_changes import path_inputs
+        from Tools.CI.Sources.ci_routing import group_names
+
+        source = "Tools/Probe/Sources/value.py"
+        helper = "Tools/Probe/Tests/Support/sample.py"
+        self.write(source, "value = 7")
+        self.write(helper, "from Tools.Probe.Sources.value import value")
+        self.write(
+            "Tools/Probe/Tests/test_example.py",
+            "from Tools.Probe.Tests.Support.sample import value",
+        )
+        self.write(
+            "Tools/Probe/Tests/example_test.rb", 'require_relative "../Sources/value"'
+        )
+        self.write("Tools/Probe/Sources/value.rb", "VALUE = 7")
+        self.write("Tools/Other/Tests/Support/sample.py", "")
+        self.write(READER, "from Tools.Probe.Sources.value import value")
+        base = self.tree()
+        self.write(READER, "# import removed")
+        after = self.tree()
+        for path, expected in (
+            (source, "Probe Reader"),
+            (helper, "Probe"),
+            ("Tools/Probe/Sources/value.rb", "Probe"),
+        ):
+            result = tool_comparison(self.root, [path], base, after)
+            self.assertEqual(expected, group_names(result))
+            self.assertEqual(
+                "tools", path_inputs([path], scopes=result["scopes"]).selection
+            )
+            self.assertEqual(["python", "ruby"], result["inventory"]["Probe"])
+        self.write(
+            "Tools/Other/Sources/read.py",
+            "from Tools.Probe.Tests.Support.sample import value",
+        )
+        self.assertNotIn(
+            helper, tool_comparison(self.root, [helper], after, self.tree())["scopes"]
+        )
+        self.write("Tools/Probe/Tests/Support/orphan.py", "")
+        self.assertFalse(
+            tool_comparison(self.root, ["Tools/Probe/Tests/Support/orphan.py"])[
+                "scopes"
+            ]
+        )
+
     def test_python_script_and_directory_reads_add_the_consumer(self):
         for body in (
             'subprocess.run([sys.executable, "Tools/Reports/Sources/amount.py"], check=True)',
             'subprocess.run("python3 -m Tools.Reports.Sources.amount", shell=True)',
             'command = "python3 -m Tools.Reports.Sources.amount"\nsubprocess.run(args=command, shell=True)',
             'def check(name):\n    (Path("Tools/Reports/Sources") / name).read_text()\ncheck("amount.py")',
+            'open("Tools/Reports/Sources/" + name)',
             'directory = Path("Tools/Reports/Sources")\ntarget = directory / name\nopen(target)',
             '(root / "Tools" / "Reports" / "Sources" / name).open("rb")',
             'list(Path("Tools/Reports/Sources").glob("*.py"))',

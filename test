@@ -91,6 +91,7 @@ RUN_BACKUP=true
 RUN_MR_REVIEW=false
 RUN_SUBWAY_MOSAIC=false
 SITES=()
+TOOL_GROUPS=()
 RUN_PYTHON_TOOLS=false
 RUN_CIRCLECI_TESTS=false
 RUN_RUBY_TOOLS=false
@@ -372,6 +373,7 @@ if [ "$SCOPE" = changed ] && [ "$ARCHITECTURE_ONLY" = false ]; then
     while IFS= read -r item; do
         case "$item" in
             '') ;;
+            group:*) TOOL_GROUPS+=(--group "${item#group:}") ;;
             check:architecture) RUN_ARCHITECTURE=true ;;
             'check:architecture rules') RUN_RULE_TESTS=true ;;
             'check:flyover command') RUN_FLYOVER=true ;;
@@ -439,6 +441,9 @@ if [ "$RUN_HOST_TESTS" = true ]; then
     if [ "$RUN_CIRCLECI_TESTS" = true ]; then
         echo "==> Testing CircleCI helpers"
         python3 -m unittest discover -s .circleci/Tests -p 'test_*.py'
+    fi
+    if [ "${#TOOL_GROUPS[@]}" -gt 0 ]; then
+        python3 -m Tools.Testing.tool_tests "${TOOL_GROUPS[@]}"
     fi
     if [ "$RUN_PYTHON_TOOLS" = true ]; then
         echo "==> Testing Python tools"

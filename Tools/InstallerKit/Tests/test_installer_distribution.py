@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from Tools.InstallerKit.Sources.installer_apps import load_app
-from Tools.InstallerKit.Tests.installer_source_fixtures import source_trees
+from Tools.InstallerKit.Tests.Support.installer_source_fixtures import source_trees
 from Tools.InstallerKit.Sources.installer_distribution import (
     Publication,
     Retirement,

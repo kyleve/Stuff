@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path, PurePosixPath
 import stat
 import subprocess
@@ -93,6 +94,20 @@ class Graph(NativeGraph):
     def validate_shortcuts(self, artwork: set[str]) -> None:
         # Inspect roots, not just files present today. A new resource under
         # a broad glob can otherwise start bypassing the Mac on its first PR.
+        for pattern in (
+            self.resources
+            | artwork
+            | {root for roots in self.roots.values() for root in roots}
+        ):
+            prefix = _prefix(pattern)
+            if re.match(
+                r"Tools/\w+/(?:Sources|Tests/(?:Support|Fixtures))(?:/|$)", prefix
+            ) and (
+                not PurePosixPath(prefix).suffix
+                or prefix.endswith((".py", ".rb"))
+                or "/Tests/" in prefix
+            ):
+                raise UnsafeShortcut(f"Native input overlaps a tool group: {pattern}")
         patterns = (set(SITE_INPUTS) - {INSTALLER_SITE}) | artwork | self.resources
         for roots in self.roots.values():
             patterns.update(roots)

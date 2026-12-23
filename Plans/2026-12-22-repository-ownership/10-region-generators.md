@@ -1,6 +1,6 @@
 # 10 — Separate RegionKit conversion, generation and shipped data
 
-- Status: ready
+- Status: executing
 - Depends on: [09](09-tool-sources.md)
 - Shared context: [Overview](README.md)
 

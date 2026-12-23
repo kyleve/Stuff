@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from Tools.InstallerKit.Sources import installer_distribution as distribution
-from Tools.InstallerKit.Tests.installer_source_fixtures import source_trees
+from Tools.InstallerKit.Tests.Support.installer_source_fixtures import source_trees
 from Tools.InstallerKit.Sources.installer_dependencies import ArchiveDependencies
 from Tools.InstallerKit.Sources.installer_update_feed import GitHubUpdateFeed
 from Tools.Tests.Fixtures.installer_update_fixtures import catalog, FEED_URL, REPO

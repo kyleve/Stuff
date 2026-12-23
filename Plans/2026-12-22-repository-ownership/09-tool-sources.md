@@ -1,6 +1,6 @@
 # 09 — Give each tool group a Sources directory
 
-- Status: executing
+- Status: complete
 - Depends on: [08](08-website-conventions.md)
 - Shared context: [Overview](README.md)
 
@@ -67,17 +67,17 @@ On 2026-12-22 the owner approved consistent source directories even for small gr
 
 ## Progress
 
-- [ ] Complete the ordered steps and record the [short comparison](README.md#adding-a-project-after-phase-07).
-- [ ] Verify acceptance, review the diff and publish.
+- [x] Complete the ordered steps and record the [short comparison](README.md#adding-a-project-after-phase-07).
+- [x] Verify acceptance, review the diff and publish.
 
 ## Execution record
 
-Planning only. No implementation results yet.
+Compared all 1,233 discovered cases after Reports, the next 62 moves and the final runner migration. Their identities were unchanged. The synthetic group, private helper, reader and mode checks passed, as did the 53 focused selection and discovery cases, the ownership audit, InstallerKit unit tests, signed-controller isolation fixtures and the CircleCI test suite. The combined tool run is recorded in 12.
 
 ## Resume point
 
-After authorization and the prerequisite delivery, record the clean case inventory and test the synthetic group before moving Reports.
+Complete on [#814](https://github.com/kyleve/Stuff/pull/814). See the [overview](README.md#planning-checkpoint).
 
 ## Outcome
 
-Pending implementation.
+The sixteenth group needs no shared routing changes. Editing either the Flyover PNG test or its support file now selects Flyover with zero native bundles and zero sites. Worktree cleanup retains Environments and Shared. Missing readers, policy changes and unverified modes stay broad. The deployed signing controller retains one compatibility entry point.

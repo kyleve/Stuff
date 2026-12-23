@@ -181,6 +181,10 @@ def _python(path, source, files):
         # prefix across assignments, but only expand it at a read site.
         if isinstance(node, ast.Name):
             return directories.get(node.id, "")
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+            prefix = file_path(node.left)
+            if prefix.endswith("/"):
+                return prefix.rstrip("/")
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
             prefix = unresolved_directory(node.left)
             if not prefix and not file_path(node.right):
@@ -374,6 +378,11 @@ def _python(path, source, files):
 
 def _scripts(path, source):
     """Collect literal cross-language entry points, Ruby requires and fixture reads."""
+    # A help comment mentioning ./flaky or ./icons does not execute it.
+    if path.endswith("/Project.swift"):
+        source = re.sub(r"(?m)^\s*//.*$", "", source)
+    elif "/" not in path and source.startswith("#!"):
+        source = re.sub(r"(?m)^[ \t]*#(?!\!).*$", "", source)
     modules = set(re.findall(r"\bTools(?:\.\w+)+", source))
     paths, errors = set(), set()
     paths.update(
@@ -432,6 +441,11 @@ class _Consumers:
         self.paths = set().union(*self.modes)
         self.names = defaultdict(set)
         self._labels()
+        self.policy_groups = {
+            p.split("/")[1]
+            for p in self.paths
+            if p.startswith("Tools/") and ownership_input(p)
+        }
         self.sites = None
         self.test_sites = None
         sites = self._workspaces(snapshots)
@@ -560,6 +574,56 @@ class _Consumers:
                 else:
                     self.problems.add(f"{path}: unknown workspace {name}")
 
+    def private_group(self, path):
+        """Require a real test, and check every caller before skipping other domains."""
+        match = re.fullmatch(
+            r"Tools/([A-Za-z]\w*)/(Sources|Tests/Support|Tests/Fixtures)/[\w./-]+",
+            path,
+            re.ASCII,
+        )
+        if not match or match[1] not in self.inventory or ownership_input(path):
+            return False
+        group, folder = match.groups()
+        implementation = folder == "Sources"
+        if implementation and (
+            not path.endswith((".py", ".rb")) or group in self.policy_groups
+        ):
+            return False
+        if not all(tree.get(path) == "100644" for tree in self.modes):
+            return False
+
+        # Cross-language generators and release controllers need their own proof.
+        # Restrict production shortcuts to isolated groups with a tested command
+        # or just a library. A root command must itself have a discovered reader.
+        pending = [path]
+        visited = set()
+        tested = False
+        while pending:
+            current = pending.pop()
+            if current in visited:
+                continue
+            visited.add(current)
+            if test_group(current):
+                tested = True
+            elif current.startswith(f"Tools/{group}/Tests/"):
+                if not current.startswith(
+                    (f"Tools/{group}/Tests/Support/", f"Tools/{group}/Tests/Fixtures/")
+                ):
+                    return False
+            elif implementation and current.startswith(f"Tools/{group}/Sources/"):
+                if ownership_input(current) or not current.endswith((".py", ".rb")):
+                    return False
+            elif implementation and "/" not in current and self.callers[current]:
+                if not all(
+                    reader == current or test_group(reader)
+                    for reader in self.callers[current]
+                ):
+                    return False
+            else:
+                return False
+            pending.extend(self.callers[current])
+        return tested
+
     def site_scope(self, path):
         site = "/".join(path.split("/")[:2])
         if site not in (self.sites or ()) or site in {
@@ -634,6 +698,8 @@ def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
         site = consumers.site_scope(path)
         if site and not uncertainty:
             scopes[path] = site
+        elif groups and not uncertainty and consumers.private_group(path):
+            scopes[path] = "tool groups"
         isolated = (
             workspace_test(path)
             and all(tree.get(path) == "100644" for tree in consumers.modes)

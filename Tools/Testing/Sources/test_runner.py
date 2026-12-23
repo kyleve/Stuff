@@ -426,7 +426,15 @@ def main(arguments: Optional[Iterable[str]] = None) -> int:
             for spec in report["tla_specs"]:
                 print("tla:" + spec)
             for check in report["independent_checks"]:
-                print("check:" + check)
+                if check == "tool groups":
+                    groups = report["explanation"].get("tools", {}).get("groups", [])
+                    if not groups:
+                        print("error: missing tool assignment", file=sys.stderr)
+                        return 1
+                    for group in groups:
+                        print("group:" + group)
+                else:
+                    print("check:" + check)
             for name in report["host_tests"]:
                 print(name)
             if report["mode"] == "full":

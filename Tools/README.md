@@ -3,6 +3,7 @@
 ## Adding a tool
 
 Put implementation in `Tools/<Group>/Sources/` and keep `Tests/` beside it.
+Put private helpers in `Tests/Support/` and test data in `Tests/Fixtures/`. The selector follows actual readers, including callers in other groups. Shared test data lives in `Tools/Tests/Fixtures/`.
 Use qualified Python imports such as `from Tools.Reports.Sources import ci_cost` or literal Ruby `require_relative` paths.
 Keep private support and fixtures under that group's tests. Use `Tools/Tests/Fixtures/` for shared test data.
 Run `python3 -m Tools.Testing.tool_tests --group <Group>` and check the affected readers with `./test --explain PATH --json`.
