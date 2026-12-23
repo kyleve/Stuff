@@ -226,7 +226,7 @@ class AffectedModules:
                 )
             }
             region = region_input(path, compiler, declared=declared)
-            if region.tool_scope:
+            if region.tool_scope == "tool groups":
                 self._edge(path, "group:RegionKit", path, "generator tools", roles)
             for check in region.checks:
                 self._edge(path, check, path, "generator", roles)

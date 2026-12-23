@@ -344,6 +344,12 @@ runpy.run_path(reader)
         self.assertIn("attribution:generator", result.reasons[fixture])
         self.assertEqual(result.reasons[catalog]["group:Reports"][0]["source"], reader)
 
+    def test_boundary_conversion_keeps_the_standalone_gis_environment(self):
+        path = "Apple/Apps/Where/RegionKit/Tools/Boundaries/Sources/europe.py"
+        self.repo.write(path, "")
+        result = select_tools(self.resolver(), path)
+        self.assertEqual(result.reasons[path].keys(), {"region:gis"})
+
     def test_missing_index_blob_keeps_positive_evidence_from_the_working_tree(self):
         case = self.case("Ledger")
         self.repo.git(

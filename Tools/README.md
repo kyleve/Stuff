@@ -10,6 +10,8 @@ Run `python3 -m Tools.Testing.tool_tests --group <Group>` and check the affected
 Keep public commands thin and use the existing repository locators to find resources.
 The [public command contract](PublicCommands/Tests/public_command_contract_test.rb) checks help and usage errors before setup from outside the checkout. Run it with `python3 -m Tools.Testing.tool_tests --group PublicCommands`. A change under `worktree` can select this group alongside Environments without requiring the unrelated Shared checks.
 
+RegionKit's offline rebuild uses the shared Ruby file transaction helper. [Shared's declaration](Shared/Sources/.ciconfig) includes that check for changes to the whole module. Changes to the separate Python boundary converter still use the GIS environment.
+
 ## Standalone reports
 
 [Reports/Sources/](Reports/Sources/) contains Python modules that read repository or provider data for people. The weekly CI audit and PR change counts live here. Keep their entry points stable with `python3 -m Tools.ci_cost` and `./pr-change-counts`. Keep tests beside each group under its own `Tests/` directory.

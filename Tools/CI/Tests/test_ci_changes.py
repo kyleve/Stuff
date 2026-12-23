@@ -716,6 +716,20 @@ class CIChangesTests(unittest.TestCase):
         self.repo.commit()
         self.assertTrue(self.decision(base=base).run_installer_preflight)
 
+    def test_the_shared_file_transaction_also_runs_offline_region_generation(self):
+        config = "Tools/Shared/Sources/.ciconfig"
+        path = "Tools/Shared/Sources/file_transaction.rb"
+        self.repo.write(
+            config, (repository.repository_root(__file__) / config).read_text()
+        )
+        self.repo.write(path, "# original")
+        base = self.repo.commit()
+        self.repo.write(path, "# changed")
+        self.repo.commit()
+        decision = self.decision(base=base)
+        self.assertTrue(decision.run_region_check)
+        self.assertFalse(decision.run_boundary_tests)
+
     def test_region_work_is_additive_and_verified_against_the_pinned_diff(self):
         tools = ci_paths.REGION_TOOLS
         converter = tools + "Boundaries/Tests/test_europe.py"
