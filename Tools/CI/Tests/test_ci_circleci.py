@@ -62,6 +62,7 @@ class CICircleCITests(unittest.TestCase):
             "CIRCLE_WORKFLOW_ID": "6c4e414d-eff1-4249-af40-1344ebb18b79",
             "CIRCLE_WORKFLOW_JOB_ID": "9145782f-b226-4301-a77e-28382c993b2b",
             "CI_EVENT": "pull_request",
+            "CI_BASE_REF": "main",
             "CI_BASE_SHA": self.repo.base,
             "CI_HEAD_SHA": self.head,
             "CI_REPOSITORY": "example/Stuff",
@@ -428,6 +429,7 @@ class CICircleCITests(unittest.TestCase):
             repository="kyleve/Stuff",
             pr_number="754",
             force=False,
+            prospective_merge=None,
         )
         self.assertEqual(payload["parameters"], SKIP)
 
@@ -603,6 +605,7 @@ class CircleWebSetupTests(unittest.TestCase):
             "CIRCLE_WORKFLOW_ID": "6c4e414d-eff1-4249-af40-1344ebb18b79",
             "CIRCLE_WORKFLOW_JOB_ID": "9145782f-b226-4301-a77e-28382c993b2b",
             "CI_EVENT": "pull_request",
+            "CI_BASE_REF": "main",
             "CI_BASE_SHA": self.base,
             "CI_HEAD_SHA": self.head,
             "CI_REPOSITORY": "example/Stuff",
@@ -678,13 +681,102 @@ class CircleWebSetupTests(unittest.TestCase):
         self.assertEqual(plan["expected"], [])
         self.assertTrue(plan["inventory"])
 
+    def make_stack(self):
+        # Trunk adds an independent site after the bottom PR branches. The
+        # upper two merges each use the preceding merge as their first parent.
+        repo = self.repo
+        repo.git("sparse-checkout", "disable")
+        heads = [self.head]
+        for name in ("middle", "top"):
+            repo.write("Web/Flyover/src/app.ts", "// " + name)
+            heads.append(repo.commit())
+        repo.git("switch", "-C", "main", self.base)
+        repo.write("Web/InstallerKit/trunk.ts", "// moved trunk")
+        self.trunk = repo.commit()
+        self.layers = []
+        parent = base = self.trunk
+        branch = "main"
+        for number, head in zip(("752", "753", "754"), heads):
+            tree = repo.git("merge-tree", "--write-tree", parent, head)
+            merge = repo.git(
+                "commit-tree", tree, "-p", parent, "-p", head, "-m", "merge"
+            )
+            repo.git("update-ref", f"refs/pull/{number}/merge", merge)
+            repo.git("update-ref", f"refs/pull/{number}/head", head)
+            self.layers.append((number, branch, base, head, merge, tree))
+            branch = f"feature/{number}"
+            repo.git("branch", branch, head)
+            parent, base = merge, head
+        repo.git("checkout", "--detach", heads[-1])
+
+    def test_stack_web_assignment_follows_each_published_merge_after_main_moves(self):
+        self.make_stack()
+        for number, branch, base, head, merge, tree in self.layers:
+            with self.subTest(number=number):
+                self.repo.git("checkout", "--detach", head)
+                self.env.update(
+                    CI_PR_NUMBER=number,
+                    CI_BASE_REF=branch,
+                    CI_BASE_SHA=base,
+                    CI_CHECKOUT_SHA=head,
+                    CI_HEAD_SHA=head,
+                )
+                self.head, self.tree = head, tree
+                params, plan = self.continued()
+                self.assertEqual(plan["base"], base)
+                self.assertEqual(
+                    plan.get("stack_merge"), None if branch == "main" else merge
+                )
+                if branch == "main":
+                    self.assertEqual(params["validation_scope"], "skip")
+                    self.assertEqual(plan["sites"], ["stuff-flyover-site"])
+                else:
+                    self.assertEqual(params["validation_scope"], "full")
+                    self.assertEqual(
+                        plan["sites"], ["stuff-flyover-site", "stuff-installer-site"]
+                    )
+                (self.repo.root / "ci-web-assignment.json").unlink()
+
+        # Only the commit identity changed. Running a different merge even
+        # once would load its code before the worker can verify its result.
+        self.merge = merge
+        other = self.repo.git(
+            "commit-tree", tree, "-p", self.layers[1][4], "-p", head, "-m", "recreated"
+        )
+        self.check_worker_checkout(other)
+
+    def test_entire_stack_must_match_the_current_refs_and_event(self):
+        self.make_stack()
+        number, branch, base, head, merge, tree = self.layers[-1]
+        event = dict(
+            pr=number, base_ref=branch, base=base, revision=head, trunk=self.trunk
+        )
+        verified = web_evidence.pull_merge(self.repo.root, merge, **event)
+        self.assertEqual(verified.tree, tree)
+        for changed in (
+            {"trunk": self.base},
+            {"base": self.base},
+            {"revision": base},
+            {"pr": "753"},
+            {"base_ref": "other"},
+        ):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                web_evidence.pull_merge(self.repo.root, merge, **(event | changed))
+
+        # Publish the right pair at the top, but with an unrelated first parent.
+        wrong = self.repo.git(
+            "commit-tree", tree, "-p", self.layers[0][4], "-p", head, "-m", "unrelated"
+        )
+        self.repo.git("update-ref", "refs/pull/754/merge", wrong)
+        with self.assertRaisesRegex(ValueError, "Wrong lower PR"):
+            web_evidence.pull_merge(self.repo.root, wrong, **event)
+        self.repo.git("update-ref", "refs/pull/754/merge", merge)
+        self.repo.git("update-ref", "refs/pull/752/head", base)
+        with self.assertRaisesRegex(ValueError, "Unverified stack parent"):
+            web_evidence.pull_merge(self.repo.root, merge, **event)
+
     def test_advanced_merge_ref_is_rejected_before_loading_worker_code(self):
         self.continued()
-        # Run the generated checkout under the system Bash. macOS Bash 3.2
-        # can continue past a failing [[ ... ]] even with errexit enabled.
-        command = self.worker_command
-        checkout = command[command.index("git clone") : command.index("brew install")]
-        checkout = checkout.replace("<< pipeline.git.repo_url >>", "$OFFLINE_REPO")
         # A follow-up can change the PR head while keeping the same tree.
         followup = self.repo.git(
             "commit-tree", self.tree, "-p", self.head, "-m", "follow-up"
@@ -699,6 +791,14 @@ class CircleWebSetupTests(unittest.TestCase):
             "-m",
             "later merge",
         )
+        self.check_worker_checkout(advanced)
+
+    def check_worker_checkout(self, advanced):
+        # Run the generated checkout under the system Bash. macOS Bash 3.2
+        # can continue past a failing [[ ... ]] even with errexit enabled.
+        command = self.worker_command
+        checkout = command[command.index("git clone") : command.index("brew install")]
+        checkout = checkout.replace("<< pipeline.git.repo_url >>", "$OFFLINE_REPO")
         for revision in (self.merge, advanced):
             self.repo.git("update-ref", "refs/pull/754/merge", revision)
             with self.subTest(revision=revision), tempfile.TemporaryDirectory() as root:

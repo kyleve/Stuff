@@ -653,6 +653,7 @@ def classify_changes(
     push_forced="",
     token=None,
     checkout=None,
+    prospective_merge=None,
 ):
     if (
         force
@@ -668,7 +669,12 @@ def classify_changes(
             decision = _ownership(root, decision, (head,), {})
     else:
         decision = classify_diff(
-            root, base, head, pull_request=event == "pull_request", checkout=checkout
+            root,
+            base,
+            head,
+            pull_request=event == "pull_request",
+            # CircleCI setup runs on the head but can inspect the fetched stack merge.
+            checkout=prospective_merge or checkout,
         )
     if checkout is not None and not decision.model_error:
         try:

@@ -6,6 +6,7 @@ supply that expectation. These checks do not fetch credentials or dispatch CI.
 """
 
 from collections import defaultdict
+from dataclasses import dataclass
 import re
 import subprocess
 
@@ -54,9 +55,17 @@ def _ids(*values):
     )
 
 
-def checkout_tree(root, checkout, revision, base=""):
-    """A PR runs its exact prospective merge, a push or API gate its source commit."""
-    _require(_match(SHA, checkout) and _match(SHA, revision), "Unpinned checkout")
+@dataclass(frozen=True)
+class PullMerge:
+    """Keep the trigger branch and the exact checkout that passed validation together."""
+
+    base_ref: str
+    checkout: str
+    tree: str
+
+
+def _commit(root, checkout):
+    _require(_match(SHA, checkout), "Unpinned checkout")
     tree, *parents = subprocess.check_output(
         [
             "git",
@@ -73,11 +82,76 @@ def checkout_tree(root, checkout, revision, base=""):
         timeout=10,
     ).split()
     _require(_match(SHA, tree), "Invalid checkout tree")
+    return tree, parents
+
+
+def checkout_tree(root, checkout, revision, base=""):
+    """An ordinary PR runs its prospective merge, a push or API gate its source commit."""
+    _require(_match(SHA, revision), "Unpinned checkout")
+    tree, parents = _commit(root, checkout)
     if base:
         _require(_match(SHA, base) and parents == [base, revision], "Wrong PR parents")
     else:
         _require(checkout == revision, "Wrong source revision")
     return tree
+
+
+def pull_merge(root, checkout, *, pr, base_ref, base, revision, trunk=None):
+    """Follow GitHub's published merge refs back to main, without trusting ancestry alone."""
+    if base_ref == "main":
+        _require(_match(SHA, base), "Missing PR base")
+        return PullMerge(
+            base_ref, checkout, checkout_tree(root, checkout, revision, base)
+        )
+    _require(
+        _match(NUMBER, pr) and base_ref and _match(SHA, base) and _match(SHA, revision),
+        "Invalid stacked PR",
+    )
+    # One advertisement binds each merge and head to the same PR. Neither a
+    # local merge with plausible parents nor an older, equal tree is evidence.
+    output = subprocess.check_output(
+        [
+            "git",
+            "ls-remote",
+            "--refs",
+            "origin",
+            "refs/heads/main",
+            f"refs/heads/{base_ref}",
+            "refs/pull/*/head",
+            "refs/pull/*/merge",
+        ],
+        cwd=root,
+        text=True,
+        stderr=subprocess.PIPE,
+        timeout=30,
+    )
+    refs = {ref: sha for sha, ref in (line.split() for line in output.splitlines())}
+    main = refs.get("refs/heads/main")
+    _require(
+        _match(SHA, main)
+        and (trunk is None or trunk == main)
+        and refs.get(f"refs/heads/{base_ref}") == base
+        and refs.get(f"refs/pull/{pr}/head") == revision
+        and refs.get(f"refs/pull/{pr}/merge") == checkout,
+        "Stack moved since the event",
+    )
+    tree, parents = _commit(root, checkout)
+    _require(len(parents) == 2 and parents[1] == revision, "Wrong stack head")
+    lower = parents[0]
+    merges = {
+        sha: refs.get(ref.removesuffix("merge") + "head")
+        for ref, sha in refs.items()
+        if ref.startswith("refs/pull/") and ref.endswith("/merge")
+    }
+    _require(lower != main and merges.get(lower) == base, "Wrong lower PR")
+    while lower != main:
+        _, parents = _commit(root, lower)
+        _require(
+            len(parents) == 2 and parents[1] == merges.pop(lower, None),
+            "Unverified stack parent",
+        )
+        lower = parents[0]
+    return PullMerge(base_ref, checkout, tree)
 
 
 def _suite_site(suite):
@@ -98,7 +172,15 @@ def _suite_site(suite):
 def validate_assignment(record):
     """Validate shape and internal consistency, independently of the full catalog."""
     _require(
-        isinstance(record, dict) and record.keys() == FIELDS,
+        isinstance(record, dict)
+        and (
+            record.keys() == FIELDS
+            or (
+                record.keys() == FIELDS | {"stack_merge"}
+                and record["event"] == "pull_request"
+                and _match(SHA, record["stack_merge"])
+            )
+        ),
         "Incomplete web assignment",
     )
     _require(
@@ -149,7 +231,7 @@ def validate_assignment(record):
     )
 
 
-def assignment(preview, **identity):
+def assignment(preview, *, merge=None, **identity):
     record = {
         **identity,
         "provider": "circleci",
@@ -159,6 +241,10 @@ def assignment(preview, **identity):
         "inventory": preview["inventory"],
         "expected": preview["assigned"],
     }
+    # Direct-to-main evidence is also read after landing, when the temporary
+    # merge commit may have disappeared. Only a stack adds another parent identity.
+    if merge and merge.base_ref != "main":
+        record["stack_merge"] = merge.checkout
     validate_assignment(record)
     rows = preview["proposed"]
     _require(

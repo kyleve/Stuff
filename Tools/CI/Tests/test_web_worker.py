@@ -80,6 +80,7 @@ fi
             TMPDIR=str(self.temp),
             CIRCLECI="true",
             CI_EVENT="pull_request",
+            CI_BASE_REF="main",
             CI_HEAD_SHA=self.setup["revision"],
             CI_PR_NUMBER="9",
             CI_BASE_SHA=self.setup["base"],
@@ -136,6 +137,29 @@ fi
         )
         with self.assertRaises(FileExistsError):
             self.invoke()
+
+    def test_stack_worker_requires_the_verified_checkout_even_with_identical_files(
+        self,
+    ):
+        checkout = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=self.root, text=True
+        ).strip()
+        self.env.update(CI_WEB_OUTPUT=str(self.out), CI_BASE_REF="feature/lower")
+        with mock.patch("sys.platform", "darwin"):
+            with self.assertRaisesRegex(ValueError, "Different web host or event"):
+                web_worker.verify_checkout(self.root, self.setup, self.env)
+            # Only an upper PR can supply the extra commit identity.
+            self.setup.update(stack_merge=checkout, base="f" * 40)
+            self.env["CI_BASE_SHA"] = self.setup["base"]
+            with (
+                mock.patch.dict(self.env, CI_BASE_REF="main"),
+                self.assertRaisesRegex(ValueError, "Different web host or event"),
+            ):
+                web_worker.verify_checkout(self.root, self.setup, self.env)
+            web_worker.verify_checkout(self.root, self.setup, self.env)
+            self.setup["stack_merge"] = self.setup["revision"]
+            with self.assertRaisesRegex(ValueError, "Wrong source revision"):
+                web_worker.verify_checkout(self.root, self.setup, self.env)
 
     def test_nested_status_survives_shell_and_prevents_success(self):
         self.env["STATUS"] = "19"

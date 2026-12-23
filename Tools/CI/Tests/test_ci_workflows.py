@@ -660,6 +660,12 @@ fi
         env = gate["env"]
         for field in ("CI_BASE_SHA", "CI_HEAD_SHA", "CI_PR_NUMBER"):
             self.assertEqual(env[field], jobs["changes"]["steps"][1]["env"][field])
+        self.assertEqual(
+            env["CI_BASE_REF"], "${{ github.event.pull_request.base.ref }}"
+        )
+        self.assertEqual(
+            env["CI_STACK_BASE_SHA"], "${{ github.event.pull_request.stack.base.sha }}"
+        )
         self.assertEqual(env["GH_TOKEN"], "${{ github.token }}")
         self.assertEqual(upload["name"], "Preserve web verification")
         self.assertEqual(upload["uses"], "actions/upload-artifact@v4")
@@ -859,6 +865,7 @@ fi
         )
         for key, suffix in (
             ("CI_BASE_SHA", "base.sha"),
+            ("CI_BASE_REF", "base.ref"),
             ("CI_HEAD_SHA", "head.sha"),
             ("CI_PR_NUMBER", "number"),
         ):
@@ -1796,6 +1803,37 @@ fi
             )
         self.assertNotIn("checkout_without_lfs", job["steps"])
 
+    def test_main_stack_triggers_both_continuation_workflows_and_setup(self):
+        defaults = {
+            "pipeline.event.name": "pull_request",
+            "pipeline.event.github.pull_request.base.ref": "topic",
+            "pipeline.event.github.pull_request.title matches /.*NO-CI.*/": False,
+            "pipeline.parameters.manual_full_gate": "false",
+            "pipeline.parameters.web_scope": "run",
+            "pipeline.parameters.flyover_export": "false",
+            "pipeline.parameters.installer_archive": "false",
+            "pipeline.git.branch": "feature",
+            "pipeline.config.ref": "refs/heads/feature",
+        }
+        for workflow in (
+            self.setup["workflows"]["Select workflows"],
+            self.continued["workflows"][web_evidence.WORKFLOW],
+            self.continued["workflows"]["iOS CI"],
+        ):
+            for root, skip, expected in (
+                ("main", False, True),
+                ("main", True, False),
+                ("release", False, False),
+                ("", False, False),
+            ):
+                values = defaults | {
+                    "pipeline.event.context.stack.base.ref": root,
+                    "pipeline.event.github.pull_request.title matches /.*NO-CI.*/": skip,
+                }
+                self.assertEqual(
+                    self.condition(workflow["when"], values), expected, values
+                )
+
     def test_circleci_allocates_one_web_mac_only_for_selected_events(self):
         workflow = self.continued["workflows"][web_evidence.WORKFLOW]
         self.assertEqual(workflow["jobs"], [{"test-web": {"name": web_evidence.JOB}}])
@@ -1805,6 +1843,7 @@ fi
             "pipeline.event.name": "pull_request",
             "pipeline.git.branch": "topic",
             "pipeline.event.github.pull_request.base.ref": "main",
+            "pipeline.event.context.stack.base.ref": "",
             "pipeline.event.github.pull_request.title matches /.*NO-CI.*/": False,
         }
         for override, active in (
@@ -1834,6 +1873,10 @@ fi
         job = self.continued["jobs"]["test-web"]
         self.assertIn("macos", self.continued["executors"][job["executor"]])
         self.assertEqual(job.get("parallelism", 1), 1)
+        self.assertEqual(
+            job["environment"]["CI_BASE_REF"],
+            "<< pipeline.event.github.pull_request.base.ref >>",
+        )
         pin, execute, proof, diagnostics = job["steps"]
         self.assertEqual(pin, "pin_validation_event")
         command = execute["run_with_timeout"]["command"]

@@ -429,6 +429,7 @@ jobs:
     environment:
       # Setup replaces this scalar with the encoded JSON it saves for verification.
       CI_WEB_ASSIGNMENT: "__WEB_ASSIGNMENT__"
+      CI_BASE_REF: << pipeline.event.github.pull_request.base.ref >>
     steps:
       - pin_validation_event
       - run_with_timeout:
@@ -442,9 +443,8 @@ jobs:
             if [[ "$CI_EVENT" == pull_request ]]; then
               [[ "$CI_PR_NUMBER" =~ ^[1-9][0-9]*$ ]] || exit 1
               git fetch --no-tags --filter=blob:none origin "refs/pull/$CI_PR_NUMBER/merge"
-              # The ref can advance after setup. Validate it before loading any worker code.
-              parents="$(git --no-replace-objects show -s --format=%P FETCH_HEAD --)"
-              [[ "$parents" == "$CI_BASE_SHA $CI_HEAD_SHA" ]] || exit 1
+              # Setup verified the entire merge. Reject a moved ref before loading its code.
+              [[ "$(git rev-parse --verify FETCH_HEAD)" == "__WEB_CHECKOUT__" ]] || exit 1
               git checkout --detach FETCH_HEAD
             else
               git checkout --detach "$CI_CHECKOUT_SHA"
@@ -820,7 +820,8 @@ workflows:
       (pipeline.parameters.web_scope == "run" and
       ((pipeline.event.name == "push" and pipeline.git.branch == "main") or
       (pipeline.event.name == "pull_request" and
-      pipeline.event.github.pull_request.base.ref == "main" and
+      (pipeline.event.github.pull_request.base.ref == "main" or
+      pipeline.event.context.stack.base.ref == "main") and
       not (pipeline.event.github.pull_request.title matches /.*NO-CI.*/))))
     jobs:
       - test-web:
@@ -831,7 +832,8 @@ workflows:
       pipeline.parameters.manual_full_gate == "true" or
       (pipeline.event.name == "push" and pipeline.git.branch == "main") or
       (pipeline.event.name == "pull_request" and
-      pipeline.event.github.pull_request.base.ref == "main" and
+      (pipeline.event.github.pull_request.base.ref == "main" or
+      pipeline.event.context.stack.base.ref == "main") and
       not (pipeline.event.github.pull_request.title matches /.*NO-CI.*/))
     jobs:
       - validation-skipped:

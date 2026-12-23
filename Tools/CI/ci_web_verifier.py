@@ -51,7 +51,7 @@ def _artifact(get, download, job, project, filename):
     return download(entry["url"])
 
 
-def pipeline_project(get, pipeline, repository, event, revision, base, pr):
+def pipeline_project(get, pipeline, repository, event, revision, base, pr, merge):
     values = get(f"pipeline/{uuid(pipeline)}/values")
     url = f"https://github.com/{repository}"
     expected = {
@@ -67,12 +67,16 @@ def pipeline_project(get, pipeline, repository, event, revision, base, pr):
     if event == "pull_request":
         expected.update(
             {
-                "pipeline.event.github.pull_request.base.ref": "main",
+                "pipeline.event.github.pull_request.base.ref": merge.base_ref
+                if merge
+                else "main",
                 "pipeline.event.github.pull_request.base.sha": base,
                 "pipeline.event.github.pull_request.head.sha": revision,
                 "pipeline.event.github.pull_request.number": int(pr),
             }
         )
+        if merge and merge.base_ref != "main":
+            expected["pipeline.event.context.stack.base.ref"] = "main"
     elif event == "push":
         expected["pipeline.git.branch"] = "main"
         expected["pipeline.config.ref"] = "refs/heads/main"
@@ -124,9 +128,12 @@ def verify_pipeline(
     get=public_circleci_get,
     download=read_artifact,
     status_ids=None,
+    merge=None,
 ):
     """Recompute the required assignment for fresh validation and prior PR reuse."""
-    project = pipeline_project(get, pipeline, repository, event, revision, base, pr)
+    project = pipeline_project(
+        get, pipeline, repository, event, revision, base, pr, merge
+    )
     items = web.provider_items(workflows)
     initial = _workflow(items, setup=True)
     selectors = get(f"workflow/{initial}/job")
@@ -145,6 +152,7 @@ def verify_pipeline(
         policy="ownership-v1",
         pipeline_id=pipeline,
         setup_job_id=selector["id"],
+        merge=merge,
     )
     setup = _artifact(get, download, selector, project, "web-assignment.json")
     jobs = worker = None
@@ -294,7 +302,20 @@ def verify(
     ).strip()
     if checkout != env["GITHUB_SHA"] or (event == "pull_request" and not base):
         raise ValueError("Wrong web checkout")
-    tree = web.checkout_tree(root, checkout, revision, base)
+    merge = None
+    if event == "pull_request":
+        merge = web.pull_merge(
+            root,
+            checkout,
+            pr=pr,
+            base_ref=env["CI_BASE_REF"],
+            base=base,
+            revision=revision,
+            trunk=env["CI_STACK_BASE_SHA"],
+        )
+        tree = merge.tree
+    else:
+        tree = web.checkout_tree(root, checkout, revision, base)
     print("Matching the GitHub run and checkout to a CircleCI setup.", flush=True)
     since = wait(lambda: _since(env, github, revision))
     status_ids = None
@@ -392,6 +413,7 @@ def verify(
             get=get,
             download=download,
             status_ids=status_ids,
+            merge=merge,
         )
     )
     # Success from an earlier attempt can arrive while a retry is running.
