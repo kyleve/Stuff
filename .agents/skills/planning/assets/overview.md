@@ -59,6 +59,7 @@
 ## Discovery
 
 [Describe the users, current problem, and success criteria established from the request and source inspection.]
+[If the current structure complicates the work, trace one example. What would prework simplify or eliminate? Link the decision and any evidence from early review.]
 [For open-ended product work, describe the main workflow and relevant interruptions or return visits. Link the answers or explicit delegation supporting material product choices; identify unresolved proposals.]
 [Record material constraints and link clarification answers from Questions and resolutions.]
 

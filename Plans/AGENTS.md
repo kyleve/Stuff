@@ -108,7 +108,7 @@ Use tables for lookups and comparisons. When a cell needs a paragraph of reasoni
 - Give user stories, requirements, and exclusions stable IDs within each series.
   Keep shared definitions in the overview and link them from each implementing plan.
   Map requirements to deliverables and intended outcomes, with detailed acceptance criteria before readiness.
-- Start with the change at the existing owner when there is one. Include a Mermaid flow or high-level Swift sketch when it helps a reviewer judge ownership, ordering, or data flow.
+- Start with the existing owner when there is one. If ownership should change, explain why and how callers migrate. Include a Mermaid flow or high-level Swift sketch when it helps a reviewer judge ownership, ordering, or data flow.
   In outlines, sketch only known boundaries and link questions for deliberately unresolved design details.
   Label existing components, proposed components, and omitted details.
 - State what is not required and what implementation approaches are explicitly avoided.

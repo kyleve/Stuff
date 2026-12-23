@@ -99,6 +99,7 @@
 ## Execution record
 
 [Not started. Append concise dated results, commands, revisions, deviations, and remaining validation limits.]
+[When reassessment changes the design or remaining work, link the decision and the checks that establish the revised result.]
 [If a revision invalidates evidence, label it stale and state which verification must repeat.]
 
 ## Resume point

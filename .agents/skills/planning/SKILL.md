@@ -73,12 +73,13 @@ For an authorized interactive browser prototype, read [Browser prototypes with A
    For planned or affected models, follow [tla-verify-protocol](../tla-verify-protocol/SKILL.md).
    Check the mapping against actual code, rerun affected cases, and cover real counterexamples with deterministic tests.
    Record what the model established, its limits, and links to the model and test results.
-   Request authorization for additional scope. Use [running-tests](../running-tests/SKILL.md), [code-review](../code-review/SKILL.md), and github-workflow for verification and publication.
+   Request authorization for additional scope. Use [running-tests](../running-tests/SKILL.md) for verification.
 5. After meaningful steps, record progress, actual commands/results, relevant revisions or artifacts, and the resume point.
    Keep concise evidence in tracked files rather than relying on ignored logs or chat.
-6. Revise plans affected by source findings before dependent work continues.
+6. [Reassess the result](../../../.agents/references/architecture.md#reassess-the-result) when unexpected complexity emerges, after a substantial phase and before completing a plan. At the end of a series trace the whole change across deliveries.
+   Record material decisions in the existing execution record or shared decisions. Revise affected plans before dependent work continues.
    Integrate experiment results through the question loop. Resolve routine details within scope; record externally blocked work with its next action.
-7. Complete plans under the [completion rules](../../../Plans/AGENTS.md#status), recording the outcome and implementation PR or requested local-only handoff.
+7. Use [code-review](../code-review/SKILL.md) for the completed change and github-workflow for publication. Complete plans under the [completion rules](../../../Plans/AGENTS.md#status), recording the outcome and implementation PR or requested local-only handoff.
    Reconcile linked issues through [Linear issue lifecycle](../github-workflow/SKILL.md#linear-issue-lifecycle).
 8. Advance the horizon before selecting the next plan. Continue authorized work without confirmation between steps.
    At handoff, report remaining work and validation limits.
