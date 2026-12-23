@@ -1,122 +1,139 @@
-# 15c — Make the dependency graph authoritative
+# 15c — Select tests from the repository’s own targets
 
 - Status: ready
 - Depends on: [15b · Standardize module boundaries](15b-module-boundaries.md#outcome)
-- Shared decision: [What counts as a correct selection?](README.md#what-counts-as-a-correct-selection)
+- Shared decisions: [Design principle](README.md#where-should-a-new-dependency-live) · [Acceptance](README.md#what-counts-as-a-correct-selection)
 
 ## Deliverable
 
-Suppose a PR edits the [root `install` command](../../install). The [Where test](../../Apple/Apps/Where/Tools/Tests/Commands/where_install_command_test.rb) copies the executable into a temporary checkout and runs it. [RegionKit](../../Apple/Apps/Where/RegionKit/Tools/Sources/region_release.rb) creates a temporary directory named `install`. The old scanner treats both as readers. Phase 15b identified neither.
+A contributor adds a command that produces examples for another language. They should be able to name its inputs once, run it in isolation and see the dependent tests in a preview. Adding the next command should require no change to the selector.
 
-Which groups does this edit require **because they depend on the command**, before any safety rules broaden the run?
+Consider [InstallerKit’s TypeScript test](../../Web/InstallerKit/tests/site-data.test.ts). It embeds Python to turn example catalogs into JSON. A [separate builder](../../Tools/Tests/Fixtures/installer_update_site_snapshots.py) renders those same catalogs through Astro for Swift snapshots. [Tuist sees the snapshot script](../../Tests/Project.swift) but its input and output lists are empty. Today even the [fixture cache](../../.circleci/installer_snapshot_fixture.py) has to rediscover the renderer’s inputs.
 
-| Test group | Old scanner | 15b graph | Expected in 15c |
+Give both operations real inputs and outputs. Here is the proposed impact on just these two consumers. Other tests and policy are omitted.
+
+| Edit | Site tests | Swift snapshots | Why |
 | --- | --- | --- | --- |
-| PublicCommands | Yes | Yes | Yes |
-| Where | Yes | No | Yes |
-| RegionKit | Yes | No | No |
+| Shared example catalog | Run | Run | Both operations read the examples. |
+| Private TypeScript test | Run | Skip | The renderer consumes no test code. |
+| Snapshot builder alone | Skip | Run | Only the Swift bundle consumes the generated pages. |
 
-The proposed graph should name PublicCommands and Where. In the live `./test --explain install --json` preview, safety rules broaden the tool assignment to all 17 groups. **Omitting Where still fails the dependency check.** Counting RegionKit as a reader because its directory has the same name fails the opposite check.
+The [old scanner](../../Tools/CI/Sources/tool_consumers.py) guesses which files a command reads from strings in the source. An ordinary import names a dependency. The word `install` might just name a temporary directory. Reuse import syntax and stop asking the live selector to identify readers.
 
-A contributor adding another command test should supply its real inputs once. A reviewer should be able to follow each changed input to a required suite and see which version supplied each link. In 15c the graph answers this question in the comparison tool only. The live selector continues scheduling tests. [16](16-suite-assignment.md) chooses runners for the proposed requirements. [17](17-selection-cutover.md) switches live selection and removes the old scanner.
+The new proposal answers **which suites are required and why**. The live selector continues scheduling until [17](17-selection-cutover.md). [16](16-suite-assignment.md) will assign these requirements to existing runners and verify the results. No CI jobs change here.
 
-## How a change reaches a test
+## What belongs in the graph?
 
-Build a directed acyclic graph (DAG) of production targets for each version of the repository. In this plan a tree is the set of files for one such version. A target is a module or executable with its own inputs. Record links from an input to the targets that consume it. Walking these links from a changed input finds its dependents. Stop at a test, then request its whole group, bundle, site suite or named check. Running the group cannot mark sibling products changed.
+A target is something that consumes inputs, such as a library, command, generator or test suite. A file can feed several targets. Follow changes from inputs through products and generated outputs to whole suites. Stop there. Running a test group does not make its other products change.
 
-Illustrative walk for [the shipped region catalog](../../Apple/Apps/Where/RegionKit/Sources/Resources/regions.json). Each row follows the same edit. Other consumers are omitted.
+| Source of truth | Facts to use |
+| --- | --- |
+| SwiftPM and Tuist on a Mac | Native products, sources, resources, test bundles and dependencies |
+| npm workspaces and the Pages registry | Site production inputs, private tests, dependencies and participation in assembly |
+| Tools layout and ordinary Python and Ruby imports | Module ownership, shared code and private tests |
+| Existing TLA+ manifests and compiler input lists | Model inputs and the sources actually compiled |
+| An owner’s input list or additive local declaration | Runtime data, commands or generated outputs that the build metadata cannot describe simply |
 
-| Input | Consumer | Required work |
-| --- | --- | --- |
-| `regions.json` | [RegionKit](../../Apple/Apps/Where/RegionKit) and downstream native targets | Affected bundles from the Mac graph |
-| `regions.json` | [Backup upgrader](../../Apple/Apps/Where/Tools/upgrade-backup.rb) reads valid region IDs on load | [Backup host test](../../Apple/Apps/Where/Tools/Tests/upgrade_backup_test.rb) |
-| `regions.json` | [Generator](../../Apple/Apps/Where/RegionKit/Tools/generate-regions.rb) verifies shipped output | Offline reproduction |
-
-The host test also imports helpers from a [verification command](../../.agents/skills/upgrade-where-backup/scripts/upgrade_and_verify.rb) that can start `./test`. It exercises those helpers in isolation. Following every possible invocation of the test runner from there would pull unrelated suites back into selection. Separate the reusable helpers from the driver where the dependency would otherwise be ambiguous.
+Prefer the smallest change to the owner. Make the real consumer read the same definition when possible. Keep setup requirements on runnable targets. Ordering a build before a test does not by itself tell us which files affect that test. No target needs to name a provider or CI job.
 
 ## Steps
 
-### 1. Freeze the readers and the comparison
+### 1. Establish independent expectations
 
-Use a clean Mac checkout of [`e63fee0a9`](https://github.com/kyleve/Stuff/commit/e63fee0a9681e99f70f89c9c466b6f3f85d56eca) to reproduce the [15b replay](README.md#what-do-the-235-differences-mean). Save the original JSON outside Git. Record the actual starting commit for 15c and use that SHA as the base for the implementation diff. Compare the same input identities across moves and splits. Report new inputs separately.
+Start with a clean, prepared Mac. Pin the execution start SHA. Save the [current replay](../../Tools/README.md#comparing-affected-suites) and [15b comparison](README.md#what-do-the-235-differences-mean) outside Git with their revisions. Use the same examples and path identities through moves and splits. Record additions separately.
 
-Write independent expectations from the actual consumers in the [reader inventory](README.md#which-readers-must-the-graph-preserve) before changing discovery. Include real reads alongside similar names, both positive and negative. Check each input separately before combining changes. A second input or a full assignment could otherwise hide a missing requirement.
+Write expectations from the [actual readers](README.md#which-readers-must-the-graph-preserve), the table above and [cutover cases](17-selection-cutover.md#known-design-and-assumptions). Check each input before combining edits. For [`install`](../../install), require PublicCommands and [Where](../../Apple/Apps/Where/Tools/Tests/Commands/where_install_command_test.rb). The Where test copies and runs the command. The old scanner also counts [RegionKit](../../Apple/Apps/Where/RegionKit/Tools/Sources/region_release.rb) because it creates a directory with the same name. Drop that false match. A full run that happens to include Where cannot prove that the graph knows about the copy.
 
-### 2. Make the real inputs visible
+### 2. Test how much the build tools can own
 
-- Use ordinary imports, SwiftPM and project targets, npm workspace metadata, TLA manifests, [tool layout](../../Tools/repository.py) and the existing resource owners first. Keep one owner for shared code or data. Prefer an additive local declaration when inference would be fragile. Preserve the private test boundary even between siblings.
-- Move the Where test's file copies to a consumed adjacent `.inputs.txt` list, following [PublicCommands](../../Tools/PublicCommands/Tests/public_command_contract_test.inputs.txt). Include the real registry read, preserve the generated sample registration and keep the fake `ide` local. Account separately for what the real launcher executes. Use the same pattern for workflow readers, stamp tests and other fixture inputs. Validate missing, unsafe and private paths.
-- Give the backup reader a verifiable resource input for `regions.json`. Prefer a shared input definition the reader itself uses. For relationships without a native owner, extend [additive declarations](../../Tools/CI/Sources/ci_declarations.py) only as needed. Validate the target, path, scope and relevant versions. A declaration cannot establish exclusive ownership or suppress other work.
-- Split [temporary Git history](../../Tools/Tests/Support/git_repository.py) from the [CI checkout contents](../../Tools/Tests/Support/git_repository.inputs.txt). Opt into copying CI policy only where exercised. Verify a TLA history test without CI files and a continuation test that still needs them. Keep real CLI integration tests and ordinary `./test` coverage.
+Run two bounded comparisons, up to one working day each. Record versions, commands, timings, inputs, counterexamples, setup and maintained code including adapters. Use disposable directories, pinned tooling, local data and no cloud service or publication. Keep the evidence and regression cases. Remove temporary projects, installations, locks and exports. [Planning measurements](README.md#what-can-the-build-tools-already-tell-us) give a starting point.
 
-### 3. Build the graph without the old scanner
+**Native discovery.** On a trusted Mac checkout, export `mise exec -- tuist graph --format json --no-open --output-path <empty-directory>`. Compare it with [NativeGraph](../../Tools/Testing/NativeGraph/Sources/native_graph.py) on the same tree. Normalize checkout paths, local product aliases and the aggregate bundle. Repeat with a new file under a glob, a removed resource, a changed link, a generated fixture and a missing package checkout. Verify host tests, extensions, source ownership and actual cache inputs. Measure cold and repeated previews, including preparation.
 
-Extend [the inventory](../../Tools/CI/Sources/ci_inventory.py) and [affected modules](../../Tools/CI/Sources/ci_affected.py). Keep the existing reverse walk. Validate the graph before combining trees. Extract shared file reads and language import facts from the old heuristics so [boundary checks](../../Tools/CI/Sources/ci_test_boundaries.py) remain independent. Replace source-text guesses about commands, JSON, web readers and setup with the actual inputs from step 2. A command under test is a target. A runner's menu of suites is scheduling information.
+Prefer the export for the facts it proves. Keep a narrow existing reader for gaps, including historical glob membership where necessary. If export cannot run before today’s setup or changes another caller’s guarantees, record that limit and retain the verified path. Check [architecture and archive consumers](../../Tools/Testing/NativeGraph/README.md) before proposing deletions. Linux widens native work when proof requires a Mac.
 
-Collapse references inside a single target. Treat the legacy signing entry point as part of Signing and preserve its callers and trusted controller checks. Keep source evidence for explanations and cross-target reads. For web inputs, prove which workspace consumes them, including styles, assets, generated HTML and test files used by production. An absent npm dependency alone cannot prove isolation. Detect an undeclared crossing with a boundary check or retain wider coverage when it cannot be ruled out.
+[Existing checks](../../Tools/CI/Tests/Support/compare_affected.py) guard `Package.swift` and alternate manifests. Tuist evaluates more code and expands globs on disk. Before invoking it, verify the trusted execution checkout, including `Tuist.swift`, `Tuist/` manifests and helpers, `Workspace.swift`, both project files, plugin inputs and source membership. Pin the build settings that affect the export and recheck stability before use. Never execute historical manifests or plugins for discovery. When identity or trust cannot be established, decline the export and use only verified facts. Widen the remaining scope.
 
-Reject a cycle between distinct production targets on the execution tree with a diagnostic naming the chain and sources. Extend the [cycle test](../../Tools/CI/Tests/test_ci_affected.py) to require that failure while retaining reachable evidence. Retain conservative coverage for incomplete or cyclic historical data. Union the relevant versions' edges before walking, with a visited set. Two individually valid trees can reverse a dependency. Preserve both readers without reporting a cycle in either tree. Only the execution tree supplies runnable suites and setup.
+Test a dirty helper and an untracked Swift file under a glob. Neither may supply evidence for a pinned HEAD. A valid local preview should see the untracked file in its working tree. Exercise historical manifest drift and prove the historical code never ran.
 
-An existing owner does not establish that all other readers are known. Rehearse [isolated execution](../../Tools/CI/Tests/Support/isolated.py) and a clean full checkout. Add a second group that computes a path to an already owned resource and tolerates its absence. Observe the attempted read independently, as in the [optional read test](../../Tools/CI/Tests/test_ci_affected.py) and [the Reports example](README.md#can-we-tell-which-file-a-test-reads). Call the candidate without injecting the expected reader. It must discover the consumer, reject forbidden access or widen the affected scope on its own. A green test with the file absent proves too little. For a boundary that cannot be enforced, keep that scope broad instead of interpreting arbitrary strings.
+**Affected tests.** Compare a minimal reverse walk over the same target definitions with a pinned Nx 24 trial. In a scratch copy, model Mosaic tests versus production and Pages, the two InstallerKit outputs above, `install`, a private Reports test, and a moved or deleted reader. Use explicit task inputs and outputs. Run the installed `nx affected -t test --base=<base> --head=<head> --explain` against matched revisions. Compare reasons as well as suites. Include adapters for loading non-JavaScript facts, local changes and historical data in the cost. Never execute code from a historical tree.
 
-### 4. Separate the proposed answer from the comparison
+Use Nx in the proposal only if it preserves all required evidence and boundaries, removes maintained decisions overall and needs no new setup for ordinary commands or Linux classification. Otherwise use the small walk. A negative or inconclusive trial is acceptable with evidence and a safe working alternative. Neither trial can excuse a missing reader. If retaining a new tool, pin it and follow [attribution](../../.agents/references/build-system.md#attribution). A build-system migration is outside this phase.
 
-Today [the replay](../../Tools/CI/Tests/Support/compare_affected.py) supplies old web edges, takes native facts from a live evaluation and adds disagreements to the proposal's fallback reasons. Compute the candidate independently from validated trees and the diff. Take native ownership from [NativeGraph](../../Tools/Testing/NativeGraph) on a Mac. Preserve platform uncertainty on Linux. Include direct policy checks such as both unsigned controllers even if no import reaches them.
+### 3. Move hidden dependencies to their owners
 
-Preserve [the manifest checks](../../Tools/CI/Tests/Support/compare_affected.py) before SwiftPM runs. Never evaluate a historical manifest. Widen native coverage when the relevant manifests differ. Derive unsafe file modes from the inventory, including the index and filesystem when Git ignores permission changes. Keep invalid declarations and unstable or incomplete input evidence distinct from a valid empty selection.
+- Give [Website](../../Tools/InstallerKit/Website) a runnable scenario export. Have the TypeScript test consume its JSON. Connect the snapshot builder’s HTML output to the native bundle. Derive fixture inputs and cache invalidation from the same definition, including styles, registered artwork, configuration and tool versions. Compare cache keys on the execution checkout without changing live reuse yet.
+- Give the Where test a [consumed input list](../../Tools/PublicCommands/Tests/public_command_contract_test.inputs.txt). Include the real registry and file copies. Keep the synthetic app and fake `ide` local. Apply the convention to the workflow, stamp and release tests. Name the shipped `regions.json` read by the [backup upgrader](../../Apple/Apps/Where/Tools/upgrade-backup.rb). Separate [temporary Git history](../../Tools/Tests/Support/git_repository.py) from copying CI policy. Prove a TLA history test needs no CI files and a continuation test still gets them.
+- Cover the [launcher, data and Flyover cases](README.md#what-is-left-without-source-text-guesses) by actual inputs or explicit policy. Keep the simulated export for exporter and viewer production changes and edits to the check. Preserve Signing’s compatibility launcher and both unsigned controllers. Keep membership in a broad check distinct from a dependency. Trial PublicCommands for all production tool and launcher edits. Keep private tests scoped and record incremental setup and time. Retain broader coverage only where justified.
+- Keep [private boundaries](../../Tools/CI/Sources/ci_test_boundaries.py) enforceable. Test missing and unsafe inputs, sibling test imports and a cross-site stylesheet outside npm metadata. Prefer a shared package for genuinely shared code. Rehearse [isolated tests](../../Tools/CI/Tests/Support/isolated.py) and a full checkout. Isolation today still exposes production files. Add a second group that computes a path to an owned resource and tolerates its absence. Observe the attempted read independently. With no hint from the test, the proposal must find it, reject the crossing or keep that scope broad. Do not invent a parser for arbitrary path expressions.
 
-Test [declaration loading](../../Tools/CI/Sources/ci_declarations.py) by version. Pair an invalid declaration in a distinct ancestor with a valid repair. Widen for the damaged history and keep the current reader visible. An invalid declaration on the head, index, working tree or prospective merge still fails. Repeat with a merge conflict and verify the available versions independently.
+### 4. Walk each version independently
 
-Add a `--candidate-only` option to the test-only replay command and document it in [Tools](../../Tools/README.md#comparing-affected-suites). Retain per-input required suites, source and tree origins, reasons for broader work and violations in versioned JSON. Keep old results and differences in a separate comparison. Neither assigned jobs nor historical receipts can establish the requirement.
+Reuse [the inventory](../../Tools/CI/Sources/ci_inventory.py) once per distinct tree. Extract ordinary import and file-reading support from `tool_consumers`. Build and validate a directed acyclic graph (DAG) per version. Collapse internal links. Report a cycle between distinct production targets with its chain and sources. Reject it on the execution tree. Keep reachable requirements and widen for incomplete or cyclic history.
 
-Exercise the independent path with old parsing, graph construction, projections and live evaluation disabled. Make the test fail on any call to a disabled function, even if the caller catches the error and selects everything. Check the inputs needed by [tool setup](../../Tools/CI/Sources/ci_controls.py), [web selection](../../Tools/CI/Sources/web_selection.py) and the [snapshot cache](../../.circleci/installer_snapshot_fixture.py) on the intended checkout. Repeat [the stylesheet test](../../Tools/CI/Tests/test_web_selection.py) without supplying the old edges or a precomputed snapshot answer. Keep the [TypeScript reader of Python data](../../Web/InstallerKit/tests/site-data.test.ts). Identify each remaining live caller, its replacement and the phase that will switch it.
+Today [one test](../../Tools/CI/Tests/test_ci_affected.py) combines two imports that never coexist. Change the proposed selection test to distinguish these cases. Each arrow below points to a consumer.
+
+| Version in the example | Dependency present | Suites due to a Ledger edit |
+| --- | --- | --- |
+| Index | Ledger → Prices | Ledger, Prices |
+| Working copy | Prices → Invoice | Ledger |
+| Either version, combined answers | No complete path to Invoice | Ledger, Prices |
+| Separate control where the merge contains both imports | Ledger → Prices → Invoice | Ledger, Prices, Invoice |
+
+The actual local diff also adds Invoice’s test, so Invoice must still run for its own edit. Keep [the Reports example](../../Tools/Testing/Selection/Tests/test_selection_ownership.py) separate. Two files belonging to one production module can still establish a reader in a single version.
+
+For the [relevant revisions](README.md#how-a-change-reaches-a-runner), check ownership, applicable inherited declarations, safety and reachability independently. Include both sides of moves and historical readers. Combine **required suites per changed input**, retaining every reason and version. Only then combine inputs. Neither an additional reader nor a broad check proves ownership. Check each version that contains the input. Check the applicable rules even for a removed path. An invalid declaration on the head, index, working copy or prospective merge fails. Damage confined to a distinct ancestor widens coverage while retaining repaired readers. Preserve known results on missing history and merge conflicts.
+
+### 5. Produce one answer before comparing
+
+Use [affected modules](../../Tools/CI/Sources/ci_affected.py) for requirements. Add a scanner-free `--candidate-only` mode to the [test replay](../../Tools/CI/Tests/Support/compare_affected.py) and document it in [Tools](../../Tools/README.md#comparing-affected-suites). In versioned JSON separate proven dependencies, mandatory policy, wider work and violations. Include source, version and changed path. Keep [short human notes](README.md#q-26) for surprising cases. Missing evidence is distinct from an empty selection.
+
+Only the execution checkout supplies runnable suites, environments and setup. Flag a vanished reader and widen if its current replacement cannot be established. Keep setup, fixture inputs and reasons available to [16](16-suite-assignment.md#refinement-trigger). Generate the old answer separately for investigation. A disagreement cannot change the proposal.
 
 ## Acceptance and verification
 
-Apply the [shared acceptance rule](README.md#what-counts-as-a-correct-selection) to every change. Use repository-root commands on a prepared Mac. Keep fixture runs offline.
+Use the [shared rule](README.md#what-counts-as-a-correct-selection). Run from the repository root with offline fixtures. Commit each verified step separately.
 
-| Test | Passing result |
+| Proof | Procedure and expected result |
 | --- | --- |
-| Run `mise exec -- python3 -B -m Tools.CI.Tests.Support.compare_affected --json` on both revisions, then on the changed checkout with `--base <start-sha>`. Repeat both post-change runs with `--candidate-only` and the scanner disabled. | The proposed answers with and without the scanner agree for each input on the same tree. Account for every difference in both directions, including the original 235, seven Flyover viewer tests, 46 paths with new requirements and any subsequent changes. Report positive requirements separately from fallback and actual coverage. |
-| Query `install`, `regions.json`, a Mosaic unit and a production file, then mixed edits. Remove a known input or introduce a private import, invalid declaration or production cycle in isolated fixtures. | The examples above hold. Both Mosaic edits retain site tests. Only production requires Pages from this relationship. Each proven omission fails even under full coverage. Unknown ownership warns and widens. |
-| Add a new command and a reader in another group. Move the reader, delete it, reverse a dependency between revisions and exercise staged and untracked changes. | One ordinary input definition suffices. No new routing entry. Historical readers survive. An unreachable current suite cannot silently vanish. |
-| Repeat the optional read with no reader hint. Hide an executable change with `core.filemode=false` and stage an unsafe mode under a regular working copy. Break a declaration on a known input. | Preserve known readers and report unproven coverage. Neither unsafe transition permits a shortcut. The invalid declaration fails even if another owner covers the file. |
-| Repeat [the cutover cases](17-selection-cutover.md#known-design-and-assumptions) at the requirement level, including the main-only stylesheet, private website test, signing, single concern and Flyover capture boundaries. | Keep all proven readers and separate direct checks. A historical style can require the snapshot while its bytes still come from the PR head. |
-| Run `./test --audit-ownership --json`, `./test --explain install --json`, `mise exec -- python3 -B -m Tools.Testing.tool_tests`, `python3 -m unittest discover -s .circleci/Tests`, applicable lint and `./check-agents`. | Live policy still protects the migration. Preserve case identities, isolation, setup and ordinary command behavior. Explain any change in the live preview caused by moving a real input. |
+| Independent selection | Run `mise exec -- python3 -B -m Tools.CI.Tests.Support.compare_affected --json` for all paths and with `--base <start-sha>` for the diff. Repeat with `--candidate-only`. Trap calls to legacy parsing, web discovery, graph construction, live selection and assignments, including caught failures. Require zero calls on the independent path and identical candidate results in both modes. |
+| Every real reader | Compare each side with independent expectations before fallback. Account for the 235 disputed paths, seven Flyover cases, 46 reverse differences and subsequent changes in both directions. Group evidence by common cause. Remove a known input and require failure even under a full run. A private Reports test must select only Reports. |
+| Same inputs throughout | Exercise [setup](../../Tools/CI/Sources/ci_controls.py), the [stylesheet fixture](../../Tools/CI/Tests/test_web_selection.py) and HTML keys without injecting old edges or a snapshot answer. A stylesheet consumed only on main still requires the snapshot. Its bytes come from the PR head. Verify all three InstallerKit edits above and the fourth-site control. |
+| Changing versions | Rehearse the Ledger cases, a reversed dependency, deleted reader, staged rename, untracked file, broken and repaired declaration, missing blob, conflict and unsafe index and filesystem modes with `core.filemode=false`. No invented chain, lost consumer, silent shortcut or false cycle. Repeat [14’s four comparisons](14-repository-inventory.md#measured-results). Keep its source and workspace read limits. Replace the combined graph count with at most one graph per distinct needed tree per invocation. Setup reuses the execution graph. |
+| Maintainability | Add a new command and cross-language consumer with only owner changes. Record retained rules, production size, exceptions and what the next module must change. For each remaining scanner caller identify its replacement and removal step. Hand 16 the tool decisions and unresolved boundaries with their required coverage. |
 
-Require a proven narrow case alongside the failures. A private Reports test edit must reach Reports alone without widening. A comparison that always requests everything fails. Check the same read counts as [14](14-repository-inventory.md#outcome) and preserve the existing preview while the proposal runs separately.
-
-Report rules removed, remaining exceptions, production size and the shared edits needed to add that command. A lower line count or agreement with the old selector cannot excuse a missing reader. Hand [16](16-suite-assignment.md#refinement-trigger) the independent requirements and a list of unresolved boundaries with the broader work each still needs.
+Check `./test --audit-ownership --json`, `./test --explain install --json`, `mise exec -- python3 -B -m Tools.Testing.tool_tests`, `python3 -m unittest discover -s .circleci/Tests`, applicable lint and `./check-agents`. Repeat `mise exec -- npm run test:unit --workspace stuff-installer-site` and `./test ToolsSnapshotTests --review --record never`. Compare the nine offline examples with [15b](15b-module-boundaries.md#verification-and-review) and use [repository commands](../../.agents/skills/running-tests/SKILL.md) for other affected suites. Explain any change in live coverage caused by moving a real input. Preserve ordinary test cases and command behavior.
 
 ## Recovery
 
-Keep the existing selector available. If a fixture move breaks a caller or narrows live coverage, restore broad coverage first. Revert the move and its consumers together, preserve the counterexample and repeat the pinned replay. Stop the handoff on a known missing requirement, a hidden scanner dependency or an unsupported narrowing.
+Stop the handoff on a missing reader, hidden scanner dependency or unsupported skip. Restore broad coverage first if an input move affects a live caller. Revert the move with its callers, keep the failing fixture and rerun the same comparison. A rejected experiment leaves no runtime dependency.
 
 ## User stories and requirements
 
-[US-01–04, US-06 and US-07](README.md#user-stories) use [R-01–04, R-22, R-24–26 and R-28–29](README.md#requirements) to establish independent dependency evidence and measure its maintenance cost.
+[US-01–04, US-06 and US-07](README.md#user-stories) use [R-01–04, R-22, R-24–26 and R-28–29](README.md#requirements) for independent selection and maintenance evidence.
 
 ## Not required and explicitly avoided
 
-[X-01–08](README.md#not-required-and-explicitly-avoided) apply. No parallel hand-maintained graph, new general-purpose parser, per-test scheduling, new jobs, deployment changes or permanent comparison service. Keep [the deferred app policy](README.md#q-13) separate.
+[X-01–08](README.md#not-required-and-explicitly-avoided) apply. No second hand-maintained graph, universal packaging requirement, general-purpose interpreter, individual test scheduling, new jobs, provider changes or permanent comparison service.
 
 ## Decisions and revisions
 
-December 23. The owner requested [15c and revised acceptance](README.md#q-29) after the 15b investigation. Preserve the [completed comparison](15b-module-boundaries.md#matched-comparison) as historical evidence.
+December 23. [Q-30](README.md#q-30) revises the [first 15c proposal](https://github.com/kyleve/Stuff/blob/2472d9c43fc03f352ff6a7eb1937f9e002a24cf9/Plans/2026-12-22-repository-ownership/15c-dependency-graph.md). Keep [Q-29](README.md#q-29). Earlier review covered the original design. No implementation had begun.
 
 ## Progress
 
-- [ ] Reproduce the baseline and protect the real readers.
-- [ ] Establish conventional inputs and validate the production graph.
-- [ ] Prove independent selection, reconcile differences and review the handoff.
+- [ ] Pin inputs and independent expectations.
+- [ ] Record the Tuist and Nx decisions and limits.
+- [ ] Make real dependencies visible at their owners.
+- [ ] Verify separate walks, independent answers and the handoff.
 
 ## Execution record
 
-Planning only. The earlier in-memory experiments inform the design.
+Planning only. The measurements in the overview are prework. Repeat affected checks during execution.
 
 ## Resume point
 
-After execution is requested, check the linked PR and pin the baseline in step 1.
+After execution is requested, check the linked PR and pin the starting revision in step 1.
 
 ## Outcome
 

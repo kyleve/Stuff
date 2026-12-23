@@ -1,7 +1,7 @@
 # 16 — Assign required suites to runners
 
 - Status: outline
-- Depends on: [15c · Authoritative dependencies](15c-dependency-graph.md#outcome)
+- Depends on: [15c · Select tests from the repository’s own targets](15c-dependency-graph.md#outcome)
 - Shared context: [Selection pipeline](README.md#how-a-change-reaches-a-runner)
 
 ## Intended outcome
@@ -26,8 +26,8 @@ Check the real projects in the site's configuration. When both missing results a
 
 Today [classification](../../Tools/CI/Sources/ci_changes.py) chooses a mode, [suite assignment](../../Tools/CI/Sources/ci_suites.py) reconstructs some of it, and [local execution](../../Tools/Testing/Sources/test_runner.py) translates checks back into commands. The proposal separates requirements, assignments and observations.
 
-1. Consume the independent [15c requirements](15c-dependency-graph.md#4-separate-the-proposed-answer-from-the-comparison), including explicit policy and the broader work required by any uncertainty. Check direct owners and declared obligations independently. Today [assignment](../../Tools/CI/Sources/ci_suites.py) starts part of its required set from effective assignments. Freeze the expected suites first so dropping an assignment cannot also erase the expectation.
-2. Assign each suite to a capable runner and derive setup from those assignments. A worker flag is an output. It cannot decide whether a suite was necessary.
+1. Consume the independent [15c requirements](15c-dependency-graph.md#5-produce-one-answer-before-comparing), including explicit policy and the broader work required by any uncertainty. Check direct owners and declared obligations independently. Today [assignment](../../Tools/CI/Sources/ci_suites.py) starts part of its required set from effective assignments. Freeze the expected suites first so dropping an assignment cannot also erase the expectation.
+2. Assign each suite to a capable runner. Read its setup from the runnable targets on the execution tree. Avoid a second scan for npm or Bundler. A worker flag is an output. It cannot decide whether a suite was necessary.
 3. Match observed children to requirements for the same commit, tree, pipeline, job and attempt. Keep invalid, missing, explicitly empty and completed evidence distinct. An ordinary retry must produce fresh results. A non-forced push to main can reuse a merged PR only after both providers prove the required checks for the identical tree under the [existing reuse rules](../../Tools/AGENTS.md#ci-selection).
 
 | Execution surface | Obligations to preserve |
@@ -38,7 +38,7 @@ Today [classification](../../Tools/CI/Sources/ci_changes.py) chooses a mode, [su
 
 For the [stylesheet imported only on main](README.md#when-one-site-changes-another), verify the web results against the prospective merge and the native snapshot against the PR head. One result cannot satisfy the other's requirement.
 
-A mixed change takes the union before assignment. An explicit check for a required environment survives deduplication. A local command preview and a hosted receipt have different meanings. An unavailable preview cannot silently remove known local checks.
+Combine the requirements from each version and each changed input before assignment. Never compose a dependency chain from separate versions. An explicit check for a required environment survives deduplication. A local command preview and a hosted receipt have different meanings. An unavailable preview cannot silently remove known local checks.
 
 Keep [test assignment separate from publication](13-module-boundaries.md#who-builds-each-output). A successful Pages build proves that the sites assembled. It cannot supply a missing Pages integration test result. A passing simulated export cannot substitute for the real atlas. The publisher still validates its release and assembled artifact, independently of the PR's results.
 
@@ -48,9 +48,11 @@ Use the [job catalog](../../Tools/CI/ci-validation-jobs.json), [observations](..
 
 ## Refinement trigger
 
-After [15c proves the graph](15c-dependency-graph.md#acceptance-and-verification), exercise its independent requirements and the [reviewed reader cases](README.md#which-readers-must-the-graph-preserve) with the scanner unavailable to the proposed path. Preserve reasons and source versions through assignment. A signing edit requires the whole InstallerKit group once per applicable language and both unsigned results. Recheck the six historical loads when revisions straddle the move.
+After [15c proves the graph](15c-dependency-graph.md#acceptance-and-verification), exercise its independent requirements and the [reviewed reader cases](README.md#which-readers-must-the-graph-preserve) with the scanner unavailable to the proposed path. Preserve reasons and source versions through assignment. A signing edit requires the whole InstallerKit group once per applicable language and both unsigned results. Recheck the [six dynamic loads resolved in 15b](15b-module-boundaries.md#6-resolve-the-six-dynamic-loads). Older trees loaded code at runtime without a visible import. Keep coverage broad where the older reader is still uncertain.
 
 Apply the [acceptance rule](README.md#what-counts-as-a-correct-selection) before comparing jobs. Remove the Where test assignment for `install`, then separately remove its result. Each omission must fail verification. No RegionKit result is due from a directory name. Check the distinct scope of Mosaic test and production edits, plus a case that genuinely requires broader coverage. Verify that the broader work actually ran.
+
+Apply the [design rule](README.md#where-should-a-new-dependency-live) to one more command. Use the same setup facts locally and on CI. Demonstrate what the selected tools replaced. Verify the cost and coverage of any broad PublicCommands policy independently of its direct readers. In the [Ledger example](15c-dependency-graph.md#4-walk-each-version-independently), assign Invoice for the changed test and for a complete chain on the merge. Do not invent an assignment from two unrelated versions.
 
 Trace one Reports edit, one mixed editor and publisher change and one native edit across all three surfaces. Record the commands, setup and receipts. Substitute an old attempt, delete a child, duplicate an assignment and return a conflicting empty result. Each must fail verification. Verify a genuine empty language or site separately.
 
@@ -58,7 +60,7 @@ Before cutover, rehearse the existing checks for trusted main reuse, a supersedi
 
 ## Requirement references
 
-[US-01, US-03 and US-04](README.md#user-stories) use [R-02–04, R-09–10, R-20–21, R-25 and R-28–29](README.md#requirements) for consistent, verifiable execution. [US-06 and US-08](README.md#user-stories) use [R-27](README.md#requirements) to keep publishing outside test assignment.
+[US-01, US-03 and US-04](README.md#user-stories) use [R-02–04, R-09–10, R-20–21, R-25–26 and R-28–29](README.md#requirements) for consistent, verifiable execution. [US-06 and US-08](README.md#user-stories) use [R-27](README.md#requirements) to keep publishing outside test assignment.
 
 ## Not required and explicitly avoided
 
