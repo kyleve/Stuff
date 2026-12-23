@@ -45,3 +45,7 @@ Code review uses the same paired endpoint. A private save, a preview and a submi
 A progress write binds a whole file or plan page to its observed contents and decision generation. Preserve its operation ID on retry. An unchanged visit or a superseded device bookmark can return `applied == false` without needing the owner's attention. A review decision needs a confirmed receipt.
 
 A built-in file or folder viewer opens from the comparison’s target index. Format 1 of `PullViewerManifest` identifies the comparison, both revisions, the selected renderer, input digests and source excerpts. Use source IDs from that response for navigation. A source without a changed file handle can still be read at its pinned revision. The TLA+ payload includes structural differences, configured cases and any separately imported `ProtocolEvidence` for those inputs.
+
+## Device storage diagnostics
+
+A paired reader can send one explicit `POST /api/storage-report` with a `ClientStorageReport` and its usual generation. The response is JSON `true` after the registration saves the report. An older server can refuse the optional route without affecting sync. The report contains counts, byte totals and the numeric build. An omitted disk allocation means the reader could not measure it. The mini associates the receipt with the authenticated grant and keeps only the latest one. Only the local admin socket can read reports.
