@@ -1,10 +1,13 @@
 """Switch the running installation without restoring old private data."""
 
+import hashlib
 import json
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -35,6 +38,138 @@ def backup(job, folder):
     require(
         contents(destination) == contents(home), "Registration backup did not verify."
     )
+
+
+BACKUP_RECEIPT = ".verified-server-backup-v1"
+KEEP_BACKUPS = 3
+
+
+def registration_certificate(home):
+    registration = home / "registration"
+    certificate = registration / "identity.pem"
+    if home.is_symlink() or registration.is_symlink() or certificate.is_symlink():
+        return None
+    if not certificate.is_file() or not certificate.stat().st_size:
+        return None
+    return publish.digest(certificate)
+
+
+def backup_stamp(folder, home, verified):
+    """Bind a receipt to this installation and the exact tree verified at switch."""
+    relative = folder.relative_to(publish.HOME)
+    require(
+        not publish.HOME.is_symlink()
+        and folder.resolve(strict=True) == publish.HOME.resolve(strict=True) / relative,
+        "Check the recovery folder location.",
+    )
+    root = folder.lstat()
+    require(
+        stat.S_ISDIR(root.st_mode)
+        and root.st_uid == os.getuid()
+        and not root.st_mode & 0o077,
+        "Expected a private recovery folder.",
+    )
+    # Trust recovery can create a new registration at the same path. Keep
+    # older identities outside this installation's retention window.
+    certificate = registration_certificate(folder / "registration")
+    if certificate is None or certificate != registration_certificate(home):
+        return None
+    digest = hashlib.sha256()
+
+    def include(*fields):
+        digest.update(json.dumps(fields).encode())
+
+    include(
+        str(home.resolve(strict=True)),
+        certificate,
+        str(relative),
+        root.st_ino,
+        verified,
+    )
+
+    def scan(directory):
+        # Registration bytes were checked when copying. Metadata detects edits
+        # without re-reading gigabytes of Git objects on each installation.
+        for item in sorted(directory.iterdir()):
+            if item == folder / BACKUP_RECEIPT:
+                continue
+            info = item.lstat()
+            require(info.st_dev == root.st_dev, "Unexpected mounted backup directory.")
+            include(
+                str(item.relative_to(folder)),
+                info.st_ino,
+                info.st_mode,
+                info.st_size,
+                info.st_ctime_ns,
+            )
+            if stat.S_ISDIR(info.st_mode):
+                scan(item)
+
+    scan(folder)
+    return digest.hexdigest()
+
+
+def verified_at(folder, home):
+    receipt = folder / BACKUP_RECEIPT
+    if folder.is_symlink() or not receipt.is_file() or receipt.is_symlink():
+        return None
+    try:
+        verified, stamp = receipt.read_text().split()
+        instant = int(verified)
+    except ValueError:
+        return None
+    if not 0 < instant <= time.time_ns() or stamp != backup_stamp(
+        folder, home, instant
+    ):
+        return None
+    return instant
+
+
+def completed_backups():
+    yield from publish.HOME.glob("server-backup-*")
+    releases = publish.HOME / "releases"
+    if releases.is_dir() and not releases.is_symlink():
+        for release in releases.iterdir():
+            if release.is_symlink() or not release.is_dir():
+                continue
+            receipt = release / "release.json"
+            if not receipt.is_symlink() and receipt.is_file():
+                record = json.loads(receipt.read_text())
+                if isinstance(record, dict) and record.get("complete") is True:
+                    yield from release.glob("server-backup-*")
+
+
+def rotate_backups(home, *, completed=None):
+    """Run under the publisher lock after verification, outside rollback."""
+    try:
+        if completed is not None:
+            verified = time.time_ns()
+            stamp = backup_stamp(completed, home, verified)
+            require(stamp is not None, "The backup certificate could not be verified.")
+            publish.replace_file(
+                completed / BACKUP_RECEIPT, f"{verified} {stamp}\n".encode()
+            )
+        # An API upgrade still needs its rollback path until the final release
+        # checks pass. Never collect anything while a switch is pending.
+        try:
+            (publish.HOME / "pending-switch").lstat()
+        except FileNotFoundError:
+            pass
+        else:
+            return
+        backups = sorted(
+            (verified, folder)
+            for folder in completed_backups()
+            if (verified := verified_at(folder, home)) is not None
+        )
+        for verified, folder in backups[:-KEEP_BACKUPS]:
+            if folder != completed and verified_at(folder, home) == verified:
+                shutil.rmtree(folder)
+    except (OSError, ValueError):
+        print(
+            "Server verified. Backup rotation stopped. Inspect the private recovery folders.",
+            file=sys.stderr,
+        )
 
 
 def manager(flag):
@@ -154,6 +289,7 @@ def replace_server(stage, old, api, *, upgrade=None):
             expected == upgrade["inventory"], "The library changed before shutdown."
         )
     destination = service.SERVER_APP
+    home = service.storage(old)
     previous = destination if old["Label"] == service.SERVER_LABEL else service.JOB
     # Never use a temporary directory for rollback material. A power failure
     # between renames must leave an unambiguous path to the original job.
@@ -187,10 +323,10 @@ def replace_server(stage, old, api, *, upgrade=None):
                 "The signed replacement changed.",
             )
             resume_upgrade(new, previous_api, api, expected)
-            return
-        attempted = True
-        start(new)
-        verify(new, api, expected)
+        else:
+            attempted = True
+            start(new)
+            verify(new, api, expected)
     except BaseException:
         # After the stamp advances the old helper can no longer open this
         # registration. Keep the new bundle for a forward retry even if the
@@ -220,3 +356,4 @@ def replace_server(stage, old, api, *, upgrade=None):
         verify(old, previous_api, expected)
         print("Restored the original server with current data.")
         raise
+    rotate_backups(home, completed=folder)

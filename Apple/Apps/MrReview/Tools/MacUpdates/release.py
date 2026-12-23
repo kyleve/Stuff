@@ -426,7 +426,8 @@ def release(root, args, public):
     require(
         job["ProgramArguments"][1] == record["checkout"], "The served checkout changed."
     )
-    same_home = str(service.storage(job)) == record["originalHome"]
+    installed_home = service.storage(job)
+    same_home = str(installed_home) == record["originalHome"]
     if prior in service.LEGACY and installed == api:
         require(not same_home, "The first upgrade needs a separate private home.")
     else:
@@ -607,6 +608,10 @@ def release(root, args, public):
     save(receipt, record, complete=True)
     if pending.exists():
         pending.unlink()
+    if upgrading:
+        from Apple.Apps.MrReview.Tools.ServerApp import switch
+
+        switch.rotate_backups(installed_home)
     print(
         "Release checks complete. Confirm installation and relaunch on the selected devices."
     )
