@@ -35,7 +35,7 @@ from Tools.CI.Sources.ci_declarations import (
     load_declarations,
     ownership_input,
 )
-from Tools.repository import PROJECT_MANIFESTS
+from Tools.repository import INSTALLER_WORKSPACE, PROJECT_MANIFESTS
 from Tools.Testing.Sources.native_graph import (
     NativeGraph,
     _prefix,
@@ -584,6 +584,16 @@ def registration_warnings(root: Path, graph: NativeGraph, tracked: dict) -> list
     return [f"Unregistered app host: {directory}" for directory in sorted(hosts)]
 
 
+def local_site_checks(sites: dict, web: dict | None, trace: dict) -> set[str]:
+    """Plain ./test runs Astro and units once per site. Browser projects stay in CI."""
+    selected = sites if web is None or web["full"] else web["sites"]
+    checks = {"site " + sites[name]["path"] for name in selected}
+    # The native graph can still identify the renderer with a broken npm manifest.
+    if any(entry.get("generated") == INSTALLER_HTML for entry in trace.values()):
+        checks.add(f"site {INSTALLER_WORKSPACE}")
+    return checks
+
+
 def _select(
     root: Path,
     changed: dict[str, bool],
@@ -751,6 +761,7 @@ def _select(
     report["graph"] = "current checkout manifests (including local edits)"
     indexed = time.monotonic()
     suites = {}
+    sites = {}
     try:
         sites = workspaces(root)
         for site, data in sites.items():
@@ -824,11 +835,11 @@ def _select(
         reason = "declaration"
     elif report["unowned_paths"]:
         reason = "unowned"
+    local = report["independent_checks"]
+    extra = set()
     if suites and not audit:
         from Tools.CI.Sources.ci_paths import HELPERS, TOOL_CHECKS, tool_checks
 
-        local = report["independent_checks"]
-        extra = set()
         # An input can have Python or Ruby readers even when the diff contains
         # no tool files. The same groups must run alone and in a mixed diff.
         if (
@@ -841,11 +852,10 @@ def _select(
             assigned = {row["suite"] for row in suites["effective"]}
             for suite in assigned.intersection(tool_checks("all")):
                 extra.add("CircleCI helper tests" if suite == HELPERS else suite)
+    if not audit:
         if SNAPSHOT_PLAN in changed:
             extra.add("snapshot-shards:check")
-        for site in suites.get("web", {}).get("sites", ()):
-            if not suites["web"]["fallback"]:
-                extra.add("site " + sites[site]["path"])
+        extra.update(local_site_checks(sites, suites.get("web"), trace))
         local.extend(sorted(extra.difference(local)))
     # Historical v1 consumers still read both names for the same assignment.
     if "effective" in suites:

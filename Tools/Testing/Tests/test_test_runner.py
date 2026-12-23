@@ -82,6 +82,21 @@ class TestRunnerTests(unittest.TestCase):
             ["check:tool groups", "check:region:gis"], list(execution_checks(report))
         )
 
+    def test_local_sites_distinguish_empty_assignments_from_lost_evidence(self):
+        from Tools.Testing.Sources.test_selection import local_site_checks
+
+        sites = {"fourth": {"path": "Web/Fourth"}}
+        empty = {"full": False, "sites": []}
+        guide = {"Web/InstallerKit/AGENTS.md": {"kind": "documentation"}}
+        self.assertEqual(set(), local_site_checks(sites, empty, guide))
+        self.assertEqual({"site Web/Fourth"}, local_site_checks(sites, None, guide))
+
+        # Malformed workspace data can hide even the renderer's registration.
+        renderer = {"Web/InstallerKit/src/data.ts": {"generated": "installer HTML"}}
+        self.assertEqual(
+            {"site Web/InstallerKit"}, local_site_checks({}, None, renderer)
+        )
+
     def test_local_checks_accept_only_registered_commands(self):
         from Tools.CI.Sources.ci_paths import REGION_COMMANDS
         from Tools.CI.Sources.ci_observation import tool_checks
@@ -520,6 +535,55 @@ func unitTests() -> Target {
 
 
 class ModuleSelectionTests(SelectionCommandFixture):
+    def test_widening_keeps_local_web_checks_once_per_site(self):
+        self.write("Web/InstallerKit/src/data.ts", "export const value = 1")
+        report = self.preview()
+        self.assertEqual(
+            ["site Web/InstallerKit"],
+            [
+                check
+                for check in report["independent_checks"]
+                if check.startswith("site ")
+            ],
+        )
+        workspaces = json.loads((self.root / "package.json").read_text())["workspaces"]
+        for path in (".mise.toml", "Tools/InstallerKit/Sources/installer_setup.py"):
+            with self.subTest(path=path):
+                self.write(path, "value = 2")
+                mixed = self.preview()
+                web = mixed["explanation"]["web"]
+                self.assertTrue(web["fallback"])
+                self.assertTrue(web["worker"]["browser_workspaces"])
+                self.assertCountEqual(
+                    ["site " + site for site in workspaces],
+                    [
+                        check
+                        for check in mixed["independent_checks"]
+                        if check.startswith("site ")
+                    ],
+                )
+                self.assertLessEqual(
+                    set(report["independent_checks"]), set(mixed["independent_checks"])
+                )
+                (self.root / path).unlink()
+
+        self.write(".mise.toml", "value = 2")
+        self.assertFalse(
+            any(
+                check.startswith("site ")
+                for check in self.preview("--skip-host-tests")["independent_checks"]
+            )
+        )
+        result = self.fixture.run("test", "--base", "base", "--no-generate")
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertIn("global test/build input: .mise.toml", result.stderr)
+        commands = self.fixture.command_log()
+        for site in workspaces:
+            self.assertEqual(1, commands.count(f"prototype check {site}"))
+            self.assertEqual(1, commands.count(f"test:unit --workspace {site}"))
+        self.assertNotIn("test:browser", commands)
+        self.assertIn("-scheme StuffSnapshotTests", commands)
+
     def test_flyover_command_leaves_units_to_the_selected_site(self):
         self.write(
             "Apple/Shared/Flyover/Tools/Tests/flyover_test.sh",

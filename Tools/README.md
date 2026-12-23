@@ -522,6 +522,7 @@ Valid existing installations are left alone by `--install`; `--update` explicitl
 
 `./test` selects affected logical bundles from the complete merge-base diff against `origin/main`, plus staged, unstaged, and untracked files.
 The selection follows package products, target dependencies, test hosts, shared source files, resources, and generated installer-site inputs. Both icon appearances in the [app registry](../.github/installer-apps.json) also feed ToolsSnapshotTests. A registry change selects the full suite.
+For each selected site, local `./test` runs Astro and unit checks once. When a second edit expands the web assignment to all sites, those checks expand with it. Browser projects stay on CircleCI. Use `--skip-host-tests` to omit local host checks.
 Unknown inputs and unavailable Git history select all bundles and host macro tests.
 Unsupported manifest expressions stop with an error; use `./test --everything` while adding parser support.
 
