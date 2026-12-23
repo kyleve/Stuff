@@ -181,7 +181,7 @@ main() {
             status=1
         fi
         if [[ "${CI_OBSERVE_SUITES:-}" == true ]]; then
-            python3 -m Tools.CI.ci_observation result "tla:$spec" "$status" || failed=true
+            python3 -m Tools.CI.Sources.ci_observation result "tla:$spec" "$status" || failed=true
         fi
     done
 

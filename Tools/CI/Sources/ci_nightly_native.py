@@ -9,7 +9,7 @@ import sys
 import time
 from urllib.error import HTTPError
 
-from Tools.CI.ci_native_evidence import verified_coverage_jobs
+from Tools.CI.Sources.ci_native_evidence import verified_coverage_jobs
 from Tools.Shared.Sources.circleci_pipeline import (
     Pipeline,
     PendingArchive,

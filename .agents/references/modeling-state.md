@@ -12,7 +12,7 @@ Validate external inputs before relying on those guarantees. Where the language 
 
 ## What happens when a case is added?
 
-For decisions over a closed set of cases, make an omitted choice visible. For example, adding a [CI selection mode](../../Tools/CI/ci_changes.py) should force a decision about running native tests and allowing reuse. A catch-all answer can silently choose both.
+For decisions over a closed set of cases, make an omitted choice visible. For example, adding a [CI selection mode](../../Tools/CI/Sources/ci_changes.py) should force a decision about running native tests and allowing reuse. A catch-all answer can silently choose both.
 
 Use exhaustive checks where the language supports them. Otherwise, a test can compare the cases covered by a decision table with the full set declared by the model. Keep the policy for unknown external inputs separate.
 

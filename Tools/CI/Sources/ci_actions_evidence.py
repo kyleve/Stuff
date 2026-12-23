@@ -2,7 +2,7 @@
 
 import re
 
-from Tools.CI.ci_native_evidence import UUID
+from Tools.CI.Sources.ci_native_evidence import UUID
 
 
 def succeeded(record):

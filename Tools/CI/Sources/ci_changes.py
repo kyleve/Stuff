@@ -9,15 +9,15 @@ import re
 import subprocess
 import sys
 
-from Tools.CI.ci_decision import record_classification
-from Tools.CI.ci_declarations import (
+from Tools.CI.Sources.ci_decision import record_classification
+from Tools.CI.Sources.ci_declarations import (
     InvalidDeclaration,
     load_declarations,
     ownership_input,
 )
-from Tools.CI.ci_followup import validated_followup
-from Tools.CI.ci_merge_validation import MissingMergeEvidence, validated_merge
-from Tools.CI.ci_paths import (
+from Tools.CI.Sources.ci_followup import validated_followup
+from Tools.CI.Sources.ci_merge_validation import MissingMergeEvidence, validated_merge
+from Tools.CI.Sources.ci_paths import (
     MR_REVIEW_RUNNER,
     TLA_ROOTS,
     TLA_SPEC_NAME,
@@ -41,14 +41,19 @@ from Tools.TLA.Sources.tla_selection import (
 TOOL_SELECTIONS = {"tools", "web", "architecture"}
 
 # A diff across the Sources move can name either side of a rename.
+CHANGE_CLASSIFIERS = (
+    "Tools/CI/ci_changes.py",
+    "Tools/CI/ci_paths.py",
+    "Tools/CI/Sources/ci_changes.py",
+    "Tools/CI/Sources/ci_paths.py",
+)
 MOSAIC_BROWSER_INPUTS = {
     "package.json",
     "package-lock.json",
     ".npmrc",
     ".mise.toml",
     ".github/workflows/ci.yml",
-    "Tools/CI/ci_changes.py",
-    "Tools/CI/ci_paths.py",
+    *CHANGE_CLASSIFIERS,
     "Tools/Web/astro_site.py",
     "Tools/Web/Sources/astro_site.py",
     "Tools/Web/prototype.py",
@@ -83,8 +88,7 @@ INSTALLER_PREFLIGHT_INPUTS = (
     ".mise.toml",
     ".xcode-version",
     "Gemfile*",
-    "Tools/CI/ci_changes.py",
-    "Tools/CI/ci_paths.py",
+    *CHANGE_CLASSIFIERS,
 )
 
 
@@ -292,8 +296,7 @@ def _inputs(changes, scope):
             in {
                 ".github/workflows/ci.yml",
                 ".mise.toml",
-                "Tools/CI/ci_changes.py",
-                "Tools/CI/ci_paths.py",
+                *CHANGE_CLASSIFIERS,
             }
             for path in paths
         ),
@@ -433,7 +436,7 @@ def _docs_only(root, earlier, later):
         return False
     # A site can read Markdown from outside its own directory. Reusing the
     # old empty assignment would bypass the new consumer on both providers.
-    from Tools.CI.tool_consumers import tool_comparison
+    from Tools.CI.Sources.tool_consumers import tool_comparison
 
     evidence = tool_comparison(root, changed, earlier, later)
     return not evidence["uncertainty"] and not any(
@@ -527,8 +530,8 @@ def classify_diff(root, base, head, *, pull_request, checkout=None):
             violation=decision.violation,
         )
     if decision.selection in TOOL_SELECTIONS | {"native"}:
-        from Tools.CI.ci_routing import group_names, proven_executable
-        from Tools.CI.tool_consumers import tool_comparison
+        from Tools.CI.Sources.ci_routing import group_names, proven_executable
+        from Tools.CI.Sources.tool_consumers import tool_comparison
 
         trees = tuple(dict.fromkeys(revisions))
         tools = tool_comparison(root, changed, *trees)
@@ -769,7 +772,7 @@ def write_decision(decision):
 def _verified_groups(root, outputs, env):
     if outputs.get("tool_groups") == "all":
         return True
-    from Tools.CI.ci_routing import tool_groups
+    from Tools.CI.Sources.ci_routing import tool_groups
 
     return env["GITHUB_EVENT_NAME"] == "pull_request" and outputs[
         "tool_groups"

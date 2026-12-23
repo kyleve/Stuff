@@ -11,15 +11,15 @@ import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from Tools.CI.ci_paths import MR_REVIEW_ROOT
+from Tools.CI.Sources.ci_paths import MR_REVIEW_ROOT
 from Tools.repository import PROJECT_MANIFESTS, repository_root
-from Tools.Testing.snapshot_shards import (
+from Tools.Testing.Sources.snapshot_shards import (
     DEFAULT_PLAN,
     execution_partition,
     hydrate_references,
     load_plan,
 )
-from Tools.Testing.test_selection import (
+from Tools.Testing.Sources.test_selection import (
     Graph,
     MR_REVIEW_HOST,
     declarations,

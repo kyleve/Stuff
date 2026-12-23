@@ -8,8 +8,11 @@ import sys
 from time import sleep
 from urllib.request import Request, build_opener
 
-from Tools.CI.ci_actions_evidence import validated_actions_run, verified_pipeline
-from Tools.CI.ci_native_evidence import WebAttempt, validated_native_run
+from Tools.CI.Sources.ci_actions_evidence import (
+    validated_actions_run,
+    verified_pipeline,
+)
+from Tools.CI.Sources.ci_native_evidence import WebAttempt, validated_native_run
 from Tools.Shared.Sources.circleci_pipeline import NoRedirects
 
 

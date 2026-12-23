@@ -11,7 +11,7 @@ import stat
 import subprocess
 import time
 
-from Tools.CI.ci_paths import (
+from Tools.CI.Sources.ci_paths import (
     INDEPENDENT_INPUTS,
     INSTALLER_SITE,
     MOSAIC_SITE,
@@ -26,7 +26,7 @@ from Tools.CI.ci_paths import (
     regular_modes,
     where_tla_spec,
 )
-from Tools.CI.ci_declarations import (
+from Tools.CI.Sources.ci_declarations import (
     Declarations,
     InvalidDeclaration,
     load_declarations,
@@ -800,8 +800,8 @@ def _select(
     hypothetical: bool = False,
     audit: bool = False,
 ) -> dict:
-    from Tools.CI.ci_suites import assignments, project_consumers, workspaces
-    from Tools.CI import ci_routing, tool_consumers
+    from Tools.CI.Sources.ci_suites import assignments, project_consumers, workspaces
+    from Tools.CI.Sources import ci_routing, tool_consumers
 
     started = time.monotonic()
     revision = (
@@ -1083,11 +1083,11 @@ def ownership_lines(info: dict) -> list[str]:
         for source, name in entry.get("redundant", ()):
             lines.append(f"  redundant: {source} also names {name}")
     if tools := info.get("tools"):
-        from Tools.CI.tool_consumers import comparison_lines
+        from Tools.CI.Sources.tool_consumers import comparison_lines
 
         lines.extend(comparison_lines(tools))
     if web := info.get("web"):
-        from Tools.CI.web_selection import web_lines
+        from Tools.CI.Sources.web_selection import web_lines
 
         lines.extend(web_lines(web))
     for suite, count in info.get("repeated", {}).items():

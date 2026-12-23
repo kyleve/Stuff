@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools.CI import ci_changes, ci_paths
+from Tools.CI.Sources import ci_changes, ci_paths
 from Tools.CI.Tests.ci_test_support import GitRepository
 from Tools.Tests.model_fixture import write_model
 
@@ -104,7 +104,7 @@ class CIChangesTests(unittest.TestCase):
     def test_worktree_policy_divergence_cannot_take_the_documentation_shortcut(self):
         self.repo.write("README.md", "guide")
         head = self.repo.commit()
-        self.repo.write("Tools/CI/ci_paths.py", "# divergent")
+        self.repo.write("Tools/CI/Sources/ci_paths.py", "# divergent")
         self.assertEqual(self.decision(checkout=head).reason_code, "checkout_mismatch")
         self.repo.write(".ciconfig", "bad")
         self.assertTrue(self.decision(checkout=head).violation)
@@ -210,7 +210,7 @@ class CIChangesTests(unittest.TestCase):
             "Tools/Reports/unknown.sh",
             "Tools/ReportsExtra/analysis.py",
             "Tools/Web/Tests/lint_rules.test.mjs",
-            "Tools/CI/ci_changes.py",
+            "Tools/CI/Sources/ci_changes.py",
             "Tools/InstallerKit/Sources/installer_update_site.py",
             ".circleci/Tests/Helpers/test_input.py",
             ".circleci/selection.py",
@@ -514,7 +514,7 @@ class CIChangesTests(unittest.TestCase):
             ("eslint.config.mjs", "native"),
             ("Web/Flyover/src/app.ts", "web"),
             ("Apple/Apps/MrReview/App/Sources/Scene.swift", "native"),
-            ("Tools/CI/ci_changes.py", "full"),
+            ("Tools/CI/Sources/ci_changes.py", "full"),
         ):
             with self.subTest(path=path):
                 self.assert_mixed_route(editor, path, expected)
@@ -595,7 +595,7 @@ class CIChangesTests(unittest.TestCase):
             ("Apple/Apps/MrReviewOther/file", "native"),
             ("MrReview/App/Sources/Scene.swift", "native"),
             ("mr-review-extra", "native"),
-            ("Tools/CI/ci_paths.py", "full"),
+            ("Tools/CI/Sources/ci_paths.py", "full"),
             ("Where/Resources/Example.md", "native"),
             ("package-lock.json", "full"),
         ):
@@ -692,7 +692,7 @@ class CIChangesTests(unittest.TestCase):
             "Apple/Apps/Where/RegionKit/Tools/requirements-boundaries.txt",
             ".github/workflows/ci.yml",
             ".mise.toml",
-            "Tools/CI/ci_changes.py",
+            "Tools/CI/Sources/ci_changes.py",
         ):
             with self.subTest(path=path):
                 self.assertTrue(ci_changes.path_inputs([path]).run_boundary_tests)
@@ -866,7 +866,7 @@ class CIChangesTests(unittest.TestCase):
             [
                 sys.executable,
                 "-m",
-                "Tools.CI.ci_changes",
+                "Tools.CI.Sources.ci_changes",
                 "--event",
                 "pull_request",
                 "--base",

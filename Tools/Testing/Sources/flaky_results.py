@@ -9,7 +9,7 @@ import re
 import sys
 from typing import Iterable, Mapping, Optional, Sequence
 
-from Tools.Testing.xcode_results import test_cases
+from Tools.Testing.Sources.xcode_results import test_cases
 
 
 def analyze_suite_documents(

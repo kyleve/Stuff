@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import json
-from Tools.CI.ci_paths import MR_REVIEW_RUNNER
-from Tools.CI.web_selection import (
+from Tools.CI.Sources.ci_paths import MR_REVIEW_RUNNER
+from Tools.CI.Sources.web_selection import (
     playwright_projects as playwright_projects,
     workspaces as workspaces,
 )
@@ -53,7 +53,7 @@ def _command(suite: str) -> str:
 
 
 def _github(root, decision, steps):
-    from Tools.CI.ci_observation import by_step
+    from Tools.CI.Sources.ci_observation import by_step
 
     flags = decision.outputs()
     flags["run_review_tests"] = str(
@@ -119,9 +119,9 @@ def assignment_errors(rows, required, ios, catalog):
 
 
 def assignments(root, report, trace, unsafe, *, audit):
-    from Tools.CI.ci_changes import full, path_inputs
-    from Tools.CI.ci_controls import controls
-    from Tools.CI.ci_declarations import ownership_input
+    from Tools.CI.Sources.ci_changes import full, path_inputs
+    from Tools.CI.Sources.ci_controls import controls
+    from Tools.CI.Sources.ci_declarations import ownership_input
 
     jobs = json.loads((root / "Tools/CI/ci-validation-jobs.json").read_text())
     github, circle = jobs["github_actions"], jobs["circleci"]
@@ -205,9 +205,9 @@ def _tool_rows(rows, tools):
     """Keep the existing step and worker, narrowing only a proven group list."""
     import shlex
 
-    from Tools.CI.ci_observation import PUBLICATION
+    from Tools.CI.Sources.ci_observation import PUBLICATION
 
-    from Tools.CI.ci_routing import group_names
+    from Tools.CI.Sources.ci_routing import group_names
 
     if group_names(tools) == "all":
         yield from rows
@@ -231,11 +231,11 @@ def _tool_rows(rows, tools):
 
 def project_consumers(root, suites, trace, *, revision, full):
     """Validate the union before presenting the jobs that will actually run."""
-    from Tools.CI.ci_controls import select_tool_setup, web_controls
-    from Tools.CI.ci_routing import group_names
-    from Tools.CI.ci_observation import FLYOVER, PUBLICATION
-    from Tools.CI.tool_consumers import projected_groups
-    from Tools.CI.web_selection import web_comparison
+    from Tools.CI.Sources.ci_controls import select_tool_setup, web_controls
+    from Tools.CI.Sources.ci_routing import group_names
+    from Tools.CI.Sources.ci_observation import FLYOVER, PUBLICATION
+    from Tools.CI.Sources.tool_consumers import projected_groups
+    from Tools.CI.Sources.web_selection import web_comparison
 
     tools = suites["tools"]
     full = full or suites["baseline"] in ("full", "nightly")

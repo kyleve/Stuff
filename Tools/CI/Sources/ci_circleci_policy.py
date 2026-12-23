@@ -4,7 +4,7 @@ import hashlib
 import json
 from uuid import UUID
 
-from Tools.CI.ci_decision import write_record
+from Tools.CI.Sources.ci_decision import write_record
 
 
 def pull_request_fields(env):

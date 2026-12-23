@@ -128,7 +128,7 @@ class TlaCheckCommandTest < Minitest::Test
       FileUtils.mkdir_p([bin, outside, root / "home", root / "temporary files"])
       FileUtils.cp(File.join(REPOSITORY, "tla-check"), root / "tla-check")
       FileUtils.chmod(0o755, root / "tla-check")
-      %w[TLA/Sources/tla_check.py TLA/Sources/tla_selection.py CI/ci_paths.py repository.py].each do |file|
+      %w[TLA/Sources/tla_check.py TLA/Sources/tla_selection.py CI/Sources/ci_paths.py repository.py].each do |file|
         target = root / "Tools" / file
         FileUtils.mkdir_p(target.dirname)
         FileUtils.cp(File.join(REPOSITORY, "Tools", file), target)

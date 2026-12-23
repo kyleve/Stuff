@@ -36,37 +36,37 @@ class XcodeCommandFixture:
         for command in ("test", "profile", "flaky"):
             self._copy(command)
         for module in (
-            "Testing/flaky_results.py",
-            "Testing/grouped_tests.py",
-            "Testing/periscope_macro_package.py",
-            "Testing/profile_results.py",
-            "Testing/snapshot_reports.py",
-            "Testing/tool_tests.py",
-            "Testing/test_runner.py",
-            "Testing/test_selection.py",
-            "CI/ci_suites.py",
-            "CI/ci_routing.py",
-            "CI/ci_web_verifier.py",
-            "CI/web_selection.py",
-            "CI/web_evidence.py",
-            "CI/tool_consumers.py",
-            "CI/ci_controls.py",
-            "CI/ci_observation.py",
+            "Testing/Sources/flaky_results.py",
+            "Testing/Sources/grouped_tests.py",
+            "Testing/Sources/periscope_macro_package.py",
+            "Testing/Sources/profile_results.py",
+            "Testing/Sources/snapshot_reports.py",
+            "Testing/Sources/tool_tests.py",
+            "Testing/Sources/test_runner.py",
+            "Testing/Sources/test_selection.py",
+            "CI/Sources/ci_suites.py",
+            "CI/Sources/ci_routing.py",
+            "CI/Sources/ci_web_verifier.py",
+            "CI/Sources/web_selection.py",
+            "CI/Sources/web_evidence.py",
+            "CI/Sources/tool_consumers.py",
+            "CI/Sources/ci_controls.py",
+            "CI/Sources/ci_observation.py",
             "CI/ci-validation-jobs.json",
-            "CI/ci_declarations.py",
-            "CI/ci_changes.py",
-            "CI/ci_followup.py",
-            "CI/ci_merge_validation.py",
-            "CI/ci_native_evidence.py",
-            "CI/ci_actions_evidence.py",
-            "CI/ci_decision.py",
+            "CI/Sources/ci_declarations.py",
+            "CI/Sources/ci_changes.py",
+            "CI/Sources/ci_followup.py",
+            "CI/Sources/ci_merge_validation.py",
+            "CI/Sources/ci_native_evidence.py",
+            "CI/Sources/ci_actions_evidence.py",
+            "CI/Sources/ci_decision.py",
             "Shared/Sources/circleci_pipeline.py",
-            "CI/ci_paths.py",
+            "CI/Sources/ci_paths.py",
             "TLA/Sources/tla_selection.py",
             "TLA/Sources/tla_check.py",
             "InstallerKit/Sources/installer_apps.py",
             "repository.py",
-            "Testing/xcode_results.py",
+            "Testing/Sources/xcode_results.py",
         ):
             self._copy(f"Tools/{module}")
         self._copy(".github/installer-apps.json")
@@ -906,7 +906,7 @@ class XcodeCommandContractTests(unittest.TestCase):
         fixture._write_executable(
             fixture.bin / "python3",
             """#!/bin/bash
-if [[ " $* " == *" -m Tools.Testing.test_runner progress "* ]]; then
+if [[ " $* " == *" -m Tools.Testing.Sources.test_runner progress "* ]]; then
   /bin/cat >/dev/null
   exit 52
 fi

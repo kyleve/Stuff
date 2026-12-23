@@ -11,10 +11,10 @@ import time
 from urllib.error import HTTPError
 from urllib.request import Request
 
-from Tools.CI import web_evidence
-from Tools.CI.ci_changes import classify_changes, consistent_outputs
-from Tools.CI.ci_circleci_policy import handoff, record
-from Tools.CI.ci_native_evidence import UUID, public_circleci_get
+from Tools.CI.Sources import web_evidence
+from Tools.CI.Sources.ci_changes import classify_changes, consistent_outputs
+from Tools.CI.Sources.ci_circleci_policy import handoff, record
+from Tools.CI.Sources.ci_native_evidence import UUID, public_circleci_get
 from Tools.Shared.Sources.circleci_pipeline import request_json
 from Tools.repository import repository_root
 
@@ -164,7 +164,7 @@ def _merge_checkout(root, number, base, revision):
 
 
 def web_assignment(root, environ, selection):
-    from Tools.CI.ci_routing import web_plan
+    from Tools.CI.Sources.ci_routing import web_plan
 
     event = environ["CI_EVENT"]
     revision = environ["CI_CHECKOUT_SHA"]

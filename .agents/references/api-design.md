@@ -9,7 +9,7 @@ Separate observations, decisions and effects. That can be as simple as reading i
 
 | Need | Approach | Example |
 | --- | --- | --- |
-| Decide from known facts | Pass the values directly. | [`documentation_path`](../../Tools/CI/ci_paths.py) needs only the path, even if the caller starts reading paths from a pinned revision. |
+| Decide from known facts | Pass the values directly. | [`documentation_path`](../../Tools/CI/Sources/ci_paths.py) needs only the path, even if the caller starts reading paths from a pinned revision. |
 | Perform a straightforward operation | Call the system directly. | [`Repository.root`](../../Tools/repository.rb) checks the filesystem. [Temporary directories](../../Tools/Tests/repository_test.rb) exercise real files and symlinks. |
 | Vary behavior between callers or control timing and failures | Inject the specific operation. | [CircleCI polling](../../Tools/Shared/Sources/circleci_pipeline.py) takes a lookup function, a clock and a sleep function. A single lookup result would hide changes between polls. |
 

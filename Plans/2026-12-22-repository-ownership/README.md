@@ -122,7 +122,7 @@ The classifier on #807 looked for a single category covering both edits. The pro
 
 ### Why start with evidence?
 
-On [main at 427dd0db6](https://github.com/kyleve/Stuff/tree/427dd0db6d81da9d8bdb490241dda7959b444901), [SwiftPM and Tuist selection](../../Tools/Testing/test_selection.py) already maps native roots to bundles. [The three npm workspaces](../../package.json) still sit at three different depths. [The installer fixture cache](../../.circleci/installer_snapshot_fixture.py) covers the website only because its parent directory is an input. A move can quietly break invalidation even if every import still resolves.
+On [main at 427dd0db6](https://github.com/kyleve/Stuff/tree/427dd0db6d81da9d8bdb490241dda7959b444901), [SwiftPM and Tuist selection](../../Tools/Testing/Sources/test_selection.py) already maps native roots to bundles. [The three npm workspaces](../../package.json) still sit at three different depths. [The installer fixture cache](../../.circleci/installer_snapshot_fixture.py) covers the website only because its parent directory is an input. A move can quietly break invalidation even if every import still resolves.
 
 The [#807 replay](https://github.com/kyleve/Stuff/pull/807) found 28 candidates across 421 first-parent changes. Pinned checks narrowed 24 and kept four full when installer data was missing. The proposed phases retain that caution. Replayed selections measure scope, not billed savings.
 
@@ -171,7 +171,7 @@ At `29170c11c` the preview `./test --explain Tools/Reports/ci_cost_selection.py 
 
 The current job also runs Ruby, CircleCI helpers and shard validation. Check each obligation independently. These counts alone cannot establish safe omissions or savings.
 
-The [observation code](../../Tools/CI/ci_observation.py) currently restores a flat test prefix. [Signing preflight](../../Tools/InstallerKit/Sources/signing_preflight.rb) checks optional app directories before validating them. The [CircleCI reader](../../Tools/Reports/Sources/ci_cost_circleci.py) joins workflow charges but discards attempt identities when constructing its summary. These are the main reasons to change discovery first, compare deployed callers and attach diagnostics before aggregating.
+The [observation code](../../Tools/CI/Sources/ci_observation.py) currently restores a flat test prefix. [Signing preflight](../../Tools/InstallerKit/Sources/signing_preflight.rb) checks optional app directories before validating them. The [CircleCI reader](../../Tools/Reports/Sources/ci_cost_circleci.py) joins workflow charges but discards attempt identities when constructing its summary. These are the main reasons to change discovery first, compare deployed callers and attach diagnostics before aggregating.
 
 ### Why did #808 run full?
 

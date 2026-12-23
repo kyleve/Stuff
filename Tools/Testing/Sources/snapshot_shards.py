@@ -20,7 +20,7 @@ if __name__ == "__main__" and not __package__:
             break
 
 from Tools.repository import TEST_PROJECT_MANIFEST, repository_root
-from Tools.Testing.test_selection import (
+from Tools.Testing.Sources.test_selection import (
     declarations,
     git_changes,
     owns_path,
@@ -78,8 +78,8 @@ def needs_enumeration(repo, base):
         "Workspace.swift",
         "Tuist/Package.swift",
         "Tuist/ProjectDescriptionHelpers",
-        "Tools/Testing/test_selection.py",
-        "Tools/Testing/snapshot_shards.py",
+        "Tools/Testing/Sources/test_selection.py",
+        "Tools/Testing/Sources/snapshot_shards.py",
         ".circleci/validate_snapshot_inventory.sh",
     ]
     # A shared helper can declare tests outside the snapshot suite roots.

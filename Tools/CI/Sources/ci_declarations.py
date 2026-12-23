@@ -44,14 +44,22 @@ def ownership_input(path: str) -> bool:
             ".circleci/verify_coverage.py",
             "Tools/CI/ci-validation-jobs.json",
             "Tools/CI/tool_consumers.py",
+            "Tools/CI/Sources/tool_consumers.py",
             "Tools/CI/web_selection.py",
+            "Tools/CI/Sources/web_selection.py",
             "Tools/CI/web_evidence.py",
+            "Tools/CI/Sources/web_evidence.py",
             "Tools/CI/web_worker.py",
+            "Tools/CI/Sources/web_worker.py",
             "Tools/CI/ci_npm_shell.sh",
+            "Tools/CI/Sources/ci_npm_shell.sh",
             "Tools/repository.py",
             "Tools/Testing/test_runner.py",
+            "Tools/Testing/Sources/test_runner.py",
             "Tools/Testing/tool_tests.py",
+            "Tools/Testing/Sources/tool_tests.py",
             "Tools/Testing/tool_tests.rb",
+            "Tools/Testing/Sources/tool_tests.rb",
             "Tools/TLA/tla_selection.py",
             "Tools/TLA/Sources/tla_selection.py",
             "Tools/InstallerKit/installer_apps.py",
@@ -60,7 +68,14 @@ def ownership_input(path: str) -> bool:
         or path.rpartition("/")[2] in {CONFIG, "package.json"}
         or path.startswith("Tuist/")
         or (
-            path.startswith(("Tools/CI/ci_", "Tools/Testing/test_selection"))
+            path.startswith(
+                (
+                    "Tools/CI/ci_",
+                    "Tools/CI/Sources/ci_",
+                    "Tools/Testing/test_selection",
+                    "Tools/Testing/Sources/test_selection",
+                )
+            )
             and path.endswith(".py")
         )
     )
@@ -200,7 +215,7 @@ def _local(root: Path, paths: Iterable[str] | None) -> dict[str, bytes]:
 
 def _registered(files: dict[str, bytes]) -> set[str]:
     # Linux can read the same literal target names as Graph without SwiftPM.
-    from Tools.Testing.test_selection import declarations
+    from Tools.Testing.Sources.test_selection import declarations
 
     if not files.keys() & PROJECTS:
         raise ValueError("Cannot verify native consumers without project manifests")

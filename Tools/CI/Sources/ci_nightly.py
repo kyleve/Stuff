@@ -6,7 +6,7 @@ import os
 import sys
 from urllib.error import HTTPError
 
-from Tools.CI.ci_actions_evidence import (
+from Tools.CI.Sources.ci_actions_evidence import (
     attempt_jobs,
     attempt_url,
     completed_step,
@@ -14,14 +14,14 @@ from Tools.CI.ci_actions_evidence import (
     skipped_nightly_jobs,
     succeeded,
 )
-from Tools.CI.ci_changes import (
+from Tools.CI.Sources.ci_changes import (
     Decision,
     nightly_checkout,
     review_runner,
     write_decision,
 )
-from Tools.CI.ci_decision import record_classification
-from Tools.CI.ci_merge_validation import github_reader
+from Tools.CI.Sources.ci_decision import record_classification
+from Tools.CI.Sources.ci_merge_validation import github_reader
 from Tools.repository import repository_root
 
 

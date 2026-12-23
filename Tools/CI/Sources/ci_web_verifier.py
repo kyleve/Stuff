@@ -11,8 +11,8 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.request import build_opener
 
-from Tools.CI import web_evidence as web
-from Tools.CI.ci_native_evidence import public_circleci_get, status_second
+from Tools.CI.Sources import web_evidence as web
+from Tools.CI.Sources.ci_native_evidence import public_circleci_get, status_second
 from Tools.Shared.Sources.circleci_pipeline import ArtifactRedirects, artifact_url, uuid
 from Tools.repository import repository_root
 
@@ -408,8 +408,8 @@ def verify(
 
 
 def main():
-    from Tools.CI.ci_merge_validation import github_reader
-    from Tools.CI.ci_routing import web_plan
+    from Tools.CI.Sources.ci_merge_validation import github_reader
+    from Tools.CI.Sources.ci_routing import web_plan
 
     try:
         env = os.environ

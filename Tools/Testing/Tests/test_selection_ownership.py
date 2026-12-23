@@ -94,7 +94,9 @@ class ShortcutTests(unittest.TestCase):
         )
         self.assertFalse(report["tests_only"])
         self.assertEqual("full", graph.select([path], unsafe={path})["mode"])
-        self.assertEqual("full", graph.select([path, "Tools/CI/ci_changes.py"])["mode"])
+        self.assertEqual(
+            "full", graph.select([path, "Tools/CI/Sources/ci_changes.py"])["mode"]
+        )
         mixed = graph.select([path, "Shared/UI/Sources/View.swift"])
         self.assertEqual(["UISnapshotTests", "UITests"], mixed["selected"])
         self.assertIn("Python tool tests", mixed["independent_checks"])
@@ -509,7 +511,7 @@ exec "{self.git_binary}" "$@"
         self.assertNotIn("effective", report["explanation"])
 
     def test_invalid_assignment_is_detected_before_combining_with_full_results(self):
-        from Tools.CI.ci_suites import assignment_errors
+        from Tools.CI.Sources.ci_suites import assignment_errors
 
         catalog = json.loads(
             (self.root / "Tools/CI/ci-validation-jobs.json").read_text()

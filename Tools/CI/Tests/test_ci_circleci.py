@@ -11,9 +11,9 @@ import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from Tools.CI import ci_circleci, ci_circleci_policy, web_evidence
+from Tools.CI.Sources import ci_circleci, ci_circleci_policy, web_evidence
 from Tools.repository import repository_root
-from Tools.CI.ci_changes import Decision
+from Tools.CI.Sources.ci_changes import Decision
 from Tools.CI.Tests.ci_test_support import GitRepository
 from Tools.Tests.model_fixture import write_model
 
@@ -74,21 +74,23 @@ class CICircleCITests(unittest.TestCase):
         self.request()
         self.repo.git("sparse-checkout", "set", "Tools", ".circleci")
         subprocess.run(
-            [sys.executable, "-E", "-s", "-c", "import Tools.CI.ci_circleci"],
+            [sys.executable, "-E", "-s", "-c", "import Tools.CI.Sources.ci_circleci"],
             cwd=self.repo.root,
             check=True,
         )
         with tempfile.TemporaryDirectory() as directory:
-            tools = Path(directory) / "Tools/CI"
+            tools = Path(directory) / "Tools/CI/Sources"
             tools.mkdir(parents=True)
             for name in ("ci_circleci_policy.py", "ci_decision.py"):
-                shutil.copyfile(self.repo.root / "Tools/CI" / name, tools / name)
+                shutil.copyfile(
+                    self.repo.root / "Tools/CI/Sources" / name, tools / name
+                )
             command = [
                 sys.executable,
                 "-E",
                 "-s",
                 "-m",
-                "Tools.CI.ci_circleci_policy",
+                "Tools.CI.Sources.ci_circleci_policy",
                 "skip",
             ]
             env = {**self.continuation, "CIRCLECI": "true"}

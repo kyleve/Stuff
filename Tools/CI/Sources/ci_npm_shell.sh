@@ -10,7 +10,7 @@ case "${npm_lifecycle_event:-}" in
         else
             cd "${GITHUB_WORKSPACE:?}" || exit 1
         fi
-        python3 -m Tools.CI.ci_observation result "npm:${npm_package_name:?}:${npm_lifecycle_event:?}" "$status" || exit $?
+        python3 -m Tools.CI.Sources.ci_observation result "npm:${npm_package_name:?}:${npm_lifecycle_event:?}" "$status" || exit $?
         ;;
 esac
 exit "$status"

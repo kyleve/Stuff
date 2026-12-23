@@ -30,9 +30,9 @@ class SnapshotInventoryTests(unittest.TestCase):
         for name in (
             GATE,
             "snapshot-shards",
-            "Tools/Testing/snapshot_shards.py",
-            "Tools/Testing/test_selection.py",
-            "Tools/CI/ci_paths.py",
+            "Tools/Testing/Sources/snapshot_shards.py",
+            "Tools/Testing/Sources/test_selection.py",
+            "Tools/CI/Sources/ci_paths.py",
         ):
             shutil.copy(ROOT / name, self.repo.root / name)
         self.repo.write(".gitignore", "test-output-ios/\n__pycache__/\n")
@@ -174,8 +174,8 @@ class SnapshotInventoryTests(unittest.TestCase):
     def test_changed_gate_project_and_snapshot_sources_enumerate_the_whole_scheme(self):
         for path in (
             GATE,
-            "Tools/Testing/test_selection.py",
-            "Tools/Testing/snapshot_shards.py",
+            "Tools/Testing/Sources/test_selection.py",
+            "Tools/Testing/Sources/snapshot_shards.py",
             "Tests/Project.swift",
             "Workspace.swift",
             "Tuist/ProjectDescriptionHelpers/TestSuites.swift",

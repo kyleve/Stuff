@@ -6,9 +6,13 @@ import subprocess
 import tempfile
 import unittest
 
-from Tools.CI.ci_observation import FLYOVER, PUBLICATION
-from Tools.CI.tool_consumers import tool_comparison
-from Tools.CI.web_selection import playwright_projects, web_comparison, web_lines
+from Tools.CI.Sources.ci_observation import FLYOVER, PUBLICATION
+from Tools.CI.Sources.tool_consumers import tool_comparison
+from Tools.CI.Sources.web_selection import (
+    playwright_projects,
+    web_comparison,
+    web_lines,
+)
 from Tools.repository import repository_root
 
 
@@ -48,7 +52,7 @@ class SiteSelectionTests(unittest.TestCase):
         return web_comparison(self.root, trace, self.tools, **flags)
 
     def test_linux_traces_generated_fixtures_to_the_installer_site(self):
-        from Tools.CI.ci_routing import _trace
+        from Tools.CI.Sources.ci_routing import _trace
 
         path = "Tools/Tests/Fixtures/installer_update_site_snapshots.py"
         trace = _trace({path: (b"100644", b"100644")}, set())
@@ -58,7 +62,7 @@ class SiteSelectionTests(unittest.TestCase):
         )
 
     def test_real_projection_keeps_the_worker_and_only_proven_groups(self):
-        from Tools.CI.ci_suites import assignments, project_consumers
+        from Tools.CI.Sources.ci_suites import assignments, project_consumers
 
         trace = {
             REPORT: {

@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools.Testing.periscope_macro_package import MACROS, prepare_package
+from Tools.Testing.Sources.periscope_macro_package import MACROS, prepare_package
 
 
 class MacroPackageTests(unittest.TestCase):

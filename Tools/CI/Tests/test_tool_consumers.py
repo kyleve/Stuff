@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-from Tools.CI.tool_consumers import (
+from Tools.CI.Sources.tool_consumers import (
     assignment_errors,
     comparison_lines,
     tool_comparison,

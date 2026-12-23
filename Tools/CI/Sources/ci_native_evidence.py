@@ -237,9 +237,9 @@ def validated_native_run(
 
     # Native and web results must both belong to the pipeline verified by
     # this GitHub attempt. Re-read the artifacts to catch later CircleCI retries.
-    from Tools.CI.ci_actions_evidence import verified_pipeline
-    from Tools.CI.ci_routing import web_plan
-    from Tools.CI.ci_web_verifier import verify_pipeline
+    from Tools.CI.Sources.ci_actions_evidence import verified_pipeline
+    from Tools.CI.Sources.ci_routing import web_plan
+    from Tools.CI.Sources.ci_web_verifier import verify_pipeline
 
     if verified_pipeline(web.job) != pipeline_id:
         return None
