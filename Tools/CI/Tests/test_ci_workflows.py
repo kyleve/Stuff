@@ -572,7 +572,7 @@ fi
         self.assertIn('--checkout "$GITHUB_SHA"', command["run"])
         outputs = classifier["outputs"]
         self.assertEqual(outputs["verified"], "${{ steps.verify.outcome }}")
-        for flag in outputs.keys() - {"verified"}:
+        for flag in outputs.keys() - {"verified", "upper_pr"}:
             self.assertEqual(
                 outputs[flag], "${{ steps.classify.outputs." + flag + " }}"
             )
@@ -680,6 +680,50 @@ fi
                 "if-no-files-found": "error",
             },
         )
+
+    def test_stack_defers_test_jobs_until_the_pr_targets_main(self):
+        setup = self.setup["workflows"]["Select workflows"]["when"]
+        # The same full selection runs only lint above the bottom of the stack.
+        for base, trunk, run_tests in (
+            ("main", "", True),
+            ("main", "main", True),
+            ("foundation", "main", False),
+            ("reader", "main", False),
+        ):
+            with self.subTest(base=base, trunk=trunk):
+                github = self.worker_values(
+                    Decision("full", "").outputs(), base=base, trunk=trunk
+                )
+                circle = {
+                    "pipeline.event.name": "pull_request",
+                    "pipeline.event.github.pull_request.base.ref": base,
+                    "pipeline.event.context.stack.base.ref": trunk,
+                    "pipeline.event.github.pull_request.title matches /.*NO-CI.*/": False,
+                    "pipeline.parameters.manual_full_gate": "false",
+                    "pipeline.parameters.flyover_export": "false",
+                    "pipeline.parameters.installer_archive": "false",
+                    "pipeline.git.branch": "feature",
+                    "pipeline.config.ref": "refs/heads/feature",
+                }
+                self.assertEqual(self.condition(setup, circle), run_tests)
+                self.assertEqual(
+                    self.selected_workers(github),
+                    self.github_workers if run_tests else {"format"},
+                )
+
+    def test_stack_preserves_lint_selection_and_requires_both_bases(self):
+        docs = self.worker_values(
+            Decision("documentation", "").outputs(), base="foundation", trunk="main"
+        )
+        self.assertEqual(self.selected_workers(docs), set())
+        for base, trunk in (("", "main"), ("foundation", ""), ("feature", "release")):
+            values = self.worker_values(
+                Decision("full", "").outputs(), base=base, trunk=trunk
+            )
+            self.assertEqual(self.selected_workers(values), self.github_workers)
+        values = self.worker_values(Decision("full", "").outputs())
+        values["needs.changes.outputs.upper_pr"] = ""
+        self.assertEqual(self.selected_workers(values), self.github_workers)
 
     def test_web_gate_handles_manual_and_nightly_pipelines_and_empty_pr_scope(self):
         triggers = self.github.get("on", self.github.get("true"))
@@ -952,16 +996,23 @@ fi
             raise AssertionError(expression)
         return eval(compile(tree, "<job condition>", "eval"), {"__builtins__": {}})
 
-    def worker_values(self, decision, *, result="success", verified="success"):
+    def worker_values(
+        self, decision, *, result="success", verified="success", base="main", trunk=""
+    ):
         values = {
             "contains(github.event.pull_request.title, 'NO-CI')": False,
             "cancelled()": False,
             "github.event_name": "pull_request",
+            "github.event.pull_request.base.ref": base,
+            "github.event.pull_request.stack.base.ref": trunk,
             "needs.changes.result": result,
             "needs.changes.outputs.verified": verified,
         }
-        # Substitute run_architecture_rules before the shorter run_architecture.
         outputs = self.github["jobs"]["changes"]["outputs"]
+        values["needs.changes.outputs.upper_pr"] = str(
+            self.condition(outputs["upper_pr"], values)
+        ).lower()
+        # Substitute run_architecture_rules before the shorter run_architecture.
         for name in sorted(outputs, key=len, reverse=True):
             if name.startswith("run_"):
                 values[f"needs.changes.outputs.{name}"] = decision.get(name, "")
