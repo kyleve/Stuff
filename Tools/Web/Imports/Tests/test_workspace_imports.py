@@ -18,6 +18,10 @@ throw Error('never execute');
 @import 'layout.css' screen;
 .card { background: url("../../Other/src/image.png"); }""",
             "src/broken.css": "@import var(--theme);",
+            "src/computed.ts": "void import('./' + name)",
+            "src/glob.mjs": "import.meta.glob('../../Outside/*.ts')",
+            "src/broken.ts": "import {",
+            "src/exports.ts": "export * from '../../Other/src/data.ts';",
         }
         cache = {}
         imported = dict(workspace_imports(cache, files))
@@ -32,6 +36,10 @@ throw Error('never execute');
                 "src/loader.ts": ["../../Data/src/catalog.ts"],
                 "src/print.css": ["../../Other/src/image.png", "layout.css"],
                 "src/broken.css": None,
+                "src/computed.ts": None,
+                "src/glob.mjs": None,
+                "src/broken.ts": None,
+                "src/exports.ts": ["../../Other/src/data.ts"],
             },
         )
         with patch("subprocess.run") as parse:

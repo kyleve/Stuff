@@ -8,9 +8,32 @@ import ts from 'typescript';
 function imports(path, source) {
     const names = new Set();
     function script(code) {
-        for (const input of ts.preProcessFile(code, true, true).importedFiles) {
-            names.add(input.fileName);
+        const tree = ts.createSourceFile(path, code, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
+        if (tree.parseDiagnostics.length) throw new Error('Unsupported script');
+
+        function literal(node) {
+            if (!node || !ts.isStringLiteralLike(node)) throw new Error('Computed import');
+            names.add(node.text);
         }
+
+        function visit(node) {
+            if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+                if (node.moduleSpecifier) literal(node.moduleSpecifier);
+            } else if (ts.isExternalModuleReference(node)) {
+                literal(node.expression);
+            } else if (ts.isImportTypeNode(node)) {
+                literal(node.argument.literal);
+            } else if (ts.isCallExpression(node)) {
+                const callee = node.expression;
+                if (callee.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(callee) && callee.text === 'require')) {
+                    literal(node.arguments[0]);
+                } else if (ts.isPropertyAccessExpression(callee) && ts.isMetaProperty(callee.expression)) {
+                    throw new Error('Unsupported import.meta loader');
+                }
+            }
+            ts.forEachChild(node, visit);
+        }
+        visit(tree);
     }
 
     function style(code) {
