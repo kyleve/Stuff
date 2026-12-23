@@ -6,7 +6,7 @@ Choose only the examples that could expose a mistake in this diff. Linked owners
 
 - **[Exhaustive decisions](../../../../.agents/references/modeling-state.md#what-happens-when-a-case-is-added).** Add a hypothetical case, including to a nested failure reason. Which check catches an omitted decision, such as whether to show Retry? In [Swift](../../../../.agents/references/swift-conventions.md#types-state-and-api-design), equality checks and `if case` or `guard case` fallbacks can silently exclude new cases. Distinguish these decisions from extracting one event's payload.
 - **Where labels.** Follow app-authored text from the helper, even in Core, to its [module catalog](../../../../Apple/Apps/Where/Guidance/presentation.md#localization). User-entered names and unknown hardware identifiers display verbatim. `./xcstrings --lint` checks serialization only.
-- **Tests that fail on call N.** Trigger the failure at the event N represents and assert the outcome. In [share tests](../../../../Apple/Apps/Where/WhereCore/Tests/SharedEvidenceWriterTests.swift), losing access before opening the store and after staging an attachment exercise different guarantees. Keep counts when they are the requirement, as with retry limits.
+- **[Tests that fail on call N](../../../../.agents/references/test-design.md#when-setup-overwhelms-the-behavior).** In the [share tests](../../../../Apple/Apps/Where/WhereCore/Tests/SharedEvidenceWriterTests.swift), does access fail before the store opens or after the writer stages an attachment? The second case checks that no staged data survives the failed save.
 
 ## Domain types and state
 

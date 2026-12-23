@@ -63,7 +63,6 @@ Use `Optional` or a dedicated case for absence instead of sentinel values. If on
 
 Nest a substate when it only exists during one phase. For example, `loaded(Report, refresh: RefreshState)` lets a failed refresh keep the report and makes refreshing without a report impossible.
 Put the error on the `failed` case so a successful request cannot carry a stale error. Derive facts like `isRefreshing` from the state.
-For example, a refresh can finish after the user opens another report. Accept a result only while its request is still active.
 
 Before implementation, use [tla-verify-protocol](../skills/tla-verify-protocol/SKILL.md) when changing a modeled protocol or when exploring event orderings can settle a material safety or progress question.
 Check that the implementation preserves the model’s assumptions.
@@ -72,7 +71,7 @@ For concurrent waits on one observer, a short-lived object per wait can manage i
 
 ### Composition: create once, inject down
 
-- Create each shared resource once at its composition root, when needed, and inject it. Do not re-resolve globals or add static get-or-create registries.
+- [Create shared resources](api-design.md#who-chooses-the-dependencies) at the composition root when needed. Do not re-resolve globals or add static get-or-create registries.
 - Select an alternate boot stack through one class-bound runtime at process initialization. Do not spread launch-mode checks through app code.
 - Platform-created consumers use the platform's DI seam as a handoff. Early consumers await installation with cancellation support; the seam never creates the resource.
 - Derived stacks reuse their base's resources and computed dependencies. Derivation stays synchronous and nonthrowing.
