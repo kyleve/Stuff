@@ -70,6 +70,53 @@ public enum DiscussionAction: Codable, Hashable, Sendable {
     case evidence(noteID: String, expected: String, body: String, requestID: String? = nil)
 }
 
+extension DiscussionAction {
+    /// Only conversation messages cite the version read and can become guidance.
+    /// A reason or evidence may contain prose without being a message.
+    public var isMessage: Bool {
+        switch self {
+            case .post, .reply: true
+            case .guide, .transfer, .cancel, .startEdit, .reconcile, .resolve, .reopen, .reattach,
+                 .adopt, .decline, .withdraw, .queueEdit, .evidence: false
+        }
+    }
+
+    public var recordID: String? {
+        switch self {
+            case let .post(_, _, _, _, _, id, _), let .guide(_, _, _, _, _, _, id, _, _): id
+            case let .reply(id, _, _, _, _), let .transfer(id, _, _, _, _), let .cancel(id, _, _),
+                 let .startEdit(id, _, _), let .reconcile(id, _, _), let .resolve(id, _),
+                 let .reopen(
+                     id,
+                     _,
+                 ),
+                 let .reattach(id, _, _), let .adopt(id, _, _), let .decline(id, _, _),
+                 let .withdraw(id, _, _, _), let .queueEdit(id, _), let .evidence(id, _, _, _): id
+        }
+    }
+
+    public var text: String? {
+        switch self {
+            case let .post(_, text, _, _, _, _, _), let .reply(_, _, _, _, text),
+                 let .guide(_, text, _, _, _, _, _, _, _), let .evidence(_, _, text, _),
+                 let .reconcile(_, _, text), let .adopt(_, _, text), let .decline(_, _, text),
+                 let .withdraw(_, _, text, _): text
+            case .transfer, .cancel, .startEdit, .resolve, .reopen, .reattach, .queueEdit: nil
+        }
+    }
+
+    /// A follow-up post keeps the original thread's context, even when its draft
+    /// carried an anchor. Only a new opening or an explicit reattachment moves it.
+    public var target: DiscussionAnchor? {
+        switch self {
+            case let .post(anchor, _, _, _, _, nil, _), let .reattach(_, _, anchor): anchor
+            case let .guide(anchor, _, _, _, _, _, _, _, _): anchor
+            case .post(_, _, _, _, _, .some, _), .reply, .transfer, .cancel, .startEdit, .reconcile,
+                 .resolve, .reopen, .adopt, .decline, .withdraw, .queueEdit, .evidence: nil
+        }
+    }
+}
+
 public enum DiscussionError: Error, LocalizedError, Sendable {
     case conflict(String)
     case invalid(String)

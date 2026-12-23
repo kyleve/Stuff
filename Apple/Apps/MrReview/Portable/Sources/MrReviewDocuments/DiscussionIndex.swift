@@ -150,9 +150,8 @@ struct DiscussionIndex {
                     throw DiscussionError
                         .invalid("Choose an existing discussion message to promote.")
                 }
-                switch source.action {
-                    case .post, .reply: break
-                    default: throw DiscussionError.invalid("Only messages can be promoted.")
+                guard source.action.isMessage else {
+                    throw DiscussionError.invalid("Only messages can be promoted.")
                 }
             case let .withdraw(_, _, _, replacement?):
                 guard replacement != recordID, files[replacement]?.record.isNote == true else {

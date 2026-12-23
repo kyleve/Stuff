@@ -154,47 +154,45 @@ extension PlanLibrary {
         }
         let viewed = mutation.messageVersion
         func verifyVersion() throws {
-            switch action {
-                case .post, .reply:
-                    guard let viewed else {
-                        throw DiscussionError
-                            .invalid(
-                                "Identify the draft or named revision you read before replying.",
-                            )
-                    }
-                    if case let .post(anchor, _, _, _, _, nil, _) = action {
-                        guard viewed == anchor.version else {
-                            throw DiscussionError
-                                .conflict("A new thread must identify its selected source.")
-                        }
-                        // An edited version of the same draft can still cite the
-                        // first verified source after the live draft has moved.
-                        if follows != nil {
-                            return
-                        }
-                    }
-                    if handler == .immediate, case let .reply(_, request, _, _, _) = action,
-                       let position = file.record.events.firstIndex(where: { $0.id == request }),
-                       let original = file.record.events[...position].compactMap(\.context).last,
-                       original.anchor.version == viewed
-                    {
-                        return
-                    }
-                    let actual: String = if let revision = viewed.revision {
-                        try Archive(series: transaction.root, name: series).read(revision).content
-                            .digest
-                    } else {
-                        try readLocked(series: series).content.digest
-                    }
-                    guard viewed.digest == actual else {
-                        throw DiscussionError
-                            .conflict("The version you read changed. Recheck it before posting.")
-                    }
-                default:
-                    guard viewed == nil
-                    else {
-                        throw DiscussionError.invalid("Only messages carry a viewed version.")
-                    }
+            guard action.isMessage else {
+                guard viewed == nil else {
+                    throw DiscussionError.invalid("Only messages carry a viewed version.")
+                }
+                return
+            }
+            guard let viewed else {
+                throw DiscussionError
+                    .invalid(
+                        "Identify the draft or named revision you read before replying.",
+                    )
+            }
+            if case let .post(anchor, _, _, _, _, nil, _) = action {
+                guard viewed == anchor.version else {
+                    throw DiscussionError
+                        .conflict("A new thread must identify its selected source.")
+                }
+                // An edited version of the same draft can still cite the
+                // first verified source after the live draft has moved.
+                if follows != nil {
+                    return
+                }
+            }
+            if handler == .immediate, case let .reply(_, request, _, _, _) = action,
+               let position = file.record.events.firstIndex(where: { $0.id == request }),
+               let original = file.record.events[...position].compactMap(\.context).last,
+               original.anchor.version == viewed
+            {
+                return
+            }
+            let actual: String = if let revision = viewed.revision {
+                try Archive(series: transaction.root, name: series).read(revision).content
+                    .digest
+            } else {
+                try readLocked(series: series).content.digest
+            }
+            guard viewed.digest == actual else {
+                throw DiscussionError
+                    .conflict("The version you read changed. Recheck it before posting.")
             }
         }
         try verifyVersion()
