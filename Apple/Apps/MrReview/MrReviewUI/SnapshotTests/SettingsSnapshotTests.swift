@@ -9,6 +9,10 @@ import Testing
 
 @MainActor
 struct SettingsSnapshotTests {
+    @Test func storage() async {
+        await assertSnapshots(of: StorageSnapshots.self)
+    }
+
     @Test func settings() async {
         await assertSnapshots(of: SettingsSnapshots.self)
     }

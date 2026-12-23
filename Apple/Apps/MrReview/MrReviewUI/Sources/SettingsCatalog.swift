@@ -6,6 +6,7 @@ enum SettingsPage: Hashable {
     case connection
     case notifications
     case appearance
+    case storage
     case savedText
     case recovery
     #if DEBUG
@@ -19,6 +20,7 @@ enum SettingsPage: Hashable {
             case .connection: "Connection"
             case .notifications: "Notifications"
             case .appearance: "Appearance"
+            case .storage: "Storage"
             case .savedText: "Saved Text"
             case .recovery: "Data & Recovery"
             #if DEBUG
@@ -34,6 +36,7 @@ enum SettingsPage: Hashable {
             case .connection: .desktopcomputer
             case .notifications: .bellBadge
             case .appearance: .paintbrushFill
+            case .storage: .internaldriveFill
             case .savedText: .docTextFill
             case .recovery: .externaldriveFill
             #if DEBUG
@@ -48,6 +51,7 @@ enum SettingsPage: Hashable {
             case .updates, .connection: .blue
             case .notifications: .red
             case .appearance: .purple
+            case .storage: .green
             case .savedText: .indigo
             case .recovery: .teal
             #if DEBUG
@@ -83,7 +87,8 @@ enum SettingsRoute: Hashable {
             case .page(.notifications): "inbox alerts reminders replies"
             case .page(.appearance): "display"
             case .page(.savedText): "recover recovered unsent pending drafts comments copy github"
-            case .page(.recovery): "storage"
+            case .page(.storage): "cache downloads clear offline usage limit report disk"
+            case .page(.recovery): "erase"
             #if DEBUG
                 case .page(.recordings): "developer offline playback timeline sync json failure"
             #endif
@@ -91,7 +96,7 @@ enum SettingsRoute: Hashable {
             case .readingSize: "font text smaller larger"
             case .icon: "dapper original editor"
             case .forget: "remove pairing disconnect revoke"
-            case .reset: "clear cache storage keep pairing"
+            case .reset: "erase keep pairing"
             case .inspect: "inspector debug"
         }
     }
@@ -113,7 +118,7 @@ struct SettingsCatalog {
         var groups: [[SettingsPage]] = [
             [.connection, .notifications],
             [.appearance],
-            [.savedText, .recovery],
+            [.storage, .savedText, .recovery],
         ]
         #if DEBUG
             groups.append([.recordings])
@@ -155,7 +160,7 @@ struct SettingsCatalog {
                 #if DEBUG
                     case .recordings: break
                 #endif
-                case .updates, .savedText, .notifications, .about: break
+                case .updates, .storage, .savedText, .notifications, .about: break
             }
             return routes.filter { $0.matches(query, title: title($0)) }
         }

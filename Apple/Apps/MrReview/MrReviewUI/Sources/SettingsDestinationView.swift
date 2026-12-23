@@ -29,6 +29,8 @@ struct SettingsDestinationView: View {
                 } else {
                     ContentUnavailableView("Icon unavailable", systemSymbol: .app)
                 }
+            case .page(.storage):
+                StorageSettings(session: session).id(session.generation)
             case .page(.savedText):
                 SavedTextSettings(session: session)
             case .page(.recovery), .reset, .inspect:

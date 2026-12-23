@@ -40,6 +40,10 @@ To pair, copy the address from the host Mac, check it against Terminal and edit 
 
 Open **Settings → App Updates** on iPhone or iPad to check or browse builds inside Mr Review. On Mac, **Check for Updates…** opens Sparkle. During pairing, the **More options** menu offers updates, pairing help and About. Updates are also available during launch recovery.
 
+**Settings → Storage** shows how much space review files occupy on this device. Change **Download limit** to keep more for offline reading or free up space. **Clear Downloads** removes cached reviews, patches and figures. Unsent drafts, pending actions, recovered text, Home, progress and pairing stay on this device. Reconnect to download synced drafts again. Open reviews can remain visible, and ongoing downloads can add files again. Use **Refresh Usage** to check the latest figures. The database can reuse cleared space without shrinking immediately.
+
+Choose **Preview Storage Report…** to inspect the destination, app build, sizes and record counts. **Send Report** sends that sample once to your paired Mac. The mini keeps the latest report per device. It contains no review titles, paths or text.
+
 **Settings → Data & Recovery → Reset Review Data** keeps pairing. After a reset, check **Settings → Saved Text → Recovered text** against each destination before sending anything again. If the mini is unavailable, copies remain readable while reconnection waits. **Settings → Connection → Forget Mac** removes this connection. Revoke the device separately on the mini.
 
 The clock menu opens **Versions and Change Notes**. Step through named revisions with ⌥⌘← or ⌥⌘→, choose an earlier comparison base, toggle changes or return to **Latest Draft**. Tap a comparison title to read both explanations. Copying a review link preserves the page, section and selected endpoints. A newer draft offers an explicit refresh while the displayed comparison stays pinned. Included text supplements open in a source sheet when the service supplies their text.
