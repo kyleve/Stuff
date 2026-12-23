@@ -1,0 +1,3 @@
+.circleci/validate_snapshot_inventory.sh
+Tools/Testing/Sources/snapshot_shards.py
+snapshot-shards

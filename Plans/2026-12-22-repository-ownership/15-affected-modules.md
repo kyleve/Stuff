@@ -117,7 +117,7 @@ On December 22 the owner chose module-level selection and [shared test support w
 
 - [x] Record expected suites and reproduce the controls.
 - [x] Move shared code and prove discovery.
-- [ ] Reject private dependencies and record unresolved boundaries.
+- [x] Reject private dependencies and record unresolved boundaries.
 - [ ] Compute suite requirements with reasons.
 - [ ] Compare all paths and histories, review differences and hand off to 16.
 
@@ -135,9 +135,17 @@ The two checkout builders copy the same 32 and 44 production files through sorte
 
 The clean shell run passed 17 viewer units. InstallerKit’s Astro check and four units, 345 Python and 29 Ruby tests across Flyover, InstallerKit and Pages, nine cache tests and the focused web, native ownership and sparse fixture checks passed. The active selector broadens a moved Flyover bundle helper to all sites because its old privacy rule no longer matches. Keep that fallback until the comparison justifies a switch.
 
+### Test boundaries
+
+The [GitHub verifier](../../Tools/CI/Sources/ci_changes.py) now checks Python and Ruby imports and loaded files plus fixture copy lists before accepting the assignment. Nine [boundary tests](../../Tools/CI/Tests/test_ci_test_boundaries.py) cover private names, legal imports, wildcard and dynamic loads, missing parser output and an omitted reader. All 88 CircleCI helpers passed. The live selector and verifier share the source parse. The staged checkout [isolation control](../../Tools/CI/Tests/Support/isolated.py) rejected both spellings of a private read and retained the shared form.
+
+Separate checkouts passed Architecture, Testing, TLA, Flyover, Pages, InstallerKit, CircleCI helpers and the shell export. CI had nine full-layout cases that require the other groups to be present. They passed on the complete checkout. One loaded named tests from Architecture directly. It now asks the public runner for the discovered IDs. Preserve the full-layout checks. Six dynamic loads remain unproven, so a green import check alone cannot authorize skipping groups.
+
+`./test ToolsSnapshotTests --review` passed on the Mac. Five captures differed from references, with the largest difference on the iPad index page (0.455% of pixels, maximum channel delta 64). The pre-move and post-move builds produced identical bytes across all 144 site files and the 12 native pages, including the 19,340,227-byte resource used in the actual run. The cause of the pixel drift remains unknown. No reference changed.
+
 ## Resume point
 
-Prove the import boundaries and run the isolated checkouts.
+Compare whole-suite requirements and record unresolved readers separately from policy fallback.
 
 ## Outcome
 

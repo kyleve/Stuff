@@ -2,13 +2,12 @@
 
 import json
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 
-from Tools.repository import repository_root
+from Tools.Tests.Support.checkout import copy_inputs
 
 
 PYTHON = """\
@@ -37,14 +36,7 @@ class ToolDiscoveryTests(unittest.TestCase):
         self.root = Path(temporary.name)
         subprocess.run(["git", "init", "-q"], check=True, cwd=self.root)
         (self.root / "Tools/Tests").mkdir(parents=True)
-        (self.root / "Tools/Testing/Sources").mkdir(parents=True)
-        for path in [
-            "Tools/repository.py",
-            "Tools/Testing/tool_tests.py",
-            "Tools/Testing/Sources/tool_tests.py",
-            "Tools/Testing/Sources/tool_tests.rb",
-        ]:
-            shutil.copyfile(repository_root(__file__) / path, self.root / path)
+        copy_inputs(__file__, self.root)
 
     def write(self, path, content):
         file = self.root / path

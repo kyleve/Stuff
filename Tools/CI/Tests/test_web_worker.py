@@ -4,7 +4,6 @@ from contextlib import redirect_stderr
 import io
 import json
 from pathlib import Path
-import shutil
 import signal
 import subprocess
 import tempfile
@@ -16,12 +15,13 @@ from uuid import uuid4
 from Tools.CI.Sources import ci_observation, web_evidence, web_worker
 from Tools.CI.Sources.ci_changes import classify_diff
 from Tools.CI.Sources.ci_routing import web_plan
-from Tools.Tests.Support.git_repository import GitRepository
 from Tools.CI.Sources.web_selection import (
     playwright_projects,
     workspaces,
 )
 from Tools.repository import repository_root
+from Tools.Tests.Support.checkout import copy_inputs
+from Tools.Tests.Support.git_repository import GitRepository
 
 
 class WebWorkerTests(unittest.TestCase):
@@ -39,8 +39,7 @@ class WebWorkerTests(unittest.TestCase):
                 path = Path(package["path"]) / name
                 if (source / path).exists():
                     repo.write(path, (source / path).read_text())
-        for name in ("package.json", "Tools/CI/Sources/ci_npm_shell.sh"):
-            shutil.copy(source / name, cls.root / name)
+        copy_inputs(__file__, cls.root)
         package = json.loads((cls.root / "package.json").read_text())
         package["workspaces"].append("Web/Fourth")
         repo.write("package.json", json.dumps(package))

@@ -51,6 +51,7 @@ def ownership_input(path: str) -> bool:
             "Tools/CI/Sources/web_evidence.py",
             "Tools/CI/Sources/web_worker.py",
             "Tools/CI/Sources/ci_npm_shell.sh",
+            "Tools/CI/Sources/ci_test_boundaries.rb",
             "Tools/repository.py",
             "Tools/Testing/Sources/focused.py",
             "Tools/Testing/Sources/test_runner.py",

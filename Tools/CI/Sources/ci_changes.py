@@ -726,11 +726,11 @@ def nightly_checkout(inventory, env):
     )
 
 
-def matches_schedule(outputs, root, env):
+def matches_schedule(outputs, inventory, env):
     if env.get("GITHUB_EVENT_NAME") != "schedule":
         return outputs["selection"] != "nightly"
     # A successful check of a strict subset cannot attest to the full catalog.
-    required = nightly_checkout(Inventory(root), env)
+    required = nightly_checkout(inventory, env)
     if required.violation:
         return False
     if outputs["selection"] == "reused":
@@ -864,7 +864,7 @@ def write_decision(decision):
     return 0
 
 
-def _verified_assignment(root, outputs, env):
+def _verified_assignment(root, outputs, env, *, inventory=None):
     if outputs["selection"] not in TOOL_SELECTIONS | {"native", "sites"}:
         return True
     expected = classify_diff(
@@ -873,6 +873,7 @@ def _verified_assignment(root, outputs, env):
         env["CI_HEAD_SHA"],
         pull_request=env["GITHUB_EVENT_NAME"] == "pull_request",
         checkout=env["GITHUB_SHA"],
+        inventory=inventory,
     )
     return expected.outputs() == {
         key: value for key, value in outputs.items() if key != "tree"
@@ -893,16 +894,19 @@ def main(argv=None):
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)
     if args.verify:
+        from Tools.CI.Sources.ci_test_boundaries import python_imports, ruby_imports
+
         try:
             root = repository_root(__file__)
+            inventory = Inventory(root)
             outputs = json.loads(os.environ["CI_DECISION"])
             if (
                 isinstance(outputs, dict)
                 and consistent_outputs(outputs)
-                and _verified_assignment(root, outputs, os.environ)
+                and _verified_assignment(root, outputs, os.environ, inventory=inventory)
                 and os.environ["CI_MODEL_RESULT"]
                 == ("success" if outputs["tla_specs"] else "skipped")
-                and matches_schedule(outputs, root, os.environ)
+                and matches_schedule(outputs, inventory, os.environ)
                 and outputs["tree"]
                 == subprocess.check_output(
                     ["git", "rev-parse", "HEAD^{tree}"],
@@ -912,7 +916,17 @@ def main(argv=None):
                     timeout=10,
                 ).strip()
             ):
-                return 0
+                # A narrow assignment can omit the very reader breaking a
+                # boundary. Check the complete verified tree before accepting it.
+                tree = inventory.tree(outputs["tree"])
+                errors = python_imports(inventory, tree).errors
+                try:
+                    errors += ruby_imports(inventory, tree).errors
+                except (OSError, subprocess.SubprocessError):
+                    errors += ("Cannot check Ruby test boundaries with Prism.",)
+                for error in errors:
+                    print(error, file=sys.stderr)
+                return int(bool(errors))
         except (
             KeyError,
             ValueError,

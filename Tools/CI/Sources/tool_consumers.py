@@ -98,6 +98,9 @@ class _References:
     imports: frozenset = frozenset()
     members: frozenset = frozenset()
     directories: frozenset = frozenset()
+    # Keep syntax separate from commands and strings inferred by the live selector.
+    python_imports: tuple = ()
+    dynamic_import: bool = False
 
 
 def _literal(node):
@@ -110,6 +113,8 @@ def _literal(node):
 
 def _python(path, source):
     imports, members, subtrees = set(), set(), set()
+    statements = []
+    dynamic_import = False
     modules, paths, errors = set(), set(), set()
     tree = ast.parse(source, filename=path)
     constants, aliases, directories = {}, {}, {}
@@ -198,9 +203,11 @@ def _python(path, source):
 
     for node in source_order(tree):
         if isinstance(node, ast.Import):
+            statements.append(node)
             for alias in node.names:
                 imports.add(alias.name)
         elif isinstance(node, ast.ImportFrom):
+            statements.append(node)
             parent = node.module or ""
             if node.level:
                 prefix = path.split("/")[: -node.level]
@@ -296,22 +303,25 @@ def _python(path, source):
                     # A glob can also match newly added files under its fixed root.
                     prefix = re.split(r"[*?\[]", pattern, maxsplit=1)[0]
                     subtree(prefix if prefix == pattern else posixpath.dirname(prefix))
-            if name in ("__import__", "import_module", "run_module"):
+            # Only this invocation loads exactly the groups from test_group.
+            if name in ("__import__", "import_module", "run_module") and not (
+                path == "Tools/Testing/Sources/tool_tests.py"
+                and name == "import_module"
+                and node.args
+                and isinstance(node.args[0], ast.Name)
+                and node.args[0].id == "name"
+            ):
+                dynamic_import = True
                 if (
                     node.args
                     and (module := _literal(node.args[0]))
                     and not module.startswith(".")
                 ):
                     imports.add(module)
-                # This exact invocation runs the groups returned by test_group.
-                elif not (
-                    path == "Tools/Testing/Sources/tool_tests.py"
-                    and name == "import_module"
-                    and node.args
-                    and isinstance(node.args[0], ast.Name)
-                    and node.args[0].id == "name"
-                ):
+                else:
                     errors.add("dynamic Python import")
+            if name in ("spec_from_file_location", "run_path", "SourceFileLoader"):
+                dynamic_import = True
             if name in ("spec_from_file_location", "run_path"):
                 index = int(name == "spec_from_file_location")
                 arg = node.args[index] if index < len(node.args) else None
@@ -353,6 +363,8 @@ def _python(path, source):
         imports=frozenset(imports),
         members=frozenset(members),
         directories=frozenset(subtrees),
+        python_imports=tuple(statements),
+        dynamic_import=dynamic_import,
     )
 
 
@@ -498,15 +510,27 @@ def _parse(path, source):
                     styles.update(inputs)
                     errors.update(problems)
                 paths.update(styles)
+        # Keep extensionless launchers on the live script rules while checking
+        # their Python imports with exactly the same syntax as .py modules.
+        launcher = (
+            _python(path, source)
+            if source.startswith("#!") and "python" in source.partition("\n")[0]
+            else None
+        )
         return _References(
-            frozenset(modules), frozenset(paths), frozenset(errors), frozenset(styles)
+            frozenset(modules),
+            frozenset(paths),
+            frozenset(errors),
+            frozenset(styles),
+            python_imports=launcher.python_imports if launcher else (),
+            dynamic_import=launcher.dynamic_import if launcher else False,
         )
     except (SyntaxError, RecursionError):
         return _References(errors=frozenset({"unreadable input"}))
 
 
 class _Consumers:
-    def __init__(self, snapshots, parsed):
+    def __init__(self, snapshots, inventory):
         self.edges = {}
         self.callers = defaultdict(set)
         self.labels = defaultdict(set)
@@ -553,10 +577,8 @@ class _Consumers:
                 else:
                     versions[path, source].add(tree.identity)
         for (path, source), identities in versions.items():
-            key = path, source
-            if key not in parsed:
-                parsed[key] = _parse(path, source)
-            self._add_source(path, source, sites, parsed[key], identities)
+            refs = inventory.references_for(path, source)
+            self._add_source(path, source, sites, refs, identities)
 
     def _fixture(self, tree, path, source):
         reader = path.removesuffix(FIXTURE_INPUTS) + ".py"
@@ -907,9 +929,7 @@ def _graph(inventory, revisions, changed):
                         problems.add(f"Missing tool input: {path}")
                     elif tree.modes.get(path) == "120000":
                         problems.add(f"Linked tool input: {path}")
-            if tree not in inventory.sources:
-                inventory.sources[tree] = _read(tree)
-            files, failures, inputs = inventory.sources[tree]
+            files, failures, inputs = inventory.sources_for(tree)
             if inputs is None:
                 compiler = None
             elif compiler is not None:
@@ -946,7 +966,7 @@ def _graph(inventory, revisions, changed):
     values = list(snapshots.values())
     key = tuple(snapshots), extra
     if key not in inventory.graphs:
-        inventory.graphs[key] = _Consumers(values, inventory.references)
+        inventory.graphs[key] = _Consumers(values, inventory)
     graph = inventory.graphs[key]
     return graph, modes, problems | graph.problems, compiler
 

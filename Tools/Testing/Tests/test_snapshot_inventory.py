@@ -2,17 +2,14 @@
 
 import json
 import os
-import shutil
 import subprocess
 import tempfile
 import unittest
 
-from Tools.repository import repository_root
-
+from Tools.Tests.Support.checkout import copy_inputs
 from Tools.Tests.Support.git_repository import GitRepository
 
 
-ROOT = repository_root(__file__)
 GATE = ".circleci/validate_snapshot_inventory.sh"
 SOURCE = "Module/SnapshotTests/Nested/ExampleTests.swift"
 SHARED = "Module/Tests/Support/Shared Fixture.swift"
@@ -27,15 +24,7 @@ class SnapshotInventoryTests(unittest.TestCase):
         self.repo = GitRepository(temporary.name)
         self.workdir = self.repo.root / "test-output-ios"
         self.workdir.mkdir()
-        for name in (
-            GATE,
-            "snapshot-shards",
-            "Tools/Testing/Sources/native_graph.py",
-            "Tools/Testing/Sources/snapshot_shards.py",
-            "Tools/Testing/Sources/test_selection.py",
-            "Tools/CI/Sources/ci_paths.py",
-        ):
-            shutil.copy(ROOT / name, self.repo.root / name)
+        copy_inputs(__file__, self.repo.root)
         self.repo.write(".gitignore", "test-output-ios/\n__pycache__/\n")
         self.repo.write(
             "Tests/Project.swift",

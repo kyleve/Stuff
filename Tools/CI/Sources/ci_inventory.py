@@ -47,6 +47,21 @@ class Inventory:
             self._versions[revision] = self._trees[identity]
         return self._versions[revision]
 
+    def sources_for(self, tree: Tree):
+        from Tools.CI.Sources.tool_consumers import _read
+
+        if tree not in self.sources:
+            self.sources[tree] = _read(tree)
+        return self.sources[tree]
+
+    def references_for(self, path, source):
+        from Tools.CI.Sources.tool_consumers import _parse
+
+        key = path, source
+        if key not in self.references:
+            self.references[key] = _parse(path, source)
+        return self.references[key]
+
     def check_stable(self):
         for tree in self._trees.values():
             tree.check_stable()

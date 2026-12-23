@@ -10,12 +10,13 @@ import re
 from pathlib import Path
 import tempfile
 import subprocess
+import sys
 import unittest
 
 from Tools.CI.Sources import ci_observation, web_evidence
 from Tools.CI.Sources.ci_changes import Decision, path_inputs
 from Tools.CI.Sources.ci_decision import record_classification
-from Tools.repository import repository_root
+from Tools.repository import repository_root, test_group
 from Tools.Tests.Support.git_repository import GitRepository
 from Tools.Tests.Support.model_fixture import write_model
 from Tools.Tests.Support.xcode_command import XcodeCommandFixture
@@ -1539,19 +1540,39 @@ fi
         )
 
     def test_named_tool_tests_still_resolve_in_skipped_workers(self):
-        # Discovery follows a rename, but jobs that invoke a particular module
-        # or method by name would break on their next run.
-        targets = re.findall(
-            r"\bTools\.(?:\w+\.)?Tests\.test_\w+(?:\.\w+)*",
-            json.dumps([self.github, self.continued]),
-        )
+        # A full checkout is needed to verify named workflow targets. Let the
+        # runner discover those cases without importing another group's tests here.
+        targets = {
+            match[0]: test_group(match[1].replace(".", "/") + ".py")
+            for match in re.finditer(
+                r"\b(Tools\.(?:\w+\.)?Tests\.test_\w+)(?:\.\w+)*",
+                json.dumps([self.github, self.continued]),
+            )
+        }
         self.assertTrue(targets)
+        command = [
+            sys.executable,
+            "-m",
+            "Tools.Testing.tool_tests",
+            "--list",
+            "--language",
+            "python",
+        ]
+        for group in sorted(set(targets.values())):
+            command.extend(["--group", group])
+        output = subprocess.check_output(
+            command, cwd=repository_root(__file__), text=True
+        )
+        names = [json.loads(line)["id"] for line in output.splitlines()]
         for target in targets:
             with self.subTest(target=target):
-                loader = unittest.TestLoader()
-                suite = loader.loadTestsFromName(target)
-                self.assertEqual(loader.errors, [])
-                self.assertGreater(suite.countTestCases(), 0)
+                self.assertTrue(
+                    any(
+                        name == target or name.startswith(target + ".")
+                        for name in names
+                    ),
+                    f"No test found for workflow target {target}",
+                )
 
     def test_focused_ios_jobs_keep_swift_checks_from_tool_tests_and_builder(self):
         checks = self.continued["commands"]["check_swift_inputs"]["steps"]
