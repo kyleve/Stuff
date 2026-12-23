@@ -78,6 +78,8 @@ For before-and-after comparisons, use the same example, framing, and scale. Mark
   can land piecewise — including pure-groundwork steps, which say so in the body.
 - **Commit and push verified work eagerly.** Finished feature work ends with a ready-for-review PR, including work without a formal plan.
   Honor explicit requests to keep work local or uncommitted.
+- When updating an open PR, you may rewrite its branch and any dependent open PR branches in the stack without separate approval.
+  For rewrites, pin each push lease to the remote commit you inspected. Reconcile any intervening changes before retrying.
 
 ### GitHub
 
