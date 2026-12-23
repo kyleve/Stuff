@@ -1,6 +1,6 @@
 # 01 · Run the full suite
 
-- Status: ready
+- Status: executing
 - Depends on: None
 - [Shared decisions](README.md#shared-decisions)
 
@@ -57,8 +57,8 @@ December 23 owner answers [Q-01–03, Q-06–07](README.md#questions-and-resolut
 
 ## Progress and execution record
 
-Discovery on `04ee60039` listed 1,191 tool cases before removal. No implementation yet.
+Discovery on `04ee60039` listed 1,191 tool cases before removal. Removed the automatic archive filter. The InstallerKit group passed 189 Python and 26 Ruby cases. The narrower archive and workflow checks passed 31 cases. Ran the planner against fixtures only. No distribution was triggered.
 
 ## Resume point
 
-Begin with the archive planner.
+Remove the weekly report’s dependency on selection artifacts.

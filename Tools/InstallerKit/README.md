@@ -174,9 +174,8 @@ Custom presentations can render `state` and use the validated `installURL` direc
 One read-only job on trusted `main` checks eligibility and the available source directories before calling `installer-distribute-app.yml` on `main` for each selected app.
 Missing optional source directories skip that app. An invalid source or failed lookup fails planning for that app, while the other verified builds proceed.
 An ordinary PR without a channel stops there. When a PR closes or loses its label, one job deactivates all of its active channels and clears pending or failed status, including for disabled apps. It retains the release histories and requests one Pages deployment. Rerun that job to retry a missed dispatch.
-On a normal push to `main`, the planner reads the SwiftPM and Tuist graph on a Mac at the trusted push revision. It starts with the signed app and every signed extension, then follows their shared libraries and resources.
-A build can skip only when the push and the full diff since the app's latest verified release both leave those inputs untouched. A web-only push still builds the app if it superseded an unpublished native edit.
-Uncertain ownership, changes to build or signing inputs, forced pushes, missing history and pending, failed or unverifiable releases keep the archive.
+Every push to `main` requests an archive for each enabled app with source at that revision.
+A newer main push can still supersede an older build before signing or publication.
 Manual dispatches and labeled PRs keep their normal behavior. Pages publishes the website independently.
 
 The CircleCI API token stays on the GitHub controller. Signing secrets stay in the restricted CircleCI context.
@@ -299,7 +298,7 @@ Enable distribution after the controller registration is on `main` and the selec
 
 ## Validation
 
-Run `python3 -m Tools.Testing.tool_tests --group InstallerKit` for the archive graph, publication, transport, signing and site checks.
+Run `python3 -m Tools.Testing.tool_tests --group InstallerKit` for archive planning, publication, transport, signing and site checks.
 Run `./test InstallerKitTests InstallerKitUITests` for the Swift engine and native styling.
 Run `./test InstallerKitUISnapshotTests ToolsSnapshotTests --review` for native and site images.
 The site fixtures include two apps, matching PR numbers, main-only browsing, retirement, and empty states.
