@@ -182,13 +182,15 @@ Examples:
 USAGE
 }
 
+# Use -B for selection. A lazy import can otherwise create bytecode in
+# the checkout and trip the same stability guard as a newly added reader.
 # Ownership queries are read-only. Their parser deliberately accepts no
 # execution or revision options, regardless of argument order.
 for argument in "$@"; do
     case "$argument" in
         --explain|--audit-ownership)
             cd "$(dirname "$0")"
-            exec python3 -m Tools.Testing.Sources.test_runner ownership "$@"
+            exec python3 -B -m Tools.Testing.Sources.test_runner ownership "$@"
             ;;
     esac
 done
@@ -344,7 +346,7 @@ selection_arguments=(--base "$BASE_REF")
 if [ "$DRY_RUN" = true ]; then
     report_format=text
     [ "$JSON_REPORT" = true ] && report_format=json
-    exec python3 -m Tools.Testing.Sources.test_runner selection "${selection_arguments[@]}" --format "$report_format"
+    exec python3 -B -m Tools.Testing.Sources.test_runner selection "${selection_arguments[@]}" --format "$report_format"
 fi
 
 # Xcode applies test filters after building the entire scheme. Use smaller
@@ -369,7 +371,7 @@ skip_default_checks() {
 # Resolve affected work once, before running any independent checks. Only
 # logical iOS bundle names may reach the simulator selection below.
 if [ "$SCOPE" = changed ] && [ "$ARCHITECTURE_ONLY" = false ]; then
-    selection="$(python3 -m Tools.Testing.Sources.test_runner selection "${selection_arguments[@]}" --format execution)"
+    selection="$(python3 -B -m Tools.Testing.Sources.test_runner selection "${selection_arguments[@]}" --format execution)"
     skip_default_checks
     RUN_ARCHITECTURE=false
     while IFS= read -r item; do

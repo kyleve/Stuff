@@ -18,6 +18,26 @@ class SelectionStabilityTests(SelectionCommandFixture):
         swift.start()
         self.addCleanup(swift.stop)
 
+    def test_cold_selection_does_not_create_its_own_untracked_inputs(self):
+        # Put bytecode in the checkout even on Macs with an external cache.
+        # Late imports used to invalidate the audit between its two listings.
+        self.write("Shared/UI/Tests/Support/TestStore.swift", "// edited")
+        for index, arguments in enumerate(
+            (
+                ("--audit-ownership",),
+                ("--explain", "README.md"),
+                ("--dry-run", "--base", "HEAD"),
+            )
+        ):
+            with self.subTest(arguments=arguments):
+                cache = self.root / f"bytecode-{index}"
+                result = self.fixture.run(
+                    "test", *arguments, "--json", PYTHONPYCACHEPREFIX=str(cache)
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertFalse(cache.exists())
+                self.assertFalse(json.loads(result.stdout).get("fallback_reason"))
+
     def test_staging_an_existing_untracked_declaration_invalidates_the_audit(self):
         policy = "Tools/.ciconfig"
         self.write(policy, "invalid")
