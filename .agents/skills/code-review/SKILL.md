@@ -9,32 +9,29 @@ For early design input, use [independent review](#independent-review). For a cha
 
 ## Independent review
 
-The lead selects reviewers and owns the combined result. Give each available reviewer a fresh context with the request, scope, decisions, governing rules and relevant source or raw artifacts at the revisions under review. Withhold the author's conclusions and other reviews. Delegated reviewers return their findings to the lead without starting further reviews.
+The lead selects reviewers and owns the combined result. Give each reviewer a fresh context with the request, scope, decisions, governing rules and relevant source or raw artifacts at the revisions under review. Pass the original example change to later architecture reviewers. Withhold the author's conclusions and other reviews.
 
-- **Before committing to a substantial design**, ask an architecture reviewer to start with the requirements and existing subsystem. No diff is needed. This input informs [planning](../planning/SKILL.md) or ad hoc work and leaves the plan's readability and technical passes intact.
-- **When implementation changes behavior or contracts**, run a fresh correctness review of the whole diff before publication or handoff.
-- **For a major phase or substantial implementation with or without a plan**, add separate architecture and simplicity reviewers of the result. A final phase review can cover the whole delivery when it examines both.
+Use the table for planned and ad hoc work. Give each reviewer the link to their brief. Reviewers follow their assigned brief and the shared [findings guidance](#findings-and-handoff), skip the other briefs and return findings to the lead without delegating further.
 
-Select other specialists by risk, including test design for significant test-only changes. Mechanical and documentation-only changes are exempt from independent diff review by default.
+| Reviewer | When to assign | Main question |
+| --- | --- | --- |
+| [Correctness](reviewers/correctness.md) | Before publication or handoff of behavior or contract changes | What could fail across the whole diff and its callers? |
+| [Architecture](reviewers/architecture.md) | Before choosing a substantial design and again after major phases or substantial implementation | What would the next similar change require? |
+| [Simplicity](reviewers/simplicity.md) | After major phases or substantial implementation, separately from architecture | What could disappear while preserving the guarantees? |
+| [State and lifecycle](reviewers/state-and-lifecycle.md) | When ownership, lifetime or timing presents a risk | Who can still change state after an interruption? |
+| [Test design](reviewers/test-design.md) | Significant test or harness changes, including test-only work | Which defects could escape and which dependencies does the test need? |
+| [Readability and style](reviewers/readability-and-style.md) | Consequential API or convention changes | What could a maintainer reasonably misunderstand? |
 
-| Reviewer | Question to investigate |
-| --- | --- |
-| Correctness | Which input, failure or existing caller could expose a regression, data loss or broken guarantee? |
-| Architecture | Trace the [next similar change](../../../.agents/references/architecture.md). Where do owners disagree or repeat decisions? Show the consequence and what moving a decision would cost. |
-| Simplicity | What could disappear? Check which reachable failure justifies each safeguard, including any you propose. |
-| State and lifecycle | When ownership or timing changes, who can transition state, and what if cancellation, replacement or teardown happens first? |
-| Test design | For significant test or harness work, which defects can escape and which [test boundaries](../../../.agents/references/test-design.md) add avoidable machinery? |
-| Readability and style | For consequential APIs or convention changes, can a maintainer follow ordinary use and recognize the local conventions and exceptions? |
+Choose state, test design and readability specialists by risk. Mechanical and documentation-only changes are exempt from independent diff review by default.
+Early architecture input leaves the [planning](../planning/SKILL.md) readability and technical passes intact. A final phase review can also cover the whole delivery when it examines both.
 
-Use independent subagents when available. If unavailable, perform the relevant passes separately and report the limitation. Reconcile disagreements against the same case and constraints. Verify proposed simplifications preserve required behavior and compatibility. Flag product tradeoffs for decision.
+Use independent subagents when available. Otherwise follow each selected brief separately and report the limitation. Reconcile disagreements against the same case and constraints. Flag product tradeoffs for decision.
 
 ## Can a maintainer follow the behavior?
 
 Trace an ordinary use from caller to result. Check that names and [explanations](../../../AGENTS.md#writing) match what happens. For enum decisions, display text and failure injection, see [ordinary path](references/repository-checks.md#ordinary-path).
 
-Judge simplicity by what a reader has to keep in mind. A named view with explicit inputs or a concrete type can make a longer implementation easier to follow. If flags and callbacks hide a [state machine](../../../.agents/references/swift-conventions.md#modeling-state), identify the valid states and who can move between them. Could an old completion still make a forbidden transition?
-
-Challenge unnecessary complexity even when tests pass. Show what a simpler design would remove and which guarantees it preserves. For substantial changes, [reassess the resulting system](../../../.agents/references/architecture.md#reassess-the-result).
+Challenge unnecessary complexity even when tests pass. Check who owns each decision and which transitions flags and callbacks permit. Show how any proposed simplification preserves supported behavior and compatibility. For substantial changes, [reassess the resulting system](../../../.agents/references/architecture.md#reassess-the-result).
 
 ## What evidence distinguishes success from failure?
 
