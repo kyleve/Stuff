@@ -311,6 +311,10 @@ GitHub checks affected concerns on Linux for changes to `.tla`, `.cfg` and `mani
 
 ### Web checks on CircleCI
 
+Register each site with a literal `Web/<Name>` in the root npm workspaces and regenerate the shared lock. Define `check` and `test:unit` in its package. A browser site supplies `test:browser` and ordered `browserProjects` records with `name` and `browserName`. Playwright uses those records for its project names and engines. The worker verifies the same inventory against the report. Site-specific setup stays with its owner.
+
+For a private `tests/*.test.ts` edit the selector checks the registered unit script, modes and readers before allowing an empty tool assignment. Flyover retains its tool group. A missing assignment still runs all groups. Installer unit entries stay outside the generated HTML cache. Production code must never import a test entry.
+
 CircleCI setup and GitHub's Linux **Web Checks & Tests** job independently [select sites](CI/ci_routing.py) from the same Git inputs. For PRs the worker runs on the prospective merge. [Site selection](CI/web_selection.py) follows workspace files, scripts, fixtures and generated HTML inputs. An unrelated Swift edit needs no web Mac. A shared Flyover fixture can select Flyover, and [installer fixtures](Tests/Fixtures/) can select both the installer site and native snapshots. Changes to the root npm lockfile or uncertain ownership select all sites.
 
 **Web CI** runs the [web worker](CI/web_worker.py) on one `m4pro.medium` Mac with a 30-minute budget starting before checkout. The worker installs dependencies once, runs the selected workspaces’ `check` and `test:unit` scripts, and installs browsers only when needed. If both browser suites are selected, Flyover runs first and Subway Mosaic follows on the same Mac. Each site's configured Playwright projects must report results. Configure the worker for any new browser workload.

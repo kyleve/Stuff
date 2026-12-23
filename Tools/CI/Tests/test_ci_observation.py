@@ -68,6 +68,16 @@ class ToolObservationTests(unittest.TestCase):
         for name in ("python:.circleci/Tests", "snapshot-shards:check"):
             ci_observation.record(name, "success", self.env)
 
+    def test_proven_empty_requires_receipts_for_both_languages(self):
+        groups = ":empty"
+        self.other_steps()
+        self.verify(groups, error="unverified: python:empty")
+        self.command("tools", "python", CI_TOOL_GROUPS=groups)
+        self.verify(groups, error="unverified: ruby:empty")
+        self.command("tools", "ruby", CI_TOOL_GROUPS=groups)
+        self.verify(groups)
+        self.verify("Reports", error="unverified: python:group:Reports")
+
     def test_reports_only_needs_a_python_result_and_explicit_empty_ruby_step(self):
         groups = "Reports"
         self.assertIn("summary", self.command("tools", "python", CI_TOOL_GROUPS=groups))

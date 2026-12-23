@@ -14,7 +14,12 @@ import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from Tools.InstallerKit.installer_apps import load_site_apps
-from Tools.repository import INSTALLER_WORKSPACE, TEST_PROJECT_MANIFEST, repository_root
+from Tools.repository import (
+    INSTALLER_WORKSPACE,
+    TEST_PROJECT_MANIFEST,
+    repository_root,
+    workspace_test,
+)
 
 
 ROOT = repository_root(__file__)
@@ -49,7 +54,11 @@ def input_digest(root):
         ["git", "ls-files", "-z", "--cached", "--", *INPUT_PATHS],
         cwd=root,
     )
-    paths = {Path(os.fsdecode(name)) for name in names.split(b"\0") if name}
+    paths = {
+        Path(os.fsdecode(name))
+        for name in names.split(b"\0")
+        if name and not workspace_test(os.fsdecode(name))
+    }
     for app in load_site_apps(root / ".github/installer-apps.json").values():
         for artwork in (app.presentation.icon, app.presentation.dark_icon):
             if artwork:

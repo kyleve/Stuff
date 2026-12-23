@@ -146,14 +146,14 @@ def assignment_errors(rows, required, ios, catalog, focused=()):
     return errors
 
 
-def assignments(root, report, trace, unsafe, *, audit, products=()):
+def assignments(root, report, trace, unsafe, *, audit, products=(), scopes=None):
     from Tools.CI.ci_changes import full, path_inputs
     from Tools.CI.ci_controls import controls
     from Tools.CI.ci_declarations import ownership_input
 
     jobs = json.loads((root / "Tools/CI/ci-validation-jobs.json").read_text())
     github, circle = jobs["github_actions"], jobs["circleci"]
-    baseline = path_inputs(trace, unsafe=unsafe)
+    baseline = path_inputs(trace, unsafe=unsafe, scopes=scopes)
     if audit or any(
         ownership_input(path) or data.get("declarations")
         for path, data in trace.items()

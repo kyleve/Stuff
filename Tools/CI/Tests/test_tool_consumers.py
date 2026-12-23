@@ -87,6 +87,45 @@ class ToolComparisonTests(unittest.TestCase):
         self.git("add", "--all")
         return self.git("write-tree")
 
+    def test_private_workspace_check_needs_an_unchanged_reader_and_complete_modes(self):
+        from Tools.CI.ci_routing import group_names
+        from Tools.CI.ci_changes import path_inputs
+
+        self.write("package.json", '{"workspaces":["Web/Example"]}')
+        self.write(
+            "Web/Example/package.json",
+            '{"name":"@org/example","scripts":{"check":"astro check","test:unit":"node --test tests/*.test.ts"}}',
+        )
+        path = "Web/Example/tests/view.test.ts"
+        self.write(path, "export const a = 1")
+        self.write(READER, "# consumer")
+        base = self.tree()
+        self.write(path, "export const a = 2")
+        head = self.tree()
+        isolated = tool_comparison(self.root, [path], base, head)
+        self.assertEqual(":empty", group_names(isolated))
+        self.assertEqual(
+            "web", path_inputs([path], scopes=isolated["scopes"]).selection
+        )
+        self.assertEqual(
+            "Reports",
+            group_names(tool_comparison(self.root, [path, REPORT], base, head)),
+        )
+        self.write(READER, 'open("Web/Example/tests/view.test.ts")')
+        read = self.tree()
+        self.assertEqual(
+            "Reader", group_names(tool_comparison(self.root, [path], read, head))
+        )
+        self.write("Web/Example/src/view.ts", 'import { a } from "../tests/view.test"')
+        (self.root / READER).unlink()
+        self.assertEqual(
+            "all", group_names(tool_comparison(self.root, [path], head, self.tree()))
+        )
+        (self.root / path).unlink()
+        self.assertEqual(
+            "all", group_names(tool_comparison(self.root, [path], head, self.tree()))
+        )
+
     def test_python_script_and_directory_reads_add_the_consumer(self):
         for body in (
             'subprocess.run([sys.executable, "Tools/Reports/amount.py"], check=True)',

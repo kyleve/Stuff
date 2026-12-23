@@ -199,9 +199,12 @@ def consistent_outputs(outputs):
         and outputs.get("tool_groups") != "all"
     ):
         groups = outputs.get("tool_groups", "").split(" ")
-        if groups != sorted(set(groups)) or not all(
-            name != "all" and re.fullmatch("[A-Za-z][A-Za-z0-9_]*", name)
-            for name in groups
+        if groups != [":empty"] and (
+            groups != sorted(set(groups))
+            or not all(
+                name != "all" and re.fullmatch("[A-Za-z][A-Za-z0-9_]*", name)
+                for name in groups
+            )
         ):
             return False
         expected = replace(expected, tool_groups=outputs["tool_groups"])
@@ -215,16 +218,17 @@ def diff_inputs(raw_diff, scope="PR"):
     return _inputs(list(raw_changes(raw_diff)), scope)
 
 
-def path_inputs(paths, *, unsafe=()):
+def path_inputs(paths, *, unsafe=(), scopes=None):
     """Preview baseline worker flags before applying declarations and widening."""
     unsafe = set(unsafe)
     return _inputs(
         [(path, (b"120000" if path in unsafe else b"100644",)) for path in paths],
         "preview",
+        scopes,
     )
 
 
-def _inputs(changes, scope):
+def _inputs(changes, scope, scopes=None):
     if not changes:
         return full(f"Empty {scope} diff. Running full CI.", all_models=True)
     ordinary = []
@@ -248,7 +252,7 @@ def _inputs(changes, scope):
         )
     selections = set()
     for path, modes in ordinary:
-        rule = independent_input(path)
+        rule = independent_input(path, scopes)
         unchanged_test = modes == (b"100755", b"100755") and test_group(path)
         if not rule or not (regular_modes(modes) or unchanged_test):
             break
@@ -473,6 +477,14 @@ def classify_diff(root, base, head, *, pull_request, checkout=None):
                 for path, _ in raw_changes(raw_diff(root, f"{head}..{merged}"))
                 if ownership_input(path)
             )
+        tools = None
+        trees = tuple(dict.fromkeys(revisions))
+        if decision.selection in TOOL_SELECTIONS | {"native"}:
+            from Tools.CI.tool_consumers import tool_comparison
+
+            tools = tool_comparison(root, changed, *trees)
+            if tools["scopes"]:
+                decision = _inputs(list(raw_changes(raw)), scope, tools["scopes"])
         decision = _ownership(root, decision, revisions, changed, divergent=divergent)
         if decision.run_native and not decision.violation:
             runner = review_runner(root, head)
@@ -517,10 +529,7 @@ def classify_diff(root, base, head, *, pull_request, checkout=None):
         )
     if decision.selection in TOOL_SELECTIONS | {"native"}:
         from Tools.CI.ci_routing import group_names, proven_executable
-        from Tools.CI.tool_consumers import tool_comparison
 
-        trees = tuple(dict.fromkeys(revisions))
-        tools = tool_comparison(root, changed, *trees)
         if any(
             modes == (b"100755", b"100755")
             and test_group(path)

@@ -176,7 +176,12 @@ def group_test_root(directory: str, *, include_parents: bool = False) -> bool:
     return False
 
 
-def independent_input(path: str) -> IndependentInput | None:
+def independent_input(path: str, scopes=None) -> IndependentInput | None:
+    # A discovered shortcut needs the same positive evidence in both trees.
+    if scopes and path in scopes:
+        check = scopes[path]
+        selection = "web" if check.startswith("site ") else "tools"
+        return IndependentInput(path, "", selection, (check,))
     directory, _, name = path.rpartition("/")
     if test_group(path) and group_test_root(directory):
         path = f"Tools/Tests/{name}"

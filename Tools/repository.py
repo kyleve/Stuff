@@ -13,6 +13,17 @@ TEST_SUITES = Path("Tuist/ProjectDescriptionHelpers/TestSuites.swift")
 PROJECT_MANIFESTS = (APP_PROJECT_MANIFEST, TEST_PROJECT_MANIFEST)
 
 
+def workspace_test(path):
+    """Only test entry points are isolated from the production site build."""
+    parts = path.split("/")
+    return (
+        len(parts) == 4
+        and parts[0] == "Web"
+        and parts[2] == "tests"
+        and parts[3].endswith(".test.ts")
+    )
+
+
 def repository_root(source_file):
     """Find the nearest checkout, including a linked worktree's .git file."""
     for directory in Path(source_file).resolve().parents:

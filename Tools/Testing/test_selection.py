@@ -9,6 +9,7 @@ import stat
 import subprocess
 import time
 
+from Tools.repository import workspace_test
 from Tools.CI.ci_paths import (
     INDEPENDENT_INPUTS,
     INSTALLER_SITE,
@@ -92,7 +93,7 @@ class Graph(NativeGraph):
     def validate_shortcuts(self, artwork: set[str]) -> None:
         # Inspect roots, not just files present today. A new resource under
         # a broad glob can otherwise start bypassing the Mac on its first PR.
-        patterns = set(SITE_INPUTS) | artwork | self.resources
+        patterns = (set(SITE_INPUTS) - {INSTALLER_SITE}) | artwork | self.resources
         for roots in self.roots.values():
             patterns.update(roots)
         for pattern in sorted(patterns):
@@ -100,7 +101,9 @@ class Graph(NativeGraph):
             # A future file in a group test root can be both a native resource
             # and a tool test, even when no such resource has landed yet.
             if (
-                group_test_root(prefix, include_parents=True)
+                prefix == "Web"
+                or prefix.startswith("Web/")
+                or group_test_root(prefix, include_parents=True)
                 or independent_input(prefix)
                 or any(
                     owns_path(pattern, path.rstrip("/")) or prefix.startswith(path)
@@ -126,6 +129,7 @@ class Graph(NativeGraph):
         self,
         changed: list[str],
         *,
+        scopes=None,
         fallback: str = "",
         review_available: bool = True,
         artwork: set[str] | None = None,
@@ -188,7 +192,7 @@ class Graph(NativeGraph):
                 entry["kind"] = "policy"
                 fallback = fallback or f"ownership declaration: {path}"
                 continue
-            rule = independent_input(path)
+            rule = independent_input(path, scopes)
             if rule:
                 checks.update(rule.checks)
                 entry["checks"] = list(rule.checks)
@@ -207,7 +211,9 @@ class Graph(NativeGraph):
                 tests_only = False
             if path in self.attribution:
                 entry["generated"] = self.attribution[path]
-            generated = installer_input(path, artwork)
+            generated = installer_input(path, artwork) and not (
+                rule and workspace_test(path)
+            )
             if generated:
                 if "ToolsSnapshotTests" not in self.bundles:
                     raise ValueError(
@@ -683,6 +689,7 @@ def _select(
         review_available=(root / MR_REVIEW_RUNNER).is_file(),
         additions=additions,
         trace=trace,
+        scopes=tools.get("scopes") if tools else None,
     )
     report["comparison"] = comparison
     report["graph"] = "current checkout manifests (including local edits)"
@@ -695,7 +702,13 @@ def _select(
                 if path.startswith(data["path"] + "/"):
                     entry.setdefault("workspaces", []).append(site)
         suites = assignments(
-            root, report, trace, unsafe, audit=audit, products=graph.products
+            root,
+            report,
+            trace,
+            unsafe,
+            audit=audit,
+            products=graph.products,
+            scopes=tools.get("scopes") if tools else None,
         )
         errors.extend(suites.pop("errors"))
         if tools is None:

@@ -1,6 +1,6 @@
 # 08 — Add a website through npm
 
-- Status: executing
+- Status: complete
 - Depends on: [07c](07c-focused-native.md#outcome), [05 cutover](05-weekly-audit.md#cutover)
 - Shared context: [Overview](README.md)
 
@@ -62,17 +62,19 @@ On 2026-12-22 the owner approved the fourth-site test and simpler shared configu
 
 ## Progress
 
-- [ ] Complete the ordered steps and record the [short comparison](README.md#adding-a-project-after-phase-07).
-- [ ] Verify acceptance, review the diff and publish.
+- [x] Complete the ordered steps and record the [short comparison](README.md#adding-a-project-after-phase-07).
+- [x] Verify acceptance, review the diff and publish.
 
 ## Execution record
 
-Planning only. No implementation results yet.
+At `b583fb45c` and the [workspace migration](https://github.com/kyleve/Stuff/commit/96925c15f), the temporary scoped fourth site needed only npm registration, a lock update and site files. Its real worker completed check, unit and Chromium results on a prospective merge. Both deliberate lint faults failed, all eight lint guards passed, 141 units passed and Flyover ran 199 browser cases with five expected skips. The nine Playwright projects kept their 364 cases. Mosaic’s 160 cases were listed locally, with full browser execution left to hosted CI.
+
+The initial group run overlapped the Playwright migration. All 31 affected cases passed on rerun with the completed inventory (66 focused CI tests). The 92 selection/workflow and 83 CircleCI tests passed, as did 363 Python and 29 Ruby checks for Web, InstallerKit and Flyover. `./prototype check Web/SubwayMosaic` passed. `./test ToolsSnapshotTests --review --skip-architecture --skip-host-tests` passed one test with 24 references. Seven captures differed within tolerance, maximum delta three. No images changed.
 
 ## Resume point
 
-After authorization and the prerequisite delivery, capture the existing browser projects and build the two-revision fixture.
+Complete on [#814](https://github.com/kyleve/Stuff/pull/814). See the [overview](README.md#planning-checkpoint).
 
 ## Outcome
 
-Pending implementation.
+The [same isolated previews](README.md#what-still-causes-unexpected-work) now give one tool group for Flyover geometry and zero groups or native bundles for the InstallerKit unit entry. Production data still selects the native snapshot. The audit retained 186 gaps and zero violations. Removing the TypeScript parser and worker allowlist saved 33 lines in those two files. Ownership, lint and test isolation added roughly 90 net production lines across the change.

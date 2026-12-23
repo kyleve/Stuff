@@ -47,6 +47,8 @@ def _tool_files(root, selection):
 
     # Discover both languages first. An absent language in a known group
     # earns an empty step, while an unknown group must fail the job.
+    if selection == ":empty":
+        return {}
     groups = [] if not selection or selection == "all" else selection.split(" ")
     if len(groups) != len(set(groups)) or "" in groups or "all" in groups:
         raise ValueError("Invalid tool group list")

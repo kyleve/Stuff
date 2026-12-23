@@ -151,6 +151,12 @@ if os.environ.get('FAIL_GENERATOR'):
             json.loads(self.output.read_text())[0]["html"],
         )
 
+        case = self.write("Web/InstallerKit/tests/site-data.test.ts", "test edit")
+        subprocess.run(["git", "add", case], cwd=self.root, check=True)
+        first = self.output.read_bytes()
+        self.assertEqual(self.command("key").stdout.strip(), original)
+        self.assertIn("fixture hit", self.command("prepare").stdout)
+        self.assertEqual(self.output.read_bytes(), first)
         self.write(INSTALLER_CSS, "body { color: blue; }")
         commit("Change installer style")
         updated = self.command("key").stdout.strip()

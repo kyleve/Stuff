@@ -1,6 +1,6 @@
 # 09 — Give each tool group a Sources directory
 
-- Status: ready
+- Status: executing
 - Depends on: [08](08-website-conventions.md)
 - Shared context: [Overview](README.md)
 

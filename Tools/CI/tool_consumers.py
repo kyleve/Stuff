@@ -19,8 +19,14 @@ import stat
 import subprocess
 
 from Tools.CI.ci_declarations import ownership_input
-from Tools.CI.ci_paths import documentation_path
-from Tools.repository import test_group
+from Tools.CI.ci_paths import SITE_FILES, documentation_path
+from Tools.repository import (
+    FLYOVER_WORKSPACE,
+    INSTALLER_WORKSPACE,
+    MOSAIC_WORKSPACE,
+    test_group,
+    workspace_test,
+)
 
 
 def _git(root, *args, data=None):
@@ -375,6 +381,11 @@ def _scripts(path, source):
     )
     paths.update(re.findall(r"""\$\{?ROOT\}?/([\w./-]+)""", source))
     paths.update(re.findall(r"""File\.join\(\w+,\s*['"]([\w./-]+)['"]""", source))
+    if path.startswith("Web/") and path.endswith((".ts", ".js", ".mjs", ".astro")):
+        # A computed import can hide another workspace's reader.
+        for match in re.finditer(r"\bimport(?:\.meta\.glob)?\s*\(([^)]+)\)", source):
+            if not re.fullmatch(r"""\s*['"][\w./@-]+['"]\s*""", match[1]):
+                errors.add("dynamic web import")
     for listing in re.findall(r"%w\[([^\]]+)\]", source):
         paths.update(listing.split())
     if path.endswith(".rb") or "ruby" in source.partition("\n")[0]:
@@ -421,6 +432,8 @@ class _Consumers:
         self.paths = set().union(*self.modes)
         self.names = defaultdict(set)
         self._labels()
+        self.sites = None
+        self.test_sites = None
         sites = self._workspaces(snapshots)
         # During local selection most files are identical in all four trees.
         seen = set()
@@ -465,18 +478,35 @@ class _Consumers:
     def _workspaces(self, snapshots):
         sites = {}
         for _, files in snapshots:
+            registered = set()
+            unit_sites = set()
             try:
                 for site in json.loads(files.get("package.json", "{}")).get(
                     "workspaces", []
                 ):
                     manifest = site + "/package.json"
-                    name = json.loads(files[manifest])["name"]
+                    package = json.loads(files[manifest])
+                    name = package["name"]
+                    if (
+                        re.fullmatch(r"Web/[A-Za-z0-9_-]+", site)
+                        and {"check", "test:unit"} <= package.get("scripts", {}).keys()
+                    ):
+                        registered.add(site)
+                        if (
+                            package["scripts"]["test:unit"]
+                            == "node --test tests/*.test.ts"
+                        ):
+                            unit_sites.add(site)
                     sites[name] = site
                     for path in self.paths:
                         if path.startswith(site + "/"):
                             self.labels[path].add("workspace:" + site)
             except (KeyError, TypeError, ValueError, AttributeError):
                 self.problems.add("Invalid workspace inventory")
+            self.sites = registered if self.sites is None else self.sites & registered
+            self.test_sites = (
+                unit_sites if self.test_sites is None else self.test_sites & unit_sites
+            )
 
         return sites
 
@@ -507,6 +537,11 @@ class _Consumers:
                 reference.removeprefix("./"),
                 reference + ".rb",
             }
+            if path.endswith((".ts", ".js", ".mjs", ".astro")):
+                for suffix in (".ts", "/index.ts", ".js", ".astro"):
+                    targets.add(relative + suffix)
+                if relative.endswith(".js"):
+                    targets.add(relative[:-3] + ".ts")
             if "/" not in reference and reference.endswith(".py"):
                 targets.update(self.names.get(reference, ()))
             for target in targets & self.paths:
@@ -524,6 +559,21 @@ class _Consumers:
                     self.labels[path].add("workspace:" + sites[name])
                 else:
                     self.problems.add(f"{path}: unknown workspace {name}")
+
+    def site_scope(self, path):
+        site = "/".join(path.split("/")[:2])
+        if site not in (self.sites or ()) or site in {
+            str(FLYOVER_WORKSPACE),
+            str(MOSAIC_WORKSPACE),
+        }:
+            return None
+        if site == str(INSTALLER_WORKSPACE) and (
+            not workspace_test(path) or self.callers[path]
+        ):
+            return None
+        if re.fullmatch(SITE_FILES, path[len(site) + 1 :]):
+            return "site " + site
+        return None
 
     def chains(self, path):
         pending = deque([[path]])
@@ -570,6 +620,8 @@ def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
     if not inventory:
         problems.add("No tool test groups found")
     chains, modes, required = {}, {}, set()
+    scopes = {}
+    proven_empty = False
     for path in sorted(changed):
         endpoints = consumers.chains(path)
         if endpoints or not audit:
@@ -579,6 +631,18 @@ def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
             for name in endpoints
             if name.startswith("group:")
         }
+        site = consumers.site_scope(path)
+        if site and not uncertainty:
+            scopes[path] = site
+        isolated = (
+            workspace_test(path)
+            and all(tree.get(path) == "100644" for tree in consumers.modes)
+            and not uncertainty
+            and not consumers.callers[path]
+            and path.rsplit("/tests/", 1)[0] in consumers.test_sites
+        )
+        if workspace_test(path) and path.startswith(str(FLYOVER_WORKSPACE) + "/"):
+            groups.add("Flyover")
         required.update(groups)
         if audit:
             continue
@@ -592,14 +656,20 @@ def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
                 or not test_group(path)
             ):
                 problems.add(f"Unproven modes: {path}")
-        if ownership_input(path) or not (groups or documentation_path(path)):
+        if isolated:
+            proven_empty = True
+        if ownership_input(path) or not (
+            groups or isolated or documentation_path(path)
+        ):
             problems.add(f"No independent tool owner: {path}")
     if required - inventory.keys():
         problems.add("A required test group disappeared")
-    if not required and not audit:
+    if not required and not audit and not proven_empty:
         problems.add("No required group proven")
     groups = sorted(inventory if audit or problems else required)
     return {
+        "scopes": scopes,
+        "empty": proven_empty and not required and not problems and not audit,
         "inventory": inventory,
         "groups": groups,
         "omitted": sorted(inventory.keys() - set(groups)),
@@ -615,6 +685,8 @@ def tool_setup(root, selection, *, revision=None):
     """Trace test groups back to the shared Astro launcher and locked gems."""
     inputs = {"npm": "Tools/Web/astro_site.py", "bundler": "Gemfile"}
     full = dict.fromkeys(inputs, True)
+    if selection == ":empty":
+        return dict.fromkeys(inputs, False)
     if not selection or selection == "all":
         return full
     groups = set(selection.split(" "))

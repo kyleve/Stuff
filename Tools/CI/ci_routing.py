@@ -19,6 +19,12 @@ def group_names(comparison):
     """An unknown caller, missing group or unsafe name keeps full discovery."""
     groups = comparison["groups"]
     if (
+        comparison.get("empty")
+        and not (groups or comparison["fallback"] or comparison["required"])
+        and comparison["inventory"]
+    ):
+        return ":empty"
+    if (
         comparison["fallback"]
         or not comparison["omitted"]
         or not groups
@@ -72,7 +78,7 @@ def tool_groups(root, base, revision, checkout):
         return "all"
 
 
-def _trace(changes, artwork):
+def _trace(changes, artwork, scopes=None):
     from Tools.Testing.test_selection import installer_input
 
     # The Linux decision concerns web readers only. The Apple target graph
@@ -88,7 +94,7 @@ def _trace(changes, artwork):
             entry["kind"] = "documentation"
         elif where_tla_spec(path):
             entry["kind"] = "model"
-        elif independent_input(path):
+        elif independent_input(path, scopes):
             entry["kind"] = "independent"
         elif installer_input(path, artwork):
             entry.update(kind="owned", generated="installer HTML")
@@ -115,7 +121,7 @@ def web_plan(root, *, base, revision, checkout, selection):
         try:
             changes, tools = _inputs(root, base, revision, checkout)
             groups = group_names(tools)
-            trace = _trace(changes, registered_artwork(root, checkout))
+            trace = _trace(changes, registered_artwork(root, checkout), tools["scopes"])
         except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
             full = True
     return web_comparison(

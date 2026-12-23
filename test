@@ -90,6 +90,7 @@ RUN_ATTRIBUTION=true
 RUN_BACKUP=true
 RUN_MR_REVIEW=false
 RUN_SUBWAY_MOSAIC=false
+SITES=()
 RUN_PYTHON_TOOLS=false
 RUN_CIRCLECI_TESTS=false
 RUN_RUBY_TOOLS=false
@@ -376,6 +377,7 @@ if [ "$SCOPE" = changed ] && [ "$ARCHITECTURE_ONLY" = false ]; then
             'check:flyover command') RUN_FLYOVER=true ;;
             check:attribution) RUN_ATTRIBUTION=true ;;
             'check:backup upgrader') RUN_BACKUP=true ;;
+            'check:site '*) SITES+=("${item#check:site }") ;;
             'check:subway mosaic') RUN_SUBWAY_MOSAIC=true ;;
             'check:Python tool tests') RUN_PYTHON_TOOLS=true ;;
             'check:CircleCI helper tests') RUN_CIRCLECI_TESTS=true ;;
@@ -446,6 +448,10 @@ if [ "$RUN_HOST_TESTS" = true ]; then
         echo "==> Testing Ruby tools"
         python3 -m Tools.Testing.tool_tests --language ruby
     fi
+    for site in ${SITES[@]+"${SITES[@]}"}; do
+        ./prototype check "$site"
+        mise exec -- npm run test:unit --workspace "$site"
+    done
     if [ "$RUN_SUBWAY_MOSAIC" = true ]; then
         echo "==> Checking and testing Subway Mosaic"
         ./prototype check Web/SubwayMosaic
