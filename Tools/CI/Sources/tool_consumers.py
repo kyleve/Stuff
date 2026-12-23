@@ -392,8 +392,9 @@ def _scripts(path, source):
         source = re.sub(r"(?m)^[ \t]*#(?!\!).*$", "", source)
     modules = set(re.findall(r"\bTools(?:\.\w+)+", source))
     paths, errors = set(), set()
+    # Vite imports such as "./fixture.ts?raw" still read the file on disk.
     paths.update(
-        re.findall(r"""(?:['"\x60]|\s)([\w./-]*/[\w./-]+)(?=['"\x60\s]|$)""", source)
+        re.findall(r"""(?:['"\x60]|\s)([\w./-]*/[\w./-]+)(?=['"\x60\s?#]|$)""", source)
     )
     paths.update(re.findall(r"""\$\{?ROOT\}?/([\w./-]+)""", source))
     paths.update(re.findall(r"""File\.join\(\w+,\s*['"]([\w./-]+)['"]""", source))
@@ -501,6 +502,8 @@ class _Consumers:
         for _, files in snapshots:
             registered = set()
             unit_sites = set()
+            packages = {}
+            readers = defaultdict(set)
             try:
                 for site in json.loads(files.get("package.json", "{}")).get(
                     "workspaces", []
@@ -518,12 +521,27 @@ class _Consumers:
                             == "node --test tests/*.test.ts"
                         ):
                             unit_sites.add(site)
-                    sites[name] = site
-                    for path in self.paths:
-                        if path.startswith(site + "/"):
-                            self.labels[path].add("workspace:" + site)
+                    packages[name] = site
+                    for key in (
+                        "dependencies",
+                        "devDependencies",
+                        "peerDependencies",
+                        "optionalDependencies",
+                    ):
+                        for dependency in package.get(key, {}).keys():
+                            readers[dependency].add(manifest)
             except (KeyError, TypeError, ValueError, AttributeError):
                 self.problems.add("Invalid workspace inventory")
+            # A bare npm import can resolve through any package export. Link
+            # each input to the consuming manifest so transitive readers and
+            # edges removed in a later revision remain visible.
+            sites.update(packages)
+            for name, site in packages.items():
+                for path in self.paths:
+                    if path.startswith(site + "/"):
+                        self.labels[path].add("workspace:" + site)
+                        if name in readers:
+                            self.callers[path].update(readers[name])
             self.sites = registered if self.sites is None else self.sites & registered
             self.test_sites = (
                 unit_sites if self.test_sites is None else self.test_sites & unit_sites

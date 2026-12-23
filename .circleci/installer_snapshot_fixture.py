@@ -13,6 +13,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from Tools.CI.Sources.tool_consumers import tool_comparison
 from Tools.InstallerKit.Sources.installer_apps import load_site_apps
 from Tools.repository import (
     INSTALLER_WORKSPACE,
@@ -54,11 +55,13 @@ def input_digest(root):
         ["git", "ls-files", "-z", "--cached", "--", *INPUT_PATHS],
         cwd=root,
     )
-    paths = {
-        Path(os.fsdecode(name))
-        for name in names.split(b"\0")
-        if name and not workspace_test(os.fsdecode(name))
-    }
+    tracked = {os.fsdecode(name) for name in names.split(b"\0") if name}
+    tests = {name for name in tracked if workspace_test(name)}
+    if tests:
+        # Only skip files proven private by the same reader graph as native
+        # selection. A test imported by the renderer can change the HTML.
+        tracked.difference_update(tool_comparison(root, tests, ":index")["scopes"])
+    paths = {Path(name) for name in tracked}
     for app in load_site_apps(root / ".github/installer-apps.json").values():
         for artwork in (app.presentation.icon, app.presentation.dark_icon):
             if artwork:

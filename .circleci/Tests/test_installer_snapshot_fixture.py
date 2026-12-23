@@ -28,6 +28,9 @@ class InstallerSnapshotFixtureCacheTests(unittest.TestCase):
         for path in (
             SCRIPT,
             Path("Tools/repository.py"),
+            Path("Tools/CI/Sources/ci_declarations.py"),
+            Path("Tools/CI/Sources/ci_paths.py"),
+            Path("Tools/CI/Sources/tool_consumers.py"),
             Path("Tools/InstallerKit/Sources/installer_apps.py"),
         ):
             destination = self.root / path
@@ -39,6 +42,12 @@ class InstallerSnapshotFixtureCacheTests(unittest.TestCase):
         self.write("art/main.png", "light")
         self.write("art/dark.png", "dark")
         self.write("Tools/Web/Sources/astro_site.py", "# renderer")
+        self.write("Tools/Testing/Sources/test_selection.py", "declarations = {}")
+        self.write("package.json", '{"workspaces":["Web/InstallerKit"]}')
+        self.write(
+            "Web/InstallerKit/package.json",
+            '{"name":"installer","scripts":{"check":"astro check","test:unit":"node --test tests/*.test.ts"}}',
+        )
         self.write("Tests/Project.swift", "// installer fixture script")
         self.write(".gitignore", ".build/\nnode_modules/\n")
         self.write(
@@ -175,6 +184,33 @@ if os.environ.get('FAIL_GENERATOR'):
         self.assertIn("fixture hit", self.command("prepare", FORBID_INSTALL="1").stdout)
         self.assertEqual(self.output.read_bytes(), rendered)
         self.assertEqual(self.receipt.read_bytes(), receipt)
+
+    def test_astro_raw_import_makes_a_test_part_of_the_html(self):
+        case = self.write("Web/InstallerKit/tests/data.test.ts", "before")
+        page = self.write(
+            "Web/InstallerKit/src/index.astro",
+            "---\nimport text from '../tests/data.test.ts?raw';\n---\n<pre>{text}</pre>",
+        )
+        subprocess.run(["git", "add", page, case], cwd=self.root, check=True)
+        original = self.command("key").stdout
+        case.write_text("after")
+        self.assertNotEqual(self.command("key").stdout, original)
+
+    def test_fixture_rebuilds_when_the_renderer_reads_a_test(self):
+        case = self.write("Web/InstallerKit/tests/title.test.ts", "before")
+        generator = (
+            self.root / "Tools/Tests/Fixtures/installer_update_site_snapshots.py"
+        )
+        generator.write_text(
+            generator.read_text().replace(
+                "art/main.png", case.relative_to(self.root).as_posix()
+            )
+        )
+        subprocess.run(["git", "add", generator, case], cwd=self.root, check=True)
+        self.assertIn("fixture miss", self.command("prepare").stdout)
+        case.write_text("after")
+        self.assertIn("fixture miss", self.command("prepare").stdout)
+        self.assertEqual(json.loads(self.output.read_text())[0]["html"], "after")
 
     def test_hit_across_checkouts_with_different_untracked_bytecode(self):
         bytecode = Path("Tools/InstallerKit/Sources/__pycache__/render.pyc")

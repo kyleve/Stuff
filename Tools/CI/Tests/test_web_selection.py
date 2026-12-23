@@ -307,6 +307,44 @@ class WorkspaceDiscoveryTests(unittest.TestCase):
         )
         self.assertEqual(pinned["sites"], ["first"])
 
+    def test_declared_workspace_dependencies_keep_transitive_readers_after_removal(
+        self,
+    ):
+        from Tools.CI.Sources.ci_routing import web_plan
+
+        self.write(
+            ".github/installer-apps.json",
+            '[{"id":"where","name":"Where","bundleIdentifier":"com.stuff.where"}]',
+        )
+        self.write("Tools/Tests/test_shared.py", "import unittest")
+
+        def package(site, **fields):
+            path = f"Web/{site}/package.json"
+            manifest = json.loads((self.root / path).read_text())
+            self.write(path, json.dumps({**manifest, **fields}))
+
+        path = "Web/Other/src/inputs.ts"
+        package("Other", name="@org/other", exports="./src/inputs.ts")
+        package("First", dependencies={"@org/other": "*"})
+        package("Third", devDependencies={"first": "*"})
+        self.write("Web/First/src/index.ts", 'export { value } from "@org/other"')
+        self.write(path, "export const value = 1")
+        base = self.commit()
+        self.write(path, "export const value = 2")
+        head = self.commit()
+        plan = web_plan(
+            self.root, base=base, revision=head, checkout=head, selection="web"
+        )
+        self.assertFalse(plan["fallback"])
+        self.assertEqual(plan["sites"], ["@org/other", "first", "third"])
+        package("First", dependencies={})
+        removed = self.commit()
+        result = tool_comparison(self.root, [path], head, removed)
+        self.assertEqual(
+            result["chains"][path]["workspace:Web/Third"],
+            [path, "Web/First/package.json", "Web/Third/package.json"],
+        )
+
     def test_deleted_consumer_and_renamed_workspace_keep_coverage(self):
         path = "Web/Other/src/inputs.ts"
         self.write(path, "export const value = 0")
