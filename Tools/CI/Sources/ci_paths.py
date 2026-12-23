@@ -22,6 +22,19 @@ DOCUMENTATION_SUFFIXES = {".md", ".markdown"}
 # consumers before allowing their documentation to skip validation.
 INPUT_DIRECTORIES = {"resources", "fixtures", "__snapshots__", "src", "public"}
 INSTALLER_SITE = INSTALLER_WORKSPACE.as_posix() + "/"
+INSTALLER_HTML = "installer HTML"
+
+
+def installer_web_input(path: str, scopes) -> bool:
+    """Share renderer dependencies between snapshots, their cache and CI."""
+    scope = scopes.get(path) if scopes else None
+    # Without a reader graph, keep the entire renderer as a possible input.
+    return scope == INSTALLER_HTML or (
+        path.startswith(INSTALLER_SITE)
+        and scope not in ("documentation", f"site {INSTALLER_WORKSPACE}")
+    )
+
+
 REGION_KIT = "Apple/Apps/Where/RegionKit/"
 REGION_TOOLS = REGION_KIT + "Tools/"
 REGION_COMPILER = REGION_TOOLS + "Artwork/sources.json"
@@ -143,13 +156,14 @@ def regular_modes(modes: Iterable[bytes]) -> bool:
 
 
 def documentation_path(path: str, scopes=None) -> bool:
+    if installer_web_input(path, scopes):
+        return False
     if path.startswith("Plans/") or (scopes and scopes.get(path) == "documentation"):
         return True
     file = PurePosixPath(path)
     return (
         file.suffix.lower() in DOCUMENTATION_SUFFIXES
         and not any(part.lower() in INPUT_DIRECTORIES for part in file.parts[:-1])
-        and not path.startswith(INSTALLER_SITE)
         and not re.match(r"Web/[^/]+/tests/", path)
         and not independent_input(path)
     )
@@ -263,6 +277,8 @@ def group_test_root(directory: str, *, include_parents: bool = False) -> bool:
 
 def independent_input(path: str, scopes=None) -> IndependentInput | None:
     # A discovered shortcut needs the same positive evidence in both trees.
+    if installer_web_input(path, scopes):
+        return None
     if scopes and path in scopes and scopes[path] != "documentation":
         check = scopes[path]
         return IndependentInput(path, "", "tools", (check,))

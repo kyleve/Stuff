@@ -10,10 +10,10 @@ import stat
 import subprocess
 import time
 
-from Tools.repository import workspace_test
 from Tools.CI.Sources.ci_paths import (
     INDEPENDENT_INPUTS,
-    INSTALLER_SITE,
+    INSTALLER_HTML,
+    installer_web_input,
     SITE_ROOTS,
     REGION_COMMANDS,
     REGION_TOOLS,
@@ -70,7 +70,6 @@ MR_REVIEW_HOST = "MrReviewHostTests"
 # These inputs generate ToolsSnapshotTests' HTML through the production Astro site.
 # Other unowned tools conservatively select everything.
 SITE_INPUTS = (
-    INSTALLER_SITE,
     "Tools/InstallerKit/Sources/installer_update_site.py",
     "Tools/InstallerKit/Sources/installer_site_data.py",
     "Tools/Web/Sources/astro_site.py",
@@ -81,11 +80,12 @@ SITE_INPUTS = (
 )
 
 
-def installer_input(path: str, artwork) -> bool:
+def installer_input(path: str, artwork, scopes=None) -> bool:
     """Both native snapshots and the web worker consume generated site inputs."""
-    return path in (artwork or ()) or any(
-        path == entry or (entry.endswith("/") and path.startswith(entry))
-        for entry in SITE_INPUTS
+    return (
+        path in (artwork or ())
+        or path in SITE_INPUTS
+        or installer_web_input(path, scopes)
     )
 
 
@@ -111,7 +111,7 @@ class Graph(NativeGraph):
                 or "/Tests/" in prefix
             ):
                 raise UnsafeShortcut(f"Native input overlaps a tool group: {pattern}")
-        patterns = (set(SITE_INPUTS) - {INSTALLER_SITE}) | artwork | self.resources
+        patterns = set(SITE_INPUTS) | artwork | self.resources
         for roots in self.roots.values():
             patterns.update(roots)
         for pattern in sorted(patterns):
@@ -248,16 +248,14 @@ class Graph(NativeGraph):
                 tests_only = False
             if path in self.attribution:
                 entry["generated"] = self.attribution[path]
-            generated = installer_input(path, artwork) and not (
-                rule and workspace_test(path)
-            )
+            generated = installer_input(path, artwork, scopes)
             if generated:
                 if "ToolsSnapshotTests" not in self.bundles:
                     raise ValueError(
                         "generated site inputs have no ToolsSnapshotTests target"
                     )
                 owners.add(self.bundles["ToolsSnapshotTests"])
-                entry["generated"] = "installer HTML"
+                entry["generated"] = INSTALLER_HTML
             related = additions.for_path(path)
             if related:
                 entry["declarations"] = {
@@ -350,7 +348,7 @@ class Graph(NativeGraph):
                 if node in chains:
                     chain = chains[node]
                     if generated and name == "ToolsSnapshotTests":
-                        chain = ["installer HTML", *chain]
+                        chain = [INSTALLER_HTML, *chain]
                     entry["chains"][name] = chain
                     selected.setdefault(name, []).append(path)
                     reached = True
@@ -597,6 +595,7 @@ def _select(
 ) -> dict:
     from Tools.CI.Sources.ci_suites import assignments, project_consumers, workspaces
     from Tools.CI.Sources import ci_routing, tool_consumers
+    from Tools.CI.Sources.ci_changes import merge_tree
 
     started = time.monotonic()
     revision = (
@@ -693,7 +692,18 @@ def _select(
     except UnsafeShortcut as error:
         errors.append(str(error))
     unsafe = {path for path, regular in changed.items() if not regular}
+    web_edit = any(path.startswith("Web/") for path in changed)
     try:
+        # A PR can change a stylesheet while main adds its first renderer
+        # import. The Mac must retain that reader just as Linux does.
+        base = comparison.get("base_commit")
+        if web_edit and base and base != comparison.get("merge_base"):
+            # The last tree still owns the runnable tests in this checkout.
+            revisions = [
+                base,
+                merge_tree(root, base, comparison["head_commit"]),
+                *revisions,
+            ]
         tools = tool_consumers.tool_comparison(root, changed, *revisions, audit=audit)
     except (
         KeyError,
@@ -704,6 +714,8 @@ def _select(
     ) as error:
         tools = None
         warnings.append(f"Suite comparison unavailable ({type(error).__name__})")
+        if web_edit:
+            fallback = fallback or "Cannot verify installer renderer inputs"
     if tools is not None:
         # With core.filemode disabled the raw working-tree diff can omit a
         # transition that the independent lstat in tool discovery still sees.

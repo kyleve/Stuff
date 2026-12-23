@@ -221,7 +221,7 @@ The existing `NO-CI` title marker remains available for prototypes.
 
 For a documentation-only PR, GitHub checks guidance during classification and verifies the [CircleCI web assignment](#web-checks-on-circleci). Both jobs run on Linux. An empty assignment needs no Mac.
 An actual Markdown import selects the site that reads it, even inside the same workspace.
-InstallerKit also generates native snapshots. Its root agent instructions can skip the renderer and its fixture cache only when the reader graph finds no consumer in any compared tree.
+InstallerKit also generates native snapshots. Its root agent instructions can skip the renderer and its fixture cache only when the [reader graph](CI/Sources/tool_consumers.py) finds no consumer in any compared tree. The same check applies when another site supplies the Markdown.
 The classifier checks out the full tree without LFS objects and installs only the pinned Ruby, with mise hooks disabled.
 If classification or guidance validation fails, the required jobs run. Required lint repeats the guidance check, so invalid guidance cannot pass through a skipped lint job.
 The workflow retains its triggers and required job names.
@@ -324,7 +324,11 @@ GitHub checks affected concerns on Linux for changes to `.tla`, `.cfg` and `mani
 
 Register each site with a literal `Web/<Name>` in the root npm workspaces and regenerate the shared lock. Define `check` and `test:unit` in its package. A browser site supplies `test:browser` and ordered `browserProjects` records with `name` and `browserName`. Playwright uses those records for its project names and engines. The worker verifies the same inventory against the report. Site-specific setup stays with its owner.
 
-For a private `tests/*.test.ts` edit the selector checks the registered unit script, modes and readers before allowing an empty tool assignment. Flyover retains its tool group. A missing assignment still runs all groups. Installer unit entries stay outside the generated HTML cache. Production code must never import a test entry.
+For an edit to an existing `tests/*.test.ts` file, the selector verifies the unit script, regular file mode and absence of other readers in every compared tree before allowing an empty tool assignment. A tool that scans the test directory also counts as a reader. Flyover retains its tool group. A missing assignment still runs all groups. Only proven private InstallerKit tests stay outside the generated HTML cache.
+
+If InstallerKit imports a stylesheet from another workspace, a change to that stylesheet selects both sites and `ToolsSnapshotTests`. The [fixture cache](../.circleci/installer_snapshot_fixture.py) uses the [same rule](CI/Sources/ci_paths.py) to include the stylesheet. With uncertain readers, selection widens and the cache includes all tracked web inputs. A dependency reaching only an InstallerKit test can also retain snapshots because the graph tracks the consuming workspace.
+
+For a PR, selection considers the merge base, PR head, base branch tip and prospective merge. This catches an import added only on the base branch. The web job tests the prospective merge. The iOS builder still renders and caches the PR head.
 
 CircleCI setup and GitHub's Linux **Web Checks & Tests** job independently [select sites](CI/Sources/ci_routing.py) from the same Git inputs. For PRs the worker runs on the prospective merge. [Site selection](CI/Sources/web_selection.py) follows workspace files, scripts, fixtures and generated HTML inputs. An unrelated Swift edit needs no web Mac. A shared Flyover fixture can select Flyover, and [installer fixtures](Tests/Fixtures/) can select both the installer site and native snapshots. Changes to the root npm lockfile or uncertain ownership select all sites.
 

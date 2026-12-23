@@ -377,6 +377,11 @@ def _git_revision(root, *args):
     return revision
 
 
+def merge_tree(root, base, head):
+    """Read a prospective merge without checking it out or moving a branch."""
+    return _git_revision(root, "merge-tree", "--write-tree", base, head)
+
+
 def _missing_independent(decision, changed):
     """Check the combined assignment against each established solo route."""
     assigned = decision.outputs()
@@ -506,9 +511,7 @@ def classify_diff(root, base, head, *, pull_request, checkout=None):
         # A rename on main can move a Markdown edit into another owner's
         # directory without touching that directory in the branch diff.
         if pull_request and (start != base or checkout and checkout != head):
-            merged = checkout or _git_revision(
-                root, "merge-tree", "--write-tree", base, head
-            )
+            merged = checkout or merge_tree(root, base, head)
             if not re.fullmatch(r"[0-9a-f]{40}", merged):
                 raise ValueError("Missing merge identity")
             revisions += [base, merged]
@@ -525,7 +528,11 @@ def classify_diff(root, base, head, *, pull_request, checkout=None):
             )
         tools = None
         trees = tuple(dict.fromkeys(revisions))
-        if decision.selection in TOOL_SELECTIONS | {"native", "sites"}:
+        # A site can import a guide as content. Resolve the readers before
+        # committing to the documentation shortcut for a web workspace.
+        if decision.selection in TOOL_SELECTIONS | {"native", "sites"} or any(
+            path.startswith("Web/") for path in changed
+        ):
             from Tools.CI.Sources.tool_consumers import tool_comparison
 
             tools = tool_comparison(root, changed, *trees)

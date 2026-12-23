@@ -113,15 +113,28 @@ class ToolComparisonTests(unittest.TestCase):
         self.git("add", "--all")
         return self.git("write-tree")
 
+    def workspaces(self, *names):
+        roots = [f"Web/{name}" for name in names]
+        self.write("package.json", json.dumps({"workspaces": roots}))
+        for site in roots:
+            self.write(
+                site + "/package.json",
+                json.dumps(
+                    {
+                        "name": site.split("/")[1].lower(),
+                        "scripts": {
+                            "check": "astro check",
+                            "test:unit": "node --test tests/*.test.ts",
+                        },
+                    }
+                ),
+            )
+
     def test_private_workspace_check_needs_an_unchanged_reader_and_complete_modes(self):
         from Tools.CI.Sources.ci_routing import group_names
         from Tools.CI.Sources.ci_changes import path_inputs
 
-        self.write("package.json", '{"workspaces":["Web/Example"]}')
-        self.write(
-            "Web/Example/package.json",
-            '{"name":"@org/example","scripts":{"check":"astro check","test:unit":"node --test tests/*.test.ts"}}',
-        )
+        self.workspaces("Example")
         path = "Web/Example/tests/view.test.ts"
         self.write(path, "export const a = 1")
         self.write(READER, "# consumer")
@@ -151,6 +164,151 @@ class ToolComparisonTests(unittest.TestCase):
         self.assertEqual(
             "all", group_names(tool_comparison(self.root, [path], head, self.tree()))
         )
+
+    def test_python_directory_reads_select_the_group_for_the_matching_site(self):
+        from Tools.CI.Sources.ci_routing import group_names
+
+        self.workspaces("Example", "Other")
+        path = "Web/Example/tests/view.test.ts"
+        other = "Web/Other/tests/view.test.ts"
+        self.write(path, "")
+        self.write(other, "")
+        for body in (
+            'list(Path("Web/Example/tests").glob("*.test.ts"))',
+            'glob.glob("./Web/Example/tests/*.test.ts")',
+            'glob.glob(f"Web/Example/tests/{name}*.test.ts")',
+            'directory = root / "Web" / "Example" / "tests"\n(directory / filename).read_text()',
+            'directory = root / "Web" / "Example" / "tests"\nopen(f"{directory}/{name}.test.ts")',
+            'open(os.path.join("Web/Example/tests", filename))',
+            'Path("Web/Example/tests").joinpath(filename).read_text()',
+            'Path("Web/Example/tests", filename).read_bytes()',
+            'open("Web/Example/tests/" + name + ".test.ts")',
+            'open(f"Web/Example/tests/{name}.test.ts")',
+        ):
+            with self.subTest(body=body):
+                self.write(READER, body)
+                result = tool_comparison(self.root, [path, other])
+                self.assertEqual(group_names(result), "Reader")
+                self.assertEqual(result["chains"][path]["group:Reader"], [path, READER])
+                self.assertNotIn("group:Reader", result["chains"][other])
+
+        for body in (
+            'glob.glob(f"Web/{site}/tests/*.test.ts")',
+            '(root / "Web" / site / "tests").glob("*.test.ts")',
+        ):
+            with self.subTest(body=body):
+                self.write(READER, body)
+                result = tool_comparison(self.root, [path, other])
+                for test in (path, other):
+                    self.assertIn("group:Reader", result["chains"][test])
+
+    def test_workspace_reads_keep_both_working_directory_and_module_paths(self):
+        from Tools.CI.Sources.ci_changes import path_inputs
+        from Tools.CI.Sources.ci_routing import group_names
+
+        self.workspaces("InstallerKit")
+        path = "Web/InstallerKit/tests/view.test.ts"
+        reader = "Web/InstallerKit/src/view.ts"
+        self.write(path, "")
+        private = tool_comparison(self.root, [path])
+        self.assertEqual(group_names(private), ":empty")
+        self.assertFalse(path_inputs([path], scopes=private["scopes"]).run_native)
+        for body in (
+            "readFileSync('tests/view.test.ts')",
+            "fs.readFileSync('./tests/view.test.ts', 'utf8')",
+            "const entry = 'tests/view.test.ts'; readFileSync(entry)",
+            "import '../tests/view.test'",
+        ):
+            with self.subTest(body=body):
+                self.write(reader, body)
+                result = tool_comparison(self.root, [path])
+                self.assertFalse(result["uncertainty"])
+                self.assertEqual(group_names(result), "all")
+                self.assertTrue(path_inputs([path], scopes=result["scopes"]).run_native)
+
+        self.write(reader, "")
+        self.write(
+            "Web/InstallerKit/package.json",
+            '{"name":"installer","scripts":{"check":"check","test:unit":"node --test tests/other.test.ts"}}',
+        )
+        unproven = tool_comparison(self.root, [path])
+        self.assertEqual(group_names(unproven), "all")
+        self.assertTrue(path_inputs([path], scopes=unproven["scopes"]).run_native)
+
+    def test_relative_import_does_not_read_a_sibling_workspace_with_the_same_name(self):
+        self.workspaces("InstallerKit", "Other")
+        own = "Web/InstallerKit/Other/src/theme.css"
+        sibling = "Web/Other/src/theme.css"
+        reader = "Web/InstallerKit/src/main.ts"
+        self.write(own, "")
+        self.write(sibling, "")
+        self.write(reader, 'import "../Other/src/theme.css"')
+        result = tool_comparison(self.root, [own, sibling])
+        self.assertIn("workspace:Web/InstallerKit", result["chains"][own])
+        self.assertNotIn("workspace:Web/InstallerKit", result["chains"][sibling])
+        self.assertFalse(result["uncertainty"])
+
+    def test_stylesheet_readers_survive_removal_across_sites(self):
+        from Tools.CI.Sources.web_selection import web_comparison
+
+        self.workspaces("Example", "Other", "Unrelated")
+        reader = "Web/Example/src/site.css"
+        theme = "Web/Other/src/theme.css"
+        icon = "Web/Other/src/marker.svg"
+        self.write(theme, "")
+        self.write(icon, "")
+        self.write(
+            reader,
+            """@import "../../Other/src/theme.css";
+            a { background: url(../../Other/src/marker.svg#pin) }
+            """,
+        )
+        before = self.tree()
+        self.write(
+            reader,
+            """@import url("https://example.org/theme.css");
+            a { background: url(data:image/png;base64,AAAA) }
+            """,
+        )
+        after = self.tree()
+        trace = {path: {"kind": "independent"} for path in (theme, icon)}
+        tools = tool_comparison(self.root, trace, before, after)
+        plan = web_comparison(self.root, trace, tools)
+        self.assertEqual(plan["sites"], ["example", "other"])
+        for path in trace:
+            self.assertEqual(plan["chains"][path]["example"], [path, reader])
+        current = tool_comparison(self.root, trace, after)
+        self.assertEqual(web_comparison(self.root, trace, current)["sites"], ["other"])
+
+    def test_unresolved_web_reads_widen_the_selection(self):
+        self.workspaces("Example")
+        path = "Web/Example/tests/view.test.ts"
+        self.write(path, "")
+        for reader, body in (
+            ("src/view.ts", "readFileSync('tests/' + name + '.test.ts')"),
+            ("src/view.ts", "readFile(`tests/${name}.test.ts`)"),
+            ("src/view.ts", "const file = join('tests', name); readFileSync(file)"),
+            ("src/view.ts", "readFileSync(filename)"),
+            ("src/view.ts", "const file = process.env.THEME; readFileSync(file)"),
+            (
+                "src/view.ts",
+                "const {readFileSync: load} = require('node:fs'); load(filename)",
+            ),
+            (
+                "src/view.ts",
+                "import { readFileSync as read } from 'node:fs'; read('../Other/tests/' + name)",
+            ),
+            ("src/view.css", "@import var(--theme);"),
+            ("src/view.astro", "<style>@import url(./missing.css);</style>"),
+            ("src/view.css", "a { background: url(var(--icon)) }"),
+            ("src/view.css", "@import url('./missing.css');"),
+        ):
+            with self.subTest(body=body):
+                source = self.write("Web/Example/" + reader, body)
+                result = tool_comparison(self.root, [path])
+                self.assertIn(reader, "\n".join(result["uncertainty"]))
+                self.assertFalse(result["omitted"])
+                source.unlink()
 
     def test_new_bilingual_group_needs_no_shared_registration(self):
         from Tools.CI.Sources.ci_changes import path_inputs

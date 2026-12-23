@@ -21,6 +21,7 @@ import subprocess
 from Tools.CI.Sources.ci_declarations import ownership_input
 from Tools.CI.Sources.ci_paths import (
     HELPERS,
+    INSTALLER_HTML,
     LINT_RULES,
     SHARDS,
     tool_checks,
@@ -60,6 +61,7 @@ def _source(path, mode):
                 ".mjs",
                 ".js",
                 ".astro",
+                ".css",
                 "/package.json",
                 "/Project.swift",
             )
@@ -81,7 +83,11 @@ def _read(root, revision, changed, blobs, problems):
         )
         for raw in names.split(b"\0"):
             path = os.fsdecode(raw)
-            if not path or path not in changed and not _source(path, "100755"):
+            # Stylesheets can reference binary assets. Keep their names for
+            # resolution without reading their contents as source.
+            if not path or not (
+                path in changed or path.startswith("Web/") or _source(path, "100755")
+            ):
                 continue
             file = root / path
             if file.parent.resolve() != file.parent:
@@ -171,6 +177,21 @@ def _python(path, source, files):
     constants, aliases, directories = {}, {}, {}
     dynamic = set()
 
+    def path_arguments(node):
+        if isinstance(node, ast.Call):
+            method = getattr(node.func, "attr", "") or getattr(node.func, "id", "")
+            if method == "joinpath" and isinstance(node.func, ast.Attribute):
+                return [node.func.value, *node.args]
+            if (
+                method == "join"
+                and isinstance(node.func, ast.Attribute)
+                and getattr(node.func.value, "attr", "") == "path"
+            ):
+                return node.args
+            if method in ("Path", "PurePath", "PurePosixPath", "joinpath"):
+                return node.args
+        return []
+
     def file_path(node):
         """Resolve literal path suffixes without evaluating a module or its imports."""
         if isinstance(node, ast.Name):
@@ -178,14 +199,10 @@ def _python(path, source, files):
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
             name = file_path(node.right)
             return posixpath.join(file_path(node.left), name) if name else ""
-        if isinstance(node, ast.Call):
-            method = getattr(node.func, "attr", "") or getattr(node.func, "id", "")
-            if method in ("Path", "PurePath", "PurePosixPath", "joinpath"):
-                parts = [file_path(arg) for arg in node.args]
-                if method == "joinpath" and isinstance(node.func, ast.Attribute):
-                    parts.insert(0, file_path(node.func.value))
-                if parts and parts[-1]:
-                    return posixpath.join(*parts)
+        if args := path_arguments(node):
+            parts = [file_path(arg) for arg in args]
+            if parts[-1]:
+                return posixpath.join(*parts)
         return _literal(node)
 
     def unresolved_directory(node):
@@ -193,15 +210,28 @@ def _python(path, source, files):
         # prefix across assignments, but only expand it at a read site.
         if isinstance(node, ast.Name):
             return directories.get(node.id, "")
+        if isinstance(node, ast.JoinedStr) and node.values:
+            first = node.values[0]
+            if isinstance(first, ast.FormattedValue):
+                return unresolved_directory(first.value) or file_path(first.value)
+            return posixpath.dirname(_literal(first))
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
-            prefix = file_path(node.left)
-            if prefix.endswith("/"):
-                return prefix.rstrip("/")
+            return unresolved_directory(node.left) or posixpath.dirname(
+                file_path(node.left)
+            )
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
             prefix = unresolved_directory(node.left)
             if not prefix and not file_path(node.right):
                 prefix = file_path(node.left)
             return prefix
+        prefix = ""
+        for arg in path_arguments(node):
+            if directory := unresolved_directory(arg):
+                return posixpath.join(prefix, directory)
+            if part := file_path(arg):
+                prefix = posixpath.join(prefix, part)
+            elif prefix:
+                return prefix
         return ""
 
     def dynamic_tool(node):
@@ -216,8 +246,8 @@ def _python(path, source, files):
         )
 
     def subtree(directory):
-        directory = directory.removeprefix("./").rstrip("/")
-        if directory == "Tools" or directory.startswith("Tools/"):
+        directory = posixpath.normpath(directory)
+        if directory.partition("/")[0] in ("Tools", "Web"):
             paths.update(file for file in files if file.startswith(directory + "/"))
 
     def add_import(module):
@@ -326,10 +356,13 @@ def _python(path, source, files):
                 # Path methods identify their directory on the receiver.
                 # glob.glob and os.listdir take the root in the first argument.
                 if isinstance(node.func, ast.Attribute):
-                    subtree(file_path(node.func.value))
+                    subtree(
+                        unresolved_directory(node.func.value)
+                        or file_path(node.func.value)
+                    )
                 if node.args:
                     arg = node.args[0]
-                    pattern = file_path(arg)
+                    pattern = unresolved_directory(arg) or file_path(arg)
                     if dynamic_tool(arg):
                         errors.add("dynamic tool path")
                     # A glob can also match newly added files under its fixed root.
@@ -388,6 +421,65 @@ def _python(path, source, files):
     return modules, paths, errors
 
 
+def _stylesheet(source):
+    """Keep local @import and url() reads, including unquoted asset URLs."""
+    source = re.sub(r"/\*.*?\*/", " ", source, flags=re.DOTALL)
+    paths, errors = set(), set()
+    # @import url(...) is handled once, by the url() branch.
+    for marker in re.finditer(r"@import\b(?!\s*url\s*\()|\burl\s*\(", source, re.I):
+        argument = source[marker.end() :].lstrip()
+        if marker[0].endswith("("):
+            target = re.match(
+                r"""(?:"([^"]+)"|'([^']+)'|([^"'()\s]+))\s*\)""", argument
+            )
+        else:
+            target = re.match(r"""(?:"([^"]+)"|'([^']+)')""", argument)
+        if not target:
+            errors.add("unsupported CSS reference")
+            continue
+        value = next(part for part in target.groups() if part)
+        if value.lower().startswith(("https:", "http:", "//", "data:", "#")):
+            continue
+        paths.add(re.split("[?#]", value, maxsplit=1)[0])
+    return paths, errors
+
+
+def _web_file_reads(source, workspace, paths, errors):
+    methods = r"readFile(?:Sync)?|createReadStream"
+    aliases = re.findall(rf"\b(?:{methods})(?:\s+as\s+|\s*:\s*)([\w$]+)", source)
+    names = "|".join([methods, *map(re.escape, aliases)])
+    for read in re.finditer(
+        rf"(?<![\w$])(?:{names})\s*\(\s*(?:new\s+URL\s*\(\s*)?",
+        source,
+    ):
+        argument = source[read.end() :]
+        # Playwright downloads and temporary build outputs come from the running job.
+        if re.match(r"await\s+(?:\w+|\(await\s+\w+\))\.path\(\)\s*[,)]", argument):
+            continue
+        if variable := re.match(r"(\w+)\s*[,)]", argument):
+            bindings = re.findall(rf"\bconst\s+{variable[1]}\s*=\s*([^;\n]+)", source)
+            if len(bindings) == 1:
+                value = bindings[0].strip()
+                # installer_update_site writes its catalog into the staged workspace.
+                if (
+                    workspace == str(INSTALLER_WORKSPACE)
+                    and value == "process.env.INSTALLER_SITE_DATA"
+                ):
+                    continue
+                folder = re.match(r"(?:resolve|join)\(\s*(\w+)\s*,", value)
+                if folder and re.search(
+                    rf"\bconst\s+{folder[1]}\s*=\s*mkdtempSync\(", source
+                ):
+                    continue
+                argument = value
+        literal = re.match(r"""(['"`])([^'"`]+)\1\s*(?:[,)]|$)""", argument)
+        name = literal[2].removeprefix("${process.cwd()}/") if literal else ""
+        if re.fullmatch(r"[\w./-]+", name):
+            paths.add(posixpath.normpath(f"{workspace}/{name}"))
+        else:
+            errors.add("dynamic web file read")
+
+
 def _scripts(path, source):
     """Collect literal cross-language entry points, Ruby requires and fixture reads."""
     # A help comment mentioning ./flaky or ./icons does not execute it.
@@ -404,16 +496,19 @@ def _scripts(path, source):
     paths.update(re.findall(r"""\$\{?ROOT\}?/([\w./-]+)""", source))
     paths.update(re.findall(r"""File\.join\(\w+,\s*['"]([\w./-]+)['"]""", source))
     if path.startswith("Web/"):
-        # npm runs commands in the workspace and Vite resolves leading
-        # slashes there. Keep a possible root file even with a computed prefix.
+        # Vite resolves leading slashes inside the workspace. A relative
+        # module import belongs to its source directory, unlike a Node read.
         workspace = "/".join(path.split("/")[:2])
         for name in re.findall(r"""['"`/]([\w.-]+\.[\w-]+)['"`?#]""", source):
+            paths.add(f"{workspace}/{name}")
+        for name in re.findall(r"""['"`]/([\w./-]+)['"`?#]""", source):
             paths.add(f"{workspace}/{name}")
     if path.startswith("Web/") and path.endswith((".ts", ".js", ".mjs", ".astro")):
         # A computed import can hide another workspace's reader.
         for match in re.finditer(r"\bimport(?:\.meta\.glob)?\s*\(([^)]+)\)", source):
             if not re.fullmatch(r"""\s*['"][\w./@-]+['"]\s*""", match[1]):
                 errors.add("dynamic web import")
+        _web_file_reads(source, workspace, paths, errors)
     for listing in re.findall(r"%w\[([^\]]+)\]", source):
         paths.update(listing.split())
     if path.endswith(".rb") or "ruby" in source.partition("\n")[0]:
@@ -570,11 +665,24 @@ class _Consumers:
         return sites
 
     def _add_source(self, path, source, sites):
+        styles = set()
         try:
             if path.endswith(".py"):
                 modules, references, errors = _python(path, source, self.paths)
+            elif path.endswith(".css"):
+                modules = set()
+                styles, errors = _stylesheet(source)
+                references = styles
             else:
                 modules, references, errors = _scripts(path, source)
+                if path.endswith(".astro"):
+                    for block in re.findall(
+                        r"<style\b[^>]*>(.*?)</style>", source, re.I | re.S
+                    ):
+                        inputs, problems = _stylesheet(block)
+                        styles.update(inputs)
+                        errors.update(problems)
+                    references.update(styles)
         except (SyntaxError, RecursionError):
             self.problems.add(f"Unreadable input: {path}")
             return
@@ -596,7 +704,14 @@ class _Consumers:
                 reference.removeprefix("./"),
                 reference + ".rb",
             }
-            if path.endswith((".ts", ".js", ".mjs", ".astro")):
+            if reference in styles:
+                targets = {relative}
+                if reference.startswith("/") and path.startswith("Web/"):
+                    site = "/".join(path.split("/")[:2])
+                    targets = {site + reference, site + "/public" + reference}
+                if not targets & self.paths:
+                    self.problems.add(f"{path}: unresolved CSS reference {reference}")
+            elif path.endswith((".ts", ".js", ".mjs", ".astro")):
                 for suffix in (".ts", "/index.ts", ".js", ".astro"):
                     targets.add(relative + suffix)
                 if relative.endswith(".js"):
@@ -669,19 +784,22 @@ class _Consumers:
             pending.extend(self.callers[current])
         return tested
 
-    def site_scope(self, path):
+    def site_scope(self, path, endpoints, *, uncertain, regular, private_test):
+        if not path.startswith("Web/"):
+            return None
         site = "/".join(path.split("/")[:2])
+        # A renderer can import assets from another workspace. Even a known
+        # site route cannot prove isolation when that edge might be missing.
+        if uncertain or (
+            site != str(INSTALLER_WORKSPACE)
+            and f"workspace:{INSTALLER_WORKSPACE}" in endpoints
+        ):
+            return INSTALLER_HTML
         if site not in (self.sites or ()) or site in SITE_ROOTS:
             return None
-        if (
-            workspace_guidance(path)
-            and not self.callers[path]
-            and all(tree.get(path) == "100644" for tree in self.modes)
-        ):
+        if workspace_guidance(path) and not self.callers[path] and regular:
             return "documentation"
-        if site == str(INSTALLER_WORKSPACE) and (
-            not workspace_test(path) or self.callers[path]
-        ):
+        if site == str(INSTALLER_WORKSPACE) and not private_test:
             return None
         if re.fullmatch(SITE_FILES, path[len(site) + 1 :]):
             return "site " + site
@@ -772,10 +890,24 @@ def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
         endpoints = consumers.chains(path)
         if endpoints or not audit:
             chains[path] = endpoints
-        site = consumers.site_scope(path)
-        if site and not uncertainty:
-            scopes[path] = site
         history = [tree.get(path, "000000") for tree in consumers.modes]
+        regular = set(history) == {"100644"}
+        isolated = (
+            workspace_test(path)
+            and regular
+            and not uncertainty
+            and not consumers.callers[path]
+            and path.rsplit("/tests/", 1)[0] in consumers.test_sites
+        )
+        site = consumers.site_scope(
+            path,
+            endpoints,
+            uncertain=bool(uncertainty),
+            regular=regular,
+            private_test=isolated,
+        )
+        if site:
+            scopes[path] = site
         # Apply the same documentation rule in a mixed edit as on its own.
         # Keep the chains above for real web readers and explicit checks.
         if documentation_path(path, scopes) and set(history) <= {"100644", "000000"}:
@@ -789,7 +921,6 @@ def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
         checks = region_checks(path, compiler)
         if checks and not documentation_path(path):
             regions[path] = sorted(checks)
-        regular = set(history) == {"100644"}
         boundary = path.startswith(REGION_TOOLS + "Boundaries/") and checks == {
             "region:gis"
         }
@@ -813,13 +944,6 @@ def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
             scopes[path] = "region:gis" if boundary else "tool groups"
         if groups and not uncertainty and consumers.private_group(path):
             scopes[path] = "tool groups"
-        isolated = (
-            workspace_test(path)
-            and regular
-            and not uncertainty
-            and not consumers.callers[path]
-            and path.rsplit("/tests/", 1)[0] in consumers.test_sites
-        )
         isolated = isolated or (boundary and path in scopes and not groups)
         if workspace_test(path) and path.startswith(str(FLYOVER_WORKSPACE) + "/"):
             groups.add("Flyover")

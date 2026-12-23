@@ -406,6 +406,66 @@ class WorkspaceDiscoveryTests(unittest.TestCase):
                 self.assertEqual(plan["sites"], ["installer"] if reader else [])
                 self.assertEqual(bool(plan["fallback"]), "glob" in reader)
 
+    def test_shared_style_retains_native_snapshots_and_both_sites(self):
+        from Tools.CI.Sources.ci_changes import classify_diff
+        from Tools.CI.Sources.ci_routing import web_plan
+
+        self.write(
+            ".github/installer-apps.json",
+            '[{"id":"where","name":"Where","bundleIdentifier":"com.stuff.where"}]',
+        )
+        self.write(
+            "package.json",
+            '{"workspaces":["Web/InstallerKit","Web/First","Web/SubwayMosaic","Web/Other"]}',
+        )
+        for site in ("InstallerKit", "SubwayMosaic"):
+            self.write(
+                f"Web/{site}/package.json",
+                json.dumps(
+                    {
+                        "name": site.lower(),
+                        "scripts": {"check": "check", "test:unit": "node --test"},
+                    }
+                ),
+            )
+
+        for site, suffix in (("First", "astro"), ("SubwayMosaic", "css")):
+            style = f"Web/{site}/src/theme.css"
+            reader = f"Web/InstallerKit/src/site.{suffix}"
+            self.write(style, "body { color: red }")
+            self.write(reader, "")
+            common = self.commit()
+            rule = f"@import url(../../{site}/src/theme.css);"
+            self.write(reader, f"<style>{rule}</style>" if suffix == "astro" else rule)
+            main = self.commit()
+            self.git("checkout", "--detach", "-q", common)
+            self.write(style, "body { color: blue }")
+            head = self.commit()
+            merged = self.git("merge-tree", "--write-tree", main, head)
+            for base, checkout, imported in (
+                (common, head, False),
+                (main, merged, True),
+            ):
+                with self.subTest(site=site, imported=imported):
+                    decision = classify_diff(
+                        self.root, base, head, checkout=checkout, pull_request=True
+                    )
+                    self.assertEqual(decision.run_native, imported)
+                    plan = web_plan(
+                        self.root,
+                        base=base,
+                        revision=head,
+                        checkout=checkout,
+                        selection=decision.selection,
+                    )
+                    self.assertEqual(
+                        plan["sites"],
+                        sorted([site.lower(), "installerkit"])
+                        if imported
+                        else [site.lower()],
+                    )
+                    self.assertFalse(plan["fallback"])
+
     def test_second_consumer_and_pinned_sparse_checkout(self):
         fixture = "Apple/Shared/Flyover/Tests/Fixtures/manifest-v1.json"
         self.write(fixture, "{}")

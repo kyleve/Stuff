@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 
+from Tools.CI.Sources.ci_paths import INSTALLER_HTML
 from Tools.repository import INSTALLER_WORKSPACE, MOSAIC_WORKSPACE
 
 WEB_INPUTS = {
@@ -163,10 +164,10 @@ def _consumers(trace, tools, packages):
             for site, name in names.items():
                 if path.startswith(site + "/"):
                     reached[name] = [path]
-        if entry.get("generated") == "installer HTML":
+        if entry.get("generated") == INSTALLER_HTML:
             installer = names.get(INSTALLER_WORKSPACE.as_posix())
             if installer:
-                reached.setdefault(installer, [path, "installer HTML"])
+                reached.setdefault(installer, [path, INSTALLER_HTML])
             else:
                 reasons.add("No registered installer renderer")
         if kind not in (

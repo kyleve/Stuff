@@ -459,6 +459,34 @@ exit "${CHECKER_STATUS:-0}"
 
 
 class SelectionCommandTests(SelectionCommandFixture):
+    def test_installer_import_on_main_adds_snapshots_to_a_mixed_pr(self):
+        # The builder checks out the PR head. Only the prospective merge
+        # contains both the import and the new stylesheet.
+        css = "Web/SubwayMosaic/src/theme.css"
+        self.write(css, "body { color: blue }")
+        self.git("add", ".")
+        self.git("commit", "-qm", "Existing theme")
+        common = self.git("rev-parse", "HEAD")
+        self.write(
+            "Web/InstallerKit/src/base.css",
+            '@import "../../SubwayMosaic/src/theme.css";',
+        )
+        self.git("add", ".")
+        self.git("commit", "-qm", "Reuse the theme in installer HTML")
+        main = self.git("rev-parse", "HEAD")
+        self.git("checkout", "-q", "--detach", common)
+        self.write(css, "body { color: red }")
+        self.write("Shared/UI/Tests/Support/TestStore.swift", "changed")
+        self.git("add", ".")
+        self.git("commit", "-qm", "Change theme and unrelated test")
+        before = self.preview("--base", common, "--head", "HEAD")
+        self.assertEqual(before["selected"], ["UISnapshotTests", "UITests"])
+        after = self.preview("--base", main, "--head", "HEAD")
+        self.assertEqual(
+            after["selected"], ["ToolsSnapshotTests", "UISnapshotTests", "UITests"]
+        )
+        self.assertEqual(after["reasons"]["ToolsSnapshotTests"], [css])
+
     def test_pinned_registry_cannot_hide_an_unchanged_artwork_link(self):
         app = json.loads((self.root / ".github/installer-apps.json").read_text())[0]
         icon = self.root / app["site"]["icon"]

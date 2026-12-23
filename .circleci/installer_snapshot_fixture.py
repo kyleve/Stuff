@@ -13,22 +13,17 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from Tools.CI.Sources.ci_paths import installer_web_input
 from Tools.CI.Sources.tool_consumers import tool_comparison
 from Tools.InstallerKit.Sources.installer_apps import load_site_apps
-from Tools.repository import (
-    INSTALLER_WORKSPACE,
-    TEST_PROJECT_MANIFEST,
-    repository_root,
-    workspace_guidance,
-    workspace_test,
-)
+from Tools.repository import TEST_PROJECT_MANIFEST, repository_root
 
 
 ROOT = repository_root(__file__)
 INPUT_PATHS = (
     "Tools/InstallerKit",
     ":(exclude)Tools/InstallerKit/Tests",
-    INSTALLER_WORKSPACE.as_posix(),
+    "Web",
     "Tools/Tests/Fixtures",
     "Tools/Web/Sources/astro_site.py",
     "Tools/repository.py",
@@ -57,13 +52,17 @@ def input_digest(root):
         cwd=root,
     )
     tracked = {os.fsdecode(name) for name in names.split(b"\0") if name}
-    candidates = {
-        name for name in tracked if workspace_test(name) or workspace_guidance(name)
+    # Another workspace can supply rendered bytes. Keep the existing global
+    # manifest inputs even if their workspace contributes no source files.
+    web = {
+        name
+        for name in tracked
+        if name.startswith("Web/") and not name.endswith("/package.json")
     }
-    if candidates:
-        # A test or a guide imported by the renderer can change the HTML.
-        # Require the same proof used for native selection.
-        tracked.difference_update(tool_comparison(root, candidates, ":index")["scopes"])
+    scopes = tool_comparison(root, web, ":index")["scopes"]
+    tracked.difference_update(
+        name for name in web if not installer_web_input(name, scopes)
+    )
     paths = {Path(name) for name in tracked}
     for app in load_site_apps(root / ".github/installer-apps.json").values():
         for artwork in (app.presentation.icon, app.presentation.dark_icon):

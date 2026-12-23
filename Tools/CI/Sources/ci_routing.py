@@ -4,6 +4,7 @@ import re
 import subprocess
 
 from Tools.CI.Sources.ci_paths import (
+    INSTALLER_HTML,
     documentation_path,
     independent_input,
     raw_changes,
@@ -96,8 +97,8 @@ def _trace(changes, artwork, scopes=None):
             entry["kind"] = "model"
         elif independent_input(path, scopes):
             entry["kind"] = "independent"
-        elif installer_input(path, artwork):
-            entry.update(kind="owned", generated="installer HTML")
+        elif installer_input(path, artwork, scopes):
+            entry.update(kind="owned", generated=INSTALLER_HTML)
         elif path.startswith("Apple/") and path.endswith(".swift"):
             entry["kind"] = "owned"
     return trace

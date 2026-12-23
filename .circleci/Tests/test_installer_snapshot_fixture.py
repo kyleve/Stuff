@@ -136,6 +136,26 @@ if os.environ.get('FAIL_GENERATOR'):
         self.write("Web/InstallerKit/AGENTS.md", "updated")
         self.assertNotEqual(self.command("key").stdout, imported)
 
+    def test_imported_and_uncertain_web_inputs_invalidate_the_fixture(self):
+        def stage(path, text):
+            subprocess.run(
+                ["git", "add", self.write(path, text)], cwd=self.root, check=True
+            )
+
+        theme = "Web/Fourth/src/theme.css"
+        stage(theme, "body { color: red }")
+        for importer in (
+            "",
+            '@import "../../Fourth/src/theme.css";',
+            "@import var(--theme);",
+        ):
+            with self.subTest(importer=importer):
+                stage("Web/InstallerKit/src/site.css", importer)
+                stage(theme, "body { color: red }")
+                before = self.command("key").stdout
+                stage(theme, "body { color: blue }")
+                self.assertEqual(self.command("key").stdout != before, bool(importer))
+
     def test_only_installer_styles_regenerate_the_cached_html(self):
         editor_css = "Web/SubwayMosaic/src/editor/studio.css"
 
