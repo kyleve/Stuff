@@ -19,7 +19,7 @@ When moving coverage, identify what each real interaction proved and retain a ch
 
 ## When setup overwhelms the behavior
 
-Separate collecting inputs, deciding what to do and applying effects. A classifier can accept files directly. A coordinator that retries a read needs a dependency whose responses can change.
+If a fixture reconstructs a workflow through many calls, check [which state the decision actually needs](modeling-state.md#can-a-test-supply-the-facts-directly). A classifier can accept files directly. A coordinator that retries a read needs a dependency whose responses can change.
 Use a small deterministic fake at that boundary. Match the production contract and trigger failures at meaningful events. Assert outcomes and effects. Check call counts or order only when the behavior requires them, as with a retry limit.
 
 For races, hold the dependency at the relevant event, perform the competing action, then release it. Avoid fixed delays. Await observable conditions and check whether a late result changed state or produced an effect.

@@ -1,6 +1,6 @@
 # State and lifecycle
 
-Compare the states the workflow permits with those the model can represent. If you have to infer phases from flags, optionals or callback order, recommend an [explicit state machine](../../../../.agents/references/swift-conventions.md#modeling-state). Show how to make invalid states unrepresentable while keeping independent facts separate.
+Compare the states the workflow permits with those the model can represent. If you have to infer phases from flags, optionals or callback order, recommend an [explicit state machine](../../../../.agents/references/modeling-state.md). Show how to make invalid states unrepresentable while keeping independent facts separate.
 
 For example, can a delete confirmation appear without a target? Carrying the target in `confirmingDeletion(Item.ID)` lets the view derive visibility from the phase. An unrelated sort preference can still change independently.
 
