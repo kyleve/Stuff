@@ -26,7 +26,10 @@ Keep [one inventory](../../Tools/CI/Sources/ci_inventory.py) per invocation, the
 
 ## Experiment design
 
-Use one disposable checkout. Spend at most one working day proving the web boundary, then up to two more on the remaining cases and the combined comparison. These are proposed limits on design and prototyping. Review and verification of a passing result can follow. Stop early if a required guarantee would need a replacement source interpreter, a second graph or more maintenance than the removed code. A missing environment prerequisite is [a blocker](#recovery).
+**Stop within three hours of starting the experiment.** Record the start and deadline. Use one disposable checkout. Finish sooner whenever the answer is clear. The clock includes setup, prototyping, local checks, review and the written decision.
+
+- **First hour.** Pin the baseline and try the [stylesheet experiment](#2-can-the-installer-read-a-private-stylesheet). Show that a private read fails, a shared input changes the rendered CSS and the replacement still removes code after counting enforcement. Stop if any of these fails or needs another interpreter or dependency graph.
+- **Remaining time.** Check the other readers and cold selection. Reserve time for the [comparison and decision](#acceptance-and-verification). Stop at the deadline even if work remains. An incomplete result cannot authorize a change.
 
 ### How will we know it got smaller?
 
@@ -130,12 +133,12 @@ Check the [browser worker](../../Tools/CI/Sources/web_worker.py) and [child resu
 
 ### Decision
 
-- **Pass.** All controls and the [maintenance test](#how-will-we-know-it-got-smaller) pass. Bring only the verified owner changes and deletions into the branch in focused commits. Repeat the checks on the integrated result. Record independent review, costs, retained rules and remaining live callers here. Only this result permits refining 16.
-- **Reject.** A reproducible counterexample, excess maintenance or a required capability still missing at the effort limit rejects this design. Record the smallest failing case, measured costs and what would have to change. This completes the experiment with a negative result. No implementation survives. Pause 16–17 for the owner to reconsider the architecture.
+- **Pass.** All controls and the [maintenance test](#how-will-we-know-it-got-smaller) pass. Verify the integrated commits in the disposable checkout within the same budget. Only then bring those exact commits onto the working branch. Record independent review, costs, retained rules and remaining live callers here. Only a verified pass permits refining 16.
+- **Reject.** A reproducible failure, excess maintenance or unfinished development at the deadline rules out this design. Record the smallest failing case, measured costs and what would have to change. This completes the experiment with a negative result. No implementation survives. Pause 16–17 for the owner to reconsider the architecture.
 
 ## Recovery
 
-If a missing prerequisite prevents a fair trial, mark the plan blocked, identify the missing evidence and resume from the pinned case. Never interpret an unrun check as a result. If integration breaks coverage, restore broad validation first, revert the affected change with its callers and repeat the same case. Remove trial checkouts and temporary artifacts after preserving reproducible findings.
+If a missing prerequisite or unfinished verification prevents a fair decision, stop and mark the plan blocked. Record the missing evidence and the pinned case. Leave the implementation off the branch. No automatic extension or restart. If integration breaks coverage, restore broad validation first, revert the affected change with its callers and repeat the same case. Remove trial checkouts and temporary artifacts after preserving reproducible findings.
 
 After rejection, revisit the problem from the build commands, required test cases and provider guarantees. Compare coarse module-level checks with enforced package inputs from a blank implementation. Carry forward the examples, historical readers and independent verification rules. Inheriting the current selector’s APIs or proposing another incremental phase requires a fresh decision.
 
@@ -149,11 +152,11 @@ After rejection, revisit the problem from the build commands, required test case
 
 ## Decisions and revisions
 
-December 23. [Q-31](README.md#q-31) records the owner’s direction. The order, effort limits and deletion test are design choices for this experiment. [15c](15c-dependency-graph.md#outcome) remains the reference implementation.
+December 23. [Q-31](README.md#q-31) records the owner’s direction. The owner subsequently shortened the trial to a few hours. Three hours total with a first-hour checkpoint replaces the original working-day estimate. All coverage and maintenance criteria still apply. [15c](15c-dependency-graph.md#outcome) remains the reference implementation.
 
 ## Progress
 
-December 23. [Plan review](README.md#plan-review) complete. The experiment awaits an execution request.
+December 23. [Review of the shorter trial](README.md#plan-review) complete. The experiment awaits an execution request.
 
 ## Execution record
 

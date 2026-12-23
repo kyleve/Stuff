@@ -127,7 +127,7 @@ Earlier decisions remain reviewable below.
 
 ## Planning checkpoint
 
-**Phase 15d · ready on [#814](https://github.com/kyleve/Stuff/pull/814).** December 23. At `afea01a81` the owner requested a plan and authorized a change in architecture. The lead on `codex/apple-app-ownership` in `8a1a/Stuff` verified the [baseline](#what-did-we-pay-for-discovery), integrated [independent reviews](#plan-review) and owns publication and [STU-407](https://linear.app/kve/issue/STU-407). [Q-31](#q-31) closes planning only. Await an execution request before [starting the experiment](15d-module-inputs.md#resume-point). Keep 16–17 as outlines pending a positive result.
+**Phase 15d · ready on [#814](https://github.com/kyleve/Stuff/pull/814).** December 23. The owner requested a plan at `afea01a81` and shortened the trial at `942690520`. The lead on `codex/apple-app-ownership` in `8a1a/Stuff` verified the [baseline](#what-did-we-pay-for-discovery), integrated [independent reviews](#plan-review) and owns publication and [STU-407](https://linear.app/kve/issue/STU-407). [Q-31](#q-31) closes planning only. Await an execution request before [starting the three-hour trial](15d-module-inputs.md#resume-point). Keep 16–17 as outlines pending a positive result.
 
 **Phase 15c · delivered in [#814](https://github.com/kyleve/Stuff/pull/814).** December 23. The owner requested [15c](15c-dependency-graph.md) at `c28f39d94`. The lead on `codex/apple-app-ownership` in `8a1a/Stuff` implemented [`181dd7b31`](https://github.com/kyleve/Stuff/commit/181dd7b31eac74ef6036be608be188b871527153), reconciled [independent reviews and verification](15c-dependency-graph.md#verification-and-review) and owns publication and STU-407. The owner subsequently requested 15d before [the original handoff](15c-dependency-graph.md#resume-point) to 16.
 
@@ -783,9 +783,11 @@ Q-16 through Q-22 blocked the corresponding steps of 13. The owner answered them
 
 ### Q-31
 
-**What would justify another iteration?** Status is `closed` for R-01, R-17, R-22 and R-24–30 after [review](#plan-review). On December 23 the owner authorized architectural changes, requested a plan for 15d after repeated growth and suggested starting over if it fails. This blocked the handoff from 15c. [15d](15d-module-inputs.md#decision) tests whether an enforced boundary can replace source analysis at a net reduction. A failed trial stops the handoff. The outcome is unknown by design. Neither execution nor a rewrite has been requested.
+**What would justify another iteration?** Status is `closed` for R-01, R-17, R-22 and R-24–30 after [review](#plan-review). On December 23 the owner authorized architectural changes, requested a plan for 15d after repeated growth and suggested starting over if it fails. This blocked the handoff from 15c. [15d](15d-module-inputs.md#decision) tests whether an enforced boundary can replace source analysis at a net reduction. A failed trial stops the handoff. The outcome is unknown by design. Later that day the owner requested a few hours for the trial. The [revised limit](15d-module-inputs.md#experiment-design) keeps the acceptance criteria. Neither execution nor a rewrite has been requested.
 
 ## Plan review
+
+December 23, [shorter 15d trial](15d-module-inputs.md#experiment-design) against `942690520`. The owner requested a few hours. Independent reader `reader15d` confirmed the first-hour checkpoint and three-hour stop. Technical reviewer `tech15d` checked that incomplete verification blocks the handoff. The lead clarified that integration is verified in the disposable checkout before any commits reach the branch. The experiment and evidence requirements remain unchanged.
 
 December 23, Phase 15d on [#814](https://github.com/kyleve/Stuff/pull/814) at `afea01a81`. [Q-31](#q-31) covers the experiment and its effect on 16–17. The lead rechecked the PR and [STU-407](https://linear.app/kve/issue/STU-407) before publication. Neither had new feedback.
 
@@ -865,7 +867,9 @@ A separate technical reviewer reproduced the recent job counts and found that a 
 
 ## Review and delivery
 
-Current proposal **Make module inputs replace discovery code** · `28277523-f2d5-491a-a2f2-5d7e0acb8b98` · [planning PR #814](https://github.com/kyleve/Stuff/pull/814) · [phase 15d](15d-module-inputs.md). Execution awaits a separate request.
+Current proposal **Make module inputs replace discovery code** · `a9ec3783-47d8-4789-9a1a-ddbe4dd735bb` · [planning PR #814](https://github.com/kyleve/Stuff/pull/814) · [phase 15d](15d-module-inputs.md). Execution awaits a separate request.
+
+The [first 15d revision](https://github.com/kyleve/Stuff/blob/9426905204359f1d127fa9aedf870849676356bc/Plans/2026-12-22-repository-ownership/15d-module-inputs.md) on [#814](https://github.com/kyleve/Stuff/pull/814), `28277523-f2d5-491a-a2f2-5d7e0acb8b98`, was superseded before execution when the owner shortened the trial.
 
 Previous proposal **Select tests from the repository’s own targets** · `b4107b29-fa61-4eff-9a77-33a041ccda98` · [planning and implementation PR #814](https://github.com/kyleve/Stuff/pull/814) · [phase 15c delivered](15c-dependency-graph.md#outcome). Phases 16–17 remain outlines.
 
