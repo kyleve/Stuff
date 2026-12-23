@@ -113,6 +113,38 @@ struct ReviewActivityTests {
         reader.discussion = fixture.value
         fixture.connection = .interrupted(URLError(.notConnectedToInternet))
         #expect(!reader.hasCurrentCheck && !reader.canAsk)
+        // A parked reader can miss the entire offline interval.
+        fixture.connection = .current(.init())
+        #expect(!reader.hasCurrentCheck)
+    }
+
+    @Test func reconnectDoesNotRenewAnInterruptedCheck() async {
+        let fixture = DiscussionFixture()
+        let reader = fixture.reader()
+        await reader.refreshActivity()
+        #expect(reader.hasCurrentCheck)
+        let previous = reader.activity.clearance
+
+        fixture.loadClearance = { [unowned fixture] in
+            fixture.connection = .interrupted(URLError(.notConnectedToInternet))
+            let unknown = ClearanceResult(status: "unknown")
+            return ReviewClearance(
+                checkedAt: nil,
+                scope: "Offline copy",
+                signOff: unknown,
+                completion: unknown,
+                publication: "Unverified",
+                evidence: [],
+            )
+        }
+        await reader.refreshActivity()
+        fixture.connection = .current(.init())
+        #expect(!reader.hasCurrentCheck)
+        #expect(reader.activity.clearance == previous)
+
+        fixture.loadClearance = nil
+        await reader.refreshActivity()
+        #expect(reader.hasCurrentCheck)
     }
 
     @Test func onlyGitHubReviewURLsBecomeActionsInTheReport() {

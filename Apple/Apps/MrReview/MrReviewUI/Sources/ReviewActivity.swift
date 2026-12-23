@@ -13,15 +13,27 @@ struct AnswerAuthorization: Equatable {
 @MainActor @Observable
 final class ReviewActivity {
     struct Key: Equatable {
-        let connected: Bool
+        let period: ReviewSession.Connection.Period?
         let summary: ReviewSummary?
     }
 
     var answers: ImmediateAnswers?
     var answersError: (any Error)?
-    var clearance: ReviewClearance?
-    var clearanceError: (any Error)?
-    var checked: Key?
+    enum Check {
+        case unverified(ReviewClearance?)
+        case verified(Key, ReviewClearance)
+        case failed(ReviewClearance?, any Error)
+    }
+
+    var check = Check.unverified(nil)
+
+    var clearance: ReviewClearance? {
+        switch check {
+            case let .unverified(last), let .failed(last, _): last
+            case let .verified(_, report): report
+        }
+    }
+
     var attempt = UUID()
     var retrying = false
     var retries: [String: ImmediateRetry] = [:]
@@ -29,15 +41,11 @@ final class ReviewActivity {
 
 extension DiscussionReader {
     var connected: Bool {
-        if case .current = session.connection {
-            true
-        } else {
-            false
-        }
+        session.connection.currentPeriod != nil
     }
 
     var activityKey: ReviewActivity.Key {
-        ReviewActivity.Key(connected: connected, summary: summary)
+        ReviewActivity.Key(period: session.connection.currentPeriod, summary: summary)
     }
 
     var answerAuthorization: AnswerAuthorization? {
@@ -63,9 +71,9 @@ extension DiscussionReader {
     }
 
     var hasCurrentCheck: Bool {
-        summary != nil && connected && activity.checked == activityKey && activity
-            .clearanceError == nil
-            && outbox.pending.isEmpty && outbox.syncIssue == nil && loadError == nil
+        guard case let .verified(key, _) = activity.check else { return false }
+        return summary != nil && connected && key == activityKey
+            && outbox.sends.isEmpty && outbox.syncIssue == nil && loadError == nil
             && summary?.discussionIssue == nil && discussion?.issues.isEmpty == true
             && summary?.discussionDigest == discussion?.digest
             && summary?.guidanceDigest == discussion?.guidanceDigest
@@ -73,9 +81,12 @@ extension DiscussionReader {
 
     func refreshActivity() async {
         let key = activityKey
-        guard key.summary != nil else { return }
         let attempt = UUID()
         activity.attempt = attempt
+        // A disconnect can invalidate this attempt before the report arrives.
+        // Reconnecting with an identical summary cannot renew the old check.
+        activity.check = .unverified(activity.clearance)
+        guard key.summary != nil else { return }
         do {
             let jobs = try await session.answers(reviewID)
             guard !Task.isCancelled, activity.attempt == attempt,
@@ -90,12 +101,10 @@ extension DiscussionReader {
         do {
             let report = try await session.clearance(reviewID)
             guard !Task.isCancelled, activity.attempt == attempt, key == activityKey else { return }
-            activity.clearance = report
-            activity.clearanceError = nil
-            activity.checked = key
+            activity.check = key.period == nil ? .unverified(report) : .verified(key, report)
         } catch {
             guard !Task.isCancelled, activity.attempt == attempt, key == activityKey else { return }
-            activity.clearanceError = error
+            activity.check = .failed(activity.clearance, error)
         }
     }
 

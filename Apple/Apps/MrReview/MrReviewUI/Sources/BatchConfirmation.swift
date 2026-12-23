@@ -76,7 +76,7 @@ private struct BatchDelivery: View {
 
     var body: some View {
         Section("Deliver the request") {
-            if !reader.outbox.pending.isEmpty {
+            if !reader.outbox.sends.isEmpty {
                 Text(
                     "Some sends on this device still lack a receipt. Check the preview carefully. Only the versions shown here are covered.",
                 )

@@ -141,16 +141,16 @@ struct HomeInbox: View {
             }
             ForEach(session.reviews.filter { !$0.paused }) { review in
                 let box = session.outbox(review.id)
-                let queued = box.pending.filter { mutation in
-                    mutation.association
+                let queued = box.sends.filter { send in
+                    send.mutation.association
                         .map { session.pullRegistrations?.contains($0.registration) == true } ??
                         true
                 }
                 if !queued.isEmpty {
                     Section("On this device · " + review.title) {
-                        ForEach(queued) { mutation in
-                            Button(box.problems[mutation.id] ?? "Plan send waiting for the mini") {
-                                outbox(review.id, mutation.association)
+                        ForEach(queued) { send in
+                            Button(send.refusal ?? "Plan send waiting for the mini") {
+                                outbox(review.id, send.mutation.association)
                             }
                         }
                     }

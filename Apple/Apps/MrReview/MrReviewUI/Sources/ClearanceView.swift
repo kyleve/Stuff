@@ -15,15 +15,15 @@ struct ClearanceView: View {
                     "A clear check leaves approval with you. Independent work can continue while other questions are open.",
                 )
                 Button("Refresh report") { reader.refresh() }
-                if let error = reader.activity.clearanceError {
+                if case let .failed(_, error) = reader.activity.check {
                     Text(explanation(error))
                 }
                 if !reader.connected {
                     Text("Offline. Reconnect for a current check.")
                 }
-                if !reader.outbox.pending.isEmpty {
+                if !reader.outbox.sends.isEmpty {
                     Button(
-                        "Sync \(reader.outbox.pending.count) pending sends before relying on the report",
+                        "Sync \(reader.outbox.sends.count) pending sends before relying on the report",
                     ) {
                         reader.browse(.drafts)
                     }

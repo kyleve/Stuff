@@ -101,7 +101,7 @@ struct LibraryBrowserTests {
 
     @Test func manualRefreshUsesTheToolbarUntilTheScanFinishes() async throws {
         let status = InboxStatus(
-            connection: .current,
+            connection: .current(.init()),
             showingSaved: false,
             page: InboxPage(
                 revision: "saved",
@@ -368,7 +368,7 @@ private struct BrowserHost: View {
                     status: InboxStatus(
                         connection: model
                             .offline ? .interrupted(URLError(.notConnectedToInternet)) :
-                            .current,
+                            .current(.init()),
                         showingSaved: false,
                         page: nil,
                         problems: [],

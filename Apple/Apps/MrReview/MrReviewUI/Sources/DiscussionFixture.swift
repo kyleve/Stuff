@@ -15,7 +15,7 @@
             guidanceDigest: "",
             seriesIdentity: "mac-mini-recovery",
         )]
-        var connection: ReviewSession.Connection = .current
+        var connection: ReviewSession.Connection = .current(.init())
 
         var checked: Date? {
             nil
@@ -197,8 +197,9 @@
             return try await answers(reviewID)
         }
 
+        var loadClearance: (() async throws -> ReviewClearance)?
         func clearance(_: String) async throws -> ReviewClearance {
-            report
+            try await loadClearance?() ?? report
         }
 
         var report: ReviewClearance {
@@ -219,8 +220,7 @@
         func clearancePreview() -> some View {
             let reader = reader()
             reader.browse(.clearance)
-            reader.activity.clearance = report
-            reader.activity.checked = reader.activityKey
+            reader.activity.check = .verified(reader.activityKey, report)
             return DiscussionPanel(reader: reader).reviewRoot()
         }
 

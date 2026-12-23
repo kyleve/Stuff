@@ -30,35 +30,39 @@ struct DraftList: View {
                 .font(ReviewFont.footnote)
             }
             ConversationSection(title: "Waiting for the Mac mini") {
-                ForEach(box.pending) { mutation in
-                    Text(mutation.action.title)
-                    Text(verbatim: mutation.action.body).textSelection(.enabled)
-                    if let issue = box.problems[mutation.id] {
-                        Text(issue)
-                        SavedVersion(reader: reader, refused: mutation)
-                        Button("Retry this send") { reader.retryPending(mutation.id) }
-                        Button(box
-                            .hasDraft(for: mutation.id) ? "Return to drafts" :
-                            "Discard refused action")
-                        { reader.discardPending(mutation.id)
-                        }
-                    } else {
-                        Text("On this device · Awaiting receipt").font(ReviewFont.caption)
-                    }
+                ForEach(box.sends) { send in
+                    PendingPlanSend(reader: reader, send: send)
                 }
             }
             ConversationSection(title: "Saved on Mac mini · Recent receipts") {
-                ForEach(box.receipts.keys.sorted(), id: \.self) { id in
-                    if let receipt = box
-                        .receipts[id]
-                    {
-                        ReceiptLink(reader: reader, receipt: receipt)
-                    }
+                ForEach(box.recentReceipts, id: \.operationID) { saved in
+                    ReceiptLink(reader: reader, receipt: saved.receipt)
                 }
                 Button("Check publication") { reader.browse(.clearance) }
             }
         }
         .conversationList()
+    }
+}
+
+private struct PendingPlanSend: View {
+    let reader: DiscussionReader
+    let send: ReviewOutbox.PendingSend
+
+    var body: some View {
+        let mutation = send.mutation
+        Text(mutation.action.title)
+        Text(verbatim: mutation.action.body).textSelection(.enabled)
+        if let issue = send.refusal {
+            Text(issue)
+            SavedVersion(reader: reader, refused: mutation)
+            Button("Retry this send") { reader.retryPending(mutation.id) }
+            Button(send.hasDraft ? "Return to drafts" : "Discard refused action") {
+                reader.discardPending(mutation.id)
+            }
+        } else {
+            Text("On this device · Awaiting receipt").font(ReviewFont.caption)
+        }
     }
 }
 

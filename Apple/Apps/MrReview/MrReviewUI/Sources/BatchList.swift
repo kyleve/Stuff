@@ -56,7 +56,7 @@ struct BatchList: View {
                     Text(
                         "Choosing requests controls what the agent works on. Publication can also share other saved conversations, resolutions and guidance on the branch.",
                     )
-                    if !reader.outbox.pending
+                    if !reader.outbox.sends
                         .isEmpty
                     {
                         Text(

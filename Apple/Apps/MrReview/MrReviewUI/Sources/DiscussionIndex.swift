@@ -254,10 +254,7 @@ extension DiscussionEvent {
     }
 
     var isMessage: Bool {
-        switch action {
-            case .post, .reply: true
-            default: false
-        }
+        action.isMessage
     }
 
     var guidance: GuidanceWording? {
@@ -279,20 +276,16 @@ extension DiscussionEvent {
 
 extension DiscussionAction {
     var body: String {
-        switch self {
-            case let .post(_, body, _, _, _, _, _), let .reply(_, _, _, _, body),
-                 let .guide(_, body, _, _, _, _, _, _, _), let .evidence(_, _, body, _): body
-            case let .adopt(_, _, reason), let .decline(_, _, reason),
-                 let .withdraw(_, _, reason, _), let .reconcile(_, _, reason): reason
-            case .queueEdit, .resolve, .reopen, .cancel, .startEdit, .transfer, .reattach: ""
-        }
+        text ?? ""
     }
 
     var title: String {
         switch self {
-            case let .post(_, _, handler, _, _, _, _): handler == .batch ? "Added to batch" : "Asked now"
+            case .post(_, _, .batch, _, _, _, _): "Added to batch"
+            case .post(_, _, .immediate, _, _, _, _): "Asked now"
             case .reply: "Answered"
-            case let .transfer(_, _, _, _, handler): handler == .batch ? "Moved to batch" : "Moved to Ask now"
+            case .transfer(_, _, _, _, .batch): "Moved to batch"
+            case .transfer(_, _, _, _, .immediate): "Moved to Ask now"
             case .cancel: "Withdrew request"
             case .startEdit: "Started edits"
             case .reconcile: "Reviewed interrupted edits"

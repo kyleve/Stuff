@@ -34,12 +34,12 @@ import Testing
         #expect(!status(offline, saved).issues.isEmpty)
         #expect(status(.checking, nil).phase == .loading)
         #expect(status(.checking, saved).phase == .refreshing)
-        #expect(status(.current, saved).phase == .incomplete)
-        #expect(status(.current, saved).needsAttention)
+        #expect(status(.current(.init()), saved).phase == .incomplete)
+        #expect(status(.current(.init()), saved).needsAttention)
         let mismatch = ReviewClientError.differentBuild("new")
         #expect(status(.interrupted(mismatch), saved).phase == .updateRequired)
         let failed = InboxStatus(
-            connection: .current,
+            connection: .current(.init()),
             showingSaved: true,
             page: saved,
             problems: ["Retry"],
@@ -49,7 +49,12 @@ import Testing
 
     @Test func onlyActiveWorkShowsRefreshingAndLegacyChecksStayQuiet() {
         func status(_ page: InboxPage) -> InboxStatus {
-            InboxStatus(connection: .current, showingSaved: false, page: page, problems: [])
+            InboxStatus(
+                connection: .current(.init()),
+                showingSaved: false,
+                page: page,
+                problems: [],
+            )
         }
         let checking = "example/Guides #12 · Checking discussion."
         let failure = "example/Guides #32 · Discussion refresh incomplete."
@@ -79,7 +84,7 @@ import Testing
             rows: Bool,
             failure: any Error = URLError(.timedOut),
             listingFailure: (any Error)? = nil,
-            connection: ReviewSession.Connection = .current,
+            connection: ReviewSession.Connection = .current(.init()),
         ) -> OfflineToast.Context? {
             tab.offlineContext(
                 connection: connection,
