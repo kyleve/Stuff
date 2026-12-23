@@ -12,7 +12,7 @@ from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 from urllib.request import Request
 
-from Tools.Shared.Sources.circleci_pipeline import PendingArchive
+from Tools.Shared.CircleCI.Sources.circleci_pipeline import PendingArchive
 from Tools.InstallerKit.Sources.circleci_distribution import (
     ArtifactRedirects,
     CircleCI,

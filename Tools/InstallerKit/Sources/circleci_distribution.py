@@ -15,7 +15,7 @@ from Tools.InstallerKit.Sources.circleci_archive import (
     public_github_fetch,
 )
 from Tools.InstallerKit.Sources.installer_distribution import is_current
-from Tools.Shared.Sources.circleci_pipeline import (
+from Tools.Shared.CircleCI.Sources.circleci_pipeline import (
     ArchiveTimeout,
     ArtifactRedirects,
     artifact_url,

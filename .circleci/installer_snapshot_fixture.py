@@ -30,6 +30,7 @@ INPUT_PATHS = (
     "Tools/Web/Sources/astro_site.py",
     "Tools/repository.py",
     "Tools/Shared/Sources/circleci_pipeline.py",
+    "Tools/Shared/CircleCI/Sources/circleci_pipeline.py",
     ".circleci/installer_snapshot_fixture.py",
     ".circleci/continue.yml",
     ".github/installer-apps.json",

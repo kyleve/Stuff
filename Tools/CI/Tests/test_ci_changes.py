@@ -743,8 +743,8 @@ class CIChangesTests(unittest.TestCase):
                     self.assertTrue(decision.run_native and decision.run_tools)
 
     def test_the_shared_file_transaction_also_runs_offline_region_generation(self):
-        config = "Tools/Shared/Sources/.ciconfig"
-        path = "Tools/Shared/Sources/file_transaction.rb"
+        config = "Tools/Shared/FileTransaction/Sources/.ciconfig"
+        path = "Tools/Shared/FileTransaction/Sources/file_transaction.rb"
         self.repo.write(
             config, (repository.repository_root(__file__) / config).read_text()
         )

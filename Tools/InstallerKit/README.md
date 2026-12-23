@@ -25,7 +25,7 @@ Build pages add the minimum iOS version, source commit, workflow run, bundle ID,
 
 The same Pages deployment includes [Station Type](../../Web/SubwayMosaic/README.md) under `/subway-tile/` and [Flyover atlases](../../Apple/Shared/Flyover/README.md#daily-web-publication) under `/flyover/`.
 All paths are relative to the feed's directory. The update catalog and manifests stay at `updates.json` and `manifests/` so installed builds keep their existing update URLs.
-The publishers share `Tools/Shared/Sources/circleci_pipeline.py` for pipeline polling and artifact selection.
+The publishers share `Tools/Shared/CircleCI/Sources/circleci_pipeline.py` for pipeline polling and artifact selection.
 InstallerKit retains its signed-IPA validation and publication policy. Flyover uses a separate unsigned capture workflow.
 
 ## CI cleanup failures

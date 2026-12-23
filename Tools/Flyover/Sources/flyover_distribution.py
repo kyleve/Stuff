@@ -13,7 +13,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, build_opener
 import zipfile
 
-from Tools.Shared.Sources.circleci_pipeline import (
+from Tools.Shared.CircleCI.Sources.circleci_pipeline import (
     ArchiveTimeout,
     ArtifactRedirects,
     CircleCI,

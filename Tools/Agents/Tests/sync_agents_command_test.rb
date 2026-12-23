@@ -21,7 +21,7 @@ class SyncAgentsCommandTest < Minitest::Test
     %w[repository file_transaction agent_skill agent_skill_installer agent_files agent_markdown agent_guidance agent_compatibility].each do |name|
       directory = case name
       when "repository" then "Tools"
-      when "file_transaction" then "Tools/Shared/Sources"
+      when "file_transaction" then "Tools/Shared/FileTransaction/Sources"
       else "Tools/Agents/Sources"
       end
       FileUtils.mkdir_p(File.join(@root, directory))

@@ -11,7 +11,7 @@ import subprocess
 from typing import Optional
 from urllib.parse import quote, urlencode
 
-from Tools.Shared.Sources.circleci_pipeline import uuid
+from Tools.Shared.CircleCI.Sources.circleci_pipeline import uuid
 from Tools.Reports.Sources import ci_cost_web
 from Tools.Reports.Sources.ci_cost_records import REPOSITORY, circle_records, decision
 from Tools.Reports.Sources.ci_cost_selection import Native, jobs_config, selection

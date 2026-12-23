@@ -14,7 +14,7 @@ from Tools.CI.Sources.ci_actions_evidence import (
 )
 from Tools.CI.Sources.ci_inventory import Inventory
 from Tools.CI.Sources.ci_native_evidence import WebAttempt, validated_native_run
-from Tools.Shared.Sources.circleci_pipeline import NoRedirects
+from Tools.Shared.CircleCI.Sources.circleci_pipeline import NoRedirects
 
 
 class MissingMergeEvidence(Exception):

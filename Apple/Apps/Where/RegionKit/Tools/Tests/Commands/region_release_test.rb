@@ -15,9 +15,13 @@ class RegionReleaseTest < Minitest::Test
     @inputs = File.join(@tools, "Boundaries/Inputs")
     @declaration = File.join(@inputs, ".ciconfig")
     @resources = File.join(@root, "Sources/Resources")
-    FileUtils.mkdir_p([@inputs, @candidate, @resources, File.join(@work, "Tools/Shared/Sources")])
+    FileUtils.mkdir_p([@inputs, @candidate, @resources])
     FileUtils.cp(File.join(__dir__, "../../Boundaries/Inputs/.ciconfig"), @declaration)
-    FileUtils.cp(File.join(Repository.root(__FILE__), "Tools/Shared/Sources/file_transaction.rb"), File.join(@work, "Tools/Shared/Sources"))
+    File.readlines(__FILE__.sub(/\.rb\z/, ".inputs.txt"), chomp: true).each do |relative|
+      target = File.join(@work, relative)
+      FileUtils.mkdir_p(File.dirname(target))
+      FileUtils.cp(File.join(Repository.root(__FILE__), relative), target)
+    end
     %w[generate-regions.rb Sources Artwork source/europe europe.json aliases.json Boundaries/Sources/convert_boundaries.py].each do |path|
       target = File.join(@tools, path)
       FileUtils.mkdir_p(File.dirname(target))

@@ -14,7 +14,11 @@ from urllib.request import build_opener
 from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED, ZIP_STORED
 import zlib
 
-from Tools.Shared.Sources.circleci_pipeline import ArtifactRedirects, artifact_url, uuid
+from Tools.Shared.CircleCI.Sources.circleci_pipeline import (
+    ArtifactRedirects,
+    artifact_url,
+    uuid,
+)
 
 
 MAX_RECORD = 256 * 1024

@@ -4,7 +4,7 @@ require "minitest/autorun"
 require "ostruct"
 require "tmpdir"
 
-require_relative "../Shared/Sources/file_transaction"
+require_relative "../Sources/file_transaction"
 
 class FileTransactionTest < Minitest::Test
   def test_commits_replacements_and_removals

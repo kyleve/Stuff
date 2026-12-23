@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import Mock
 from urllib.error import HTTPError
 
-from Tools.Shared.Sources.circleci_pipeline import (
+from Tools.Shared.CircleCI.Sources.circleci_pipeline import (
     ArchiveTimeout,
     CircleCI,
     PendingArchive,

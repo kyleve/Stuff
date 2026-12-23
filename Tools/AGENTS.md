@@ -24,7 +24,7 @@ These rules also apply when changing a root command or installer that calls this
 - Keep backups until every replacement commits. On apply failure, restore changed paths.
   If rollback fails, retain recovery material and report both errors.
   After commit, report cleanup failures without attempting rollback.
-  Guard: [file_transaction_test.rb](Tests/file_transaction_test.rb).
+  Guard: [file_transaction_test.rb](Shared/FileTransaction/Tests/file_transaction_test.rb).
 - Before deleting a checkout's simulator, require a registry claim for that checkout, device model, and OS.
   Match the claim's UDID, expected name, and runtime to `simctl` inventory.
   A matching name alone never authorizes deletion or transfer of a stale claim.
@@ -71,7 +71,7 @@ These rules also apply when changing a root command or installer that calls this
 - Validate guidance in Linux classification before the documentation shortcut and repeat it in required lint.
   A guidance failure must fail classification and reach required lint through its failure fallback.
 - Stop publication polling when a setup workflow fails before the requested publication workflow exists.
-  Guards: [test_circleci_pipeline.py](Tests/test_circleci_pipeline.py) and the installer and Flyover controller command tests.
+  Guards: [test_circleci_pipeline.py](Shared/CircleCI/Tests/test_circleci_pipeline.py) and the installer and Flyover controller command tests.
 
 ## Agent skills
 

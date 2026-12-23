@@ -11,7 +11,7 @@ Run `python3 -m Tools.Testing.tool_tests --group <Group>` and check the affected
 Keep public commands thin and use the existing repository locators to find resources.
 The [public command contract](PublicCommands/Tests/public_command_contract_test.rb) checks help and usage errors before setup from outside the checkout. Run it with `python3 -m Tools.Testing.tool_tests --group PublicCommands`. A change under `worktree` can select this group alongside Environments without requiring the unrelated Shared checks.
 
-RegionKit's offline rebuild uses the shared Ruby file transaction helper. [Shared's declaration](Shared/Sources/.ciconfig) includes that check for changes to the whole module. Changes to the separate Python boundary converter still use the GIS environment.
+RegionKit's offline rebuild uses the shared Ruby file transaction helper. [FileTransaction’s declaration](Shared/FileTransaction/Sources/.ciconfig) keeps that check with the generator dependency. Changes to the separate Python boundary converter still use the GIS environment.
 
 ### Comparing affected suites
 
@@ -32,7 +32,7 @@ To exercise the boundary separately, run `python3 -B -m Tools.CI.Tests.Support.i
 
 [Reports/Sources/](Reports/Sources/) contains Python modules that read repository or provider data for people. The weekly CI audit and PR change counts live here. Keep their entry points stable with `python3 -m Tools.ci_cost` and `./pr-change-counts`. Keep tests beside each group under its own `Tests/` directory.
 
-Keep shared libraries and code used by builds, validation, publication or generated fixtures outside this directory. For example, the audit reads CircleCI data, but the shared CircleCI transport also serves publication and stays in `Tools/Shared/Sources/`.
+Keep shared libraries and code used by builds, validation, publication or generated fixtures outside this directory. For example, the audit reads CircleCI data, but the shared CircleCI transport also serves publication and stays in [Shared/CircleCI](Shared/CircleCI/README.md).
 
 ## Swift layout
 
@@ -109,7 +109,7 @@ owns experiment design, browser verification, and handoff evidence.
 `flyover_ci.py` captures all registered apps serially. `flyover_bundle.py` validates the ZIP transport and captured identities.
 `flyover_distribution.py` requests CircleCI capture and publishes a complete bundle as an immutable prerelease asset.
 `flyover_pages.py` includes the latest bundle in the existing install-site deployment.
-`Shared/Sources/circleci_pipeline.py` owns shared CircleCI transport. Installer-specific IPA policy remains in `InstallerKit`.
+`Shared/CircleCI/Sources/circleci_pipeline.py` owns shared CircleCI transport. Installer-specific IPA policy remains in `InstallerKit`.
 Pipeline and workflow discovery retry HTTP 404 responses within the existing polling deadline.
 The client closes discarded HTTP error responses before each retry.
 Other HTTP failures propagate immediately, including missing jobs or artifacts.

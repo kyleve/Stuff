@@ -10,7 +10,7 @@ import time
 from urllib.error import HTTPError
 
 from Tools.CI.Sources.ci_native_evidence import verified_coverage_jobs
-from Tools.Shared.Sources.circleci_pipeline import (
+from Tools.Shared.CircleCI.Sources.circleci_pipeline import (
     Pipeline,
     PendingArchive,
     poll_result,

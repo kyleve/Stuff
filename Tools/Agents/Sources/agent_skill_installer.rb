@@ -3,7 +3,7 @@
 require "fileutils"
 require "tmpdir"
 require_relative "agent_skill"
-require_relative "../../Shared/Sources/file_transaction"
+require_relative "../../Shared/FileTransaction/Sources/file_transaction"
 
 # Stages one selected skill on the destination filesystem before replacement.
 class AgentSkillInstaller

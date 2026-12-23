@@ -16,7 +16,7 @@ from Tools.CI.Sources.ci_changes import classify_changes, consistent_outputs
 from Tools.CI.Sources.ci_circleci_policy import handoff, record
 from Tools.CI.Sources.ci_inventory import Inventory
 from Tools.CI.Sources.ci_native_evidence import UUID, public_circleci_get
-from Tools.Shared.Sources.circleci_pipeline import request_json
+from Tools.Shared.CircleCI.Sources.circleci_pipeline import request_json
 from Tools.repository import repository_root
 
 

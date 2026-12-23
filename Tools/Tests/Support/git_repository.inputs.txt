@@ -25,7 +25,7 @@ Tools/CI/ci-validation-jobs.json
 Tools/InstallerKit/Sources/installer_apps.py
 Tools/InstallerKit/Sources/installer_inputs.py
 Tools/Pages/SiteRegistry/Sources/sites.py
-Tools/Shared/Sources/circleci_pipeline.py
+Tools/Shared/CircleCI/Sources/circleci_pipeline.py
 Tools/TLA/Sources/tla_check.py
 Tools/TLA/Sources/tla_selection.py
 Tools/Testing/NativeGraph/Sources/native_graph.py

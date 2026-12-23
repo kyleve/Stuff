@@ -6,7 +6,7 @@ import json
 import re
 from typing import Optional
 
-from Tools.Shared.Sources.circleci_pipeline import uuid
+from Tools.Shared.CircleCI.Sources.circleci_pipeline import uuid
 from Tools.repository import repository_root
 from Tools.Reports.Sources.ci_cost_records import REPOSITORY, circle_records
 
