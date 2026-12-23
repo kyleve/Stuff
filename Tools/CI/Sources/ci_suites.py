@@ -15,7 +15,6 @@ from Tools.CI.Sources.ci_paths import (
 from Tools.CI.Sources.web_selection import (
     FLYOVER_COMMAND,
     SCOPED_LINT,
-    playwright_projects as playwright_projects,
     workspaces as workspaces,
 )
 
@@ -33,13 +32,8 @@ def _command(suite: str) -> str:
     if suite in {"python:Tools/Tests", "ruby:Tools/Tests"}:
         language = suite.split(":")[0]
         return f"python3 -m Tools.Testing.tool_tests --language {language}"
-    if suite.startswith("python:"):
-        name = suite.removeprefix("python:")
-        return (
-            f"python3 -m unittest discover -s {name}"
-            if "/" in name
-            else f"python3 -m unittest {name}"
-        )
+    if suite.startswith("python:group:"):
+        return f"python3 -m Tools.Testing.tool_tests --group {suite.split(':')[-1]}"
     return {
         "guidance": "./check-agents",
         "shellcheck": "./shellcheck",
@@ -262,8 +256,6 @@ def assignments(
 
 def _tool_rows(rows, tools):
     """Keep the existing step and worker, narrowing only a proven group list."""
-    from Tools.CI.Sources.ci_observation import PUBLICATION
-
     from Tools.CI.Sources.ci_routing import group_names
 
     selection = group_names(tools)
@@ -274,8 +266,6 @@ def _tool_rows(rows, tools):
     for row in rows:
         suite = row["suite"]
         if suite in omitted:
-            continue
-        if suite in PUBLICATION and "InstallerKit" not in tools["groups"]:
             continue
         if suite not in ("python:Tools/Tests", "ruby:Tools/Tests"):
             yield row
@@ -290,7 +280,7 @@ def _tool_rows(rows, tools):
                 )
 
 
-def project_consumers(root, suites, trace, *, revision, full):
+def project_consumers(root, suites, trace, *, revision, full, packages=None):
     """Validate the union before presenting the jobs that will actually run."""
     from Tools.CI.Sources.ci_changes import Decision
     from Tools.CI.Sources.ci_controls import select_tool_setup, web_controls
@@ -305,19 +295,24 @@ def project_consumers(root, suites, trace, *, revision, full):
     if not full:
         retained = list(_tool_rows(retained, tools))
     active = {row["suite"] for row in retained}
+    if packages is None:
+        packages = workspaces(root, revision=revision)
     web = web_comparison(
         root,
         trace,
         tools,
         revision=revision,
         full=full,
-        publication=set(PUBLICATION) <= active,
+        packages=packages,
+        publication="python:Tools/Tests" in active or set(PUBLICATION) <= active,
         lint="npm:stuff-web-tooling:lint:web" in active,
     )
     effective = retained + web["proposed"]
+    # Only Tool Tests is responsible for the tool-reader closure. A single
+    # Pages group on the web worker does not imply that job was requested.
     errors = projected_groups(
         tools,
-        effective,
+        retained,
         required=any(
             TOOL_CHECKS.intersection(item["checks"]) for item in trace.values()
         )
@@ -326,8 +321,6 @@ def project_consumers(root, suites, trace, *, revision, full):
     # Check direct site ownership independently of the reader graph. A
     # projection error must never turn a required worker into an empty proof.
     required = set(web["assigned"])
-    projects = playwright_projects(root, revision=revision)
-    work = workspaces(root, revision=revision)
     for item in trace.values():
         if item["kind"] == "documentation":
             continue
@@ -335,15 +328,15 @@ def project_consumers(root, suites, trace, *, revision, full):
             required.update((*FLYOVER, "npm:stuff-flyover-site:test:unit"))
         for site in item.get("workspaces", ()):
             for script in ("check", "test:unit"):
-                if script in work[site]["scripts"]:
+                if script in packages[site]["scripts"]:
                     required.add(f"npm:{site}:{script}")
-            for project in projects.get(site, ()):
-                required.add(f"npm:{site}:test:browser:{project}")
+            for project in packages[site].get("browserProjects", ()):
+                required.add(f"npm:{site}:test:browser:{project['name']}")
     for item in trace.values():
         for names in item.get("suite_declarations", {}).values():
             for name in names:
                 kind, _, target = name.partition(":")
-                if kind == "site" and target in work and target not in web["sites"]:
+                if kind == "site" and target in packages and target not in web["sites"]:
                     errors.append(f"Missing declared site: {target}")
                 if (
                     kind == "group"

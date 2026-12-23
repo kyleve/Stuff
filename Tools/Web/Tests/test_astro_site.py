@@ -4,7 +4,12 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools.Web.Sources.astro_site import astro_command, resolve_mise, stage_workspace
+from Tools.Web.Sources.astro_site import (
+    astro_command,
+    build_directory,
+    resolve_mise,
+    stage_workspace,
+)
 
 
 class AstroMiseResolutionTests(unittest.TestCase):
@@ -96,6 +101,38 @@ class AstroMiseResolutionTests(unittest.TestCase):
 
 
 class AstroWorkspaceTests(unittest.TestCase):
+    def test_linked_build_root_cannot_redirect_a_workspace(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            project = root / "Web/Editor"
+            project.mkdir(parents=True)
+            (root / ".build").symlink_to(project)
+            with (
+                patch("Tools.Web.Sources.astro_site.SOURCE_ROOT", root),
+                self.assertRaisesRegex(ValueError, "unlinked"),
+                build_directory(project),
+            ):
+                self.fail("A linked .build redirected a workspace into the preview")
+            self.assertFalse(list(project.iterdir()))
+
+    def test_overlapping_builds_stay_outside_the_live_preview_watch_tree(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            project = root / "Web/Editor"
+            project.mkdir(parents=True)
+            with (
+                patch("Tools.Web.Sources.astro_site.SOURCE_ROOT", root),
+                build_directory(project) as first,
+                build_directory(project) as second,
+            ):
+                self.assertNotEqual(first, second)
+                for directory in (first, second):
+                    self.assertTrue(directory.is_dir())
+                    self.assertNotIn(project, directory.parents)
+                    self.assertIn(root, directory.parents)
+            self.assertFalse(first.exists())
+            self.assertFalse(second.exists())
+
     def test_sites_share_dependencies_without_sharing_generated_state(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

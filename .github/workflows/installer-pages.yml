@@ -40,11 +40,11 @@ jobs:
           install_args: node
       - name: Install site dependencies
         run: mise exec node -- npm ci
-      - name: Prepare install pages, manifests, and catalog
+      - name: Build the installer and registered Pages sites
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
-          python3 -m Tools.InstallerKit.Sources.installer_update_site
+          python3 -m Tools.Pages.Sources.build
           --published-catalog
           --repository "$GITHUB_REPOSITORY"
           --feed-url "$INSTALLER_FEED_URL"

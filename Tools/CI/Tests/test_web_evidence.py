@@ -107,9 +107,12 @@ class WebProofTests(unittest.TestCase):
         legacy = dict(self.setup, version=1)
         legacy.pop("integrations")
         for key in ("inventory", "expected"):
-            legacy[key] = sorted([*legacy[key], "flyover:load-atlas"])
+            legacy[key] = sorted(
+                (set(legacy[key]) - {"python:group:Pages"})
+                | {"flyover:load-atlas", *web.LEGACY_PUBLICATION}
+            )
         web.validate_assignment(legacy)
-        with self.assertRaises(ValueError):
+        with self.assertRaisesRegex(ValueError, "Stale web assignment version"):
             web.verify_attempt(**{**self.inputs, "expected": legacy, "setup": legacy})
         for changes in (
             {"integrations": []},

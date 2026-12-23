@@ -216,6 +216,8 @@ New apps reuse publication and update logic. They do not need another site or a 
 
 [The Astro project](../../Web/InstallerKit/README.md) contains the Astro templates and local preview commands.
 Python owns catalog validation and install manifests. Astro renders the pages from validated input.
+Use the [installer workspace build](../../Web/InstallerKit/README.md#production-build) for the app library, feed, manifests and assets.
+The [Pages command](../Pages/README.md) accepts the same local inputs when you also need Station Type and other registered sites.
 Local previews and WebKit snapshots share deterministic catalogs and the production templates.
 WebKit retains every page state at phone baseline. Index, app, and channel layouts
 cover both appearances and tablet; selected status pages add dark or tablet checks.
@@ -243,8 +245,9 @@ A concurrent writer reloads the catalog before merging its own app and channel.
 It then dispatches **App Install Site** on `main`.
 That workflow reads the latest complete catalog and deploys all pages and manifests together.
 It has one deployment concurrency group for all apps.
-The deployment command uses `--published-catalog` with `GH_TOKEN` and `contents: read` permission.
-Local builds and previews can still use `--catalog <path>`.
+The workflow calls [Pages](../Pages/README.md) with `--published-catalog`, `GH_TOKEN` and `contents: read` permission.
+Only the deployment command reads the published feed. Local builds use `--catalog <path>` and previews use fixture data.
+If a retry uses an older workflow that passes `--published-catalog` to the installer, start a fresh **App Install Site** run on `main`. That retry fails before fetching the catalog to prevent an incomplete deployment.
 Unreadable or invalid catalogs fail deployment and preserve the previous site.
 A missing `updates.json` on an existing publication branch also fails deployment.
 

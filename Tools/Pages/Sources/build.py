@@ -11,6 +11,7 @@ from time import monotonic
 from Tools.InstallerKit.Sources.installer_installation import site_url
 from Tools.InstallerKit.Sources.installer_update_feed import GitHubUpdateFeed
 from Tools.InstallerKit.Sources.installer_update_site import render_site
+from Tools.Pages.Sources.assets import validate_assets
 from Tools.Pages.Sources.sites import publication_sites
 from Tools.repository import (
     MOSAIC_WORKSPACE,
@@ -22,8 +23,8 @@ from Tools.Web.Sources.astro_site import (
     build_environment,
     resolve_mise,
     site_files,
+    stage_files,
     staged_output,
-    write_site,
 )
 
 
@@ -77,8 +78,9 @@ def assemble(root, sites, *, catalog, repository, feed_url, output):
     base = site_url(feed_url)
     with staged_output(output) as staging:
         started = monotonic()
-        files = render_site(catalog, repository, feed_url)
-        write_site(files, staging)
+        stage_files(render_site(catalog, repository, feed_url), staging)
+        required = ["apps/index.html", "updates.json"]
+        validate_assets(site_files(staging, required=required), base)
         timings["InstallerKit"] = monotonic() - started
         for name, mount in sites.items():
             started = monotonic()
@@ -89,10 +91,10 @@ def assemble(root, sites, *, catalog, repository, feed_url, output):
             # A partial tree cannot become part of the published output.
             private = staging.parent / "contribution"
             build_workspace(root, name, base + mount, private)
-            site_files(private, required=("index.html",))
+            contribution = site_files(private, required=("index.html",))
+            validate_assets(contribution, base + mount)
             private.rename(target)
             timings[name] = monotonic() - started
-        required = ["apps/index.html", "updates.json"]
         required.extend(mount + "index.html" for mount in sites.values())
         paths = site_files(staging, required=required)
         if (staging / "flyover").exists():

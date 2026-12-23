@@ -19,7 +19,7 @@ import threading
 import time
 
 from Tools.CI.Sources import ci_observation as observation, web_evidence as evidence
-from Tools.CI.Sources.web_selection import FLYOVER_COMMAND, SCOPED_LINT, web_comparison
+from Tools.CI.Sources.web_selection import FLYOVER_COMMAND, SCOPED_LINT
 from Tools.repository import MOSAIC_WORKSPACE, repository_root
 
 
@@ -106,22 +106,28 @@ def verify_checkout(root, setup, env):
         timeout=10,
     )
 
-    # Rediscover every site, script and project in the checkout. The verifier
-    # independently checks which sites ran and which suites ran elsewhere.
-    inventory = set(setup["inventory"])
-    actual = web_comparison(
-        root,
-        {},
-        {},
-        full=True,
-        publication=inventory.isdisjoint(observation.PUBLICATION),
-        lint="mosaic:eslint" not in inventory,
-    )
-    from Tools.CI.Sources.web_selection import integrations
+    # Inventory is an output of routing. Its omissions cannot be evidence
+    # that another job has taken responsibility for publication or lint.
+    from Tools.CI.Sources.ci_changes import classify_diff
+    from Tools.CI.Sources.ci_routing import web_plan
 
+    scope = env["CI_VALIDATION_SCOPE"]
+    if pr and scope == "skip":
+        route = classify_diff(
+            root, setup["base"], setup["revision"], pull_request=True, checkout=checkout
+        ).selection
+    else:
+        route = {"full": "full", "candidate": "native", "mr_review": "review"}[scope]
+    actual = web_plan(
+        root,
+        base=setup["base"],
+        revision=setup["revision"],
+        checkout=checkout,
+        selection=route,
+    )
     if (
-        actual["inventory"] != setup["inventory"]
-        or sorted(integrations(setup["sites"]) & inventory) != setup["integrations"]
+        any(actual[key] != setup[key] for key in ("inventory", "sites", "integrations"))
+        or actual["assigned"] != setup["expected"]
     ):
         raise ValueError("Web inventory disagrees with checkout")
 
@@ -150,17 +156,24 @@ def hydrate(root, command):
 
 
 @contextmanager
-def mosaic_site(root, command):
-    command(
-        "./prototype",
-        "build",
-        str(MOSAIC_WORKSPACE),
-        SUBWAY_TILE_URL="https://kyleve.github.io/Stuff/subway-tile/",
-    )
+def mosaic_site(command):
     with tempfile.TemporaryDirectory() as site:
         base = Path(site) / "Stuff"
         base.mkdir()
-        (base / "subway-tile").symlink_to(root / MOSAIC_WORKSPACE / "dist")
+        command(
+            *NPM,
+            "run",
+            "build",
+            "--workspace",
+            MOSAIC,
+            "--ignore-scripts",
+            "--offline",
+            "--",
+            "--base-url",
+            "https://kyleve.github.io/Stuff/subway-tile/",
+            "--output",
+            str(base / "subway-tile"),
+        )
         handler = partial(SimpleHTTPRequestHandler, directory=site)
         with ThreadingHTTPServer(("127.0.0.1", 4398), handler) as server:
             thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -195,11 +208,7 @@ def execute(root, setup, env):
             if f"npm:{name}:{script}" in expected:
                 command(*NPM, "run", script, "--workspace", name)
     if expected.intersection(observation.PUBLICATION):
-        command(
-            *OBSERVE,
-            "unittest",
-            *(suite.removeprefix("python:") for suite in observation.PUBLICATION),
-        )
+        command(*OBSERVE, "tools", "python", CI_TOOL_GROUPS="Pages")
     if "flyover:command" in expected:
         command(
             *OBSERVE,
@@ -217,7 +226,7 @@ def execute(root, setup, env):
     for index, name in enumerate(browsers):
         label = f"browser-{index}"
         report = output / f"{label}.json"
-        site = mosaic_site(root, command) if name == MOSAIC else nullcontext({})
+        site = mosaic_site(command) if name == MOSAIC else nullcontext({})
         with site as config:
             command(
                 *NPM,

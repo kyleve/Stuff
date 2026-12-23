@@ -12,6 +12,7 @@ from Tools.CI.Sources.web_selection import (
     playwright_projects,
     web_comparison,
     web_lines,
+    workspaces,
 )
 from Tools.repository import repository_root
 
@@ -198,10 +199,30 @@ class SiteSelectionTests(unittest.TestCase):
             sorted(result["assigned"] + result["omitted"]), result["inventory"]
         )
 
+    def test_viewer_unit_edits_keep_current_export_but_compare_without_it(self):
+        examples = [
+            ("Web/Flyover/tests/load-atlas.test.ts", []),
+            (FLYOVER_CSS, list(FLYOVER)),
+            ("Apple/Shared/Flyover/Tools/Tests/flyover_test.sh", list(FLYOVER)),
+            ("Tools/Flyover/Sources/flyover_export.py", list(FLYOVER)),
+        ]
+        tools = tool_comparison(self.root, [path for path, _ in examples])
+        for path, shared in examples:
+            with self.subTest(path=path):
+                result = web_comparison(
+                    self.root, {path: {"kind": "independent"}}, tools
+                )
+                self.assertEqual(result["integrations"], list(FLYOVER))
+                self.assertEqual(result["affected_integrations"], shared)
+                self.assertIn(f"npm:{FLYOVER_SITE}:test:unit", result["assigned"])
+
     def test_cross_root_inputs_include_each_consuming_site(self):
         for path, site in (
             ("Tools/Flyover/Sources/flyover_site.py", FLYOVER_SITE),
-            ("Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py", INSTALLER_SITE),
+            (
+                "Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py",
+                INSTALLER_SITE,
+            ),
             (INSTALLER_PAGE, INSTALLER_SITE),
         ):
             result = self.select(path, kind="owned")
@@ -211,7 +232,7 @@ class SiteSelectionTests(unittest.TestCase):
                 self.assertEqual(result["worker"]["browser_workspaces"], [])
 
     def test_shared_inputs_unknowns_and_missing_graph_widen(self):
-        all_sites = [FLYOVER_SITE, INSTALLER_SITE, MOSAIC_SITE]
+        all_sites = sorted(workspaces(self.root))
         for path in (
             "Tools/Web/Sources/astro_site.py",
             "package-lock.json",
@@ -344,6 +365,55 @@ class WorkspaceDiscoveryTests(unittest.TestCase):
                 self.assertTrue(assignment_errors(tools, []))
                 self.assertIn("site:third", tools["chains"][path])
         self.assertFalse(load_declarations(self.root, start, head).suites(path))
+
+    def test_fourth_site_needs_publication_even_without_the_editor(self):
+        from Tools.CI.Sources.ci_routing import web_plan
+
+        self.write(
+            ".github/installer-apps.json",
+            '[{"id":"where","name":"Where","bundleIdentifier":"com.stuff.where"}]',
+        )
+        self.write("Tools/Pages/Tests/test_guide.py", "import unittest")
+        self.write("Tools/InstallerKit/Tests/test_catalog.py", "import unittest")
+        self.write(
+            "Web/Third/package.json",
+            json.dumps(
+                {
+                    "name": "third",
+                    "pages": "guide/",
+                    "scripts": {
+                        "check": "check",
+                        "test:unit": "node --test tests/*.test.ts",
+                        "build": "node build.mjs",
+                    },
+                }
+            ),
+        )
+        self.write("Web/Third/tests/guide.test.ts", "// unit")
+        self.write("Web/Third/build.mjs", "// assemble site")
+        base = self.commit()
+        self.write("Web/Third/src/guide.ts", "export const title = 'Welcome'")
+
+        def compare(route):
+            head = self.commit()
+            return web_plan(
+                self.root, base=base, revision=head, checkout=head, selection=route
+            )
+
+        site = compare("sites")
+        self.assertEqual(site["sites"], ["third"])
+        self.assertEqual(site["integrations"], list(PUBLICATION))
+        self.assertEqual(site["affected_integrations"], list(PUBLICATION))
+        # A brand new source has unproven modes, so tool discovery widens.
+        # Use an existing, isolated unit edit to exercise the narrow route.
+        base = self.git("rev-parse", "HEAD")
+        self.write("Web/Third/tests/guide.test.ts", "// updated")
+        self.write("Tools/InstallerKit/Tests/test_catalog.py", "# catalog")
+        self.assertEqual(compare("tools")["integrations"], list(PUBLICATION))
+        self.write("Tools/Pages/Tests/test_guide.py", "# guide")
+        combined = compare("tools")
+        self.assertFalse(combined["integrations"])
+        self.assertEqual(combined["elsewhere"], list(PUBLICATION))
 
     def test_fourth_site_is_discovered_from_the_pinned_merge(self):
         from Tools.CI.Sources.ci_routing import web_plan

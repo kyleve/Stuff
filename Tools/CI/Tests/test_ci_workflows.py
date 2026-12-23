@@ -1496,9 +1496,6 @@ fi
             json.dumps([self.github, self.continued]),
         )
         self.assertTrue(targets)
-        targets.extend(
-            suite.removeprefix("python:") for suite in ci_observation.PUBLICATION
-        )
         for target in targets:
             with self.subTest(target=target):
                 loader = unittest.TestLoader()

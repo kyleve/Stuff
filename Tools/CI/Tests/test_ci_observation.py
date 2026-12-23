@@ -170,16 +170,11 @@ class ToolObservationTests(unittest.TestCase):
             )
         self.assertFalse(ci_observation.tool_checks("Other Reports"))
 
-    def test_missing_selection_runs_all_groups_and_requires_named_publication_cases(
-        self,
-    ):
+    def test_full_run_requires_the_discovered_pages_group(self):
         self.repo.write(
-            "Tools/InstallerKit/Tests/test_installer_update_site.py",
-            "import unittest\nclass InstallerUpdateSiteTests(unittest.TestCase):\n"
-            + "".join(
-                f"    def {suite.split('.')[-1]}(self): pass\n"
-                for suite in ci_observation.PUBLICATION
-            ),
+            "Tools/Pages/Tests/test_publish.py",
+            "import unittest\nclass PageTests(unittest.TestCase):\n"
+            "    def test_empty(self): pass\n    def test_added(self): pass\n",
         )
         self.env["GITHUB_SHA"] = self.repo.commit()
         output = self.command("tools")
@@ -188,7 +183,7 @@ class ToolObservationTests(unittest.TestCase):
         self.other_steps()
         self.verify("all")
         self.verify(
-            "InstallerKit Other Reports",
+            "Pages Other Reports",
             error="unexpected invocation: snapshot-shards:check",
         )
         rows = self.results.read_text().splitlines()
@@ -196,7 +191,7 @@ class ToolObservationTests(unittest.TestCase):
         self.results.write_text("\n".join(line for line in rows if missing not in line))
         self.verify("all", error=f"unverified: {missing}")
 
-    def test_full_run_still_checks_publication_after_installer_group_disappears(self):
+    def test_full_run_still_checks_publication_after_pages_group_disappears(self):
         self.command("tools", "python")
         self.command("tools", "ruby")
         self.other_steps()

@@ -33,6 +33,6 @@ mise exec -- npm run build --workspace my-guide -- \
   --base-url https://kyleve.github.io/Stuff/guide/ --output /path/to/new-guide
 ```
 
-Write a nonempty `index.html` and regular assets under the requested destination. Resolve links against the supplied URL. A custom domain can put the same guide under `/guide/`. Test both forms. A build uses installed dependencies and receives no publication token or catalog.
+Write a nonempty `index.html` and regular assets under the requested destination. Resolve links against the supplied URL. Pages checks local script, stylesheet and image references in the emitted HTML. It leaves navigation links and external assets alone. A custom domain can put the same guide under `/guide/`. Test both forms. A build uses installed dependencies and receives no publication token or catalog.
 
 Run `python3 -m Tools.Testing.tool_tests --group Pages` for assembly and publication tests. These use temporary sites, local catalogs and simulated GitHub releases.

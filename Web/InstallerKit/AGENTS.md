@@ -13,7 +13,7 @@ and the [repository rules](../../AGENTS.md).
   Keep installation links tied to the validated HTTPS manifest URL.
 - Distinguish preparing, failed, unpublished, and retired channels. Progress links must use Python's validated workflow URL; only active published releases can render install actions.
 - Render app names and commit subjects as escaped text. Never pass catalog text to `set:html`.
-- Build through `../../Tools/InstallerKit/Sources/installer_update_site.py`. Publish its complete output as one Pages artifact.
+- Use the [workspace build](README.md#production-build) for the installer. Keep previews and snapshots independent of [Pages](../../Tools/Pages/README.md) and the other sites.
   Keep generated files isolated so previews and snapshot builds can run concurrently.
 - Share fixture catalogs with `../../Tools/InstallerKit/Tests/Fixtures/installer_update_fixtures.py`.
   Snapshots must consume the production build, including its emitted CSS and artwork.

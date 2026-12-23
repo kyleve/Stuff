@@ -84,7 +84,7 @@ def python_suite(root, files):
     return suite, expected
 
 
-def _python(root, files, list_only, resultclass):
+def _python(root, files, list_only):
     suite, expected = python_suite(root, files)
     if list_only:
         for name, source in expected.items():
@@ -93,7 +93,7 @@ def _python(root, files, list_only, resultclass):
 
     passed = []
 
-    class Results(resultclass):
+    class Results(unittest.TextTestResult):
         def addSuccess(self, test):
             passed.append(test.id())
             super().addSuccess(test)
@@ -107,6 +107,11 @@ def _python(root, files, list_only, resultclass):
     observed = Counter(completed + [test.id() for test, _ in result.skipped])
     if observed != Counter(expected.keys()):
         raise ValueError("Python tool test results differ from discovery")
+    # Pages is also a required integration suite on the web worker. An
+    # unrelated passing case cannot substitute for a skipped publication.
+    for name, source in expected.items():
+        if source["group"] == "Pages" and name not in passed:
+            raise ValueError(f"Required Pages test did not pass: {name}")
     missing = set(files.values()) - {expected[name]["group"] for name in completed}
     if missing:
         raise ValueError(f"All Python tests skipped in {', '.join(sorted(missing))}")
@@ -128,13 +133,13 @@ def _ruby(root, files, list_only):
     ).returncode
 
 
-def run(root, files, *, list_only=False, resultclass=unittest.TextTestResult):
+def run(root, files, *, list_only=False):
     """Run the discovered files and verify each case before reporting success."""
     python = {path: group for path, group in files.items() if path.endswith(".py")}
     ruby = {path: group for path, group in files.items() if path.endswith(".rb")}
     if not files or len(python) + len(ruby) != len(files):
         raise ValueError("Expected Python or Ruby tool tests")
-    if python and _python(root, python, list_only, resultclass):
+    if python and _python(root, python, list_only):
         return 1
     return _ruby(root, ruby, list_only) if ruby else 0
 

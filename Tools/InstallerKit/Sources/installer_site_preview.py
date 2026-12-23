@@ -1,19 +1,16 @@
 """Run Astro with the deterministic catalogs used by the install-site snapshots."""
 
 import argparse
-from pathlib import Path
 import subprocess
 import sys
-import tempfile
 
 from Tools.InstallerKit.Sources.installer_site_data import prepare_site
 from Tools.InstallerKit.Sources.installer_update_site import (
     ASTRO_ROOT,
-    BUILD_ROOT,
     build_astro,
     stage_input,
 )
-from Tools.Web.Sources.astro_site import astro_command
+from Tools.Web.Sources.astro_site import astro_command, build_directory
 
 from Tools.InstallerKit.Tests.Fixtures.installer_update_fixtures import (
     site_scenarios,
@@ -32,11 +29,7 @@ def main(argv=None):
         parser.error("--port must be between 1 and 65535")
     try:
         prepared = prepare_site(site_scenarios()[args.fixture], REPO, FEED_URL)
-        BUILD_ROOT.mkdir(exist_ok=True)
-        with tempfile.TemporaryDirectory(
-            prefix="preview-", dir=BUILD_ROOT
-        ) as temporary:
-            workspace = Path(temporary)
+        with build_directory(ASTRO_ROOT) as workspace:
             environment = stage_input(prepared, workspace)
             output = workspace / "site"
             if args.mode == "preview":
@@ -59,7 +52,7 @@ def main(argv=None):
                     "--outDir",
                     str(output),
                 ),
-                cwd=ASTRO_ROOT,
+                cwd=workspace,
                 env=environment,
             )
             return (

@@ -189,8 +189,11 @@ class Graph(NativeGraph):
                     entry.setdefault("redundant", []).append([key, name])
                 required.update(names & REGION_COMMANDS.keys())
             if path not in non_docs and not required:
-                ignored.append(path)
-                entry["kind"] = "documentation"
+                if extra:
+                    entry["kind"] = "independent"
+                else:
+                    ignored.append(path)
+                    entry["kind"] = "documentation"
                 continue
             if PurePosixPath(path).name == ".ciconfig":
                 entry["kind"] = "policy"
@@ -418,6 +421,8 @@ def local_site_checks(sites: dict, web: dict | None, trace: dict) -> set[str]:
     """Plain ./test runs Astro and units once per site. Browser projects stay in CI."""
     selected = sites if web is None or web["full"] else web["sites"]
     checks = {"site " + sites[name]["path"] for name in selected}
+    if web and "flyover:command" in web.get("integrations", []):
+        checks.add("flyover command")
     # The native graph can still identify the renderer with a broken npm manifest.
     if any(entry.get("generated") == INSTALLER_HTML for entry in trace.values()):
         checks.add(f"site {INSTALLER_WORKSPACE}")
@@ -591,7 +596,7 @@ def _select(
     suites = {}
     sites = {}
     try:
-        sites = workspaces(root)
+        sites = workspaces(root, revision=revision)
         for site, data in sites.items():
             for path, entry in trace.items():
                 if path.startswith(data["path"] + "/"):
@@ -618,6 +623,7 @@ def _select(
                     trace,
                     revision=revision,
                     full=audit or bool(errors or fallback or model_fallback),
+                    packages=sites,
                 )
             )
     except (

@@ -140,5 +140,5 @@ def web_plan(root, *, base, revision, checkout, selection):
         reused=selection == "reused",
         lint=flags["run_lint"] == "true",
         publication=flags["run_tools"] == "true"
-        and (groups == "all" or "InstallerKit" in groups.split()),
+        and (groups == "all" or "Pages" in groups.split()),
     )

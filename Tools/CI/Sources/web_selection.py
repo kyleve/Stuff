@@ -81,7 +81,6 @@ def playwright_projects(root: Path, *, revision=None) -> dict[str, tuple[str, ..
 
 
 def _required(packages, projects):
-    from Tools.CI.Sources.ci_observation import PUBLICATION
     from Tools.CI.Sources.web_evidence import PACKAGE
 
     required = {}
@@ -105,7 +104,7 @@ def _required(packages, projects):
         ):
             raise ValueError(f"Missing workspace validation: {name!r}")
         if name == "stuff-subway-mosaic":
-            suites.extend((*PUBLICATION, *SCOPED_LINT))
+            suites.extend(SCOPED_LINT)
         required[name] = suites
     if not required:
         raise ValueError("Missing web validation inventory")
@@ -165,11 +164,16 @@ def _consumers(trace, tools, packages):
     return chains, sorted(reasons)
 
 
-def integrations(sites):
-    """An integration can have several producers but only one assignment."""
-    from Tools.CI.Sources.ci_observation import FLYOVER
+def integrations(sites, published):
+    """Count shared checks once, even if several selected sites contribute."""
+    from Tools.CI.Sources.ci_observation import FLYOVER, PUBLICATION
 
-    return set(FLYOVER) if "stuff-flyover-site" in sites else set()
+    shared = set()
+    if "stuff-flyover-site" in sites:
+        shared.update(FLYOVER)
+    if set(sites).intersection(published):
+        shared.update(PUBLICATION)
+    return shared
 
 
 def web_comparison(
@@ -181,17 +185,22 @@ def web_comparison(
     full=False,
     reused=False,
     publication=False,
+    packages=None,
     lint=False,
 ):
     """Project an independently computed union onto zero or one proposed worker."""
     from Tools.CI.Sources.ci_observation import PUBLICATION
     from Tools.CI.Sources.ci_suites import _command
-    from Tools.CI.Sources.web_evidence import JOB, WORKFLOW, VERSION
+    from Tools.CI.Sources.web_evidence import INTEGRATION, JOB, WORKFLOW, VERSION
 
     if not all(type(flag) is bool for flag in (full, reused, publication, lint)):
         raise ValueError("Expected explicit web ownership flags")
-    read = _reader(root, revision)
-    packages = web_workspaces(read)
+    from Tools.Pages.Sources.sites import publication_sites
+    from Tools.repository import workspace_test
+
+    if packages is None:
+        packages = workspaces(root, revision=revision)
+    published = publication_sites(packages)
     projects = _projects(packages)
     required = _required(packages, projects)
     if reused and (full or trace or tools):
@@ -214,17 +223,25 @@ def web_comparison(
         elsewhere.update(SCOPED_LINT)
     # The active policy still runs the export on test-only viewer edits.
     # Compare the narrower production boundary without dropping a check.
-    shared = integrations(sites) - elsewhere
+    shared = integrations(sites, published)
     assigned_by_step = {site: set(required[site]) - elsewhere for site in sites}
-    assigned_by_step["integration"] = shared
+    assigned_by_step[INTEGRATION] = shared - elsewhere
     inventory = (
         {suite for suites in required.values() for suite in suites}
-        | integrations(required)
+        | integrations(required, published)
     ) - elsewhere
     assigned = set().union(*assigned_by_step.values())
-    selected = {suite for site in sites for suite in required[site]} | integrations(
-        sites
-    )
+    selected = {suite for site in sites for suite in required[site]} | shared
+    # Compare the future production-only rule without changing validation yet.
+    # A test that is also read by a production site is still a production input.
+    production = {
+        site
+        for path, reached in chains.items()
+        for site in reached
+        if not workspace_test(path)
+        or not path.startswith(packages[site]["path"] + "/tests/")
+    }
+    affected = shared if full or fallback else integrations(production, published)
     rows = [
         {
             "provider": "circleci",
@@ -239,7 +256,8 @@ def web_comparison(
     ]
     return {
         "version": VERSION,
-        "integrations": sorted(shared),
+        "integrations": sorted(shared - elsewhere),
+        "affected_integrations": sorted(affected),
         "sites": sites,
         "full": full or bool(fallback),
         "inventory": sorted(inventory),

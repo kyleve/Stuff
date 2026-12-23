@@ -4,11 +4,11 @@ import argparse
 import os
 from pathlib import Path
 import sys
-import tempfile
 from urllib.parse import urlsplit
 
 from Tools.repository import MOSAIC_WORKSPACE, repository_root
 from Tools.Web.Sources.astro_site import (
+    build_directory,
     build_environment,
     run_build,
     site_files,
@@ -32,10 +32,7 @@ def build(base_url, output):
     if os.path.lexists(output):
         raise ValueError("Site output directory must not exist")
     project = repository_root(__file__) / MOSAIC_WORKSPACE
-    build_root = project / ".build"
-    build_root.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="render-", dir=build_root) as temporary:
-        workspace = Path(temporary)
+    with build_directory(project) as workspace:
         stage_workspace(project, workspace)
         environment = {
             **build_environment(),

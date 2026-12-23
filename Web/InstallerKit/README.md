@@ -52,10 +52,10 @@ Dependency installation needs network access. Rendering and fixture previews wor
 
 ## Production build
 
-The existing Python command remains the publication entry point:
+From the repository root, build the installer from a local catalog into a new directory.
 
 ```bash
-python3 -m Tools.InstallerKit.Sources.installer_update_site \
+mise exec -- npm run build --workspace stuff-installer-site -- \
   --catalog /path/to/updates.json \
   --repository kyleve/Stuff \
   --feed-url https://kyleve.github.io/Stuff/updates.json \
@@ -64,7 +64,8 @@ python3 -m Tools.InstallerKit.Sources.installer_update_site \
 
 The output directory must not exist. Its parent directory must exist.
 Input validation and the Astro build complete before the command exposes the output directory.
-The build includes `updates.json`, exact-build manifests, artwork, CSS, HTML and the [Station Type editor](../SubwayMosaic/README.md) under `subway-tile/`.
+The output contains only installer HTML, CSS, artwork, exact-build manifests and `updates.json`.
+The workspace previously built Station Type as well. Callers that need `subway-tile/` now use [Pages assembly](../../Tools/Pages/README.md) with the same four arguments.
 The feed URL supplies the deployment base path. Custom domains can use `/`.
 The library lives at `apps/` relative to that base. The build leaves the site root without an index page.
 App, channel, manifest and catalog paths stay the same.
@@ -83,7 +84,8 @@ Inactive channels with no published history or progress show **No build yet**. P
 Pages are static: refresh after deployment to see changed status or a newly published build.
 
 `../../Tools/InstallerKit/Sources/installer_site_data.py` validates identities and releases, then prepares assets and manifests.
-`../../Tools/InstallerKit/Sources/installer_update_site.py` builds the installer and Station Type in separate Astro workspaces, then stages their output together. A failed build leaves the previous deployment in place. The Pages workflow adds Flyover before it uploads the site.
+`../../Tools/InstallerKit/Sources/installer_update_site.py` renders the installer for the workspace build, Pages assembly and snapshots.
+The [workflow](../../.github/workflows/installer-pages.yml) assembles the registered sites, adds Flyover from published releases and uploads the complete deployment only after every contribution succeeds.
 `../../Tools/InstallerKit/Sources/installer_site_preview.py` supplies fixture data to the same templates.
 The build uses the Node version in the root `.mise.toml` and dependencies in the root `package-lock.json`.
 Flyover shares this toolchain through `Tools/Web/Sources/astro_site.py`. The sites retain separate configurations, data, and outputs.
@@ -97,7 +99,7 @@ From the repository root:
 
 ```bash
 mise exec -- npm run check --workspaces --if-present
-python3 -m unittest discover -s Tools/Tests -p 'test_installer*.py'
+python3 -m Tools.Testing.tool_tests --group InstallerKit --group Pages
 ./test ToolsSnapshotTests --review
 ```
 

@@ -446,7 +446,11 @@ if [ "$RUN_HOST_TESTS" = true ]; then
     flyover_units_run=false
     for site in ${SITES[@]+"${SITES[@]}"}; do
         echo "==> Checking and testing $site"
-        ./prototype check "$site"
+        if [ -f "$site/astro.config.mjs" ]; then
+            ./prototype check "$site"
+        else
+            mise exec -- npm run check --workspace "$site"
+        fi
         mise exec -- npm run test:unit --workspace "$site"
         if [ "$site" = Web/Flyover ]; then flyover_units_run=true; fi
     done

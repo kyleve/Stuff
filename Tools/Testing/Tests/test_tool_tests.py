@@ -170,6 +170,14 @@ class ToolDiscoveryTests(unittest.TestCase):
                 )
                 self.command(error="results differ from discovery")
 
+    def test_publication_must_complete_each_discovered_case(self):
+        self.write("Tools/Pages/Tests/test_good.py", PYTHON)
+        self.write(
+            "Tools/Pages/Tests/test_publish.py",
+            PYTHON.replace("print(__name__)", 'self.skipTest("no catalog")'),
+        )
+        self.command("--group", "Pages", error="Required Pages test did not pass")
+
     def test_skipped_group_cannot_hide_behind_success_in_another_group(self):
         self.write("Tools/Tests/test_good.py", PYTHON)
         self.write(

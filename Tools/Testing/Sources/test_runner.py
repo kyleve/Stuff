@@ -305,16 +305,26 @@ def execution_checks(report):
     from Tools.CI.Sources.ci_routing import group_names
 
     checks = dict.fromkeys(report["independent_checks"])
+    info = report["explanation"]
+    groups = set()
     if TOOL_CHECKS.intersection(checks):
-        tools = report["explanation"].get("tools")
+        tools = info.get("tools")
         # A wide Swift selection can still have proven, narrower tool readers.
-        broad = report["explanation"].get("baseline") in {"full", "nightly"}
+        broad = info.get("baseline") in {"full", "nightly"}
         selection = group_names(tools) if tools and not broad else "all"
         if selection != ":empty":
-            yield "check:tool groups"
-            if selection != "all":
-                for group in selection.split():
-                    yield "group:" + group
+            groups.update(selection.split())
+    # A site-only edit has no Tool Tests job. Run any groups assigned to
+    # the web worker locally in the same invocation as the tool readers.
+    web = info.get("web", {})
+    for suite in (*web.get("integrations", []), *web.get("elsewhere", [])):
+        if suite.startswith("python:group:"):
+            groups.add(suite.removeprefix("python:group:"))
+    if groups:
+        yield "check:tool groups"
+        if "all" not in groups:
+            for group in sorted(groups):
+                yield "group:" + group
     for check in checks:
         if check not in TOOL_CHECKS:
             yield "check:" + check

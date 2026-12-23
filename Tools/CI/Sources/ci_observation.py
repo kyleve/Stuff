@@ -18,10 +18,7 @@ from Tools.repository import repository_root
 FLYOVER = ("flyover:command",)
 HOST = ("attribution:generator", "backup:upgrader", "PeriscopeMacrosTests")
 ARCHITECTURE = ("architecture:config", "architecture:rules", "architecture:lint")
-PUBLICATION = (
-    "python:Tools.InstallerKit.Tests.test_installer_update_site.InstallerUpdateSiteTests.test_published_catalog_command_builds_an_empty_site_before_first_publication",
-    "python:Tools.InstallerKit.Tests.test_installer_update_site.InstallerUpdateSiteTests.test_editor_uses_the_feed_directory_on_a_custom_domain",
-)
+PUBLICATION = ("python:group:Pages",)
 
 # A single command is already observed by Actions. Wrappers below additionally
 # require each assigned child from the runner.
@@ -74,7 +71,6 @@ def by_step(root, flags, *, verify_tools=False):
         ],
         "Python and Ruby tool tests": [
             "python:Tools/Tests",
-            *PUBLICATION,
             "ruby:Tools/Tests",
         ],
         "Check tool inputs": list(tool_checks(selection, job="test-tools")),
@@ -99,11 +95,9 @@ def by_step(root, flags, *, verify_tools=False):
             suites = _group_ids(selected, language)
             if verify_tools and not suites:
                 suites.append(f"{language}:empty")
-            # A deleted publication test cannot erase its own obligation.
-            if language == "python" and (
-                selection == "all" or "InstallerKit" in files.values()
-            ):
-                suites.extend(PUBLICATION)
+            # Full discovery must not quietly lose a whole publication group.
+            if language == "python" and selection == "all":
+                suites.extend(set(PUBLICATION) - set(suites))
             children["Python and Ruby tool tests"].extend(suites)
     enabled = step_flags(flags)
     steps = catalog()["steps"]
@@ -214,27 +208,6 @@ def verify_job(root, env, *, models=None):
 
 
 def run_tests(args, env, *, tools=False):
-    """Use the same fully qualified IDs for named and grouped cases."""
-
-    class Results(unittest.TextTestResult):
-        def startTest(self, test):
-            super().startTest(test)
-            self.status = "failure"
-
-        def addSuccess(self, test):
-            super().addSuccess(test)
-            self.status = "success"
-
-        def addSkip(self, test, reason):
-            super().addSkip(test, reason)
-            self.status = "skipped"
-
-        def stopTest(self, test):
-            super().stopTest(test)
-            suite = f"python:{test.id()}"
-            if suite in PUBLICATION:
-                record(suite, self.status, env)
-
     if tools:
         from Tools.Testing.Sources import tool_tests
 
@@ -249,7 +222,7 @@ def run_tests(args, env, *, tools=False):
 
         # Both language runners reconcile completed case IDs against their
         # input files before we attest that a group finished successfully.
-        status = tool_tests.run(root, selected, resultclass=Results)
+        status = tool_tests.run(root, selected)
         for suite in _group_ids(selected, language):
             record(suite, "failure" if status else "success", env)
         return status
@@ -258,7 +231,6 @@ def run_tests(args, env, *, tools=False):
         module=None,
         argv=["unittest", *args],
         exit=False,
-        testRunner=unittest.TextTestRunner(resultclass=Results),
     )
     result = program.result
     status = int(not result.wasSuccessful() or result.testsRun == len(result.skipped))
@@ -337,8 +309,8 @@ def main(args, env):
         return verify_job(repository_root(__file__), env, models=args)
     if mode == "tools" and not args:
         return run_tool_languages(env)
-    if mode in {"tools", "unittest"}:
-        return run_tests(args, env, tools=mode == "tools")
+    if mode == "tools":
+        return run_tests(args, env, tools=True)
     if mode == "run":
         suite, *command = args
         if not command:

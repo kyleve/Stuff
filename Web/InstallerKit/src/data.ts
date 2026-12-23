@@ -4,7 +4,7 @@ import { parseSite, type App, type Channel, type ActiveChannel } from './site-da
 export type { Release, ActiveChannel, BuildStatus, ProgressChannel, Channel, App, Site } from './site-data.ts';
 
 const path = process.env.INSTALLER_SITE_DATA;
-if (!path) throw new Error('Build through installer_update_site.py, or use npm run dev for fixture data.');
+if (!path) throw new Error('Run npm run build --workspace stuff-installer-site -- --help for build options or npm run dev for fixture data.');
 export const site = parseSite(JSON.parse(readFileSync(path, 'utf8')));
 
 export const appsURL = site.basePath + 'apps/';

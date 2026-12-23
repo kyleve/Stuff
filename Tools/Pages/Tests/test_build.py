@@ -119,7 +119,7 @@ if (base !== '--base-url' || output !== '--output' || process.argv.length !== 6)
 if (Object.values(process.env).includes('fixture-secret')) throw Error('unexpected credential');
 mkdirSync(directory);
 writeFileSync(directory + '/guide.css', 'body {}');
-writeFileSync(directory + '/index.html', '<link href="' + new URL(url).pathname + 'guide.css">');
+writeFileSync(directory + '/index.html', '<link rel="stylesheet" href="' + new URL(url).pathname + 'guide.css">');
 """)
 
     def invoke(self, value=EMPTY, feed=FEED_URL):
@@ -243,7 +243,8 @@ import { mkdirSync, writeFileSync, truncateSync } from 'node:fs';
 const directory = process.argv.at(-1);
 mkdirSync(directory);
 writeFileSync(directory + '/index.html', 'guide');
-truncateSync(directory + '/index.html', 999999999);
+writeFileSync(directory + '/payload.bin', '');
+truncateSync(directory + '/payload.bin', 999999999);
 """)
         status, _, errors = self.invoke()
         self.assertEqual(status, 0, errors)
@@ -341,10 +342,84 @@ const dir = process.argv.at(-1);
                 self.assertFalse(self.output.exists())
                 self.assertEqual(list(self.root.glob("static-site-*")), [])
 
+    def test_missing_or_misplaced_local_assets_abort_an_otherwise_successful_build(
+        self,
+    ):
+        for asset in (
+            '<script src="/Stuff/guide/missing.js"></script>',
+            '<link rel="stylesheet" href="./missing.css?v=1">',
+            '<img src="/guide/icon.svg">',
+            '<img src="https://fixture.github.io/Stuff/guide/missing.png">',
+            '<source srcset="icon.svg 1x, missing.svg 2x">',
+        ):
+
+            def render(root, name, url, output):
+                output.mkdir()
+                (output / "icon.svg").write_text("<svg/>")
+                (output / "index.html").write_text(asset)
+
+            with (
+                self.subTest(asset=asset),
+                patch.object(
+                    build,
+                    "render_site",
+                    return_value={"apps/index.html": b"app", "updates.json": b"{}"},
+                ),
+                patch.object(build, "build_workspace", side_effect=render),
+            ):
+                status, _, errors = self.invoke()
+                self.assertEqual(status, 1)
+                self.assertIn("Missing or misplaced asset", errors)
+                self.assertFalse(self.output.exists())
+
+    def test_nested_pages_resolve_relative_assets_and_allow_external_links(self):
+        def render(root, name, url, output):
+            (output / "chapter").mkdir(parents=True)
+            (output / "index.html").write_text('<a href="/Stuff/apps/">Apps</a>')
+            (output / "icon.svg").write_text("<svg/>")
+            (output / "chapter/index.html").write_text("""
+<img src="../icon.svg?v=1#symbol" srcset="data:image/png;base64,AAA 1x, ../icon.svg 2x">
+<link rel="stylesheet" href="https://cdn.example/site.css">
+<script src="//assets.example/loader.js"></script>
+""")
+
+        with (
+            patch.object(
+                build,
+                "render_site",
+                return_value={"apps/index.html": b"app", "updates.json": b"{}"},
+            ),
+            patch.object(build, "build_workspace", side_effect=render),
+        ):
+            status, _, errors = self.invoke()
+        self.assertEqual(status, 0, errors)
+        self.assertTrue((self.output / "guide/chapter/index.html").exists())
+
+    def test_missing_installer_stylesheet_stops_before_any_workspace(self):
+        files = {
+            "apps/index.html": b'<link rel="stylesheet" href="/Stuff/_astro/missing.css">',
+            "updates.json": b"{}",
+        }
+        with (
+            patch.object(build, "render_site", return_value=files),
+            patch.object(build, "build_workspace") as render,
+        ):
+            status, _, errors = self.invoke()
+        self.assertEqual(status, 1)
+        self.assertIn("missing.css", errors)
+        self.assertFalse(self.output.exists())
+        render.assert_not_called()
+
     def test_installer_collision_is_detected_before_running_the_workspace(self):
         with (
             patch.object(
-                build, "render_site", return_value={"guide/index.html": b"existing"}
+                build,
+                "render_site",
+                return_value={
+                    "apps/index.html": b"app",
+                    "updates.json": b"{}",
+                    "guide/index.html": b"existing",
+                },
             ),
             patch.object(build, "build_workspace") as render,
         ):

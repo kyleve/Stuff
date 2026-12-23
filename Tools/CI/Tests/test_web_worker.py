@@ -14,10 +14,11 @@ from unittest import mock
 from uuid import uuid4
 
 from Tools.CI.Sources import ci_observation, web_evidence, web_worker
+from Tools.CI.Sources.ci_changes import classify_diff
+from Tools.CI.Sources.ci_routing import web_plan
 from Tools.CI.Tests.ci_test_support import GitRepository
 from Tools.CI.Sources.web_selection import (
     playwright_projects,
-    web_comparison,
     workspaces,
 )
 from Tools.repository import repository_root
@@ -60,24 +61,12 @@ class WebWorkerTests(unittest.TestCase):
         cls.png = cls.root / web_worker.SNAPSHOTS.replace("*", "reference")
         cls.png.parent.mkdir(parents=True)
         cls.png.write_bytes(b"\x89PNG\r\n\x1a\n")
-        revision = repo.commit()
-        tree = repo.git("rev-parse", "HEAD^{tree}")
-        merge = repo.git(
-            "commit-tree", tree, "-p", repo.base, "-p", revision, "-m", "merge"
+        repo.write(
+            ".github/installer-apps.json",
+            '[{"id":"where","name":"Where","bundleIdentifier":"com.stuff.where"}]',
         )
-        repo.git("checkout", "--detach", merge)
-        cls.identity = dict(
-            repository="owner/repo",
-            event="pull_request",
-            pr="9",
-            base=repo.base,
-            revision=revision,
-            tree=tree,
-            config=revision,
-            policy="v1",
-            pipeline_id=str(uuid4()),
-            setup_job_id=str(uuid4()),
-        )
+        cls.base = repo.commit()
+        cls.repo = repo
         # Preserve npm's nested result by calling the real script shell.
         mise = cls.temp / "mise"
         mise.write_text("""#!/bin/bash
@@ -94,6 +83,45 @@ fi
         self.out = Path(tempfile.mkdtemp(dir=self.temp)) / "comparison"
         self.assignment = self.out.parent / "web-assignment.json"
         self.select("stuff-installer-site")
+
+    def select(self, site=None):
+        repo = self.repo
+        repo.git("checkout", "--detach", self.base)
+        path = (
+            workspaces(self.root)[site]["path"] + "/src/page.ts"
+            if site
+            else "package-lock.json"
+        )
+        repo.write(path, "// publication input")
+        revision = repo.commit()
+        tree = repo.git("rev-parse", "HEAD^{tree}")
+        merge = repo.git(
+            "commit-tree", tree, "-p", self.base, "-p", revision, "-m", "merge"
+        )
+        repo.git("checkout", "--detach", merge)
+        route = classify_diff(
+            self.root, self.base, revision, pull_request=True, checkout=merge
+        )
+        preview = web_plan(
+            self.root,
+            base=self.base,
+            revision=revision,
+            checkout=merge,
+            selection=route.selection,
+        )
+        self.setup = web_evidence.assignment(
+            preview,
+            repository="owner/repo",
+            event="pull_request",
+            pr="9",
+            base=self.base,
+            revision=revision,
+            tree=tree,
+            config=revision,
+            policy="v1",
+            pipeline_id=str(uuid4()),
+            setup_job_id=str(uuid4()),
+        )
         self.env = web_evidence.worker_identity(self.setup, str(uuid4()), str(uuid4()))
         self.env.pop("CI_WEB_TREE")
         self.env.update(
@@ -101,29 +129,23 @@ fi
             TMPDIR=str(self.temp),
             CIRCLECI="true",
             CI_EVENT="pull_request",
+            CI_VALIDATION_SCOPE="full"
+            if not site
+            else "candidate"
+            if route.run_native
+            else "skip",
             CI_HEAD_SHA=self.setup["revision"],
             CI_PR_NUMBER="9",
             CI_BASE_SHA=self.setup["base"],
         )
 
-    def select(self, site=None, **flags):
-        preview = web_comparison(self.root, {}, {}, full=True, **flags)
-        if site:
-            from Tools.CI.Sources.web_selection import integrations
-
-            shared = integrations([site]) & set(preview["inventory"])
-            preview["integrations"] = sorted(shared)
-            rows = [
-                row
-                for row in preview["proposed"]
-                if row["step"] == site or row["suite"] in shared
-            ]
-            preview.update(
-                sites=[site],
-                proposed=rows,
-                assigned=sorted(row["suite"] for row in rows),
-            )
-        self.setup = web_evidence.assignment(preview, **self.identity)
+    def test_deleting_the_pages_group_cannot_claim_coverage_elsewhere(self):
+        self.select(web_worker.MOSAIC)
+        for key in ("inventory", "integrations", "expected"):
+            self.setup[key].remove("python:group:Pages")
+        self.assertEqual(self.invoke(), 1)
+        self.assertIn("inventory disagrees", self.errors.getvalue())
+        self.assertFalse((self.out / "commands").exists())
 
     def invoke(self, *, started=None):
         self.assignment.write_text(json.dumps(self.setup))
@@ -239,8 +261,14 @@ fi
         finally:
             self.png.write_bytes(reference)
 
-    def test_one_install_with_a_scoped_fourth_site_and_original_site_setup(self):
-        self.select()
+    def test_editor_runs_publication_once_when_tool_tests_is_not_assigned(self):
+        self.select(web_worker.MOSAIC)
+        calls = self.run_assigned()
+        commands = [args for args, _ in calls]
+        self.assertEqual(commands.count((*web_worker.OBSERVE, "tools", "python")), 1)
+        self.assertEqual(self.record["executed"].count("python:group:Pages"), 1)
+
+    def run_assigned(self):
         projects = playwright_projects(self.root)
         calls = []
 
@@ -255,7 +283,8 @@ fi
                 Path(overrides["PLAYWRIGHT_JSON_OUTPUT_FILE"]).write_text(
                     json.dumps({"specs": [{"id": "test", "tests": tests}]})
                 )
-            elif "unittest" in args:
+            elif "tools" in args:
+                self.assertEqual(overrides["CI_TOOL_GROUPS"], "Pages")
                 for suite in ci_observation.PUBLICATION:
                     ci_observation.record(suite, "success", env)
             elif args[: len(web_worker.OBSERVE)] == web_worker.OBSERVE:
@@ -263,6 +292,13 @@ fi
                 ci_observation.record(suite, "success", env)
                 if suite == "flyover:command":
                     self.assertEqual(overrides["FLYOVER_UNITS_IN_WEB_JOB"], "true")
+            elif "build" in args:
+                self.assertEqual(args[args.index("--workspace") + 1], web_worker.MOSAIC)
+                self.assertEqual(
+                    args[args.index("--base-url") + 1],
+                    "https://kyleve.github.io/Stuff/subway-tile/",
+                )
+                self.assertEqual(Path(args[-1]).parts[-2:], ("Stuff", "subway-tile"))
             elif "--workspace" in args:
                 ci_observation.record(f"npm:{args[-1]}:{args[-3]}", "success", env)
 
@@ -272,8 +308,15 @@ fi
         ):
             self.assertEqual(self.invoke(), 0, self.errors.getvalue())
         self.assertEqual(self.record["executed"], self.setup["expected"])
+        return calls
+
+    def test_one_install_with_a_scoped_fourth_site_and_original_site_setup(self):
+        self.select()
+        calls = self.run_assigned()
         commands = [args for args, _ in calls]
+        self.assertNotIn("python:group:Pages", self.record["executed"])
         self.assertEqual(commands.count((*web_worker.NPM, "ci")), 1)
+        self.assertEqual(sum("build" in args for args in commands), 1)
         self.assertEqual(
             commands.count(
                 (
@@ -294,13 +337,16 @@ fi
         browser = [(args, env) for args, env in calls if "test:browser" in args]
         self.assertEqual(
             [args[args.index("--workspace") + 1] for args, _ in browser],
-            ["@example/fourth", web_worker.FLYOVER, web_worker.MOSAIC],
+            sorted(playwright_projects(self.root)),
         )
         self.assertEqual(
-            browser[-1][1]["MOSAIC_URL"], "http://127.0.0.1:4398/Stuff/subway-tile/"
+            next(
+                env["MOSAIC_URL"] for args, env in browser if web_worker.MOSAIC in args
+            ),
+            "http://127.0.0.1:4398/Stuff/subway-tile/",
         )
         reports = {Path(env["PLAYWRIGHT_JSON_OUTPUT_FILE"]) for _, env in browser}
-        self.assertEqual(len(reports), 3)
+        self.assertEqual(len(reports), len(browser))
         self.assertTrue(all(report.parent == self.out for report in reports))
         for args, _ in browser:
             self.assertIn("--workers=2", args)

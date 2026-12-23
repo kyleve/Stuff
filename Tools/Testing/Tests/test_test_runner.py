@@ -82,6 +82,32 @@ class TestRunnerTests(unittest.TestCase):
             ["check:tool groups", "check:region:gis"], list(execution_checks(report))
         )
 
+    def test_local_publication_is_a_single_group_even_for_a_site_only_change(self):
+        info = {"web": {"integrations": ["python:group:Pages"]}}
+        report = {"explanation": info, "independent_checks": ["site Web/Guide"]}
+        self.assertEqual(
+            list(execution_checks(report)),
+            ["check:tool groups", "group:Pages", "check:site Web/Guide"],
+        )
+        info["web"] = {"elsewhere": ["python:group:Pages", "mosaic:eslint"]}
+        report["independent_checks"].append("architecture")
+        self.assertEqual(
+            list(execution_checks(report)),
+            [
+                "check:tool groups",
+                "group:Pages",
+                "check:site Web/Guide",
+                "check:architecture",
+            ],
+        )
+        report["independent_checks"].remove("architecture")
+        report["independent_checks"].append("tool groups")
+        info["baseline"] = "full"
+        self.assertEqual(
+            list(execution_checks(report)),
+            ["check:tool groups", "check:site Web/Guide"],
+        )
+
     def test_local_sites_distinguish_empty_assignments_from_lost_evidence(self):
         from Tools.Testing.Sources.test_selection import local_site_checks
 
@@ -579,7 +605,7 @@ class ModuleSelectionTests(SelectionCommandFixture):
         self.assertIn("global test/build input: .mise.toml", result.stderr)
         commands = self.fixture.command_log()
         for site in workspaces:
-            self.assertEqual(1, commands.count(f"prototype check {site}"))
+            self.assertEqual(1, commands.count(f"check --workspace {site}"))
             self.assertEqual(1, commands.count(f"test:unit --workspace {site}"))
         self.assertNotIn("test:browser", commands)
         self.assertIn("-scheme StuffSnapshotTests", commands)
@@ -596,7 +622,7 @@ class ModuleSelectionTests(SelectionCommandFixture):
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertEqual(1, result.stdout.count("shell units delegated: true"))
         commands = self.fixture.command_log()
-        self.assertEqual(1, commands.count("prototype check Web/Flyover"))
+        self.assertEqual(1, commands.count("check --workspace Web/Flyover"))
         self.assertEqual(1, commands.count("test:unit --workspace Web/Flyover"))
 
     def test_site_edits_alone_also_run_their_tool_readers(self):
@@ -658,7 +684,7 @@ class ModuleSelectionTests(SelectionCommandFixture):
             commands = self.fixture.command_log()
             self.assertEqual(1, commands.count("weekly_test.rb"))
             self.assertEqual(
-                int(mixed), commands.count("prototype check Web/InstallerKit")
+                int(mixed), commands.count("check --workspace Web/InstallerKit")
             )
             self.assertEqual(
                 int(mixed), commands.count("test:unit --workspace Web/InstallerKit")

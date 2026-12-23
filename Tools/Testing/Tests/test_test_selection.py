@@ -398,6 +398,12 @@ cat package-fixture.json
             "home/\ncommands.log\n*.xcresult/\ntest work/\ntemporary files/\n__pycache__/\n"
         )
         self.write("Shared/UI/Tests/Support/TestStore.swift", "old")
+        self.write("Tools/Tests/README.md", "Shared fixtures")
+        self.write(
+            "Tools/Pages/Tests/test_pages.py",
+            "import unittest\nclass Publication(unittest.TestCase):\n"
+            "    def test_catalog(self): print('verified Pages')\n",
+        )
         self.write(
             ".circleci/Tests/test_helper.py", "print('discovered helper tests')\n"
         )
@@ -459,6 +465,51 @@ exit "${CHECKER_STATUS:-0}"
 
 
 class SelectionCommandTests(SelectionCommandFixture):
+    def test_local_markdown_retains_consumers_added_on_main_or_only_in_the_index(self):
+        path = "Examples/guide.md"
+        policy = "Examples/.ciconfig"
+        suites = ["group:Reader", "site:stuff-subway-mosaic"]
+        data = json.dumps({"version": 2, "alsoSuites": suites})
+
+        def commit():
+            self.git("add", ".")
+            self.git("commit", "-qm", "fixture")
+            return self.git("rev-parse", "HEAD")
+
+        self.write(
+            "Tools/Reader/Tests/test_reader.py",
+            "import unittest\nclass Reader(unittest.TestCase):\n"
+            "    def test_guide(self): print('verified Reader')\n",
+        )
+        self.write(path, "first")
+        start = commit()
+        self.write(path, "second")
+        revision = commit()
+        self.git("checkout", "-q", "--detach", start)
+        self.write(policy, data)
+        main = commit()
+        self.git("checkout", "-q", "--detach", revision)
+        divergent = self.preview("--base", main)
+        self.write(policy, data)
+        self.git("add", policy)
+        (self.root / policy).unlink()
+        indexed = self.preview("--base", start)
+        for report in (divergent, indexed):
+            info = report["explanation"]
+            self.assertEqual(info["paths"][path]["suite_declarations"][policy], suites)
+            self.assertIn("Reader", info["tools"]["required"])
+            self.assertIn("stuff-subway-mosaic", info["web"]["sites"])
+            self.assertNotIn(path, report["ignored_documentation"])
+        self.assertEqual(indexed["mode"], "full")
+        self.git("restore", "--staged", policy)
+        result = self.fixture.run("test", "--base", main)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.count("verified Reader"), 1)
+        self.assertEqual(result.stdout.count("verified Pages"), 1)
+        self.assertIn(
+            "test:unit --workspace Web/SubwayMosaic", self.fixture.command_log()
+        )
+
     def test_installer_import_on_main_adds_snapshots_to_a_mixed_pr(self):
         # The builder checks out the PR head. Only the prospective merge
         # contains both the import and the new stylesheet.
@@ -700,9 +751,10 @@ class SelectionCommandTests(SelectionCommandFixture):
         result = self.fixture.run("test", "--base", "base")
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         self.assertIn("Checking and testing Web/SubwayMosaic", result.stdout)
-        self.assertEqual("", result.stderr)
+        self.assertEqual(result.stdout.count("verified Pages"), 1)
+        self.assertNotIn("FAILED", result.stderr)
         commands = self.fixture.command_log()
-        self.assertIn("prototype check Web/SubwayMosaic", commands)
+        self.assertIn("check --workspace Web/SubwayMosaic", commands)
         self.assertIn(
             "mise exec -- npm run test:unit --workspace Web/SubwayMosaic", commands
         )

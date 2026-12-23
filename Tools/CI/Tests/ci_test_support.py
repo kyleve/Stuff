@@ -27,6 +27,7 @@ class GitRepository:
             "CI/Sources/ci_web_verifier",
             "InstallerKit/Sources/installer_apps",
             "InstallerKit/Sources/installer_inputs",
+            "Pages/Sources/sites",
             "CI/Sources/ci_circleci",
             "CI/Sources/ci_circleci_policy",
             "CI/Sources/ci_merge_validation",

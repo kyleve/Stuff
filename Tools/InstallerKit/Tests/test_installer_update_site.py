@@ -1,6 +1,5 @@
 from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import replace
-import base64
 import hashlib
 import io
 import json
@@ -10,21 +9,19 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 from Tools.InstallerKit.Sources.github_releases import asset_url
 from Tools.InstallerKit.Sources.installer_installation import manifest_url
 from Tools.InstallerKit.Sources.installer_apps import AppPresentation, load_app
-from Tools.InstallerKit.Sources.installer_update_feed import GitHubUpdateFeed
 from Tools.InstallerKit.Sources.installer_update_site import (
-    BUILD_ROOT,
+    ASTRO_ROOT,
     build_astro,
     main,
-    render_mosaic,
     render_site,
     stage_input,
-    write_site,
 )
+from Tools.Web.Sources.astro_site import build_directory, write_site
 from Tools.repository import repository_root
 from Tools.InstallerKit.Tests.Fixtures.installer_update_fixtures import (
     catalog,
@@ -35,206 +32,6 @@ from Tools.InstallerKit.Tests.Fixtures.installer_update_fixtures import (
 
 
 class InstallerUpdateSiteTests(unittest.TestCase):
-    def test_published_catalog_command_builds_an_empty_site_before_first_publication(
-        self,
-    ):
-        transport = Mock(return_value=None)
-        feed = GitHubUpdateFeed(REPO, "fixture-token", transport)
-        with tempfile.TemporaryDirectory() as temporary:
-            output = Path(temporary) / "site"
-            with (
-                patch(
-                    "Tools.InstallerKit.Sources.installer_update_site.GitHubUpdateFeed",
-                    return_value=feed,
-                ),
-                redirect_stdout(io.StringIO()) as stdout,
-                redirect_stderr(io.StringIO()) as stderr,
-            ):
-                status = main(
-                    [
-                        "--published-catalog",
-                        "--repository",
-                        REPO,
-                        "--feed-url",
-                        FEED_URL,
-                        "--output",
-                        str(output),
-                    ]
-                )
-            self.assertEqual(status, 0, stderr.getvalue())
-            self.assertEqual(stderr.getvalue(), "")
-            self.assertIn("Prepared", stdout.getvalue())
-            self.assertEqual(
-                json.loads((output / "updates.json").read_text()),
-                {"schemaVersion": 3, "apps": []},
-            )
-            self.assertIn(
-                "No builds are available yet", (output / "apps/index.html").read_text()
-            )
-            self.assertFalse((output / "manifests").exists())
-            self.assertFalse((output / "index.html").exists())
-            editor = output / "subway-tile"
-            html = (editor / "index.html").read_text()
-            self.assertIn('href="/Stuff/subway-tile/tile.svg"', html)
-            self.assertIn('src="/Stuff/subway-tile/_astro/', html)
-            self.assert_editor_preview(
-                html, "https://fixture.github.io/Stuff/subway-tile/"
-            )
-            self.assertTrue(
-                (editor / "station-type.jpg").read_bytes().startswith(b"\xff\xd8\xff")
-            )
-            self.assertTrue((editor / "tile.svg").is_file())
-            self.assertTrue(list((editor / "_astro").glob("paint.worker-*.js")))
-        self.assertTrue(
-            all(call.args[0].method == "GET" for call in transport.call_args_list)
-        )
-
-    def test_published_catalog_command_keeps_existing_builds_and_retired_history(self):
-        value = multiple_apps()
-        value["apps"][0]["channels"][1]["active"] = False
-        value["apps"][1]["channels"].append(
-            {
-                "name": "pr-43",
-                "active": False,
-                "releases": [],
-                "buildStatus": {
-                    "state": "preparing",
-                    "id": {"run": 3, "attempt": 1},
-                    "sha": "3" * 40,
-                },
-            }
-        )
-        transport = Mock(
-            return_value={
-                "sha": "revision",
-                "encoding": "base64",
-                "content": base64.b64encode(json.dumps(value).encode()).decode(),
-            }
-        )
-        feed = GitHubUpdateFeed(REPO, "fixture-token", transport)
-        with tempfile.TemporaryDirectory() as temporary:
-            output = Path(temporary) / "site"
-            with (
-                patch(
-                    "Tools.InstallerKit.Sources.installer_update_site.GitHubUpdateFeed",
-                    return_value=feed,
-                ),
-                redirect_stdout(io.StringIO()) as stdout,
-                redirect_stderr(io.StringIO()) as stderr,
-            ):
-                status = main(
-                    [
-                        "--published-catalog",
-                        "--repository",
-                        REPO,
-                        "--feed-url",
-                        FEED_URL,
-                        "--output",
-                        str(output),
-                    ]
-                )
-            self.assertEqual(status, 0, stderr.getvalue())
-            self.assertEqual(stderr.getvalue(), "")
-            self.assertIn("Prepared", stdout.getvalue())
-            self.assertEqual(json.loads((output / "updates.json").read_text()), value)
-            self.assertFalse((output / "manifests/where/pr-42").exists())
-            self.assertFalse((output / "manifests/example/pr-43").exists())
-            for path in (
-                "manifests/where/main/2-1.plist",
-                "manifests/example/pr-42/2-1.plist",
-            ):
-                self.assertTrue((output / path).is_file())
-
-    def test_editor_uses_the_feed_directory_on_a_custom_domain(self):
-        files = render_mosaic("https://installs.example/updates.json")
-        self.assertTrue(all(name.startswith("subway-tile/") for name in files))
-        html = files["subway-tile/index.html"].decode()
-        self.assertIn('href="/subway-tile/tile.svg"', html)
-        self.assertIn('src="/subway-tile/_astro/', html)
-        self.assert_editor_preview(html, "https://installs.example/subway-tile/")
-
-    def assert_editor_preview(self, html, url):
-        # Link unfurlers read the published head before the editor runs.
-        head = html.split("</head>", 1)[0]
-        self.assertIn(f'rel="canonical" href="{url}"', head)
-        self.assertIn(f'property="og:url" content="{url}"', head)
-        self.assertIn('property="og:title" content="Station Type', head)
-        self.assertRegex(head, r'property="og:description" content="[^"]+"')
-        self.assertIn(f'property="og:image" content="{url}station-type.jpg"', head)
-        self.assertIn('name="twitter:card" content="summary_large_image"', head)
-        self.assertIn(f'name="twitter:image" content="{url}station-type.jpg"', head)
-
-    def test_incomplete_editor_stops_publication_before_exposing_the_installer(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            source = root / "updates.json"
-            source.write_text(json.dumps(catalog()))
-            with (
-                patch(
-                    "Tools.InstallerKit.Sources.installer_update_site.render_site",
-                    return_value={"apps/index.html": b"installer"},
-                ),
-                patch("Tools.InstallerKit.Sources.installer_update_site.run_build"),
-                redirect_stdout(io.StringIO()) as stdout,
-                redirect_stderr(io.StringIO()) as stderr,
-            ):
-                status = main(
-                    [
-                        "--catalog",
-                        str(source),
-                        "--repository",
-                        REPO,
-                        "--feed-url",
-                        FEED_URL,
-                        "--output",
-                        str(root / "site"),
-                    ]
-                )
-            self.assertEqual(status, 1)
-            self.assertEqual(stdout.getvalue(), "")
-            self.assertIn("Station Type build did not produce", stderr.getvalue())
-            self.assertFalse((root / "site").exists())
-
-    def test_published_catalog_read_failure_stops_before_build_or_output(self):
-        for failure in (
-            ValueError("api.github.com: HTTP 403"),
-            OSError("connection lost"),
-            ValueError("Unsupported update catalog"),
-            ValueError("updates.json is missing"),
-        ):
-            with (
-                self.subTest(failure=str(failure)),
-                tempfile.TemporaryDirectory() as temporary,
-            ):
-                output = Path(temporary) / "site"
-                with (
-                    patch(
-                        "Tools.InstallerKit.Sources.installer_update_site.GitHubUpdateFeed"
-                    ) as feed,
-                    patch(
-                        "Tools.InstallerKit.Sources.installer_update_site.render_site"
-                    ) as render,
-                    redirect_stdout(io.StringIO()) as stdout,
-                    redirect_stderr(io.StringIO()) as stderr,
-                ):
-                    feed.return_value.load_for_deployment.side_effect = failure
-                    status = main(
-                        [
-                            "--published-catalog",
-                            "--repository",
-                            REPO,
-                            "--feed-url",
-                            FEED_URL,
-                            "--output",
-                            str(output),
-                        ]
-                    )
-                self.assertEqual(status, 1)
-                self.assertEqual(stdout.getvalue(), "")
-                self.assertEqual(stderr.getvalue(), f"error: {failure}\n")
-                self.assertFalse(output.exists())
-                render.assert_not_called()
-
     def test_site_feed_and_manifests_share_exact_releases_and_escape_commit_subjects(
         self,
     ):
@@ -367,6 +164,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             )
             self.assertEqual(help_result.returncode, 0, help_result.stderr)
             self.assertIn("--catalog", help_result.stdout)
+            self.assertNotIn("--published-catalog", help_result.stdout)
             source = root / "updates.json"
             source.write_text(json.dumps(catalog()))
             result = subprocess.run(
@@ -390,6 +188,8 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             self.assertEqual(result.stderr, "")
             self.assertIn("Prepared", result.stdout)
             self.assertTrue((root / "site/apps/where/main/index.html").is_file())
+            self.assertFalse((root / "site/subway-tile").exists())
+            self.assertFalse((root / "site/flyover").exists())
             self.assertEqual(len(list((root / "site/assets/where").glob("*.png"))), 2)
 
     def test_trusted_artwork_is_packaged_once_with_content_addresses_and_dark_appearance(
@@ -590,9 +390,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
     def test_dependency_optimizer_cache_is_written_inside_the_build_workspace(self):
         from Tools.InstallerKit.Sources.installer_site_data import prepare_site
 
-        BUILD_ROOT.mkdir(exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix="cache-", dir=BUILD_ROOT) as temporary:
-            workspace = Path(temporary)
+        with build_directory(ASTRO_ROOT) as workspace:
             environment = stage_input(
                 prepare_site(catalog(), REPO, FEED_URL), workspace
             )

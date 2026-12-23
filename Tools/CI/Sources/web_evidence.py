@@ -18,6 +18,13 @@ SHA = r"[0-9a-f]{40}"
 NUMBER = r"[1-9][0-9]*"
 PACKAGE = r"(?:@[a-z0-9_.-]+/)?[a-z0-9][a-z0-9_.-]*"
 VERSION = 2
+INTEGRATION = ":integration"  # Outside the npm package name grammar.
+# Weekly cost reports span deployments. Only the v1 reader knows the
+# retired case IDs that were reported as part of Subway Mosaic.
+LEGACY_PUBLICATION = (
+    "python:Tools.InstallerKit.Tests.test_installer_update_site.InstallerUpdateSiteTests.test_published_catalog_command_builds_an_empty_site_before_first_publication",
+    "python:Tools.InstallerKit.Tests.test_installer_update_site.InstallerUpdateSiteTests.test_editor_uses_the_feed_directory_on_a_custom_domain",
+)
 FIELDS = {
     "version",
     "provider",
@@ -91,9 +98,12 @@ def _suite_site(suite, *, legacy=False):
 
     if legacy and suite in ("flyover:load-atlas", "flyover:command"):
         return "stuff-flyover-site"
-    if not legacy and suite in FLYOVER:
-        return "integration"
-    if suite in (*PUBLICATION, "mosaic:eslint", "mosaic:stylelint"):
+    if not legacy and suite in (*FLYOVER, *PUBLICATION):
+        return INTEGRATION
+    if (legacy and suite in LEGACY_PUBLICATION) or suite in (
+        "mosaic:eslint",
+        "mosaic:stylelint",
+    ):
         return "stuff-subway-mosaic"
     raise ValueError("Unknown web suite")
 
@@ -150,9 +160,9 @@ def validate_assignment(record):
     expected = {suite for suite, site in inventory.items() if site in selected}
     _require(
         inventory
-        and selected <= set(inventory.values()) - {"integration"}
+        and selected <= set(inventory.values()) - {INTEGRATION}
         and shared
-        <= {suite for suite, step in inventory.items() if step == "integration"}
+        <= {suite for suite, step in inventory.items() if step == INTEGRATION}
         and record["expected"] == sorted(expected | shared)
         and (event != "api" or record["expected"] == record["inventory"]),
         "Incomplete web selection",

@@ -60,6 +60,7 @@ def ownership_input(path: str) -> bool:
             "Tools/TLA/Sources/tla_selection.py",
             "Tools/InstallerKit/Sources/installer_apps.py",
             "Tools/InstallerKit/Sources/installer_inputs.py",
+            "Tools/Pages/Sources/sites.py",
         }
         or path.rpartition("/")[2] in {CONFIG, "package.json"}
         or path.startswith("Tuist/")

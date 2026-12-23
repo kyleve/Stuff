@@ -64,6 +64,20 @@ def stage_workspace(site, workspace):
         (workspace / name).symlink_to(site / name)
 
 
+@contextmanager
+def build_directory(project):
+    # Vite watches the project for tsconfig changes. A transient tsconfig in
+    # that tree can reload an active preview and discard the user's edits.
+    parent = SOURCE_ROOT / ".build"
+    parent.mkdir(exist_ok=True)
+    if not stat.S_ISDIR(parent.lstat().st_mode):
+        raise ValueError("Expected an unlinked .build directory in the checkout")
+    with tempfile.TemporaryDirectory(
+        prefix=f"{project.name}-", dir=parent
+    ) as temporary:
+        yield Path(temporary)
+
+
 def build_environment():
     """Builds need the installed tools and temporary storage, never CI credentials."""
     keys = (
@@ -89,7 +103,8 @@ def build_environment():
 def run_build(project, workspace, environment, output):
     result = subprocess.run(
         astro_command(project, workspace, "build", "--outDir", str(output)),
-        cwd=project,
+        # Astro can also prerender into cwd/.astro when output is outside cwd.
+        cwd=workspace,
         env=environment,
         capture_output=True,
         text=True,
@@ -144,12 +159,16 @@ def staged_output(output):
         staging.rename(output)
 
 
+def stage_files(files, staging):
+    staging.mkdir()
+    for relative, contents in files.items():
+        if not all(_safe_component(part) for part in relative.split("/")):
+            raise ValueError(f"Unsafe site path: {relative}")
+        target = staging / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(contents)
+
+
 def write_site(files, output):
     with staged_output(output) as staging:
-        staging.mkdir()
-        for relative, contents in files.items():
-            if not all(_safe_component(part) for part in relative.split("/")):
-                raise ValueError(f"Unsafe site path: {relative}")
-            target = staging / relative
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(contents)
+        stage_files(files, staging)

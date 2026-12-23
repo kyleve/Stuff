@@ -51,7 +51,8 @@ Guards: `signing_workflow_test.rb`, `signing_state_test.rb`, and `test_signing_p
 - Deploy the site independently of archive enablement and signing configuration.
   If the publication branch is absent, serve an empty schema-3 catalog.
   Fail deployment on unreadable or invalid catalogs, including a missing catalog on an existing branch.
-  Guards: `test_installer_update_feed.py` and `test_installer_update_site.py`.
+  Keep the installer renderer independent of the other sites. [Pages](../Pages/README.md) owns the deployment command.
+  Guards: `test_installer_update_feed.py` and [the publication cases](../Pages/Tests/test_publication.py).
 - Publish preparing status before archiving and failed status after unsuccessful archive/publication jobs. Keep status scoped to the run and attempt; stale status must not replace newer progress or an equal/newer published release. Status alone never enables installs. Preserve the previous successful build, and clear progress on retirement.
 - Show only main installs on the homepage. Put PR builds under their app's page.
   Load site artwork from registered paths in the trusted checkout and publish it with the site.

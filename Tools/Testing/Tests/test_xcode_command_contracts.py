@@ -69,6 +69,7 @@ class XcodeCommandFixture:
             "TLA/Sources/tla_check.py",
             "InstallerKit/Sources/installer_apps.py",
             "InstallerKit/Sources/installer_inputs.py",
+            "Pages/Sources/sites.py",
             "repository.py",
             "Testing/Sources/xcode_results.py",
         ):
