@@ -1,6 +1,6 @@
 # 14 — Read each repository tree once
 
-- Status: ready
+- Status: executing
 - Depends on: [13 · Module boundaries](13-module-boundaries.md#outcome)
 - Shared context: [How a change reaches a runner](README.md#how-a-change-reaches-a-runner)
 
@@ -164,18 +164,18 @@ If selection, setup or the cache inputs differ on an unchanged fixture, stop the
 
 ## Progress
 
-- [ ] Capture the comparison fixtures and expected decisions.
+- [x] Capture the comparison fixtures and expected decisions.
 - [ ] Replace duplicate reads and validate domain facts.
 - [ ] Switch callers, expose origins and retire superseded paths.
 - [ ] Verify, review and publish the implementation.
 
 ## Execution record
 
-No implementation yet. The [measured baseline](README.md#what-gets-read-twice) describes the starting checkout. The limits above are proposed acceptance checks.
+December 22. The owner approved [the reviewed plan](https://github.com/kyleve/Stuff/blob/cea72ca58886e0b1d1dde5aeab7b46577cf170d5/Plans/2026-12-22-repository-ownership/14-repository-inventory.md). At that revision [#814](https://github.com/kyleve/Stuff/pull/814) named `9dc0cfb5-9cd6-4285-8dee-4cbaf08ec14b`. Its review and comment APIs returned no feedback. In a disposable checkout the three local previews and the divergent setup fixture reproduced [all four measurements](README.md#what-gets-read-twice). Retain those decisions for comparison. The incoming web job exited before loading the worker and GitHub reported a conflict with #816.
 
 ## Resume point
 
-Await a request to implement Phase 14. Reconcile [#814](https://github.com/kyleve/Stuff/pull/814) with the current branch and rerun step 1 before switching callers.
+Integrate #816, switch the readers and compare against step 1.
 
 ## Outcome
 

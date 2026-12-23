@@ -119,6 +119,23 @@ class ToolComparisonTests(unittest.TestCase):
             ["Missing tool group: PublicCommands"],
         )
 
+    def test_staged_reader_adds_a_group_but_setup_uses_the_running_copy(self):
+        launcher = "Tools/Web/Sources/astro_site.py"
+        self.write(launcher, "def build(): pass")
+        self.write("Gemfile", "")
+        self.write("Tools/Other/Tests/gems_test.rb", "File.join(ROOT, 'Gemfile')")
+        self.write(READER, "from Tools.Web.Sources.astro_site import build")
+        self.write(
+            "Tools/Reports/Tests/test_site.py", "import Tools.Web.Sources.astro_site"
+        )
+        self.git("add", ".")
+        self.write("Tools/Reports/Tests/test_site.py", "# Removed on disk")
+        result = tool_comparison(self.root, [launcher], ":index", ":worktree")
+        self.assertIn("Reports", result["required"])
+        self.assertEqual(
+            tool_setup(self.root, "Reports"), {"npm": False, "bundler": False}
+        )
+
     def test_tool_setup_uses_the_requested_revision_and_checks_input_modes(self):
         self.write("Tools/Web/Sources/astro_site.py", "def build(): pass")
         self.write("Gemfile", "")
