@@ -4,15 +4,17 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from Tools.repository import repository_root
+from Tools.Tests.Support.checkout import REPOSITORY, inputs
+
+
+(COMMAND,) = inputs(__file__)
 
 
 class InstallerSigningCommandTests(unittest.TestCase):
     def test_invalid_command_and_local_use_do_not_access_credentials(self):
-        command = repository_root(Path(__file__)) / ".github/installer-signing.sh"
         for arguments, message in (([], "Usage:"), (["prepare"], "CircleCI")):
             result = subprocess.run(
-                ["/bin/bash", str(command), *arguments],
+                ["/bin/bash", str(COMMAND), *arguments],
                 cwd="/tmp",
                 env={"PATH": "/usr/bin:/bin"},
                 capture_output=True,
@@ -22,7 +24,6 @@ class InstallerSigningCommandTests(unittest.TestCase):
             self.assertIn(message, result.stderr)
 
     def test_locked_bundle_runs_from_control_checkout_and_preserves_status(self):
-        root = repository_root(Path(__file__))
         with tempfile.TemporaryDirectory(prefix="signing wrapper ü ") as temporary:
             directory = Path(temporary)
             mise = directory / "mise"
@@ -32,7 +33,7 @@ class InstallerSigningCommandTests(unittest.TestCase):
             mise.chmod(0o755)
             log = directory / "log"
             result = subprocess.run(
-                ["/bin/bash", str(root / ".github/installer-signing.sh"), "prepare"],
+                ["/bin/bash", str(COMMAND), "prepare"],
                 cwd="/tmp",
                 env={
                     "PATH": f"{directory}:/usr/bin:/bin",
@@ -49,25 +50,27 @@ class InstallerSigningCommandTests(unittest.TestCase):
             self.assertEqual(
                 log.read_text().splitlines(),
                 [
-                    str(root),
-                    str(root / "Gemfile"),
-                    str(root / "vendor/bundle"),
+                    str(REPOSITORY),
+                    str(REPOSITORY / "Gemfile"),
+                    str(REPOSITORY / "vendor/bundle"),
                     "true",
                     "exec",
                     "--",
                     "bundle",
                     "exec",
                     "ruby",
-                    str(root / "Tools/InstallerKit/Signing/Sources/signing_state.rb"),
+                    str(
+                        REPOSITORY
+                        / "Tools/InstallerKit/Signing/Sources/signing_state.rb"
+                    ),
                     "prepare",
                 ],
             )
 
     def test_cleanup_before_prepare_needs_no_runtime(self):
-        root = repository_root(Path(__file__))
         with tempfile.TemporaryDirectory() as temporary:
             result = subprocess.run(
-                ["/bin/bash", str(root / ".github/installer-signing.sh"), "cleanup"],
+                ["/bin/bash", str(COMMAND), "cleanup"],
                 cwd="/tmp",
                 env={
                     "PATH": "/usr/bin:/bin",
