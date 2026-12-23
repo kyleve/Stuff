@@ -9,16 +9,15 @@ from __future__ import annotations
 
 import ast
 from collections import Counter, defaultdict, deque
-from io import BytesIO
+from dataclasses import dataclass
 import json
-import os
 from pathlib import Path
 import posixpath
 import re
-import stat
 import subprocess
 
 from Tools.CI.Sources.ci_declarations import ownership_input
+from Tools.CI.Sources.ci_inventory import Inventory
 from Tools.InstallerKit.Sources.installer_inputs import INSTALLER_HTML
 from Tools.CI.Sources.ci_paths import (
     HELPERS,
@@ -38,14 +37,7 @@ from Tools.repository import (
     test_group,
     workspace_guidance,
     workspace_test,
-    web_workspaces,
 )
-
-
-def _git(root, *args, data=None):
-    return subprocess.check_output(
-        ["git", *args], cwd=root, input=data, stderr=subprocess.PIPE, timeout=30
-    )
 
 
 def _source(path, mode):
@@ -74,93 +66,34 @@ def _source(path, mode):
     )
 
 
-def _read(root, revision, changed, blobs, problems):
-    """Read by object ID even in a sparse checkout. Include untracked local callers."""
-    modes, files = {}, {}
-    if revision == ":worktree":
-        names = _git(
-            root, "ls-files", "--cached", "--others", "--exclude-standard", "-z"
-        )
-        for raw in names.split(b"\0"):
-            path = os.fsdecode(raw)
-            # Stylesheets can reference binary assets. Keep their names for
-            # resolution without reading their contents as source.
-            if not path or not (
-                path in changed or path.startswith("Web/") or _source(path, "100755")
-            ):
-                continue
-            file = root / path
-            if file.parent.resolve() != file.parent:
-                modes[path] = "120000"
-                problems.add(f"Linked tool input: {path}")
-                continue
-            try:
-                mode = file.lstat().st_mode
-            except FileNotFoundError:
-                # Staged and committed snapshots still contribute removed edges.
-                problems.add(f"Missing tool input: {path}")
-                continue
-            modes[path] = (
-                "120000"
-                if not stat.S_ISREG(mode)
-                else "100755"
-                if mode & 0o111
-                else "100644"
-            )
-            if _source(path, modes[path]):
-                if modes[path] == "120000":
-                    problems.add(f"Linked tool input: {path}")
-                    continue
-                files[path] = file.read_text(encoding="utf-8")
-        return modes, files
-
-    if revision == ":index":
-        records = _git(root, "ls-files", "--stage", "-z")
-    elif re.fullmatch("[0-9a-f]{40}", revision):
-        records = _git(root, "ls-tree", "-rz", revision)
-    else:
-        raise ValueError("Expected a pinned input")
-    objects = {}
-    for record in records.split(b"\0"):
-        if not record:
-            continue
-        meta, name = record.split(b"\t", 1)
-        path = os.fsdecode(name)
-        mode, kind, oid = meta.split()
-        if revision == ":index":
-            if oid != b"0":
-                raise ValueError("Unmerged tool inventory")
-            oid = kind
-        modes[path] = mode.decode()
-        if _source(path, modes[path]):
-            if mode not in (b"100644", b"100755"):
-                problems.add(f"Unsafe tool input: {path}")
-                continue
-            objects[path] = oid
-    need = sorted(set(objects.values()) - blobs.keys())
-    if need:
-        stream = BytesIO(
-            _git(root, "cat-file", "--batch", data=b"\n".join(need) + b"\n")
-        )
-        for oid in need:
-            name, kind, size = stream.readline().split()
-            if name != oid or kind != b"blob":
-                raise ValueError("Unexpected tool object")
-            blobs[oid] = stream.read(int(size)).decode()
-            if stream.read(1) != b"\n":
-                raise ValueError("Incomplete tool object")
-    return modes, {path: blobs[oid] for path, oid in objects.items()}
-
-
-def pinned_sources(root, revision):
-    """Read the same web and tool inputs in a sparse setup checkout."""
-    if not re.fullmatch("[0-9a-f]{40}", revision):
-        raise ValueError("Expected a pinned input")
+def _read(tree):
+    """Decode only candidate sources. Asset names still participate in resolution."""
     problems = set()
-    _, files = _read(root, revision, set(), {}, problems)
-    if problems:
-        raise ValueError(min(problems))
-    return files
+    paths = []
+    for path, mode in tree.modes.items():
+        if mode == "040000":
+            continue
+        if mode == "000000" and (_source(path, "100755") or path.startswith("Web/")):
+            problems.add(f"Missing tool input: {path}")
+        elif _source(path, mode):
+            if mode not in ("100644", "100755"):
+                problems.add(f"Unsafe tool input: {path}")
+            else:
+                paths.append(path)
+    tree.load(paths)
+    files = {path: tree.read(path).decode() for path in paths}
+    return files, problems, _compiler_inputs(tree.modes, files)
+
+
+@dataclass(frozen=True)
+class _References:
+    modules: frozenset = frozenset()
+    paths: frozenset = frozenset()
+    errors: frozenset = frozenset()
+    styles: frozenset = frozenset()
+    imports: frozenset = frozenset()
+    members: frozenset = frozenset()
+    directories: frozenset = frozenset()
 
 
 def _literal(node):
@@ -171,7 +104,8 @@ def _literal(node):
     )
 
 
-def _python(path, source, files):
+def _python(path, source):
+    imports, members, subtrees = set(), set(), set()
     modules, paths, errors = set(), set(), set()
     tree = ast.parse(source, filename=path)
     constants, aliases, directories = {}, {}, {}
@@ -248,15 +182,7 @@ def _python(path, source, files):
     def subtree(directory):
         directory = posixpath.normpath(directory)
         if directory.partition("/")[0] in ("Tools", "Web"):
-            paths.update(file for file in files if file.startswith(directory + "/"))
-
-    def add_import(module):
-        modules.add(module)
-        if (
-            module.startswith("Tools.")
-            and module.replace(".", "/") + ".py" not in files
-        ):
-            errors.add(f"unknown Python import {module}")
+            subtrees.add(directory + "/")
 
     # ast.walk visits siblings before their children. That lets a later
     # assignment erase the target of an earlier open(path) or script call.
@@ -269,7 +195,7 @@ def _python(path, source, files):
     for node in source_order(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                add_import(alias.name)
+                imports.add(alias.name)
         elif isinstance(node, ast.ImportFrom):
             parent = node.module or ""
             if node.level:
@@ -278,14 +204,12 @@ def _python(path, source, files):
             modules.add(parent)
             # Importing from a module names symbols. Our namespace directories
             # have no __init__.py, so their children must be actual modules.
-            namespace = parent.replace(".", "/") + ".py" not in files
             for alias in node.names:
                 if (
                     parent.startswith("importlib") or parent in ("glob", "os")
                 ) and alias.asname:
                     aliases[alias.asname] = alias.name
-                if namespace:
-                    add_import(f"{parent}.{alias.name}")
+                members.add((parent, alias.name))
         elif isinstance(node, ast.Assign):
             for target in node.targets:
                 if isinstance(target, ast.Name):
@@ -315,7 +239,7 @@ def _python(path, source, files):
                     for a in node.elts[:i]
                 ):
                     if name := _literal(node.elts[i + 1]):
-                        add_import(name)
+                        imports.add(name)
                     else:
                         errors.add("dynamic Python command")
             paths.update(
@@ -343,7 +267,7 @@ def _python(path, source, files):
                 for module in re.findall(
                     r"""(?:^|\s)-m\s+['"]?(Tools(?:\.\w+)+)""", file_path(command)
                 ):
-                    add_import(module)
+                    imports.add(module)
             if name in (
                 "glob",
                 "rglob",
@@ -374,7 +298,7 @@ def _python(path, source, files):
                     and (module := _literal(node.args[0]))
                     and not module.startswith(".")
                 ):
-                    add_import(module)
+                    imports.add(module)
                 # This exact invocation runs the groups returned by test_group.
                 elif not (
                     path == "Tools/Testing/Sources/tool_tests.py"
@@ -418,7 +342,14 @@ def _python(path, source, files):
             value = _literal(node)
             if value.startswith("Tools."):
                 modules.add(value)
-    return modules, paths, errors
+    return _References(
+        frozenset(modules),
+        frozenset(paths),
+        frozenset(errors),
+        imports=frozenset(imports),
+        members=frozenset(members),
+        directories=frozenset(subtrees),
+    )
 
 
 def _stylesheet(source):
@@ -545,16 +476,63 @@ def _scripts(path, source):
     return modules, paths, errors
 
 
+def _parse(path, source):
+    try:
+        if path.endswith(".py"):
+            return _python(path, source)
+        styles = set()
+        if path.endswith(".css"):
+            styles, errors = _stylesheet(source)
+            paths, modules = styles, set()
+        else:
+            modules, paths, errors = _scripts(path, source)
+            if path.endswith(".astro"):
+                for block in re.findall(
+                    r"<style\b[^>]*>(.*?)</style>", source, re.I | re.S
+                ):
+                    inputs, problems = _stylesheet(block)
+                    styles.update(inputs)
+                    errors.update(problems)
+                paths.update(styles)
+        return _References(
+            frozenset(modules), frozenset(paths), frozenset(errors), frozenset(styles)
+        )
+    except (SyntaxError, RecursionError):
+        return _References(errors=frozenset({"unreadable input"}))
+
+
 class _Consumers:
-    def __init__(self, snapshots):
+    def __init__(self, snapshots, parsed):
+        self.edges = {}
         self.callers = defaultdict(set)
         self.labels = defaultdict(set)
         self.problems = set()
         self.inventory = defaultdict(set)
-        self.modes = [modes for modes, _ in snapshots]
-        self.paths = set().union(*self.modes)
+        self.modes = [modes for _, modes, _ in snapshots]
+        self.present = defaultdict(set)
+        groups = defaultdict(set)
+        for tree, modes, _ in snapshots:
+            for path in modes:
+                self.present[path].add(tree.identity)
+                if group := test_group(path):
+                    groups[group].add(tree.identity)
+        self.paths = self.present.keys()
         self.names = defaultdict(set)
         self._labels()
+        # A terminal check is an edge too. A command may have been executable
+        # in only one version, or a group's last test may have moved.
+        for path, labels in self.labels.items():
+            for label in labels:
+                versions = self.present[path]
+                if label.startswith("group:"):
+                    versions = versions & groups[label[6:]]
+                elif label == "command:" + path:
+                    versions = {
+                        t.identity
+                        for t, modes, _ in snapshots
+                        if modes.get(path) == "100755"
+                    }
+                self.edges[path, label] = {(path, "convention"): versions}
         self.policy_groups = {
             p.split("/")[1]
             for p in self.paths
@@ -563,14 +541,28 @@ class _Consumers:
         self.sites = None
         self.test_sites = None
         sites = self._workspaces(snapshots)
-        # During local selection most files are identical in all four trees.
-        seen = set()
-        for _, files in snapshots:
+        versions = defaultdict(set)
+        for tree, _, files in snapshots:
             for path, source in files.items():
-                if (path, source) in seen:
-                    continue
-                seen.add((path, source))
-                self._add_source(path, source, sites)
+                versions[path, source].add(tree.identity)
+        for (path, source), identities in versions.items():
+            key = path, source
+            if key not in parsed:
+                parsed[key] = _parse(path, source)
+            self._add_source(path, source, sites, parsed[key], identities)
+
+    def _edge(self, target, reader, versions, kind, source=None):
+        if not reader.startswith("workspace:"):
+            self.callers[target].add(reader)
+        # Preserve a possible cross-tree link for selection. Only give a
+        # version credit if both ends of that link existed in it.
+        versions = versions & self.present.get(target, set())
+        if not reader.startswith("workspace:"):
+            versions = versions & self.present.get(reader, set())
+        if not versions:
+            kind = "inferred"
+        evidence = self.edges.setdefault((target, reader), {})
+        evidence.setdefault((source or reader, kind), set()).update(versions)
 
     def _labels(self):
         # Index all known paths once. Multiple same-named matches add edges.
@@ -613,16 +605,14 @@ class _Consumers:
                 self.labels[path].add(f"group:{parts[1]}")
 
     def _workspaces(self, snapshots):
-        sites = {}
-        for _, files in snapshots:
+        sites = defaultdict(lambda: defaultdict(set))
+        for tree, modes, files in snapshots:
             registered = set()
             unit_sites = set()
             packages = {}
             readers = defaultdict(set)
             try:
-                workspaces = (
-                    web_workspaces(files.__getitem__) if "package.json" in files else {}
-                )
+                workspaces = tree.workspaces() if "package.json" in files else {}
                 for name, package in workspaces.items():
                     site = package["path"]
                     manifest = site + "/package.json"
@@ -642,18 +632,26 @@ class _Consumers:
                     ):
                         for dependency in package.get(key, {}).keys():
                             readers[dependency].add(manifest)
-            except (KeyError, TypeError, ValueError, AttributeError):
-                self.problems.add("Invalid workspace inventory")
+            except (KeyError, TypeError, ValueError, AttributeError) as error:
+                self.problems.add(f"Invalid workspace inventory: {error}")
             # A bare npm import can resolve through any package export. Link
             # each input to the consuming manifest so transitive readers and
             # edges removed in a later revision remain visible.
-            sites.update(packages)
             for name, site in packages.items():
+                sites[name][site].add(tree.identity)
                 for path in self.paths:
                     if path.startswith(site + "/"):
                         self.labels[path].add("workspace:" + site)
-                        if name in readers:
-                            self.callers[path].update(readers[name])
+                        if path in modes:
+                            self._edge(
+                                path,
+                                "workspace:" + site,
+                                {tree.identity},
+                                "workspace",
+                                site + "/package.json",
+                            )
+                        for manifest in readers.get(name, ()):
+                            self._edge(path, manifest, {tree.identity}, "workspace")
             self.sites = registered if self.sites is None else self.sites & registered
             self.test_sites = (
                 unit_sites if self.test_sites is None else self.test_sites & unit_sites
@@ -661,36 +659,37 @@ class _Consumers:
 
         return sites
 
-    def _add_source(self, path, source, sites):
-        styles = set()
-        try:
-            if path.endswith(".py"):
-                modules, references, errors = _python(path, source, self.paths)
-            elif path.endswith(".css"):
-                modules = set()
-                styles, errors = _stylesheet(source)
-                references = styles
-            else:
-                modules, references, errors = _scripts(path, source)
-                if path.endswith(".astro"):
-                    for block in re.findall(
-                        r"<style\b[^>]*>(.*?)</style>", source, re.I | re.S
-                    ):
-                        inputs, problems = _stylesheet(block)
-                        styles.update(inputs)
-                        errors.update(problems)
-                    references.update(styles)
-        except (SyntaxError, RecursionError):
-            self.problems.add(f"Unreadable input: {path}")
-            return
-        self.problems.update(f"{path}: {reason}" for reason in errors)
-        for module in modules:
+    def _add_source(self, path, source, sites, refs, versions):
+        self.problems.update(f"{path}: {reason}" for reason in refs.errors)
+        # A name imported from a module is a symbol. For a namespace
+        # directory the same syntax imports a child module instead.
+        imports = dict.fromkeys(refs.imports, versions)
+        for parent, member in refs.members:
+            module_path = parent.replace(".", "/") + ".py"
+            namespaces = versions - self.present.get(module_path, set())
+            if namespaces:
+                imports.setdefault(f"{parent}.{member}", namespaces)
+        for module in refs.modules | imports.keys():
             name = module.replace(".", "/") + ".py"
             if name in self.paths:
-                self.callers[name].add(path)
+                kind = (
+                    "import"
+                    if module in imports
+                    or any(parent == module for parent, _ in refs.members)
+                    else "inferred"
+                )
+                self._edge(name, path, imports.get(module, versions), kind)
+            elif module in imports and module.startswith("Tools."):
+                self.problems.add(f"{path}: unknown Python import {module}")
             elif "/" not in name:
                 for candidate in self.names[name]:
-                    self.callers[candidate].add(path)
+                    self._edge(candidate, path, versions, "inferred")
+        references = refs.paths
+        if refs.directories:
+            prefixes = tuple(refs.directories)
+            references = references | {
+                name for name in self.paths if name.startswith(prefixes)
+            }
         for reference in references - {""}:
             relative = posixpath.normpath(
                 posixpath.join(posixpath.dirname(path), reference)
@@ -701,7 +700,7 @@ class _Consumers:
                 reference.removeprefix("./"),
                 reference + ".rb",
             }
-            if reference in styles:
+            if reference in refs.styles:
                 targets = {relative}
                 if reference.startswith("/") and path.startswith("Web/"):
                     site = "/".join(path.split("/")[:2])
@@ -720,16 +719,24 @@ class _Consumers:
                 # not themselves consume every test that manifest invokes.
                 if target == "package.json" or target.endswith("/Project.swift"):
                     continue
-                self.callers[target].add(path)
+                self._edge(
+                    target,
+                    path,
+                    versions,
+                    "import" if reference in refs.styles else "inferred",
+                )
                 # A shell regression also owns the child suites it launches.
                 if "/Tools/Tests/" in path and "/Tools/Tests/" in target:
-                    self.callers[path].add(target)
+                    self._edge(path, target, versions, "script", path)
         if "/Tools/Tests/" in path:
             for name in re.findall(r"--workspace[= ]([\w@/-]+)", source):
-                if name in sites:
-                    self.labels[path].add("workspace:" + sites[name])
-                else:
+                if name not in sites:
                     self.problems.add(f"{path}: unknown workspace {name}")
+                for site, registered in sites.get(name, {}).items():
+                    self.labels[path].add("workspace:" + site)
+                    self._edge(
+                        path, "workspace:" + site, versions & registered, "script", path
+                    )
 
     def private_group(self, path):
         """Require a real test, and check every caller before skipping other domains."""
@@ -830,60 +837,126 @@ class _Consumers:
         return result
 
 
-def _compiler_inputs(snapshots):
-    # The artwork exporter also reads this list. Preserve the previous inputs
-    # during a move. An unreadable list makes every RegionKit Swift file a candidate.
-    result = set()
-    for modes, files in snapshots:
-        try:
-            names = json.loads(files[REGION_COMPILER])
-            if (
-                modes[REGION_COMPILER] != "100644"
-                or not isinstance(names, list)
-                or not names
-                or not all(
-                    isinstance(name, str)
-                    and re.fullmatch(r"[A-Za-z_]\w*\.swift", name, re.ASCII)
-                    for name in names
-                )
-                or len(set(names)) != len(names)
-            ):
-                return None
-        except (ValueError, KeyError):
-            return None
-        result.update(REGION_KIT + "Sources/" + name for name in names)
-    return result or None
+def _compiler_inputs(modes, files):
+    # The artwork exporter reads the same list. An unreadable version
+    # makes every RegionKit Swift file a candidate.
+    try:
+        names = json.loads(files[REGION_COMPILER])
+    except (ValueError, KeyError):
+        return None
+    if (
+        modes[REGION_COMPILER] != "100644"
+        or not isinstance(names, list)
+        or not names
+        or not all(
+            isinstance(name, str)
+            and re.fullmatch(r"[A-Za-z_]\w*\.swift", name, re.ASCII)
+            for name in names
+        )
+        or len(set(names)) != len(names)
+    ):
+        return None
+    return {REGION_KIT + "Sources/" + name for name in names}
 
 
-def tool_comparison(
-    root: Path, paths, *revisions: str, audit=False, additions=None
-) -> dict:
-    """Return the proposed groups and shortest path to each downstream consumer."""
-    changed = set(paths)
-    snapshots = []
+def _graph(inventory, revisions, changed):
+    snapshots = {}
+    modes = []
     problems = set()
-    blobs = {}
-    for revision in revisions or (":worktree",):
+    compiler = set()
+    # Include the setup inputs even for a hypothetical edit. Then a preview
+    # and setup for that checkout resolve readers against the same paths.
+    extra = (
+        frozenset(
+            path
+            for path in changed
+            if path != "Gemfile"
+            and not _source(path, "100755")
+            and not path.startswith("Web/")
+        )
+        if ":worktree" in revisions
+        else frozenset()
+    )
+    for revision in revisions:
         try:
-            snapshots.append(_read(root.resolve(), revision, changed, blobs, problems))
-        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            tree = inventory.tree(revision)
+            if revision == ":worktree":
+                for path in changed:
+                    if tree.modes.get(path) == "000000":
+                        problems.add(f"Missing tool input: {path}")
+                    elif tree.modes.get(path) == "120000":
+                        problems.add(f"Linked tool input: {path}")
+            if tree not in inventory.sources:
+                inventory.sources[tree] = _read(tree)
+            files, failures, inputs = inventory.sources[tree]
+            if inputs is None:
+                compiler = None
+            elif compiler is not None:
+                compiler.update(inputs)
+            problems.update(failures)
+            if tree not in snapshots:
+                names = {
+                    path: mode
+                    for path, mode in tree.modes.items()
+                    if mode not in ("040000", "000000")
+                    and (
+                        revision != ":worktree"
+                        or path in extra
+                        or path == "Gemfile"
+                        or path.startswith("Web/")
+                        or _source(path, "100755")
+                    )
+                }
+                snapshots[tree] = (tree, names, files)
+            modes.append(snapshots[tree][1])
+        except (OSError, KeyError, ValueError, subprocess.SubprocessError) as error:
             problems.add(
                 f"Unavailable tool inventory for {revision}: {type(error).__name__}"
             )
-    consumers = _Consumers(snapshots)
-    inventory = {
+            modes.append({})
+            compiler = None
+            tree = None
+    # The execution slot must be last even when it aliases a historical tree.
+    # A failed read cannot turn an older inventory into a list of runnable tests.
+    if tree is None:
+        snapshots[None] = (None, {}, {})
+    else:
+        snapshots[tree] = snapshots.pop(tree)
+    values = list(snapshots.values())
+    key = tuple(snapshots), extra
+    if key not in inventory.graphs:
+        inventory.graphs[key] = _Consumers(values, inventory.references)
+    graph = inventory.graphs[key]
+    return graph, modes, problems | graph.problems, compiler
+
+
+def tool_comparison(
+    root: Path,
+    paths,
+    *revisions: str,
+    audit=False,
+    additions=None,
+    inventory=None,
+    edges=None,
+) -> dict:
+    """Return the proposed groups and shortest path to each downstream consumer."""
+    changed = set(paths)
+    inventory = inventory or Inventory(root)
+    revisions = revisions or (":worktree",)
+    consumers, slots, problems, compiler = _graph(inventory, revisions, changed)
+    if edges is not None:
+        edges.update(consumers.edges)
+    available = {
         group: sorted(languages)
         for group, languages in sorted(consumers.inventory.items())
     }
-    problems.update(consumers.problems)
     # An owned Swift input can have no tool tests while still having a proven
     # web consumer. Keep graph failures separate from tool-only widening.
     uncertainty = sorted(problems)
-    if not inventory:
+    if not available:
         problems.add("No tool test groups found")
     chains, modes, required = {}, {}, set()
     scopes = {}
-    compiler = _compiler_inputs(snapshots)
     regions = {}
     proven_empty = False
     for path in sorted(changed):
@@ -897,7 +970,7 @@ def tool_comparison(
                         required.add(suite.removeprefix("group:"))
         if endpoints or not audit:
             chains[path] = endpoints
-        history = [tree.get(path, "000000") for tree in consumers.modes]
+        history = [tree.get(path, "000000") for tree in slots]
         regular = set(history) == {"100644"}
         isolated = (
             workspace_test(path)
@@ -936,7 +1009,7 @@ def tool_comparison(
             regular
             and not uncertainty
             and region.tool_scope
-            and groups <= inventory.keys()
+            and groups <= available.keys()
         ):
             scopes[path] = region.tool_scope
         if groups and not uncertainty and consumers.private_group(path):
@@ -977,19 +1050,19 @@ def tool_comparison(
             direct[path] = sorted(needed)
             if not audit and needed.difference(checks):
                 problems.add(f"Additional tool check required: {path}")
-    if required - inventory.keys():
+    if required - available.keys():
         problems.add("A required test group disappeared")
     if not required and not audit and not proven_empty:
         problems.add("No required group proven")
-    groups = sorted(inventory if audit or problems else required)
+    groups = sorted(available if audit or problems else required)
     return {
         "scopes": scopes,
         "region_checks": regions,
         "direct_checks": direct,
         "empty": proven_empty and not required and not problems and not audit,
-        "inventory": inventory,
+        "inventory": available,
         "groups": groups,
-        "omitted": sorted(inventory.keys() - set(groups)),
+        "omitted": sorted(available.keys() - set(groups)),
         "required": sorted(required),
         "chains": chains,
         "uncertainty": uncertainty,
@@ -998,7 +1071,7 @@ def tool_comparison(
     }
 
 
-def tool_setup(root, selection, *, revision=None):
+def tool_setup(root, selection, *, revision=None, inventory=None):
     """Trace test groups back to the shared Astro launcher and locked gems."""
     inputs = {"npm": "Tools/Web/Sources/astro_site.py", "bundler": "Gemfile"}
     full = dict.fromkeys(inputs, True)
@@ -1007,15 +1080,10 @@ def tool_setup(root, selection, *, revision=None):
     if not selection or selection == "all":
         return full
     groups = set(selection.split(" "))
-    problems = set()
-    try:
-        snapshot = _read(
-            root.resolve(), revision or ":worktree", set(inputs.values()), {}, problems
-        )
-        graph = _Consumers([snapshot])
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return full
-    if problems or graph.problems or not groups <= graph.inventory.keys():
+    graph, modes, problems, _ = _graph(
+        inventory or Inventory(root), (revision or ":worktree",), set(inputs.values())
+    )
+    if problems or not groups <= graph.inventory.keys():
         return full
     setup = {}
     for key, path in inputs.items():
@@ -1025,7 +1093,7 @@ def tool_setup(root, selection, *, revision=None):
             for name in endpoints
             if name.startswith("group:")
         }
-        if not consumers or snapshot[0].get(path) != "100644":
+        if not consumers or modes[0].get(path) != "100644":
             return full
         setup[key] = not groups.isdisjoint(consumers)
     return setup

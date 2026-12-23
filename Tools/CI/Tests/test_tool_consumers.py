@@ -38,6 +38,45 @@ class ToolComparisonTests(unittest.TestCase):
         self.write("Tools/Reports/Tests/test_amount.py", CASE)
         self.write("Tools/Other/Tests/test_amount.py", "raise AssertionError()")
 
+    def test_workspace_script_keeps_the_site_registered_in_its_own_tree(self):
+        path = "Apple/Shared/Example/Tools/Tests/check.sh"
+        self.write(path, "npm test --workspace first")
+        self.workspaces("First")
+        base = self.tree()
+        self.write(path, "echo removed")
+        (self.root / "Web/First").rename(self.root / "Web/Second")
+        self.write("package.json", '{"workspaces":["Web/Second"]}')
+        head = self.tree()
+        edges = {}
+        result = tool_comparison(self.root, [path], base, head, edges=edges)
+        self.assertIn("workspace:Web/First", result["chains"][path])
+        self.assertEqual(edges[path, "workspace:Web/First"][path, "script"], {base})
+        self.assertNotIn(
+            (path, "script"), edges.get((path, "workspace:Web/Second"), {})
+        )
+
+    def test_unchanged_python_reader_resolves_against_each_tree(self):
+        self.write(READER, "from Tools.X import child")
+        parent = self.write("Tools/X.py", "child = 1")
+        base = self.tree()
+        parent.unlink()
+        child = "Tools/X/child.py"
+        self.write(child, "")
+        head = self.tree()
+        edges = {}
+        result = tool_comparison(self.root, [child], base, head, edges=edges)
+        self.assertEqual(result["chains"][child]["group:Reader"], [child, READER])
+        self.assertEqual(edges[child, READER][READER, "import"], {head})
+        self.assertEqual(edges["Tools/X.py", READER][READER, "import"], {base})
+
+    def test_unstaged_deletion_outside_sources_keeps_uncertainty(self):
+        path = "Apple/Shared/UI/Tests/Deleted.swift"
+        file = self.write(path, "")
+        base = self.tree()
+        file.unlink()
+        result = tool_comparison(self.root, [path], base, ":worktree")
+        self.assertIn(f"Missing tool input: {path}", result["uncertainty"])
+
     def test_region_compiler_inputs_follow_the_exporter_in_both_trees(self):
         from Tools.CI.Sources.ci_paths import REGION_COMPILER, REGION_KIT
 

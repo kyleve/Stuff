@@ -32,17 +32,12 @@ SCOPED_LINT = {
 FLYOVER_COMMAND = ("bash", "Apple/Shared/Flyover/Tools/Tests/flyover_test.sh")
 
 
-def _reader(root, revision):
-    if revision is not None:
-        from Tools.CI.Sources.tool_consumers import pinned_sources
+def workspaces(root: Path, *, revision=None, inventory=None) -> dict[str, dict]:
+    if inventory is None and revision is None:
+        return web_workspaces(checkout_reader(root))
+    from Tools.CI.Sources.ci_inventory import Inventory
 
-        return pinned_sources(root, revision).__getitem__
-
-    return checkout_reader(root)
-
-
-def workspaces(root: Path, *, revision=None) -> dict[str, dict]:
-    return web_workspaces(_reader(root, revision))
+    return (inventory or Inventory(root)).tree(revision or ":worktree").workspaces()
 
 
 def _projects(packages):
@@ -186,6 +181,7 @@ def web_comparison(
     reused=False,
     publication=False,
     packages=None,
+    inventory=None,
     lint=False,
 ):
     """Project an independently computed union onto zero or one proposed worker."""
@@ -199,7 +195,7 @@ def web_comparison(
     from Tools.repository import workspace_test
 
     if packages is None:
-        packages = workspaces(root, revision=revision)
+        packages = workspaces(root, revision=revision, inventory=inventory)
     published = publication_sites(packages)
     projects = _projects(packages)
     required = _required(packages, projects)
