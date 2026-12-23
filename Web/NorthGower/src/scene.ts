@@ -35,7 +35,7 @@ export async function createScene(canvas: HTMLCanvasElement) {
         render(car: Car, dt: number, backwards: boolean, headlights: boolean) {
             view.update(car, dt, backwards);
             land.follow(car);
-            for (const item of surroundings) item.follow(car);
+            for (const item of surroundings) item.follow(car, view.camera);
             // Keep the car out of its own reflection when the local probe refreshes.
             model.chassis.visible = false;
             light.follow(car, view.camera, renderer);

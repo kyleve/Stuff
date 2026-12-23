@@ -1,14 +1,16 @@
 import {
-    BackSide, CubeCamera, DirectionalLight, FogExp2, HemisphereLight, LinearMipmapLinearFilter,
+    BackSide, CubeCamera, DirectionalLight, FogExp2, HemisphereLight,
     Mesh, PerspectiveCamera, RepeatWrapping, Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLCubeRenderTarget,
     type Texture, type WebGLRenderer,
 } from 'three';
 import type { Point } from './roads.ts';
 
 const sun = new Vector3(-0.88, 0.72, 0.38).normalize();
+const across = new Vector3(sun.z, 0, -sun.x).normalize();
+const upward = new Vector3().crossVectors(sun, across);
 
 export function daylight(scene: Scene, texture: Texture) {
-    scene.fog = new FogExp2(0xc4d0dc, 0.0045);
+    scene.fog = new FogExp2(0xc2c8c9, 0.0041);
     texture.wrapS = RepeatWrapping;
     const sky = new Mesh(new SphereGeometry(450, 36, 24), new ShaderMaterial({
         side: BackSide, depthWrite: false,
@@ -49,18 +51,26 @@ export function daylight(scene: Scene, texture: Texture) {
 
     // The body catches the actual road, trees and rooftops at driving height.
     // Only refresh the reflection probe after travelling beyond its immediate surroundings.
-    const target = new WebGLCubeRenderTarget(256, { generateMipmaps: true, minFilter: LinearMipmapLinearFilter });
-    const probe = new CubeCamera(0.15, 440, target);
+    const target = new WebGLCubeRenderTarget(128);
+    const probe = new CubeCamera(0.15, 85, target);
     const last = new Vector3(Infinity, 0, Infinity);
+    const aim = new Vector3();
+    const texel = (key.shadow.camera.right - key.shadow.camera.left) / key.shadow.mapSize.width;
     function follow(p: Point, camera: PerspectiveCamera, renderer: WebGLRenderer) {
-        const aim = camera.getWorldDirection(new Vector3());
+        camera.getWorldDirection(aim);
         aim.multiplyScalar(10);
         aim.x += p.x;
         aim.z += p.z;
         aim.y = 0;
+        // Align the light to the same texel grid as the car moves. Otherwise
+        // thin branches flicker between neighbouring samples on the pavement.
+        for (const axis of [across, upward]) {
+            const distance = aim.dot(axis);
+            aim.addScaledVector(axis, Math.round(distance / texel) * texel - distance);
+        }
         key.target.position.copy(aim);
         key.position.copy(aim).addScaledVector(sun, 68);
-        if (Math.hypot(last.x - p.x, last.z - p.z) < 34) return;
+        if (Math.hypot(last.x - p.x, last.z - p.z) < 29) return;
         last.set(p.x, 1.3, p.z);
         probe.position.copy(last);
         renderer.shadowMap.autoUpdate = false;
@@ -69,5 +79,5 @@ export function daylight(scene: Scene, texture: Texture) {
         scene.environment = target.texture;
         scene.environmentIntensity = 1.6;
     }
-    return { follow, target };
+    return { follow };
 }

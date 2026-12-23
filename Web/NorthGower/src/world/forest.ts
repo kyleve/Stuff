@@ -1,5 +1,5 @@
 import {
-    Color, DoubleSide, Group, InstancedMesh, MeshLambertMaterial, Object3D, Vector3, type Texture,
+    Color, DoubleSide, Group, InstancedMesh, MeshLambertMaterial, Object3D, Vector3, type PerspectiveCamera, type Texture,
 } from 'three';
 import { Faces } from './geometry.ts';
 import { randomAt, trees } from './neighbourhood.ts';
@@ -137,15 +137,29 @@ export function forest(textures: Textures) {
         return { tree, matrix: pose.matrix, color, seed: tree.evergreen ? 2 : Math.floor(random() * 2) };
     });
     let last = { x: Infinity, z: Infinity };
+    const facing = new Vector3();
+    const direction = new Vector3();
+    let lastAspect = 0;
     return {
         group,
-        follow(p: Point) {
-            if (distance(last, p) < 15) return;
+        follow(p: Point, camera: PerspectiveCamera) {
+            camera.getWorldDirection(direction);
+            direction.y = 0;
+            direction.normalize();
+            if (distance(last, p) < 12 && facing.dot(direction) > 0.988 && lastAspect === camera.aspect) return;
             last = { x: p.x, z: p.z };
+            facing.copy(direction);
+            lastAspect = camera.aspect;
+            const halfAngle = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect);
+            const cut = Math.cos(halfAngle + 0.52);
             for (const { trunk, crown } of models) trunk.count = crown.count = 0;
             for (const { tree, matrix, color, seed } of placements) {
-                const d = (tree.x - p.x) ** 2 + (tree.z - p.z) ** 2;
+                const x = tree.x - p.x, z = tree.z - p.z;
+                const d = x * x + z * z;
                 if (d > 285 ** 2) continue;
+                // Keep every nearby tree for shadows and 360° reflections.
+                // Distant rows behind the camera need no instances this frame.
+                if (d > 102 ** 2 && x * facing.x + z * facing.z < Math.sqrt(d) * cut) continue;
                 const { trunk, crown } = models[seed + (d < 103 ** 2 ? 0 : 3)];
                 const i = trunk.count++;
                 trunk.setMatrixAt(i, matrix);
