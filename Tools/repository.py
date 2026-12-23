@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
+from copy import deepcopy
+from io import BytesIO
 import json
 import os
 from pathlib import Path, PurePosixPath
 import re
 import stat
 import subprocess
+from types import MappingProxyType
 
 
 INSTALLER_WORKSPACE = Path("Web/InstallerKit")
@@ -181,6 +184,193 @@ def merge_base(root, base, head):
 def merge_tree(root, base, head):
     """Read a prospective merge without checking it out or moving a branch."""
     return _git_revision(root, "merge-tree", "--write-tree", base, head)
+
+
+def tree_id(root: Path, revision: str) -> str:
+    if not re.fullmatch("[a-f0-9]{40}", revision):
+        raise ValueError("Expected a pinned revision or tree")
+    return _git_revision(
+        root, "--no-replace-objects", "rev-parse", "--verify", revision + "^{tree}"
+    )
+
+
+def _git_bytes(root, *args, data=None):
+    return subprocess.check_output(
+        ["git", "--no-replace-objects", *args],
+        cwd=root,
+        input=data,
+        stderr=subprocess.PIPE,
+        timeout=30,
+    )
+
+
+def git_entries(root: Path, identity: str, paths=None):
+    """List mode and object ID without depending on a populated checkout."""
+    scope = ("--", *paths) if paths is not None else ()
+    if identity == ":index":
+        raw = _git_bytes(root, "ls-files", "--stage", "-z", *scope)
+    else:
+        if not re.fullmatch("[a-f0-9]{40}", identity):
+            raise ValueError("Expected a pinned tree")
+        raw = _git_bytes(root, "ls-tree", "-rtz", identity, *scope)
+    entries = {}
+    for record in raw.split(b"\0"):
+        if not record:
+            continue
+        meta, name = record.split(b"\t", 1)
+        mode, kind, oid = meta.split()
+        if identity == ":index":
+            if oid != b"0":
+                raise ValueError("Unmerged index")
+            oid = kind
+        entries[os.fsdecode(name)] = (mode.decode(), oid)
+    return entries
+
+
+def git_blobs(root: Path, objects: set[bytes]) -> dict[bytes, bytes]:
+    """Batch only object IDs. A path can itself contain a newline."""
+    if not objects:
+        return {}
+    ids = sorted(objects)
+    raw = _git_bytes(root, "cat-file", "--batch", data=b"\n".join(ids) + b"\n")
+    stream = BytesIO(raw)
+    blobs = {}
+    for oid in ids:
+        name, kind, size = stream.readline().split()
+        if name != oid or kind != b"blob" or not size.isdigit():
+            raise ValueError("Unexpected Git object")
+        blobs[oid] = stream.read(int(size))
+        if stream.read(1) != b"\n":
+            raise ValueError("Incomplete Git object")
+    return blobs
+
+
+def _signature(info):
+    return (
+        info.st_dev,
+        info.st_ino,
+        info.st_mode,
+        info.st_size,
+        info.st_mtime_ns,
+        info.st_ctime_ns,
+    )
+
+
+def working_entries(root: Path, paths=None):
+    """Include untracked readers, deleted inputs and modes Git can ignore."""
+    if paths is None:
+        raw = _git_bytes(
+            root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"
+        )
+        paths = (os.fsdecode(name) for name in raw.split(b"\0") if name)
+    entries = {}
+    linked = {}
+    for path in paths:
+        file = root / path
+        if ".." in file.parts or not file.is_relative_to(root):
+            raise ValueError("Invalid checkout path")
+        if file.parent not in linked:
+            try:
+                linked[file.parent] = file.parent.resolve() != file.parent
+            except RuntimeError:
+                # Python 3.9 reports a cycle in a linked parent as RuntimeError.
+                linked[file.parent] = True
+        if linked[file.parent]:
+            entries[path] = ("120000", None)
+            continue
+        try:
+            info = file.lstat()
+        except (FileNotFoundError, NotADirectoryError):
+            entries[path] = ("000000", None)
+            continue
+        mode = "120000"
+        if stat.S_ISREG(info.st_mode):
+            mode = "100755" if info.st_mode & 0o111 else "100644"
+        entries[path] = (mode, _signature(info))
+    return entries
+
+
+def working_bytes(path: Path, signature) -> bytes:
+    """Refuse replacements between enumeration and opening an input."""
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as source:
+        if _signature(os.fstat(fd)) != signature:
+            raise ValueError("Working copy changed during selection")
+        return source.read()
+
+
+class Tree:
+    """A read-only version, with file contents loaded only on demand."""
+
+    def __init__(self, root, identity, blobs, paths=None):
+        self.identity = identity
+        self._root = root
+        self._blobs = blobs
+        self._paths = paths
+        self._entries = self._list()
+        self.modes = MappingProxyType(
+            {name: mode for name, (mode, _) in self._entries.items()}
+        )
+        self._workspaces = None
+        self.validated_models = set()
+
+    def _list(self):
+        if self.identity == ":worktree":
+            return working_entries(self._root, self._paths)
+        return git_entries(self._root, self.identity, self._paths)
+
+    def check_stable(self):
+        if self.identity.startswith(":") and self._entries != self._list():
+            raise ValueError(f"{self.identity} changed during selection")
+
+    def _key(self, path):
+        mode, key = self._entries[path]
+        if mode == "000000":
+            raise KeyError(path)
+        if mode not in ("100644", "100755"):
+            raise ValueError(f"Unsafe selection input: {path}")
+        return key
+
+    def load(self, paths):
+        if self.identity == ":worktree":
+            for path in paths:
+                self.read(path)
+            return
+        missing = {self._key(path) for path in paths} - self._blobs.keys()
+        if missing:
+            self._blobs.update(git_blobs(self._root, missing))
+
+    def read(self, path: str) -> bytes:
+        key = self._key(path)
+        if key not in self._blobs:
+            if self.identity == ":worktree":
+                self._blobs[key] = working_bytes(self._root / path, key)
+            else:
+                self.load([path])
+        return self._blobs[key]
+
+    def workspaces(self):
+        # A sparse checkout can have many manifests. Keep them in one Git batch.
+        if self._workspaces is None:
+            self.load(
+                path
+                for path, mode in self.modes.items()
+                if mode in ("100644", "100755")
+                and (
+                    path == "package.json"
+                    or path.startswith("Web/")
+                    and path.endswith("/package.json")
+                )
+            )
+            try:
+                self._workspaces = web_workspaces(self.read)
+            except (KeyError, ValueError, TypeError, RecursionError) as error:
+                self._workspaces = error
+        if isinstance(self._workspaces, Exception):
+            raise ValueError("Invalid workspace inventory") from self._workspaces
+        # Scripts and browser project lists are nested JSON. A consumer editing
+        # its copy cannot change another caller's validation.
+        return deepcopy(self._workspaces)
 
 
 def git_changes(

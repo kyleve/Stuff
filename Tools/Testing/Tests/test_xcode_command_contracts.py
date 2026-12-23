@@ -57,6 +57,7 @@ class XcodeCommandFixture:
             "CI/Sources/ci_observation.py",
             "CI/ci-validation-jobs.json",
             "CI/Sources/ci_declarations.py",
+            "CI/Sources/ci_inventory.py",
             "CI/Sources/ci_changes.py",
             "CI/Sources/ci_followup.py",
             "CI/Sources/ci_merge_validation.py",

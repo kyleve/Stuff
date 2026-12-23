@@ -29,6 +29,7 @@ class InstallerSnapshotFixtureCacheTests(unittest.TestCase):
             SCRIPT,
             Path("Tools/repository.py"),
             Path("Tools/CI/Sources/ci_declarations.py"),
+            Path("Tools/CI/Sources/ci_inventory.py"),
             Path("Tools/CI/Sources/ci_paths.py"),
             Path("Tools/CI/Sources/tool_consumers.py"),
             Path("Tools/InstallerKit/Sources/installer_apps.py"),

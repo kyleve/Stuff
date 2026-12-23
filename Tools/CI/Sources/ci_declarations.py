@@ -4,17 +4,18 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from io import BytesIO
 import json
-import os
 from pathlib import Path, PurePosixPath
 import re
-import stat
-import subprocess
+from types import MappingProxyType
+from typing import TYPE_CHECKING
 
 from Tools.CI.Sources.ci_paths import REGION_COMMANDS
-from Tools.repository import PROJECT_MANIFESTS, test_group, web_workspaces
+from Tools.repository import PROJECT_MANIFESTS, Tree, test_group
 
+
+if TYPE_CHECKING:
+    from Tools.CI.Sources.ci_inventory import Inventory
 
 CONFIG = ".ciconfig"
 GENERATOR_SUITES = REGION_COMMANDS.keys()
@@ -96,6 +97,8 @@ class Declarations:
     entries: dict[str, frozenset[str]]
     suite_entries: dict[str, frozenset[str]] = field(default_factory=dict)
 
+    origins: dict[tuple[str, str], frozenset[str]] = field(default_factory=dict)
+
     def for_path(self, path: str) -> dict[str, frozenset[str]]:
         return _inherited(path, self.entries)
 
@@ -154,12 +157,6 @@ def _parse(path: str, data: bytes) -> tuple[frozenset[str], frozenset[str]]:
     return frozenset(tests), suites
 
 
-def _git(root: Path, *args: str, data: bytes | None = None) -> bytes:
-    return subprocess.check_output(
-        ["git", *args], cwd=root, input=data, stderr=subprocess.PIPE, timeout=30
-    )
-
-
 def _config(path: str) -> bool:
     if path.startswith("Plans/"):
         return False
@@ -168,110 +165,85 @@ def _config(path: str) -> bool:
     return path.rpartition("/")[2] == CONFIG
 
 
-def _manifest(path: str) -> bool:
-    return path == "package.json" or (
-        path.startswith("Web/") and path.endswith("/package.json")
-    )
-
-
-def _files(root: Path, revision: str, need_projects: bool):
-    if revision == ":index":
-        records = _git(root, "ls-files", "--stage", "-z")
-    else:
-        if not re.fullmatch("[a-f0-9]{40}", revision):
-            raise ValueError("Expected a pinned revision or tree")
-        records = _git(root, "ls-tree", "-rtz", revision)
-    objects = {}
-    groups = set()
-    for record in records.split(b"\0"):
-        if not record:
-            continue
-        meta, name = record.split(b"\t", 1)
-        path = os.fsdecode(name)
-        if path.endswith((".py", ".rb")) and meta.startswith((b"100644 ", b"100755 ")):
-            if group := test_group(path):
-                groups.add(group)
-        if (
-            not _config(path)
-            and not _manifest(path)
-            and not (need_projects and path in PROJECTS)
-        ):
-            continue
-        if revision == ":index":
-            mode, oid, stage = meta.split()
-            if stage != b"0":
-                raise ValueError("Unmerged ownership inputs")
-        else:
-            mode, _, oid = meta.split()
-        if mode != b"100644":
-            if _manifest(path):
-                continue
-            if path in PROJECTS:
-                raise ValueError("Unsafe project manifest")
-            raise InvalidDeclaration(path, "expected a regular non-executable file")
-        objects[path] = oid
-    if not any(_config(name) for name in objects):
-        return {}, groups
-    # Read by object ID, never by interpolating an untrusted path into batch
-    # commands. A checkout may not contain any of the files under comparison.
-    oids = sorted(set(objects.values()))
-    stream = BytesIO(_git(root, "cat-file", "--batch", data=b"\n".join(oids) + b"\n"))
-    blobs = {}
-    for oid in oids:
-        identity, kind, size = stream.readline().split()
-        if identity != oid or kind != b"blob":
-            raise ValueError("Unexpected ownership object")
-        blobs[oid] = stream.read(int(size))
-        if stream.read(1) != b"\n":
-            raise ValueError("Incomplete ownership object")
-    return {path: blobs[oid] for path, oid in objects.items()}, groups
-
-
-def _local(root: Path, paths: Iterable[str] | None):
-    if paths is None:
-        names = _git(
-            root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"
-        )
-        paths = (os.fsdecode(name) for name in names.split(b"\0") if name)
-    result = {}
-    groups = set()
-    for path in paths:
-        if path.endswith((".py", ".rb")) and (group := test_group(path)):
-            file = root / path
-            if file.is_file() and file.resolve() == file.absolute():
-                groups.add(group)
-        if _manifest(path):
-            file = root / path
-            if file.is_file() and file.resolve() == file.absolute():
-                result[path] = file.read_bytes()
-        if not _config(path):
-            continue
-        file = root / path
-        try:
-            if file.is_symlink() or file.parent.resolve() != file.parent:
-                raise InvalidDeclaration(path, "symbolic link")
-            mode = file.lstat().st_mode
-        except FileNotFoundError:
-            # A tracked file deleted locally remains visible in :index.
-            continue
-        if not stat.S_ISREG(mode) or mode & 0o111:
-            raise InvalidDeclaration(path, "expected a regular non-executable file")
-        result[path] = file.read_bytes()
-    return result, groups
-
-
-def _registered(files: dict[str, bytes]) -> set[str]:
+def _registered(tree: Tree) -> set[str]:
     # Linux can read the same literal target names as Graph without SwiftPM.
     from Tools.Testing.Sources.native_graph import declarations
 
-    if not files.keys() & PROJECTS:
+    projects = {path for path in PROJECTS if tree.modes.get(path) == "100644"}
+    if not projects:
         raise ValueError("Cannot verify native consumers without project manifests")
+    tree.load(projects)
     return {
         name
-        for path in PROJECTS & files.keys()
-        for name in declarations(files[path].decode("utf-8"))
+        for path in projects
+        for name in declarations(tree.read(path).decode("utf-8"))
         if name.endswith("Tests")
     }
+
+
+def _sites(path, tree, scope):
+    try:
+        sites = tree.workspaces()
+        manifests = {
+            "package.json",
+            *(p["path"] + "/package.json" for p in sites.values()),
+        }
+        if any(
+            file not in scope
+            or (tree.identity != ":worktree" and tree.modes[file] != "100644")
+            for file in manifests
+        ):
+            raise ValueError("Unsafe workspace manifest")
+        return sites
+    except (KeyError, TypeError, ValueError) as error:
+        raise InvalidDeclaration(path, "invalid workspace inventory") from error
+
+
+def _facts(tree: Tree, registered, paths):
+    scope = tree.modes if paths is None else paths
+    configs = []
+    groups = set()
+    for path in scope:
+        mode = tree.modes.get(path, "000000")
+        if mode == "000000":
+            continue
+        if mode in ("100644", "100755") and path.endswith((".py", ".rb")):
+            if group := test_group(path):
+                groups.add(group)
+        if _config(path):
+            if mode != "100644":
+                raise InvalidDeclaration(path, "expected a regular non-executable file")
+            configs.append(path)
+        elif path in PROJECTS and registered is None and mode != "100644":
+            raise ValueError("Unsafe project manifest")
+    tree.load(configs)
+    facts = {}
+    sites = None
+    for path in configs:
+        names, suites = _parse(path, tree.read(path))
+        for suite in suites:
+            kind, _, name = suite.partition(":")
+            if kind == "group" and (
+                name not in groups
+                or name == "all"
+                or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", name)
+            ):
+                raise InvalidDeclaration(path, f"unknown tool group {name!r}")
+            if kind == "site":
+                if sites is None:
+                    sites = _sites(path, tree, scope)
+                if (
+                    name not in sites
+                    or not {"check", "test:unit"} <= sites[name]["scripts"].keys()
+                ):
+                    raise InvalidDeclaration(path, f"unknown site {name!r}")
+        if names:
+            if registered is None:
+                registered = _registered(tree)
+            if unknown := names - registered:
+                raise InvalidDeclaration(path, f"unknown bundle {min(unknown)!r}")
+        facts[path] = names, suites
+    return MappingProxyType(facts)
 
 
 def load_declarations(
@@ -279,73 +251,42 @@ def load_declarations(
     *revisions: str,
     bundles: Iterable[str] | None = None,
     paths: Iterable[str] | None = None,
+    inventory: Inventory | None = None,
+    historical: str | None = None,
 ) -> Declarations:
-    """Union a merge base, head and optional :index and :worktree snapshots.
+    """Only the old tree being repaired can downgrade a violation to full coverage."""
+    tracked = frozenset(paths) if paths is not None else None
+    if inventory is None:
+        # Archive selection needs only ownership_input, even in a sparse checkout.
+        from Tools.CI.Sources.ci_inventory import Inventory
 
-    Check current declarations first. Broken policy in the old tree makes
-    comparison unavailable, but must not permanently prevent its own repair.
-    """
-    entries = {}
-    suite_entries = {}
-    root = root.resolve()
-    allowed = None if bundles is None else set(bundles)
+        inventory = Inventory(root, paths=tracked)
+    allowed = None if bundles is None else frozenset(bundles)
+    entries, suite_entries, origins = {}, {}, {}
     ordered = list(dict.fromkeys(revisions))
+    if historical is None and len(ordered) > 1:
+        historical = ordered[0]
     for revision in reversed(ordered):
-        try:
-            if revision == ":worktree":
-                files, groups = _local(root, paths)
-                if files and allowed is None:
-                    for project in PROJECTS:
-                        file = root / project
-                        if file.is_file() and file.resolve() == file.absolute():
-                            files[project] = file.read_bytes()
-            else:
-                files, groups = _files(root, revision, allowed is None)
-            parsed = {
-                path: _parse(path, content)
-                for path, content in files.items()
-                if _config(path)
-            }
-            sites = None
-            registered = allowed
-            for path, (names, suites) in parsed.items():
-                for suite in suites:
-                    kind, _, name = suite.partition(":")
-                    if kind == "group" and (
-                        name not in groups
-                        or name == "all"
-                        or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", name)
-                    ):
-                        raise InvalidDeclaration(path, f"unknown tool group {name!r}")
-                    if kind == "site":
-                        if sites is None:
-                            try:
-                                sites = web_workspaces(files.__getitem__)
-                            except (KeyError, TypeError, ValueError) as error:
-                                raise InvalidDeclaration(
-                                    path, "invalid workspace inventory"
-                                ) from error
-                        if (
-                            name not in sites
-                            or not {"check", "test:unit"}
-                            <= sites[name]["scripts"].keys()
-                        ):
-                            raise InvalidDeclaration(path, f"unknown site {name!r}")
-                if suites:
-                    suite_entries[path] = suite_entries.get(path, frozenset()) | suites
-                if not names:
-                    continue
-                if registered is None:
-                    registered = _registered(files)
-                if unknown := names - registered:
-                    raise InvalidDeclaration(path, f"unknown bundle {min(unknown)!r}")
+        tree = inventory.tree(revision)
+        scope = tracked if revision == ":worktree" else None
+        key = tree.identity, allowed, scope
+        if key not in inventory.declarations:
+            try:
+                inventory.declarations[key] = _facts(tree, allowed, scope)
+            except InvalidDeclaration as error:
+                if revision == historical and not revision.startswith(":"):
+                    raise ValueError("Unverifiable historical declaration") from error
+                raise
+        for path, (names, suites) in inventory.declarations[key].items():
+            if names:
                 entries[path] = entries.get(path, frozenset()) | names
-        except InvalidDeclaration as error:
-            if (
-                len(ordered) > 1
-                and revision == ordered[0]
-                and not revision.startswith(":")
-            ):
-                raise ValueError("Unverifiable historical declaration") from error
-            raise
-    return Declarations(entries, suite_entries)
+            if suites:
+                suite_entries[path] = suite_entries.get(path, frozenset()) | suites
+            for consumer in names | suites:
+                origin = (path, consumer)
+                origins[origin] = origins.get(origin, frozenset()) | {revision}
+    return Declarations(
+        MappingProxyType(entries),
+        MappingProxyType(suite_entries),
+        MappingProxyType(origins),
+    )
