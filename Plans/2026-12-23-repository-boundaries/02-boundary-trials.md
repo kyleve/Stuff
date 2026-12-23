@@ -1,6 +1,6 @@
 # 02 · Test module boundaries
 
-- Status: ready
+- Status: executing
 - Depends on: None. The reset and this investigation share a source baseline.
 - Shared context: [Overview](README.md)
 

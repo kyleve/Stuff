@@ -1,6 +1,6 @@
 # 01 · Run every test
 
-- Status: ready
+- Status: executing
 - Depends on: None
 - Shared context: [Overview](README.md)
 
@@ -72,8 +72,8 @@ The December 23 answers to [Q-01 through Q-03 and Q-06](README.md#questions-and-
 
 ## Progress and execution record
 
-Plan reviewed. Checks and implementation pending.
+December 23. Removed the main archive filter and the planner’s Mac dependency. A two-app command test first failed on the previous release lookup. The new behavior passed the 188 Python and 26 Ruby InstallerKit cases and the distribution workflow check. No signing or live publication.
 
 ## Resume point
 
-Start with the trusted archive planner.
+Remove the cost collector’s reliance on selection records.
