@@ -1,0 +1,79 @@
+# 01 · Run every test
+
+- Status: ready
+- Depends on: None
+- Shared context: [Overview](README.md)
+
+## Deliverable
+
+Editing a README on a bottom PR should exercise the same checks as changing a shared library. A main push must get its own results even if the PR was green. Today a Linux setup, a Mac preview, separate web assignments and a prior-run lookup can all reduce the work. Remove those paths. Keep the independently useful proof that the build and workers actually ran the tests.
+
+## How it works
+
+| Event | GitHub Actions | CircleCI |
+| --- | --- | --- |
+| PR directly to main, push to main | Full lint, models, tools, web lint and lint guards, architecture and host checks | All site tests and every iOS bundle |
+| Upper PR in a stack | Guidance and lint | No test pipeline |
+| PR with `NO-CI` in its title | No validation | No validation |
+| Explicit full run | Dispatch CI on the desired revision | Trigger `manual_full_gate=true` on that revision |
+| Trusted schedules and publishing APIs | Keep publication separate | Keep audience compiles, Flyover export and signed archives separate |
+
+Use GitHub's prospective merge for PR validation. Fetch the matching merge ref on CircleCI and check both parents before running PR code. A moving ref should fail visibly. Let a new PR head cancel superseded PR work. Give main pushes and manual dispatches distinct concurrency groups so each gets a run. Keep all lint on upper PRs, including the Python and web checks. Skip lint regression tests there.
+
+The six protected contexts are **Lint & Formatting**, **Web Checks & Tests**, **Tool Tests**, **Build & Test (macOS)**, **Bumper Bowling** and **iOS CI - 5f599fdc**. Run all models on Linux. Require success in **Tool Tests** even on a timeout or missing result. A model failure must not turn the required job into a successful skip. For the two unsigned installer preflights use the actual PR source with both deployed and proposed controllers. Signing remains exclusive to trusted main.
+
+For example, a README edit in a PR still builds and tests the proposed merge. The two preflights check the separate PR head because that is the source an installable build would use. They exercise non-secret settings without a signing context. An ordinary unlabelled PR gets no signed build. After a push to main the planner requests a fresh archive for every enabled app present at that revision, even for this README edit. Superseded revisions still stop before publication.
+
+An unqualified `./test` runs `./tla-check` and the existing full native scope, including architecture and host checks. Explicit `--all`, `--everything`, `--snapshots`, named bundles, `--only` and `--architecture-only` keep their existing meanings. CI builds and artifact readers leave model execution to the dedicated job. Retired diff, explanation and audit flags must fail before setup.
+
+## Steps
+
+1. Remove the main archive filter from [the trusted planner](../../Tools/InstallerKit/installer_distribution.py) and its SwiftPM dependency. Keep enabled-app, exact-source, eligibility, retirement and freshness checks. Run planning on Linux. Retain the controller’s public command for queued workflows.
+2. Separate [the weekly cost collector](../../Tools/Reports/ci_cost.py) from selection evidence. Keep actual workflow cost, retries, PR costs and GitHub duration. Stop computing avoidance, matched controls and fallback causes. Preserve published historical tables.
+3. Replace [Actions](../../.github/workflows/ci.yml) and [CircleCI setup](../../.circleci/config.yml) with a fixed event policy. Keep all six protected check names. Use the Linux web check for npm lint and its regression tests. Put all workspace checks, units, browser projects and the Flyover command in the required CircleCI workflow. Remove the nightly selector backstop. Keep deployment schedules separate. Use a single static CircleCI config. On the daily audience schedule always compile both schemes, including on an unchanged main. This trades idle-day compute for deleting the setup and history lookup. The scheduled builds have no signing context.
+4. Always build both aggregate iOS schemes once. Run `mise exec -- npm ci` on the builder. Remove the prebuilt switch from [the test project](../../Tests/Project.swift) and its cache helper. Generate the installer HTML through the same production script used locally. Preserve grouped bundle identities, validate the build manifest before simulator execution, compare Xcode's snapshot enumeration to the inventory, and cover every shard including empty intake. Use the existing four workers. A new suite that is absent from the three measured shards goes to the fourth worker. Require actual JUnit results. A failed, missing, duplicated or stale worker cannot satisfy the workflow.
+5. At [the test command](../../test), replace implicit Git inspection with the full default. Extract only the manifest parsing needed by architecture and test execution. Preserve model directory, manifest and pinned review validation in [Tools/TLA](../../Tools/TLA). Delete the old selector, comparison tools, proof formats and their exclusive tests. Update current guidance. Historical plan records stay where they were.
+
+Steps 3–5 change both ends of the same execution interface. Keep the cutover atomic if splitting would leave a broken caller or require an interim adapter.
+
+## Acceptance and verification
+
+Work from the repository root using [the tool contract](../../Tools/AGENTS.md) and [test guidance](../../.agents/skills/running-tests/SKILL.md).
+
+| Scope | Check | Expected result |
+| --- | --- | --- |
+| R-01, R-03 | Exercise workflow triggers with PR, upper, opt-out, push, manual and publication inputs. Compare the six check names with branch protection. Simulate consecutive pushes, an upper PR and failed or unavailable model results. Run `python3 -m Tools.Testing.tool_tests` and `python3 -m unittest discover -s .circleci/Tests`. | No diff-based work. Empty workers are permitted only for a verified empty shard. Simulated signing and failure paths remain covered. |
+| R-01 | Run `./snapshot-shards check`, `mise exec -- npm run check`, `mise exec -- npm run test:unit --workspaces`, the browser worker and RegionKit tests in the pinned GIS environment. | Every registered workspace, browser project and shard is accounted for. |
+| R-02 | Run the default via command tests with fake processes, `./test --help`, and a real `./test --record never`. Check explicit and invalid scopes as well as model failure. | Default runs the entire model inventory and both iOS schemes. Explicit filters reach the requested scope. No reference changes. |
+| R-01–03 | Run `mise exec -- npm run lint`, `mise exec -- npm run test:lint`, `./shellcheck`, `./swiftformat --lint`, `./sync-agents`, `./sync-agents --check`, `./attribution --check` and `git diff --check`. Inspect hosted PR checks. | Current guidance and all active contracts agree. Record hosted limits separately. |
+
+For the site check, install Git LFS and mise as in [the environment guide](../../.agents/references/environments.md). From a hydrated checkout on macOS, run `python3 -m Tools.CI.web_worker`. The worker installs the locked npm dependencies, Chromium and WebKit and checks all browser projects. In a disposable checkout, change only a color used on the installer home page. Run `python3 -m Tools.Tests.Fixtures.installer_update_site_snapshots --output FILE` before and after. Confirm the new CSS reaches the inline HTML and no snapshot reference changes.
+
+For the GIS checks, use a temporary directory as the virtual environment and run from the root.
+
+```sh
+venv="$(mktemp -d)"
+mise exec python@3.12 -- python -m venv "$venv"
+"$venv/bin/python" -m pip install --only-binary=:all: -r Apple/Apps/Where/RegionKit/Tools/requirements-boundaries.txt
+mise exec -- "$venv/bin/python" -B -m unittest discover -s Apple/Apps/Where/RegionKit/Tools -p 'test_*.py'
+```
+
+## Recovery
+
+Correct a broken worker on the base branch and rerun the affected checks on one revision. If the cutover must be backed out, revert its consumers and producers together. Keep the last known published catalog untouched. A stale event needs a fresh run. Do not relax identity checks or deploy to validate a change.
+
+## User stories and requirements
+
+[US-01 and US-02](README.md#user-stories) require [R-01 through R-03](README.md#requirements). [X-01 through X-03](README.md#not-required-and-explicitly-avoided) apply.
+
+## Decisions and revisions
+
+The December 23 answers to [Q-01 through Q-03 and Q-06](README.md#questions-and-resolutions) define the event, local and archive scopes. The audience builds compile other configurations and are independent of test avoidance. No modeled app protocol changes.
+
+## Progress and execution record
+
+Plan reviewed. Checks and implementation pending.
+
+## Resume point
+
+Start with the trusted archive planner.
