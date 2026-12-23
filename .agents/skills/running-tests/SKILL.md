@@ -6,6 +6,7 @@ description: Select and run repository checks with ./test, or diagnose simulator
 # Running tests
 
 Use `./test` for iOS bundles. Its `--help` owns the flag list.
+When deciding what a test should prove or which dependencies it needs, use [test design](../../../.agents/references/test-design.md).
 
 ## Documentation-only changes
 
