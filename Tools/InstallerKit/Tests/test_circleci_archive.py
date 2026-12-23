@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import Mock, patch
 import zipfile
 
-from Tools.InstallerKit.circleci_archive import main, prepare, stage
+from Tools.InstallerKit.Sources.circleci_archive import main, prepare, stage
 from Tools.Tests.Fixtures.circleci_distribution_fixtures import (
     archive_request,
     pull_request,
@@ -118,7 +118,8 @@ class CircleCIArchiveTests(unittest.TestCase):
                 tempfile.TemporaryDirectory() as temporary,
                 patch.dict("os.environ", environment, clear=True),
                 patch(
-                    "Tools.InstallerKit.circleci_archive.prepare", side_effect=[result]
+                    "Tools.InstallerKit.Sources.circleci_archive.prepare",
+                    side_effect=[result],
                 ),
                 redirect_stderr(io.StringIO()),
                 redirect_stdout(io.StringIO()),
@@ -203,7 +204,7 @@ class CircleCIArchiveTests(unittest.TestCase):
         with (
             patch.dict("os.environ", {}, clear=True),
             redirect_stderr(io.StringIO()) as stderr,
-            patch("Tools.InstallerKit.circleci_archive.prepare") as run,
+            patch("Tools.InstallerKit.Sources.circleci_archive.prepare") as run,
         ):
             self.assertEqual(main(["prepare", "/unused"]), 1)
             self.assertIn("INSTALLER_REPOSITORY", stderr.getvalue())
@@ -228,7 +229,9 @@ class CircleCIArchiveTests(unittest.TestCase):
                     command, status, data, b"sensitive details"
                 )
 
-            with patch("Tools.InstallerKit.signing_profiles.subprocess.run", inspect):
+            with patch(
+                "Tools.InstallerKit.Sources.signing_profiles.subprocess.run", inspect
+            ):
                 for status, data in (
                     (0, plistlib.dumps({key: "Production"})),
                     (0, plistlib.dumps({})),

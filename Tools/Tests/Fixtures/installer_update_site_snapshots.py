@@ -23,7 +23,7 @@ import sys
 import tempfile
 from urllib.parse import urlsplit
 
-from Tools.InstallerKit.installer_update_site import render_site
+from Tools.InstallerKit.Sources.installer_update_site import render_site
 from Tools.Tests.Fixtures.installer_update_fixtures import (
     site_scenarios,
     FEED_URL,

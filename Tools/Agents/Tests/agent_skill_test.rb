@@ -3,7 +3,7 @@
 require "minitest/autorun"
 require "tmpdir"
 require "fileutils"
-require_relative "../agent_skill"
+require_relative "../Sources/agent_skill"
 
 class AgentSkillTest < Minitest::Test
   def entry

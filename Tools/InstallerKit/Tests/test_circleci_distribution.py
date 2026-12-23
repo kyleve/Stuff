@@ -12,8 +12,8 @@ from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 from urllib.request import Request
 
-from Tools.circleci_pipeline import PendingArchive
-from Tools.InstallerKit.circleci_distribution import (
+from Tools.Shared.Sources.circleci_pipeline import PendingArchive
+from Tools.InstallerKit.Sources.circleci_distribution import (
     ArtifactRedirects,
     CircleCI,
     SUPERSEDED_MAIN,
@@ -98,7 +98,7 @@ class CircleCIDistributionTests(unittest.TestCase):
                             side_effect=open_request,
                         ),
                         patch(
-                            "Tools.InstallerKit.circleci_distribution.wait_for_archive",
+                            "Tools.InstallerKit.Sources.circleci_distribution.wait_for_archive",
                             side_effect=wait,
                         ),
                         patch("sys.stdout", new_callable=io.StringIO) as stdout,
@@ -253,15 +253,15 @@ class CircleCIDistributionTests(unittest.TestCase):
                 tempfile.TemporaryDirectory() as temporary,
                 patch.dict("os.environ", {"CIRCLECI_TOKEN": "fixture-token"}),
                 patch(
-                    "Tools.InstallerKit.circleci_distribution.CircleCI",
+                    "Tools.InstallerKit.Sources.circleci_distribution.CircleCI",
                     return_value=self.client,
                 ),
                 patch(
-                    "Tools.InstallerKit.circleci_distribution.public_github_fetch",
+                    "Tools.InstallerKit.Sources.circleci_distribution.public_github_fetch",
                     return_value={"object": {"sha": head}},
                 ),
                 patch(
-                    "Tools.InstallerKit.circleci_distribution.download_ipa"
+                    "Tools.InstallerKit.Sources.circleci_distribution.download_ipa"
                 ) as download,
                 redirect_stderr(io.StringIO()),
                 redirect_stdout(io.StringIO()),
@@ -340,7 +340,7 @@ class CircleCIDistributionTests(unittest.TestCase):
             fixture = root / "fixture.ipa"
             write_archive(fixture)
             with patch(
-                "Tools.InstallerKit.circleci_distribution.build_opener"
+                "Tools.InstallerKit.Sources.circleci_distribution.build_opener"
             ) as opener:
                 opener.return_value.open.return_value = io.BytesIO(fixture.read_bytes())
                 download_ipa(
@@ -373,9 +373,12 @@ class CircleCIDistributionTests(unittest.TestCase):
                 destination = Path(temporary) / "Where.ipa"
                 with (
                     patch(
-                        "Tools.InstallerKit.circleci_distribution.build_opener"
+                        "Tools.InstallerKit.Sources.circleci_distribution.build_opener"
                     ) as opener,
-                    patch("Tools.InstallerKit.circleci_distribution.MAX_IPA_BYTES", 20),
+                    patch(
+                        "Tools.InstallerKit.Sources.circleci_distribution.MAX_IPA_BYTES",
+                        20,
+                    ),
                 ):
                     opener.return_value.open.return_value = io.BytesIO(contents)
                     with self.assertRaises((ValueError, zipfile.BadZipFile)):
@@ -407,7 +410,7 @@ class CircleCIDistributionTests(unittest.TestCase):
                 [
                     sys.executable,
                     "-m",
-                    "Tools.InstallerKit.circleci_distribution",
+                    "Tools.InstallerKit.Sources.circleci_distribution",
                     "--help",
                 ],
                 cwd=temporary,
@@ -428,7 +431,9 @@ class CircleCIDistributionTests(unittest.TestCase):
             tempfile.TemporaryDirectory() as temporary,
             patch.dict("os.environ", {}, clear=True),
             redirect_stderr(io.StringIO()) as stderr,
-            patch("Tools.InstallerKit.circleci_distribution.CircleCI.start") as start,
+            patch(
+                "Tools.InstallerKit.Sources.circleci_distribution.CircleCI.start"
+            ) as start,
         ):
             output = Path(temporary) / "Where.ipa"
             self.assertEqual(
@@ -475,11 +480,11 @@ class CircleCIDistributionTests(unittest.TestCase):
                 tempfile.TemporaryDirectory() as temporary,
                 patch.dict("os.environ", {"CIRCLECI_TOKEN": "fixture-api-token"}),
                 patch(
-                    "Tools.InstallerKit.circleci_distribution.CircleCI",
+                    "Tools.InstallerKit.Sources.circleci_distribution.CircleCI",
                     return_value=self.client,
                 ),
                 patch(
-                    "Tools.InstallerKit.circleci_distribution.wait_for_archive",
+                    "Tools.InstallerKit.Sources.circleci_distribution.wait_for_archive",
                     wraps=partial(
                         wait_for_archive,
                         clock=Mock(side_effect=[0, 0, 3601]),
@@ -487,7 +492,7 @@ class CircleCIDistributionTests(unittest.TestCase):
                     ),
                 ),
                 patch(
-                    "Tools.InstallerKit.circleci_distribution.download_ipa"
+                    "Tools.InstallerKit.Sources.circleci_distribution.download_ipa"
                 ) as download,
                 redirect_stdout(io.StringIO()) as stdout,
                 redirect_stderr(io.StringIO()) as stderr,
@@ -559,7 +564,7 @@ class CircleCIDistributionTests(unittest.TestCase):
                 patch.dict("os.environ", {"CIRCLECI_TOKEN": "fixture-token"}),
                 redirect_stderr(io.StringIO()) as stderr,
                 patch(
-                    "Tools.InstallerKit.circleci_distribution.CircleCI.start",
+                    "Tools.InstallerKit.Sources.circleci_distribution.CircleCI.start",
                     side_effect=error,
                 ),
             ):

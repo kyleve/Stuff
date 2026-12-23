@@ -35,9 +35,9 @@ require "json"
 require "tmpdir"
 require "open3"
 require_relative "Tools/repository"
-require_relative "Tools/Agents/agent_skill_installer"
-require_relative "Tools/Agents/agent_guidance"
-require_relative "Tools/Agents/agent_compatibility"
+require_relative "Tools/Agents/Sources/agent_skill_installer"
+require_relative "Tools/Agents/Sources/agent_guidance"
+require_relative "Tools/Agents/Sources/agent_compatibility"
 
 REPO_ROOT = Repository.root(__FILE__)
 

@@ -1,20 +1,12 @@
-import importlib.util
 import io
 import json
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-
-MODULE_PATH = Path(__file__).resolve().parents[1] / "tla_check.py"
-SPEC = importlib.util.spec_from_file_location("tla_check", MODULE_PATH)
-tla_check = importlib.util.module_from_spec(SPEC)
-assert SPEC.loader
-sys.modules[SPEC.name] = tla_check
-SPEC.loader.exec_module(tla_check)
+from Tools.TLA.Sources import tla_check
 
 
 class TlaCheckTests(unittest.TestCase):

@@ -613,7 +613,7 @@ def tool_comparison(root: Path, paths, *revisions: str, audit=False) -> dict:
 
 def tool_setup(root, selection, *, revision=None):
     """Trace test groups back to the shared Astro launcher and locked gems."""
-    inputs = {"npm": "Tools/Web/astro_site.py", "bundler": "Gemfile"}
+    inputs = {"npm": "Tools/Web/Sources/astro_site.py", "bundler": "Gemfile"}
     full = dict.fromkeys(inputs, True)
     if not selection or selection == "all":
         return full
@@ -628,6 +628,9 @@ def tool_setup(root, selection, *, revision=None):
         return full
     if problems or graph.problems or not groups <= graph.inventory.keys():
         return full
+    # The pinned checkout can predate the move to Sources.
+    if inputs["npm"] not in snapshot[0]:
+        inputs["npm"] = "Tools/Web/astro_site.py"
     setup = {}
     for key, path in inputs.items():
         endpoints = graph.chains(path)

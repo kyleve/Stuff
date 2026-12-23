@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 require 'minitest/autorun'
 require 'tmpdir'
-require_relative '../signing_state'
+require_relative '../Sources/signing_state'
 
 class SigningStateTest < Minitest::Test
   def setup

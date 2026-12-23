@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from Tools.Flyover.flyover_apps import load_app, load_apps
+from Tools.Flyover.Sources.flyover_apps import load_app, load_apps
 
 
 class FlyoverAppsTests(unittest.TestCase):

@@ -397,8 +397,8 @@ jobs:
       - name: Verify the unsigned installer handoff
         if: env.RUN_INSTALLER_PREFLIGHT == 'true'
         run: |
-          python3 -m Tools.CI.ci_observation run installer:deployed mise exec -- ruby Tools/InstallerKit/signing_preflight.rb installer-controller installer-source
-          python3 -m Tools.CI.ci_observation run installer:proposed mise exec -- ruby Tools/InstallerKit/signing_preflight.rb installer-source installer-source
+          python3 -m Tools.CI.ci_observation run installer:deployed mise exec -- ruby Tools/InstallerKit/Sources/signing_preflight.rb installer-controller installer-source
+          python3 -m Tools.CI.ci_observation run installer:proposed mise exec -- ruby Tools/InstallerKit/Sources/signing_preflight.rb installer-source installer-source
       - name: Verify host suites and ownership
         if: ${{ !cancelled() }}
         env:

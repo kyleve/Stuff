@@ -53,8 +53,12 @@ class ToolComparisonTests(unittest.TestCase):
             "launcher",
         )
         head = self.git("rev-parse", "HEAD")
+        (self.root / "Tools/Web/Sources").mkdir()
+        self.git("mv", "Tools/Web/astro_site.py", "Tools/Web/Sources/astro_site.py")
+        self.write(READER, "from Tools.Web.Sources.astro_site import build")
         self.write(
-            "Tools/Reports/Tests/test_site.py", "from Tools.Web.astro_site import build"
+            "Tools/Reports/Tests/test_site.py",
+            "from Tools.Web.Sources.astro_site import build",
         )
         self.assertEqual(
             tool_setup(self.root, "Reports"), {"npm": True, "bundler": False}

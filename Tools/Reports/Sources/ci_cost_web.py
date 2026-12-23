@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from Tools.CI import web_evidence
-from Tools.circleci_pipeline import uuid
+from Tools.Shared.Sources.circleci_pipeline import uuid
 from Tools.Reports.Sources.ci_cost_records import REPOSITORY
 
 

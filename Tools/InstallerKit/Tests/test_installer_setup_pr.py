@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 
-from Tools.InstallerKit.installer_setup_pr import (
+from Tools.InstallerKit.Sources.installer_setup_pr import (
     PullRequest,
     checkout,
     read_pull_request,

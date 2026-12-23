@@ -1,4 +1,4 @@
-/** Schema 1 presentation contract. Native export and Tools.Flyover.flyover_manifest own catalog validation. */
+/** Schema 1 presentation contract. Native export and Tools.Flyover.Sources.flyover_manifest own catalog validation. */
 export interface Size { width: number; height: number }
 export interface Point { x: number; y: number }
 export interface Rect extends Size, Point { }

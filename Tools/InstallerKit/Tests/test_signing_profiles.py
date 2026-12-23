@@ -5,7 +5,7 @@ import plistlib
 import tempfile
 import unittest
 
-from Tools.InstallerKit.signing_profiles import (
+from Tools.InstallerKit.Sources.signing_profiles import (
     Target,
     prepare,
     read_profile,

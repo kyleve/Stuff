@@ -25,7 +25,7 @@ Build pages add the minimum iOS version, source commit, workflow run, bundle ID,
 
 The same Pages deployment includes [Station Type](../../Web/SubwayMosaic/README.md) under `/subway-tile/` and [Flyover atlases](../../Apple/Shared/Flyover/README.md#daily-web-publication) under `/flyover/`.
 All paths are relative to the feed's directory. The update catalog and manifests stay at `updates.json` and `manifests/` so installed builds keep their existing update URLs.
-The publishers share `Tools/circleci_pipeline.py` for pipeline polling and artifact selection.
+The publishers share `Tools/Shared/Sources/circleci_pipeline.py` for pipeline polling and artifact selection.
 InstallerKit retains its signed-IPA validation and publication policy. Flyover uses a separate unsigned capture workflow.
 
 ## CI cleanup failures
@@ -58,7 +58,7 @@ The in-app update page is optional and can be added separately.
    Use repository-relative PNG paths that already exist on trusted `main`.
    Apps without artwork use their first letter. Missing registered artwork fails the site build.
 2. **Integrate the app target.** Add ad hoc profile overrides for each signed target in `Apps/Project.swift`.
-   Call `bash "$STUFF_ROOT/Tools/InstallerKit/stamp-installer-info.sh"` in a post-build phase before signing.
+   Call `bash "$STUFF_ROOT/Tools/InstallerKit/Sources/stamp-installer-info.sh"` in a post-build phase before signing.
    Disable dependency analysis and user-script sandboxing for that phase.
    Configure these build settings:
 

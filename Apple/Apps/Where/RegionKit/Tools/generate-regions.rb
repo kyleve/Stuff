@@ -13,7 +13,7 @@ require "json"
 require "zlib"
 require "fileutils"
 require "tmpdir"
-require_relative "../../../../../Tools/file_transaction"
+require_relative "../../../../../Tools/Shared/Sources/file_transaction"
 require_relative "tiny_wkb"
 require_relative "region_artwork"
 

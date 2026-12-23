@@ -168,7 +168,7 @@ commands:
           name: Check Swift imports, layout and implicit project dependencies
           command: |
             python3 -m unittest Tools.Architecture.Tests.test_direct_imports
-            python3 -m Tools.Architecture.swift_layout_lint
+            python3 -m Tools.Architecture.Sources.swift_layout_lint
             mise exec -- tuist inspect dependencies --only implicit
 
   install_mise:
@@ -488,7 +488,7 @@ jobs:
       - run_with_timeout:
           step_name: Capture registered Flyover apps
           seconds: 3600
-          command: python3 -m Tools.Flyover.flyover_ci --output .build/flyover-ci/atlases.zip
+          command: python3 -m Tools.Flyover.Sources.flyover_ci --output .build/flyover-ci/atlases.zip
       - store_artifacts:
           path: .build/flyover-ci/atlases.zip
           destination: flyover/atlases.zip
@@ -519,7 +519,7 @@ jobs:
           command: |
             umask 077
             mkdir -p "$RUNNER_TEMP/eligibility"
-            python3 -m Tools.InstallerKit.circleci_archive prepare "$RUNNER_TEMP/source" --superseded-marker "$RUNNER_TEMP/eligibility/superseded-main"
+            python3 -m Tools.InstallerKit.Sources.circleci_archive prepare "$RUNNER_TEMP/source" --superseded-marker "$RUNNER_TEMP/eligibility/superseded-main"
             if [[ ! -f "$RUNNER_TEMP/eligibility/superseded-main" ]]; then
               cmp .xcode-version "$RUNNER_TEMP/source/.xcode-version"
             fi
@@ -550,7 +550,7 @@ jobs:
             ./signing archive --app "$INSTALLER_APP_ID" --source "$RUNNER_TEMP/source" --output "$RUNNER_TEMP/output"
       - run:
           name: Validate the signed archive against the request
-          command: python3 -m Tools.InstallerKit.circleci_archive stage "$RUNNER_TEMP/output"
+          command: python3 -m Tools.InstallerKit.Sources.circleci_archive stage "$RUNNER_TEMP/output"
       - run:
           name: Remove temporary signing material
           when: always

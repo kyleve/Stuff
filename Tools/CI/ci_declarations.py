@@ -21,6 +21,7 @@ PROJECTS = {path.as_posix() for path in PROJECT_MANIFESTS}
 
 def ownership_input(path: str) -> bool:
     """Changes to ownership or its verification need a full comparison."""
+    # Include the old names when checking a revision from before the Sources move.
     if path.startswith("Plans/"):
         return False
     return (
@@ -52,7 +53,9 @@ def ownership_input(path: str) -> bool:
             "Tools/Testing/tool_tests.py",
             "Tools/Testing/tool_tests.rb",
             "Tools/TLA/tla_selection.py",
+            "Tools/TLA/Sources/tla_selection.py",
             "Tools/InstallerKit/installer_apps.py",
+            "Tools/InstallerKit/Sources/installer_apps.py",
         }
         or path.rpartition("/")[2] in {CONFIG, "package.json"}
         or path.startswith("Tuist/")

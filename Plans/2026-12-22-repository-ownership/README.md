@@ -171,7 +171,7 @@ At `29170c11c` the preview `./test --explain Tools/Reports/ci_cost_selection.py 
 
 The current job also runs Ruby, CircleCI helpers and shard validation. Check each obligation independently. These counts alone cannot establish safe omissions or savings.
 
-The [observation code](../../Tools/CI/ci_observation.py) currently restores a flat test prefix. [Signing preflight](../../Tools/InstallerKit/signing_preflight.rb) checks optional app directories before validating them. The [CircleCI reader](../../Tools/Reports/Sources/ci_cost_circleci.py) joins workflow charges but discards attempt identities when constructing its summary. These are the main reasons to change discovery first, compare deployed callers and attach diagnostics before aggregating.
+The [observation code](../../Tools/CI/ci_observation.py) currently restores a flat test prefix. [Signing preflight](../../Tools/InstallerKit/Sources/signing_preflight.rb) checks optional app directories before validating them. The [CircleCI reader](../../Tools/Reports/Sources/ci_cost_circleci.py) joins workflow charges but discards attempt identities when constructing its summary. These are the main reasons to change discovery first, compare deployed callers and attach diagnostics before aggregating.
 
 ### Why did #808 run full?
 

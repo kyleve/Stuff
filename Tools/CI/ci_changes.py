@@ -29,13 +29,18 @@ from Tools.CI.ci_paths import (
     where_tla_spec,
 )
 from Tools.repository import repository_root, test_group
-from Tools.TLA.tla_selection import CHECKER_INPUTS, affected_models, validate_models
+from Tools.TLA.Sources.tla_selection import (
+    CHECKER_INPUTS,
+    affected_models,
+    validate_models,
+)
 
 
 # Each of these selections includes the same lint and tool checks. The other
 # workers keep their existing job names and verification steps.
 TOOL_SELECTIONS = {"tools", "web", "architecture"}
 
+# A diff across the Sources move can name either side of a rename.
 MOSAIC_BROWSER_INPUTS = {
     "package.json",
     "package-lock.json",
@@ -45,7 +50,9 @@ MOSAIC_BROWSER_INPUTS = {
     "Tools/CI/ci_changes.py",
     "Tools/CI/ci_paths.py",
     "Tools/Web/astro_site.py",
+    "Tools/Web/Sources/astro_site.py",
     "Tools/Web/prototype.py",
+    "Tools/Web/Sources/prototype.py",
     "prototype",
 }
 
@@ -62,9 +69,13 @@ INSTALLER_PREFLIGHT_INPUTS = (
     "signing",
     "Tools/repository.rb",
     "Tools/InstallerKit/installer_apps.py",
+    "Tools/InstallerKit/Sources/installer_apps.py",
     "Tools/InstallerKit/circleci_archive.py",
+    "Tools/InstallerKit/Sources/circleci_archive.py",
     "Tools/InstallerKit/circleci_distribution.py",
+    "Tools/InstallerKit/Sources/circleci_distribution.py",
     "Tools/InstallerKit/signing_*",
+    "Tools/InstallerKit/Sources/signing_*",
     ".github/installer-*",
     ".github/workflows/installer-distribut*.yml",
     ".github/workflows/ci.yml",

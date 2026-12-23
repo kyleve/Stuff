@@ -32,9 +32,9 @@ class SiteSelectionTests(unittest.TestCase):
             INSTALLER_PAGE,
             NATIVE,
             REPORT,
-            "Tools/Flyover/flyover_site.py",
+            "Tools/Flyover/Sources/flyover_site.py",
             "Tools/Tests/Fixtures/installer_update_fixtures.py",
-            "Tools/Web/astro_site.py",
+            "Tools/Web/Sources/astro_site.py",
             "package-lock.json",
             "Web/Flyover/package.json",
             "Future/unknown",
@@ -152,7 +152,7 @@ class SiteSelectionTests(unittest.TestCase):
 
     def test_cross_root_inputs_include_each_consuming_site(self):
         for path, site in (
-            ("Tools/Flyover/flyover_site.py", FLYOVER_SITE),
+            ("Tools/Flyover/Sources/flyover_site.py", FLYOVER_SITE),
             ("Tools/Tests/Fixtures/installer_update_fixtures.py", INSTALLER_SITE),
             (INSTALLER_PAGE, INSTALLER_SITE),
         ):
@@ -165,7 +165,7 @@ class SiteSelectionTests(unittest.TestCase):
     def test_shared_inputs_unknowns_and_missing_graph_widen(self):
         all_sites = [FLYOVER_SITE, INSTALLER_SITE, MOSAIC_SITE]
         for path in (
-            "Tools/Web/astro_site.py",
+            "Tools/Web/Sources/astro_site.py",
             "package-lock.json",
             "Web/Flyover/package.json",
             "Future/unknown",

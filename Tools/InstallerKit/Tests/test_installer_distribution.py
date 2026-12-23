@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from Tools.InstallerKit.installer_apps import load_app
-from Tools.InstallerKit.installer_distribution import (
+from Tools.InstallerKit.Sources.installer_apps import load_app
+from Tools.InstallerKit.Sources.installer_distribution import (
     Publication,
     Retirement,
     finish as finish_distribution,
@@ -117,7 +117,9 @@ class InstallerDistributionTests(unittest.TestCase):
         pending = pr_event(mergeable=None)["pull_request"]
         ready = {**pr_event()["pull_request"], "mergeable_state": "blocked"}
         fetch = Mock(side_effect=[pending, ready])
-        with patch("Tools.InstallerKit.installer_distribution.time.sleep") as sleep:
+        with patch(
+            "Tools.InstallerKit.Sources.installer_distribution.time.sleep"
+        ) as sleep:
             self.assertTrue(is_current(Publication(SHA, 42), REPO, fetch))
         self.assertEqual(fetch.call_count, 2)
         sleep.assert_called_once()
@@ -133,7 +135,7 @@ class InstallerDistributionTests(unittest.TestCase):
         ):
             with (
                 self.subTest(live=live),
-                patch("Tools.InstallerKit.installer_distribution.time.sleep"),
+                patch("Tools.InstallerKit.Sources.installer_distribution.time.sleep"),
             ):
                 fetch = Mock(side_effect=[pending, live])
                 self.assertFalse(is_current(Publication(SHA, 42), REPO, fetch))
@@ -147,7 +149,7 @@ class InstallerDistributionTests(unittest.TestCase):
             ]
         )
         with (
-            patch("Tools.InstallerKit.installer_distribution.time.sleep"),
+            patch("Tools.InstallerKit.Sources.installer_distribution.time.sleep"),
             self.assertRaisesRegex(ValueError, "has merge conflicts"),
         ):
             is_current(Publication(SHA, 42), REPO, fetch)
@@ -161,7 +163,7 @@ class InstallerDistributionTests(unittest.TestCase):
                 with (
                     self.subTest(event=event),
                     patch(
-                        "Tools.InstallerKit.installer_distribution.time.sleep"
+                        "Tools.InstallerKit.Sources.installer_distribution.time.sleep"
                     ) as sleep,
                 ):
                     service = Mock()
@@ -249,7 +251,7 @@ class InstallerDistributionTests(unittest.TestCase):
             self.assertEqual(service.method_calls, [])
 
     def test_trusted_planner_emits_only_real_work(self):
-        from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
+        from Tools.InstallerKit.Sources.installer_update_feed import GitHubUpdateFeed
 
         with tempfile.TemporaryDirectory() as tmp:
             event = Path(tmp) / "event.json"
@@ -258,7 +260,7 @@ class InstallerDistributionTests(unittest.TestCase):
                 event.write_text(json.dumps(action))
                 with (
                     patch(
-                        "Tools.InstallerKit.installer_distribution.github_fetch",
+                        "Tools.InstallerKit.Sources.installer_distribution.github_fetch",
                         side_effect=[action["pull_request"], *responses],
                     ),
                     redirect_stdout(io.StringIO()) as stdout,
@@ -350,13 +352,13 @@ class InstallerDistributionTests(unittest.TestCase):
         script = """
 import runpy
 from unittest.mock import Mock
-from Tools.InstallerKit import github_api
+from Tools.InstallerKit.Sources import github_api
 github_api.request_json = Mock(return_value={"state": "closed"})
-from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
+from Tools.InstallerKit.Sources.installer_update_feed import GitHubUpdateFeed
 channel = {"name": "pr-42", "active": True, "releases": []}
 GitHubUpdateFeed.load = Mock(return_value=({"apps": [{"channels": [channel]}]}, "revision"))
 try:
-    runpy.run_module("Tools.InstallerKit.installer_distribution", run_name="__main__")
+    runpy.run_module("Tools.InstallerKit.Sources.installer_distribution", run_name="__main__")
 finally:
     methods = [call.args[0].get_method() for call in github_api.request_json.call_args_list]
     assert methods == ["GET", "PUT", "POST"], methods
@@ -411,7 +413,7 @@ finally:
             ]
             with (
                 patch(
-                    "Tools.InstallerKit.installer_distribution.github_fetch",
+                    "Tools.InstallerKit.Sources.installer_distribution.github_fetch",
                     return_value=pr_event()["pull_request"],
                 ),
                 redirect_stdout(io.StringIO()),
@@ -423,7 +425,7 @@ finally:
             output.unlink()
             with (
                 patch(
-                    "Tools.InstallerKit.installer_distribution.github_fetch",
+                    "Tools.InstallerKit.Sources.installer_distribution.github_fetch",
                     side_effect=ValueError("HTTP 403"),
                 ),
                 redirect_stderr(io.StringIO()) as stderr,
@@ -463,11 +465,11 @@ finally:
                 with (
                     self.subTest(mergeable=mergeable),
                     patch(
-                        "Tools.InstallerKit.installer_distribution.github_fetch",
+                        "Tools.InstallerKit.Sources.installer_distribution.github_fetch",
                         return_value=pr_event(mergeable=mergeable)["pull_request"],
                     ) as fetch,
                     patch(
-                        "Tools.InstallerKit.installer_distribution.time.sleep"
+                        "Tools.InstallerKit.Sources.installer_distribution.time.sleep"
                     ) as sleep,
                     redirect_stdout(io.StringIO()) as stdout,
                     redirect_stderr(io.StringIO()) as stderr,
@@ -510,11 +512,11 @@ finally:
                 with (
                     self.subTest(event=event),
                     patch(
-                        "Tools.InstallerKit.installer_distribution.github_fetch",
+                        "Tools.InstallerKit.Sources.installer_distribution.github_fetch",
                         return_value=event["pull_request"],
                     ),
                     patch(
-                        "Tools.InstallerKit.installer_distribution.GitHubReleases"
+                        "Tools.InstallerKit.Sources.installer_distribution.GitHubReleases"
                     ) as service,
                     redirect_stdout(io.StringIO()) as stdout,
                     redirect_stderr(io.StringIO()) as stderr,
@@ -576,14 +578,14 @@ finally:
             ]
             with (
                 patch(
-                    "Tools.InstallerKit.installer_distribution.GitHubReleases"
+                    "Tools.InstallerKit.Sources.installer_distribution.GitHubReleases"
                 ) as service,
                 patch(
-                    "Tools.InstallerKit.installer_distribution.github_fetch",
+                    "Tools.InstallerKit.Sources.installer_distribution.github_fetch",
                     return_value=pr_event()["pull_request"],
                 ),
                 patch(
-                    "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed"
+                    "Tools.InstallerKit.Sources.installer_update_feed.GitHubUpdateFeed"
                 ) as feed,
                 redirect_stdout(io.StringIO()),
                 redirect_stderr(io.StringIO()),
@@ -648,8 +650,8 @@ finally:
                 service.assert_not_called()
 
     def test_missing_app_source_skips_build_but_never_suppresses_retirement(self):
-        from Tools.InstallerKit.installer_apps import load_app
-        from Tools.InstallerKit.installer_distribution import (
+        from Tools.InstallerKit.Sources.installer_apps import load_app
+        from Tools.InstallerKit.Sources.installer_distribution import (
             source_available,
             Retirement,
         )
@@ -672,7 +674,7 @@ finally:
                     source_available(app, publication, REPO, fetch)
 
     def test_nested_app_checks_each_tree_at_the_selected_revision(self):
-        from Tools.InstallerKit.installer_distribution import source_available
+        from Tools.InstallerKit.Sources.installer_distribution import source_available
 
         app = load_app("mrreview")
         plan = Publication(SHA, 42)
@@ -710,7 +712,7 @@ finally:
             output = Path(temporary) / "output"
             with (
                 patch(
-                    "Tools.InstallerKit.installer_distribution.github_fetch",
+                    "Tools.InstallerKit.Sources.installer_distribution.github_fetch",
                     side_effect=[
                         pr_event()["pull_request"],
                         {"truncated": False, "tree": []},
@@ -744,7 +746,7 @@ finally:
             self.assertIn("Skipping throw", stderr.getvalue())
 
     def test_manual_pr_dispatch_uses_live_head_and_keeps_opt_in(self):
-        from Tools.InstallerKit.installer_distribution import event_plan
+        from Tools.InstallerKit.Sources.installer_distribution import event_plan
 
         event = {"repository": {"full_name": REPO}, "inputs": {"pull_request": "42"}}
         fetch = Mock(return_value=pr_event()["pull_request"])
@@ -774,7 +776,7 @@ finally:
                 )
 
     def test_manual_pr_dispatch_rejects_invalid_numbers_and_untrusted_refs(self):
-        from Tools.InstallerKit.installer_distribution import event_plan
+        from Tools.InstallerKit.Sources.installer_distribution import event_plan
 
         for number in ("0", "-1", "01", "1/../../", 0, 42, True, False, None, "42\n"):
             event = {
@@ -803,7 +805,7 @@ finally:
         )
 
     def test_manual_dispatch_without_pr_retains_main_behavior(self):
-        from Tools.InstallerKit.installer_distribution import event_plan
+        from Tools.InstallerKit.Sources.installer_distribution import event_plan
 
         fetch = Mock(side_effect=AssertionError("No PR lookup expected"))
         for inputs in ({}, {"pull_request": ""}):
@@ -828,7 +830,7 @@ finally:
             )
             with (
                 patch(
-                    "Tools.InstallerKit.installer_distribution.github_fetch",
+                    "Tools.InstallerKit.Sources.installer_distribution.github_fetch",
                     return_value=pr_event()["pull_request"],
                 ),
                 redirect_stdout(io.StringIO()) as stdout,
@@ -900,7 +902,7 @@ finally:
                 ]
                 with (
                     patch(
-                        "Tools.InstallerKit.installer_distribution.github_fetch",
+                        "Tools.InstallerKit.Sources.installer_distribution.github_fetch",
                         return_value=current,
                     ),
                     redirect_stdout(io.StringIO()) as planned,
@@ -938,14 +940,14 @@ finally:
                 ]
                 with (
                     patch(
-                        "Tools.InstallerKit.installer_distribution.github_fetch",
+                        "Tools.InstallerKit.Sources.installer_distribution.github_fetch",
                         return_value=live,
                     ),
                     patch(
-                        "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed"
+                        "Tools.InstallerKit.Sources.installer_update_feed.GitHubUpdateFeed"
                     ) as feed,
                     patch(
-                        "Tools.InstallerKit.installer_distribution.GitHubReleases"
+                        "Tools.InstallerKit.Sources.installer_distribution.GitHubReleases"
                     ) as service,
                     redirect_stdout(io.StringIO()) as stdout,
                     redirect_stderr(io.StringIO()) as stderr,
@@ -1032,13 +1034,13 @@ finally:
                 with (
                     self.subTest(source=source),
                     patch(
-                        "Tools.InstallerKit.installer_distribution.github_fetch"
+                        "Tools.InstallerKit.Sources.installer_distribution.github_fetch"
                     ) as fetch,
                     patch(
-                        "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed"
+                        "Tools.InstallerKit.Sources.installer_update_feed.GitHubUpdateFeed"
                     ) as feed,
                     patch(
-                        "Tools.InstallerKit.installer_distribution.GitHubReleases"
+                        "Tools.InstallerKit.Sources.installer_distribution.GitHubReleases"
                     ) as service,
                     redirect_stdout(io.StringIO()) as stdout,
                     redirect_stderr(io.StringIO()) as stderr,
@@ -1057,7 +1059,7 @@ finally:
                     service.assert_not_called()
 
     def test_completion_plan_keeps_event_identity_and_trusted_controller_gate(self):
-        from Tools.InstallerKit.installer_distribution import completion_plan
+        from Tools.InstallerKit.Sources.installer_distribution import completion_plan
 
         main_event = {"repository": {"full_name": REPO}, "after": SHA}
         for kind in ("push", "workflow_dispatch"):

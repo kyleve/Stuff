@@ -4,7 +4,7 @@
 
 Make invalid states unrepresentable. Group values that must agree. Give mutually exclusive outcomes distinct representations that carry the data each requires. Derive flags from that choice. Keep facts that can change independently separate.
 
-A one-time decision may need only a named result. For example, the [Python distribution planner](../../Tools/InstallerKit/installer_distribution.py) selects a `Publication`, a `Retirement` or no action. Only publication carries a commit SHA. [Its tests](../../Tools/InstallerKit/Tests/test_installer_distribution.py) can check that removing the `installable` label from a same-repository PR selects retirement without publishing anything.
+A one-time decision may need only a named result. For example, the [Python distribution planner](../../Tools/InstallerKit/Sources/installer_distribution.py) selects a `Publication`, a `Retirement` or no action. Only publication carries a commit SHA. [Its tests](../../Tools/InstallerKit/Tests/test_installer_distribution.py) can check that removing the `installable` label from a same-repository PR selects retirement without publishing anything.
 
 When the response to an event depends on the current phase and readers have to reconstruct those phases from flags, missing values or callback order, make the state machine explicit. Prefer a clearer model even when it takes more lines.
 
@@ -24,7 +24,7 @@ When operations share a resource but finish independently, let each operation ow
 
 ## Can a test supply the facts directly?
 
-Consider the [Ruby simulator registry](../../Tools/Environments/simulator_registry.rb). A saved device is gone and another has its name. Give the policy the [saved claim and current inventory](../../Tools/Environments/Tests/simulator_registry_test.rb). A fake that just reports a stale claim would bypass the comparison.
+Consider the [Ruby simulator registry](../../Tools/Environments/Sources/simulator_registry.rb). A saved device is gone and another has its name. Give the policy the [saved claim and current inventory](../../Tools/Environments/Tests/simulator_registry_test.rb). A fake that just reports a stale claim would bypass the comparison.
 
 A deletion decision requires a device ID. A dedicated result or validated constructor could enforce that rule. The [ownership checks](../../Tools/AGENTS.md#mutations) still have to establish that this checkout may delete that device.
 

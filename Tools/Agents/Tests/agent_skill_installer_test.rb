@@ -3,7 +3,7 @@
 require "minitest/autorun"
 require "tmpdir"
 require "fileutils"
-require_relative "../agent_skill_installer"
+require_relative "../Sources/agent_skill_installer"
 
 class AgentSkillInstallerTest < Minitest::Test
   class CopyFailure < AgentSkillInstaller

@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import unittest
 
-from Tools.TLA import tla_capture, tla_check, tla_trace
+from Tools.TLA.Sources import tla_capture, tla_check, tla_trace
 from Tools.CI.Tests.ci_test_support import GitRepository
 from Tools.Tests.model_fixture import write_model
 

@@ -84,7 +84,7 @@ Route hosted iOS builds, simulator inventory, unit tests, UI tests and snapshots
 
 Validate the provider **and** the pinned Xcode and applicable simulator runtime. Unavailable or mismatched infrastructure leaves iOS coverage unverified. Block success and retry on CircleCI. A GitHub Mac, host result, diagnostic or earlier attempt cannot supply a missing result for the current run. This applies equally to ordinary, mixed, focused, manual, nightly and fallback runs. Keep [verified reuse](#keep-documentation-reuse-honest) separate. It can excuse a new run only under the existing rules and must identify the original proof.
 
-GitHub can run host Swift checks, conditional Mac Catalyst builds and the [unsigned installer preflight](../../Tools/InstallerKit/signing_preflight.rb). That preflight queries schemes and iOS build settings. Check the operation and destination, since an SDK reference alone is not a build. GitHub’s assignment audit is read-only. It never compiles an iOS target or launches a simulator.
+GitHub can run host Swift checks, conditional Mac Catalyst builds and the [unsigned installer preflight](../../Tools/InstallerKit/Sources/signing_preflight.rb). That preflight queries schemes and iOS build settings. Check the operation and destination, since an SDK reference alone is not a build. GitHub’s assignment audit is read-only. It never compiles an iOS target or launches a simulator.
 
 ### 2. Resolve once and explain the result
 

@@ -1514,7 +1514,7 @@ fi
         command = "\n".join(step["run"]["command"] for step in checks)
         for check in (
             "python3 -m unittest Tools.Architecture.Tests.test_direct_imports",
-            "python3 -m Tools.Architecture.swift_layout_lint",
+            "python3 -m Tools.Architecture.Sources.swift_layout_lint",
             "tuist inspect dependencies --only implicit",
         ):
             self.assertIn(check, command)

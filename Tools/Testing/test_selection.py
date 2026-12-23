@@ -33,7 +33,7 @@ from Tools.CI.ci_declarations import (
     ownership_input,
 )
 from Tools.repository import PROJECT_MANIFESTS
-from Tools.TLA.tla_selection import affected_models
+from Tools.TLA.Sources.tla_selection import affected_models
 
 
 GLOBAL_PATHS = {
@@ -59,8 +59,11 @@ MR_REVIEW_HOST = "MrReviewHostTests"
 SITE_INPUTS = (
     INSTALLER_SITE,
     "Tools/InstallerKit/installer_update_site.py",
+    "Tools/InstallerKit/Sources/installer_update_site.py",
     "Tools/InstallerKit/installer_site_data.py",
+    "Tools/InstallerKit/Sources/installer_site_data.py",
     "Tools/Web/astro_site.py",
+    "Tools/Web/Sources/astro_site.py",
     "Tools/Tests/Fixtures/installer_update_fixtures.py",
     "Tools/Tests/Fixtures/installer_update_site_snapshots.py",
     "package.json",
@@ -732,7 +735,7 @@ def read_package(root: Path, *, timeout: float | None = None) -> dict:
 
 
 def registered_artwork(root: Path, head: str | None = None) -> set[str]:
-    from Tools.InstallerKit.installer_apps import registered_presentations
+    from Tools.InstallerKit.Sources.installer_apps import registered_presentations
 
     registry = ".github/installer-apps.json"
     if head:

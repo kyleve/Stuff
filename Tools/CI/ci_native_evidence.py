@@ -7,7 +7,7 @@ import json
 import re
 from urllib.request import build_opener
 
-from Tools.circleci_pipeline import NoRedirects
+from Tools.Shared.Sources.circleci_pipeline import NoRedirects
 
 
 # GitHub's individual commit statuses retain their creator and are newest first.

@@ -9,13 +9,17 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from Tools.InstallerKit.installer_site_preview import main
+from Tools.InstallerKit.Sources.installer_site_preview import main
 from Tools.repository import repository_root
 
 
 class InstallerSitePreviewTests(unittest.TestCase):
     def test_help_and_invalid_fixture_do_not_require_node_or_mise(self):
-        command = [sys.executable, "-m", "Tools.InstallerKit.installer_site_preview"]
+        command = [
+            sys.executable,
+            "-m",
+            "Tools.InstallerKit.Sources.installer_site_preview",
+        ]
         for arguments, expected in (
             (["--help"], 0),
             (["dev", "--fixture", "unknown"], 2),
@@ -37,7 +41,11 @@ class InstallerSitePreviewTests(unittest.TestCase):
     def test_public_preview_command_finds_mise_with_minimal_path_and_propagates_server_exit(
         self,
     ):
-        command = [sys.executable, "-m", "Tools.InstallerKit.installer_site_preview"]
+        command = [
+            sys.executable,
+            "-m",
+            "Tools.InstallerKit.Sources.installer_site_preview",
+        ]
         with tempfile.TemporaryDirectory(prefix="preview ü ") as temporary:
             root = Path(temporary)
             fake = root / "mise data/bin/mise"
@@ -84,10 +92,12 @@ sys.exit(17)
     def test_production_preview_builds_before_serving_and_stops_on_build_failure(self):
         with (
             patch(
-                "Tools.InstallerKit.installer_site_preview.build_astro",
+                "Tools.InstallerKit.Sources.installer_site_preview.build_astro",
                 side_effect=ValueError("template failed"),
             ) as build,
-            patch("Tools.InstallerKit.installer_site_preview.subprocess.run") as serve,
+            patch(
+                "Tools.InstallerKit.Sources.installer_site_preview.subprocess.run"
+            ) as serve,
             redirect_stderr(io.StringIO()) as stderr,
         ):
             self.assertEqual(main(["preview"]), 1)
@@ -104,7 +114,7 @@ sys.exit(17)
 
         with (
             patch(
-                "Tools.InstallerKit.installer_site_preview.subprocess.run",
+                "Tools.InstallerKit.Sources.installer_site_preview.subprocess.run",
                 side_effect=interrupt,
             ),
             redirect_stdout(io.StringIO()),

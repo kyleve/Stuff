@@ -222,11 +222,17 @@ Tools/setup-linux.sh Linux cloud bootstrap, called by the Codex environment
 .agents/            Agent skills — repo-owned plus the external manifest
 AGENTS.md           Repository shape for AI agents
 Apple/Shared/       Shared Apple libraries, their tests and developer apps
-Apple/Apps/Where/   Where, its extensions, product libraries, tests and commands
+Apple/Apps/         One directory per product, with its shipping host in App/
 Specifications/Where/  TLA+ models and expected outcomes by concern
 Web/                Flyover, InstallerKit and Subway Mosaic workspaces
 Tools/              Command implementations and tests grouped by responsibility
 ```
+
+For example, the [Where host](Apple/Apps/Where/App/) sits beside
+[WhereCore](Apple/Apps/Where/WhereCore/) and the extensions it ships.
+Each website under [Web/](Web/) has its own npm workspace, `src/`, `tests/`
+and build configuration. The [developer tools](Tools/README.md) group
+implementations under `Sources/` with `Tests/` alongside.
 
 ## Work with agents
 

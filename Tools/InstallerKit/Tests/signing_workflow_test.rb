@@ -3,7 +3,7 @@ require_relative '../../repository'
 require 'minitest/autorun'
 require 'tmpdir'
 require 'ostruct'
-require_relative '../signing_workflow'
+require_relative '../Sources/signing_workflow'
 
 # Fake action boundary: no network, keychain, Apple account, or device access.
 class SigningActions
@@ -83,7 +83,7 @@ class SigningWorkflowTest < Minitest::Test
       ENV["sigh_#{profile.fetch('bundle_id')}_adhoc_profile-path"] = path
     end
     plan = File.join(@root, 'plan')
-    raise 'fixture plan failure' unless system('python3', '-m', 'Tools.InstallerKit.signing_profiles', 'prepare',
+    raise 'fixture plan failure' unless system('python3', '-m', 'Tools.InstallerKit.Sources.signing_profiles', 'prepare',
       '--profiles', @root, '--output', plan, '--descriptor', InstallerSigning::Workflow::DESCRIPTORS, '--app', 'where', chdir: ROOT)
     @export_options = File.join(plan, 'ExportOptions.plist')
   end

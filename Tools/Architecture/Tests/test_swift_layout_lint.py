@@ -14,7 +14,7 @@ from Tools.repository import repository_root
 class SwiftLayoutLintTests(unittest.TestCase):
     def test_tracked_swift_files_follow_repository_layout(self):
         subprocess.run(
-            [sys.executable, "-m", "Tools.Architecture.swift_layout_lint"],
+            [sys.executable, "-m", "Tools.Architecture.Sources.swift_layout_lint"],
             cwd=repository_root(__file__),
             check=True,
         )
@@ -47,7 +47,7 @@ enum Node {
                 [
                     sys.executable,
                     "-m",
-                    "Tools.Architecture.swift_layout_lint",
+                    "Tools.Architecture.Sources.swift_layout_lint",
                     str(source),
                 ],
                 cwd=repository_root(__file__),

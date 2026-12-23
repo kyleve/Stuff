@@ -7,7 +7,7 @@ require "optparse"
 require "tmpdir"
 require "uri"
 require "zlib"
-require_relative "../../../../../Tools/file_transaction"
+require_relative "../../../../../Tools/Shared/Sources/file_transaction"
 require_relative "generate-regions" unless defined?(RegionGenerator)
 
 # Refresh and replay only create a candidate. Installation is a separate, offline operation.

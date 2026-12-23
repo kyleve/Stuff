@@ -7,7 +7,7 @@ import { parseSite } from '../src/site-data.ts';
 // Exercise the real Python-to-Astro boundary, including every retained preview state.
 const result = spawnSync('python3', ['-c', `
 import json
-from Tools.InstallerKit.installer_site_data import prepare_site
+from Tools.InstallerKit.Sources.installer_site_data import prepare_site
 from Tools.Tests.Fixtures.installer_update_fixtures import site_scenarios, REPO, FEED_URL
 print(json.dumps([prepare_site(catalog, REPO, FEED_URL, registered_apps={}).data
                  for catalog in site_scenarios().values()]))

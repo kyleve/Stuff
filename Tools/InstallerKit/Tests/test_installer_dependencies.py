@@ -11,10 +11,10 @@ import unittest
 from unittest.mock import patch
 
 from Tools.CI.Tests.ci_test_support import GitRepository
-from Tools.InstallerKit import installer_dependencies as selection
-from Tools.InstallerKit import installer_distribution as distribution
-from Tools.InstallerKit.installer_apps import load_apps
-from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
+from Tools.InstallerKit.Sources import installer_dependencies as selection
+from Tools.InstallerKit.Sources import installer_distribution as distribution
+from Tools.InstallerKit.Sources.installer_apps import load_apps
+from Tools.InstallerKit.Sources.installer_update_feed import GitHubUpdateFeed
 from Tools.Tests.Fixtures.installer_update_fixtures import FEED_URL, REPO, catalog
 
 
@@ -196,7 +196,7 @@ class ArchiveDependenciesTests(unittest.TestCase):
             ("Package.resolved", set()),
             (".github/installer-signing-apps.json", set()),
             ("Web/SubwayMosaic/src/.ciconfig", set()),
-            ("Tools/InstallerKit/stamp-installer-info.sh", set()),
+            ("Tools/InstallerKit/Sources/stamp-installer-info.sh", set()),
             ("Unknown/Directory.swift", set()),
         ):
             diff = ({path: True}, {"merge_base": self.before}, "")

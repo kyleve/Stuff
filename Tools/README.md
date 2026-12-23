@@ -1,10 +1,24 @@
 # Stuff Tools
 
+## Layout
+
+A tool group keeps its implementation in `Sources/` and its tests in `Tests/`.
+For example, [the site build helper](Web/Sources/astro_site.py) and
+[its tests](Web/Tests/test_astro_site.py) live together under `Tools/Web/`.
+The [websites](../Web/) own their pages and their workspace scripts.
+[Shared/Sources/](Shared/Sources/) holds libraries used across tool groups.
+
+Run commands through their existing entry points. For example, `python3 -m Tools.ci_cost`
+delegates to the [weekly report](Reports/Sources/ci_cost.py).
+Keep public arguments, bootstrap and orchestration in the command and put
+the policy in an importable module. [AGENTS.md](AGENTS.md) covers failure
+propagation, transactional replacement, simulator ownership and command tests.
+
 ## Standalone reports
 
-[Reports/Sources/](Reports/Sources/) contains Python modules that read repository or provider data for people. The weekly CI audit and PR change counts live here. Keep their entry points stable with `python3 -m Tools.ci_cost` and `./pr-change-counts`. Keep tests beside each group under its own `Tests/` directory.
+[Reports/Sources/](Reports/Sources/) contains Python modules that read repository or provider data for people. The weekly CI audit and `./pr-change-counts` live here.
 
-Keep shared libraries and code used by builds, validation, publication or generated fixtures outside this directory. For example, the audit reads CircleCI data, but the shared CircleCI transport also serves publication and stays in `Tools/`.
+Keep shared libraries and code used by builds, validation, publication or generated fixtures outside this directory. For example, the audit reads CircleCI data, but the shared CircleCI transport also serves publication and lives in [Shared/Sources/](Shared/Sources/).
 
 ## Swift layout
 
@@ -14,7 +28,7 @@ the model factory is a closure literal, write it as the first trailing closure
 and label the view closure `content:`. A named factory stays inside parentheses.
 
 The macOS Tool Tests job checks those additional conventions with Xcode's SwiftSyntax. Run
-`python3 -m Tools.Architecture.swift_layout_lint` to check tracked Swift files or pass paths
+`python3 -m Tools.Architecture.Sources.swift_layout_lint` to check tracked Swift files or pass paths
 to check individual files.
 
 ## Python and web lint
@@ -94,15 +108,7 @@ See [Flyover publication](../Apple/Shared/Flyover/README.md#daily-web-publicatio
 It keeps seven days of releases, the deployed bundle, and the newest published bundle.
 Cleanup failures fail the workflow without rolling back the deployed site. Git tags remain unchanged.
 
-This directory contains importable implementations and direct tests for the
-repository's retained Python and Ruby developer tooling. Public commands stay
-at their established paths in the repository root; shell launchers own public
-argument handling, process orchestration, and bootstrap, while structured
-parsing and reporting policy live here.
-
-[`AGENTS.md`](AGENTS.md) owns the maintenance rules for these implementations
-and their public wrappers. It covers failure propagation, transactional
-replacement, simulator ownership, and validation at the command boundary.
+## Command implementations
 
 The existing CircleCI artifact, JUnit, and snapshot-shard helpers remain Python
 because they are already integrated and directly tested. `tla_check.py`

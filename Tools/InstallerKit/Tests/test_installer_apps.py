@@ -6,8 +6,12 @@ import tempfile
 import unittest
 import zipfile
 
-from Tools.InstallerKit.installer_apps import load_app, REGISTRY, validate_app_id
-from Tools.InstallerKit.installer_distribution import Publication, validate_ipa
+from Tools.InstallerKit.Sources.installer_apps import (
+    load_app,
+    REGISTRY,
+    validate_app_id,
+)
+from Tools.InstallerKit.Sources.installer_distribution import Publication, validate_ipa
 
 
 class InstallerAppsTests(unittest.TestCase):
@@ -126,7 +130,10 @@ class InstallerAppsTests(unittest.TestCase):
         self.assertEqual(validate_app_id("sample-app2"), "sample-app2")
 
     def test_enabled_apps_are_explicit_and_export_names_come_from_signing(self):
-        from Tools.InstallerKit.installer_apps import archive_product, enabled_apps
+        from Tools.InstallerKit.Sources.installer_apps import (
+            archive_product,
+            enabled_apps,
+        )
 
         self.assertEqual(enabled_apps({}), [])
         self.assertEqual(
@@ -161,7 +168,7 @@ class InstallerAppsTests(unittest.TestCase):
                 [
                     sys.executable,
                     "-m",
-                    "Tools.InstallerKit.installer_apps",
+                    "Tools.InstallerKit.Sources.installer_apps",
                     "--output",
                     str(output),
                 ],

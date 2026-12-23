@@ -4,7 +4,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request
 
-from Tools.InstallerKit.github_api import NoRedirects, request_json
+from Tools.InstallerKit.Sources.github_api import NoRedirects, request_json
 
 
 class GitHubAPITests(unittest.TestCase):
@@ -14,7 +14,9 @@ class GitHubAPITests(unittest.TestCase):
             for allow_missing in (False, True):
                 with (
                     self.subTest(status=status, allow_missing=allow_missing),
-                    patch("Tools.InstallerKit.github_api.build_opener") as opener,
+                    patch(
+                        "Tools.InstallerKit.Sources.github_api.build_opener"
+                    ) as opener,
                 ):
                     body = io.BytesIO()
                     failure = HTTPError(request.full_url, status, "secret", {}, body)
