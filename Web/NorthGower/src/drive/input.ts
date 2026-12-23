@@ -15,6 +15,7 @@ export function driverInput(
     menu: HTMLDialogElement,
     shortcuts: Record<string, () => void>,
     wake: () => void,
+    signal: AbortSignal,
 ) {
     const keys = new Set<string>();
     const presses = new Map<number, keyof Controls>();
@@ -38,10 +39,10 @@ export function driverInput(
         if (shortcuts[key]) shortcuts[key]();
         else keys.add(key);
         wake();
-    });
+    }, { signal });
     window.addEventListener('keyup', event => {
         if (keys.delete(event.code)) wake();
-    });
+    }, { signal });
 
     // Keep each finger separate. Releasing the steering must not release the accelerator.
     const pedals: (keyof Controls)[] = ['left', 'right', 'brake', 'throttle', 'handbrake'];

@@ -12,10 +12,15 @@ const dashboard = document.querySelector<HTMLElement>('#dashboard')!;
 const menu = document.querySelector<HTMLDialogElement>('#menu')!;
 const loading = document.querySelector<HTMLElement>('#loading')!;
 const retry = document.querySelector<HTMLButtonElement>('#retry')!;
+const session = new AbortController();
+const { signal } = session;
 retry.addEventListener('click', () => location.reload());
 
 function unavailable(reason: string) {
+    if (signal.aborted) return;
+    session.abort();
     menu.close();
+    canvas.hidden = true;
     dashboard.hidden = true;
     loading.hidden = false;
     loading.querySelector<HTMLElement>('.spinner')!.hidden = true;
@@ -25,6 +30,7 @@ function unavailable(reason: string) {
 
 async function drive() {
     const [scene] = await Promise.all([createScene(canvas), document.fonts.load('600 16px Barlow')]);
+    if (signal.aborted) return;
     const gauges = instruments();
     const navigate = radar();
     const map = streetMap(moveTo);
@@ -37,7 +43,7 @@ async function drive() {
     let headlights = false;
     let timeout = 0;
     let previous = 0;
-    let settle = 0;
+    let settleSeconds = 0;
     let frame = 0;
 
     function message(text: string) {
@@ -47,10 +53,11 @@ async function drive() {
         timeout = window.setTimeout(() => { toast.hidden = true; }, 1800);
     }
 
-    // Keep animating while the car or its switches move, then let the GPU rest.
+    // Use the same capped time as the lamp and suspension animations. A long
+    // background frame must not leave a parked car with its lamps halfway open.
     function wake() {
-        settle = performance.now() + 800;
-        if (!frame && !menu.open) frame = requestAnimationFrame(draw);
+        settleSeconds = 0.8;
+        if (!frame && !menu.open && !signal.aborted) frame = requestAnimationFrame(draw);
     }
     function draw(now: number) {
         frame = 0;
@@ -66,8 +73,9 @@ async function drive() {
             navigate(car);
             if (car.trip > 1) hints.classList.add('driven');
         }
-        if (car.speed || controls.throttle || controls.brake) settle = now + 800;
-        if (now < settle) frame = requestAnimationFrame(draw);
+        if (car.speed || controls.throttle || controls.brake) settleSeconds = 0.8;
+        else settleSeconds -= dt;
+        if (settleSeconds > 0) frame = requestAnimationFrame(draw);
         else previous = 0;
     }
 
@@ -113,14 +121,17 @@ async function drive() {
         wake();
     }
     async function toggleSound() {
+        audio.disabled = true;
         try {
             const enabled = await engine.toggle();
-            engine.pause(menu.open);
+            if (signal.aborted) return;
             audio.setAttribute('aria-pressed', String(enabled));
             message(enabled ? 'Sound on' : 'Sound off');
             wake();
         } catch {
-            message('Sound unavailable');
+            if (!signal.aborted) message('Sound unavailable');
+        } finally {
+            audio.disabled = false;
         }
     }
     async function expand() {
@@ -135,12 +146,12 @@ async function drive() {
         Escape: pause, KeyP: toggleMenu, KeyM: toggleMenu, KeyR: reset,
         KeyH: lamps, KeyC: camera, KeyF: () => { void expand(); },
         KeyV: () => { dashboard.hidden = !dashboard.hidden; },
-    }, wake);
+    }, wake, signal);
 
     fullscreen.hidden = !document.fullscreenEnabled;
     document.addEventListener('fullscreenchange', () => {
         fullscreen.setAttribute('aria-pressed', String(!!document.fullscreenElement));
-    });
+    }, { signal });
     fullscreen.addEventListener('click', () => { void expand(); });
     audio.addEventListener('click', () => { void toggleSound(); });
     document.querySelector('#camera')!.addEventListener('click', camera);
@@ -161,29 +172,31 @@ async function drive() {
         scene.resize();
         if (menu.open) map(car);
         wake();
-    });
+    }, { signal });
     function interrupt() {
         input.release();
-        if (car.speed || audio.getAttribute('aria-pressed') === 'true') pause();
+        if (car.speed || engine.enabled) pause();
     }
-    window.addEventListener('blur', interrupt);
+    window.addEventListener('blur', interrupt, { signal });
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) interrupt();
-    });
+    }, { signal });
     window.addEventListener('pagehide', event => {
-        if (!event.persisted) engine.dispose();
-    });
-    canvas.addEventListener('webglcontextlost', () => {
+        if (!event.persisted) session.abort();
+    }, { signal });
+    signal.addEventListener('abort', () => {
         cancelAnimationFrame(frame);
-        engine.pause(true);
-        unavailable('The graphics connection was lost. Reload to drive again.');
+        window.clearTimeout(timeout);
+        engine.dispose();
     });
     dashboard.hidden = false;
     draw(performance.now());
-    canvas.dataset.ready = 'yes';
     loading.hidden = true;
 }
 
+canvas.addEventListener('webglcontextlost', () => {
+    unavailable('The graphics connection was lost. Reload to drive again.');
+});
 void drive().catch((error: unknown) => {
     console.error(error);
     unavailable('Could not load North Gower. Check your connection and enable WebGL 2 in your browser.');

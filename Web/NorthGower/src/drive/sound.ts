@@ -55,19 +55,37 @@ export function sound() {
     let audio: ReturnType<typeof motor> | undefined;
     let context: AudioContext | undefined;
     let enabled = false;
+    let paused = false;
     return {
+        get enabled() { return enabled; },
         async toggle() {
             context ??= new AudioContext();
             audio ??= motor(context);
-            await context.resume();
+            // Losing focus can pause the game while the browser is still granting
+            // audio access. Record the request first and apply the current mute state last.
             enabled = !enabled;
-            audio.mute(!enabled);
+            if (enabled) {
+                try {
+                    await context.resume();
+                } catch (error) {
+                    enabled = false;
+                    throw error;
+                }
+            }
+            audio.mute(!enabled || paused);
             return enabled;
         },
-        pause(paused: boolean) { audio?.mute(!enabled || paused); },
+        pause(value: boolean) {
+            paused = value;
+            audio?.mute(!enabled || paused);
+        },
         update(car: Car, throttle: boolean) {
             if (enabled) audio?.update(car, throttle);
         },
-        dispose() { void context?.close(); },
+        dispose() {
+            enabled = false;
+            audio?.mute(true);
+            void context?.close();
+        },
     };
 }
