@@ -1,0 +1,16 @@
+{
+  "name": "stuff-north-gower",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "check": "ASTRO_TELEMETRY_DISABLED=1 astro check",
+    "test:unit": "node --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0"
+  }
+}
