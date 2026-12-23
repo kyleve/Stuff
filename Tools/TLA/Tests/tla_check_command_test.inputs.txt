@@ -1,0 +1,5 @@
+Tools/TLA/Manifest/Sources/tla_manifest.py
+Tools/TLA/Manifest/Sources/tla_selection.py
+Tools/TLA/Sources/tla_check.py
+Tools/repository.py
+tla-check

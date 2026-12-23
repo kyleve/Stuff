@@ -35,7 +35,7 @@ from Tools.repository import (
     repository_root,
     test_group,
 )
-from Tools.TLA.Sources.tla_selection import (
+from Tools.TLA.Manifest.Sources.tla_selection import (
     CHECKER_INPUTS,
     TLA_ROOTS,
     TLA_SPEC_NAME,

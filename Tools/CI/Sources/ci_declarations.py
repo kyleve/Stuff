@@ -63,6 +63,8 @@ def ownership_input(path: str) -> bool:
             "Tools/Testing/Sources/tool_tests.rb",
             "Tools/Testing/ToolRunner/Sources/tool_tests.rb",
             "Tools/TLA/Sources/tla_selection.py",
+            "Tools/TLA/Manifest/Sources/tla_manifest.py",
+            "Tools/TLA/Manifest/Sources/tla_selection.py",
             "Tools/InstallerKit/Sources/installer_apps.py",
             "Tools/InstallerKit/Sources/installer_inputs.py",
             "Tools/Pages/Sources/sites.py",

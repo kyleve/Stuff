@@ -29,7 +29,7 @@ class Inventory:
 
     @cached_property
     def models(self):
-        from Tools.TLA.Sources.tla_selection import ModelValidation
+        from Tools.TLA.Manifest.Sources.tla_selection import ModelValidation
 
         return ModelValidation(self.tree)
 

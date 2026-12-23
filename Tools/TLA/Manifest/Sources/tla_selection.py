@@ -10,13 +10,15 @@ import stat
 import sys
 
 from Tools.repository import Tree, documentation_path, tree_id
-from Tools.TLA.Sources.tla_check import TlaCheckError, parse_manifest
+from Tools.TLA.Manifest.Sources.tla_manifest import TlaCheckError, parse_manifest
 
 
 CHECKER_INPUTS = {
     "tla-check",
     "Tools/TLA/Sources/tla_check.py",
     "Tools/TLA/Sources/tla_selection.py",
+    "Tools/TLA/Manifest/Sources/tla_manifest.py",
+    "Tools/TLA/Manifest/Sources/tla_selection.py",
 }
 
 TLA_ROOT = "Specifications/Where/"

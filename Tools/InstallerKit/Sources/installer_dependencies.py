@@ -19,7 +19,7 @@ from Tools.Testing.NativeGraph.Sources.native_graph import (
     read_projects,
 )
 from Tools.InstallerKit.Sources.installer_inputs import installer_input
-from Tools.TLA.Sources.tla_selection import where_tla_spec
+from Tools.TLA.Manifest.Sources.tla_selection import where_tla_spec
 
 
 APPS = Path(".github/installer-apps.json")

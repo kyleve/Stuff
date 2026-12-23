@@ -70,6 +70,16 @@ class TlaCheckCommandTest < Minitest::Test
     end
   end
 
+  def test_runner_reads_the_validated_manifest_and_reports_tlc_failures_from_outside_the_checkout
+    with_fixture do |fixture|
+      stdout, stderr, status = fixture.run("Example", "FAKE_TLC_STATUS" => "26")
+      assert_equal 1, status.exitstatus
+      assert_includes stderr, "expected pass, TLC exited 26"
+      refute_includes stdout, "All TLA+ checks passed"
+      assert_equal 1, fixture.python_calls.length
+    end
+  end
+
   def test_invalid_model_inputs_stop_named_and_full_runs_before_download
     with_fixture do |fixture|
       stdout, stderr, status = fixture.run("--list")
@@ -98,6 +108,7 @@ class TlaCheckCommandTest < Minitest::Test
         "PATH" => "#{bin}:/usr/bin:/bin",
         "TMPDIR" => (root / "temporary files").to_s,
         "TOOL_LOG" => log.to_s,
+        "TLA_JAVA" => (bin / "java").to_s,
         "FAKE_SHA256" => TlaCheckCommandTest::EXPECTED_SHA256,
         "FAKE_CURL_STATUS" => "0",
       }.merge(overrides)
@@ -126,12 +137,10 @@ class TlaCheckCommandTest < Minitest::Test
       bin = root / "fake bin"
       outside = root / "outside cwd"
       FileUtils.mkdir_p([bin, outside, root / "home", root / "temporary files"])
-      FileUtils.cp(File.join(REPOSITORY, "tla-check"), root / "tla-check")
-      FileUtils.chmod(0o755, root / "tla-check")
-      %w[TLA/Sources/tla_check.py TLA/Sources/tla_selection.py repository.py].each do |file|
-        target = root / "Tools" / file
+      File.readlines(__FILE__.sub(/\.rb\z/, ".inputs.txt"), chomp: true).each do |file|
+        target = root / file
         FileUtils.mkdir_p(target.dirname)
-        FileUtils.cp(File.join(REPOSITORY, "Tools", file), target)
+        FileUtils.cp(File.join(REPOSITORY, file), target)
       end
       write_spec(root)
       log = root / "commands.log"
@@ -165,6 +174,11 @@ class TlaCheckCommandTest < Minitest::Test
   end
 
   def write_fake_tools(bin)
+    write_executable(bin / "java", <<~'BASH')
+      #!/bin/bash
+      echo 'Model checking completed. No error has been found.'
+      exit "${FAKE_TLC_STATUS:-0}"
+    BASH
     write_executable(bin / "curl", <<~'BASH')
       #!/bin/bash
       output=""
@@ -186,11 +200,10 @@ class TlaCheckCommandTest < Minitest::Test
     BASH
     write_executable(bin / "python3", <<~'BASH')
       #!/bin/bash
-      if [[ "$1" == "-m" && "$2" == "Tools.TLA.Sources.tla_selection" ]]; then
-        exec /usr/bin/python3 "$@"
+      if [[ "$1" == "-m" && "$2" == "Tools.TLA.Sources.tla_check" ]]; then
+        printf 'python %s\n' "$*" >>"$TOOL_LOG"
       fi
-      printf 'python %s\n' "$*" >>"$TOOL_LOG"
-      exit 0
+      exec /usr/bin/python3 "$@"
     BASH
   end
 

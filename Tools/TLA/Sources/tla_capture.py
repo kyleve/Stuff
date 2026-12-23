@@ -13,8 +13,9 @@ import uuid
 from zipfile import ZipFile
 from pathlib import Path
 
+from Tools.TLA.Manifest.Sources.tla_manifest import TlaCheckError, load_manifest
+from Tools.TLA.Manifest.Sources.tla_selection import TLA_ROOTS, model_root
 from Tools.TLA.Sources import tla_check, tla_trace
-from Tools.TLA.Sources.tla_selection import TLA_ROOTS, model_root
 
 SAFE_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}")
 MAX_BYTES = 2 * 1024 * 1024
@@ -119,7 +120,7 @@ def checked_manifest(snapshot):
             raise ValueError("This algorithm needs an explicit source declaration.")
         definition["source"] = "tla"
         manifest.write_text(json.dumps(definition))
-    return tla_check.load_manifest(manifest)
+    return load_manifest(manifest)
 
 
 def witness_run(case, condition, module, directory, jar, java, states_dir, runner):
@@ -335,7 +336,7 @@ def capture(repository, run, jar, revision, spec, witness, condition):
             environment=env,
             process_runner=record_process,
         )
-    except tla_check.TlaCheckError as error:
+    except TlaCheckError as error:
         run_error = error
     summary = json.loads((run / "check/summary.json").read_text())
     generated_dir = run / "check/generated"
@@ -413,7 +414,7 @@ if __name__ == "__main__":
         ValueError,
         KeyError,
         subprocess.CalledProcessError,
-        tla_check.TlaCheckError,
+        TlaCheckError,
     ) as error:
         print(error, file=sys.stderr)
         sys.exit(1)

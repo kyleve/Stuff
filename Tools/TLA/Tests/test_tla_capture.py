@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import unittest
 
+from Tools.TLA.Manifest.Sources.tla_manifest import TlaCase
 from Tools.TLA.Sources import tla_capture, tla_check, tla_trace
 from Tools.Tests.Support.git_repository import GitRepository
 from Tools.Tests.Support.model_fixture import write_model
@@ -108,7 +109,7 @@ class ProtocolCaptureTests(unittest.TestCase):
         )
 
     def test_pass_summary_and_unrelated_failure_never_create_a_successful_witness(self):
-        case = tla_check.TlaCase("current", "C.cfg", "pass", None)
+        case = TlaCase("current", "C.cfg", "pass", None)
         passed = tla_capture.case_output(
             case, tla_check.CLEAN_CHECK_MESSAGE, 0, "Module", [], [], False
         )

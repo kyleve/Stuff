@@ -23,7 +23,7 @@ from Tools.repository import (
     regular_modes,
     test_group,
 )
-from Tools.TLA.Sources.tla_selection import where_tla_spec
+from Tools.TLA.Manifest.Sources.tla_selection import where_tla_spec
 
 
 def group_names(comparison):

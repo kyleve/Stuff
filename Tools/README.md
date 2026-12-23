@@ -343,7 +343,7 @@ Independent changes combine. For example, editing a Bumper rule and a Flyover pa
 
 ### Independent model checks
 
-[TLA selection](TLA/Sources/tla_selection.py) validates concern names and input paths against the pinned tree. Comparisons across the move from `Where/Specifications/` retain both layouts. Editing a helper module checks the whole concern, including its expected failures.
+[TLA selection](TLA/Manifest/Sources/tla_selection.py) validates concern names and input paths against the pinned tree. Comparisons across the move from `Where/Specifications/` retain both layouts. Editing a helper module checks the whole concern, including its expected failures.
 
 GitHub checks affected concerns on Linux for changes to `.tla`, `.cfg` and `manifest.json` directly under `Specifications/Where/<Concern>/`. This applies alongside other changes, including production code. Model-only PRs need no native workers. The classifier checks the event tree and rechecks the prospective merge before passing names to `./tla-check`. The shared checker and unavailable comparisons require the safe inventory. A completely deleted concern widens coverage while surviving concerns still run. Unsafe or incomplete inputs fail validation. Required lint fails if the classifier cannot confirm the model obligation.
 

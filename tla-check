@@ -78,7 +78,7 @@ ensure_tools() {
 # Discovery and named runs check the same files as affected selection before
 # downloading anything or allowing the checker to copy a concern directory.
 validate_specs() {
-    (cd "$repo_root" && python3 -m Tools.TLA.Sources.tla_selection "$@")
+    (cd "$repo_root" && python3 -m Tools.TLA.Manifest.Sources.tla_selection "$@")
 }
 
 run_spec() {
@@ -90,9 +90,9 @@ run_spec() {
     run_dir="$(mktemp -d "$runs_dir/${spec_name}.XXXXXX")"
 
     echo "==> $spec_name"
-    python3 "$repo_root/Tools/TLA/Sources/tla_check.py" \
+    (cd "$repo_root" && python3 -m Tools.TLA.Sources.tla_check \
         "$manifest" "$spec_dir" "$run_dir" "$jar_path" \
-        "$tlc_version" "$pcal_version" "$java_version" "$tlc_sha256"
+        "$tlc_version" "$pcal_version" "$java_version" "$tlc_sha256")
 }
 
 main() {

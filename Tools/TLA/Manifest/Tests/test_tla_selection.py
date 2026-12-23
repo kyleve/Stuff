@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from Tools.Tests.Support.git_repository import GitRepository
 from Tools.Tests.Support.model_fixture import write_model
-from Tools.TLA.Sources.tla_selection import affected_models, validate_models
+from Tools.TLA.Manifest.Sources.tla_selection import affected_models, validate_models
 
 
 class ModelSelectionTests(unittest.TestCase):
@@ -42,6 +42,8 @@ class ModelSelectionTests(unittest.TestCase):
             "Tools/TLA/Sources/tla_check.py",
             "tla-check",
             "Tools/TLA/Sources/tla_selection.py",
+            "Tools/TLA/Manifest/Sources/tla_manifest.py",
+            "Tools/TLA/Manifest/Sources/tla_selection.py",
         ):
             with self.subTest(path=path):
                 self.assertEqual(
@@ -164,7 +166,7 @@ class ModelSelectionTests(unittest.TestCase):
 
     def test_recheck_shares_only_the_verified_git_tree(self):
         from Tools.CI.Sources.ci_inventory import Inventory
-        from Tools.TLA.Sources import tla_selection
+        from Tools.TLA.Manifest.Sources import tla_selection
 
         repo = GitRepository(self.root)
         good = repo.base

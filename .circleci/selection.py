@@ -14,7 +14,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 import test_artifacts
-from Tools.TLA.Sources.tla_selection import TLA_SPEC_NAME
+from Tools.TLA.Manifest.Sources.tla_selection import TLA_SPEC_NAME
 from Tools.Testing.Sources.grouped_tests import GroupedTestSuites
 from Tools.repository import repository_root
 from Tools.Testing.Sources.snapshot_shards import execution_partition, load_plan

@@ -53,7 +53,11 @@ from Tools.Testing.NativeGraph.Sources.native_graph import (
     read_package,
     read_projects,
 )
-from Tools.TLA.Sources.tla_selection import TLA_ROOTS, affected_models, where_tla_spec
+from Tools.TLA.Manifest.Sources.tla_selection import (
+    TLA_ROOTS,
+    affected_models,
+    where_tla_spec,
+)
 
 
 SNAPSHOT_PLAN = ".circleci/snapshot-shards.json"
