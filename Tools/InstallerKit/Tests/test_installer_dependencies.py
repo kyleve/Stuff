@@ -256,7 +256,7 @@ class ArchiveDependenciesTests(unittest.TestCase):
             ("Apple/Apps/Two/Sources/App.swift", {"one"}),
             ("Web/Flyover/src/main.ts", {"one", "two"}),
             ("Web/InstallerKit/src/help.md", {"one", "two"}),
-            ("Tools/Reports/ci_cost.py", {"one", "two"}),
+            ("Tools/Reports/Sources/ci_cost.py", {"one", "two"}),
             ("Unit1/Tests/Suite.swift", {"one", "two"}),
             ("Apps/Project.swift", set()),
             ("Package.resolved", set()),

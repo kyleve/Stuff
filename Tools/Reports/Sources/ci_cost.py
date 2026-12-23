@@ -13,7 +13,7 @@ import subprocess
 import sys
 import tempfile
 
-from Tools.Reports import ci_cost_actions, ci_cost_circleci, ci_cost_trends
+from Tools.Reports.Sources import ci_cost_actions, ci_cost_circleci, ci_cost_trends
 from Tools.repository import repository_root
 
 

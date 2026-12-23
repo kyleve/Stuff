@@ -204,7 +204,7 @@ class MergedValidationTests(unittest.TestCase):
         }
 
     def test_tool_push_requires_both_tool_checks_and_the_native_skip(self):
-        self.squash("report", "Tools/Reports/ci_cost.py", "# report")
+        self.squash("report", "Tools/Reports/Sources/ci_cost.py", "# report")
         self.require_proof("tools")
         self.assertEqual(self.classify().selection, "reused")
         self.assertTrue(self.native.call_args.kwargs["skip_native"])

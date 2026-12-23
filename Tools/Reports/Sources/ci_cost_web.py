@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from Tools.CI import web_evidence
 from Tools.circleci_pipeline import uuid
-from Tools.Reports.ci_cost_records import REPOSITORY
+from Tools.Reports.Sources.ci_cost_records import REPOSITORY
 
 
 WORKFLOW = web_evidence.WORKFLOW

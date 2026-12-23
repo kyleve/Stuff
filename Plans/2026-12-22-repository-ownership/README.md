@@ -200,7 +200,7 @@ The first total was 697.1 ms. These are independent medians. A combined selectio
 
 ### Existing boundaries
 
-Early setup used a sparse checkout. At `cc19035e3`, [CircleCI setup](../../.circleci/config.yml) checks out the pinned tree without LFS downloads. The [skip job](../../.circleci/continue.yml) still fetches just two policy files. Linux selection must support pinned Git objects and cannot depend on SwiftPM. The Mac owns native selection. [The verifier](../../.circleci/verify_coverage.py) proves what ran. [The report reader](../../Tools/Reports/ci_cost_selection.py) currently reduces that proof to a scope label.
+Early setup used a sparse checkout. At `cc19035e3`, [CircleCI setup](../../.circleci/config.yml) checks out the pinned tree without LFS downloads. The [skip job](../../.circleci/continue.yml) still fetches just two policy files. Linux selection must support pinned Git objects and cannot depend on SwiftPM. The Mac owns native selection. [The verifier](../../.circleci/verify_coverage.py) proves what ran. [The report reader](../../Tools/Reports/Sources/ci_cost_selection.py) currently reduces that proof to a scope label.
 
 These are repository contracts. No external product claims or external research are required. Use the pins in [mise](../../.mise.toml), [Xcode](../../.xcode-version) and the lockfiles at execution time. Deterministic comparisons and identity checks cover the proposed read-only decisions. No new coordination protocol is planned. Reassess with the protocol skill before introducing mutable shared state or changing a modeled guarantee.
 
@@ -229,7 +229,7 @@ At `29170c11c` the preview `./test --explain Tools/Reports/ci_cost_selection.py 
 
 The current job also runs Ruby, CircleCI helpers and shard validation. Check each obligation independently. These counts alone cannot establish safe omissions or savings.
 
-The [observation code](../../Tools/CI/ci_observation.py) currently restores a flat test prefix. [Signing preflight](../../Tools/InstallerKit/signing_preflight.rb) checks optional app directories before validating them. The [CircleCI reader](../../Tools/Reports/ci_cost_circleci.py) joins workflow charges but discards attempt identities when constructing its summary. These are the main reasons to change discovery first, compare deployed callers and attach diagnostics before aggregating.
+The [observation code](../../Tools/CI/ci_observation.py) currently restores a flat test prefix. [Signing preflight](../../Tools/InstallerKit/signing_preflight.rb) checks optional app directories before validating them. The [CircleCI reader](../../Tools/Reports/Sources/ci_cost_circleci.py) joins workflow charges but discards attempt identities when constructing its summary. These are the main reasons to change discovery first, compare deployed callers and attach diagnostics before aggregating.
 
 ### Why did #808 run full?
 
