@@ -4,26 +4,47 @@ import SwiftData
 
 /// The Mac owns the shared draft tips. Overlay unsynced operations so a
 /// response that was already in flight cannot erase a newer local edit.
-public struct ReviewOutbox: Codable, Sendable {
+public struct ReviewOutbox: Sendable {
     public init() {}
-    struct Send: Codable, Sendable {
-        let mutation: DiscussionMutation
+
+    public struct PendingSend: Identifiable, Sendable {
+        public var id: DiscussionMutation.ID {
+            mutation.id
+        }
+
+        public let mutation: DiscussionMutation
         let draft: ReviewDraft?
+        public fileprivate(set) var refusal: String?
+
+        public var hasDraft: Bool {
+            draft != nil
+        }
+    }
+
+    public struct Acknowledgement: Sendable {
+        // A different device may have sent this draft first. Its event ID
+        // need not match this device's operation.
+        public let operationID: DiscussionMutation.ID
+        public let receipt: DiscussionReceipt
     }
 
     var sequence = 0
     var remote: [ReviewDraft] = []
     var changes: [ReviewDraftChange] = []
-    var sends: [Send] = []
-    var acknowledged: [String] = []
     var fetchedDigest: String?
     var lastCheck: ReviewClearance?
-    public internal(set) var receipts: [String: DiscussionReceipt] = [:]
-    public internal(set) var problems: [String: String] = [:]
+    public private(set) var sends: [PendingSend] = []
+    public private(set) var recentReceipts: [Acknowledgement] = []
     public internal(set) var syncIssue: String?
 
-    public var pending: [DiscussionMutation] {
-        sends.map(\.mutation)
+    /// Take one bounded snapshot before suspending. A refused action can be
+    /// withdrawn during another send. Its disappearing refusal isn't a retry.
+    var readyToSend: [DiscussionMutation] {
+        sends.compactMap { $0.refusal == nil ? $0.mutation : nil }
+    }
+
+    public func receipt(for operationID: DiscussionMutation.ID) -> DiscussionReceipt? {
+        recentReceipts.first { $0.operationID == operationID }?.receipt
     }
 
     public var localVersionIDs: Set<String> {
@@ -89,23 +110,39 @@ public struct ReviewOutbox: Codable, Sendable {
     }
 
     mutating func enqueue(_ mutation: DiscussionMutation, draft: ReviewDraft?) throws {
-        guard receipts[mutation.id] == nil else { return }
+        guard receipt(for: mutation.id) == nil else { return }
         if let existing = sends.first(where: { $0.mutation.id == mutation.id }) {
             guard existing.mutation == mutation,
                   existing.draft == draft else { throw ReviewClientError.changed }
             return
         }
-        sends.append(Send(mutation: mutation, draft: draft))
+        sends.append(PendingSend(mutation: mutation, draft: draft, refusal: nil))
     }
 
-    public func hasDraft(for id: String) -> Bool {
-        sends.first { $0.mutation.id == id }?.draft != nil
+    mutating func refuse(_ mutation: DiscussionMutation, because error: DiscussionError) throws {
+        let index = try queuedIndex(for: mutation)
+        sends[index].refusal = error.localizedDescription
     }
 
-    mutating func returnToDrafts(_ id: String) throws {
-        guard problems.removeValue(forKey: id) != nil,
-              let index = sends.firstIndex(where: { $0.mutation.id == id })
-        else { throw ReviewClientError.changed }
+    private func queuedIndex(for mutation: DiscussionMutation) throws -> Int {
+        guard let index = sends.firstIndex(where: { $0.mutation == mutation }),
+              sends[index].refusal == nil else { throw ReviewClientError.changed }
+        return index
+    }
+
+    private func refusedIndex(for id: DiscussionMutation.ID) throws -> Int {
+        guard let index = sends.firstIndex(where: { $0.mutation.id == id }),
+              sends[index].refusal != nil else { throw ReviewClientError.changed }
+        return index
+    }
+
+    mutating func retry(_ id: DiscussionMutation.ID) throws {
+        let index = try refusedIndex(for: id)
+        sends[index].refusal = nil
+    }
+
+    mutating func returnToDrafts(_ id: DiscussionMutation.ID) throws {
+        let index = try refusedIndex(for: id)
         // Another device may already have replaced the original tip. Keep the
         // refused text as a sibling before deleting its last pending copy.
         if let original = sends.remove(at: index).draft, !drafts.contains(original) {
@@ -119,20 +156,94 @@ public struct ReviewOutbox: Codable, Sendable {
         }
     }
 
-    mutating func delivered(_ id: String, receipt: DiscussionReceipt) {
-        guard let index = sends.firstIndex(where: { $0.mutation.id == id }) else { return }
+    mutating func delivered(_ mutation: DiscussionMutation, receipt: DiscussionReceipt) throws {
+        let index = try queuedIndex(for: mutation)
         let sent = sends.remove(at: index)
         // Persist the receipt and the exact draft removal together. A crash
         // before this save resends the same operation, including its version.
         if let draft = sent.draft {
             changes.append(.remove(draftID: draft.draftID, versionID: draft.versionID))
         }
-        problems[id] = nil
-        receipts[id] = receipt
-        acknowledged.append(id)
-        while acknowledged.count > 100 {
-            receipts[acknowledged.removeFirst()] = nil
+        recentReceipts.insert(.init(operationID: mutation.id, receipt: receipt), at: 0)
+        if recentReceipts.count > Self.receiptLimit {
+            recentReceipts.removeLast()
         }
+    }
+
+    private static let receiptLimit = 100
+}
+
+/// Format 3 stores refusals and receipt order separately from their operations.
+/// Encode one value in that existing shape so installed clients can reopen it.
+/// Keep those parallel collections confined to the storage boundary.
+extension ReviewOutbox: Codable {
+    private struct Record: Codable {
+        struct Send: Codable {
+            let mutation: DiscussionMutation
+            let draft: ReviewDraft?
+        }
+
+        let sequence: Int
+        let remote: [ReviewDraft]
+        let changes: [ReviewDraftChange]
+        let sends: [Send]
+        let acknowledged: [String]
+        let fetchedDigest: String?
+        let lastCheck: ReviewClearance?
+        let receipts: [String: DiscussionReceipt]
+        let problems: [String: String]
+        let syncIssue: String?
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let stored = try Record(from: decoder)
+        let waiting = Set(stored.sends.map(\.mutation.id))
+        let saved = Set(stored.acknowledged)
+        guard waiting.count == stored.sends.count, waiting.isDisjoint(with: saved),
+              saved.count <= Self.receiptLimit, saved.count == stored.acknowledged.count,
+              saved == Set(stored.receipts.keys)
+        else { throw ReviewClientError.storageFormat }
+
+        self.init()
+        sequence = stored.sequence
+        remote = stored.remote
+        changes = stored.changes
+        fetchedDigest = stored.fetchedDigest
+        lastCheck = stored.lastCheck
+        syncIssue = stored.syncIssue
+        // Older builds could leave a refusal after the operation was withdrawn.
+        // Only an existing send can be retried or returned to drafts.
+        sends = stored.sends.map {
+            PendingSend(
+                mutation: $0.mutation,
+                draft: $0.draft,
+                refusal: stored.problems[$0.mutation.id],
+            )
+        }
+        recentReceipts = try stored.acknowledged.reversed().map { operationID in
+            guard let receipt = stored.receipts[operationID]
+            else { throw ReviewClientError.storageFormat }
+            return Acknowledgement(operationID: operationID, receipt: receipt)
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        let record = Record(
+            sequence: sequence,
+            remote: remote,
+            changes: changes,
+            sends: sends.map { Record.Send(mutation: $0.mutation, draft: $0.draft) },
+            acknowledged: recentReceipts.reversed().map(\.operationID),
+            fetchedDigest: fetchedDigest,
+            lastCheck: lastCheck,
+            receipts: Dictionary(uniqueKeysWithValues: recentReceipts.map { (
+                $0.operationID,
+                $0.receipt,
+            ) }),
+            problems: sends.reduce(into: [:]) { $0[$1.mutation.id] = $1.refusal },
+            syncIssue: syncIssue,
+        )
+        try record.encode(to: encoder)
     }
 }
 

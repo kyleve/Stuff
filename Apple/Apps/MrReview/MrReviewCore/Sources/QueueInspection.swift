@@ -104,45 +104,18 @@
                     ))
                 }
                 for send in queue.sends {
-                    let id = send.mutation.id
+                    let action = send.mutation.action
                     target.insert(InspectedWork(
                         captured: now,
                         review: row.reviewID,
                         draft: send.draft,
-                        operation: id,
-                        destination: send.mutation.action.inspectionTarget,
-                        state: queue.problems[id] == nil ? "Pending" : "Needs attention",
+                        operation: send.mutation.id,
+                        destination: action.recordID ?? action.target?.blockID,
+                        state: send.refusal == nil ? "Pending" : "Needs attention",
                     ))
                 }
             }
             try target.save()
-        }
-    }
-
-    extension DiscussionAction {
-        fileprivate var inspectionTarget: String? {
-            switch self {
-                case let .post(anchor, _, _, _, _, thread, _): thread ?? anchor.blockID
-                case let .guide(anchor, _, _, _, _, _, id, _, _): id ?? anchor?.blockID
-                case let .reply(id, _, _, _, _), let .transfer(id, _, _, _, _), let .cancel(
-                    id,
-                    _,
-                    _,
-                ),
-                let .startEdit(id, _, _), let .reconcile(id, _, _), let .resolve(id, _),
-                let .reopen(
-                    id,
-                    _,
-                ),
-                let .reattach(id, _, _), let .adopt(id, _, _), let .decline(id, _, _),
-                let .withdraw(
-                    id,
-                    _,
-                    _,
-                    _,
-                ),
-                let .queueEdit(id, _), let .evidence(id, _, _, _): id
-            }
         }
     }
 #endif

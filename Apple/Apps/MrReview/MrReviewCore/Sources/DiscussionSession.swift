@@ -28,7 +28,7 @@ extension ReviewSession {
             try check(epoch, reviewID)
             await handle(error)
             try check(epoch, reviewID)
-            guard error is URLError, let cached = try await store.cachedDiscussion(
+            guard offline(error), let cached = try await store.cachedDiscussion(
                 scope: grant.scope,
                 review: reviewID,
                 revision: revision,
@@ -115,10 +115,7 @@ extension ReviewSession {
     }
 
     public func retryPending(_ id: String, reviewID: String) async throws {
-        try await update(reviewID) { box in
-            guard box.problems.removeValue(forKey: id) != nil
-            else { throw ReviewClientError.changed }
-        }
+        try await update(reviewID) { try $0.retry(id) }
     }
 
     func update(
@@ -157,23 +154,21 @@ extension ReviewSession {
             let id = review.id
             try check(epoch, id)
             do {
-                for send in outbox(id).sends where outbox(id).problems[send.mutation.id] == nil {
-                    let operation = send.mutation.id
+                for mutation in outbox(id).readyToSend {
                     do {
                         let receipt = try await grant.transport.send(
                             reviewID: id,
-                            mutation: send.mutation,
+                            mutation: mutation,
                         )
                         try check(epoch, id)
-                        try await update(id, schedulingPull: false) { $0.delivered(
-                            operation,
-                            receipt: receipt,
-                        ) }
+                        try await update(id, schedulingPull: false) {
+                            try $0.delivered(mutation, receipt: receipt)
+                        }
                         repeatSync = true
                     } catch let refusal as DiscussionError {
                         try check(epoch, id)
                         try await update(id, schedulingPull: false) {
-                            $0.problems[operation] = refusal.localizedDescription
+                            try $0.refuse(mutation, because: refusal)
                         }
                     }
                     try check(epoch, id)

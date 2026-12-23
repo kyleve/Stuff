@@ -10,6 +10,7 @@ Each model asks one question about event order. Open its README for the source r
 | [ReviewDispatch](ReviewDispatch/README.md) | When can a caller cancel a prepared write, and when must a retry stop to avoid a second mutation? |
 | [ReviewReceiptRecovery](ReviewReceiptRecovery/README.md) | Can separate GitHub reads establish publication for different comments in the same review? |
 | [DiscussionOrdering](DiscussionOrdering/README.md) | Can responses arriving out of order hide a saved draft after the phone removes its queued copy? |
+| [DiscussionWithdrawal](DiscussionWithdrawal/README.md) | Can a sync pass send a comment after the owner returns it to drafts? |
 | [EditorDurability](EditorDurability/README.md) | Can navigating away, a late save or a second window lose an edit? |
 
 ## Reproduce from the repository root

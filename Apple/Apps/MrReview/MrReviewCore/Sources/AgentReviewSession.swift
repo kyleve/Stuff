@@ -29,7 +29,11 @@ extension ReviewSession {
             }
             try check(epoch, reviewID)
             return result
-        } catch is URLError {
+        } catch let error where offline(error) {
+            try check(epoch, reviewID)
+            // The last check still identifies the scope, but a reader that was
+            // connected when it asked must not present this as a current report.
+            await handle(error)
             try check(epoch, reviewID)
             let previous = outbox(reviewID).lastCheck
             let unknown = ClearanceResult(

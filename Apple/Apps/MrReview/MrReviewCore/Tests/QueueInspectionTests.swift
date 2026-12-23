@@ -49,7 +49,7 @@
             try copy.erase()
             let saved = try await store.queues(scope: "device")["plan"]
             #expect(saved?.drafts == [draft])
-            #expect(saved?.pending == [mutation])
+            #expect(saved?.sends.map(\.mutation) == [mutation])
         }
     }
 #endif
