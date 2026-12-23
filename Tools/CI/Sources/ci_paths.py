@@ -46,6 +46,27 @@ SHARDS = "snapshot-shards:check"
 LINT_RULES = "npm:stuff-web-tooling:test:lint"
 
 
+HOST_FILES = {
+    "attribution:generator": "Apple/Shared/CreditKit/Tools/Tests/generate_attribution_test.rb",
+    "backup:upgrader": "Apple/Apps/Where/Tools/Tests/upgrade_backup_test.rb",
+}
+
+
+def direct_tool_check(path):
+    if path in {
+        "Tools/Web/Tests/lint_rules.test.mjs",
+        "ruff.toml",
+        "eslint.config.mjs",
+        "stylelint.config.mjs",
+    }:
+        return LINT_RULES
+    if path == ".circleci/snapshot-shards.json":
+        return SHARDS
+    if path.startswith(".circleci/Tests/"):
+        return HELPERS
+    return None
+
+
 def tool_checks(selection, *, job=None):
     """The verified reader groups also own checks outside Python/Ruby discovery."""
     groups = set((selection or "all").split())

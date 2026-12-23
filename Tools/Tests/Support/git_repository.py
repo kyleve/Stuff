@@ -13,6 +13,9 @@ class GitRepository:
     def __init__(self, root):
         self.root = Path(root)
         self.git("init", "-b", "main")
+        # Background maintenance can still be writing objects when the
+        # test removes its temporary Git directory.
+        self.git("config", "maintenance.auto", "false")
         self.git("config", "user.name", "CI Test")
         self.git("config", "user.email", "ci@example.test")
         copy_inputs(__file__, self.root)

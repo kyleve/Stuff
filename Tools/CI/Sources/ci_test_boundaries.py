@@ -10,7 +10,7 @@ from pathlib import Path, PurePosixPath
 import posixpath
 import subprocess
 
-from Tools.repository import FIXTURE_INPUTS, fixture_inputs, test_group
+from Tools.repository import FIXTURE_INPUTS, fixture_inputs, fixture_reader, test_group
 
 
 _SHARED = ("Tools/Tests/Support/", "Tools/Tests/Fixtures/")
@@ -80,7 +80,7 @@ def _targets(reader, module, members, files, packages, gaps):
     # CircleCI scripts run with .circleci on sys.path. The GIS tests likewise
     # put the adjacent Sources directory on their import path.
     if not module.startswith(("Tools/", "Apple/", "Web/")):
-        if reader.startswith(".circleci/"):
+        if reader.startswith(".circleci/") and ".circleci/" + module + ".py" in files:
             local = ".circleci/" + module
         else:
             local = posixpath.join(posixpath.dirname(reader), module)
@@ -134,7 +134,7 @@ def python_imports(inventory, tree) -> Imports:
         if path.endswith(FIXTURE_INPUTS):
             # A declared checkout copy grants no access to private tests.
             # Keep it out of the import graph: the list owns the dependency.
-            reader = path.removesuffix(FIXTURE_INPUTS) + ".py"
+            reader = fixture_reader(path)
             try:
                 copies.update((reader, target) for target in fixture_inputs(source))
             except ValueError as error:
@@ -197,7 +197,13 @@ def ruby_imports(inventory, tree) -> Imports:
             if name == "require_relative":
                 target = posixpath.join(posixpath.dirname(reader), target)
             target = posixpath.normpath(target)
-            if target not in tree.modes and name != "load":
+            # Pinned Git trees include directories. Ruby can load x.rb
+            # alongside an x/ directory, while load uses an exact filename.
+            if (
+                name != "load"
+                and not target.endswith(".rb")
+                and (target + ".rb" in tree.modes or target not in tree.modes)
+            ):
                 target += ".rb"
             if tree.modes.get(target) in ("100644", "100755"):
                 edges.add((reader, target))

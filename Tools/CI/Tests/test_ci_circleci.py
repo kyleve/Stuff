@@ -778,7 +778,15 @@ class CircleWebSetupTests(unittest.TestCase):
                 result = subprocess.run(
                     ["/bin/bash", "-eu", "-c", checkout],
                     cwd=root,
-                    env=dict(self.env, OFFLINE_REPO=str(self.repo.root)),
+                    # The worker creates another temporary clone. Keep Git
+                    # maintenance from running past its teardown.
+                    env=dict(
+                        self.env,
+                        OFFLINE_REPO=str(self.repo.root),
+                        GIT_CONFIG_COUNT="1",
+                        GIT_CONFIG_KEY_0="maintenance.auto",
+                        GIT_CONFIG_VALUE_0="false",
+                    ),
                     capture_output=True,
                     text=True,
                     timeout=20,

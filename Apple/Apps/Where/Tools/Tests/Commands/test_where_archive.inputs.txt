@@ -1,0 +1,5 @@
+.github/installer-apps.json
+Apple/Apps/Where/archive
+Tools/InstallerKit/Sources/signing_command.rb
+Tools/repository.rb
+signing

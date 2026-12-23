@@ -69,6 +69,12 @@ def repository_root(source_file):
     raise FileNotFoundError(f"Cannot find a Git checkout containing {source_file}")
 
 
+def fixture_reader(path: str) -> str:
+    """Match a fixture list to its tool-test module, including Ruby cases."""
+    stem = path.removesuffix(FIXTURE_INPUTS)
+    return stem + (".rb" if stem.endswith("_test") else ".py")
+
+
 def fixture_inputs(source: str) -> list[str]:
     """Read the repository paths copied by the Python fixture beside this list."""
     paths = source.splitlines()

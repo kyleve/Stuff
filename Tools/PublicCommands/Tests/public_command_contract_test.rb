@@ -8,30 +8,7 @@ require "tmpdir"
 
 class PublicCommandContractTest < Minitest::Test
   REPOSITORY = Repository.root(__FILE__)
-  COMMANDS = %w[
-    test
-    profile
-    flaky
-    simulator
-    icons
-    install
-    Apple/Apps/Where/install
-    Apple/Apps/Where/archive
-    tla-check
-    ide
-    swiftformat
-    sf-symbols
-    check-agents
-    sync-agents
-    worktree
-    xcstrings
-    attribution
-    shellcheck
-    codex-watchdog
-    circleci-artifacts
-    snapshot-shards
-    loc
-  ].freeze
+  COMMANDS = File.readlines(__FILE__.sub(/\.rb\z/, ".inputs.txt"), chomp: true).freeze
 
   def test_help_is_dependency_free_from_an_unrelated_unicode_working_directory
     Dir.mktmpdir("stuff-cli-ü-") do |temporary|

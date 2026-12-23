@@ -161,6 +161,21 @@ class TestBoundaries(unittest.TestCase):
         self.assertEqual(staged.edges, {(reader, "Tools/First.py")})
         self.assertEqual(local.edges, {(reader, "Tools/First/child.py")})
 
+    def test_pinned_ruby_require_prefers_the_file_even_with_a_sibling_directory(self):
+        reader = "Tools/Other/Tests/bad_test.rb"
+        target = "Tools/First/Tests/Support/fake.rb"
+        self.write(target, "")
+        self.write(target[:-3] + "/other.rb", "")
+        self.write(reader, 'self.require_relative "../../First/Tests/Support/fake"')
+        subprocess.run(["git", "add", "."], cwd=self.root, check=True)
+        tree = subprocess.check_output(
+            ["git", "write-tree"], cwd=self.root, text=True
+        ).strip()
+        inventory = Inventory(self.root)
+        actual = ruby_imports(inventory, inventory.tree(tree))
+        self.assertIn((reader, target), actual.edges)
+        self.assertIn("private to First", " ".join(actual.errors))
+
     def test_ruby_checks_literal_loads_and_reports_dynamic_calls_without_loading(self):
         private = "Tools/First/Tests/Support/fake.rb"
         self.write(private, 'raise "must never execute"')

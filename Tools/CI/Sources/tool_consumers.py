@@ -24,6 +24,7 @@ from Tools.CI.Sources.ci_paths import (
     LINT_RULES,
     SHARDS,
     tool_checks,
+    direct_tool_check,
     REGION_COMPILER,
     REGION_KIT,
     SITE_FILES,
@@ -36,6 +37,7 @@ from Tools.repository import (
     FLYOVER_WORKSPACE,
     INSTALLER_WORKSPACE,
     fixture_inputs,
+    fixture_reader,
     test_group,
     workspace_guidance,
     workspace_test,
@@ -581,7 +583,7 @@ class _Consumers:
             self._add_source(path, source, sites, refs, identities)
 
     def _fixture(self, tree, path, source):
-        reader = path.removesuffix(FIXTURE_INPUTS) + ".py"
+        reader = fixture_reader(path)
         try:
             inputs = fixture_inputs(source)
         except ValueError as error:
@@ -611,15 +613,14 @@ class _Consumers:
         # Index all known paths once. Multiple same-named matches add edges.
         for path in self.paths:
             self.names[posixpath.basename(path)].add(path)
-            if path in {
-                "Tools/Web/Tests/lint_rules.test.mjs",
-                "ruff.toml",
-                "eslint.config.mjs",
-                "stylelint.config.mjs",
-            }:
-                self.labels[path].add("guard:lint")
-            if path == ".circleci/snapshot-shards.json":
-                self.labels[path].add("command:snapshot-shards")
+            if check := direct_tool_check(path):
+                self.labels[path].add(
+                    {
+                        LINT_RULES: "guard:lint",
+                        SHARDS: "command:snapshot-shards",
+                        HELPERS: "circleci:helpers",
+                    }[check]
+                )
             if group := test_group(path):
                 if path in self.modes[-1]:
                     self.inventory[group].add(
@@ -627,8 +628,6 @@ class _Consumers:
                     )
                 self.labels[path].add("group:" + group)
                 self.labels[path].add("test:" + group)
-            elif path.startswith(".circleci/Tests/"):
-                self.labels[path].add("circleci:helpers")
             elif "/Tools/Tests/" in path and "/Fixtures/" not in path:
                 self.labels[path].add(f"host:{path}")
             elif path.endswith("/Project.swift"):

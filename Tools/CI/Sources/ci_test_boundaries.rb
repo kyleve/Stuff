@@ -16,7 +16,7 @@ class RubyLoads < Prism::Visitor
 
   def visit_call_node(node)
     if %i[require require_relative load].include?(node.name) &&
-       (!node.receiver || %w[Kernel ::Kernel].include?(node.receiver.slice))
+       (!node.receiver || %w[self Kernel ::Kernel].include?(node.receiver.slice))
       argument = node.arguments&.arguments&.first
       if argument.is_a?(Prism::StringNode)
         @calls << [node.name, argument.unescaped]

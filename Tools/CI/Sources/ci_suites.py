@@ -7,6 +7,7 @@ import shlex
 from Tools.Testing.Sources.native_graph import family_bundles, read_projects
 from Tools.CI.Sources.ci_paths import (
     MR_REVIEW_RUNNER,
+    HOST_FILES,
     REGION_COMMANDS,
     TOOL_CHECKS,
     mr_review_path,
@@ -42,8 +43,7 @@ def _command(suite: str) -> str:
         "xcstrings": "./xcstrings --lint",
         "attribution": "./attribution --check",
         "flyover:command": shlex.join(FLYOVER_COMMAND),
-        "attribution:generator": "ruby Apple/Shared/CreditKit/Tools/Tests/generate_attribution_test.rb",
-        "backup:upgrader": "ruby Apple/Apps/Where/Tools/Tests/upgrade_backup_test.rb",
+        **{suite: "ruby " + path for suite, path in HOST_FILES.items()},
         "PeriscopeMacrosTests": "./test --skip-architecture PeriscopeMacrosTests",
         "architecture:config": "swift run bumper config .",
         "architecture:rules": "swift run bumper test .",

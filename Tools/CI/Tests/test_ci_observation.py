@@ -2,7 +2,6 @@
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -10,8 +9,8 @@ import unittest
 
 from Tools.CI.Sources import ci_observation
 from Tools.CI.Sources.ci_changes import Decision
+from Tools.Tests.Support.checkout import copy_inputs
 from Tools.Tests.Support.git_repository import GitRepository
-from Tools.repository import repository_root
 
 
 class ToolObservationTests(unittest.TestCase):
@@ -30,8 +29,7 @@ class ToolObservationTests(unittest.TestCase):
             'require "minitest/autorun"\nclass Example < Minitest::Test\n'
             '  def test_case; puts "ran Ruby"; assert true; end\nend\n',
         )
-        module = "Tools/Testing/Sources/tool_tests.rb"
-        shutil.copyfile(repository_root(__file__) / module, self.repo.root / module)
+        copy_inputs(__file__, self.repo.root)
         self.env = {
             "PATH": os.environ["PATH"],
             "GITHUB_SHA": self.repo.commit(),
