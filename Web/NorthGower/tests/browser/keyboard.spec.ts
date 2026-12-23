@@ -3,20 +3,43 @@ import { expect, test } from '@playwright/test';
 test('the static build drives, releases held controls on pause and recovers from context loss', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
+    page.on('console', entry => {
+        if (entry.type() === 'error') errors.push(entry.text());
+    });
     await page.goto('/');
     const dashboard = page.locator('#dashboard');
     const speed = async () => Number(await page.locator('#speed').textContent());
     const menu = page.getByRole('dialog');
     await expect(dashboard).toBeVisible();
     await expect(page.locator('#street')).toHaveText('Michelangelo Court');
+
+    // Sample the actual WebGL frame before the browser discards its back buffer.
+    // The controls can work even when a shader failure leaves the road blank.
+    const paint = await page.locator('#view').evaluate(async (canvas: HTMLCanvasElement) => {
+        window.dispatchEvent(new Event('resize'));
+        return new Promise<number>(resolve => requestAnimationFrame(() => {
+            const copy = document.createElement('canvas');
+            copy.width = 100;
+            copy.height = 100;
+            const ctx = copy.getContext('2d')!;
+            ctx.drawImage(canvas, 0, 0, 100, 100);
+            const pixels = ctx.getImageData(34, 50, 36, 27).data;
+            let orange = 0;
+            for (let i = 0; i < pixels.length; i += 4) {
+                if (pixels[i] > 122 && pixels[i] > pixels[i + 1] * 1.5 && pixels[i] > pixels[i + 2] * 1.4) orange++;
+            }
+            resolve(orange);
+        }));
+    });
+    expect(paint).toBeGreaterThan(50);
     await page.keyboard.down('w');
     await expect.poll(speed).toBeGreaterThan(10);
     await page.keyboard.press('Escape');
     await expect(menu).toBeVisible();
     const paused = await speed();
-    await page.keyboard.up('w');
     await page.getByRole('button', { name: 'Resume drive' }).click();
     await expect.poll(speed).toBeLessThan(paused);
+    await page.keyboard.up('w');
 
     await page.keyboard.down('ArrowDown');
     await expect(page.locator('#gear')).toHaveText('R');

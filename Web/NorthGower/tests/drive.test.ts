@@ -71,6 +71,17 @@ void test('selecting a closed end of the map places the car inside it facing tow
     }
 });
 
+void test('turning around and driving into each real closure stops the GT before its centre passes the fence', () => {
+    for (const end of barriers) {
+        const car = parked(onRoad(end));
+        car.heading += Math.PI;
+        car.speed = 24;
+        for (let i = 0; i < 2; i++) advance(car, idle, 0.1, blocked);
+        assert.equal(car.speed, 0, end.approaches[0].road.name);
+        assert.ok(car.impact > 0 && car.travel > 0 && car.travel < 7);
+    }
+});
+
 void test('braking stops before reversing, while the handbrake holds', () => {
     const car = parked(home);
     const tick = (input: Partial<Controls>) => advance(car, { ...idle, ...input }, 0.1, blocked);

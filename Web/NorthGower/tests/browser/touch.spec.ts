@@ -33,6 +33,18 @@ test('a late audio acknowledgement cannot play through an interruption', async (
     await page.addInitScript(() => {
         const gate = new Promise<void>(resolve => window.addEventListener('allow-sound', () => resolve()));
         window.AudioContext = class extends AudioContext {
+            override createGain() {
+                const gain = super.createGain();
+                gain.connect = new Proxy(gain.connect.bind(gain), {
+                    apply(target, receiver: unknown, args: [AudioNode]): unknown {
+                        if (args[0] === gain.context.destination) {
+                            Object.defineProperty(window, 'volume', { get: () => gain.gain.value });
+                        }
+                        return Reflect.apply(target, receiver, args);
+                    },
+                });
+                return gain;
+            }
             override async resume() {
                 await super.resume();
                 await gate;
@@ -49,7 +61,10 @@ test('a late audio acknowledgement cannot play through an interruption', async (
     });
     await expect(page.getByRole('dialog')).toBeVisible();
     await expect(page.locator('#audio')).toHaveAttribute('aria-pressed', 'true');
+    const volume = () => page.evaluate(() => (window as Window & { volume?: number }).volume);
+    await expect.poll(volume).toBe(0);
     await page.getByRole('button', { name: 'Resume drive' }).tap();
+    await expect.poll(volume).toBeGreaterThan(0);
     await audio.tap();
     await expect(audio).toHaveAttribute('aria-pressed', 'false');
 });
