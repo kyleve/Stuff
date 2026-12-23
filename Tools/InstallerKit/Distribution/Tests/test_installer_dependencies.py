@@ -178,7 +178,7 @@ with patch.object(installer_dependencies, "read_package", return_value=json.load
     def test_private_website_case_does_not_publish_or_hide_an_earlier_app_edit(self):
         repo = self.repo.copy_for(self)
         repo.write(
-            "Tools/InstallerKit/Website/Tests/test_installer_update_site.py",
+            "Tools/InstallerKit/Website/Tests/test_render.py",
             "# new assertion",
         )
         plan = selection.ArchiveDependencies(repo.root, repo.commit())
@@ -322,9 +322,9 @@ with patch.object(installer_dependencies, "read_package", return_value=json.load
             ("Web/Flyover/src/main.ts", {"one", "two"}),
             ("Web/InstallerKit/src/help.md", {"one", "two"}),
             ("Tools/Reports/Sources/ci_cost.py", {"one", "two"}),
-            ("Tools/InstallerKit/Tests/test_installer_update_site.py", {"one", "two"}),
+            ("Tools/InstallerKit/Tests/test_render.py", {"one", "two"}),
             (
-                "Tools/InstallerKit/Website/Tests/test_installer_update_site.py",
+                "Tools/InstallerKit/Website/Tests/test_render.py",
                 {"one", "two"},
             ),
             ("Tools/InstallerKit/Website/Tests/unknown.json", set()),

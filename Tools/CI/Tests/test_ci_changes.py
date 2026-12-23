@@ -199,8 +199,8 @@ class CIChangesTests(unittest.TestCase):
         self.assertEqual(self.decision(force=True).selection, "full")
 
     def test_moving_a_private_case_keeps_its_existing_tool_route(self):
-        old = "Tools/InstallerKit/Tests/test_installer_update_site.py"
-        moved = "Tools/InstallerKit/Website/Tests/test_installer_update_site.py"
+        old = "Tools/Example/Tests/test_render.py"
+        moved = "Tools/Example/Renderer/Tests/test_render.py"
         self.repo.write(old, "import unittest")
         before = self.repo.commit()
         (self.repo.root / moved).parent.mkdir(parents=True)
@@ -211,9 +211,9 @@ class CIChangesTests(unittest.TestCase):
         self.assertTrue(decision.run_tools)
         self.assertFalse(decision.run_native or decision.run_installer_preflight)
         for other in (
-            "Tools/InstallerKit/Website/Tests/Support/test_same.py",
-            "Tools/InstallerKit/Website/Tests/Fixtures/test_input.py",
-            "Tools/InstallerKit/Website/Tests/unknown.json",
+            "Tools/Example/Renderer/Tests/Support/test_same.py",
+            "Tools/Example/Renderer/Tests/Fixtures/test_input.py",
+            "Tools/Example/Renderer/Tests/unknown.json",
         ):
             self.assertTrue(ci_changes.path_inputs([other]).run_native)
 
