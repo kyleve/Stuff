@@ -1,0 +1,276 @@
+dialog {
+    width: min(960px, calc(100vw - 48px));
+    max-width: none;
+    max-height: calc(100dvh - 44px);
+    padding: 0;
+    border: 1px solid #ffffff2b;
+    border-radius: 20px;
+    box-shadow: 0 30px 80px #0006;
+    background: #16191d;
+    color: #fff;
+    overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+    background: #070a0e8c;
+    backdrop-filter: blur(8px);
+}
+
+.pause-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(318px, 35vw, 365px);
+}
+
+.map {
+    background: #222b30;
+    position: relative;
+    min-height: 450px;
+    overflow: hidden;
+}
+
+.map-heading,
+.row,
+.actions button,
+dd {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.map-heading {
+    position: absolute;
+    inset: 27px 32px auto;
+    align-items: flex-start;
+    pointer-events: none;
+}
+
+.eyebrow {
+    color: var(--accent);
+    margin-bottom: 6px;
+}
+
+#trip {
+    font-variant-numeric: tabular-nums;
+    color: #c5cbcd;
+}
+
+#map {
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    inset: 0;
+    cursor: crosshair;
+}
+
+#map-title {
+    font: var(--headline);
+    text-transform: uppercase;
+    font-size: 40px;
+}
+
+#map-note {
+    position: absolute;
+    inset: auto 12px 22px;
+    text-align: center;
+    font-size: 14px;
+    pointer-events: none;
+}
+
+.options {
+    display: grid;
+    gap: 22px;
+    padding: 27px 30px;
+}
+
+.options h2 {
+    font: var(--headline);
+    font-size: 35px;
+    text-transform: uppercase;
+}
+
+#close {
+    width: 36px;
+    height: 36px;
+    font-size: 14px;
+}
+
+.actions {
+    display: grid;
+    gap: 8px;
+}
+
+.actions button,
+#retry {
+    background: #ffffff0e;
+    border: 1px solid #ffffff25;
+    padding: 13px 18px;
+    border-radius: 9px;
+    justify-content: flex-start;
+    gap: 12px;
+}
+
+.actions .icon {
+    width: 20px;
+    height: 20px;
+}
+
+.actions button:hover {
+    background: #ffffff1e;
+}
+
+#resume,
+#retry {
+    background: var(--accent);
+    color: #171717;
+    border-color: transparent;
+}
+
+#resume:hover,
+#retry:hover {
+    background: #ff975e;
+}
+
+#lamp-state {
+    color: #a8b0b4;
+    margin-left: auto;
+}
+
+#headlights[aria-pressed="true"] :is(.icon, #lamp-state) {
+    color: #9edfff;
+}
+
+#help h3 {
+    color: #b5bdc3;
+    margin-bottom: 13px;
+}
+
+dl {
+    display: grid;
+    gap: 7px;
+    font-size: 14px;
+}
+
+dd {
+    gap: 5px;
+    color: #ddd;
+    font-size: 13px;
+}
+
+dd kbd {
+    border-color: #ffffff45;
+    background: #ffffff09;
+    min-width: 25px;
+    padding: 4px;
+}
+
+small,
+.touch-help {
+    color: #aeb6bc;
+    font-size: 12px;
+    line-height: 1.42;
+}
+
+small a {
+    color: inherit;
+}
+
+small a:hover {
+    color: white;
+}
+
+.touch-help {
+    display: none;
+    font-size: 15px;
+}
+
+@media (pointer: coarse) {
+    dl {
+        display: none;
+    }
+
+    .touch-help {
+        display: block;
+    }
+}
+
+@media (width < 756px) {
+    dialog {
+        width: min(460px, 96vw);
+        max-height: 96dvh;
+        border-radius: 16px;
+    }
+
+    .pause-layout {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .options {
+        padding: 20px;
+        gap: 16px;
+    }
+
+    .map {
+        min-height: clamp(330px, 47dvh, 504px);
+    }
+
+    .map-heading {
+        inset: 16px 20px auto;
+    }
+
+    #map-title {
+        font-size: 28px;
+    }
+
+    .eyebrow {
+        font-size: 10px;
+    }
+
+    #trip {
+        font-size: 14px;
+    }
+
+    #map-note {
+        bottom: 12px;
+        font-size: 13px;
+    }
+}
+
+@media (height < 560px) and (width >= 756px) and (pointer: coarse) {
+    dialog {
+        max-height: 96dvh;
+    }
+
+    .options {
+        padding: 14px 18px;
+        gap: 10px;
+    }
+
+    .map {
+        min-height: 330px;
+    }
+
+    #help h3 {
+        display: none;
+    }
+
+    .touch-help {
+        font-size: 13px;
+    }
+
+    .actions button {
+        padding: 9px 12px;
+    }
+
+    .map-heading {
+        inset: 15px 20px auto;
+    }
+
+    #map-title {
+        font-size: 28px;
+    }
+
+    #map-note {
+        bottom: 12px;
+    }
+}

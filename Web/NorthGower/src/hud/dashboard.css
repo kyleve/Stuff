@@ -1,0 +1,586 @@
+@font-face {
+    font-family: Barlow;
+    src: url("./barlow-semibold.woff2") format("woff2");
+    font-weight: 600;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Barlow Condensed";
+    src: url("./barlow-condensed-bold-italic.woff2") format("woff2");
+    font-style: italic;
+    font-weight: 700;
+    font-display: swap;
+}
+
+:root {
+    color-scheme: dark;
+    color: white;
+    background: #16181b;
+    font:
+        600 16px/1.25 Barlow,
+        sans-serif;
+    -webkit-text-size-adjust: 100%;
+
+    --accent: #ff772c;
+    --headline: italic 700 1em/1 "Barlow Condensed", impact, sans-serif;
+    --shade: #0d1117ad;
+    --safe: clamp(20px, 2.45vw, 42px);
+    --left: max(var(--safe), env(safe-area-inset-left));
+    --right: max(var(--safe), env(safe-area-inset-right));
+    --bottom: max(var(--safe), env(safe-area-inset-bottom));
+    --top: max(var(--safe), env(safe-area-inset-top));
+}
+
+* {
+    box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+body,
+h1,
+h2,
+h3,
+p,
+dl,
+dd {
+    margin: 0;
+}
+
+body {
+    overflow: hidden;
+    overscroll-behavior: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+main,
+#dashboard,
+#view,
+#loading {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+}
+
+button {
+    display: inline-flex;
+    pointer-events: auto;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font: inherit;
+    color: inherit;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    touch-action: manipulation;
+    transition:
+        background-color 120ms,
+        border-color 120ms;
+}
+
+button:focus-visible,
+a:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 4px;
+}
+
+.icon {
+    width: 1.32em;
+    height: 1.32em;
+}
+
+#view {
+    cursor: grab;
+    outline: none;
+}
+
+#view:active {
+    cursor: grabbing;
+}
+
+#dashboard {
+    background: linear-gradient(#04080963, transparent 20%, transparent 62%, #05060a91);
+    pointer-events: none;
+}
+
+header {
+    position: absolute;
+    inset: var(--top) var(--right) auto var(--left);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+h1 {
+    display: flex;
+    align-items: center;
+    gap: 0.29em;
+    text-transform: uppercase;
+    font: var(--headline);
+    font-size: clamp(33px, 3vw, 48px);
+    white-space: nowrap;
+    filter: drop-shadow(0 2px 5px #0005);
+}
+
+.badge {
+    height: 1.08em;
+    margin-left: -0.12em;
+}
+
+h1 span {
+    background: var(--accent);
+    color: #181817;
+    font-size: 0.53em;
+    letter-spacing: 0.04em;
+    padding: 0.12em 0.48em 0.15em;
+    clip-path: polygon(10% 0, 100% 0, 90% 100%, 0 100%);
+    margin-top: 0.15em;
+}
+
+.toolbar,
+.pedals {
+    display: flex;
+    gap: 10px;
+}
+
+.toolbar button,
+.pedals button,
+#close {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    border: 1px solid #ffffff3d;
+    background: var(--shade);
+    box-shadow: 0 3px 12px #0002;
+    backdrop-filter: blur(10px);
+}
+
+[aria-pressed="true"] :is(.icon-silent, .icon-expand),
+[aria-pressed="false"] :is(.icon-sound, .icon-shrink) {
+    display: none;
+}
+
+#location {
+    position: absolute;
+    left: var(--left);
+    bottom: var(--bottom);
+    gap: clamp(14px, 1.4vw, 25px);
+    text-align: left;
+    align-items: flex-end;
+    border-radius: 50% 6px 6px 50%;
+}
+
+#radar {
+    width: clamp(142px, 12.9vw, 202px);
+    height: auto;
+    border-radius: 50%;
+    background: radial-gradient(#1d242bef, #0f141ad9);
+    border: 2px solid #ffffffcf;
+    box-shadow:
+        0 5px 18px #06070955,
+        inset 0 0 0 4px #10121577;
+}
+
+.where {
+    display: grid;
+    gap: 0.34em;
+    padding-bottom: 1.13em;
+    text-shadow: 0 1px 6px #000d;
+}
+
+.district,
+.eyebrow,
+h3 {
+    display: flex;
+    gap: 0.39em;
+    align-items: center;
+    font-size: 12px;
+    text-transform: uppercase;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+}
+
+.district .icon {
+    color: var(--accent);
+    stroke-width: 2.6;
+    margin-left: -2px;
+}
+
+#street {
+    font-size: clamp(20px, 1.55vw, 28px);
+}
+
+#instruments {
+    position: absolute;
+    right: var(--right);
+    bottom: var(--bottom);
+    font-size: clamp(170px, 15.5vw, 244px);
+    width: 1em;
+    height: 1em;
+    background: radial-gradient(#121820d9 10%, #0d1118bf 57%, #0a0f1863 69%, transparent 71%);
+    border-radius: 50%;
+    filter: drop-shadow(0 3px 5px #05051055);
+}
+
+#dial {
+    display: block;
+    width: 100%;
+}
+
+#instruments span {
+    text-align: center;
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    text-transform: uppercase;
+}
+
+#speed {
+    font: var(--headline);
+    top: 27%;
+    font-size: 0.352em;
+    letter-spacing: -0.03em;
+    padding-right: 0.04em;
+}
+
+.unit {
+    font-size: 0.062em;
+    letter-spacing: 0.1em;
+    top: 63%;
+    color: #eee;
+}
+
+#gear {
+    font: var(--headline);
+    font-size: 0.1em;
+    bottom: 9%;
+    padding: 0.1em 0.1em 0.12em 0;
+    border-radius: 0.23em;
+    width: 1.3em;
+    color: #171718;
+    background: var(--accent);
+}
+
+#instruments #beams {
+    top: 22%;
+    font-size: 0.065em;
+    color: #9edfff;
+}
+
+kbd {
+    border: 1px solid #ffffff80;
+    border-radius: 5px;
+    background: #12151d61;
+    font:
+        600 12px/1 Barlow,
+        sans-serif;
+    letter-spacing: 0.04em;
+    padding: 5px 6px;
+    text-transform: uppercase;
+    text-align: center;
+    min-width: 24px;
+}
+
+#hints,
+#toast {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    font-size: 14px;
+    gap: 21px;
+    text-shadow: 0 1px 4px #000a;
+    white-space: nowrap;
+}
+
+#hints {
+    bottom: calc(var(--bottom) + 0.37em);
+    transition: opacity 420ms;
+}
+
+#hints span {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+}
+
+#hints kbd:last-child {
+    margin-right: 5px;
+}
+
+#hints.driven {
+    opacity: 0;
+}
+
+#toast {
+    top: calc(var(--top) + 8px);
+    border-radius: 22px;
+    padding: 9px 18px;
+    background: var(--shade);
+}
+
+#loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.5em;
+    padding: 2em;
+    text-align: center;
+    background: #16181b;
+}
+
+#status {
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.spinner {
+    width: 44px;
+    height: 44px;
+    border: 3px solid #fff3;
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (hover: hover) {
+    .toolbar button:hover,
+    #close:hover {
+        background-color: #181d24;
+        border-color: white;
+    }
+
+    #location:hover #radar {
+        border-color: var(--accent);
+    }
+}
+
+@media (width <= 1250px) {
+    #hints {
+        left: 56%;
+        gap: 14px;
+    }
+}
+
+@media (width <= 1050px), (height < 540px) {
+    #hints {
+        display: none;
+    }
+}
+
+@media (width <= 740px), (pointer: coarse), (height < 540px) {
+    :root {
+        --safe: 16px;
+    }
+
+    .toolbar {
+        gap: 6px;
+    }
+
+    .toolbar button {
+        width: 40px;
+        height: 40px;
+    }
+
+    h1 {
+        font-size: 28px;
+    }
+
+    #toast {
+        top: calc(var(--top) + 50px);
+    }
+
+    #instruments {
+        font-size: 138px;
+    }
+
+    #radar {
+        width: 118px;
+    }
+
+    #location {
+        gap: 12px;
+    }
+
+    #street {
+        font-size: 16px;
+    }
+
+    .district {
+        font-size: 10px;
+    }
+
+    .where {
+        padding-bottom: 0.8em;
+    }
+}
+
+@media (width < 610px) {
+    :root {
+        --safe: 12px;
+    }
+
+    h1 {
+        font-size: clamp(19px, 5.9vw, 28px);
+    }
+
+    .toolbar button {
+        width: 36px;
+        height: 36px;
+        font-size: 14px;
+    }
+
+    #instruments {
+        font-size: clamp(101px, 28vw, 132px);
+    }
+
+    #radar {
+        width: clamp(90px, 24vw, 118px);
+    }
+
+    #location {
+        display: grid;
+        gap: 9px;
+    }
+
+    .where {
+        gap: 3px;
+        padding-bottom: 0;
+    }
+}
+
+@media (width < 355px) {
+    .badge {
+        display: none;
+    }
+}
+
+@media (height < 460px) {
+    :root {
+        --safe: 11px;
+    }
+
+    #radar {
+        width: 87px;
+    }
+
+    #instruments {
+        font-size: 102px;
+    }
+
+    h1 {
+        font-size: 25px;
+    }
+}
+
+.pedals {
+    display: none;
+}
+
+@media (pointer: coarse), (any-pointer: coarse) {
+    #hints {
+        display: none;
+    }
+
+    .pedals {
+        display: flex;
+        position: absolute;
+        inset: auto var(--right) calc(var(--bottom) + 6px) var(--left);
+        gap: clamp(6px, 1.4vw, 14px);
+        align-items: flex-end;
+    }
+
+    .pedals button {
+        width: clamp(51px, 15.4vw, 78px);
+        height: clamp(63px, 18.5vw, 88px);
+        border-radius: 22px;
+        font-size: 23px;
+        touch-action: none;
+        border-color: #ffffff65;
+        transition: none;
+    }
+
+    #handbrake {
+        margin-left: auto;
+        width: clamp(44px, 12vw, 60px);
+        height: clamp(44px, 12vw, 60px);
+        font-size: 17px;
+        border-radius: 50%;
+    }
+
+    #throttle {
+        background-color: #f66320d9;
+    }
+
+    .pedals button:active,
+    .pedals button.held,
+    #throttle.held {
+        background-color: white;
+        color: #111;
+    }
+
+    #instruments,
+    #location {
+        bottom: calc(var(--bottom) + clamp(83px, 24vw, 112px));
+    }
+}
+
+@media (any-pointer: coarse) and (orientation: landscape) and (height < 560px) {
+    .pedals button {
+        width: 60px;
+        height: 60px;
+        border-radius: 18px;
+    }
+
+    #handbrake {
+        width: 47px;
+        height: 47px;
+    }
+
+    #location,
+    #instruments {
+        bottom: calc(var(--bottom) + 82px);
+    }
+
+    #location {
+        display: grid;
+        gap: 5px;
+    }
+
+    .district {
+        display: none;
+    }
+
+    #street {
+        font-size: 14px;
+    }
+
+    .where {
+        padding: 0;
+    }
+
+    #instruments {
+        font-size: 106px;
+    }
+
+    #radar {
+        width: 88px;
+    }
+}

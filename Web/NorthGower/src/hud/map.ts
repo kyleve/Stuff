@@ -1,0 +1,164 @@
+import type { Car } from '../drive/car.ts';
+import { lots, yard } from '../world/neighbourhood.ts';
+import { distance, mix, nearestRoad, onRoad, roads, segments, type Point, type Pose } from '../world/roads.ts';
+
+function path(points: Point[]) {
+    const line = new Path2D();
+    for (const p of points) line.lineTo(p.x, p.z);
+    return line;
+}
+
+const buildings = new Path2D();
+for (const h of lots) {
+    const w = h.width / 2, d = h.depth / 2;
+    buildings.addPath(path([yard(h, -w, -d), yard(h, w, -d), yard(h, w, d), yard(h, -w, d)]));
+}
+const roadsByName = new Map<string, Path2D>();
+for (const { name, points } of roads) {
+    const curve = roadsByName.get(name) ?? new Path2D();
+    curve.addPath(path(points));
+    roadsByName.set(name, curve);
+}
+
+function drawStreets(ctx: CanvasRenderingContext2D, scale: number, width: number, selected?: string) {
+    ctx.fillStyle = '#c7d6e329';
+    ctx.fill(buildings);
+    ctx.lineCap = ctx.lineJoin = 'round';
+    for (const [weight, color] of [[width + 2.8, '#090e15ac'], [width, '#d9dee1']] as const) {
+        ctx.lineWidth = weight / scale;
+        ctx.strokeStyle = color;
+        for (const road of roadsByName.values()) ctx.stroke(road);
+    }
+    if (selected && roadsByName.has(selected)) {
+        ctx.strokeStyle = '#ff822f';
+        ctx.lineWidth = (width + 1.6) / scale;
+        ctx.stroke(roadsByName.get(selected)!);
+    }
+}
+
+function arrow(ctx: CanvasRenderingContext2D, car: Pose, size: number) {
+    ctx.save();
+    ctx.translate(car.x, car.z);
+    ctx.rotate(car.heading);
+    ctx.scale(size / 20, size / 20);
+    ctx.fillStyle = '#ff701c';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#fff';
+    const chevron = new Path2D('M0 -13L10 11 0 7 -10 11Z');
+    ctx.shadowColor = '#050607';
+    ctx.shadowBlur = 7;
+    ctx.stroke(chevron);
+    ctx.fill(chevron);
+    ctx.restore();
+}
+
+export function radar() {
+    const canvas = document.querySelector<HTMLCanvasElement>('#radar')!;
+    const ctx = canvas.getContext('2d')!;
+    const street = document.querySelector('#street')!;
+    const middle = canvas.width / 2;
+    const scale = canvas.width / 488;
+    let last: Pose = { x: Infinity, z: Infinity, heading: 0 };
+    return (car: Pose) => {
+        if (distance(car, last) < 0.55 && Math.abs(last.heading - car.heading) < 0.015) return;
+        last = { x: car.x, z: car.z, heading: car.heading };
+        const current = nearestRoad(car).road.name;
+        if (current !== street.textContent) street.textContent = current;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.translate(middle, middle);
+        ctx.save();
+        ctx.scale(scale, scale);
+        ctx.translate(-car.x, -car.z);
+        drawStreets(ctx, scale, 11);
+        arrow(ctx, car, 48 / scale);
+        ctx.restore();
+        ctx.beginPath();
+        ctx.arc(0, 16 - middle, 25, 0, Math.PI * 2);
+        ctx.fillStyle = '#151a21';
+        ctx.fill();
+        ctx.font = '600 30px Barlow, sans-serif';
+        ctx.fillStyle = '#fff';
+        ctx.textAlign = 'center';
+        ctx.fillText('N', 0, 33 - middle);
+    };
+}
+
+const labels = segments.filter(s => s.length > 330).sort((a, b) => b.length - a.length)
+    .filter((s, i, all) => all.findIndex(o => o.road.name === s.road.name) === i);
+
+function labelRoads(ctx: CanvasRenderingContext2D, scale: number) {
+    ctx.font = '600 ' + 12 / scale + 'px Barlow, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 4 / scale;
+    ctx.strokeStyle = '#222b30';
+    ctx.fillStyle = '#f3f4f7';
+    for (const { a, b, road } of labels) {
+        ctx.save();
+        const centre = mix(a, b, 0.5);
+        ctx.translate(centre.x, centre.z);
+        ctx.rotate(Math.atan((b.z - a.z) / (b.x - a.x)));
+        const name = road.name.replace('Drive', 'Dr').replace('Road', 'Rd');
+        ctx.strokeText(name, 0, -8 / scale);
+        ctx.fillText(name, 0, -8 / scale);
+        ctx.restore();
+    }
+}
+
+export function streetMap(moveTo: (p: Pose) => void) {
+    const map = document.querySelector<HTMLCanvasElement>('#map')!;
+    const ctx = map.getContext('2d')!;
+    const trip = document.querySelector('#trip')!;
+    const note = document.querySelector('#map-note')!;
+    const hint = note.textContent;
+    let car: Pose;
+    let scale = 1, x = 0, y = 0;
+
+    function draw(selected?: string) {
+        const ratio = Math.min(devicePixelRatio, 2);
+        const width = map.clientWidth, height = map.clientHeight;
+        const top = width > 460 ? 104 : 76;
+        scale = Math.min((width - 36) / 3060, (height - top - 57) / 3310);
+        x = width / 2;
+        y = (height + top - 57) / 2;
+        map.width = width * ratio;
+        map.height = height * ratio;
+        ctx.scale(ratio, ratio);
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+        ctx.strokeStyle = '#ffffff0d';
+        ctx.lineWidth = 1 / scale;
+        ctx.beginPath();
+        for (let d = -2500; d <= 2500; d += 250) {
+            ctx.moveTo(d, -2000);
+            ctx.lineTo(d, 2000);
+            ctx.moveTo(-2500, d);
+            ctx.lineTo(2500, d);
+        }
+        ctx.stroke();
+        drawStreets(ctx, scale, width > 460 ? 3.6 : 2.8, selected);
+        labelRoads(ctx, scale);
+        arrow(ctx, car, 19 / scale);
+        note.textContent = selected ?? hint;
+    }
+    function at(event: PointerEvent | MouseEvent) {
+        const p = { x: (event.offsetX - x) / scale, z: (event.offsetY - y) / scale };
+        const nearest = nearestRoad(p);
+        if (nearest.distance * scale <= 15) return nearest;
+    }
+    map.addEventListener('pointermove', event => {
+        const label = at(event)?.road.name;
+        if ((label ?? hint) !== note.textContent) draw(label);
+    });
+    map.addEventListener('pointerleave', () => draw());
+    map.addEventListener('click', event => {
+        const point = at(event);
+        if (point) moveTo(onRoad(point));
+    });
+    return (current: Car) => {
+        car = current;
+        trip.textContent = (current.trip / 1000).toFixed(2) + ' km';
+        draw();
+    };
+}
