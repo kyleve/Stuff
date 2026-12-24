@@ -5,6 +5,7 @@ import { castShadows } from './car/shadows.ts';
 import { wheelPlane, type Car } from './drive/car.ts';
 import type { Conditions } from './drive/conditions.ts';
 import { drivingView } from './drive/view.ts';
+import { drivingResolution } from './resolution.ts';
 import { brush } from './world/brush.ts';
 import { campers } from './world/campers.ts';
 import { crops } from './world/crops.ts';
@@ -53,6 +54,7 @@ export async function createScene(
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
     const scene = new Scene();
+    scene.matrixWorldAutoUpdate = false;
     const model = opel();
     castShadows(model.chassis, shadowLayer);
     const [textures, { surface: base, earth }, distant, panels] = await Promise.all([
@@ -91,14 +93,24 @@ export async function createScene(
     scene.add(model.chassis, lighting.group, land.plane, land.decks, water.group, intersection.group,
         atmosphere.veil, tracks.mesh, ...surroundings.map(s => s.group));
 
+    const resolution = drivingResolution();
     function resize() {
+        // A different viewport needs a new timing sample. It can fit
+        // within the smaller budget even at the device's native scale.
+        resolution.reset();
+        sizeFrame();
+    }
+    function sizeFrame() {
         const width = canvas.clientWidth, height = canvas.clientHeight;
-        const ratio = Math.min(devicePixelRatio, 2, Math.sqrt(2600000 / (width * height)));
-        renderer.setSize(Math.round(width * ratio), Math.round(height * ratio), false);
+        const ratio = Math.min(devicePixelRatio, 2, Math.sqrt(resolution.pixels / (width * height)));
+        const w = Math.round(width * ratio), h = Math.round(height * ratio);
+        if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false);
         view.resize(width / height);
         output.resize();
     }
     function prepare(car: Car, { dt, backwards, seconds, conditions, preview }: DriveFrame) {
+        const driving = !preview && car.speed !== 0;
+        if (resolution.update(dt, driving)) sizeFrame();
         year.update(conditions.season);
         land.turf.group.visible = edge.shoulders.group.visible = !year.uniforms.winter.value;
         edge.leaves.group.visible = conditions.season === 'summer' || conditions.season === 'autumn';
@@ -112,20 +124,24 @@ export async function createScene(
         const cameraMoving = view.update(car, dt, backwards, plane);
         const phase = intersection.update(car, seconds, conditions.lamps);
         land.follow(car);
-        water.follow(car, seconds);
         for (const item of surroundings) if (item.group.visible) item.follow(car, view.camera, seconds);
         model.chassis.position.set(car.x, plane.y, car.z);
         model.chassis.rotation.set(plane.pitch, -car.heading, plane.roll, 'YXZ');
         const ready = model.update(car, conditions.headlights, dt, preview);
         lighting.update(car, conditions, ready);
         const nextWeather = atmosphere.update(conditions, seconds, car, ready);
+        const illumination = { conditions, beams: ready, brakes: car.brakes, phase };
+        const reflections = { seconds, light: illumination, driving };
+        const creekHeldSince = water.follow(car, reflections);
+        // The paint, puddles, creek and driver all see the same poses.
+        // Update the scene graph once before any of those cameras draw.
+        scene.updateMatrixWorld();
         // Keep the car out of its own reflection when the local probe refreshes.
         model.chassis.visible = false;
-        const illumination = { conditions, beams: ready, brakes: car.brakes, phase };
         const capturing = light.capture(car, illumination);
         model.chassis.visible = true;
         const next = Math.min(phase?.remaining ?? Infinity, conditions.nextSky ?? Infinity, nextWeather);
-        return { next, cameraMoving, capturing, illumination };
+        return { next, cameraMoving, capturing, reflections, creekHeldSince };
     }
 
     // The first frame can reuse the nearby meshes and all six reflection
@@ -138,7 +154,7 @@ export async function createScene(
         view, resize, elevation,
         render(car: Car, state: DriveFrame) {
             const frame = prepare(car, state);
-            mirror.capture(elevation(car) - 0.008, frame.illumination);
+            mirror.capture(elevation(car) - 0.008, frame.reflections, frame.creekHeldSince);
             const nextMist = output.draw();
             return { next: Math.min(nextMist, frame.next), cameraMoving: frame.cameraMoving, capturing: frame.capturing };
         },

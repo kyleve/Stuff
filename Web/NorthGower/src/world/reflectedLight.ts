@@ -20,7 +20,7 @@ export function lightChange(last: ReflectedLight | undefined, state: ReflectedLi
     // the paint can pick up the new light one cube face at a time.
     if (before.time !== current.time || before.weather !== current.weather || before.season !== current.season
         || alignment < Math.cos(6 * Math.PI / 180)) return 'scene';
-    if (last.beams !== state.beams || last.brakes !== state.brakes
+    if (before.headlights !== current.headlights || last.beams !== state.beams || last.brakes !== state.brakes
         || last.phase?.fourth !== state.phase?.fourth || last.phase?.roger !== state.phase?.roger) return 'lamps';
     return alignment < Math.cos(0.1 * Math.PI / 180) ? 'sun' : 'none';
 }

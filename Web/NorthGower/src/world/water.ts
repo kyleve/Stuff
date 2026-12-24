@@ -5,6 +5,7 @@ import {
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import type { Lighting } from './daylight.ts';
 import { viewLayer } from './layers.ts';
+import { nextCapture, type MirrorFrame, type MirrorView } from './mirrorView.ts';
 import { proximity } from './proximity.ts';
 import { clamp, type Point } from './roads.ts';
 import type { Textures } from './textures.ts';
@@ -52,7 +53,12 @@ export function streams(textures: Textures, camera: PerspectiveCamera, light: Li
                 varying vec4 mirror;
                 void main() {
                     vec4 p = vec4(position.xy, position.z - level, 1.0);
-                    mirror = textureMatrix * p;
+                    // In these local coordinates the water is at z = 0.
+                    // Reproject the opposite bank at a typical tree height.
+                    float h = max(0.0, cameraPosition.y - level);
+                    vec3 eye = vec3(cameraPosition.x, -cameraPosition.z, -h);
+                    float share = h / (h + 9.0);
+                    mirror = textureMatrix * vec4(p.xyz - (1.0 - share) * eye, share);
                     location = (modelMatrix * p).xyz;
                     vec4 mvPosition = modelViewMatrix * p;
                     gl_Position = projectionMatrix * mvPosition;
@@ -78,12 +84,16 @@ export function streams(textures: Textures, camera: PerspectiveCamera, light: Li
     group.frustumCulled = false;
     group.layers.set(viewLayer);
     const render = group.onBeforeRender.bind(group);
-    let reflect = false;
+    let reflected: MirrorView | undefined;
+    let pending: MirrorView | undefined;
     group.onBeforeRender = (...args) => {
-        if (reflect) render(...args);
+        if (!pending) return;
+        render(...args);
+        reflected = pending;
+        pending = undefined;
     };
     const aim = new Vector3();
-    function follow(p: Point, seconds: number) {
+    function follow(p: Point, frame: MirrorFrame) {
         camera.getWorldDirection(aim);
         let closest = 100;
         let level = 0;
@@ -98,9 +108,17 @@ export function streams(textures: Textures, camera: PerspectiveCamera, light: Li
                 level = a.y + t * (b.y - a.y);
             }
         }
-        reflect = !year.uniforms.winter.value && closest < 100 && camera.position.y > level;
+        const reflect = !year.uniforms.winter.value && closest < 100 && camera.position.y > level;
         uniforms.strength.value = reflect ? Math.min(1, (100 - closest) / 44) : 0;
-        uniforms.time.value = seconds;
+        uniforms.time.value = frame.seconds;
+        if (!reflect) {
+            pending = reflected = undefined;
+            return;
+        }
+        pending = nextCapture(reflected, { ...frame, camera, level });
+        // Reflector stores the plane's translation in its texture matrix.
+        // Keep the matching local origin while the ripples move over it.
+        if (!pending) return reflected?.seconds;
         uniforms.level.value = group.position.y = level;
     }
     return { group, follow };

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { PerspectiveCamera } from 'three';
 import { driveClock } from '../src/drive/clock.ts';
 import { driveConditions } from '../src/drive/conditions.ts';
 import { lightChange } from '../src/world/reflectedLight.ts';
+import { nextCapture } from '../src/world/mirrorView.ts';
 import { sunAt, villageTime } from '../src/world/sun.ts';
 
 void test('the North Gower sun rises in the east and sets in the west earlier in winter', () => {
@@ -103,8 +105,58 @@ void test('wet reflections follow the sun through a pause and a replay even when
     const replay = light(before);
     assert.equal(lightChange(end, replay), 'scene');
     assert.equal(lightChange(replay, { ...replay, brakes: true }), 'lamps');
+    c.toggleLights(180, before);
+    assert.equal(lightChange(replay, light(before)), 'lamps');
     c.setSeason('autumn');
     assert.equal(lightChange(replay, light(before)), 'scene');
+});
+
+void test('wet pavement reuses a nearby view briefly but follows turns, slopes and changes in lighting', () => {
+    const c = driveConditions();
+    c.setTime('dusk', 0);
+    c.setWeather('wet');
+    const light = { conditions: c.sample(0, 0), brakes: false, beams: true };
+    const camera = new PerspectiveCamera(43, 1.6);
+    camera.position.set(100, 91.5, 100);
+    const view = { camera, seconds: 4, level: 89, light, driving: true };
+    const start = camera.clone();
+    const first = nextCapture(undefined, view);
+    assert.ok(first);
+    const next = { ...view, seconds: 4.02 };
+    assert.ok(!nextCapture(first, { ...next, seconds: 4.2 }));
+    assert.ok(nextCapture(first, { ...next, seconds: 4.3 }));
+
+    camera.translateZ(-0.27);
+    assert.ok(!nextCapture(first, next));
+    const rolling = { ...next, seconds: 4.033 };
+    assert.ok(!nextCapture(first, rolling));
+    assert.ok(nextCapture(first, rolling, first.seconds));
+    assert.ok(!nextCapture(first, rolling, 4.016));
+    assert.ok(nextCapture(first, { ...next, driving: false }));
+    assert.ok(nextCapture(first, { ...next, seconds: 4.06 }));
+    assert.ok(nextCapture(first, { ...next, level: 89.12 }));
+    assert.ok(nextCapture(first, { ...next, light: { ...light, brakes: true } }));
+    const phase = { fourth: 'red', roger: 'green', remaining: 8 } as const;
+    const green = { ...first, light: { ...light, phase } };
+    assert.ok(!nextCapture(green, {
+        ...next, light: { ...light, conditions: c.sample(0.02, 20), phase: { ...phase, remaining: 7.98 } },
+    }));
+    assert.ok(nextCapture(green, {
+        ...next, light: { ...light, phase: { ...phase, roger: 'amber' } },
+    }));
+    camera.rotateY(0.015);
+    assert.ok(!nextCapture(first, next));
+    camera.rotateY(0.015);
+    assert.ok(nextCapture(first, next));
+    camera.copy(start);
+    camera.aspect = 0.6;
+    assert.ok(nextCapture(first, next));
+    camera.copy(start);
+    camera.fov = 63;
+    assert.ok(nextCapture(first, next));
+    camera.copy(start);
+    camera.translateZ(1.2);
+    assert.ok(nextCapture(first, next));
 });
 
 void test('a light switch command wins if dusk arrived while the map was open', () => {

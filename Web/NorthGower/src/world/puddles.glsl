@@ -2,7 +2,15 @@
 // plane as the mirror camera, then break the image up with the aggregate.
 // The street probe and creek share this material but have different eyes.
 if (wetness > 0.0 && sheen > 0.005 && distance(cameraPosition, driverEye) < 0.001) {
-    vec4 clip = roadProjection * vec4(groundPoint.x, roadLevel, groundPoint.y, 1.0);
+    // Reproject the previous view as the car moves. The car travels with
+    // the camera, while windows and signals stay put. Approximate their
+    // height at 4.5 m to shift the reflection by the right share of the
+    // camera motion. Both projections coincide on a fresh capture.
+    float h = max(0.0, driverEye.y - roadLevel);
+    float fixedShare = h / (h + 4.5) * smoothstep(1.45, 3.5, length(groundPoint - chassis.xy));
+    vec3 eyeBelow = vec3(driverEye.x, roadLevel - h, driverEye.z);
+    vec3 pointOnRoad = vec3(groundPoint.x, roadLevel, groundPoint.y);
+    vec4 clip = roadProjection * vec4(pointOnRoad - (1.0 - fixedShare) * eyeBelow, fixedShare);
     vec2 uv = clip.xy / clip.w * 0.5 + 0.5;
     float grazing = pow(max(0.0, 1.0 - abs(dot(normalize(vViewPosition), viewMatrix[1].xyz))), 3.22);
     float jitter = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584)))) - 0.5;

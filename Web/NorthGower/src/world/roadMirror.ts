@@ -3,7 +3,7 @@ import {
     type Scene, type Texture, type WebGLRenderer,
 } from 'three';
 import type { Conditions } from '../drive/conditions.ts';
-import { lightChange, type ReflectedLight } from './reflectedLight.ts';
+import { nextCapture, type MirrorFrame, type MirrorView } from './mirrorView.ts';
 import type { ReflectionType } from './reflection.ts';
 
 export function roadMirror(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, type: ReflectionType, lawn: Texture) {
@@ -17,10 +17,8 @@ export function roadMirror(renderer: WebGLRenderer, scene: Scene, camera: Perspe
     const mirror = new PerspectiveCamera();
     const direction = new Vector3();
     let target: WebGLRenderTarget | undefined;
-    const previousView = new Matrix4(), previousProjection = new Matrix4();
     const waterline = new Plane(), clip = new Vector4(), corner = new Vector4();
-    let reflected: ReflectedLight | undefined;
-    let lastCapture = -Infinity;
+    let reflected: MirrorView | undefined;
     function update({ wetness, precipitation }: Conditions, seconds: number) {
         uniforms.wetness.value = wetness;
         uniforms.raining.value = precipitation === 'rain';
@@ -31,17 +29,11 @@ export function roadMirror(renderer: WebGLRenderer, scene: Scene, camera: Perspe
         }
     }
 
-    function capture(level: number, state: ReflectedLight) {
+    function capture(level: number, frame: MirrorFrame, creekHeldSince?: number) {
         if (!uniforms.wetness.value) return;
-        // A parked camera in the rain still needs the ripples and drops
-        // every frame. The reflected buildings can wait between updates.
-        const now = uniforms.seconds.value;
-        if (now - lastCapture < 0.25 && camera.matrixWorld.equals(previousView)
-            && previousProjection.equals(camera.projectionMatrix) && lightChange(reflected, state) === 'none') return;
-        reflected = state;
-        previousProjection.copy(camera.projectionMatrix);
-        previousView.copy(camera.matrixWorld);
-        lastCapture = now;
+        uniforms.roadLevel.value = level;
+        const view = nextCapture(reflected, { ...frame, camera, level }, creekHeldSince);
+        if (!view) return;
         const { width, height } = renderer.domElement;
         const scale = Math.min(1, 928 / width, 680 / height);
         target ??= new WebGLRenderTarget(1, 1, {
@@ -49,7 +41,6 @@ export function roadMirror(renderer: WebGLRenderer, scene: Scene, camera: Perspe
         });
         target.setSize(Math.round(width * scale), Math.round(height * scale));
         roadDetail.value = target.texture;
-        uniforms.roadLevel.value = level;
         mirror.copy(camera, false);
         // The creek and precipitation live on the driver's layer. Omit
         // them here so the two mirrors can never render one another.
@@ -81,6 +72,7 @@ export function roadMirror(renderer: WebGLRenderer, scene: Scene, camera: Perspe
         try {
             renderer.setRenderTarget(target);
             renderer.render(scene, mirror);
+            reflected = view;
         } finally {
             renderer.setRenderTarget(previous);
             renderer.shadowMap.autoUpdate = auto;
