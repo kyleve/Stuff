@@ -288,6 +288,30 @@ void test('all seven spans carry the car over a channel that continues on either
     }
 });
 
+void test('the paved shoulder keeps its grip across the Roger Stevens bridge', () => {
+    const bridge = bridges.find(b => nearestRoad(b).road.name === 'Roger Stevens Drive')!;
+    for (let s = -20; s <= 20; s++) {
+        const p = offset(bridge, bridge.heading, 5.5, s);
+        assert.ok(!blocked(p) && !onWalkway(p));
+        assert.ok(deckAt(p) !== undefined && onHardSurface(p));
+    }
+});
+
+void test('the driveway through the open rail on Fourth Line meets the deck without a step', () => {
+    const bridge = bridges.find(b => b.leftInset)!;
+    const gate = offset(bridge, bridge.heading, -bridge.left, -13.2);
+    const { kerb, front } = buildings.find(h => h.drive && distance(h.drive.kerb, gate) < 6)!.drive!;
+    const heading = bearing(kerb, front);
+    const at = (s: number) => wheelPlane({ ...offset(kerb, heading, 0, s), heading }, elevation);
+    let previous = at(0);
+    for (let s = 0.02; s < distance(kerb, front) - 2; s += 0.02) {
+        const plane = at(s);
+        assert.ok(Math.abs(plane.y - previous.y) < 0.01);
+        assert.ok(Math.abs(plane.roll - previous.roll) < Math.PI / 180);
+        previous = plane;
+    }
+});
+
 void test('the merging lane over Taylor Creek stays paved and clear to the taper', () => {
     const { points } = merges.find(lane => lane.name === 'Prince of Wales Drive')!;
     for (let i = 1; i < points.length; i++) {

@@ -1,3 +1,4 @@
+import { deckAt } from './bridges.ts';
 import { onDriveway } from './buildings.ts';
 import { inParkingLot } from './parking.ts';
 import { proximity } from './proximity.ts';
@@ -35,5 +36,5 @@ export function onStreet(p: Point, clearance: number) {
 }
 
 export function onHardSurface(p: Point) {
-    return onStreet(p, 0.35) || contains(p, turnApron) || inParkingLot(p) || onDriveway(p);
+    return onStreet(p, 0.35) || deckAt(p) !== undefined || contains(p, turnApron) || inParkingLot(p) || onDriveway(p);
 }
