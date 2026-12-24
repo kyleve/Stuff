@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { advance, parked, transmission, type Controls } from '../src/drive/car.ts';
 import { buildings, onDriveway, yard } from '../src/world/buildings.ts';
-import { landmarks } from '../src/world/footprints.ts';
+import { landmarks, type Footprint } from '../src/world/footprints.ts';
 import frontages from '../src/world/data/frontages.json' with { type: 'json' };
 import { blocked, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
 import { barriers, bearing, bulbs, destinations, distance, home, junctions, laneStart, mix, nearestRoad, nearPavement, offset, roads, segments } from '../src/world/roads.ts';
@@ -95,11 +95,18 @@ void test('the whole paved turning circle has road grip, and the lawn beyond it 
 });
 
 void test('each landmark occupies one surveyed building without an inferred garage', () => {
+    const corners = (h: Footprint) => [-1, 1].flatMap(side =>
+        [-1, 1].map(end => yard(h, side * h.width / 2, end * h.depth / 2)));
     for (const [name, footprint] of Object.entries(landmarks)) {
         const matches = buildings.filter(h => h.landmark === name);
         assert.equal(matches.length, 1, name);
-        assert.equal(distance(matches[0], footprint), 0, name);
-        assert.equal(matches[0].drive, undefined, name);
+        const [site] = matches;
+        assert.equal(distance(site, footprint), 0, name);
+        assert.equal(site.drive, undefined, name);
+        // Reorienting the entrance must keep all four corners in place.
+        for (const corner of corners(footprint)) {
+            assert.ok(corners(site).some(p => distance(p, corner) < 0.01), name);
+        }
     }
 });
 

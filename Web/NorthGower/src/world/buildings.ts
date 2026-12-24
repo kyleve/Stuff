@@ -80,6 +80,13 @@ function place(house: Footprint): Building[] {
         const walk = [yard(house, 2.55, 6.32), yard(house, 2.55, 10.48)];
         return [{ ...house, pad, walk, landmark: 'craigHouse' }];
     }
+    if (house === landmarks.church) {
+        // The tower faces Church Street. A quarter turn with exchanged extents
+        // preserves the original walls on the map and in the collision model.
+        const front = { ...house, width: house.depth, depth: house.width, yaw: house.yaw + Math.PI / 2 };
+        const walk = [yard(front, 0, 10), yard(front, 0, 22.85)];
+        return [{ ...front, pad: house, walk, landmark: 'church' }];
+    }
     const site: Frontage | undefined = frontages.find(s => s.x === house.x && s.z === house.z);
     if (site) {
         const parts: Building[] = site.parts.map(section => {

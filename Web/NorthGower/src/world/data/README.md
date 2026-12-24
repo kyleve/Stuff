@@ -15,6 +15,10 @@ These records are a local, simplified extract for a driving game, prepared 23 De
 
 The [Thomas Craig House](../craigHouse.ts) at the lights follows the city’s L-shaped footprint and roof height. The [Canadian Register of Historic Places](https://www.historicplaces.ca/en/rep-reg/place-lieu.aspx?id=14207&pid=0) informed the cross-gables, red and buff brick pattern, shop windows and decorative trim. Its porch stays within the collision rectangle. The details are illustrative.
 
+The [United Church](../unitedChurch.ts) faces Church Street. The City outline and the federal surface model locate the walls, roof ridge and front tower. A peak in the unmasked fringe of the tower had appeared as a 17 m tree. The canopy extract excludes that return and treats the two lower flanking crowns as evergreens. The pointed windows, eight-sided belfry, stairs and sign are approximate. [North Gower United Church](https://www.northgowerunited.church/) identifies the building.
+
+Street references © Grab and KartaView Contributors, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Rps333 photographed the [Fourth Line approach](https://kartaview.org/details/165327/1547), [signals](https://kartaview.org/details/165327/1553), [corner balcony](https://kartaview.org/details/331124/432) and [church](https://kartaview.org/details/165327/1560) in May 2017. The game uses original geometry and textures. No photographs are included. The models reflect exterior features visible at the time and may differ from the street today.
+
 The [parking lot](../parking.ts) on the north corner of Andrew Street and Fourth Line Road uses the shop's long wall as its baseline. The [provincial outlet directory](https://www.doingbusinesswithlcbo.com/content/dam/dbwl/wholesale/lco/resources/LCO%20Directory%2007.Jan.26.pdf#page=7) identifies Mulligan's Grocery on Andrew Street. The apron and roof sections are estimates from aerial views and surface heights. The façade, sign and parking stripes are original scenery.
 
 ## Terrain

@@ -14,4 +14,5 @@ function landmark(name: string, x: number, z: number) {
 export const landmarks = {
     grocery: landmark('Mulligan’s Grocery', -426.2, 556.5),
     craigHouse: landmark('Thomas Craig House', -376.8, 671.2),
+    church: landmark('North Gower United Church', -335.1, 772),
 };

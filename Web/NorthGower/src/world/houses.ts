@@ -1,5 +1,7 @@
 import { Color } from 'three';
 import type { Elevation } from './elevation.ts';
+import { exterior, type HouseTextures } from './exterior.ts';
+import { unitedChurch, churchBoard } from './unitedChurch.ts';
 import { facades } from './facades.ts';
 import { randomAt } from './random.ts';
 import { buildings, facade, type Building } from './buildings.ts';
@@ -24,7 +26,7 @@ const wallColours: Record<string, number> = {
     white: 0xf4f2ed, cream: 0xe2d6b9, pearl: 0xc6cfce, smoke: 0x878c8f, red: 0xf0e3d8, buff: 0xe7d4bd,
 };
 
-function build(house: Building, baseY: number, batch: Batch, materials: Textures & ReturnType<typeof facades>) {
+function build(house: Building, baseY: number, batch: Batch, materials: HouseTextures) {
     const random = randomAt(house);
     const pick = (options: number[]) => new Color(options[Math.floor(random() * options.length)]);
     const { width, depth, height, drive, style } = house;
@@ -217,11 +219,12 @@ function build(house: Building, baseY: number, batch: Batch, materials: Textures
 
 export function houses(textures: Textures, elevation: Elevation) {
     const materials = { ...textures, ...facades(textures) };
-    const sign = shopSign();
+    const sign = shopSign(), board = churchBoard();
     return tiles(buildings, 273, (h, batch) => {
         const y = elevation(h.pad);
         switch (h.landmark) {
             case 'grocery': return storefront(y, batch, materials, sign);
+            case 'church': return unitedChurch(exterior(h, y, batch, materials), batch, board);
             case 'craigHouse': return craigHouse(h, y, batch, materials);
             case undefined: return build(h, y, batch, materials);
             default: return h.landmark satisfies never;

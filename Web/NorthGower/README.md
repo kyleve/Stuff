@@ -36,7 +36,7 @@ Press **M** or tap the radar to pause. The orange arrow shows the car’s headin
 ![The pause menu shows the connected streets, the blue parking pin, the destination picker and the driving controls](docs/screenshots/map.jpg)
 
 - **Mulligan’s parking lot** is the blue **P** above the intersection of Andrew Street and Fourth Line Road. The lot opens onto both streets.
-- **Roger Stevens & Fourth Line** puts the car on the north approach to the lights. Look for the red brick Thomas Craig House on the left. The 42-second signal cycle pauses while the map is open.
+- **Roger Stevens & Fourth Line** puts the car on the north approach to the lights. Look for the red brick Thomas Craig House on the left and the white spire of North Gower United Church ahead on the right. The 42-second signal cycle pauses while the map is open.
 - **Michelangelo Court** returns to the start. Continue through the bend to Russvern Drive and follow it west to Prince of Wales Drive.
 
 ## Private preview
