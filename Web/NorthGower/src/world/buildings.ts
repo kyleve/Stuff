@@ -2,7 +2,7 @@ import { landmarkNames, type landmarks, outlines, type Footprint } from './footp
 import { farmSites, isFarm } from './farmSites.ts';
 import entries from './data/entries.json' with { type: 'json' };
 import frontages from './data/frontages.json' with { type: 'json' };
-import { floorPlans } from './floorPlans.ts';
+import { floorPlans, type Wing } from './floorPlans.ts';
 import { grocery, inParkingLot, plaza } from './parking.ts';
 import { proximity } from './proximity.ts';
 import { fromSchool, wings } from './schoolSite.ts';
@@ -52,7 +52,7 @@ function driveway(house: Footprint, door: number, width: number, site: Access) {
     return { door, front, kerb, width, paths, light: site.light, twin: site.twin, dark: site.darkDoors };
 }
 
-interface Structure extends Footprint {
+interface Structure extends Wing {
     radius?: number;
 }
 
@@ -129,7 +129,7 @@ function placeLandmark(house: Footprint, landmark: keyof typeof landmarks): Buil
         case 'townHall': return { ...site, pad: yard(front, 0, 8.4), walk: walk(0, 8.4, 14.1) };
         case 'library': return { ...site, pad: yard(front, -2, 10) };
         case 'craigHouse': return { ...site, walk: walk(2.55, 6.32, 10.48) };
-        case 'church': return { ...site, walk: walk(0, 10, 22.85) };
+        case 'church': return { ...site, walk: walk(-0.65, 11.56, 23.81) };
         case 'balconyHouse': return { ...site, walk: walk(1.23, 7.64, 10.94) };
         case 'gabledCottage': return { ...site, walk: walk(1.97, 6.43, 9.71) };
         case 'stoneHall': return { ...site, walk: walk(-3.03, 9.14, 13.81) };

@@ -1,6 +1,7 @@
 import { Color } from 'three';
 import type { Building } from './buildings.ts';
 import type { Elevation } from './elevation.ts';
+import type { Wing } from './floorPlans.ts';
 import { isFarm } from './farmSites.ts';
 import { buildingFrame, type Faces } from './geometry.ts';
 import { randomAt } from './random.ts';
@@ -24,9 +25,22 @@ export function roofline(h: Building, elevation: Elevation, faces: Faces) {
             faces.beam(v(0, height - r * 0.61, 0), v(0, height, 0), r, 0.48, tin, 12);
             continue;
         }
-        const eave = Math.min(height * 0.81, height > 6.35 ? 5.86 : 3.15);
+        const { roofline }: Wing = part;
+        if (roofline?.type === 'spire') {
+            const { eave } = roofline;
+            const radius = Math.min(width, depth) / 2;
+            box(0, -2, 0, width, eave - 1.25, depth, stone);
+            faces.beam(v(0, eave - 3.3, 0), v(0, eave, 0), radius, radius * 0.91, sunlit, 8);
+            faces.beam(v(0, eave, 0), v(0, height, 0), radius * 0.83, 0.05, tin, 8);
+            continue;
+        }
+        if (roofline?.type === 'flat' || h.landmark === 'school') {
+            box(0, -2, 0, width, height + 2, depth, sunlit);
+            continue;
+        }
+        const eave = roofline?.eave ?? Math.min(height * 0.81, height > 6.35 ? 5.86 : 3.15);
         box(0, -2, 0, width, eave + 2, depth, sunlit);
-        const along = farm || h.landmark === 'church';
+        const along = farm || roofline?.type === 'gable';
         for (const s of [-1, 1]) {
             const x = s * (width / 2 + 0.4), z = s * (depth / 2 + 0.4);
             const a = v(-x, eave, z), b = v(x, eave, z), c = v(x, eave, -z);
@@ -35,11 +49,5 @@ export function roofline(h: Building, elevation: Elevation, faces: Faces) {
             faces.quad(a, b, p, along ? p : q, along ? sunlit : slate);
             faces.quad(b, c, along ? q : p, p, along ? tin : sunlit);
         }
-    }
-    if (h.landmark === 'church') {
-        const { v } = buildingFrame(h, ground, faces);
-        const top = v(0, 18.6, 9.3);
-        faces.beam(v(0, 0, 9.3), top, 3, 2, sunlit, 6);
-        faces.beam(top, v(0, 26.9, 9.3), 2.2, 0.07, tin, 8);
     }
 }
