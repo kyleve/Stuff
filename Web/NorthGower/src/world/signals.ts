@@ -198,7 +198,7 @@ export function signals(ground: Elevation) {
         return { aspect, main, side };
     });
     return {
-        group,
+        group, lenses, fourthWalk, rogerWalk, walk, wait,
         update(p: Point, seconds: number, light: number) {
             group.visible = distance(p, crossing) < 250;
             if (!group.visible) return;

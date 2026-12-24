@@ -70,19 +70,30 @@ export function tiles<T extends Point>(
             group.add(mesh);
         }
     }
+    function assemble(items: T[]) {
+        const batch = new Batch(materials);
+        for (const item of items) build(item, batch);
+        return { geometry: batch.group(), fixtures: batch.fixtures };
+    }
+
     let last = { x: Infinity, z: Infinity };
     return {
         group, fixtures,
+        // The offline scene writer walks one block at a time without
+        // moving the player or changing the live cache's eviction order.
+        *blocks() {
+            for (const { x, z, items, distant } of blocks) {
+                yield { x, z, radius, distant, ...assemble(items) };
+            }
+        },
         follow(p: Point) {
             if (distance(last, p) < 12) return;
             last = { x: p.x, z: p.z };
             for (const block of blocks) {
                 const d = distance(p, block);
                 if (d < radius && !block.loaded) {
-                    const batch = new Batch(materials);
-                    for (const item of block.items) build(item, batch);
-                    block.loaded = { geometry: batch.group(), fixtures: batch.fixtures };
-                    for (const site of batch.fixtures) fixtures.add(site);
+                    block.loaded = assemble(block.items);
+                    for (const site of block.loaded.fixtures) fixtures.add(site);
                     group.add(block.loaded.geometry);
                 }
                 if (block.loaded && d > radius + Math.min(length, 72)) {

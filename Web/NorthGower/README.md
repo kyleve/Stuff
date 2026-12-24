@@ -76,6 +76,16 @@ NORTH_GOWER_PORT=4372 mise exec -- node Web/NorthGower/serve.mjs
 
 To share the build on your tailnet, check `tailscale serve status` for an unused HTTPS port. For example, if 8443 is available, run `tailscale serve --bg --https=8443 http://127.0.0.1:4372` and open the printed URL with Tailscale connected. Stop just that route with `tailscale serve --https=8443 off`, then stop the loopback server with Control-C.
 
+## Native assets
+
+The Apple app reads a local copy of the surveyed streets, terrain, original GT and village geometry. It can build offline without installing Node or starting a server. After changing the models or their source data, start this workspace with `./prototype start Web/NorthGower` and use the port from `./prototype status Web/NorthGower` in the following command.
+
+```sh
+mise exec -- node Web/NorthGower/export-apple.mjs <port>
+```
+
+The [exporter](src/bake/native.ts) uses the same builders in Playwright Chromium. Commit the updated files under [NorthGower/Resources](../../Apple/Apps/NorthGower/Resources/) with the source change. The [survey test](tests/bake.test.ts) checks the saved curves, obstacles, starts and wheel pivots against the running game's inputs.
+
 ## Validation
 
 From the repository root, use the pinned Node and root lockfile. Run `mise exec -- npm ci` after a lockfile change.

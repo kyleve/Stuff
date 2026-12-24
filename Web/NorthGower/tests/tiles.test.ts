@@ -66,3 +66,22 @@ void test('texture sharing keeps cutouts and separate tile sets independent', ()
     assert.ok(masked.material.alphaTest > 0);
     assert.notEqual(make()[0].material, opaque.material);
 });
+
+void test('walking the village for export leaves active tiles and their fixtures alone', () => {
+    const street = tiles(row, 80, (site, batch) => {
+        wall(site.x, batch.surface());
+        batch.fixtures.push({ position: new Vector3(site.x, 4, 0), spill: new Vector3(site.x, 0, 0), porch: false });
+    }, undefined, (site, faces) => wall(site.x, faces));
+    street.follow(row[0]);
+    const active = visible(street.group);
+    const [first] = street.fixtures;
+    const blocks = Array.from(street.blocks());
+    assert.equal(blocks.length, 2);
+    assert.deepEqual(blocks.map(b => b.fixtures[0].position.x), [0, 94]);
+    for (const block of blocks) {
+        assert.ok(block.distant);
+        assert.equal(visible(block.geometry).length, 1);
+    }
+    assert.deepEqual(visible(street.group), active);
+    assert.deepEqual([...street.fixtures], [first]);
+});

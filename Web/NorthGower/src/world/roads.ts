@@ -165,10 +165,13 @@ export function nearPavement(p: Point, clearance = 0) {
         turningCircles.some(c => distance(c, p) <= c.radius + clearance);
 }
 
+export const drivingBounds = { west: -1512, east: 1522, north: -1612, south: 1662 };
+
 // Bridge rails, closures and the edge of the world constrain both
 // driveway placement and the car, including when it leaves the road.
 export function roadBarrier(p: Point) {
-    if (p.x < -1512 || p.x > 1522 || p.z < -1612 || p.z > 1662) return true;
+    const { west, east, north, south } = drivingBounds;
+    if (p.x < west || p.x > east || p.z < north || p.z > south) return true;
     if (crossingAt(p)?.barrier) return true;
     for (const wall of barriers) {
         const angle = wall.approaches[0].outward;

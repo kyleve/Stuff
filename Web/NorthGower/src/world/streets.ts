@@ -288,7 +288,7 @@ export function streets(elevation: Elevation) {
     ];
     group.add(mast(elevation), lampPosts(elevation, power.fixtures), ...details.map(item => item.group));
     return {
-        group, fixtures: power.fixtures,
+        group, details, fixtures: power.fixtures,
         follow(p: Point) {
             for (const item of details) item.follow(p);
         },
