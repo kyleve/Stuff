@@ -46,6 +46,7 @@ for (const { name } of catalog.textures) {
     if (!/^[a-zA-Z]+$/.test(name)) throw new Error('Invalid texture name');
     await copyFile(resolve(root, 'public/textures', name + '.webp'), resolve(output, name + '.webp'));
 }
+await copyFile(resolve(root, 'src/hud/gt.webp'), resolve(output, 'Opel.webp'));
 for (const key of await readdir(resolve(root, 'public/sounds'))) {
     if (key.endsWith('.wav')) await copyFile(resolve(root, 'public/sounds', key), resolve(output, key));
 }

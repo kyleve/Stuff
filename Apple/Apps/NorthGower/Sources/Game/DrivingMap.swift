@@ -305,13 +305,15 @@ struct DrivingMap {
         return nearest(streets)
     }
 
-    func laneStart(near point: SIMD2<Float>) -> Pose {
+    func roadStart(near point: SIMD2<Float>, within distance: Float) -> Survey.Start? {
         // Sampled every two metres from the lane that owns each turn pocket.
         // Test the whole car before accepting a location near a median or rail.
         guard let street = nearestStreet(to: point),
-              !street.starts.isEmpty else { return survey.home }
+              street.segment.distanceSquared(to: point) <= distance * distance,
+              !street.starts.isEmpty else { return nil }
         let index = Int(street.segment.fraction(of: point) * Float(street.starts.count))
         let pose = street.starts[min(index, street.starts.count - 1)]
-        return fits(pose) ? pose : survey.home
+        guard fits(pose) else { return nil }
+        return Survey.Start(name: street.name, pose: pose, pin: nil)
     }
 }

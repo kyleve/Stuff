@@ -172,7 +172,7 @@ export async function bake() {
     const lights = fixtures.map(lamp => ({ position: lamp.position.toArray(), spill: lamp.spill.toArray(), porch: lamp.porch }));
     const decals = await writer.decals(archive);
     const catalog = {
-        version: 1, survey: survey(), car, maps, models, canopies, trees, heights, sites, shapes, leaf, verges: roots, blocks, stationary, lights,
+        version: 2, survey: survey(), car, maps, models, canopies, trees, heights, sites, shapes, leaf, verges: roots, blocks, stationary, lights,
         surfaces: writer.surfaces, banks: ploughBanks, snow: snow.surfaces, decals,
         textures: Object.entries(textures).map(([name, value]) => ({ name, srgb: value.colorSpace === 'srgb' })),
     };

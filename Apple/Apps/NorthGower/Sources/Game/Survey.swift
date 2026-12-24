@@ -71,6 +71,12 @@ struct Survey: Decodable {
         let pin: Landmark?
     }
 
+    struct StreetLabel: Decodable {
+        let name: String
+        let center: SIMD2<Float>
+        let angle: Double
+    }
+
     struct Road: Decodable {
         struct Chord: Decodable {
             let a, b: SIMD2<Float>
@@ -134,6 +140,7 @@ struct Survey: Decodable {
     let signalCycle: [SignalPhase]
     let crossing: SIMD2<Float>
     let starts: [Start]
+    let labels: [StreetLabel]
     let drivingClearance: Float
     let roads: [Road]
     let strips: [Strip]

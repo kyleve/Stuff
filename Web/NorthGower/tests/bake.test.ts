@@ -34,7 +34,7 @@ async function loadCatalog() {
 
 void test('the bundled streets and lane starts agree with the playable survey', async () => {
     const catalog = await loadCatalog();
-    assert.equal(catalog.version, 1);
+    assert.equal(catalog.version, 2);
     // Chromium and Node can differ in the last digit of a trig result.
     // Compare the single-precision coordinates Metal actually receives.
     const round = (value: ReturnType<typeof survey>): unknown => JSON.parse(JSON.stringify(value,

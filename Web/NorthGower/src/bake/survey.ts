@@ -28,6 +28,8 @@ export function survey() {
         front, rear, wheelbase, home, origin: northGower, bounds: drivingBounds, signalCycle, crossing: point(crossing),
         starts: [...pins, signalStart, plazaLot, ...destinations].map(({ name, pose }, i) =>
             ({ name, pose, pin: pins[i]?.letter })),
+        labels: destinations.flatMap(({ name, label }) =>
+            label ? [{ name, center: point(label.centre), angle: label.angle }] : []),
         // Keep lane starts with the exact segment that owns them. A tap
         // at a junction must choose the road before the nearest sample.
         drivingClearance,

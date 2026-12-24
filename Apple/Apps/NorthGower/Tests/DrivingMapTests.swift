@@ -47,14 +47,14 @@ struct DrivingMapTests {
 
     @Test func junctionPicksBelongToTheSelectedApproach() throws {
         let map = try sceneFiles().drivingMap()
-        let fourth = map.laneStart(near: [-405.93036, 665.64833])
-        let russvern = map.laneStart(near: [-14.5, -193.5])
+        let fourth = try #require(map.roadStart(near: [-405.93036, 665.64833], within: 30)).pose
+        let russvern = try #require(map.roadStart(near: [-14.5, -193.5], within: 30)).pose
         #expect(abs(fourth.heading - 2.4316) < 0.001)
         #expect(abs(russvern.heading - 1.8) < 0.001)
         #expect(map.isPaved([-258.27166, -378.71797]))
         #expect(map.isPaved([-263.11, -600.01]))
         for wall in map.survey.barriers {
-            let pose = map.laneStart(near: wall.center)
+            let pose = try #require(map.roadStart(near: wall.center, within: 30)).pose
             #expect(map.fits(pose))
             #expect(simd_dot(
                 pose.position - wall.center,
