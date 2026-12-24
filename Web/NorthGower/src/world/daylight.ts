@@ -3,13 +3,14 @@ import {
     Mesh, PerspectiveCamera, RepeatWrapping, Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLCubeRenderTarget,
     type Texture, type WebGLRenderer,
 } from 'three';
+import type { Elevation } from './elevation.ts';
 import type { Point } from './roads.ts';
 
 const sun = new Vector3(-0.88, 0.72, 0.38).normalize();
 const across = new Vector3(sun.z, 0, -sun.x).normalize();
 const upward = new Vector3().crossVectors(sun, across);
 
-export function daylight(scene: Scene, texture: Texture) {
+export function daylight(scene: Scene, texture: Texture, elevation: Elevation) {
     scene.fog = new FogExp2(0xc2c8c9, 0.0041);
     texture.wrapS = RepeatWrapping;
     const sky = new Mesh(new SphereGeometry(450, 36, 24), new ShaderMaterial({
@@ -61,7 +62,7 @@ export function daylight(scene: Scene, texture: Texture) {
         aim.multiplyScalar(10);
         aim.x += p.x;
         aim.z += p.z;
-        aim.y = 0;
+        aim.y = elevation(p);
         // Align the light to the same texel grid as the car moves. Otherwise
         // thin branches flicker between neighbouring samples on the pavement.
         for (const axis of [across, upward]) {
@@ -71,7 +72,7 @@ export function daylight(scene: Scene, texture: Texture) {
         key.target.position.copy(aim);
         key.position.copy(aim).addScaledVector(sun, 68);
         if (Math.hypot(last.x - p.x, last.z - p.z) < 29) return;
-        last.set(p.x, 1.3, p.z);
+        last.set(p.x, elevation(p) + 1.3, p.z);
         probe.position.copy(last);
         // The scenery also uses image-based lighting. Reusing the previous
         // environment while capturing its replacement feeds reflections back

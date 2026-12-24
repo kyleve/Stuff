@@ -31,8 +31,9 @@ function unavailable(reason: string) {
 async function drive() {
     const [scene] = await Promise.all([createScene(canvas), document.fonts.load('600 16px Barlow')]);
     if (signal.aborted) return;
+    const road = { blocked, elevation: scene.elevation };
     const gauges = instruments();
-    const navigate = radar();
+    const navigate = radar(scene.elevation);
     const map = streetMap(moveTo);
     const engine = sound();
     const toast = document.querySelector<HTMLOutputElement>('#toast')!;
@@ -65,7 +66,7 @@ async function drive() {
         const dt = previous ? Math.min(0.15, (now - previous) / 1000) : 0;
         previous = now;
         const controls = input.read();
-        advance(car, controls, dt, blocked);
+        advance(car, controls, dt, road);
         scene.render(car, dt, controls.backwards, headlights);
         engine.update(car, controls.throttle);
         if (!dashboard.hidden) {

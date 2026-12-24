@@ -215,6 +215,12 @@ h3 {
     margin-left: -2px;
 }
 
+#elevation {
+    letter-spacing: 0.07em;
+    text-transform: none;
+    font-variant-numeric: tabular-nums;
+}
+
 #street {
     font-size: clamp(20px, 1.55vw, 28px);
 }

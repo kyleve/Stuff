@@ -1,8 +1,9 @@
 import { PCFShadowMap, Scene, WebGLRenderer } from 'three';
 import { opel } from './car/opel.ts';
-import type { Car } from './drive/car.ts';
+import { wheelPlane, type Car } from './drive/car.ts';
 import { drivingView } from './drive/view.ts';
 import { daylight } from './world/daylight.ts';
+import { terrain } from './world/elevation.ts';
 import { forest } from './world/forest.ts';
 import { ground } from './world/ground.ts';
 import { houses } from './world/houses.ts';
@@ -15,13 +16,15 @@ export async function createScene(canvas: HTMLCanvasElement) {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
     const scene = new Scene();
-    const view = drivingView();
     const model = opel();
-    const textures = await loadTextures();
-    const land = ground(textures);
-    const surroundings = [streets(), houses(textures), forest(textures), ...verges()];
+    const [textures, elevation] = await Promise.all([
+        loadTextures(), fetch(import.meta.env.BASE_URL + 'elevation.bin').then(terrain),
+    ]);
+    const view = drivingView(elevation);
+    const land = ground(textures, elevation);
+    const surroundings = [streets(elevation), houses(textures, elevation), forest(textures, elevation), ...verges(elevation)];
     scene.add(model.chassis, land.plane, ...surroundings.map(s => s.group));
-    const light = daylight(scene, textures.sky);
+    const light = daylight(scene, textures.sky, elevation);
 
     function resize() {
         const width = canvas.clientWidth, height = canvas.clientHeight;
@@ -31,15 +34,18 @@ export async function createScene(canvas: HTMLCanvasElement) {
     }
     resize();
     return {
-        view, resize,
+        view, resize, elevation,
         render(car: Car, dt: number, backwards: boolean, headlights: boolean) {
-            view.update(car, dt, backwards);
+            const plane = wheelPlane(car, elevation);
+            view.update(car, dt, backwards, plane);
             land.follow(car);
             for (const item of surroundings) item.follow(car, view.camera);
             // Keep the car out of its own reflection when the local probe refreshes.
             model.chassis.visible = false;
             light.follow(car, view.camera, renderer);
             model.chassis.visible = true;
+            model.chassis.position.set(car.x, plane.y, car.z);
+            model.chassis.rotation.set(plane.pitch, -car.heading, plane.roll, 'YXZ');
             model.update(car, headlights, dt);
             renderer.render(scene, view.camera);
         },

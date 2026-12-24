@@ -4,6 +4,7 @@ import { advance, parked, transmission, type Controls } from '../src/drive/car.t
 import { blocked } from '../src/world/neighbourhood.ts';
 import { barriers, bulbs, destinations, distance, home, junctions, mix, nearestRoad, offset, onRoad, roads, segments } from '../src/world/roads.ts';
 
+const level = { blocked, elevation: () => 0 };
 const idle: Controls = { throttle: false, brake: false, left: false, right: false, handbrake: false };
 
 void test('the start faces the northern bend of Michelangelo Court in the right lane', () => {
@@ -22,7 +23,7 @@ void test('each named street is selectable and starts in a clear lane on that st
     for (const { name, pose } of destinations) {
         const car = parked(pose);
         assert.equal(nearestRoad(car).road.name, name);
-        for (let i = 0; i < 10; i++) advance(car, { ...idle, throttle: true }, 0.1, blocked);
+        for (let i = 0; i < 10; i++) advance(car, { ...idle, throttle: true }, 0.1, level);
         assert.ok(car.trip > 1.7 && !car.offRoad, name);
     }
 });
@@ -44,13 +45,13 @@ void test('the whole paved turning circle has road grip, and the lawn beyond it 
     assert.ok(bulbs.length > 0);
     const paved = parked(home);
     paved.speed = 6;
-    advance(paved, idle, 1 / 120, blocked);
+    advance(paved, idle, 1 / 120, level);
     for (const end of bulbs) {
         const { outward, road } = end.approaches[0];
         for (const d of [6, 10]) {
             const car = parked({ ...offset(end, outward, 0, -d), heading: outward });
             car.speed = 6;
-            advance(car, idle, 1 / 120, blocked);
+            advance(car, idle, 1 / 120, level);
             assert.equal(car.offRoad, d === 10, road.name);
             if (d === 6) assert.equal(car.speed, paved.speed, road.name);
         }
@@ -60,7 +61,7 @@ void test('the whole paved turning circle has road grip, and the lawn beyond it 
 void test('Prince of Wales pavement still has grip where the narrower Russvern centreline is closer', () => {
     const car = parked({ x: -298.9, z: -67.8, heading: 0 });
     assert.equal(nearestRoad(car).road.name, 'Russvern Drive');
-    advance(car, idle, 1 / 60, blocked);
+    advance(car, idle, 1 / 60, level);
     assert.equal(car.offRoad, false);
 });
 
@@ -69,7 +70,7 @@ void test('selecting a closed end of the map places the car inside it facing tow
     for (const end of barriers) {
         const car = parked(onRoad(end));
         const start = distance(end, car);
-        for (let i = 0; i < 10; i++) advance(car, { ...idle, throttle: true }, 0.1, blocked);
+        for (let i = 0; i < 10; i++) advance(car, { ...idle, throttle: true }, 0.1, level);
         assert.ok(distance(end, car) > start + 1.7, end.approaches[0].road.name);
     }
 });
@@ -79,7 +80,7 @@ void test('turning around and driving into each real closure stops the GT before
         const car = parked(onRoad(end));
         car.heading += Math.PI;
         car.speed = 24;
-        for (let i = 0; i < 2; i++) advance(car, idle, 0.1, blocked);
+        for (let i = 0; i < 2; i++) advance(car, idle, 0.1, level);
         assert.equal(car.speed, 0, end.approaches[0].road.name);
         assert.ok(car.impact > 0 && car.travel > 0 && car.travel < 7);
     }
@@ -87,7 +88,7 @@ void test('turning around and driving into each real closure stops the GT before
 
 void test('braking stops before reversing, while the handbrake holds', () => {
     const car = parked(home);
-    const tick = (input: Partial<Controls>) => advance(car, { ...idle, ...input }, 0.1, blocked);
+    const tick = (input: Partial<Controls>) => advance(car, { ...idle, ...input }, 0.1, level);
     for (let i = 0; i < 15; i++) tick({ throttle: true });
     assert.ok(car.z < home.z && car.speed > 5);
     assert.equal(transmission(car.speed).gear, 1);
@@ -106,7 +107,7 @@ void test('steering turns the other way in reverse and does not pivot a parked c
     for (const direction of [0, 1, -1]) {
         const car = parked(home);
         car.speed = direction * 5;
-        advance(car, { ...idle, right: true }, 0.1, blocked);
+        advance(car, { ...idle, right: true }, 0.1, level);
         assert.equal(Math.sign(car.heading - home.heading), direction);
     }
 });
@@ -115,10 +116,10 @@ const straight = destinations.find(d => d.name === 'Prince of Wales Drive')!.pos
 
 void test('the GT gets to 100 km/h in about six seconds and stops within 32 m on pavement', () => {
     const car = parked(straight);
-    for (let i = 0; i < 60; i++) advance(car, { ...idle, throttle: true }, 0.1, blocked);
+    for (let i = 0; i < 60; i++) advance(car, { ...idle, throttle: true }, 0.1, level);
     assert.ok(car.speed * 3.6 > 98 && car.speed * 3.6 < 102);
     const before = car.trip;
-    for (let i = 0; i < 22; i++) advance(car, { ...idle, brake: true }, 0.1, blocked);
+    for (let i = 0; i < 22; i++) advance(car, { ...idle, brake: true }, 0.1, level);
     assert.equal(car.speed, 0);
     assert.ok(car.trip - before < 32 && !car.offRoad && !car.impact);
 });
@@ -129,9 +130,9 @@ void test('a tap makes a small correction while a held turn mostly happens befor
             const car = parked(straight);
             car.speed = 50 / 3.6;
             const degrees = () => (car.heading - straight.heading) * 180 / Math.PI * (side === 'left' ? -1 : 1);
-            for (let i = 0; i < frames; i++) advance(car, { ...idle, [side]: true }, 1 / 120, blocked);
+            for (let i = 0; i < frames; i++) advance(car, { ...idle, [side]: true }, 1 / 120, level);
             const held = degrees();
-            for (let i = 0; i < 60; i++) advance(car, idle, 1 / 120, blocked);
+            for (let i = 0; i < 60; i++) advance(car, idle, 1 / 120, level);
             if (frames === 9) assert.ok(degrees() > 0.5 && degrees() < 2);
             else assert.ok(held > 10 && degrees() - held < 3);
         }
@@ -141,12 +142,12 @@ void test('a tap makes a small correction while a held turn mostly happens befor
 void test('a long frame cannot move the nose through a barrier or replay suspended time', () => {
     const car = parked({ x: 0, z: 0, heading: 0 });
     car.speed = 44;
-    advance(car, idle, 40, p => Math.abs(p.z + 5) < 0.5);
+    advance(car, idle, 40, { ...level, blocked: p => Math.abs(p.z + 5) < 0.5 });
     assert.ok(car.z > -3.76 && car.z < -2.5);
     assert.equal(car.speed, 0);
     assert.ok(car.impact > 0);
     const released = parked(home);
     released.speed = 40;
-    advance(released, idle, 15, blocked);
+    advance(released, idle, 15, level);
     assert.ok(released.travel <= 6);
 });

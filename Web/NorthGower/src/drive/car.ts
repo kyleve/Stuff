@@ -1,4 +1,24 @@
+import { track, wheelbase } from '../car/dimensions.ts';
+import type { Elevation } from '../world/elevation.ts';
 import { clamp, nearPavement, offset, type Point, type Pose } from '../world/roads.ts';
+
+interface DrivingSurface {
+    blocked: (p: Point) => boolean;
+    elevation: Elevation;
+}
+
+// Fit the rigid chassis to the four tyre contacts. The body can then
+// lean and dive on its suspension independently of the road grade.
+export function wheelPlane(car: Pose, elevation: Elevation) {
+    const contact = (right: number, forward: number) => elevation(offset(car, car.heading, right, forward));
+    const fl = contact(-track / 2, wheelbase / 2), fr = contact(track / 2, wheelbase / 2);
+    const rl = contact(-track / 2, -wheelbase / 2), rr = contact(track / 2, -wheelbase / 2);
+    return {
+        y: (fl + fr + rl + rr) / 4,
+        pitch: Math.atan((fl + fr - rl - rr) / (2 * wheelbase)),
+        roll: Math.atan((fr + rr - fl - rl) / (2 * track)),
+    };
+}
 
 export interface Controls {
     throttle: boolean;
@@ -27,7 +47,7 @@ function approach(value: number, target: number, amount: number) {
     return value + clamp(target - value, -amount, amount);
 }
 
-function drive(car: Car, input: Controls, dt: number, blocked: (p: Point) => boolean) {
+function drive(car: Car, input: Controls, dt: number, { blocked, elevation }: DrivingSurface) {
     car.offRoad = !nearPavement(car, 0.35);
     const v = car.speed;
     const braking = (input.brake && v > 0) || (input.throttle && v < 0);
@@ -36,16 +56,21 @@ function drive(car: Car, input: Controls, dt: number, blocked: (p: Point) => boo
     if (v > 0) car.reverseDelay = 0.28;
     else if (!input.brake) car.reverseDelay = 0;
     else car.reverseDelay = Math.max(0, car.reverseDelay - dt);
+    // Gravity acts along the car, so a downhill run gains speed in either
+    // direction. Keep hill hold at rest and let the driver back out of a ditch.
+    const pitch = wheelPlane(car, elevation).pitch;
+    const gravity = 9.81 * clamp(Math.sin(pitch), -0.3, 0.3);
     let speed: number;
     if (car.brakes) {
-        speed = approach(v, 0, dt * (input.handbrake ? 14.8 : 12.9));
+        speed = approach(v, 0, dt * ((input.handbrake ? 14.8 : 12.9) + Math.sign(v) * gravity));
     } else {
         // Letting go of the accelerator scrubs speed before a bend, even
         // when both thumbs are busy changing direction on the touch controls.
         const force = input.throttle ? 7.3 / (1 + v * 0.028) : input.brake && !car.reverseDelay ? -4.5 : 0;
         const resistance = 0.28 + v * v * 0.00095 + (car.offRoad ? Math.abs(v) * 0.66 : 0);
         const lift = force ? 0 : 1.12 + Math.abs(v) * 0.086;
-        speed = approach(clamp(v + dt * force, -9, 54), 0, (resistance + lift) * dt);
+        const rolling = v + dt * (force - gravity);
+        speed = !force && rolling * v <= 0 ? 0 : approach(clamp(rolling, -9, 54), 0, (resistance + lift) * dt);
     }
     // Bicycle model with a speed-dependent steering lock and a lateral grip limit.
     const lock = 0.61 / (1 + speed * speed * 0.0115);
@@ -55,7 +80,7 @@ function drive(car: Car, input: Controls, dt: number, blocked: (p: Point) => boo
     const returning = target === 0 || car.steer * target < 0;
     car.steer = approach(car.steer, target, lock * dt * (returning ? 20 : 6.4));
     const limit = (input.handbrake ? 18 : car.offRoad ? 6.5 : 15) / Math.max(Math.abs(speed), 1);
-    const turn = clamp(speed * Math.tan(car.steer) / 2.43, -limit, limit);
+    const turn = clamp(speed * Math.tan(car.steer) / wheelbase, -limit, limit);
     car.yawRate += (turn - car.yawRate) * (1 - Math.exp(-(returning ? 50 : 24) * dt));
     car.slip += (car.yawRate * (input.handbrake ? 0.29 : 0.026) - car.slip) * (1 - Math.exp(-12 * dt));
     const heading = car.heading + car.yawRate * dt;
@@ -79,8 +104,8 @@ function drive(car: Car, input: Controls, dt: number, blocked: (p: Point) => boo
 
 // A suspended tab must never advance the car across an entire intersection.
 // Substeps also keep the collision samples closer than a tyre diameter at top speed.
-export function advance(car: Car, input: Controls, seconds: number, blocked: (p: Point) => boolean) {
+export function advance(car: Car, input: Controls, seconds: number, surface: DrivingSurface) {
     const elapsed = Math.min(seconds, 0.15);
     const count = Math.ceil(elapsed * 120);
-    for (let i = 0; i < count; i++) drive(car, input, elapsed / count, blocked);
+    for (let i = 0; i < count; i++) drive(car, input, elapsed / count, surface);
 }

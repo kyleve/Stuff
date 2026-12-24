@@ -1,27 +1,30 @@
 import { Color, Group, Vector3 } from 'three';
+import bridges from './data/bridges.json' with { type: 'json' };
+import type { Elevation } from './elevation.ts';
 import { Faces } from './geometry.ts';
 import { hydro, lamps, lots, randomAt } from './neighbourhood.ts';
-import { barriers, bearing, junctions, mix, nearestRoad, nearPavement, offset, roads, segments, type Point } from './roads.ts';
+import { barriers, bearing, junctions, mix, nearestRoad, nearPavement, offset, roads, type Point } from './roads.ts';
 import { canvas, canvasMap } from './textures.ts';
 import { tiles } from './tiles.ts';
 
 const metal = new Color(0x969b9c), night = new Color(0x252a2d);
 const white = new Color(0xf8f7eb), wood = new Color(0x8b7358);
-const red = new Color(0xd33a20), yellow = new Color(0xe1b340);
+const red = new Color(0xd33a20);
 
 function at(p: Point, y: number) {
     return new Vector3(p.x, y, p.z);
 }
 
-function local(p: Point, angle: number) {
-    return (x: number, y: number, z: number) => at(offset(p, angle, x, z), y);
+function local(p: Point, angle: number, elevation: Elevation) {
+    const base = elevation(p);
+    return (x: number, y: number, z: number) => at(offset(p, angle, x, z), base + y);
 }
 
-function powerLines() {
+function powerLines(elevation: Elevation) {
     const pole = new Color(0x705440), wire = new Color(0x333230), ceramic = new Color(0x53625c);
     return tiles(hydro, 290, (p, batch) => {
         const geom = batch.surface();
-        const v = local(p, p.heading);
+        const v = local(p, p.heading, elevation);
         geom.beam(v(0, 0, 0), v(0, 10.34, 0), 0.192, 0.107, pole, 8);
         geom.beam(v(-1.43, 9.61, 0), v(1.43, 9.61, 0), 0.092, 0.092, wood, 4);
         for (const side of [-1, 1]) {
@@ -37,7 +40,7 @@ function powerLines() {
             geom.beam(v(x, y - 0.2, 0), v(x, y, 0), 0.078, 0.048, ceramic, 6);
             if (!p.previous) continue;
             const start = v(x, y, 0);
-            const end = local(p.previous, p.previous.heading)(x, y, 0);
+            const end = local(p.previous, p.previous.heading, elevation)(x, y, 0);
             let a = start;
             for (let i = 1; i <= 8; i++) {
                 const t = i / 8;
@@ -50,14 +53,14 @@ function powerLines() {
     });
 }
 
-function mailboxes() {
+function mailboxes(elevation: Elevation) {
     return tiles(lots, 174, (h, batch) => {
         if (!h.drive) return;
         const { kerb, front, width, door } = h.drive;
         const angle = bearing(kerb, front);
         const post = offset(kerb, angle, (width / 2 + 0.91) * (door < 0 ? 1 : -1), 1.62);
         if (nearPavement(post, 0.49)) return;
-        const v = local(post, angle);
+        const v = local(post, angle, elevation);
         const geom = batch.surface();
         const tint = randomAt(h)() < 0.77 ? night : metal;
         geom.beam(v(0, 0, 0), v(0, 1.09, 0), 0.078, 0.076, wood, 4);
@@ -113,14 +116,14 @@ function blade(name: string) {
     return canvasMap(ctx);
 }
 
-function signs() {
+function signs(elevation: Elevation) {
     const stop = stopSign();
     const names = new Map([...new Set(roads.map(r => r.name))].map(name => [name, blade(name)]));
     return tiles(junctions, 213, (node, batch) => {
         const geom = batch.surface();
         const approach = node.approaches;
         if (barriers.includes(node)) {
-            const v = local(node, approach[0].outward);
+            const v = local(node, approach[0].outward, elevation);
             for (const x of [-4, -1, 1, 4]) geom.beam(v(x, 0, 0), v(x, 1.14, 0), 0.08, 0.08, metal, 6);
             for (let i = -12; i < 12; i++) {
                 const x = i * 0.4;
@@ -136,7 +139,7 @@ function signs() {
             const post = offset(node, outward, -road.width / 2 - 1.26, widest / 2 + 3.4);
             const nearest = nearestRoad(post);
             if (nearest.distance < nearest.road.width / 2 + 0.35) continue;
-            const v = local(post, outward);
+            const v = local(post, outward, elevation);
             geom.beam(v(0, 0, 0), v(0, named ? 2.4 : 3.22, 0), 0.044, 0.044, metal);
             batch.surface(stop, true).quad(v(-0.39, 1.76, 0.065), v(0.39, 1.76, 0.065),
                 v(0.39, 2.54, 0.065), v(-0.39, 2.54, 0.065), white);
@@ -148,7 +151,7 @@ function signs() {
                 const y = 2.64 + blades.size * 0.32;
                 blades.add(a.road.name);
                 for (const side of [-1, 1]) {
-                    const plane = local(post, a.outward + side * Math.PI / 2);
+                    const plane = local(post, a.outward + side * Math.PI / 2, elevation);
                     batch.surface(names.get(a.road.name)).quad(
                         plane(0.95, y, 0.021), plane(-0.95, y, 0.021), plane(-0.95, y + 0.292, 0.021), plane(0.95, y + 0.292, 0.021), white);
                 }
@@ -157,36 +160,37 @@ function signs() {
     });
 }
 
-function markings() {
-    const paint = new Faces(), poles = new Faces();
-    for (const { a, b, road, heading } of segments) {
-        if (road.width < 8) continue;
-        for (const side of [-1, 0, 1]) {
-            const x = side * (road.width / 2 - 0.43);
-            const l = x - 0.064, r = x + 0.064;
-            paint.quad(at(offset(a, heading, l), 0.016), at(offset(a, heading, r), 0.016),
-                at(offset(b, heading, r), 0.016), at(offset(b, heading, l), 0.016), side ? white : yellow);
-        }
-    }
+function fixtures(elevation: Elevation) {
+    const poles = new Faces();
     for (const p of lamps) {
         const street = nearestRoad(p);
-        const y = p.height;
+        const base = elevation(p);
+        const y = base + p.height;
         const end = mix(p, street, 0.45);
-        poles.beam(at(p, 0), at(p, y), 0.128, 0.066, metal, 8);
+        poles.beam(at(p, base), at(p, y), 0.128, 0.066, metal, 8);
         poles.beam(at(p, y - 0.57), at(end, y + 0.19), 0.045, 0.031, metal);
         poles.beam(at(end, y + 0.04), at(end, y + 0.26), 0.26, 0.15, metal, 9);
     }
-    const group = new Group();
-    const lines = paint.mesh();
-    lines.castShadow = false;
-    group.add(lines, poles.mesh());
-    return group;
+    for (const bridge of bridges) {
+        const v = local(bridge, bridge.heading, elevation);
+        for (const side of [-1, 1]) {
+            const x = side * (bridge.width / 2 + 0.48);
+            const end = bridge.length / 2;
+            for (let z = -end; z <= end; z += 2) {
+                poles.beam(v(x, -0.34, z), v(x, 0.84, z), 0.102, 0.102, wood, 4);
+            }
+            for (const y of [0.46, 0.76]) {
+                poles.beam(v(x, y, -end), v(x, y, end), 0.12, 0.12, metal, 5);
+            }
+        }
+    }
+    return poles.mesh();
 }
 
-export function streets() {
+export function streets(elevation: Elevation) {
     const group = new Group();
-    const details = [mailboxes(), signs(), powerLines()];
-    group.add(markings(), ...details.map(item => item.group));
+    const details = [mailboxes(elevation), signs(elevation), powerLines(elevation)];
+    group.add(fixtures(elevation), ...details.map(item => item.group));
     return {
         group,
         follow(p: Point) {

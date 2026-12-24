@@ -1,10 +1,11 @@
 import { PerspectiveCamera } from 'three';
+import type { Elevation } from '../world/elevation.ts';
 import { clamp, offset } from '../world/roads.ts';
-import type { Car } from './car.ts';
+import type { Car, wheelPlane } from './car.ts';
 
 const cameras = ['Chase', 'Hood', 'Overhead'] as const;
 
-export function drivingView() {
+export function drivingView(elevation: Elevation) {
     const camera = new PerspectiveCamera(43, 1, 0.085, 500);
     let mode: typeof cameras[number] = 'Chase';
     let orbit = 0.53;
@@ -30,7 +31,7 @@ export function drivingView() {
         return mode;
     }
 
-    function update(car: Car, dt: number, backwards: boolean) {
+    function update(car: Car, dt: number, backwards: boolean, plane: ReturnType<typeof wheelPlane>) {
         const speed = Math.abs(car.speed);
         const moving = speed > 0.2;
         if (!introduced) follow = car.heading;
@@ -48,8 +49,10 @@ export function drivingView() {
         if (mode === 'Hood') {
             const eye = offset(car, car.heading, -0.25, 0.37);
             const goal = offset(car, car.heading + look, -0.25, 24);
-            camera.position.set(eye.x, backwards ? 1.35 : 1.072, eye.z);
-            camera.lookAt(goal.x, -1.37, goal.z);
+            camera.position.set(eye.x, plane.y + (backwards ? 1.35 : 1.072), eye.z);
+            const grade = (elevation(goal) - plane.y) * 0.54 + (backwards ? -1 : 1) * plane.pitch * 11;
+            camera.lookAt(goal.x, plane.y + grade - 1.37, goal.z);
+            camera.rotateZ(plane.roll * (backwards ? -0.55 : 0.55));
             camera.fov = 63 + Math.min(12, speed * 0.28);
         } else {
             const high = mode === 'Overhead';
@@ -58,9 +61,11 @@ export function drivingView() {
             const eye = offset(car, follow + swing + look, 0, -radius);
             const target = offset(car, car.heading + look, 0, high ? 3.2 : 0.85 * clamp(speed / 4, 0, 1));
             const y = high ? 9.8 : height + (portrait - 1) * 0.55;
-            camera.position.set(eye.x, y, eye.z);
+            const road = elevation(eye);
+            const rise = high ? 0 : clamp(road - plane.y, -0.48, 0.48) * 0.58;
+            camera.position.set(eye.x, Math.max(plane.y + y + rise, road + 0.44), eye.z);
             const aim = high ? 0 : Math.min(1.18, 0.56 + y * 0.49) - (portrait - 1) * 0.095;
-            camera.lookAt(target.x, aim, target.z);
+            camera.lookAt(target.x, plane.y + aim, target.z);
             camera.fov = (high ? 49 : 43) + Math.min(10, speed * 0.34) + (portrait - 1) * 7.6;
         }
         camera.updateProjectionMatrix();

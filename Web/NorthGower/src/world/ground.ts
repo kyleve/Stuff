@@ -1,8 +1,9 @@
 import {
-    CanvasTexture, Mesh, MeshLambertMaterial, PlaneGeometry, Vector2,
+    CanvasTexture, Mesh, MeshLambertMaterial, PlaneGeometry, Vector2, Vector4,
 } from 'three';
+import type { Elevation } from './elevation.ts';
 import { lots, trees } from './neighbourhood.ts';
-import { bulbRadius, bulbs, distance, roads, type Point } from './roads.ts';
+import { bulbRadius, bulbs, distance, roads, type Point, type Pose } from './roads.ts';
 import { canvas, type Textures } from './textures.ts';
 import pavement from './pavement.glsl?raw';
 
@@ -128,15 +129,75 @@ function landCover(size: number, span: number) {
     return { texture, centre, draw, span };
 }
 
-export function ground(textures: Textures) {
+// Paint on the road's surface. A separate strip of geometry would cut
+// through the hills on long straights or hover over the dips.
+function roadPaint(span: number) {
+    const size = 1536;
+    const ctx = canvas(size, size);
+    const texture = new CanvasTexture(ctx.canvas);
+    texture.flipY = false;
+    texture.anisotropy = 4;
+    function draw(p: Point) {
+        const k = size / span;
+        ctx.setTransform(k, 0, 0, k, size / 2 - k * p.x, size / 2 - k * p.z);
+        ctx.fillStyle = '#000';
+        ctx.fillRect(p.x - span / 2, p.z - span / 2, span, span);
+        ctx.lineJoin = 'round';
+        for (const road of roads) {
+            if (road.width < 8) continue;
+            ctx.beginPath();
+            for (const v of road.points) ctx.lineTo(v.x, v.z);
+            ctx.strokeStyle = '#00ff00';
+            ctx.lineWidth = road.width - 0.71;
+            ctx.stroke();
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = road.width - 1.01;
+            ctx.stroke();
+            ctx.strokeStyle = '#ff0000';
+            ctx.lineWidth = 0.15;
+            ctx.stroke();
+        }
+        texture.needsUpdate = true;
+    }
+    return { texture, draw, span };
+}
+
+// Detail stays on the metre lattice as the patch moves. Shared rows
+// across the entire mesh keep the outer, coarser steps free of cracks.
+function terrainMesh(elevation: Elevation) {
+    const east = [0];
+    for (const [end, step] of [[48, 1], [96, 2], [160, 4], [288, 8], [480, 16]]) {
+        for (let x = east[east.length - 1] + step; x <= end; x += step) east.push(x);
+    }
+    const axis = [...east.slice(1).reverse().map(x => -x), ...east];
+    const geometry = new PlaneGeometry(1, 1, axis.length - 1, axis.length - 1);
+    const position = geometry.getAttribute('position');
+    function move(origin: Point) {
+        let i = 0;
+        for (const z of axis) for (const x of axis) {
+            const y = elevation({ x: origin.x + x, z: origin.z + z });
+            position.setXYZ(i++, x, y, z);
+        }
+        position.needsUpdate = true;
+        geometry.computeVertexNormals();
+        geometry.computeBoundingSphere();
+    }
+    return { geometry, move };
+}
+
+export function ground(textures: Textures, elevation: Elevation) {
     const far = landCover(2048, 3800);
     const near = landCover(1536, 150);
     const fields = farmland(far.span);
+    const paint = roadPaint(220);
+    const terrain = terrainMesh(elevation);
+    const chassis = new Vector4();
     far.draw({ x: 0, z: 0 });
     const material = new MeshLambertMaterial();
     material.onBeforeCompile = shader => {
         for (const [name, value] of Object.entries({
-            ...textures, fields, localMap: near.texture, regionMap: far.texture,
+            ...textures, fields, chassis, paint: paint.texture, paintSpan: paint.span,
+            localMap: near.texture, regionMap: far.texture,
             localOrigin: near.centre, localSpan: near.span, regionSpan: far.span,
         })) shader.uniforms[name] = { value };
         shader.vertexShader = 'varying vec2 groundPoint;\n' + shader.vertexShader.replace(
@@ -144,19 +205,25 @@ export function ground(textures: Textures) {
         shader.fragmentShader = pavement + shader.fragmentShader.replace(
             '#include <map_fragment>', 'diffuseColor.rgb = surfaceColor(groundPoint);');
     };
-    const plane = new Mesh(new PlaneGeometry(920, 920, 64, 64), material);
-    plane.rotation.x = -Math.PI / 2;
+    const plane = new Mesh(terrain.geometry, material);
     plane.receiveShadow = true;
     let last = { x: Infinity, z: Infinity };
+    let origin = last;
     return {
         plane,
-        follow(p: Point) {
+        follow(p: Pose) {
+            chassis.set(p.x, p.z, Math.cos(p.heading), Math.sin(p.heading));
+            if (distance(origin, p) >= 24) {
+                origin = { x: Math.round(p.x / 16) * 16, z: Math.round(p.z / 16) * 16 };
+                terrain.move(origin);
+                plane.position.set(origin.x, 0, origin.z);
+            }
             if (distance(last, p) < 34) return;
             // Snap the sample grid to texels so refreshing the patch can't move the edge.
             const snap = (v: number) => Math.round(v * 1536 / near.span) * near.span / 1536;
             last = { x: snap(p.x), z: snap(p.z) };
-            plane.position.set(last.x, 0, last.z);
             near.draw(last);
+            paint.draw(last);
         },
     };
 }

@@ -1,6 +1,7 @@
 import {
     Color, DoubleSide, Group, InstancedMesh, MeshLambertMaterial, Object3D, Vector3, type PerspectiveCamera, type Texture,
 } from 'three';
+import type { Elevation } from './elevation.ts';
 import { Faces } from './geometry.ts';
 import { randomAt, trees } from './neighbourhood.ts';
 import { distance, type Point } from './roads.ts';
@@ -82,16 +83,18 @@ function treeModel(evergreen: boolean, seed: number, far: boolean) {
     return { wood: wood.geometry(), foliage };
 }
 
-function treeMaterial(texture: Texture, foliage = false) {
+function treeMaterial(texture: Texture, ground: { value: number }, foliage = false) {
     const mat = new MeshLambertMaterial({
         map: texture, vertexColors: true, side: DoubleSide, alphaTest: foliage ? 0.31 : 0,
     });
     mat.onBeforeCompile = shader => {
         // The overhead camera can pass through a canopy. Cut away the foreground
         // above the road, leaving shadows and branches beyond the car intact.
-        shader.fragmentShader = shader.fragmentShader.replace('#include <clipping_planes_fragment>', `
+        shader.uniforms.groundLevel = ground;
+        shader.fragmentShader = 'uniform float groundLevel;\n' + shader.fragmentShader.replace('#include <clipping_planes_fragment>', `
             #include <clipping_planes_fragment>
-            if (cameraPosition.y > 3.5 && vViewPosition.z < cameraPosition.y * 1.36) discard;
+            float height = cameraPosition.y - groundLevel;
+            if (height > 3.5 && vViewPosition.z < height * 1.36) discard;
         `);
         if (foliage) {
             shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>',
@@ -103,10 +106,11 @@ function treeMaterial(texture: Texture, foliage = false) {
 
 const autumn = [0xffb756, 0xff702b, 0xf45123, 0xffc061, 0xfec447, 0xefa936];
 
-export function forest(textures: Textures) {
+export function forest(textures: Textures, elevation: Elevation) {
     const group = new Group();
-    const bark = treeMaterial(textures.bark);
-    const maple = treeMaterial(textures.maple, true), fir = treeMaterial(textures.spruce, true);
+    const floor = { value: 0 };
+    const bark = treeMaterial(textures.bark, floor);
+    const maple = treeMaterial(textures.maple, floor, true), fir = treeMaterial(textures.spruce, floor, true);
     const models = [false, true].flatMap(far => [0, 1, 2].map(seed => {
         const evergreen = seed === 2;
         const { wood, foliage } = treeModel(evergreen, seed, far);
@@ -124,7 +128,7 @@ export function forest(textures: Textures) {
     const placements = trees.map(tree => {
         const random = randomAt(tree);
         const pose = new Object3D();
-        pose.position.set(tree.x, 0, tree.z);
+        pose.position.set(tree.x, elevation(tree), tree.z);
         pose.rotation.y = random() * Math.PI * 2;
         const w = tree.height * (0.92 + random() * 0.62);
         pose.scale.set(w, tree.height, w);
@@ -143,6 +147,7 @@ export function forest(textures: Textures) {
     return {
         group,
         follow(p: Point, camera: PerspectiveCamera) {
+            floor.value = elevation(p);
             camera.getWorldDirection(direction);
             direction.y = 0;
             direction.normalize();

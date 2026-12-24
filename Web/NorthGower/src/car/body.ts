@@ -1,7 +1,7 @@
 import { CatmullRomCurve3, MathUtils, Vector3, type Group } from 'three';
+import { axles } from './dimensions.ts';
 import { block, oval, sample, sides, surface, trim, type Finishes, type XYZ } from './parts.ts';
 
-export const axles = [-1.215, 1.215];
 export const nose = -2.13;
 export const tail = 1.885;
 

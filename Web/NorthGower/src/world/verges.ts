@@ -1,4 +1,5 @@
 import { Color, Vector3 } from 'three';
+import type { Elevation } from './elevation.ts';
 import { clearOfBuildingsAndDrives, randomAt, trees } from './neighbourhood.ts';
 import { nearPavement, offset, segments, type Point } from './roads.ts';
 import { canvas, canvasMap } from './textures.ts';
@@ -41,7 +42,7 @@ function grassTexture() {
 
 const colors = [0xc26931, 0xd69e46, 0xf6b332, 0x985d3b, 0xd4491c, 0xe3b565, 0x96602a].map(c => new Color(c));
 
-export function verges() {
+export function verges(elevation: Elevation) {
     const maple = leafTexture();
     const grass = grassTexture();
     const patches = segments.flatMap(({ a, length, heading, road }) => {
@@ -65,8 +66,9 @@ export function verges() {
             const angle = p.heading + random() * 1.6 - 0.8;
             const a = offset(root, angle, 0, -half), b = offset(root, angle, 0, half);
             const height = half * (0.21 + random() * 0.23);
-            bed.quad(new Vector3(a.x, -0.015, a.z), new Vector3(b.x, -0.015, b.z),
-                new Vector3(b.x, height, b.z), new Vector3(a.x, height, a.z), tint, 1, 1, 0.31);
+            const ay = elevation(a), by = elevation(b);
+            bed.quad(new Vector3(a.x, ay - 0.015, a.z), new Vector3(b.x, by - 0.015, b.z),
+                new Vector3(b.x, by + height, b.z), new Vector3(a.x, ay + height, a.z), tint, 1, 1, 0.31);
         }
     });
     const leaves = tiles(trees.filter(t => !t.evergreen), 106, (t, batch) => {
@@ -81,7 +83,7 @@ export function verges() {
                 const r = 0.034 + random() * 0.055;
                 const corner = (x: number, z: number) => {
                     const v = offset(centre, angle, x, z);
-                    return new Vector3(v.x, 0.006 + random() * 0.008, v.z);
+                    return new Vector3(v.x, elevation(v) + 0.006 + random() * 0.008, v.z);
                 };
                 bed.quad(corner(-r, -r), corner(r, -r), corner(r, r), corner(-r, r),
                     colors[Math.floor(random() * colors.length)]);

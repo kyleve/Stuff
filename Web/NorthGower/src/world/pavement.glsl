@@ -1,7 +1,18 @@
 varying vec2 groundPoint;
-uniform sampler2D asphalt, patches, gravel, relief, lawn, localMap, regionMap, fields;
+uniform sampler2D asphalt, patches, gravel, relief, lawn, localMap, regionMap, fields, paint;
 uniform vec2 localOrigin;
-uniform float localSpan, regionSpan;
+uniform float localSpan, regionSpan, paintSpan;
+uniform vec4 chassis;
+
+// Apply contact darkening directly to the sloping surface. A flat
+// transparent quad intersects the road crown or clips at a ditch.
+float contact(vec2 p) {
+    vec2 d = abs(mat2(chassis.z, -chassis.w, chassis.w, chassis.z) * (p - chassis.xy));
+    float gap = length(max(d - vec2(0.52, 1.56), vec2(0.0)));
+    float under = 0.86 * (1.0 - smoothstep(0.0, 0.77, gap));
+    vec2 tyre = (d - vec2(0.657, 1.215)) * vec2(4.7, 3.5);
+    return 1.0 - max(1.0 - smoothstep(0.35, 1.65, length(tyre)), under);
+}
 
 vec3 surfaceColor(vec2 p) {
     vec2 local = (p - localOrigin) / localSpan;
@@ -31,6 +42,11 @@ vec3 surfaceColor(vec2 p) {
     float jitter = (flecks - 0.1) * 3.2 + (stain - 0.165) * 1.2;
     float paved = smoothstep(0.27, 0.72, mask.r + jitter * 0.48);
     float shoulder = smoothstep(0.19, 0.89, mask.b + mask.r + jitter);
+    vec2 lines = texture2D(paint, (p - localOrigin) / paintSpan + 0.5).rg;
+    lines *= 1.0 - smoothstep(0.38, 0.49, length(p - localOrigin) / paintSpan);
+    float wear = 0.64 + 0.33 * fade;
+    stone = mix(stone, vec3(0.76, 0.46, 0.026), lines.r * wear);
+    stone = mix(stone, vec3(0.86, 0.83, 0.75), lines.g * wear);
     vec3 ground = mix(blades, verge, shoulder);
-    return mix(ground, stone, paved) * max(0.12, mask.g * mask.g);
+    return mix(ground, stone, paved) * max(0.12, mask.g * mask.g) * contact(p);
 }

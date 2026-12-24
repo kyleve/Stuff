@@ -1,4 +1,5 @@
 import { Color, Vector3 } from 'three';
+import type { Elevation } from './elevation.ts';
 import { facades } from './facades.ts';
 import { lots, randomAt, type Lot } from './neighbourhood.ts';
 import { clamp } from './roads.ts';
@@ -11,7 +12,7 @@ const siding = [0xf5eddb, 0xb7c1c3, 0xd5c5b6, 0xf6f2e8, 0x858c80, 0xb7ad9f, 0xc8
 const shingles = [0x705e55, 0x4d4e51, 0x4f433c, 0x864b3f, 0x504d48, 0x4b5358];
 const shutters = [0x444d45, 0x592e2a, 0x26343d, 0x6e6862, 0x303437];
 
-function build(house: Lot, batch: Batch, materials: Textures & ReturnType<typeof facades>) {
+function build(house: Lot, baseY: number, batch: Batch, materials: Textures & ReturnType<typeof facades>) {
     const random = randomAt(house);
     const pick = (options: number[]) => new Color(options[Math.floor(random() * options.length)]);
     const { width, depth, height, yaw, drive } = house;
@@ -32,7 +33,7 @@ function build(house: Lot, batch: Batch, materials: Textures & ReturnType<typeof
     const color = brick ? brickColor : paint;
     const sin = Math.sin(yaw), cos = Math.cos(yaw);
     const v = (x: number, y: number, z: number) =>
-        new Vector3(house.x + x * cos + z * sin, y, house.z - x * sin + z * cos);
+        new Vector3(house.x + x * cos + z * sin, baseY + y, house.z - x * sin + z * cos);
     const box = (x: number, base: number, z: number, w: number, h: number, d: number, tint: Color) => {
         const a = x - w / 2, b = x + w / 2, c = z - d / 2, f = z + d / 2, y = base + h;
         solid.quad(v(a, base, f), v(b, base, f), v(b, y, f), v(a, y, f), tint, 1, 1, 0.79);
@@ -65,7 +66,7 @@ function build(house: Lot, batch: Batch, materials: Textures & ReturnType<typeof
                 v(u - dx, top, w + 0.22 - dz), v(u + dx, top, w + 0.22 + dz), tint, 1, 1, 0.12);
         }
     }
-    box(0, 0, 0, width + 0.05, 0.32, depth + 0.05, masonry);
+    box(0, -2.4, 0, width + 0.05, 2.72, depth + 0.05, masonry);
     for (const side of [-1, 1]) {
         const z = side * front, x = side * half;
         wall.quad(v(-x, 0.3, z), v(x, 0.3, z), v(x, eave, z), v(-x, eave, z),
@@ -185,7 +186,7 @@ function build(house: Lot, batch: Batch, materials: Textures & ReturnType<typeof
     }
 }
 
-export function houses(textures: Textures) {
+export function houses(textures: Textures, elevation: Elevation) {
     const materials = { ...textures, ...facades(textures) };
-    return tiles(lots, 273, (h, batch) => build(h, batch, materials));
+    return tiles(lots, 273, (h, batch) => build(h, elevation(h.drive?.front ?? h), batch, materials));
 }

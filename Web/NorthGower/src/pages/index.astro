@@ -52,7 +52,7 @@ const controls = [
                 <button id="location" title="Open map (M)" aria-label="Open map">
                     <canvas width="420" height="420" id="radar" aria-hidden="true"></canvas>
                     <span class="where">
-                        <span class="district"><Icon name="pin"/> North Gower, ON</span>
+                        <span class="district"><Icon name="pin"/> North Gower, ON <span id="elevation" title="Elevation above sea level"></span></span>
                         <span id="street">Michelangelo Court</span>
                     </span>
                 </button>
@@ -123,7 +123,10 @@ const controls = [
                         </dl>
                     </section>
                     <small>
-                        Contains information licensed under the <a href="https://ottawa.ca/en/city-hall/get-know-your-city/open-data" target="_blank" rel="noopener">Open Government Licence – City of Ottawa</a>.
+                        Contains information licensed under the Open Government Licences of the
+                        <a href="https://ottawa.ca/en/city-hall/get-know-your-city/open-data" target="_blank" rel="noopener">City of Ottawa</a>
+                        and <a href="https://open.canada.ca/en/open-government-licence-canada" target="_blank" rel="noopener">Canada</a>.
+                        Elevation from Natural Resources Canada.
                     </small>
                 </section>
             </div>

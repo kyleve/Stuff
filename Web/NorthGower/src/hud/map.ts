@@ -1,4 +1,5 @@
 import type { Car } from '../drive/car.ts';
+import type { Elevation } from '../world/elevation.ts';
 import { lots, yard } from '../world/neighbourhood.ts';
 import { destinations, distance, nearestRoad, onRoad, roads, type Point, type Pose } from '../world/roads.ts';
 
@@ -53,10 +54,11 @@ function arrow(ctx: CanvasRenderingContext2D, car: Pose, size: number) {
     ctx.restore();
 }
 
-export function radar() {
+export function radar(elevation: Elevation) {
     const canvas = document.querySelector<HTMLCanvasElement>('#radar')!;
     const ctx = canvas.getContext('2d')!;
     const street = document.querySelector('#street')!;
+    const level = document.querySelector('#elevation')!;
     const middle = canvas.width / 2;
     const scale = canvas.width / 488;
     let last: Pose = { x: Infinity, z: Infinity, heading: 0 };
@@ -65,6 +67,8 @@ export function radar() {
         last = { x: car.x, z: car.z, heading: car.heading };
         const current = nearestRoad(car).road.name;
         if (current !== street.textContent) street.textContent = current;
+        const altitude = '· ' + elevation(car).toFixed(1) + ' m';
+        if (altitude !== level.textContent) level.textContent = altitude;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.translate(middle, middle);

@@ -1,5 +1,5 @@
 import { Group, LatheGeometry, Vector2 } from 'three';
-import { axles } from './body.ts';
+import { axles, track } from './dimensions.ts';
 import { disc, oval, part, ring, sides, weld, type Finishes } from './parts.ts';
 
 const radius = 0.304;
@@ -46,7 +46,7 @@ export function mountWheels(chassis: Group, m: Finishes) {
     const wheels = axles.flatMap(axle => sides.map(side => {
         const pivot = model.clone();
         pivot.name = (axle < 0 ? 'Front ' : 'Rear ') + (side < 0 ? 'left' : 'right');
-        pivot.position.set(side * 0.657, radius - 0.004, axle);
+        pivot.position.set(side * track / 2, radius - 0.004, axle);
         chassis.add(pivot);
         return { pivot, side, front: axle < 0 };
     }));
