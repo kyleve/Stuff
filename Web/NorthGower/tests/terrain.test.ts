@@ -20,6 +20,7 @@ import { guardrails, highways } from '../src/world/highways.ts';
 import { crossSection } from '../src/world/laneProfile.ts';
 import { sideStreets } from '../src/world/turns.ts';
 import { alongCurb, margins, onHardSurface, onStreet } from '../src/world/margins.ts';
+import { storageSign, trailers } from '../src/world/storageSite.ts';
 import { stormDrains } from '../src/world/storm.ts';
 import { blocked, cableSag, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
 import {
@@ -161,6 +162,17 @@ void test('both lanes have a continuous driving surface even where the ground su
                     road.name + ' near ' + JSON.stringify(p));
             }
         }
+    }
+});
+
+void test('campers block the car up to the hitch and leave room to drive between the rows', () => {
+    assert.ok(blocked(storageSign));
+    for (const trailer of trailers) {
+        assert.ok(inParkingLot(trailer) && blocked(trailer));
+        assert.ok(blocked(yard(trailer, 0, trailer.depth / 2 + 1.12)));
+    }
+    for (const [x, z] of [[-108, -1245], [-109, -1264], [-110, -1278], [-115, -1293], [-121, -1308]]) {
+        assert.ok(inParkingLot({ x, z }) && !blocked({ x, z }));
     }
 });
 

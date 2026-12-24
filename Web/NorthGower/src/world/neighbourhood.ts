@@ -10,9 +10,10 @@ import highwaySigns from './data/highwaySigns.json' with { type: 'json' };
 import lights from './data/lights.json' with { type: 'json' };
 import overhead from './data/overhead.json' with { type: 'json' };
 import { onStreet } from './margins.ts';
-import { bearing, distance, roadBarrier, type Point, type Pose } from './roads.ts';
+import { bearing, distance, offset, roadBarrier, type Point, type Pose } from './roads.ts';
 import { masts } from './traffic.ts';
 import { openWater } from './waterways.ts';
+import { storageSign, trailers } from './storageSite.ts';
 import { gardens } from './frontGardens.ts';
 import { guardrails } from './highways.ts';
 import { crossingAt } from './bridges.ts';
@@ -76,15 +77,27 @@ const feed = hydro.reduce((a, b) => distance(a, crossing) < distance(b, crossing
 const post = { ...crossing, heading: Math.PI / 2, height: 7.4, style: 'service', previous: feed };
 hydro.push(post, { x: -241.7, z: -234.2, heading: 1, height: 8.92, style: 'service', previous: post });
 
+// Test the short drawbar separately so the car can pass the front
+// corners without hitting an invisible full-width bumper.
+const hitches = trailers.map(t => ({
+    ...offset(t, -t.yaw, 0, -t.depth / 2 - 0.39), yaw: t.yaw, width: 0.72, depth: 0.78, height: 0.9,
+}));
+const nearbyStorage = proximity([...trailers, ...hitches, storageSign], t => Math.hypot(t.depth, t.width) / 2 + 1);
+
+// Both the orbit camera and the car need clearance around the parked
+// campers. Keep them out of the building and driveway inventory.
+export function nearWalls(p: Point, clearance: number) {
+    return nearbyBuildings(p).some(h => inside(p, h, clearance)) ||
+        nearbyStorage(p).some(t => inside(p, t, clearance));
+}
+
 // Test the car's three overlapping discs against nearby trunks and oriented house walls.
 export function blocked(p: Point) {
     if (roadBarrier(p) || openWater(p)) return true;
     for (const obstacle of nearbyYard(p)) {
         if (inside(p, obstacle, 0.8)) return true;
     }
-    for (const h of nearbyBuildings(p)) {
-        if (inside(p, h, 0.8)) return true;
-    }
+    if (nearWalls(p, 0.8)) return true;
     for (const pole of nearbyPoles(p)) {
         if ((p.x - pole.x) ** 2 + (p.z - pole.z) ** 2 < 0.8) return true;
     }

@@ -1,7 +1,7 @@
 import { PerspectiveCamera } from 'three';
-import { inside, nearbyBuildings } from '../world/buildings.ts';
 import type { Elevation } from '../world/elevation.ts';
 import { creekStart } from '../world/locations.ts';
+import { nearWalls } from '../world/neighbourhood.ts';
 import { schoolLot } from '../world/schoolSite.ts';
 import { crossing } from '../world/traffic.ts';
 import { clamp, distance, offset, type Pose } from '../world/roads.ts';
@@ -15,7 +15,7 @@ const cameras = ['Chase', 'Hood', 'Overhead'] as const;
 function roomBehind(car: Pose, angle: number, radius: number) {
     for (let d = 0.4; d < radius + 0.4; d += 0.4) {
         const p = offset(car, angle, 0, -Math.min(d, radius));
-        if (nearbyBuildings(p).some(h => inside(p, h, 0.79))) return Math.max(0.2, d - 0.4);
+        if (nearWalls(p, 0.79)) return Math.max(0.2, d - 0.4);
     }
     return radius;
 }

@@ -5,6 +5,7 @@ import { castShadows } from './car/shadows.ts';
 import { wheelPlane, type Car } from './drive/car.ts';
 import { drivingView } from './drive/view.ts';
 import { brush } from './world/brush.ts';
+import { campers } from './world/campers.ts';
 import { crops } from './world/crops.ts';
 import { daylight, sun } from './world/daylight.ts';
 import { culverts } from './world/drainage.ts';
@@ -49,7 +50,7 @@ export async function createScene(canvas: HTMLCanvasElement) {
     for (const material of model.reflective) light.reflection.finish(material);
     const surroundings = [
         land.turf, sidewalks(textures, base), streets(base), houses(textures, base, light.reflection, panels), forest(textures, base),
-        crops(textures, base), brush(textures, base), ...verges(textures, base, pipes),
+        campers(base), crops(textures, base), brush(textures, base), ...verges(textures, base, pipes),
     ];
     scene.add(model.chassis, land.plane, land.decks, water.group, intersection.group, ...surroundings.map(s => s.group));
 

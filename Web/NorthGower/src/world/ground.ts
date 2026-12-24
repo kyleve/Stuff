@@ -7,6 +7,7 @@ import { fields as parcels } from './fields.ts';
 import { gardens } from './frontGardens.ts';
 import { buildings, structures } from './buildings.ts';
 import { playAreas, schoolLot, schoolPaving } from './schoolSite.ts';
+import { trailers } from './storageSite.ts';
 import { parkingLots } from './parking.ts';
 import { reflectionLayer, viewLayer } from './layers.ts';
 import { trees } from './neighbourhood.ts';
@@ -82,6 +83,7 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
     texture.anisotropy = 4;
     const centre = new Vector2();
     const half = span / 2;
+    const shadeCasters: typeof structures = [...structures, ...trailers];
     const path = (points: Point[]) => {
         ctx.beginPath();
         for (const p of points) ctx.lineTo(p.x, p.z);
@@ -260,7 +262,7 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
             ctx.fillStyle = '#009900';
             ctx.fill();
         }
-        for (const h of structures) {
+        for (const h of shadeCasters) {
             if (!visible(h, 50)) continue;
             ctx.save();
             ctx.translate(h.x, h.z);
