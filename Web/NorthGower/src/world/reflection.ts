@@ -1,11 +1,11 @@
 import {
     CubeCamera, CubeDepthTexture, LinearMipmapLinearFilter, Vector2, WebGLCubeRenderTarget,
-    type CubeTexture, type MeshPhysicalMaterial, type Scene, type Vector3,
+    Vector3, type CubeTexture, type MeshPhysicalMaterial, type PerspectiveCamera, type Scene,
     type WebGLProgramParametersWithUniforms, type WebGLRenderer,
 } from 'three';
 import projection from './streetReflection.glsl?raw';
 
-export function streetReflection(scene: Scene) {
+function buffer() {
     const size = 256;
     const depth = new CubeDepthTexture(size);
     const target = new WebGLCubeRenderTarget(size, {
@@ -13,26 +13,64 @@ export function streetReflection(scene: Scene) {
         // @ts-expect-error Three r187 supports cube depth attachments but its types only declare 2D depth.
         depthTexture: depth,
     });
+    return { target, depth };
+}
+
+export function streetReflection(scene: Scene) {
     const clip = new Vector2(0.15, 85);
-    const probe = new CubeCamera(clip.x, clip.y, target);
+    let front = buffer(), back = buffer();
+    const origin = new Vector3();
+    const probe = new CubeCamera(clip.x, clip.y, back.target);
+    let face = 0;
     const streetColour: { value: CubeTexture | null } = { value: null };
     const streetDepth: { value: CubeDepthTexture | null } = { value: null };
     function project(shader: WebGLProgramParametersWithUniforms) {
         Object.assign(shader.uniforms, {
-            streetColour, streetDepth, streetOrigin: { value: probe.position }, streetClip: { value: clip },
+            streetColour, streetDepth, streetOrigin: { value: origin }, streetClip: { value: clip },
         });
         shader.fragmentShader = projection + '\n' + shader.fragmentShader;
     }
     function capture(renderer: WebGLRenderer, point: Vector3) {
-        probe.position.copy(point);
-        // The windows sample both cube attachments. Unbind both before
-        // writing to them, including Three's lighting environment.
-        scene.environment = streetColour.value = streetDepth.value = null;
+        const displacement = point.distanceTo(origin);
+        const immediate = !streetColour.value || displacement > 29;
+        if (face === 0 && !immediate && displacement < 10) return;
+
+        // Keep sampling the last complete panorama while filling the
+        // other buffer, one face per driving frame. At launch or after
+        // jumping across the map, capture the new street immediately.
+        const auto = renderer.shadowMap.autoUpdate;
         renderer.shadowMap.autoUpdate = false;
-        probe.update(renderer, scene);
-        renderer.shadowMap.autoUpdate = true;
-        streetDepth.value = depth;
-        scene.environment = streetColour.value = target.texture;
+        try {
+            if (immediate) {
+                // Allocate both pairs of GPU attachments before driving.
+                // Delaying one until the first bend stalls that frame.
+                if (!streetColour.value) renderer.initRenderTarget(front.target);
+                probe.position.copy(point);
+                probe.renderTarget = back.target;
+                back.target.texture.mipmapsAutoUpdate = true;
+                probe.update(renderer, scene);
+            } else {
+                if (face === 0) {
+                    probe.position.copy(point);
+                    probe.updateMatrixWorld();
+                }
+                // CubeCamera established the face order and orientations
+                // during the first full capture.
+                back.target.texture.mipmapsAutoUpdate = face === 5;
+                renderer.setRenderTarget(back.target, face);
+                renderer.render(scene, probe.children[face] as PerspectiveCamera);
+                if (++face < 6) return;
+                back.target.texture.needsPMREMUpdate = true;
+            }
+        } finally {
+            renderer.setRenderTarget(null);
+            renderer.shadowMap.autoUpdate = auto;
+        }
+        face = 0;
+        [front, back] = [back, front];
+        origin.copy(probe.position);
+        streetDepth.value = front.depth;
+        scene.environment = streetColour.value = front.target.texture;
         scene.environmentIntensity = 1.04;
     }
 

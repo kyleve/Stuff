@@ -59,7 +59,7 @@ export function daylight(scene: Scene, texture: Texture, elevation: Elevation) {
     scene.add(sky, new HemisphereLight(0xc4dcff, 0x958464, 1.03), key, key.target);
 
     const reflection = streetReflection(scene);
-    const last = new Vector3(Infinity, 0, Infinity);
+    const road = new Vector3();
     const aim = new Vector3();
     const texel = (key.shadow.camera.right - key.shadow.camera.left) / key.shadow.mapSize.width;
     function follow(p: Point, camera: PerspectiveCamera, renderer: WebGLRenderer) {
@@ -76,9 +76,7 @@ export function daylight(scene: Scene, texture: Texture, elevation: Elevation) {
         }
         key.target.position.copy(aim);
         key.position.copy(aim).addScaledVector(sun, 68);
-        if (Math.hypot(last.x - p.x, last.z - p.z) < 13) return;
-        last.set(p.x, elevation(p) + 1.3, p.z);
-        reflection.capture(renderer, last);
+        reflection.capture(renderer, road.set(p.x, elevation(p) + 1.3, p.z));
     }
     return { follow, reflection };
 }

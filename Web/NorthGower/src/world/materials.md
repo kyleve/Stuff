@@ -20,7 +20,7 @@ The original Opel and the scenery are procedural Three.js geometry. All textures
 
 ## Street reflections
 
-Every 13 m the [reflection camera](reflection.ts) captures a colour panorama and the depth of the closest surface in each direction. The [glass and paint shader](streetReflection.glsl) traces a reflected ray against those distances to approximate parallax as the driver moves. The sky and unresolved intersections use the distant panorama. A probe sees only one layer of the scene and cannot show the hidden side of a tree or the car itself. Reflections may change abruptly at the next capture. [Window interiors](glass.glsl) use the viewing angle to show different parts of a simulated room behind the glass.
+After 10 m of travel from the last capture point, the [reflection camera](reflection.ts) records the street colour and nearest surface depth in each direction. It captures one face of the cube per frame from a fixed location. Reflections use the previous complete panorama until all six faces are ready. Starting the game or jumping to a distant street takes a full capture in one frame. The [glass and paint shader](streetReflection.glsl) traces a reflected ray against those distances to approximate parallax as the driver moves. The sky and unresolved intersections use the distant panorama. A probe sees only one layer of the scene and cannot show the hidden side of a tree or the car itself. Reflections may change abruptly at the next capture. [Window interiors](glass.glsl) use the viewing angle to show different parts of a simulated room behind the glass.
 
 ## Ground light and vegetation
 
