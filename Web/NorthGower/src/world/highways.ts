@@ -1,4 +1,4 @@
-import { clamp, distance, offset, projection, segments, separationSquared, type Point } from './roads.ts';
+import { bearing, clamp, distance, mix, offset, projection, segments, separationSquared, type Point } from './roads.ts';
 
 export const prince = 'Prince of Wales Drive';
 export const fourth = 'Fourth Line Road';
@@ -44,3 +44,24 @@ export const highways = {
 };
 
 export type Highway = ReturnType<typeof chain>;
+
+// A bay spans the space between two posts. Sample each post on the
+// centreline so the rails and their collision boxes follow the bend.
+function steelRail(first: number, last: number, right: number) {
+    const bays = Math.round((last - first) / 1.905);
+    const posts = Array.from({ length: bays + 1 }, (_, i) =>
+        highways.prince.at(first + (last - first) * i / bays, right));
+    return posts.slice(1).map((b, i) => {
+        const a = posts[i];
+        return {
+            ...mix(a, b, 0.5), width: 0.31, height: 0.8, depth: distance(a, b), yaw: -bearing(a, b),
+            a, b, side: Math.sign(right), first: !i, last: i === bays - 1,
+        };
+    });
+}
+
+export const guardrails = [
+    ...steelRail(1506, 1726.98, -6.32),
+    ...steelRail(2035.14, 2235.17, 7.6),
+    ...steelRail(2085.2, 2235.17, -6.12),
+];

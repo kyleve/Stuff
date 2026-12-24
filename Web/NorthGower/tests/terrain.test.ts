@@ -14,7 +14,7 @@ import { culverts, pipeInset } from '../src/world/drainage.ts';
 import { terrain } from '../src/world/elevation.ts';
 import { fieldRows, fields } from '../src/world/fields.ts';
 import { landmarks } from '../src/world/footprints.ts';
-import { highways } from '../src/world/highways.ts';
+import { guardrails, highways } from '../src/world/highways.ts';
 import { crossSection } from '../src/world/laneProfile.ts';
 import { sideStreets } from '../src/world/turns.ts';
 import { alongCurb, margins, onHardSurface, onStreet } from '../src/world/margins.ts';
@@ -146,6 +146,20 @@ void test('both lanes have a continuous driving surface even where the ground su
             }
         }
     }
+});
+
+void test('Prince of Wales guardrails close the edge of the embankment and leave both field entrances clear', () => {
+    for (const bay of guardrails) {
+        for (const p of [bay.a, bay, bay.b]) {
+            assert.ok(blocked(p));
+            assert.ok(!onStreet(p, 0.75));
+        }
+    }
+    for (const [s, d] of [[1560, -6.32], [1650, -6.32], [2160, 7.6], [2200, -6.12]]) {
+        assert.ok(blocked(highways.prince.at(s, d)));
+        assert.ok(!blocked(highways.prince.at(s, Math.sign(d) * 4.5)));
+    }
+    for (const s of [1734, 2076]) assert.ok(!blocked(highways.prince.at(s, -6.3)));
 });
 
 void test('both turn lanes at Danbury carry the tyres and a map reset lands in the northbound through lane', () => {

@@ -105,7 +105,8 @@ function warning(face: string, back: boolean) {
         ctx.strokeStyle = ctx.fillStyle = ink;
         ctx.lineWidth = 31;
         ctx.beginPath();
-        if (face === 'junction') {
+        if (face === 'junction' || face === 'junctionRight') {
+            if (face === 'junctionRight') ctx.scale(-1, 1);
             ctx.moveTo(0, 100);
             ctx.lineTo(0, -76);
             ctx.moveTo(-97, -4);
@@ -198,7 +199,7 @@ function panel(face: string, back: boolean) {
         case 'village': return welcome(back);
         case 'limit': case 'ahead50': case 'begin50': case 'begin80': return speed(face, back);
         case 'detour': return detour(back);
-        case 'turn': case 'junction': case 'left': case 'right': return warning(face, back);
+        case 'turn': case 'junction': case 'junctionRight': case 'left': case 'right': return warning(face, back);
         default: throw new Error('Unrecognised sign ' + face);
     }
 }
@@ -208,7 +209,7 @@ export function highwaySigns(elevation: Elevation) {
     const faces = new Map([...new Set(sites.map(p => p.face))].map(face => [face, [panel(face, false), panel(face, true)]]));
     return tiles(sites, 185, (p, batch) => {
         const village = p.face === 'village';
-        const warning = ['turn', 'junction', 'left', 'right'].includes(p.face);
+        const warning = ['turn', 'junction', 'junctionRight', 'left', 'right'].includes(p.face);
         const width = village ? 1.98 : warning ? 1.23 : p.face === 'detour' ? 0.75 : 0.62;
         const [face, back] = faces.get(p.face)!;
         const h = width * face.image.height / face.image.width;
@@ -218,7 +219,7 @@ export function highwaySigns(elevation: Elevation) {
             const q = offset(p, heading, x, z);
             return new Vector3(q.x, y, q.z);
         };
-        // The entrance sign spans a bank. Bury each post at its own
+        // The entrance signs span banks. Bury each post at its own
         // footing while keeping both painted panels level.
         // The west-side 50 plate is bolted to the short cable pole.
         const footings = village ? [-0.67, 0.67] : p.onPole ? [] : [0];

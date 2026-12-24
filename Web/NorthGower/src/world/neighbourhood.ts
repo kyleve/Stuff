@@ -13,6 +13,7 @@ import { onStreet } from './margins.ts';
 import { bearing, distance, roadBarrier, type Point, type Pose } from './roads.ts';
 import { masts } from './traffic.ts';
 import { openWater } from './waterways.ts';
+import { guardrails } from './highways.ts';
 import { crossingAt } from './bridges.ts';
 import { onWalkway } from './walkways.ts';
 
@@ -97,6 +98,6 @@ const nearbyPoles = proximity([...lamps, ...hydro, ...highwaySigns, ...masts, ke
 export const radioTower = { x: 652, z: -135, width: 3.4, depth: 3.4, height: 85.7, yaw: 0 };
 
 const nearbyYard = proximity([
-    radioTower, parishSign, aerial, pumpSign, ...rails, schoolSign, playShed, ...fencing, ...goals, ...climbers,
+    radioTower, parishSign, aerial, pumpSign, ...rails, schoolSign, playShed, ...fencing, ...guardrails, ...goals, ...climbers,
 ],
     h => Math.hypot(h.width, h.depth) / 2 + 1.2);

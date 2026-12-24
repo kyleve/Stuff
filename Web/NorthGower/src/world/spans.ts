@@ -1,8 +1,11 @@
 import { Color, Mesh, Vector3, type Material } from 'three';
 import { bridges, deckHeight, railOffset, railRange, type Bridge } from './bridges.ts';
 import { Faces } from './geometry.ts';
-import { clamp, offset } from './roads.ts';
-import { Batch } from './tiles.ts';
+import type { Elevation } from './elevation.ts';
+import { randomAt } from './random.ts';
+import { guardrails } from './highways.ts';
+import { clamp, offset, type Pose } from './roads.ts';
+import { Batch, tiles } from './tiles.ts';
 import type { Textures } from './textures.ts';
 
 const zinc = new Color(0xaeb5b9), edge = new Color(0x687079), bright = new Color(0xd3d4cf);
@@ -85,27 +88,68 @@ function railing({ b, v, solid, bar, walls }: Frame, side: number) {
     }
 }
 
-// Folded highway guardrail on the approach, with buried posts so the
-// end of the deck can meet a sloping ditch bank.
+type RailPost = (out: number, rise: number) => Vector3;
+
+function post(solid: Faces, at: RailPost) {
+    solid.beam(at(0.066, -1.36), at(0.066, 0.76), 0.078, 0.078, edge, 4);
+    solid.beam(at(-0.03, 0.62), at(-0.071, 0.62), 0.026, 0.026, bright);
+}
+
+// A rolled edge leaves a narrow glint above the weathered steel.
+function steel(solid: Faces, from: RailPost, to: RailPost) {
+    const origin = from(0, 0);
+    const metal = zinc.clone().multiplyScalar(0.49 + randomAt(origin)() * 0.26);
+    const folds = [0.015, -0.081, -0.023, -0.081, 0.015];
+    solid.quad(from(0.015, 0.782), to(0.015, 0.782), to(0.058, 0.785), from(0.058, 0.785), zinc);
+    for (let j = 1; j < folds.length; j++) {
+        const p = (at: RailPost, f: number) => at(folds[f], 0.45 + f * 0.083);
+        solid.quad(p(from, j - 1), p(to, j - 1), p(to, j), p(from, j), j % 2 ? edge : metal, 1, 1, j === 2 ? 0.76 : 0.89);
+    }
+}
+
 function guard({ b, v, solid }: Frame, side: number, direction: number) {
     const run = direction < 0 ? b.approach : b.exit;
     if (!run) return;
     const { start, end } = railRange(b, side);
     const n = Math.ceil(run / 2.05);
-    const at = (i: number, x: number, y: number) => {
+    const at = (i: number): RailPost => {
         const z = (direction < 0 ? start : end) + direction * run * i / n;
-        return v(railOffset(b, side, z) + side * x, z, y - 0.075 * i / n);
+        const x = railOffset(b, side, z);
+        return (out, rise) => v(x + side * out, z, rise - 0.075 * i / n);
     };
-    const folds = [0.015, -0.081, -0.023, -0.081, 0.015];
     for (let i = 0; i <= n; i++) {
-        solid.beam(at(i, 0.066, -1.36), at(i, 0.066, 0.76), 0.078, 0.078, edge, 4);
-        solid.beam(at(i, -0.03, 0.62), at(i, -0.071, 0.62), 0.026, 0.026, bright);
-        if (!i) continue;
-        for (let j = 1; j < folds.length; j++) {
-            const p = (k: number, f: number) => at(k, folds[f], 0.45 + f * 0.083);
-            solid.quad(p(i - 1, j - 1), p(i, j - 1), p(i, j), p(i - 1, j), j % 2 ? edge : zinc);
-        }
+        post(solid, at(i));
+        if (i) steel(solid, at(i - 1), at(i));
     }
+}
+
+export function roadsideRails(elevation: Elevation) {
+    const yellow = new Color(0xffba20);
+    return tiles(guardrails, 267, (bay, batch) => {
+        const solid = batch.surface();
+        // The verge falls away below the posts. Set the top of the
+        // steel from the paved shoulder so a ditch cannot pull it down.
+        const support = (p: Pose): RailPost => {
+            const shoulder = offset(p, p.heading, -1.83 * bay.side);
+            const base = Math.max(elevation(p), elevation(shoulder) - 0.06);
+            return (out, rise) => {
+                const q = offset(p, p.heading, out * bay.side);
+                return new Vector3(q.x, base + rise, q.z);
+            };
+        };
+        const end = (at: RailPost) => {
+            solid.quad(at(-0.18, 0.36), at(0.22, 0.36), at(0.22, 0.91), at(-0.18, 0.91), yellow);
+            solid.beam(at(-0.16, 0.39), at(0.2, 0.88), 0.062, 0.062, seam, 4);
+        };
+        const a = support(bay.a), b = support(bay.b);
+        post(solid, a);
+        steel(solid, a, b);
+        if (bay.first) end(a);
+        if (bay.last) {
+            post(solid, b);
+            end(b);
+        }
+    });
 }
 
 // Both sides of the crown share the centre row and the pavement shader.

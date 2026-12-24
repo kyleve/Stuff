@@ -10,5 +10,8 @@
   {"x":-288.96,"z":-111.71,"height":2.9,"reverse":false,"face":"right"},
   {"x":-290.55,"z":-244.46,"height":2.6,"reverse":true,"face":"junction"},
   {"x":-234.81,"z":-537.98,"height":2.2,"reverse":true,"face":"left"},
+  {"x":-175.01,"z":-789.28,"height":2.67,"reverse":true,"face":"junctionRight"},
+  {"x":-145.65,"z":-918.81,"height":2.32,"reverse":true,"face":"village"},
+  {"x":-87.55,"z":-1094.5,"height":2.55,"reverse":false,"face":"junctionRight"},
   {"x":-22.06,"z":-1439.33,"height":2.8,"reverse":true,"face":"junction"}
 ]
