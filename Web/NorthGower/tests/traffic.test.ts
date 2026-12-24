@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parked, wheelPlane } from '../src/drive/car.ts';
+import { driveClock } from '../src/drive/clock.ts';
 import { drivingView } from '../src/drive/view.ts';
 import { inside, nearbyBuildings } from '../src/world/buildings.ts';
 import { locationName } from '../src/world/parking.ts';
@@ -19,6 +20,25 @@ void test('Roger Stevens and Fourth Line each go through amber and clear the cro
             assert.deepEqual(signalPhase(start + time + remaining - 0.25), { fourth, roger, remaining: 0.25 });
         }
     }
+});
+
+void test('waiting at the lights counts the parked interval, excludes the pause and never advances the car on wake', () => {
+    const clock = driveClock(500);
+    clock.frame(500);
+    clock.frame(1400);
+    clock.rest();
+    // Fourteen seconds pass with no frames before the driver opens the map.
+    clock.pause(15_400);
+    clock.resume(40_400);
+    const wake = clock.frame(40_400);
+    assert.equal(wake.dt, 0);
+    assert.equal(wake.seconds, 14.9);
+    assert.equal(signalPhase(wake.seconds).fourth, 'green');
+    clock.rest();
+    const amber = clock.frame(41_500);
+    assert.equal(amber.dt, 0);
+    assert.equal(signalPhase(amber.seconds).fourth, 'amber');
+    assert.equal(clock.frame(41_520).dt, 0.02);
 });
 
 void test('the light destination faces the intersection, and both heads on each approach are on its far side', () => {

@@ -1,4 +1,5 @@
 import { advance, parked } from './drive/car.ts';
+import { driveClock } from './drive/clock.ts';
 import { driverInput } from './drive/input.ts';
 import { sound } from './drive/sound.ts';
 import { instruments } from './hud/dial.ts';
@@ -44,8 +45,7 @@ async function drive() {
     let car = parked(home);
     let headlights = false;
     let timeout = 0;
-    let previous = 0;
-    let seconds = 0;
+    const clock = driveClock(performance.now());
     let signalTimer = 0;
     let settleSeconds = 0;
     let frame = 0;
@@ -69,14 +69,9 @@ async function drive() {
     function draw(now: number) {
         frame = 0;
         if (menu.open) return;
-        // While parked, only the signals advance. Never give the car
-        // the time spent waiting for a light when a key wakes the view.
-        const elapsed = previous ? Math.max(0, (now - previous) / 1000) : 0;
-        const dt = signalTimer ? 0 : Math.min(0.15, elapsed);
+        const { dt, seconds } = clock.frame(now);
         window.clearTimeout(signalTimer);
         signalTimer = 0;
-        previous = now;
-        seconds += elapsed;
         const controls = input.read();
         advance(car, controls, dt, road);
         const nextSignal = scene.render(car, dt, controls.backwards, headlights, seconds);
@@ -89,19 +84,22 @@ async function drive() {
         if (car.speed || controls.throttle || controls.brake) settleSeconds = 0.8;
         else settleSeconds -= dt;
         if (settleSeconds > 0) requestFrame();
-        else if (nextSignal !== undefined) signalTimer = window.setTimeout(requestFrame, Math.ceil(nextSignal * 1000));
-        else previous = 0;
+        else {
+            clock.rest();
+            if (nextSignal !== undefined) signalTimer = window.setTimeout(requestFrame, Math.ceil(nextSignal * 1000));
+        }
     }
 
     function resume() {
         menu.close();
         canvas.focus({ preventScroll: true });
-        previous = 0;
+        clock.resume(performance.now());
         engine.pause(false);
         wake();
     }
     function pause() {
         if (menu.open) return;
+        clock.pause(performance.now());
         dashboard.hidden = false;
         toast.hidden = true;
         window.clearTimeout(signalTimer);
