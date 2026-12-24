@@ -19,10 +19,11 @@ export function daylight(scene: Scene, texture: Texture, elevation: Elevation, r
     scene.fog = fog;
     const sun = new Vector3();
     const twilight = { value: 0 }, night = { value: 0 }, lamps = { value: 0 }, slope = { value: 1 };
+    const overcast = { value: 0 };
     const sky = new Mesh(new SphereGeometry(450, 36, 24), new ShaderMaterial({
         side: BackSide, depthWrite: false,
         uniforms: {
-            sky: { value: texture }, slope, twilight, night,
+            sky: { value: texture }, slope, twilight, night, overcast,
             sun: { value: sun }, horizon: { value: fog.color },
         },
         vertexShader: `
@@ -51,7 +52,7 @@ export function daylight(scene: Scene, texture: Texture, elevation: Elevation, r
     const fill = reflection.type === UnsignedByteType ? 1.85 : 1.03;
     const hemisphere = new HemisphereLight();
     scene.add(sky, hemisphere, key);
-    const tint = new Color();
+    const tint = new Color(), cloud = new Color();
     const road = new Vector3();
 
     function update(conditions: Conditions) {
@@ -60,6 +61,7 @@ export function daylight(scene: Scene, texture: Texture, elevation: Elevation, r
         twilight.value = dusk;
         night.value = dark;
         lamps.value = conditions.lamps;
+        overcast.value = conditions.overcast;
         // Align the panorama's 47.9° bright spot to the sun. Ease back to
         // broad cloud cover at dusk instead of pinching it onto the horizon.
         const scale = Math.tan(47.9 * Math.PI / 180) * Math.hypot(sun.x, sun.z) / Math.max(0.2, sun.y);
@@ -76,6 +78,17 @@ export function daylight(scene: Scene, texture: Texture, elevation: Elevation, r
         colour(hemisphere.color, 0xc4dcff, 0x97b8f7, 0x668fcc);
         colour(hemisphere.groundColor, 0x958464, 0xdd8465, 0x37304a);
         hemisphere.intensity = fill * lerp(lerp(1, 0.67, dusk), 0.4, dark);
+        if (conditions.overcast > 0) {
+            const clouds = conditions.overcast;
+            const mist = conditions.mist;
+            colour(cloud, 0xa4b5cc, 0x917d80, 0x374565);
+            fog.color.lerp(cloud, lerp(lerp(clouds, 0.94, dark), 0.93, mist));
+            fog.density = lerp(0.002 + clouds * 0.0043 + dark * 0.0018, 0.0135, mist * mist);
+            key.intensity *= lerp(1, 0.08, clouds);
+            key.color.lerp(tint.setHex(0xa0c6ff), clouds);
+            hemisphere.color.lerp(tint.setHex(0xbbcfe9), clouds * (1 - 0.88 * dark));
+            hemisphere.intensity *= 1 + clouds * (0.37 - dark * 0.2);
+        }
     }
 
     function capture(p: Point, state: ReflectedLight) {

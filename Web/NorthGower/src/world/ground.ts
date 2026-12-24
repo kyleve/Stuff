@@ -1,6 +1,8 @@
 import {
     BufferGeometry, CanvasTexture, Mesh, MeshLambertMaterial, PlaneGeometry, Vector2, Vector4,
 } from 'three';
+import type { roadMirror } from './roadMirror.ts';
+import puddles from './puddles.glsl?raw';
 import { front, rear } from '../car/dimensions.ts';
 import type { Elevation } from './elevation.ts';
 import { fields as parcels } from './fields.ts';
@@ -384,7 +386,9 @@ function terrainMesh(elevation: Elevation, distant: Elevation) {
     return { geometry, reflection: reflectedTerrain(axis, geometry), move };
 }
 
-export function ground(textures: Textures, elevation: Elevation, pipes: PipeMouth[], distant: Elevation) {
+export function ground(
+    textures: Textures, elevation: Elevation, pipes: PipeMouth[], distant: Elevation, mirror: ReturnType<typeof roadMirror>,
+) {
     const far = landCover(2048, 3800, pipes);
     const detail = 768;
     const near = landCover(detail, 110, pipes);
@@ -401,6 +405,7 @@ export function ground(textures: Textures, elevation: Elevation, pipes: PipeMout
             localMap: near.texture, regionMap: far.texture,
             localOrigin: near.centre, localSpan: near.span, regionSpan: far.span,
         })) shader.uniforms[name] = { value };
+        Object.assign(shader.uniforms, mirror.uniforms);
         shader.vertexShader = 'varying vec2 groundPoint;\n' + shader.vertexShader.replace(
             '#include <begin_vertex>', '#include <begin_vertex>\n groundPoint = (modelMatrix * vec4(position, 1.0)).xz;');
         shader.fragmentShader = pavement + shader.fragmentShader.replace(
@@ -411,7 +416,8 @@ export function ground(textures: Textures, elevation: Elevation, pipes: PipeMout
                     vec3 light = texture2D(daylight, groundPoint / 3584.0 + 0.5).rgb;
                     ${indirect}
                 #endif
-                ${sunlight}`);
+                ${sunlight}`).replace(
+            '#include <opaque_fragment>', `${puddles}\n#include <opaque_fragment>`);
     };
     const deck = new MeshLambertMaterial();
     deck.defines = { BRIDGE_DECK: 1 };

@@ -6,6 +6,7 @@ import {
 import type { Conditions } from '../drive/conditions.ts';
 import type { signalPhase } from './traffic.ts';
 import { reflectionLayer } from './layers.ts';
+import beads from '../car/beads.glsl?raw';
 import projection from './streetReflection.glsl?raw';
 
 export type ReflectionType = typeof HalfFloatType | typeof UnsignedByteType;
@@ -15,6 +16,11 @@ export interface ReflectedLight {
     beams: boolean;
     brakes: boolean;
     phase?: ReturnType<typeof signalPhase>;
+}
+
+export function lampsChanged(last: ReflectedLight | undefined, state: ReflectedLight) {
+    return last?.beams !== state.beams || last.brakes !== state.brakes
+        || last.phase?.fourth !== state.phase?.fourth || last.phase?.roger !== state.phase?.roger;
 }
 
 function buffer(type: ReflectionType) {
@@ -36,6 +42,7 @@ export function streetReflection(scene: Scene, renderer: WebGLRenderer) {
     const origin = new Vector3();
     const probe = new CubeCamera(clip.x, clip.y, back.target);
     probe.layers.enable(reflectionLayer);
+    const moisture = { value: 0 };
     let face = 0;
     let previous: ReflectedLight | undefined;
     const streetColour: { value: CubeTexture | null } = { value: null };
@@ -48,15 +55,16 @@ export function streetReflection(scene: Scene, renderer: WebGLRenderer) {
     }
     function capture(point: Vector3, state: ReflectedLight) {
         const displacement = point.distanceTo(origin);
-        const { conditions, phase } = state;
+        const { conditions } = state;
+        moisture.value = conditions.wetness;
         const last = previous?.conditions;
         const sun = conditions.sun;
         const alignment = last ? sun.x * last.sun.x + sun.y * last.sun.y + sun.z * last.sun.z : 0;
-        const immediate = last?.time !== conditions.time || alignment < 0.994 || displacement > 29;
+        const immediate = last?.time !== conditions.time || last.weather !== conditions.weather
+            || alignment < 0.994 || displacement > 29;
         // A light can change even when parked. Start the new panorama when
         // the beams actually reach the asphalt, after the housings roll up.
-        const lights = previous?.beams !== state.beams || previous.brakes !== state.brakes
-            || previous.phase?.fourth !== phase?.fourth || previous.phase?.roger !== phase?.roger;
+        const lights = lampsChanged(previous, state);
         if (lights) face = 0;
         if (!face && !immediate && !lights && alignment > 0.99995 && displacement < 10) return false;
         if (!face || immediate) previous = state;
@@ -109,6 +117,13 @@ export function streetReflection(scene: Scene, renderer: WebGLRenderer) {
     function finish(material: MeshStandardMaterial) {
         material.onBeforeCompile = shader => {
             project(shader);
+            shader.uniforms.moisture = moisture;
+            const varyings = 'varying vec3 coatPoint, coatAxis;\n';
+            shader.vertexShader = varyings + shader.vertexShader.replace('#include <begin_vertex>', `
+                #include <begin_vertex>
+                coatPoint = position;
+                coatAxis = mat3(modelMatrix)[2];`);
+            shader.fragmentShader = varyings + 'uniform float moisture;\n' + beads + shader.fragmentShader;
             // Keep the broad metallic highlight in the lacquer and use
             // the local view for its clear coat. Bare chrome and polished
             // wheels instead reflect the street directly in the metal.
@@ -116,7 +131,7 @@ export function streetReflection(scene: Scene, renderer: WebGLRenderer) {
                 vec3 eye = inverseTransformDirection(normalize(vViewPosition), viewMatrix);
                 vec3 reflectance = material.specularColorBlended * material.dfg.x + material.specularF90 * material.dfg.y;
                 #ifdef USE_CLEARCOAT
-                    vec3 face = inverseTransformDirection(geometryClearcoatNormal, viewMatrix);
+                    vec3 face = droplets(inverseTransformDirection(geometryClearcoatNormal, viewMatrix));
                     vec3 street = streetLight(eye, face, length(vViewPosition), 0.38 + 9.0 * clearcoatRoughness);
                     outgoingLight += 0.79 * material.clearcoat * (street * Fcc - clearcoatSpecularIndirect);
                     #ifndef USE_ENVMAP

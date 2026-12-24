@@ -118,6 +118,10 @@ body:has(#menu[open] #conditions-panel:not([hidden])) #view {
     touch-action: manipulation;
 }
 
+.weather label {
+    grid-column: span 3;
+}
+
 .times label:nth-child(-n+2) {
     grid-column: span 6;
     justify-content: flex-start;
@@ -194,7 +198,7 @@ body:has(#menu[open] #conditions-panel:not([hidden])) #view {
 
 @media (width < 740px) and (orientation: portrait), (width < 580px) {
     :root {
-        --sheet: min(368px, 59dvh);
+        --sheet: min(436px, 61dvh);
     }
 
     #menu:has(#conditions-panel:not([hidden])) {

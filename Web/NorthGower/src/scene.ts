@@ -17,6 +17,7 @@ import { ground } from './world/ground.ts';
 import { houses } from './world/houses.ts';
 import { lamps } from './world/lamps.ts';
 import { shadowLayer, viewLayer } from './world/layers.ts';
+import { roadMirror } from './world/roadMirror.ts';
 import { sidewalks } from './world/sidewalks.ts';
 import { signals } from './world/signals.ts';
 import { skyline } from './world/skyline.ts';
@@ -24,6 +25,7 @@ import { woodland } from './world/woodland.ts';
 import { streets } from './world/streets.ts';
 import { loadTextures } from './world/textures.ts';
 import { verges } from './world/verges.ts';
+import { weather } from './world/weather.ts';
 import { streams } from './world/water.ts';
 import { drivingHeight } from './world/walkways.ts';
 
@@ -61,11 +63,13 @@ export async function createScene(
     const view = drivingView(elevation);
     view.camera.layers.enable(viewLayer);
     const pipes = culverts(base).flat();
-    const land = ground(textures, earth, pipes, distant.ground);
+    const light = daylight(scene, textures.sky, elevation, renderer);
+    const mirror = roadMirror(renderer, scene, view.camera, light.reflection.type, textures.lawnNormal);
+    const land = ground(textures, earth, pipes, distant.ground, mirror);
     await stage('village');
     const intersection = signals(base);
-    const light = daylight(scene, textures.sky, elevation, renderer);
-    const output = cameraOutput(renderer, scene, view.camera, light);
+    const atmosphere = weather(model.chassis, textures.patches);
+    const output = cameraOutput(renderer, scene, view.camera, light, atmosphere.air);
     scene.add(woodland(distant, earth, textures.woodland, light));
     const water = streams(textures, view.camera, light);
     const street = streets(base);
@@ -76,7 +80,8 @@ export async function createScene(
         land.turf, sidewalks(textures, base), street, homes, forest(textures, base),
         campers(base), crops(textures, base), brush(textures, base), ...verges(textures, base, pipes),
     ];
-    scene.add(model.chassis, lighting.group, land.plane, land.decks, water.group, intersection.group, ...surroundings.map(s => s.group));
+    scene.add(model.chassis, lighting.group, land.plane, land.decks, water.group, intersection.group,
+        atmosphere.veil, ...surroundings.map(s => s.group));
 
     function resize() {
         const width = canvas.clientWidth, height = canvas.clientHeight;
@@ -87,6 +92,7 @@ export async function createScene(
     }
     function prepare(car: Car, { dt, backwards, seconds, conditions, preview }: DriveFrame) {
         light.update(conditions);
+        mirror.update(conditions, seconds);
         const plane = wheelPlane(car, elevation);
         const cameraMoving = view.update(car, dt, backwards, plane);
         const phase = intersection.update(car, seconds, conditions.lamps);
@@ -97,11 +103,14 @@ export async function createScene(
         model.chassis.rotation.set(plane.pitch, -car.heading, plane.roll, 'YXZ');
         const ready = model.update(car, conditions.headlights, dt, preview);
         lighting.update(car, conditions, ready);
+        const nextWeather = atmosphere.update(conditions, seconds, car, ready);
         // Keep the car out of its own reflection when the local probe refreshes.
         model.chassis.visible = false;
-        const capturing = light.capture(car, { conditions, beams: ready, brakes: car.brakes, phase });
+        const illumination = { conditions, beams: ready, brakes: car.brakes, phase };
+        const capturing = light.capture(car, illumination);
         model.chassis.visible = true;
-        return { nextSignal: phase?.remaining, cameraMoving, capturing };
+        const next = Math.min(phase?.remaining ?? Infinity, conditions.nextSky ?? Infinity, nextWeather);
+        return { next, cameraMoving, capturing, illumination };
     }
 
     // The first frame can reuse the nearby meshes and all six reflection
@@ -114,8 +123,9 @@ export async function createScene(
         view, resize, elevation,
         render(car: Car, state: DriveFrame) {
             const frame = prepare(car, state);
-            output.draw();
-            return frame;
+            mirror.capture(elevation(car) - 0.008, frame.illumination);
+            const nextMist = output.draw();
+            return { next: Math.min(nextMist, frame.next), cameraMoving: frame.cameraMoving, capturing: frame.capturing };
         },
     };
 }

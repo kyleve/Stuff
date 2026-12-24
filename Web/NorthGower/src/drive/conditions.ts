@@ -5,6 +5,18 @@ export const times = {
 };
 export type Time = keyof typeof times;
 
+export const weatherTypes = {
+    clear: 'Clear', wet: 'After rain', rain: 'Rain', fog: 'Fog',
+};
+export type Weather = keyof typeof weatherTypes;
+
+const weatherEffects = {
+    clear: { overcast: 0, wetness: 0, grip: 1, mist: 0, rain: false },
+    wet: { overcast: 0.35, wetness: 0.89, grip: 0.86, mist: 0, rain: false },
+    rain: { overcast: 0.95, wetness: 1, grip: 0.72, mist: 0.19, rain: true },
+    fog: { overcast: 0.82, wetness: 0, grip: 0.95, mist: 1, rain: false },
+};
+
 function skyAt(time: Time, elapsed: number, epoch: number) {
     switch (time) {
         case 'local': return { sun: sunAt(epoch), nextSky: Math.min(15, 60 - epoch % 60000 / 1000) };
@@ -29,6 +41,7 @@ function fade(from: number, to: number, altitude: number) {
 
 export function driveConditions() {
     let time: Time = 'local';
+    let weather: Weather = 'clear';
     let start = 0;
     let automatic = false;
     let headlights = false;
@@ -39,16 +52,18 @@ export function driveConditions() {
         const lamps = fade(4, 0, sun.altitude);
         // A driver can leave the map open through dusk. An explicit
         // command takes precedence over that missed automatic transition.
-        const lowLight = sun.altitude < 2;
+        const effects = weatherEffects[weather];
+        const lowLight = sun.altitude < 2 || effects.mist > 0;
         headlights = requested ?? (lowLight === automatic ? headlights : lowLight);
         automatic = lowLight;
-        return { time, sun, nextSky, twilight, night, lamps, headlights };
+        return { time, sun, nextSky, twilight, night, lamps, headlights, weather, ...effects };
     }
     return {
         setTime(value: Time, seconds: number) {
             time = value;
             start = seconds;
         },
+        setWeather(value: Weather) { weather = value; },
         toggleLights: (seconds: number, epoch: number) => update(seconds, epoch, !headlights),
         sample: (seconds: number, epoch: number) => update(seconds, epoch),
     };

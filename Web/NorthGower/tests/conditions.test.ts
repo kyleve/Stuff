@@ -41,6 +41,26 @@ void test('local light follows wall time by default and a manual choice holds un
     assert.equal(conditions.sample(2, midnight).headlights, true);
 });
 
+void test('rain and fog call for headlights in daylight, and surface grip follows the weather', () => {
+    const c = driveConditions();
+    c.setTime('day', 0);
+    c.setWeather('rain');
+    const rain = c.sample(1, 0);
+    assert.equal(rain.headlights, true);
+    assert.equal(rain.wetness, 1);
+    c.setWeather('wet');
+    const damp = c.sample(1, 0);
+    assert.ok(damp.grip > rain.grip && damp.grip < 1);
+    assert.equal(damp.headlights, false);
+    c.setWeather('fog');
+    assert.equal(c.sample(2, 0).headlights, true);
+    c.setWeather('clear');
+    assert.equal(c.sample(3, 0).grip, 1);
+    c.setTime('night', 3);
+    assert.equal(c.sample(4, 0).headlights, true);
+    assert.equal(c.sample(4, 0).grip, 1);
+});
+
 void test('a light switch command wins if dusk arrived while the map was open', () => {
     const conditions = driveConditions();
     const day = Date.parse('2026-12-24T20:00Z');

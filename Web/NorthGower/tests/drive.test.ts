@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import entries from '../src/world/data/entries.json' with { type: 'json' };
+import { driveConditions } from '../src/drive/conditions.ts';
 import { advance, parked, transmission, type Controls } from '../src/drive/car.ts';
 import { structures, buildings, driveEntrances, facade, inside, nearbyBuildings, onDriveway, yard } from '../src/world/buildings.ts';
 import { onWalkway } from '../src/world/walkways.ts';
@@ -12,6 +13,28 @@ import { destinations, home, laneStart } from '../src/world/starts.ts';
 
 const level = { blocked, elevation: () => 0 };
 const idle: Controls = { throttle: false, brake: false, left: false, right: false, handbrake: false };
+
+void test('slick pavement lengthens emergency stops and widens tight turns without changing dry handling', () => {
+    const settings = driveConditions();
+    const distances: number[] = [], turns: number[] = [];
+    for (const weather of ['clear', 'wet', 'rain'] as const) {
+        settings.setWeather(weather);
+        const { grip } = settings.sample(0, 0);
+        const surface = { elevation: () => 0, blocked: () => false, grip };
+        const stop = parked(home), turn = parked(home);
+        stop.speed = turn.speed = 20;
+        for (let i = 0; i < 180; i++) {
+            advance(stop, { ...idle, handbrake: true }, 1 / 60, surface);
+            if (i < 36) advance(turn, { ...idle, right: true }, 1 / 60, surface);
+        }
+        assert.equal(stop.speed, 0);
+        distances.push(stop.trip);
+        turns.push(turn.heading - home.heading);
+    }
+    const [dry, damp, rain] = distances;
+    assert.ok(dry > 13 && dry < 14 && damp > dry + 1 && rain > damp + 2);
+    assert.ok(turns[0] > turns[1] && turns[1] > turns[2] && turns[2] > 0.23);
+});
 
 void test('the start faces the northern bend of Michelangelo Court in the right lane', () => {
     const centre = nearestRoad(home);

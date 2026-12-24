@@ -129,7 +129,8 @@ test('the destination picker updates the street and panorama links after a jump'
     expect(errors).toEqual([]);
 });
 
-test('the street and Stevens Creek render without floating-point colour attachments', async ({ page }) => {
+test('wet pavement and Stevens Creek render without floating-point colour attachments', async ({ page }) => {
+    const errors = trackErrors(page);
     // Mobile WebGL 2 contexts can expose float textures for sampling but
     // reject them as render targets for the car or water reflections.
     await page.addInitScript(() => {
@@ -147,8 +148,19 @@ test('the street and Stevens Creek render without floating-point colour attachme
     await page.goto('/');
     await waitForDrive(page);
     expect(await error()).toBe(0);
+    await page.keyboard.press('t');
+    await page.getByRole('radio', { name: 'Night' }).check();
+    await page.getByRole('radio', { name: 'Rain', exact: true }).check();
     await page.keyboard.press('m');
     await page.getByLabel('Choose a destination').selectOption('Stevens Creek');
     await expect(page.locator('#street')).toHaveText('Stevens Creek');
     expect(await error()).toBe(0);
+    await page.keyboard.press('t');
+    await expect(page.getByRole('radio', { name: 'Rain', exact: true })).toBeChecked();
+    await page.getByRole('radio', { name: 'After rain' }).check();
+    await page.getByRole('radio', { name: 'Clear' }).check();
+    await page.keyboard.press('t');
+    await expect(page.getByRole('dialog')).toBeHidden();
+    expect(await error()).toBe(0);
+    expect(errors).toEqual([]);
 });

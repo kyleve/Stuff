@@ -20,6 +20,8 @@ The game starts with a side view of the GT parked on Michelangelo Court. Drag to
 
 Tap the sunset icon or press **T** to pause and preview conditions. Pick **Day**, **Dusk** or **Night** to hold the light steady. **Sunset drive** runs from late afternoon into night over three minutes of driving time. The sunset and signals pause together, while the local clock follows real time. Select Sunset drive again to replay it. Lights come on at twilight. **H** overrides the car’s lamps until the next change in visibility.
 
+**Rain** puts moving drops, tyre spray and a reflective film on the road. **After rain** keeps the puddles with better grip. **Fog** brings low banks of mist across the fields. Rain and fog switch on the headlights automatically. Allow more room to brake on wet stretches.
+
 ![Blue and ivory GT on Michelangelo Court with a radar and street name at lower left, and speed and gear at lower right](docs/screenshots/drive.jpg)
 
 | Control | Action |

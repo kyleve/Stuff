@@ -4,6 +4,8 @@ import {
 } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { Lighting } from './world/daylight.ts';
+import type { Air } from './world/weather.ts';
+import mist from './mist.glsl?raw';
 import occlusion from './occlusion.glsl?raw';
 import glare from './glare.glsl?raw';
 import display from './display.glsl?raw';
@@ -39,10 +41,12 @@ function scatter(source: WebGLRenderTarget, highlights: boolean, light: Lighting
 
 // Only apply contact shadows and lens effects to the driver's view.
 // Reflections and the car's environment probe need the unprocessed light.
-export function cameraOutput(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, light: Lighting) {
+export function cameraOutput(
+    renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, light: Lighting, air: Air,
+) {
     const samples = samplesForFrame(renderer);
     if (!samples) {
-        return { resize() {}, draw: () => renderer.render(scene, camera) };
+        return { resize() {}, draw() { renderer.render(scene, camera); return Infinity; } };
     }
     const depth = new DepthTexture(1, 1);
     const frame = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthTexture: depth, samples });
@@ -61,9 +65,9 @@ export function cameraOutput(renderer: WebGLRenderer, scene: Scene, camera: Pers
         uniforms: common,
     }));
     const output = new FullScreenQuad(new ShaderMaterial({
-        vertexShader, fragmentShader: display, depthTest: false, depthWrite: false,
+        vertexShader, fragmentShader: display.replace('#include <mist>', mist), depthTest: false, depthWrite: false,
         uniforms: {
-            ...common, sun: { value: light.sun }, twilight: light.twilight,
+            ...common, ...air, sun: { value: light.sun }, twilight: light.twilight,
             horizon: { value: light.fog.color }, viewToWorld: { value: camera.matrixWorld },
             radiance: { value: frame.texture }, shade: { value: shade.texture },
             glow: { value: glow.target.texture }, halo: { value: halo.target.texture },
@@ -88,6 +92,7 @@ export function cameraOutput(renderer: WebGLRenderer, scene: Scene, camera: Pers
             halo.pass.render(renderer);
             renderer.setRenderTarget(null);
             output.render(renderer);
+            return air.mist.value > 0 ? 0.12 : Infinity;
         },
     };
 }

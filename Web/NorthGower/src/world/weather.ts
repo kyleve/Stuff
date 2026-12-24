@@ -1,0 +1,76 @@
+import {
+    InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, PlaneGeometry, ShaderMaterial, Vector2,
+    type Group, type Texture,
+} from 'three';
+import { front, rear } from '../car/dimensions.ts';
+import type { Car } from '../drive/car.ts';
+import type { Conditions } from '../drive/conditions.ts';
+import { viewLayer } from './layers.ts';
+import { randomAt } from './random.ts';
+import sprayShader from './spray.glsl?raw';
+import vertexShader from './precipitation.glsl?raw';
+
+export function weather(chassis: Group, patches: Texture) {
+    // One quad per drop. Seed a repeating volume in world coordinates
+    // and wrap around the camera so driving through it produces parallax.
+    const quad = new PlaneGeometry();
+    const geometry = new InstancedBufferGeometry();
+    geometry.setIndex(quad.index);
+    geometry.setAttribute('position', quad.getAttribute('position'));
+    const random = randomAt({ x: 0, z: 0 });
+    const seeds = Float32Array.from({ length: 6800 * 4 }, () => random());
+    geometry.setAttribute('seed', new InstancedBufferAttribute(seeds, 4));
+    const air = {
+        worldToCar: { value: new Matrix4() }, seconds: { value: 0 }, beams: { value: false },
+        roadOrigin: { value: chassis.position }, mist: { value: 0 }, hazeMap: { value: patches },
+    };
+    const speed = { value: 0 };
+    const fragmentShader = `
+        varying vec2 drop;
+        varying vec4 tint;
+        void main() {
+            float a = 1.0 - smoothstep(0.04, 0.25, dot(drop, drop));
+            gl_FragColor = vec4(tint.rgb, tint.a * a);
+            #include <colorspace_fragment>
+        }`;
+    const wetness = { value: 0 }, tailLights = { value: false };
+    const uniforms = {
+        ...air, speed, wetness, tailLights, frontWheel: { value: new Vector2(front.track / 2, front.z) },
+        rearWheel: { value: new Vector2(rear.track / 2, rear.z) },
+    };
+    function particles(buffer: InstancedBufferGeometry, vertex: string) {
+        const material = new ShaderMaterial({
+            uniforms, transparent: true, depthWrite: false, fragmentShader, vertexShader: vertex,
+        });
+        const mesh = new Mesh(buffer, material);
+        mesh.frustumCulled = false;
+        mesh.layers.set(viewLayer);
+        mesh.renderOrder = 6;
+        return mesh;
+    }
+    const veil = particles(geometry, vertexShader);
+    const plume = new InstancedBufferGeometry();
+    plume.setIndex(quad.index);
+    plume.setAttribute('position', quad.getAttribute('position'));
+    plume.setAttribute('seed', geometry.getAttribute('seed'));
+    plume.instanceCount = 560;
+    const spray = particles(plume, sprayShader);
+    chassis.add(spray);
+
+    function update(conditions: Conditions, seconds: number, car: Car, ready: boolean) {
+        wetness.value = conditions.wetness;
+        tailLights.value = conditions.headlights;
+        spray.visible = wetness.value > 0 && Math.abs(car.speed) > 3 && !car.offRoad;
+        veil.visible = conditions.rain;
+        air.mist.value = conditions.mist;
+        air.seconds.value = seconds;
+        air.beams.value = ready;
+        speed.value = car.speed;
+        chassis.updateMatrix();
+        air.worldToCar.value.copy(chassis.matrix).invert();
+        return veil.visible ? 1 / 30 : Infinity;
+    }
+    return { veil, air, update };
+}
+
+export type Air = ReturnType<typeof weather>['air'];

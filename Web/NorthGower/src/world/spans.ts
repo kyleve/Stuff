@@ -2,6 +2,7 @@ import { Color, Mesh, Vector3, type Material } from 'three';
 import { bridges, deckHeight, railOffset, railRange, type Bridge } from './bridges.ts';
 import { Faces } from './geometry.ts';
 import type { Elevation } from './elevation.ts';
+import { reflectionLayer, shadowLayer, viewLayer } from './layers.ts';
 import { randomAt } from './random.ts';
 import { guardrails } from './highways.ts';
 import { clamp, offset, type Pose } from './roads.ts';
@@ -190,6 +191,11 @@ export function spans(material: Material, textures: Textures) {
     }
     const group = batch.group();
     const deck = new Mesh(tops.geometry(), material);
+    // Only the asphalt samples the road mirror. The railings and
+    // abutments stay on layer zero so the mirror can still see them.
+    deck.layers.set(viewLayer);
+    deck.layers.enable(reflectionLayer);
+    deck.layers.enable(shadowLayer);
     deck.receiveShadow = deck.castShadow = true;
     group.add(deck);
     return group;

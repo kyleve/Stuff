@@ -1,5 +1,5 @@
 varying vec2 groundPoint;
-uniform sampler2D patches, wear, gravel, relief, lawn, lawnNormal, localMap, regionMap, fields, paint;
+uniform sampler2D patches, wear, gravel, relief, lawn, roadDetail, localMap, regionMap, fields, paint;
 uniform highp usampler2D laneIndex;
 uniform sampler2D laneGeometry, daylight, yards;
 uniform vec2 localOrigin;
@@ -7,7 +7,12 @@ uniform float localSpan, regionSpan;
 uniform vec4 chassis, wheels;
 uniform float axle;
 vec3 surfaceRelief;
-float sheen;
+uniform float wetness, roadLevel, seconds;
+uniform vec3 driverEye;
+uniform mat4 roadProjection;
+uniform bool raining;
+float sheen, pool, lanePaint;
+vec2 ripples;
 
 struct Lane {
     vec2 lines;
@@ -173,7 +178,7 @@ vec3 surfaceColor(vec2 p) {
     vec4 lot = texture2D(yards, (p + offset * 2.1) / 3584.0 + 0.5);
     vec2 sod = p / 3.59;
     vec3 grass = texture2D(lawn, sod).rgb;
-    vec2 bladesNormal = texture2D(lawnNormal, sod).xy - 0.5;
+    vec2 bladesNormal = wetness > 0.0 ? (rocks.rg - 0.5) * 0.49 : texture2D(roadDetail, sod).xy - 0.5;
     vec3 field = texture2D(lawn, twist / 53.0).rgb;
     // A high near-infrared response suggests vigorous grass. Keep
     // broad patches of drier sod among the healthier, cooler greens.
@@ -264,5 +269,13 @@ vec3 surfaceColor(vec2 p) {
     pavement = mix(pavement, verge * (0.62 + 0.61 * value), 0.84 * loose * (1.0 - sport));
     float shade = max(0.12, mask.g * mask.g) * contact(p);
     sheen = shade * paved * (0.861 + 0.29 * track - 0.51 * mask.b + 0.82 * seal);
+    if (wetness > 0.0) {
+        pool = clamp(0.42 + 0.46 * track + weather * 4.4 - stain * 4.3 + chips * 0.68
+            + splits * 0.62 + seal * 0.49, 0.0, 1.0);
+        ripples = grain + vec2(stain, weather) * vec2(0.19, 0.28);
+        lanePaint = max(lines.r, lines.g);
+        pavement *= mix(1.0, mix(0.32, 0.9, lanePaint), wetness);
+        ground *= 1.0 - 0.19 * wetness;
+    }
     return mix(ground, pavement, paved) * shade;
 }

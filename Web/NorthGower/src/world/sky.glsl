@@ -1,5 +1,5 @@
 uniform sampler2D sky;
-uniform float slope, twilight, night;
+uniform float slope, twilight, night, overcast;
 uniform vec3 sun, horizon;
 varying vec3 direction;
 
@@ -46,6 +46,13 @@ void main() {
     }
     vec3 disc = mix(vec3(32.0, 30.0, 26.0), vec3(12.0, 4.2, 1.0), twilight);
     c += disc * smoothstep(0.999977, 0.999995, dot(d, sun));
+    if (overcast > 0.0) {
+        vec3 grey = mix(vec3(0.46, 0.55, 0.68), vec3(0.15, 0.2, 0.3), 1.0 - exp(-a * 3.7));
+        grey *= 1.06 - 0.45 * twilight;
+        vec3 cloudBank = mix(vec3(0.079, 0.105, 0.16), vec3(0.008, 0.016, 0.04), 1.0 - exp(-a * 6.1));
+        grey = mix(grey, cloudBank, night) * (1.28 - cloud * 0.44);
+        c = mix(c, grey, mix(overcast, 0.94, night));
+    }
     float clear = mix(smoothstep(-0.016, 0.125, d.y), smoothstep(-0.058, 0.033, d.y), twilight);
     gl_FragColor = vec4(mix(horizon, c, clear), 1.0);
     #include <colorspace_fragment>

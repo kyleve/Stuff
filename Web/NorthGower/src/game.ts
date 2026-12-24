@@ -56,9 +56,15 @@ async function drive() {
     let wakeTimer = 0;
     let settleSeconds = 0;
     let frame = 0;
-    const syncConditions = conditionControls(time => {
-        settings.setTime(time, clock.seconds(performance.now()));
-        requestFrame();
+    const syncConditions = conditionControls({
+        selectTime(time) {
+            settings.setTime(time, clock.seconds(performance.now()));
+            requestFrame();
+        },
+        selectWeather(weather) {
+            settings.setWeather(weather);
+            requestFrame();
+        },
     });
 
     function message(text: string) {
@@ -88,8 +94,8 @@ async function drive() {
         const conditions = settings.sample(seconds, epoch);
         if (syncConditions(conditions, epoch)) settleSeconds = 0.8;
         const controls = input.read();
-        if (!preview) advance(car, controls, dt, road);
-        const { nextSignal, cameraMoving, capturing } = scene.render(car, {
+        if (!preview) advance(car, controls, dt, { ...road, grip: conditions.grip });
+        const { next, cameraMoving, capturing } = scene.render(car, {
             dt: preview ? 0 : dt, seconds, conditions, preview, backwards: controls.backwards,
         });
         if (preview) {
@@ -108,7 +114,6 @@ async function drive() {
         if (settleSeconds > 0 || cameraMoving || capturing) requestFrame();
         else {
             clock.rest();
-            const next = Math.min(nextSignal ?? Infinity, conditions.nextSky ?? Infinity);
             if (Number.isFinite(next)) wakeTimer = window.setTimeout(requestFrame, Math.ceil(next * 1000));
         }
     }

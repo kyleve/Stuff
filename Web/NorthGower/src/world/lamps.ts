@@ -63,7 +63,7 @@ export function lamps(chassis: Group, camera: Camera, streets: Set<Fixture>, hom
     const nearby: Fixture[] = [];
     const eye = new Vector3();
 
-    function update(car: Car, { lamps, headlights }: Conditions, ready: boolean) {
+    function update(car: Car, { lamps, headlights, wetness }: Conditions, ready: boolean) {
         // Three specializes every lit shader for the number of light
         // sources. Keep the pool attached and dim unused lamps to zero
         // so the first sunset or press of H never recompiles the village.
@@ -97,7 +97,7 @@ export function lamps(chassis: Group, camera: Camera, streets: Set<Fixture>, hom
             bulb.position.copy(position);
             bulb.scale.y = porch ? 1.23 : 0.53;
             glow.position.copy(position).lerp(camera.position, 0.009);
-            glow.scale.setScalar(porch ? 3.03 : 7.33);
+            glow.scale.setScalar(porch ? 3.03 : 7.33 + wetness * 3.37);
             glow.material.opacity = lamps * (porch ? 0.96 : 1.49);
         });
         spill.forEach((light, i) => {

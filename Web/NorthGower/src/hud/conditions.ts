@@ -1,4 +1,4 @@
-import { times, type Conditions, type Time } from '../drive/conditions.ts';
+import { times, weatherTypes, type Conditions, type Time, type Weather } from '../drive/conditions.ts';
 import { villageTime } from '../world/sun.ts';
 
 function choices<T extends string>(name: string, labels: Record<T, string>, select: (value: T) => void) {
@@ -9,7 +9,10 @@ function choices<T extends string>(name: string, labels: Record<T, string>, sele
     }
 }
 
-export function conditionControls(selectTime: (time: Time) => void) {
+export function conditionControls({ selectTime, selectWeather }: {
+    selectTime: (time: Time) => void;
+    selectWeather: (weather: Weather) => void;
+}) {
     const clock = document.querySelector<HTMLElement>('#local-time')!;
     const time = document.querySelector<HTMLElement>('#time')!;
     const headlights = document.querySelector('#headlights')!;
@@ -17,6 +20,7 @@ export function conditionControls(selectTime: (time: Time) => void) {
     const beams = document.querySelector<HTMLElement>('#beams')!;
     const instruments = document.querySelector<HTMLElement>('#instruments')!;
     choices('time', times, selectTime);
+    choices('weather', weatherTypes, selectWeather);
     let minute = -1;
     let preset: Time | undefined;
 

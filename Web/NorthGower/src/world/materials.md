@@ -31,6 +31,12 @@ The [sky shader](sky.glsl) maps the bright spot in the panorama at longitude fra
 
 On devices supporting multisampled floating-point render targets, the [driver's camera](../cameraOutput.ts) keeps the scene in linear light. It adds contact shadows, distance haze in the direction of the sun and a small amount of glare spread from the brightest surfaces. Only the [final display pass](../display.glsl) compresses the highlights for the screen. Other devices draw directly to the antialiased canvas.
 
+## Rain and fog
+
+[Rain](weather.ts) wraps a fixed field of drops around the camera. The streaks follow the projected velocity of the rain relative to the moving GT. The [haze pass](../mist.glsl) samples between the eye and the visible surface for moving banks of mist and headlight scatter. Devices without the display pass still get distance fog, headlights and precipitation.
+
+[Water on the asphalt](puddles.glsl) darkens the surface between road markings. The [road mirror](roadMirror.ts) uses a plane through the current road height. The pavement shader samples it at several offsets along the reflection, varying the spread with wear, wheel paths and rain. Slopes and changes of grade make this an approximation. The mirror omits ground, precipitation and creek water. It replaces the lawn normal texture while wet to stay within the WebGL 2 sampler budget. The dry road skips the extra render.
+
 ## Moving shadows
 
 The [sun](daylight.ts) fits two shadow maps to the driving camera and blends between them. The inner cascade gives the tyres, lamps and vegetation finer shadows. The outer cascade carries them down the road to 88 m. The [car](../car/shadows.ts) casts a simplified shadow for each moving group. Only the sun sees these meshes on layer 2. The driver sees the full geometry. Keep the [ground and wall](indirect.glsl) transition inside the outer cascade's fade so the baked shadows take over smoothly. The bake is directional. As the sun moves away from the original light, retain the diffuse occlusion and fade out those fixed shadows.

@@ -4,6 +4,7 @@ uniform vec3 sun, horizon;
 uniform float twilight;
 uniform vec2 clipPlanes;
 varying vec2 coord;
+#include <mist>
 
 float ambient(float distance) {
     if (distance > 92.0) return 1.0;
@@ -33,7 +34,8 @@ vec3 aerialPerspective(vec3 light, vec3 ray, float d) {
     float distance = min(d * length(ray), 480.0);
     float haze = 1.0 - exp(-distance * (0.000275 + 0.00065 * scatter));
     vec3 colour = mix(vec3(0.49, 0.61, 0.77), vec3(1.0, 0.88, 0.67), scatter);
-    return mix(light, mix(colour, horizon, twilight), haze);
+    vec3 result = mix(light, mix(colour, horizon, twilight), haze);
+    return mist > 0.0 ? mistAlong(result, direction, distance) : result;
 }
 
 void main() {
