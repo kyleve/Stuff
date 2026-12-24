@@ -1,67 +1,134 @@
 import { Color, Mesh, Vector3, type Material } from 'three';
-import { bridges, deckHeight, type Bridge } from './bridges.ts';
+import { bridges, deckHeight, railOffset, type Bridge } from './bridges.ts';
 import { Faces } from './geometry.ts';
-import { offset } from './roads.ts';
+import { clamp, offset } from './roads.ts';
 import { Batch } from './tiles.ts';
 import type { Textures } from './textures.ts';
 
-function local(bridge: Bridge) {
-    return (across: number, along: number, rise = 0) => {
-        const p = offset(bridge, bridge.heading, across, along);
-        return new Vector3(p.x, deckHeight(bridge, across, along) + rise, p.z);
+const zinc = new Color(0xaeb5b9), edge = new Color(0x687079), bright = new Color(0xd3d4cf);
+const green = new Color(0x285648), cap = new Color(0x56927d), seam = new Color(0x393736);
+const concrete = new Color(1.76, 1.67, 1.61), shadow = new Color(0x473e37);
+
+function frame(b: Bridge, batch: Batch, textures: Textures) {
+    const half = b.length / 2;
+    const solid = batch.surface(), walls = batch.surface(textures.concrete);
+    const v = (x: number, z: number, rise = 0) => {
+        const p = offset(b, b.heading, x, z);
+        return new Vector3(p.x, deckHeight(b, x, clamp(z, -half, half)) + rise, p.z);
     };
+    // Square sections keep the thin sunlit top edge of the steelwork
+    // separate from the darker web, even at driving distance.
+    const bar = (x: number, from: number, to: number, width: number, base: number, top: number, colour: Color) => {
+        const lo = x - width / 2, hi = x + width / 2;
+        const face = (u: number, a: number, w: number, c: number) =>
+            solid.quad(v(u, a, base), v(w, c, base), v(w, c, top), v(u, a, top), colour, 1, 1, 0.71);
+        face(lo, from, hi, from);
+        face(hi, from, hi, to);
+        face(hi, to, lo, to);
+        face(lo, to, lo, from);
+        solid.quad(v(lo, from, top), v(hi, from, top), v(hi, to, top), v(lo, to, top), colour);
+    };
+    return { b, v, bar, solid, walls, half };
 }
 
-// Both sides of the crown share the centre row. Reuse the terrain
-// material so lane paint, wheel shadows and patches carry onto the deck.
+type Frame = ReturnType<typeof frame>;
+
+function railing({ b, half, v, solid, bar, walls }: Frame, side: number) {
+    const pickets = b.rail === 'picket';
+    const top = pickets ? 0.19 : b.rail === 'parapet' ? 0.73 : b.rail === 'twin' ? 0.55 : 0.16;
+    const levels = pickets ? [0.31, 1.08] : b.rail === 'parapet' ? [0.94] :
+        b.rail === 'open' ? [0.33, 0.57, 0.81, 1.05] : b.rail === 'twin' ? [0.77, 1.08] : [0.47, 0.76, 1.05];
+    const x = railOffset(b, side, 0);
+    const n = Math.ceil(b.length / (pickets ? 1.78 : 2.35));
+    const rail = pickets ? green : zinc;
+    for (let i = 0; i <= n; i++) {
+        const start = i * b.length / n - half;
+        const end = (i + 1) * b.length / n - half;
+        const terminal = i === 0 || i === n;
+        const width = terminal && pickets ? 0.18 : 0.072;
+        bar(x, start - width, start + width, width * 1.8, top - 0.03, 1.08, pickets ? green : edge);
+        bar(x, start - 0.13, start + 0.13, 0.24, top, top + 0.038, rail);
+        if (terminal) {
+            bar(x, start - 0.03, start + 0.03, 0.38, 0, top, edge);
+            if (pickets) {
+                bar(x, start - 0.25, start + 0.25, 0.44, -0.02, 0.99, new Color(0x958f81));
+                bar(x, start - 0.29, start + 0.29, 0.51, 0.99, 1.07, bright);
+            }
+        }
+        if (i === n) break;
+        const lo = x - 0.19, hi = x + 0.19;
+        const tint = concrete.clone().multiplyScalar(0.84 + 0.14 * Math.sin(i * 4.33));
+        for (const u of [lo, hi]) {
+            walls.quad(v(u, start, -0.04), v(u, end, -0.04), v(u, end, top), v(u, start, top), tint, 0.68, 0.2, 0.73);
+        }
+        solid.quad(v(lo, start, top), v(hi, start, top), v(hi, end, top), v(lo, end, top), new Color(0xbcb6a9));
+        bar(x, start, start + 0.014, 0.386, 0.01, top + 0.002, edge);
+        if (pickets) {
+            const count = Math.ceil((end - start) / 0.158);
+            for (let j = 1; j < count; j++) {
+                const z = start + j * (end - start) / count;
+                bar(x, z - 0.019, z + 0.019, 0.038, 0.31, 1.08, green);
+            }
+            bar(x, start, end, 0.164, 1.105, 1.144, cap);
+        }
+        for (const y of levels) {
+            const h = pickets ? 0.04 : levels.length > 2 ? 0.049 : 0.072;
+            const centre = x - side * (pickets ? 0.02 : 0.08);
+            bar(centre, start, end, 0.114, y - h, y + h, rail);
+            if (!pickets) {
+                const lip = centre - side * 0.057;
+                solid.beam(v(lip, start + 0.04, y), v(lip - side * 0.017, start + 0.04, y), 0.022, 0.019, edge);
+            }
+        }
+    }
+}
+
+// Folded highway guardrail on the approach, with buried posts so the
+// end of the deck can meet a sloping ditch bank.
+function guard({ b, v, solid, half }: Frame, side: number, direction: number) {
+    const run = direction < 0 ? b.approach : b.exit;
+    if (!run) return;
+    const n = Math.ceil(run / 2.05);
+    const at = (i: number, x: number, y: number) => {
+        const z = direction * (half + run * i / n);
+        return v(railOffset(b, side, z) + side * x, z, y - 0.075 * i / n);
+    };
+    const folds = [0.015, -0.081, -0.023, -0.081, 0.015];
+    for (let i = 0; i <= n; i++) {
+        solid.beam(at(i, 0.066, -1.36), at(i, 0.066, 0.76), 0.078, 0.078, edge, 4);
+        solid.beam(at(i, -0.03, 0.62), at(i, -0.071, 0.62), 0.026, 0.026, bright);
+        if (!i) continue;
+        for (let j = 1; j < folds.length; j++) {
+            const p = (k: number, f: number) => at(k, folds[f], 0.45 + f * 0.083);
+            solid.quad(p(i - 1, j - 1), p(i, j - 1), p(i, j), p(i - 1, j), j % 2 ? edge : zinc);
+        }
+    }
+}
+
+// Both sides of the crown share the centre row and the pavement shader.
 export function spans(material: Material, textures: Textures) {
     const tops = new Faces();
     const batch = new Batch();
-    const solid = batch.surface();
-    const walls = batch.surface(textures.concrete);
-    const zinc = new Color(0xb9bec1), edge = new Color(0x73777a);
-    const concrete = new Color(1.88, 1.94, 2.06), shadow = new Color(0x473e37);
-    const endMark = new Color(0xffb328);
     for (const b of bridges) {
-        const v = local(b), half = b.length / 2;
+        const bridge = frame(b, batch, textures);
+        const { half, solid, walls, v } = bridge;
+        const count = Math.ceil(b.length / 2.4);
         for (const side of [-1, 1]) {
             const outer = side < 0 ? -b.left : b.right;
-            const lane = side * (b.width / 2 + 0.48);
-            const at = (z: number) => v(outer, z);
-            const count = Math.ceil(b.length / 2.4);
+            const a = Math.min(0, outer), c = Math.max(0, outer);
             for (let i = 0; i < count; i++) {
                 const start = b.length * i / count - half;
                 const end = b.length * (i + 1) / count - half;
-                const a = Math.min(0, outer), c = Math.max(0, outer);
                 tops.quad(v(a, start), v(c, start), v(c, end), v(a, end), zinc);
-                walls.quad(v(outer, start, -0.73), v(outer, end, -0.73), at(end), at(start),
+                walls.quad(v(outer, start, -0.73), v(outer, end, -0.73), v(outer, end), v(outer, start),
                     concrete, 1.02, 0.33, 0.31);
                 solid.quad(v(a, start, -0.73), v(c, start, -0.73), v(c, end, -0.73), v(a, end, -0.73), shadow);
-                const curb = (x: number) => {
-                    const lo = x - 0.19, hi = x + 0.19;
-                    const top = 0.48;
-                    for (const u of [lo, hi]) {
-                        walls.quad(v(u, start, -0.07), v(u, end, -0.07), v(u, end, top), v(u, start, top),
-                            concrete, 1.1, 0.26, 0.61);
-                    }
-                    solid.quad(v(lo, start, top), v(hi, start, top), v(hi, end, top), v(lo, end, top), zinc);
-                    const post = (z: number) => {
-                        solid.beam(v(x, z, top), v(x, z, 0.98), 0.069, 0.061, edge, 4);
-                        solid.beam(v(x, z, top), v(x, z, top + 0.038), 0.14, 0.14, zinc, 4);
-                    };
-                    post(start);
-                    if (i === count - 1) post(end);
-                    for (const y of [0.64, 0.97]) {
-                        solid.beam(v(x, start, y), v(x, end, y), 0.069, 0.069, zinc, 5);
-                    }
-                    for (const z of [start, end]) {
-                        if (Math.abs(z) < half - 0.01) continue;
-                        solid.quad(v(lo, z), v(hi, z), v(hi, z, top), v(lo, z, top), edge);
-                        solid.beam(v(x, z, 0.78), v(x, z, 0.89), 0.071, 0.071, endMark, 6);
-                    }
-                };
-                curb(lane);
-                if (Math.abs(outer - lane) > 1.1) curb(outer - 0.19 * side);
+            }
+            railing(bridge, side);
+            for (const direction of [-1, 1]) {
+                guard(bridge, side, direction);
+                const z = (half - 0.69) * direction;
+                solid.quad(v(a, z, 0.012), v(c, z, 0.012), v(c, z + 0.064, 0.012), v(a, z + 0.064, 0.012), seam);
             }
             const z = (half - 1.7) * side;
             for (const along of [z, z + 1.03 * side]) {

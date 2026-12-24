@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { advance, parked, wheelPlane } from '../src/drive/car.ts';
 import { buildings, inside, nearbyBuildings, onDriveway } from '../src/world/buildings.ts';
-import { bridges, deckAt } from '../src/world/bridges.ts';
+import { bridges, deckAt, railOffset } from '../src/world/bridges.ts';
 import { creekStart, locationName } from '../src/world/locations.ts';
 import { openWater, waterwayAt } from '../src/world/waterways.ts';
 import { culverts, pipeInset } from '../src/world/drainage.ts';
@@ -11,7 +11,7 @@ import { terrain } from '../src/world/elevation.ts';
 import { fieldRows, fields } from '../src/world/fields.ts';
 import { blocked, hydro, lamps, trees } from '../src/world/neighbourhood.ts';
 import { grocery, inParkingLot, storeLot } from '../src/world/parking.ts';
-import { bearing, distance, home, mix, nearestRoad, nearPavement, offset, segments } from '../src/world/roads.ts';
+import { bearing, distance, home, merges, mix, nearestRoad, nearPavement, offset, segments } from '../src/world/roads.ts';
 import { climbers, flagpole, fromSchool, goals, hoops, schoolLot, schoolSign } from '../src/world/schoolSite.ts';
 import { drivingHeight, onWalkway, walkways } from '../src/world/walkways.ts';
 
@@ -86,7 +86,9 @@ void test('all seven spans carry the car over a channel that continues on either
         assert.equal(deckAt(bridge), ground(bridge));
         assert.ok(ground(bridge) - earth(bridge) > 2);
         for (const side of [-1, 1]) {
-            assert.ok(blocked(offset(bridge, bridge.heading, side * (bridge.width / 2 + 0.48))));
+            for (const z of [-bridge.length / 2 - bridge.approach, 0, bridge.length / 2 + bridge.exit]) {
+                assert.ok(blocked(offset(bridge, bridge.heading, railOffset(bridge, side, z), z)));
+            }
             const across = side < 0 ? -bridge.left - 2 : bridge.right + 2;
             let width = 0;
             for (let d = -bridge.length / 2; d < bridge.length / 2; d++) {
@@ -97,6 +99,22 @@ void test('all seven spans carry the car over a channel that continues on either
                 width++;
             }
             assert.ok(width >= 4, JSON.stringify(bridge));
+        }
+    }
+});
+
+void test('the merging lane over Taylor Creek stays paved and clear to the taper', () => {
+    const { points } = merges.find(lane => lane.name === 'Prince of Wales Drive')!;
+    for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1], b = points[i], heading = bearing(a, b);
+        for (let s = 0; s < distance(a, b); s += 0.5) {
+            const p = offset(a, heading, 0, s);
+            for (const x of [-1.35, 0, 1.35]) {
+                const q = offset(p, heading, x);
+                assert.ok(nearPavement(q) && !blocked(q) && !onWalkway(q), JSON.stringify(q));
+            }
+            const plane = wheelPlane({ ...p, heading }, elevation);
+            assert.ok(Math.abs(plane.pitch) < 0.09 && Math.abs(plane.roll) < 0.09, JSON.stringify(p));
         }
     }
 });

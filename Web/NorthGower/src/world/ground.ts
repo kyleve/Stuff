@@ -9,7 +9,9 @@ import { playAreas, schoolLot, schoolPaving } from './schoolSite.ts';
 import { parkingLots } from './parking.ts';
 import { trees } from './neighbourhood.ts';
 import { ditches, type PipeMouth } from './drainage.ts';
-import { bulbRadius, bulbs, distance, offset, roads, segments, separationSquared, type Point, type Pose } from './roads.ts';
+import {
+    bearing, bulbRadius, bulbs, distance, merges, nearestRoad, offset, paving, roads, segments, separationSquared, type Point, type Pose,
+} from './roads.ts';
 import { canvas, type Textures } from './textures.ts';
 import { waterways } from './waterways.ts';
 import { spans } from './spans.ts';
@@ -85,7 +87,7 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
         ctx.lineJoin = 'round';
         function streetLayer(overhang: number) {
             ctx.strokeStyle = ctx.fillStyle = overhang ? '#00ffff' : '#ffff00';
-            for (const road of roads) {
+            for (const road of paving) {
                 path(road.points);
                 ctx.lineWidth = road.width + overhang;
                 ctx.stroke();
@@ -199,6 +201,23 @@ function landCover(size: number, span: number, pipes: PipeMouth[]) {
     return { texture, centre, draw, span };
 }
 
+// A merging lane tapers into the through lane. Mark the old shoulder
+// with dashes until there is no longer room for two cars side by side.
+const mergeLines = merges.map(({ name, width, points }) => {
+    const outside: Point[] = [], inside: Point[] = [], divider: Point[] = [];
+    for (const [i, v] of points.entries()) {
+        const heading = bearing(points[i - 1] ?? v, points[i + 1] ?? v);
+        const edge = offset(v, heading, width / 2 - 0.24);
+        outside.push(edge);
+        const centre = nearestRoad(offset(v, heading, -width / 2));
+        if (centre.road.name !== name) continue;
+        const border = offset(centre, centre.heading, centre.road.width / 2 - 0.39);
+        inside.push(border);
+        if (distance(edge, border) > 1.64) divider.push(offset(border, centre.heading, -0.39));
+    }
+    return { outside, inside, divider };
+});
+
 // Paint on the road's surface. A separate strip of geometry would cut
 // through the hills on long straights or hover over the dips.
 function roadPaint(size: number, span: number) {
@@ -225,7 +244,7 @@ function roadPaint(size: number, span: number) {
             ctx.lineWidth = road.width - 0.925;
             ctx.stroke();
             ctx.strokeStyle = '#ff0000';
-            const double = road.name === 'Prince of Wales Drive' || road.name === 'Fourth Line Road';
+            const double = road.name === 'Prince of Wales Drive' || road.name === 'Fourth Line Road' || road.name === 'Roger Stevens Drive';
             ctx.lineWidth = double ? 0.365 : 0.133;
             ctx.stroke();
             if (double) {
@@ -233,6 +252,19 @@ function roadPaint(size: number, span: number) {
                 ctx.lineWidth = 0.115;
                 ctx.stroke();
             }
+        }
+        for (const { inside, outside, divider } of mergeLines) {
+            const stripe = (path: Point[], colour: string, thickness: number, dash: number[] = []) => {
+                ctx.beginPath();
+                for (const v of path) ctx.lineTo(v.x, v.z);
+                ctx.strokeStyle = colour;
+                ctx.lineWidth = thickness;
+                ctx.setLineDash(dash);
+                ctx.stroke();
+            };
+            stripe(inside, '#000', 0.64);
+            stripe(divider, '#00ff00', 0.15, [3.15, 3.15]);
+            stripe(outside, '#00ff00', 0.14);
         }
         // Clear both sets of longitudinal lines inside the lights. The
         // crossings follow each leg because Roger Stevens bends here.

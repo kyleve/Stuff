@@ -5,11 +5,20 @@ import { proximity } from './proximity.ts';
 export { bridges };
 export type Bridge = typeof bridges[number];
 
-const nearby = proximity(bridges, b => Math.hypot(b.length / 2, Math.max(b.left, b.right)) + 1.6);
+const nearby = proximity(bridges, b =>
+    Math.hypot(b.length / 2 + Math.max(b.approach, b.exit), Math.max(b.left, b.right)) + 2);
 
 export function deckHeight(b: Bridge, across: number, along: number) {
     const t = 0.5 + along / b.length;
     return b.start + t * (b.end - b.start) + 0.09 * Math.sin(t * Math.PI) - 0.013 * Math.abs(across);
+}
+
+// Carry the barrier out past the abutment. It flares away from the
+// roadway to leave room for the walking surface at the ends.
+export function railOffset(b: Bridge, side: number, along: number) {
+    const edge = side < 0 ? b.left : b.right;
+    const past = Math.max(0, Math.abs(along) - b.length / 2);
+    return side * (edge - 0.19 + past * 0.09);
 }
 
 export function crossingAt(p: Point) {
@@ -17,9 +26,14 @@ export function crossingAt(p: Point) {
         const x = p.x - b.x, z = p.z - b.z;
         const cos = Math.cos(b.heading), sin = Math.sin(b.heading);
         const along = x * sin - z * cos;
-        if (Math.abs(along) > b.length / 2 + 0.8) continue;
+        const past = Math.abs(along) - b.length / 2;
+        if (past > (along < 0 ? b.approach : b.exit) + 0.7) continue;
         const across = x * cos + z * sin;
-        if (across >= -b.left - 0.8 && across <= b.right + 0.8) return { bridge: b, across, along };
+        const rail = railOffset(b, across < 0 ? -1 : 1, along);
+        const barrier = Math.abs(across - rail) < 0.97;
+        if (barrier || (past <= 0 && across >= -b.left && across <= b.right)) {
+            return { bridge: b, across, along, barrier };
+        }
     }
 }
 

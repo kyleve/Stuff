@@ -5,7 +5,7 @@ import { fields } from '../world/fields.ts';
 import { locationName, pins, creekStart } from '../world/locations.ts';
 import { parkingLots } from '../world/parking.ts';
 import { waterways } from '../world/waterways.ts';
-import { destinations, distance, laneStart, mix, nearestRoad, roads, type Point, type Pose } from '../world/roads.ts';
+import { destinations, distance, laneStart, mix, nearestRoad, paving, type Point, type Pose } from '../world/roads.ts';
 import { signalStart } from '../world/traffic.ts';
 import { walkways } from '../world/walkways.ts';
 
@@ -47,7 +47,7 @@ for (const h of structures) {
     footprints.addPath(path([yard(h, -w, -d), yard(h, w, -d), yard(h, w, d), yard(h, -w, d)]));
 }
 const roadsByName = new Map<string, Path2D>();
-for (const { name, points } of roads) {
+for (const { name, points } of paving) {
     const curve = roadsByName.get(name) ?? new Path2D();
     curve.addPath(path(points));
     roadsByName.set(name, curve);

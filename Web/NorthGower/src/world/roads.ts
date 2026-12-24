@@ -54,17 +54,29 @@ function roundBends(points: Point[]) {
     return result;
 }
 
-export const roads: Road[] = survey.map(({ name, width, points }) => ({
-    name, width, points: roundBends(points.map(([x, z]) => ({ x, z }))),
-}));
+function curve(points: number[][]) {
+    return roundBends(points.map(([x, z]) => ({ x, z })));
+}
 
-export const segments = roads.flatMap(road => road.points.slice(1).map((b, i) => {
-    const a = road.points[i];
-    const dx = b.x - a.x;
-    const dz = b.z - a.z;
-    return { road, a, b, dx, dz, length: distance(a, b), heading: bearing(a, b) };
-}));
+export const roads: Road[] = survey.map(({ name, width, points }) => ({ name, width, points: curve(points) }));
 
+// The lane from Fourth Line continues beside the through lanes over
+// Taylor Creek. Its taper adds pavement without creating a dead end.
+export const merges = survey.flatMap(({ name, merge }) =>
+    merge ? [{ name, width: merge.width, points: curve(merge.points) }] : []);
+export const paving = [...roads, ...merges];
+
+function parts(road: Road) {
+    return road.points.slice(1).map((b, i) => {
+        const a = road.points[i];
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        return { road, a, b, dx, dz, length: distance(a, b), heading: bearing(a, b) };
+    });
+}
+
+export const segments = roads.flatMap(parts);
+const pavedSegments = [...segments, ...merges.flatMap(parts)];
 type Segment = typeof segments[number];
 
 function projection(p: Point, part: Segment) {
@@ -114,7 +126,7 @@ export const bulbRadius = 8.5;
 
 export function nearPavement(p: Point, clearance = 0) {
     // A wide main road may reach beyond the edge of a nearer side street.
-    return segments.some(s => separationSquared(p, s) <= (s.road.width / 2 + clearance) ** 2) ||
+    return pavedSegments.some(s => separationSquared(p, s) <= (s.road.width / 2 + clearance) ** 2) ||
         bulbs.some(end => distance(end, p) <= bulbRadius + clearance);
 }
 
@@ -122,12 +134,7 @@ export function nearPavement(p: Point, clearance = 0) {
 // driveway placement and the car, including when it leaves the road.
 export function roadBarrier(p: Point) {
     if (p.x < -1512 || p.x > 1522 || p.z < -1612 || p.z > 1662) return true;
-    const hit = crossingAt(p);
-    if (hit) {
-        const { bridge, across } = hit;
-        if (Math.abs(Math.abs(across) - (bridge.width / 2 + 0.48)) < 0.79 ||
-            across < -bridge.left + 0.84 || across > bridge.right - 0.84) return true;
-    }
+    if (crossingAt(p)?.barrier) return true;
     for (const wall of barriers) {
         const angle = wall.approaches[0].outward;
         const x = p.x - wall.x, z = p.z - wall.z;
