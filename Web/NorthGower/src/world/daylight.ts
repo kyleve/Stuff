@@ -73,6 +73,10 @@ export function daylight(scene: Scene, texture: Texture) {
         if (Math.hypot(last.x - p.x, last.z - p.z) < 29) return;
         last.set(p.x, 1.3, p.z);
         probe.position.copy(last);
+        // The scenery also uses image-based lighting. Reusing the previous
+        // environment while capturing its replacement feeds reflections back
+        // into themselves and compiles a second set of shaders on the first bend.
+        scene.environment = null;
         renderer.shadowMap.autoUpdate = false;
         probe.update(renderer, scene);
         renderer.shadowMap.autoUpdate = true;

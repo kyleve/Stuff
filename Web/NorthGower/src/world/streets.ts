@@ -1,6 +1,6 @@
 import { Color, Group, Vector3 } from 'three';
 import { Faces } from './geometry.ts';
-import { lamps, lots, randomAt } from './neighbourhood.ts';
+import { hydro, lamps, lots, randomAt } from './neighbourhood.ts';
 import { barriers, bearing, junctions, mix, nearestRoad, nearPavement, offset, roads, segments, type Point } from './roads.ts';
 import { canvas, canvasMap } from './textures.ts';
 import { tiles } from './tiles.ts';
@@ -15,6 +15,39 @@ function at(p: Point, y: number) {
 
 function local(p: Point, angle: number) {
     return (x: number, y: number, z: number) => at(offset(p, angle, x, z), y);
+}
+
+function powerLines() {
+    const pole = new Color(0x705440), wire = new Color(0x333230), ceramic = new Color(0x53625c);
+    return tiles(hydro, 290, (p, batch) => {
+        const geom = batch.surface();
+        const v = local(p, p.heading);
+        geom.beam(v(0, 0, 0), v(0, 10.34, 0), 0.192, 0.107, pole, 8);
+        geom.beam(v(-1.43, 9.61, 0), v(1.43, 9.61, 0), 0.092, 0.092, wood, 4);
+        for (const side of [-1, 1]) {
+            geom.beam(v(0, 8.94, 0), v(0.85 * side, 9.61, 0), 0.025, 0.025, metal, 4);
+        }
+        if (randomAt(p)() < 0.22) {
+            geom.beam(v(-0.33, 7.63, 0), v(-0.33, 8.37, 0), 0.24, 0.25, metal, 10);
+            geom.beam(v(-0.33, 8.37, 0), v(-0.33, 8.44, 0), 0.27, 0.27, ceramic, 10);
+        }
+        for (const side of [-1, 0, 1]) {
+            const x = side * 1.2;
+            const y = side === 0 ? 10.53 : 9.85;
+            geom.beam(v(x, y - 0.2, 0), v(x, y, 0), 0.078, 0.048, ceramic, 6);
+            if (!p.previous) continue;
+            const start = v(x, y, 0);
+            const end = local(p.previous, p.previous.heading)(x, y, 0);
+            let a = start;
+            for (let i = 1; i <= 8; i++) {
+                const t = i / 8;
+                const b = start.clone().lerp(end, t);
+                b.y -= 3.2 * t * (1 - t);
+                geom.beam(a, b, 0.018, 0.018, wire, 3);
+                a = b;
+            }
+        }
+    });
 }
 
 function mailboxes() {
@@ -152,13 +185,12 @@ function markings() {
 
 export function streets() {
     const group = new Group();
-    const boxes = mailboxes(), junctionSigns = signs();
-    group.add(markings(), boxes.group, junctionSigns.group);
+    const details = [mailboxes(), signs(), powerLines()];
+    group.add(markings(), ...details.map(item => item.group));
     return {
         group,
         follow(p: Point) {
-            boxes.follow(p);
-            junctionSigns.follow(p);
+            for (const item of details) item.follow(p);
         },
     };
 }

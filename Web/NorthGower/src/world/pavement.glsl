@@ -1,5 +1,5 @@
 varying vec2 groundPoint;
-uniform sampler2D asphalt, patches, gravel, relief, lawn, localMap, regionMap;
+uniform sampler2D asphalt, patches, gravel, relief, lawn, localMap, regionMap, fields;
 uniform vec2 localOrigin;
 uniform float localSpan, regionSpan;
 
@@ -19,8 +19,14 @@ vec3 surfaceColor(vec2 p) {
     vec3 stone = vec3(0.92, 0.945, 1.0) * max(0.009, tar * (0.52 + fade * 0.31) + grit * 0.19 + 0.012);
     vec3 grass = texture2D(lawn, p / 4.1).rgb;
     vec3 field = texture2D(lawn, twist / 58.0).rgb;
-    vec3 blades = mix(grass, field, 0.2) * vec3(0.54, 1.07, 0.51);
+    vec3 blades = mix(grass, field, 0.2) * vec3(0.56, 1.02, 0.53);
     blades *= 0.47 + field.g * 5.4;
+    vec2 country = texture2D(fields, (p + 26.0 * offset) / regionSpan + 0.5).rg;
+    float row = dot(p, vec2(0.504, 0.864));
+    float furrow = 0.93 + 0.07 * sin(row * 5.5) + 0.032 * sin(row * 2.77);
+    vec3 stubble = (grass * 0.53 + field * 0.47) * vec3(1.88, 1.54, 1.14);
+    blades = mix(blades, stubble * furrow, smoothstep(0.0, 0.86, country.r));
+    blades *= 1.0 - country.g * 0.6;
     vec3 verge = vec3(1.18, 1.09, 0.88) * (flecks * 1.26 + 0.025);
     float jitter = (flecks - 0.1) * 3.2 + (stain - 0.165) * 1.2;
     float paved = smoothstep(0.27, 0.72, mask.r + jitter * 0.48);

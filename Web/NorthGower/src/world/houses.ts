@@ -46,6 +46,25 @@ function build(house: Lot, batch: Batch, materials: Textures & ReturnType<typeof
     const overhang = 0.43;
     const extent = half + overhang;
     const edge = front + overhang;
+    const garden = randomAt({ x: house.z, z: house.x });
+    const hip = width > 13 && depth > 7 && garden() < 0.42 ? Math.min(depth * 0.38, width * 0.29) : 0;
+    const ridge = extent - hip;
+    const bushes = batch.surface(materials.maple, true);
+    const evergreen = batch.surface(materials.spruce, true);
+    function shrub(x: number, z: number, yew: boolean) {
+        const foliage = yew ? evergreen : bushes;
+        const h = yew ? 1.2 + garden() * 1.1 : 0.62 + garden() * 0.64;
+        const tint = yew ? new Color(0x94ad93) : new Color(0xb4aa8d);
+        for (let k = 0; k < 15; k++) {
+            const a = k * 2.4;
+            const u = x + Math.cos(a) * (yew ? 0.36 : 0.71) * garden();
+            const w = z + Math.sin(a) * 0.45;
+            const dx = Math.sin(a) * 0.76, dz = Math.cos(a) * 0.76;
+            const top = h * (0.76 + 0.33 * garden());
+            foliage.quad(v(u + dx, -0.04, w + dz), v(u - dx, -0.04, w - dz),
+                v(u - dx, top, w + 0.22 - dz), v(u + dx, top, w + 0.22 + dz), tint, 1, 1, 0.12);
+        }
+    }
     box(0, 0, 0, width + 0.05, 0.32, depth + 0.05, masonry);
     for (const side of [-1, 1]) {
         const z = side * front, x = side * half;
@@ -53,28 +72,48 @@ function build(house: Lot, batch: Batch, materials: Textures & ReturnType<typeof
             color, width / repeat, (eave - 0.3) / repeat, 0.76);
         wall.quad(v(x, 0.3, z), v(x, 0.3, -z), v(x, eave, -z), v(x, eave, z),
             wallColor, depth / repeat, (eave - 0.3) / repeat, 0.77);
-        clapboard.quad(v(x, eave, z), v(x, eave, -z), v(x, height, 0), v(x, height, 0),
-            paint, 1, height - eave);
+        if (hip) {
+            const peak = v(ridge * side, height, 0);
+            roofTiles.quad(v(extent * side, eave, edge * side), v(extent * side, eave, -edge * side),
+                peak, peak, roof, edge / 1.02, Math.hypot(hip, height - eave) / 2.6);
+            box((extent - 0.24) * side, eave - 0.17, 0, 0.49, 0.18, edge * 2, cream);
+        } else {
+            clapboard.quad(v(x, eave, z), v(x, eave, -z), v(x, height, 0), v(x, height, 0),
+                paint, 1, height - eave);
+        }
         roofTiles.quad(v(-extent * side, eave, edge * side), v(extent * side, eave, edge * side),
-            v(extent * side, height, 0), v(-extent * side, height, 0), roof,
+            v(ridge * side, height, 0), v(-ridge * side, height, 0), roof,
             extent / 1.02, Math.hypot(edge, height - eave) / 2.6);
         box(0, eave - 0.17, (edge - 0.24) * side, extent * 2, 0.18, 0.49, cream);
         for (const incline of [-1, 1]) {
             const outer = extent * side;
-            solid.quad(v(outer, eave - 0.15, edge * incline), v(outer, height - 0.15, 0),
+            if (!hip) solid.quad(v(outer, eave - 0.15, edge * incline), v(outer, height - 0.15, 0),
                 v(outer, height, 0), v(outer, eave, edge * incline), cream);
             box(x, 0.32, front * incline, 0.11, eave - 0.32, 0.11, soffit);
+            const drain = x - 0.18 * side;
+            box(drain, 0.25, edge * incline - 0.34 * incline, 0.093, eave - 0.25, 0.09, cream);
+            solid.beam(v(drain, 0.28, (front + 0.09) * incline), v(drain, 0.064, (front + 0.54) * incline),
+                0.064, 0.064, soffit, 4);
         }
         if (width > 7 && depth > 4) {
             const windows = Math.max(1, Math.floor(depth / 4));
+            const sideShutters = garden() < 0.45;
+            const landscaped = garden() < 0.68;
             for (let i = 0; i < windows; i++) {
                 const z0 = depth * ((i + 0.5) / windows - 0.5);
+                if (landscaped) {
+                    shrub(x + side, z0, false);
+                    if (garden() < 0.45) shrub(x + side, z0 + 1.47, true);
+                }
                 for (let floor = 0; floor < storeys; floor++) {
                     const y = floor * 2.68 + 1.15;
                     box(x, y - 0.08, z0, 0.14, 1.34, 1.29, cream);
                     const wx = x + 0.076 * side;
+                    if (sideShutters) for (const trim of [-1, 1])
+                        box(wx, y - 0.06, z0 + trim * 0.81, 0.078, 1.29, 0.31, accent);
                     glass.quad(v(wx, y, z0 + 0.55), v(wx, y, z0 - 0.55),
-                        v(wx, y + 1.19, z0 - 0.55), v(wx, y + 1.19, z0 + 0.55), cream);
+                        v(wx, y + 1.19, z0 - 0.55), v(wx, y + 1.19, z0 + 0.55),
+                        cream.clone().multiplyScalar(0.42 + garden() * 0.76));
                 }
             }
         }
@@ -91,25 +130,10 @@ function build(house: Lot, batch: Batch, materials: Textures & ReturnType<typeof
     const slot = Math.floor(bays / 2);
     const door = entrance + (slot - (bays - 1) / 2) * spacing;
     const shuttersOn = random() > 0.28;
-    const bushes = batch.surface(materials.maple, true);
-    const evergreen = batch.surface(materials.spruce, true);
     for (let i = 0; i < bays; i++) {
         const x = entrance + (i - (bays - 1) / 2) * spacing;
         if (i !== slot && random() < 0.9) {
-            const yew = random() < 0.33;
-            const foliage = yew ? evergreen : bushes;
-            const h = yew ? 1.2 + random() * 1.1 : 0.72 + random() * 0.68;
-            const tint = yew ? new Color(0xaac0b0) : new Color(0xc5bc8e);
-            const root = front + (porch ? 2.36 : 0.92);
-            for (let k = 0; k < 15; k++) {
-                const a = k * 2.4;
-                const u = x + Math.cos(a) * (yew ? 0.36 : 0.88) * random();
-                const w = root + Math.sin(a) * 0.45;
-                const dx = Math.sin(a) * 0.76, dz = Math.cos(a) * 0.76;
-                const top = h * (0.76 + 0.33 * random());
-                foliage.quad(v(u + dx, -0.04, w + dz), v(u - dx, -0.04, w - dz),
-                    v(u - dx, top, w + 0.22 - dz), v(u + dx, top, w + 0.22 + dz), tint, 1, 1, 0.12);
-            }
+            shrub(x, front + (porch ? 2.36 : 0.92), random() < 0.33);
         }
         for (let floor = i === slot ? 1 : 0; floor < storeys; floor++) {
             const y = 0.95 + floor * 2.7;

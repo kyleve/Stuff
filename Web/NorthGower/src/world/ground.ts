@@ -6,6 +6,53 @@ import { bulbRadius, bulbs, distance, roads, type Point } from './roads.ts';
 import { canvas, type Textures } from './textures.ts';
 import pavement from './pavement.glsl?raw';
 
+// Approximate crop colours and the darker drainage strips beside country
+// roads. Reserve the surveyed house lots and the more densely settled streets.
+function farmland(span: number) {
+    const size = 1536;
+    const ctx = canvas(size, size);
+    const k = size / span;
+    ctx.setTransform(k, 0, 0, k, size / 2, size / 2);
+    ctx.fillStyle = '#fa0000';
+    ctx.fillRect(-span / 2, -span / 2, span, span);
+    ctx.fillStyle = '#750000';
+    for (const parcel of [
+        [[-1850, -986], [-820, -1466], [-425, -764], [-1312, -408]],
+        [[-295, -1407], [340, -1556], [643, -1132], [170, -874]],
+        [[-542, -138], [34, -315], [349, 29], [121, 354], [-292, 205]],
+        [[155, 525], [1037, -4], [1452, 537], [490, 1095]],
+        [[-1308, 870], [-780, 631], [-503, 1225], [-1185, 1515]],
+    ]) {
+        ctx.beginPath();
+        for (const [x, z] of parcel) ctx.lineTo(x, z);
+        ctx.fill();
+    }
+    ctx.fillStyle = '#000';
+    for (const lot of lots) {
+        ctx.beginPath();
+        ctx.arc(lot.x, lot.z, 24 + Math.max(lot.width, lot.depth), 0, 2 * Math.PI);
+        ctx.fill();
+    }
+    ctx.lineJoin = ctx.lineCap = 'round';
+    for (const road of roads) {
+        ctx.beginPath();
+        for (const p of road.points) ctx.lineTo(p.x, p.z);
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = road.width + (road.width < 8 ? 101 : 19);
+        ctx.stroke();
+        if (road.width < 8) continue;
+        ctx.strokeStyle = '#00ff00';
+        ctx.lineWidth = road.width + 11;
+        ctx.stroke();
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = road.width + 5;
+        ctx.stroke();
+    }
+    const texture = new CanvasTexture(ctx.canvas);
+    texture.flipY = false;
+    return texture;
+}
+
 // Draw the road network into two masks. R is paving, G is ambient occlusion,
 // B is the gravel shoulder. A high resolution patch follows the player so
 // kerbs stay sharp without allocating a street-level texture for 10 km².
@@ -84,11 +131,12 @@ function landCover(size: number, span: number) {
 export function ground(textures: Textures) {
     const far = landCover(2048, 3800);
     const near = landCover(1536, 150);
+    const fields = farmland(far.span);
     far.draw({ x: 0, z: 0 });
     const material = new MeshLambertMaterial();
     material.onBeforeCompile = shader => {
         for (const [name, value] of Object.entries({
-            ...textures, localMap: near.texture, regionMap: far.texture,
+            ...textures, fields, localMap: near.texture, regionMap: far.texture,
             localOrigin: near.centre, localSpan: near.span, regionSpan: far.span,
         })) shader.uniforms[name] = { value };
         shader.vertexShader = 'varying vec2 groundPoint;\n' + shader.vertexShader.replace(
@@ -109,10 +157,6 @@ export function ground(textures: Textures) {
             last = { x: snap(p.x), z: snap(p.z) };
             plane.position.set(last.x, 0, last.z);
             near.draw(last);
-        },
-        dispose() {
-            near.texture.dispose();
-            far.texture.dispose();
         },
     };
 }
