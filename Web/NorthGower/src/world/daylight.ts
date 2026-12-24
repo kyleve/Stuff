@@ -1,9 +1,10 @@
 import {
-    BackSide, CubeCamera, DirectionalLight, FogExp2, HemisphereLight,
-    Mesh, PerspectiveCamera, RepeatWrapping, Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLCubeRenderTarget,
+    BackSide, DirectionalLight, FogExp2, HemisphereLight,
+    Mesh, PerspectiveCamera, RepeatWrapping, Scene, ShaderMaterial, SphereGeometry, Vector3,
     type Texture, type WebGLRenderer,
 } from 'three';
 import type { Elevation } from './elevation.ts';
+import { streetReflection } from './reflection.ts';
 import type { Point } from './roads.ts';
 
 export const sun = new Vector3(0.73, 0.74, 0.64).normalize();
@@ -57,10 +58,7 @@ export function daylight(scene: Scene, texture: Texture, elevation: Elevation) {
     key.shadow.radius = 1.05;
     scene.add(sky, new HemisphereLight(0xc4dcff, 0x958464, 1.03), key, key.target);
 
-    // The body catches the actual road, trees and rooftops at driving height.
-    // Only refresh the reflection probe after travelling beyond its immediate surroundings.
-    const target = new WebGLCubeRenderTarget(128);
-    const probe = new CubeCamera(0.15, 85, target);
+    const reflection = streetReflection(scene);
     const last = new Vector3(Infinity, 0, Infinity);
     const aim = new Vector3();
     const texel = (key.shadow.camera.right - key.shadow.camera.left) / key.shadow.mapSize.width;
@@ -78,18 +76,9 @@ export function daylight(scene: Scene, texture: Texture, elevation: Elevation) {
         }
         key.target.position.copy(aim);
         key.position.copy(aim).addScaledVector(sun, 68);
-        if (Math.hypot(last.x - p.x, last.z - p.z) < 29) return;
+        if (Math.hypot(last.x - p.x, last.z - p.z) < 13) return;
         last.set(p.x, elevation(p) + 1.3, p.z);
-        probe.position.copy(last);
-        // The scenery also uses image-based lighting. Reusing the previous
-        // environment while capturing its replacement feeds reflections back
-        // into themselves and compiles a second set of shaders on the first bend.
-        scene.environment = null;
-        renderer.shadowMap.autoUpdate = false;
-        probe.update(renderer, scene);
-        renderer.shadowMap.autoUpdate = true;
-        scene.environment = target.texture;
-        scene.environmentIntensity = 1.04;
+        reflection.capture(renderer, last);
     }
-    return { follow };
+    return { follow, reflection };
 }

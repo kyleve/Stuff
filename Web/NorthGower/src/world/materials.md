@@ -10,9 +10,13 @@ The original Opel and the scenery are procedural Three.js geometry. All textures
 | patches.webp | [Asphalt 04](https://polyhaven.com/a/asphalt_04) |
 | gravel.webp | [Grass Path 2](https://polyhaven.com/a/grass_path_2) |
 | lawn.webp | [Grass Ground](https://polyhaven.com/a/grass_ground) |
-| brick.webp | [Red Brick 03](https://polyhaven.com/a/red_brick_03) |
-| shingles.webp | [Roof Slates 02](https://polyhaven.com/a/roof_slates_02) |
-| bark.webp | [Trident Maple Bark](https://polyhaven.com/a/trident_maple_bark) |
+| brick.webp, brickNormal.webp | [Red Brick 03](https://polyhaven.com/a/red_brick_03), diffuse and OpenGL normal |
+| shingles.webp, shingleNormal.webp | [Roof Slates 02](https://polyhaven.com/a/roof_slates_02), diffuse and OpenGL normal |
+| bark.webp, barkNormal.webp | [Trident Maple Bark](https://polyhaven.com/a/trident_maple_bark), diffuse and OpenGL normal |
+
+## Street reflections
+
+Every 13 m the [reflection camera](reflection.ts) captures a colour panorama and the depth of the closest surface in each direction. The [glass and paint shader](streetReflection.glsl) traces a reflected ray against those distances to approximate parallax as the driver moves. The sky and unresolved intersections use the distant panorama. A probe sees only one layer of the scene and cannot show the hidden side of a tree or the car itself. Reflections may change abruptly at the next capture. [Window interiors](glass.glsl) use the viewing angle to show different parts of a simulated room behind the glass.
 
 ## Ground light and vegetation
 

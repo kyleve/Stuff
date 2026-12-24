@@ -153,6 +153,8 @@ export function forest(textures: Textures, elevation: Elevation) {
     const focus = { value: new Vector3() };
     const breeze = { value: 0 };
     const bark = treeMaterial(textures.bark, focus);
+    bark.normalMap = textures.barkNormal;
+    bark.normalScale.setScalar(0.66);
     const maple = treeMaterial(textures.maple, focus, breeze), fir = treeMaterial(textures.spruce, focus, breeze);
     const placements = trees.map(tree => {
         const random = randomAt(tree);

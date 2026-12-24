@@ -6,11 +6,12 @@ import { exterior, type HouseTextures } from './exterior.ts';
 import { unitedChurch, churchBoard } from './unitedChurch.ts';
 import { chainLink, schoolyard } from './schoolyard.ts';
 import { publicSchool, schoolMaterials } from './school.ts';
-import { facades } from './facades.ts';
+import { facades, glazing, wallLight } from './facades.ts';
 import { randomAt } from './random.ts';
 import { buildings, facade, type Building } from './buildings.ts';
 import { buildingFrame } from './geometry.ts';
 import { craigHouse } from './craigHouse.ts';
+import type { StreetReflection } from './reflection.ts';
 import { shopSign, storefront } from './storefront.ts';
 import { tiles, type Batch } from './tiles.ts';
 import type { Textures } from './textures.ts';
@@ -242,8 +243,8 @@ function build(house: Building, baseY: number, batch: Batch, materials: HouseTex
     box(door, -0.48, front + (porch ? 1.88 : 0.45), 1.86, 0.644, 0.84, soffit);
 }
 
-export function houses(textures: Textures, elevation: Elevation) {
-    const materials = { ...textures, ...facades(textures) };
+export function houses(textures: Textures, elevation: Elevation, reflection: StreetReflection) {
+    const materials = { ...textures, ...facades() };
     const sign = shopSign(), board = churchBoard(), school = schoolMaterials(materials), wire = chainLink();
     return tiles(buildings, 273, (h, batch) => {
         const y = elevation(h.pad);
@@ -256,6 +257,18 @@ export function houses(textures: Textures, elevation: Elevation) {
             case 'craigHouse': return craigHouse(h, y, batch, materials);
             case undefined: return build(h, y, batch, materials);
             default: return fourthLine[h.landmark](exterior(h, y, batch, materials));
+        }
+    }, mesh => {
+        const material = mesh.material;
+        if (material.map === materials.window || material.map === materials.garage) glazing(mesh, reflection);
+        if (material.map === materials.brick || material.map === materials.siding) wallLight(mesh);
+        if (material.map === materials.brick) {
+            material.normalMap = materials.brickNormal;
+            material.normalScale.setScalar(0.62);
+        }
+        if (material.map === materials.shingles) {
+            material.normalMap = materials.shingleNormal;
+            material.normalScale.setScalar(0.54);
         }
     });
 }

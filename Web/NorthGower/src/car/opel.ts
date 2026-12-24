@@ -21,7 +21,7 @@ export function opel() {
     rearDetails(body, m);
     const rollLamps = frontDetails(body, m);
     weld(body);
-    twoTone(body, m.paint);
+    const sides = twoTone(body, m.paint);
     chassis.add(body);
     const wheels = mountWheels(chassis, m);
     let opening = 0;
@@ -36,5 +36,5 @@ export function opel() {
         opening = Math.max(0, Math.min(1, opening + (headlights ? 1 : -1) * dt * 2.5));
         rollLamps(opening);
     }
-    return { chassis, update };
+    return { chassis, update, lacquer: [m.paint, sides, m.glass] };
 }

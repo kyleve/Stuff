@@ -78,7 +78,13 @@ export function exterior(house: Building, base: number, batch: Batch, materials:
                 const face = plan.brick ? brick : boards;
                 face.quad(v(-half, eave, front), v(half, eave, front), top, top, tint, half * 1.67, rise / 1.12);
                 for (const a of [-edge, edge]) {
-                    solid.beam(v(a, eave, tip * side), v(0, peak, tip * side), 0.132, 0.132, trim, 4);
+                    // The rake board sits under the shingles and the
+                    // soffit closes the gap back to the wall.
+                    const lip = tip * side;
+                    solid.quad(v(a, eave - 0.18, lip), v(0, peak - 0.18, lip),
+                        v(0, peak, lip), v(a, eave, lip), trim);
+                    solid.quad(v(a, eave - 0.18, lip), v(0, peak - 0.18, lip),
+                        v(0, peak - 0.18, front), v(a, eave - 0.18, front), trim);
                 }
                 box(0, eave - 0.11, front, half * 2 + 0.1, 0.12, 0.15, trim);
             }
@@ -129,7 +135,8 @@ export function exterior(house: Building, base: number, batch: Batch, materials:
             tint, width / 1.93, depth / 1.84);
         box(0, y - 0.14, depth, width, 0.16, 0.13, trim);
         for (const side of [-w, w]) {
-            solid.beam(v(side, y + rise, 0), v(side, y, depth), 0.1, 0.1, trim, 4);
+            solid.quad(v(side, y, depth), v(side, y + rise, 0),
+                v(side, y - 0.14, 0), v(side, y - 0.14, depth), trim);
         }
     }
 

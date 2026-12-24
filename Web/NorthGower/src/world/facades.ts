@@ -1,5 +1,8 @@
-import { RepeatWrapping } from 'three';
-import { canvas, canvasMap, type Textures } from './textures.ts';
+import { Float32BufferAttribute, RepeatWrapping } from 'three';
+import type { Faces } from './geometry.ts';
+import glass from './glass.glsl?raw';
+import type { StreetReflection } from './reflection.ts';
+import { canvas, canvasMap } from './textures.ts';
 
 function siding() {
     const ctx = canvas(256, 256);
@@ -45,31 +48,58 @@ function garage() {
     return canvasMap(ctx);
 }
 
-function windowGlass(textures: Textures) {
+function windowGlass() {
     const ctx = canvas(384, 384);
-    const gradient = ctx.createLinearGradient(0, 0, 0, 384);
-    gradient.addColorStop(0, '#111617');
-    gradient.addColorStop(0.22, '#2b3844');
-    gradient.addColorStop(0.84, '#71818b');
-    gradient.addColorStop(1, '#3b3b39');
-    ctx.fillStyle = gradient;
+    ctx.fillStyle = '#141c24';
     ctx.fillRect(0, 0, 384, 384);
-    ctx.globalAlpha = 0.36;
-    ctx.drawImage(textures.maple.image, -70, 135, 356, 336);
-    ctx.drawImage(textures.spruce.image, 90, 80, 389, 361);
-    for (const x of [0, 304]) {
-        for (let i = 0; i < 8; i++) {
-            ctx.fillStyle = i % 2 ? '#cec6bb' : '#898984';
-            ctx.fillRect(x + i * 10, 0, 10, 384);
-        }
-    }
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = '#e7e3d6';
-    ctx.fillRect(0, 174, 384, 8);
+    ctx.fillStyle = '#d4d1c7';
+    ctx.fillRect(0, 175, 384, 10);
     ctx.fillRect(188, 0, 8, 384);
+    ctx.strokeStyle = '#786f60';
+    ctx.lineWidth = 12;
+    ctx.strokeRect(0, 0, 384, 384);
     return canvasMap(ctx);
 }
 
-export function facades(textures: Textures) {
-    return { siding: siding(), garage: garage(), window: windowGlass(textures) };
+export function facades() {
+    return { siding: siding(), garage: garage(), window: windowGlass() };
+}
+
+type Surface = ReturnType<Faces['mesh']>;
+
+export function glazing(mesh: Surface, reflection: StreetReflection) {
+    mesh.material.onBeforeCompile = shader => {
+        reflection.project(shader);
+        // A room occupies four consecutive vertices in the façade batch.
+        // Vary the blinds per opening and keep both triangles in agreement.
+        shader.vertexShader = 'flat out float room;\n' + shader.vertexShader.replace(
+            '#include <begin_vertex>', '#include <begin_vertex>\nroom = fract(float(gl_VertexID / 4) * 0.618034);');
+        shader.fragmentShader = 'flat in float room;\n' + shader.fragmentShader.replace(
+            '#include <envmap_fragment>', glass);
+    };
+}
+
+// The ambient contribution falls off under the eave even beyond the
+// directional shadow map. Measure from each wall's own top and sill.
+export function wallLight(mesh: Surface) {
+    const p = mesh.geometry.getAttribute('position');
+    const distances = new Float32Array(p.count * 2);
+    for (let i = 0; i < p.count; i += 4) {
+        const low = Math.min(p.getY(i), p.getY(i + 1));
+        const high = Math.max(p.getY(i + 2), p.getY(i + 3));
+        for (let j = i; j < i + 4; j++) {
+            distances[j * 2] = Math.max(0, p.getY(j) - low);
+            distances[j * 2 + 1] = Math.max(0, high - p.getY(j));
+        }
+    }
+    mesh.geometry.setAttribute('edges', new Float32BufferAttribute(distances, 2));
+    mesh.material.onBeforeCompile = shader => {
+        shader.vertexShader = 'attribute vec2 edges; varying vec2 reveal;\n' + shader.vertexShader.replace(
+            '#include <begin_vertex>', '#include <begin_vertex>\nreveal = edges;');
+        shader.fragmentShader = 'varying vec2 reveal;\n' + shader.fragmentShader.replace('#include <aomap_fragment>', `
+            float underRoof = exp(-3.7 * reveal.y);
+            reflectedLight.indirectDiffuse *= (1.0 - 0.42 * exp(-2.7 * reveal.x)) * (1.0 - 0.72 * underRoof);
+            reflectedLight.directDiffuse *= 1.0 - 0.48 * underRoof;
+        `);
+    };
 }

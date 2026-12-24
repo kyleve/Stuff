@@ -35,12 +35,13 @@ export async function createScene(canvas: HTMLCanvasElement) {
     const land = ground(textures, earth, pipes);
     const intersection = signals(base);
     const water = streams(textures, view.camera);
+    const light = daylight(scene, textures.sky, elevation);
+    for (const finish of model.lacquer) light.reflection.clearcoat(finish);
     const surroundings = [
-        sidewalks(textures, base), streets(base), houses(textures, base), forest(textures, base),
+        sidewalks(textures, base), streets(base), houses(textures, base, light.reflection), forest(textures, base),
         crops(textures, base), brush(textures, base), ...verges(textures, base, pipes),
     ];
     scene.add(model.chassis, land.plane, land.decks, water.group, intersection.group, ...surroundings.map(s => s.group));
-    const light = daylight(scene, textures.sky, elevation);
 
     function resize() {
         const width = canvas.clientWidth, height = canvas.clientHeight;
