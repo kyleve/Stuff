@@ -24,7 +24,7 @@ export async function loadTextures() {
         }
         texture.wrapS = RepeatWrapping;
         if (name !== 'sky') texture.wrapT = RepeatWrapping;
-        if (name !== 'relief' && !name.endsWith('Normal')) texture.colorSpace = SRGBColorSpace;
+        if (name !== 'sky' && name !== 'relief' && !name.endsWith('Normal')) texture.colorSpace = SRGBColorSpace;
         texture.anisotropy = 4;
         return texture;
     }

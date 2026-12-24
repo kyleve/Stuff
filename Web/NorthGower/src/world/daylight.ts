@@ -1,6 +1,6 @@
 import {
     BackSide, DirectionalLight, FogExp2, HemisphereLight,
-    Mesh, PerspectiveCamera, RepeatWrapping, Scene, ShaderMaterial, SphereGeometry, Vector3,
+    Mesh, PerspectiveCamera, Scene, ShaderMaterial, SphereGeometry, Vector3,
     type Texture, type WebGLRenderer,
 } from 'three';
 import type { Elevation } from './elevation.ts';
@@ -13,10 +13,15 @@ const upward = new Vector3().crossVectors(sun, across);
 
 export function daylight(scene: Scene, texture: Texture, elevation: Elevation) {
     scene.fog = new FogExp2(0xbdcddc, 0.00104);
-    texture.wrapS = RepeatWrapping;
+    // The brightest part of this panorama is 47.9° above the horizon.
+    // Match it to the light without moving the far edge of the landscape.
+    const skySlope = Math.tan(47.9 * Math.PI / 180) * Math.hypot(sun.x, sun.z) / sun.y;
     const sky = new Mesh(new SphereGeometry(450, 36, 24), new ShaderMaterial({
         side: BackSide, depthWrite: false,
-        uniforms: { sky: { value: texture }, sun: { value: sun }, horizon: { value: scene.fog.color } },
+        uniforms: {
+            sky: { value: texture }, slope: { value: skySlope },
+            sun: { value: sun }, horizon: { value: scene.fog.color },
+        },
         vertexShader: `
             varying vec3 direction;
             void main() {
@@ -26,22 +31,25 @@ export function daylight(scene: Scene, texture: Texture, elevation: Elevation) {
             }`,
         fragmentShader: `
             uniform sampler2D sky;
+            uniform float slope;
             uniform vec3 sun, horizon;
             varying vec3 direction;
             void main() {
                 vec3 d = normalize(direction);
                 float u = (atan(d.z, d.x) - atan(sun.z, sun.x)) / 6.2831853 + 0.595;
-                float v = atan(d.y * 1.71, length(d.xz)) / 1.5707963;
+                float v = atan(d.y * slope, length(d.xz)) / 1.5707963;
                 // The longitude jumps by one full turn at the back of the
                 // sphere. A wrapped derivative prevents a pale vertical seam.
                 vec2 uv = vec2(u, clamp(v, 0.001, 0.999));
                 vec2 dx = dFdx(uv), dy = dFdy(uv);
                 dx.x -= round(dx.x);
                 dy.x -= round(dy.x);
-                vec3 c = textureGrad(sky, uv, dx, dy).rgb * 1.22;
-                c = mix(c, vec3(0.21, 0.54, 0.86), 0.19 * (1.0 - smoothstep(0.26, 0.63, c.r)));
-                float glare = max(dot(d, sun), 0.0);
-                c += vec3(1.0, 0.78, 0.45) * (0.12 * pow(glare, 44.0) + 3.6 * pow(glare, 1630.0));
+                // Recover the light before exposing the picture. The sun
+                // and its immediate halo both reach the texture's limit.
+                vec3 encoded = textureGrad(sky, uv, dx, dy).rgb;
+                vec3 c = (exp2(encoded * 6.0) - 1.0) * vec3(0.205, 0.217, 0.214);
+                c.g += max(c.b - c.r, 0.0) * 0.108;
+                c += vec3(32.0, 30.0, 26.0) * smoothstep(0.999977, 0.999995, dot(d, sun));
                 gl_FragColor = vec4(mix(horizon, c, smoothstep(-0.016, 0.125, d.y)), 1.0);
                 #include <colorspace_fragment>
             }`,

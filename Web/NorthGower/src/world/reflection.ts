@@ -1,5 +1,5 @@
 import {
-    CubeCamera, CubeDepthTexture, LinearMipmapLinearFilter, Vector2, WebGLCubeRenderTarget,
+    CubeCamera, CubeDepthTexture, HalfFloatType, LinearMipmapLinearFilter, Vector2, WebGLCubeRenderTarget,
     Vector3, type CubeTexture, type MeshPhysicalMaterial, type PerspectiveCamera, type Scene,
     type WebGLProgramParametersWithUniforms, type WebGLRenderer,
 } from 'three';
@@ -44,7 +44,12 @@ export function streetReflection(scene: Scene) {
             if (immediate) {
                 // Allocate both pairs of GPU attachments before driving.
                 // Delaying one until the first bend stalls that frame.
-                if (!streetColour.value) renderer.initRenderTarget(front.target);
+                if (!streetColour.value) {
+                    if (renderer.extensions.has('EXT_color_buffer_float')) {
+                        front.target.texture.type = back.target.texture.type = HalfFloatType;
+                    }
+                    renderer.initRenderTarget(front.target);
+                }
                 probe.position.copy(point);
                 probe.renderTarget = back.target;
                 back.target.texture.mipmapsAutoUpdate = true;

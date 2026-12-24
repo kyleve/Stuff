@@ -4,7 +4,7 @@ The original Opel and the scenery are procedural Three.js geometry. All textures
 
 | File | Source |
 | --- | --- |
-| sky.webp | [Kloofendal 48d Partly Cloudy](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky), tone mapped upper hemisphere |
+| sky.webp | [Kloofendal 48d Partly Cloudy](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky), logarithmic upper hemisphere |
 | asphalt.webp, relief.webp | [Clean Asphalt](https://polyhaven.com/a/clean_asphalt), diffuse and OpenGL normal |
 | concrete.webp | [Gravel Concrete](https://polyhaven.com/a/gravel_concrete) |
 | patches.webp | [Asphalt 04](https://polyhaven.com/a/asphalt_04) |
@@ -14,6 +14,10 @@ The original Opel and the scenery are procedural Three.js geometry. All textures
 | limestone.webp, limestoneNormal.webp | [Castle Wall Slates](https://polyhaven.com/a/castle_wall_slates), diffuse and OpenGL normal |
 | shingles.webp, shingleNormal.webp | [Roof Slates 02](https://polyhaven.com/a/roof_slates_02), diffuse and OpenGL normal |
 | bark.webp, barkNormal.webp | [Trident Maple Bark](https://polyhaven.com/a/trident_maple_bark), diffuse and OpenGL normal |
+
+## Sky
+
+The [sky shader](daylight.ts) maps the bright spot in the panorama at longitude fraction 0.595 and altitude 47.9° to the scene sun. To regenerate the texture, take the upper half of the 4K HDR panorama and encode each linear colour channel `v` as `clamp(log2(1 + 6v) / 6, 0, 1)` before 8-bit WebP compression at quality 95. Treat these bytes as data on load. This preserves the brightness differences across the clouds for [reflections](reflection.ts) as well as the driver's view.
 
 ## Distant crowns
 
