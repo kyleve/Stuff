@@ -4,13 +4,19 @@ import argparse
 import json
 import os
 from pathlib import Path
-import subprocess
+from subprocess import CalledProcessError, run
 import sys
 import tempfile
 
-from Tools.InstallerKit.installer_installation import site_url
-from Tools.InstallerKit.installer_site_data import prepare_site
-from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
+from Tools.InstallerKit.catalog_project import build_environment
+from Tools.InstallerKit.installer_files import (
+    assemble,
+    join_files,
+    read_tree,
+    write_site,
+)
+from Tools.InstallerKit.installer_installation import site_url, validate_repository
+from Tools.InstallerKit.installer_site_data import prepared_sites
 from Tools.repository import INSTALLER_WORKSPACE, MOSAIC_WORKSPACE, repository_root
 from Tools.Web.astro_site import astro_command as site_command, stage_workspace
 
@@ -21,24 +27,15 @@ MOSAIC_ROOT = SOURCE_ROOT / MOSAIC_WORKSPACE
 BUILD_ROOT = ASTRO_ROOT / ".build"
 
 
-def stage_input(prepared, workspace):
-    """Keep each build's catalog and public assets isolated from other invocations."""
-    public = workspace / "public"
-    public.mkdir()
-    for relative, contents in prepared.files.items():
-        target = public / relative
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(contents)
-    data = workspace / "site.json"
-    data.write_text(json.dumps(prepared.data, ensure_ascii=False))
+def stage_input(web, workspace):
     # Astro's generated .astro directory follows root, independently of cacheDir.
     # Isolate it so dev previews and snapshot builds can run at the same time.
     stage_workspace(ASTRO_ROOT, workspace)
     return {
-        **os.environ,
+        **build_environment(),
         "ASTRO_TELEMETRY_DISABLED": "1",
-        "INSTALLER_SITE_DATA": str(data),
-        "INSTALLER_SITE_PUBLIC": str(public),
+        "INSTALLER_SITE_DATA": str(web / "site.json"),
+        "INSTALLER_SITE_PUBLIC": str(web / "public"),
         "INSTALLER_SITE_WORKSPACE": str(workspace),
         "INSTALLER_SITE_CACHE": str(workspace / "cache"),
     }
@@ -49,7 +46,7 @@ def build_astro(environment, output):
 
 
 def run_build(project, workspace, environment, output):
-    result = subprocess.run(
+    result = run(
         site_command(project, workspace, "build", "--outDir", str(output)),
         cwd=project,
         env=environment,
@@ -62,21 +59,22 @@ def run_build(project, workspace, environment, output):
         )
 
 
-def render_site(catalog, repository, feed_url, registered_apps=None):
-    prepared = prepare_site(catalog, repository, feed_url, registered_apps)
-    # Astro stages prerendering in cwd/.astro when outDir is outside cwd.
-    # Keep output inside the project so each invocation owns that staging too.
+def render_site(web):
+    """Render a staged website using only the supplied presentation inputs."""
     BUILD_ROOT.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="render-", dir=BUILD_ROOT) as temporary:
         workspace = Path(temporary)
-        environment = stage_input(prepared, workspace)
+        environment = stage_input(web, workspace)
         output = workspace / "site"
         build_astro(environment, output)
-        return {
-            str(path.relative_to(output)): path.read_bytes()
-            for path in output.rglob("*")
-            if path.is_file()
-        }
+        return read_tree(output)
+
+
+def build_installer(catalog, repository, feed_url, *, bootstrap=False):
+    with prepared_sites(
+        [catalog], repository, feed_url, install=True, bootstrap=bootstrap
+    ) as (site,):
+        return assemble(render_site(site.web), read_tree(site.install), feed_url)
 
 
 def render_mosaic(feed_url):
@@ -88,37 +86,16 @@ def render_mosaic(feed_url):
         workspace = Path(temporary)
         stage_workspace(MOSAIC_ROOT, workspace)
         environment = {
-            **os.environ,
+            **build_environment(),
             "ASTRO_TELEMETRY_DISABLED": "1",
             "SUBWAY_TILE_URL": editor_url,
             "SUBWAY_TILE_CACHE": str(workspace / "cache"),
         }
-        environment.pop("GH_TOKEN", None)
         output = workspace / "subway-tile"
         run_build(MOSAIC_ROOT, workspace, environment, output)
         if not (output / "index.html").is_file():
             raise ValueError("Station Type build did not produce an index page")
-        return {
-            str(path.relative_to(workspace)): path.read_bytes()
-            for path in output.rglob("*")
-            if path.is_file()
-        }
-
-
-def write_site(files, output):
-    if output.exists():
-        raise ValueError("Pages output directory must not exist")
-    # The complete artifact is validated and staged before its single rename.
-    with tempfile.TemporaryDirectory(
-        prefix="installer-pages-", dir=output.parent
-    ) as temporary:
-        staging = Path(temporary) / "site"
-        staging.mkdir()
-        for relative, contents in files.items():
-            target = staging / relative
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(contents)
-        os.rename(staging, output)
+        return {f"subway-tile/{name}": data for name, data in read_tree(output).items()}
 
 
 def main(argv=None):
@@ -135,18 +112,24 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
-        if args.output.exists():
+        if args.output.exists() or args.output.is_symlink():
             raise ValueError("Pages output directory must not exist")
+        site_url(args.feed_url)
+        validate_repository(args.repository)
         if args.published_catalog:
+            from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
+
             feed = GitHubUpdateFeed(args.repository, os.environ.get("GH_TOKEN", ""))
             catalog = feed.load_for_deployment()
         else:
             catalog = json.loads(args.catalog.read_text())
-        files = render_site(catalog, args.repository, args.feed_url)
-        files.update(render_mosaic(args.feed_url))
+        installer = build_installer(
+            catalog, args.repository, args.feed_url, bootstrap=args.published_catalog
+        )
+        files = join_files(installer, render_mosaic(args.feed_url))
         write_site(files, args.output)
         print(f"Prepared {len(files)} Pages files in {args.output}")
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except (OSError, ValueError, KeyError, TypeError, CalledProcessError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     return 0

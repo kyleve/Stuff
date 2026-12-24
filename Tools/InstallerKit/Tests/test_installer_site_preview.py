@@ -9,7 +9,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from Tools.InstallerKit.catalog_project import tool_paths
+from Tools.InstallerKit.installer_files import read_tree
 from Tools.InstallerKit.installer_site_preview import main
+from Tools.Tests.Fixtures.installer_update_fixtures import site_scenarios
 from Tools.repository import repository_root
 
 
@@ -42,13 +45,20 @@ class InstallerSitePreviewTests(unittest.TestCase):
             root = Path(temporary)
             fake = root / "mise data/bin/mise"
             fake.parent.mkdir(parents=True)
+            log = root / "preview.json"
+            python, uv = tool_paths(bootstrap=False)
             fake.write_text(
                 f"#!{sys.executable}\n"
+                + f"log = {str(log)!r}\ntools = {{'python': {python!r}, 'uv': {uv!r}}}\n"
                 + """import json, os, sys
 from pathlib import Path
+assert 'GH_TOKEN' not in os.environ
+if sys.argv[1] == "which":
+    print(tools[sys.argv[2]])
+    sys.exit(0)
 source = Path(os.environ["INSTALLER_SITE_DATA"])
 data = json.loads(source.read_text())
-Path(os.environ["PREVIEW_TEST_LOG"]).write_text(json.dumps({
+Path(log).write_text(json.dumps({
     "data": data, "arguments": sys.argv[1:], "workspace": str(source.parent),
     "public": (Path(os.environ["INSTALLER_SITE_PUBLIC"]) / "updates.json").is_file()
 }))
@@ -56,7 +66,6 @@ sys.exit(17)
 """
             )
             fake.chmod(0o755)
-            log = root / "preview.json"
             result = subprocess.run(
                 [*command, "dev", "--fixture", "empty", "--port", "4444"],
                 cwd=root,
@@ -64,7 +73,7 @@ sys.exit(17)
                     **os.environ,
                     "PATH": "/usr/bin:/bin",
                     "MISE_DATA_DIR": str(fake.parent.parent),
-                    "PREVIEW_TEST_LOG": str(log),
+                    "GH_TOKEN": "must-stay-in-fetch",
                     "PYTHONPATH": str(repository_root(__file__)),
                 },
                 capture_output=True,
@@ -81,13 +90,52 @@ sys.exit(17)
             self.assertIn("http://localhost:4444/Stuff/apps/", result.stdout)
             self.assertFalse(Path(value["workspace"]).exists())
 
+    def test_dev_and_preview_serve_the_same_feed_and_exact_active_manifests(self):
+        for fixture in ("full", "retired"):
+            served = {}
+
+            def inspect(command, *, cwd, env):
+                self.assertNotIn("GH_TOKEN", env)
+                if "dev" in command:
+                    mode, root = "dev", Path(env["INSTALLER_SITE_PUBLIC"])
+                else:
+                    mode, root = "preview", Path(command[command.index("--outDir") + 1])
+                    self.assertTrue((root / "apps/index.html").is_file())
+                served[mode] = {
+                    name: data
+                    for name, data in read_tree(root).items()
+                    if name == "updates.json" or name.startswith("manifests/")
+                }
+                return subprocess.CompletedProcess(command, 0)
+
+            with (
+                self.subTest(fixture=fixture),
+                patch.dict(os.environ, GH_TOKEN="test-token"),
+                patch(
+                    "Tools.InstallerKit.installer_site_preview.run", side_effect=inspect
+                ),
+                redirect_stdout(io.StringIO()),
+            ):
+                for mode in ("dev", "preview"):
+                    self.assertEqual(main([mode, "--fixture", fixture]), 0)
+                self.assertEqual(served["dev"], served["preview"])
+                self.assertEqual(
+                    json.loads(served["dev"]["updates.json"]), site_scenarios()[fixture]
+                )
+                for build in ("1-1", "2-1"):
+                    self.assertIn(f"manifests/where/main/{build}.plist", served["dev"])
+                    self.assertEqual(
+                        f"manifests/where/pr-42/{build}.plist" in served["dev"],
+                        fixture == "full",
+                    )
+
     def test_production_preview_builds_before_serving_and_stops_on_build_failure(self):
         with (
             patch(
-                "Tools.InstallerKit.installer_site_preview.build_astro",
+                "Tools.InstallerKit.installer_site_preview.render_site",
                 side_effect=ValueError("template failed"),
             ) as build,
-            patch("Tools.InstallerKit.installer_site_preview.subprocess.run") as serve,
+            patch("Tools.InstallerKit.installer_site_preview.run") as serve,
             redirect_stderr(io.StringIO()) as stderr,
         ):
             self.assertEqual(main(["preview"]), 1)
@@ -104,7 +152,7 @@ sys.exit(17)
 
         with (
             patch(
-                "Tools.InstallerKit.installer_site_preview.subprocess.run",
+                "Tools.InstallerKit.installer_site_preview.run",
                 side_effect=interrupt,
             ),
             redirect_stdout(io.StringIO()),

@@ -16,6 +16,7 @@ from urllib.request import Request
 
 from Tools.InstallerKit.github_api import API_VERSION, request_json
 from Tools.InstallerKit.installer_installation import (
+    build_order,
     validate_pull_request_title,
     validate_release,
 )
@@ -66,10 +67,6 @@ def build_id(run, attempt):
     ):
         raise ValueError("A positive GitHub run ID and attempt are required")
     return {"run": int(run), "attempt": int(attempt)}
-
-
-def build_order(value):
-    return value["run"], value["attempt"]
 
 
 def app_in(catalog, app_id):

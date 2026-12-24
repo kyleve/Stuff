@@ -11,7 +11,7 @@ from typing import Optional
 
 from Tools.InstallerKit.Catalog.src.installer_catalog.registration import (
     AppPresentation,
-    registered_presentations,
+    registered_sites,
     validate_app_id,
 )
 from Tools.repository import repository_root
@@ -43,7 +43,7 @@ class InstallerApp:
 def load_apps(path=REGISTRY):
     """Load from the trusted controller checkout, never from the IPA or PR receipt."""
     values = json.loads(path.read_text())
-    sites = registered_presentations(values)
+    sites = registered_sites(values)
     apps = {}
     for value in values:
         bundle = value["bundlePath"]
@@ -80,7 +80,7 @@ def load_apps(path=REGISTRY):
             bundle,
             signed,
             info,
-            sites[value["id"]],
+            sites[value["id"]].presentation,
             source,
         )
     return apps

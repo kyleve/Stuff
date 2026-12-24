@@ -26,7 +26,7 @@ from Tools.Tests.Fixtures.where_distribution_fixtures import SHA
 from Tools.Tests.Fixtures.installer_update_fixtures import catalog as app_catalog
 from Tools.InstallerKit.installer_installation import manifest_url
 from Tools.InstallerKit.github_releases import asset_url
-from Tools.InstallerKit.installer_update_site import render_site
+from Tools.InstallerKit.installer_update_site import build_installer
 
 APP = load_app("where")
 REPO = "fixture/Stuff"
@@ -818,7 +818,7 @@ class InstallerUpdateFeedTests(unittest.TestCase):
             requests[-1].full_url,
             f"https://api.github.com/repos/{REPO}/actions/workflows/installer-pages.yml/dispatches",
         )
-        files = render_site(saved[0], REPO, FEED_URL)
+        files = build_installer(saved[0], REPO, FEED_URL)
         self.assertEqual(json.loads(files["updates.json"]), saved[0])
         self.assertEqual(
             saved[0]["apps"][0]["channels"][0]["releases"][0]["buildDetails"],

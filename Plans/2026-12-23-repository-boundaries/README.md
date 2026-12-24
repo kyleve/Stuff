@@ -16,7 +16,7 @@ After the [layout trial](#research-and-evidence), the owner requested a separate
 
 December 23, 2026. The owner requested a plan revision and consistency review after the InstallerKit and Pages trials. The [review](#installerkit-and-pages) closed the caller question and integrated the decisions on independent products and one deployment queue. The [remaining questions](#questions-and-resolutions) affect later outlines.
 
-December 23. The owner requested execution of [03 only](03-installer-handoff.md#progress-and-execution-record) on #820. The working baseline is `effb34f1e`. The installed package and system Python compatibility checks passed. Next migrate the producer and its consumers. Signing, live operations, selection and the later outlines remain out of scope.
+December 23. The owner requested execution of [03 only](03-installer-handoff.md#progress-and-execution-record) on #820. The working baseline is `effb34f1e`. The installed package, system Python compatibility, site and preview checks passed. Next verify the shared public example and native resources. Signing, live operations, selection and the later outlines remain out of scope.
 
 ## User stories
 

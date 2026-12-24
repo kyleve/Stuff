@@ -171,7 +171,8 @@ Use `--dry-run` to check registration and PR eligibility without changing signin
 [`InstallerKit/`](InstallerKit/README.md) owns shared app registration, publication, build stamping, and install-site generation.
 Its private Python modules use qualified imports under `Tools.InstallerKit`.
 Run their commands from the repository root with `python3 -m Tools.InstallerKit.<module>`.
-Tests use the same module imports without changing Python's search path.
+The [private catalog package](InstallerKit/README.md#website-development) uses relative imports and runs in an isolated interpreter.
+Run `python3 -B -m Tools.InstallerKit.catalog_project test` alongside the regular tool suite to exercise its installed form.
 The [Astro project](../Web/InstallerKit/README.md) owns routes, components, and styles.
 [Where's distribution guide](../Apple/Apps/Where/DISTRIBUTION.md) owns its signing setup and device validation.
 
@@ -216,7 +217,7 @@ The unit worker runs every logical unit bundle and enumerates the compiled snaps
 
 ### Web checks on CircleCI
 
-The [web worker](CI/web_worker.py) installs npm dependencies once, hydrates Mosaic images, and checks and unit-tests all workspaces. It also runs Flyover’s command and loader tests and the `test:browser` script of every workspace that defines one. Playwright uses Flyover’s test server and a production Mosaic build mounted under `/Stuff/subway-tile/`. Every configured project needs a passing case. Inspect JSON reports and traces under the `web` artifact.
+The [web worker](CI/web_worker.py) installs Node, Python and uv through mise, installs npm dependencies once, hydrates Mosaic images, and checks and unit-tests all workspaces. It also runs Flyover’s command and loader tests and the `test:browser` script of every workspace that defines one. Playwright uses Flyover’s test server and a production Mosaic build mounted under `/Stuff/subway-tile/`. Every configured project needs a passing case. Inspect JSON reports and traces under the `web` artifact.
 
 On macOS with mise and Git LFS installed, run `python3 -m Tools.CI.web_worker` at the root to reproduce the job. It replaces `node_modules` with a clean install, binds local ports 4329 and 4398 and prints the results directory. Use [the site commands](#browser-prototypes) for a smaller local check.
 

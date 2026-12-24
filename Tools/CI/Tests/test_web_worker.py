@@ -57,6 +57,10 @@ class WebWorkerTests(unittest.TestCase):
         ):
             web_worker.execute(Path(work), Path(work))
         hydrate.assert_called_once()
+        self.assertIn(("mise", "install", "node", "python", "uv"), commands)
+        self.assertEqual(
+            packages.call_args.kwargs["env"]["MISE_ENABLE_TOOLS"], "node,python,uv"
+        )
         self.assertEqual(
             packages.call_args.args[0],
             [

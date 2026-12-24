@@ -1,9 +1,9 @@
 from contextlib import redirect_stderr, redirect_stdout
-from dataclasses import replace
 import base64
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import plistlib
 import subprocess
@@ -14,7 +14,9 @@ from unittest.mock import Mock, patch
 
 from Tools.InstallerKit.github_releases import asset_url
 from Tools.InstallerKit.installer_installation import manifest_url
-from Tools.InstallerKit.installer_apps import AppPresentation, load_app
+from Tools.InstallerKit.installer_apps import load_app
+from Tools.InstallerKit.installer_site_data import display_registrations, prepared_sites
+from Tools.InstallerKit.installer_files import read_tree, write_site
 from Tools.InstallerKit.installer_update_feed import GitHubUpdateFeed
 from Tools.InstallerKit.installer_update_site import (
     BUILD_ROOT,
@@ -22,8 +24,8 @@ from Tools.InstallerKit.installer_update_site import (
     main,
     render_mosaic,
     render_site,
+    build_installer,
     stage_input,
-    write_site,
 )
 from Tools.repository import repository_root
 from Tools.Tests.Fixtures.installer_update_fixtures import (
@@ -39,14 +41,22 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         self,
     ):
         transport = Mock(return_value=None)
-        feed = GitHubUpdateFeed(REPO, "fixture-token", transport)
+
+        def fetch(repository, token):
+            self.assertEqual(token, "fixture-token")
+            return GitHubUpdateFeed(repository, token, transport)
+
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary) / "site"
             with (
                 patch(
-                    "Tools.InstallerKit.installer_update_site.GitHubUpdateFeed",
-                    return_value=feed,
+                    "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed",
+                    side_effect=fetch,
                 ),
+                patch.dict(
+                    os.environ, GH_TOKEN="fixture-token", GITHUB_TOKEN="fixture-token"
+                ),
+                patch("subprocess.Popen", wraps=subprocess.Popen) as processes,
                 redirect_stdout(io.StringIO()) as stdout,
                 redirect_stderr(io.StringIO()) as stderr,
             ):
@@ -63,6 +73,10 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                 )
             self.assertEqual(status, 0, stderr.getvalue())
             self.assertEqual(stderr.getvalue(), "")
+            self.assertTrue(processes.called)
+            for call in processes.call_args_list:
+                self.assertIsNotNone(call.kwargs.get("env"))
+                self.assertNotIn("fixture-token", str(call))
             self.assertIn("Prepared", stdout.getvalue())
             self.assertEqual(
                 json.loads((output / "updates.json").read_text()),
@@ -116,7 +130,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             output = Path(temporary) / "site"
             with (
                 patch(
-                    "Tools.InstallerKit.installer_update_site.GitHubUpdateFeed",
+                    "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed",
                     return_value=feed,
                 ),
                 redirect_stdout(io.StringIO()) as stdout,
@@ -171,7 +185,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             source.write_text(json.dumps(catalog()))
             with (
                 patch(
-                    "Tools.InstallerKit.installer_update_site.render_site",
+                    "Tools.InstallerKit.installer_update_site.build_installer",
                     return_value={"apps/index.html": b"installer"},
                 ),
                 patch("Tools.InstallerKit.installer_update_site.run_build"),
@@ -209,10 +223,10 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                 output = Path(temporary) / "site"
                 with (
                     patch(
-                        "Tools.InstallerKit.installer_update_site.GitHubUpdateFeed"
+                        "Tools.InstallerKit.installer_update_feed.GitHubUpdateFeed"
                     ) as feed,
                     patch(
-                        "Tools.InstallerKit.installer_update_site.render_site"
+                        "Tools.InstallerKit.installer_update_site.build_installer"
                     ) as render,
                     redirect_stdout(io.StringIO()) as stdout,
                     redirect_stderr(io.StringIO()) as stderr,
@@ -239,7 +253,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         self,
     ):
         value = catalog()
-        files = render_site(value, REPO, FEED_URL)
+        files = build_installer(value, REPO, FEED_URL)
         self.assertEqual(json.loads(files["updates.json"]), value)
         self.assertIn(b"Install Where Dev", files["apps/index.html"])
         detail = files["apps/where/pr-42/index.html"].decode()
@@ -264,7 +278,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
     def test_retired_channel_keeps_history_and_page_but_has_no_install_manifest(self):
         value = catalog()
         value["apps"][0]["channels"][1]["active"] = False
-        files = render_site(value, REPO, FEED_URL)
+        files = build_installer(value, REPO, FEED_URL)
         self.assertEqual(json.loads(files["updates.json"]), value)
         self.assertIn(b"Channel retired", files["apps/where/pr-42/index.html"])
         self.assertNotIn(b"itms-services", files["apps/where/pr-42/index.html"])
@@ -392,7 +406,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         self,
     ):
         app = load_app("where")
-        files = render_site(catalog(), REPO, FEED_URL)
+        files = build_installer(catalog(), REPO, FEED_URL)
         source_root = repository_root(__file__)
         assets = [path for path in files if path.startswith("assets/")]
         self.assertEqual(len(assets), 2)
@@ -413,7 +427,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         for channel in value["apps"][0]["channels"]:
             for release in channel["releases"]:
                 del release["buildDetails"]
-        files = render_site(value, REPO, FEED_URL)
+        files = build_installer(value, REPO, FEED_URL)
         self.assertFalse(any(path.startswith("assets/") for path in files))
         detail = files["apps/example/main/index.html"].decode()
         self.assertIn('class="app-icon placeholder"', detail)
@@ -423,7 +437,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         self.assertIn("itms-services:", detail)
 
     def test_build_information_uses_published_metadata_and_links_to_the_exact_run(self):
-        detail = render_site(catalog(), REPO, FEED_URL)[
+        detail = build_installer(catalog(), REPO, FEED_URL)[
             "apps/where/pr-42/index.html"
         ].decode()
         for content in (
@@ -438,19 +452,54 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         ):
             self.assertIn(content, detail)
 
+    def test_an_app_needs_only_public_registration_fields_to_render(self):
+        value = catalog("sample", "Sample Dev", "com.example.sample")
+        fields = {
+            "id": "sample",
+            "name": "Sample Dev",
+            "bundleIdentifier": "com.example.sample",
+            "site": {"subtitle": "A public description"},
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            registry = Path(temporary) / "apps.json"
+            registry.write_text(json.dumps([fields]))
+            with prepared_sites([value], REPO, FEED_URL, registry=registry) as (site,):
+                self.assertIsNone(site.install)
+                self.assertEqual(
+                    {path.name for path in site.web.iterdir()}, {"site.json", "public"}
+                )
+                self.assertEqual(read_tree(site.web / "public"), {})
+                files = render_site(site.web)
+                self.assertIn(b"A public description", files["apps/sample/index.html"])
+                self.assertFalse(any(name.startswith("manifests/") for name in files))
+                self.assertNotIn("updates.json", files)
+            registry.write_text(
+                json.dumps(
+                    [
+                        {
+                            **fields,
+                            "signedBundles": ["private"],
+                            "site": {**fields["site"], "future": "private"},
+                        }
+                    ]
+                )
+            )
+            self.assertEqual(display_registrations(registry), [fields])
+
     def test_missing_registered_artwork_fails_command_before_any_site_is_written(self):
         app = load_app("where")
-        broken = replace(
-            app, presentation=AppPresentation("An app", "missing-icon.png", None)
-        )
+        broken = {
+            **app.metadata,
+            "site": {"subtitle": "An app", "icon": "missing-icon.png"},
+        }
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             source = root / "updates.json"
             source.write_text(json.dumps(catalog()))
             with (
                 patch(
-                    "Tools.InstallerKit.installer_site_data.load_apps",
-                    return_value={"where": broken},
+                    "Tools.InstallerKit.installer_site_data.display_registrations",
+                    return_value=[broken],
                 ),
                 redirect_stdout(io.StringIO()) as stdout,
                 redirect_stderr(io.StringIO()) as stderr,
@@ -476,7 +525,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
 
     def test_homepage_only_installs_main_and_app_pages_keep_prs_separate(self):
         value = multiple_apps()
-        files = render_site(value, REPO, FEED_URL)
+        files = build_installer(value, REPO, FEED_URL)
         home = files["apps/index.html"].decode()
         self.assertIn("Where Dev", home)
         self.assertIn("Example Dev", home)
@@ -501,7 +550,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
     def test_retiring_one_app_does_not_retire_another_apps_same_channel(self):
         value = multiple_apps()
         value["apps"][0]["channels"][1]["active"] = False
-        files = render_site(value, REPO, FEED_URL)
+        files = build_installer(value, REPO, FEED_URL)
         self.assertNotIn("manifests/where/pr-42/2-1.plist", files)
         self.assertIn("manifests/example/pr-42/2-1.plist", files)
         self.assertIn(b"Channel retired", files["apps/where/pr-42/index.html"])
@@ -510,7 +559,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
     def test_app_without_main_has_navigation_but_no_pr_install_on_homepage(self):
         value = catalog()
         value["apps"][0]["channels"] = value["apps"][0]["channels"][1:]
-        files = render_site(value, REPO, FEED_URL)
+        files = build_installer(value, REPO, FEED_URL)
         self.assertIn(b"Where Dev", files["apps/index.html"])
         self.assertIn(b"No main build", files["apps/index.html"])
         self.assertNotIn(b"itms-services", files["apps/index.html"])
@@ -528,7 +577,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
             )
             with (
                 patch(
-                    "Tools.InstallerKit.installer_update_site.subprocess.run",
+                    "Tools.InstallerKit.installer_update_site.run",
                     return_value=failure,
                 ),
                 redirect_stdout(io.StringIO()) as stdout,
@@ -555,11 +604,12 @@ class InstallerUpdateSiteTests(unittest.TestCase):
     def test_astro_preserves_exact_publication_files_and_does_not_ship_client_scripts(
         self,
     ):
-        from Tools.InstallerKit.installer_site_data import prepare_site
-
         value = catalog()
-        expected = prepare_site(value, REPO, FEED_URL).files
-        files = render_site(value, REPO, FEED_URL)
+        with prepared_sites([value], REPO, FEED_URL, install=True) as (site,):
+            assets = read_tree(site.web / "public")
+            self.assertTrue(all(name.startswith("assets/") for name in assets))
+            expected = {**assets, **read_tree(site.install), ".nojekyll": b""}
+        files = build_installer(value, REPO, FEED_URL)
         for path, content in expected.items():
             self.assertEqual(files[path], content, path)
         self.assertFalse(any(path.endswith((".js", ".mjs")) for path in files))
@@ -573,7 +623,9 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         )
         with ThreadPoolExecutor(max_workers=2) as executor:
             results = list(
-                executor.map(lambda value: render_site(value, REPO, FEED_URL), inputs)
+                executor.map(
+                    lambda value: build_installer(value, REPO, FEED_URL), inputs
+                )
             )
         for value, files in zip(inputs, results):
             self.assertEqual(json.loads(files["updates.json"]), value)
@@ -584,14 +636,13 @@ class InstallerUpdateSiteTests(unittest.TestCase):
         self.assertNotIn("apps/first/index.html", results[1])
 
     def test_dependency_optimizer_cache_is_written_inside_the_build_workspace(self):
-        from Tools.InstallerKit.installer_site_data import prepare_site
-
         BUILD_ROOT.mkdir(exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix="cache-", dir=BUILD_ROOT) as temporary:
+        with (
+            prepared_sites([catalog()], REPO, FEED_URL) as (site,),
+            tempfile.TemporaryDirectory(prefix="cache-", dir=BUILD_ROOT) as temporary,
+        ):
             workspace = Path(temporary)
-            environment = stage_input(
-                prepare_site(catalog(), REPO, FEED_URL), workspace
-            )
+            environment = stage_input(site.web, workspace)
             build_astro(environment, workspace / "site")
             metadata = list(
                 Path(environment["INSTALLER_SITE_CACHE"]).rglob("_metadata.json")
@@ -619,7 +670,7 @@ class InstallerUpdateSiteTests(unittest.TestCase):
                 from urllib.parse import urlsplit
 
                 root = urlsplit(base).path
-                files = render_site(value, REPO, feed)
+                files = build_installer(value, REPO, feed)
                 self.assertNotIn("index.html", files)
                 home = files["apps/index.html"].decode()
                 self.assertIn(f'href="{root}apps/"', home)

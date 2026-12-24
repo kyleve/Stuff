@@ -189,8 +189,16 @@ New apps reuse publication and update logic. They do not need another site or a 
 ## Website development
 
 [The Astro project](../../Web/InstallerKit/README.md) contains the Astro templates and local preview commands.
-Python owns catalog validation and install manifests. Astro renders the pages from validated input.
-Local previews and WebKit snapshots share deterministic catalogs and the production templates.
+From the root, run `mise install` and `mise exec -- npm ci`. The site needs the pinned Python, uv and Node. Signing and archive commands that start before mise import the shared definitions from the trusted checkout using system Python 3.9 or later.
+
+[The launcher](installer_site_data.py) gives [the installed producer](Catalog/src/installer_catalog/__main__.py) local catalogs, a repository and feed URL, public registration fields and a root for artwork. Only the published feed reader needs `GH_TOKEN`. A queued Pages job with only Node installed can bootstrap the missing pins. Local builds and fixtures expect the tools to be present.
+
+A batch uses one temporary, offline, non-editable installation. Disable the wheel cache even in a fresh environment because a source-only edit can otherwise reuse a stale local build. The producer validates every retained release before writing either output.
+
+- **Installation** contains the public feed and exact manifests for each release of each active channel. Retired builds remain in the feed.
+- **Website** contains private `site.json` and only the referenced PNGs under `public/assets/`. Astro gets the latest visible builds and progress links. It never needs an IPA, a signing descriptor or the feed token.
+
+[Assembly](installer_files.py) checks the rendered links and manifest inventory, rejects overlapping paths and adds `.nojekyll`. The Pages command stages the entire site before exposing the new directory. Local previews and WebKit snapshots share deterministic catalogs and the production templates. The [offline adapter](../Tests/Fixtures/installer_update_site_snapshots.py) needs only rendered pages, CSS and artwork.
 WebKit retains every page state at phone baseline. Index, app, and channel layouts
 cover both appearances and tablet; selected status pages add dark or tablet checks.
 

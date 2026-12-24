@@ -18,17 +18,24 @@ def release_tag(app_id, channel, identifier):
     return f"installer-{app_id}-{channel}-{identifier['run']}-{identifier['attempt']}"
 
 
-def asset_url(repository, app_id, channel, identifier):
+def validate_repository(repository):
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
         raise ValueError("Invalid GitHub repository")
+
+
+def asset_url(repository, app_id, channel, identifier):
+    validate_repository(repository)
     return f"https://github.com/{repository}/releases/download/{release_tag(app_id, channel, identifier)}/app.ipa"
 
 
 def site_url(feed_url):
     value = urlsplit(feed_url)
     if (
-        value.scheme != "https"
+        not feed_url.startswith("https://")
+        or value.scheme != "https"
         or not value.hostname
+        or any(char.isspace() for char in feed_url)
+        or "//" in value.path
         or value.username is not None
         or value.password is not None
         or value.port is not None
@@ -106,19 +113,58 @@ def validate_release(release, repository, app_id, channel, feed_url):
         validate_pull_request_title(release["pullRequestTitle"])
 
 
+def validate_history(release):
+    # The controller only has a receipt when it checks the release URLs.
+    # Installed apps decode history on every retained release, even a retired one.
+    base = release.get("baseSHA")
+    if base is not None and not re.fullmatch(r"[0-9a-f]{40}", base):
+        raise ValueError("Invalid base commit")
+    if type(release["historyChanged"]) is not bool or not isinstance(
+        release["commits"], list
+    ):
+        raise ValueError("Invalid release history")
+    seen = set()
+    for commit in release["commits"]:
+        sha = commit["sha"]
+        if not re.fullmatch(r"[0-9a-f]{40}", sha) or not isinstance(
+            commit["subject"], str
+        ):
+            raise ValueError("Invalid commit in release notes")
+        if sha in seen:
+            raise ValueError("Duplicate commit in release notes")
+        seen.add(sha)
+
+
+def build_order(identifier):
+    return identifier["run"], identifier["attempt"]
+
+
 def validate_channel(app_id, channel, repository, feed_url):
     name = channel["name"]
     if (
         not re.fullmatch(r"main|pr-[1-9][0-9]*", name)
         or type(channel["active"]) is not bool
+        or not isinstance(channel["releases"], list)
     ):
         raise ValueError("Invalid update channel")
     if channel["active"] and not channel["releases"]:
         raise ValueError("Active channel has no releases")
     prior = None
+    if "buildStatus" in channel:
+        # Progress belongs to the next attempt, never an already published build.
+        prior = build_order(channel["buildStatus"]["id"])
+        if max(prior) >= 2**64:
+            raise ValueError("Invalid distribution build identity")
     for release in channel["releases"]:
         validate_release(release, repository, app_id, name, feed_url)
-        order = (release["id"]["run"], release["id"]["attempt"])
+        validate_history(release)
+        order = build_order(release["id"])
+        if max(order) >= 2**64:
+            raise ValueError(
+                "Build identity exceeds the installed client's UInt64 limit"
+            )
+        if "buildDetails" in release and release["buildDetails"]["sizeBytes"] >= 2**63:
+            raise ValueError("Build size exceeds the installed client's Int64 limit")
         if prior is not None and order >= prior:
             raise ValueError("Releases must be unique and newest first")
         prior = order
@@ -128,7 +174,7 @@ def validate_channel(app_id, channel, repository, feed_url):
             r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", release["publishedAt"]
         ):
             raise ValueError("Publication date must use UTC")
-        datetime.fromisoformat(release["publishedAt"].replace("Z", "+00:00"))
+        datetime.strptime(release["publishedAt"], "%Y-%m-%dT%H:%M:%SZ")
 
 
 def manifest(app, release):
@@ -149,3 +195,14 @@ def manifest(app, release):
         },
         fmt=plistlib.FMT_XML,
     )
+
+
+def installation_files(catalog, feed):
+    """Installed builds may request an older release the website never displays."""
+    yield "updates.json", feed
+    for app in catalog["apps"]:
+        for channel in app["channels"]:
+            if channel["active"]:
+                for release in channel["releases"]:
+                    path = manifest_path(app["id"], channel["name"], release["id"])
+                    yield path, manifest(app, release)

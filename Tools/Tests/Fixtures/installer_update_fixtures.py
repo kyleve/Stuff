@@ -1,7 +1,17 @@
 """Public catalog fixtures shared by site validation and local visual previews."""
 
-from Tools.InstallerKit.github_releases import asset_url
-from Tools.InstallerKit.installer_installation import manifest_url
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+from Tools.InstallerKit.catalog_project import build_environment
+from Tools.InstallerKit.installer_installation import asset_url, manifest_url
+from Tools.InstallerKit.installer_site_data import prepared_sites
+from Tools.repository import INSTALLER_WORKSPACE, repository_root
 
 
 REPO = "fixture/Stuff"
@@ -125,3 +135,62 @@ def site_scenarios():
         "rebuilding": rebuilding,
         "unpublished": unpublished,
     }
+
+
+def unit_data():
+    with prepared_sites(
+        list(site_scenarios().values()), REPO, FEED_URL, registry=None
+    ) as sites:
+        data = [json.loads((site.web / "site.json").read_bytes()) for site in sites]
+    return json.dumps(data, ensure_ascii=False).encode()
+
+
+def write_fixture(output, content):
+    """Only replace a prior fixture once the complete new file is ready."""
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
+        staged = Path(temporary) / output.name
+        staged.write_bytes(content)
+        os.replace(staged, output)
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Prepare the installer site's Node test input."
+    )
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument(
+        "--output", type=Path, help="Save the prepared array for direct Node runs"
+    )
+    mode.add_argument(
+        "--test",
+        action="store_true",
+        help="Prepare fresh data and run the website tests",
+    )
+    args = parser.parse_args()
+    try:
+        data = unit_data()
+        if args.output:
+            write_fixture(args.output, data)
+            return 0
+        with tempfile.TemporaryDirectory(prefix="installer-unit-") as temporary:
+            path = Path(temporary).resolve() / "unit.json"
+            path.write_bytes(data)
+            return subprocess.run(
+                ["node", "--test", "tests/*.test.ts"],
+                cwd=repository_root(__file__) / INSTALLER_WORKSPACE,
+                env=dict(build_environment(), INSTALLER_UNIT_DATA=str(path)),
+            ).returncode
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        subprocess.CalledProcessError,
+    ) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

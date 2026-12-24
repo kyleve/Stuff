@@ -52,20 +52,25 @@ def presentation(value):
     return AppPresentation(value["subtitle"], value.get("icon"), value.get("darkIcon"))
 
 
-def registered_presentations(values):
+@dataclass(frozen=True)
+class SiteRegistration:
+    bundle_identifier: str
+    presentation: AppPresentation
+
+
+def registered_sites(values):
     """Read site inputs even for revisions with an older signing schema."""
     if not isinstance(values, list) or not values:
         raise ValueError("Expected installer app registrations")
-    ids = set()
     bundles = set()
     sites = {}
     for value in values:
         validate_metadata(value)
-        if value["id"] in ids or value["bundleIdentifier"] in bundles:
+        if value["id"] in sites or value["bundleIdentifier"] in bundles:
             raise ValueError("Duplicate installer app or bundle identifier")
-        ids.add(value["id"])
         bundles.add(value["bundleIdentifier"])
-        sites[value["id"]] = presentation(
-            value.get("site", {"subtitle": "Development build"})
+        sites[value["id"]] = SiteRegistration(
+            value["bundleIdentifier"],
+            presentation(value.get("site", {"subtitle": "Development build"})),
         )
     return sites

@@ -17,14 +17,15 @@ import argparse
 import base64
 from html.parser import HTMLParser
 import json
-import os
 from pathlib import Path
+from subprocess import CalledProcessError
 import sys
-import tempfile
 from urllib.parse import urlsplit
 
+from Tools.InstallerKit.installer_site_data import prepared_sites
 from Tools.InstallerKit.installer_update_site import render_site
 from Tools.Tests.Fixtures.installer_update_fixtures import (
+    write_fixture,
     site_scenarios,
     FEED_URL,
     REPO,
@@ -100,13 +101,14 @@ def pages():
         "unpublished": [("Unpublished", "apps/where/pr-42/index.html")],
     }
     result = []
-    for name, catalog in site_scenarios().items():
-        # Build once per catalog, then select its relevant output paths.
-        files = render_site(catalog, REPO, FEED_URL)
-        result.extend(
-            {"name": title, "html": offline_html(files, path)}
-            for title, path in cases[name]
-        )
+    scenarios = site_scenarios()
+    with prepared_sites(list(scenarios.values()), REPO, FEED_URL) as sites:
+        for name, site in zip(scenarios, sites):
+            files = render_site(site.web)
+            result.extend(
+                {"name": title, "html": offline_html(files, path)}
+                for title, path in cases[name]
+            )
     return result
 
 
@@ -115,28 +117,14 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
-    temporary = None
     try:
         # Finish rendering before touching the previous bundle resource.
         content = json.dumps(pages(), ensure_ascii=False).encode()
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        # A sibling temporary file stays on the same filesystem as the output.
-        # os.replace makes the complete new JSON visible in one operation.
-        with tempfile.NamedTemporaryFile(
-            dir=args.output.parent, delete=False
-        ) as destination:
-            temporary = Path(destination.name)
-            destination.write(content)
-        os.replace(temporary, args.output)
+        write_fixture(args.output, content)
         print(f"Generated install-site snapshot fixtures: {args.output}")
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except (OSError, ValueError, KeyError, TypeError, CalledProcessError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
-    finally:
-        # On failure, remove the staged file and preserve the previous output.
-        # After a successful replacement, this path no longer exists.
-        if temporary is not None:
-            temporary.unlink(missing_ok=True)
     return 0
 
 

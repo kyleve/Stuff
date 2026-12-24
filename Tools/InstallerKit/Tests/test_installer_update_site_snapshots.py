@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 from Tools.Tests.Fixtures import installer_update_site_snapshots as snapshots
 from Tools.Tests.Fixtures.installer_update_fixtures import catalog, REPO, FEED_URL
+from Tools.InstallerKit.installer_site_data import prepared_sites
 from Tools.InstallerKit.installer_update_site import render_site
 from Tools.repository import repository_root
 
@@ -69,7 +70,7 @@ class InstallerUpdateSiteSnapshotsTests(unittest.TestCase):
                     snapshots, "pages", return_value=[{"name": "Index", "html": "new"}]
                 ),
                 patch(
-                    "Tools.Tests.Fixtures.installer_update_site_snapshots.os.replace",
+                    "Tools.Tests.Fixtures.installer_update_fixtures.os.replace",
                     side_effect=OSError("disk full"),
                 ),
                 redirect_stderr(io.StringIO()) as stderr,
@@ -121,7 +122,8 @@ class InstallerUpdateSiteSnapshotsTests(unittest.TestCase):
     ):
         import base64
 
-        files = render_site(catalog(), REPO, FEED_URL)
+        with prepared_sites([catalog()], REPO, FEED_URL) as (site,):
+            files = render_site(site.web)
         html = snapshots.offline_html(files, "apps/index.html")
         assets = {
             path: data for path, data in files.items() if path.startswith("assets/")

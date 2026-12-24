@@ -145,10 +145,13 @@ def verify_browsers(report):
 
 
 def execute(root, output):
-    env = dict(os.environ, MISE_ENABLE_TOOLS="node", MISE_NO_HOOKS="1", CI="true")
+    tools = ("node", "python", "uv")
+    env = dict(
+        os.environ, MISE_ENABLE_TOOLS=",".join(tools), MISE_NO_HOOKS="1", CI="true"
+    )
     command = partial(run, root, env)
     command("mise", "trust", ".mise.toml")
-    command("mise", "install", "node")
+    command("mise", "install", *tools)
     command(*NPM, "ci")
     hydrate(root, command)
     command(*NPX, "playwright", "install", "--only-shell", "chromium", "webkit")

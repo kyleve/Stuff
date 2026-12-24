@@ -114,7 +114,7 @@ December 23. [Q-07, Q-09, Q-10 and Q-16](README.md#questions-and-resolutions) gu
 December 23. Execution started on [#820 at effb34f1e](https://github.com/kyleve/Stuff/tree/effb34f1eaaaebeb8376b087f0f5de57bf42112a). Deployed main is still `04ee60039`. The archive, site and feed entry points are unchanged since the review. Captured 144 assembled files across nine synthetic catalogs. The 12 offline pages match the [original digest](experiments.md#can-the-installer-site-consume-an-artifact). All four Node cases passed.
 
 - [x] Install the private project and verify existing launchers.
-- [ ] Split outputs and migrate the site, Node and WebKit callers.
+- [x] Split outputs and migrate the site, Node and WebKit callers.
 - [ ] Exercise required checks, review and publish the implementation.
 
 ### First package
@@ -125,6 +125,16 @@ The default mise backend failed uv's release verification twice. The GitHub back
 
 All 12 [startup probes](experiments.md#can-the-controller-still-start) and 39 cases passed on system Python 3.9.6. The isolated setup fixture initially omitted the nested package and broke 22 cases. Copying the production tool tree preserved a real pre-install test. The InstallerKit group then passed 188 Python and 26 Ruby cases. The two CI modules passed 17 cases. Four Node tests, Ruff, agent guidance and attribution checks passed.
 
+### Split outputs and consumers
+
+The [first commit](https://github.com/kyleve/Stuff/commit/34d718268d3ea2bffa945e23ca7f59c1dee0a492) preserved the pre-mise imports. The site now resolves both executables with `mise which` and runs uv directly with the same locked flags as step 1. This also works from Xcode's minimal path. Each batch has a private temporary directory and no shared wheel cache. A late invalid input stops the batch before writing either output.
+
+- A clean Mac copy used the installed mise pins, a new `npm ci` (577 packages, 2 seconds), and one offline local package with no runtime dependencies. The installed runner passed eight cases. Removing the installation or replacing the suite with missing, empty, all-skipped or failing cases stopped the run. The system Python probes and 39 cases passed again. The retained InstallerKit group passed 194 Python and 26 Ruby tests. The workflow and worker suites passed 17 cases.
+- In fresh Ubuntu 24.04 arm64 with mise 2026.10.25 and hooks off, installing Node took 4.1 seconds and `npm ci` took 7.6 seconds. System Python 3.12.3 ran the old Pages command with a fake GitHub transport. The launcher installed the pinned Python and uv and built 36 files including Station Type in 4.8 seconds. A second run in a network namespace with no external connectivity took 1.0 second. The dummy token stayed out of all eight and six child process environments respectively.
+- The ordinary workspace command and the restricted Node trial each passed all four cases. Missing and malformed files failed. With a cached wheel and an explicitly supplied good file, changing only the producer's active state caused the next ordinary run to fail. A stale lock stopped it before Node. Restoration passed without changing the supplied file.
+- The nine synthetic inputs produced the same 144 files as `effb34f1e`. [The older Swift reader](https://github.com/kyleve/Stuff/tree/46c3d6fcc51a4c534c170fc78e093be103207776/Shared/InstallerKit/Sources) and the current one accepted all nine and [the 461,907-byte published feed](https://github.com/kyleve/Stuff/blob/6738e857a0c9aae3e5065cd872cfc8894c3a3e52/updates.json). Both rejected a duplicate commit in the example app's older main release. The real feed built 1,224 files locally. No publication or signing took place.
+- Local HTTP checks on `dev` and `preview` matched the baseline feed, manifests and PNG for full and retired fixtures. Neither exposed private data or retired manifests. Interrupt cleanup passed. The stylesheet edit changed all 12 offline pages. The Where icon and subtitle edits each changed the ten pages containing Where. Installation bytes stayed fixed. Missing artwork and an incorrect old manifest URL failed. Adding a fourth display-only app worked without the signing registry.
+
 ## Refinement trigger and resume point
 
-Continue with the two outputs and their site, preview and test consumers. Compare the assembled files and captures with the baseline before publication.
+Add the reviewed public example, verify both native resource paths and review the resulting implementation.

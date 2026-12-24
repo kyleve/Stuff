@@ -1,8 +1,10 @@
 """Schema 3 envelope shared by the catalog writer and the site producer."""
 
 from dataclasses import dataclass
+import json
 import re
 
+from .installation import validate_channel, validate_repository, site_url
 from .registration import validate_metadata
 
 
@@ -38,7 +40,12 @@ class BuildStatus:
 
 
 def read_catalog(value):
-    if value.get("schemaVersion") != 3 or not isinstance(value.get("apps"), list):
+    if (
+        not isinstance(value, dict)
+        or type(value.get("schemaVersion")) is not int
+        or value["schemaVersion"] != 3
+        or not isinstance(value.get("apps"), list)
+    ):
         raise ValueError("Unsupported update catalog")
     ids, bundles = set(), set()
     for app in value["apps"]:
@@ -47,6 +54,8 @@ def read_catalog(value):
             raise ValueError("Duplicate installer app or bundle identifier")
         ids.add(app["id"])
         bundles.add(app["bundleIdentifier"])
+        if not isinstance(app["channels"], list):
+            raise ValueError("Expected update channels")
         names = [channel["name"] for channel in app["channels"]]
         if len(names) != len(set(names)):
             raise ValueError("Duplicate update channels")
@@ -54,3 +63,30 @@ def read_catalog(value):
             if "buildStatus" in channel:
                 BuildStatus.read(channel["buildStatus"])
     return value
+
+
+def encode_feed(catalog, repository, feed_url, registrations):
+    """Check what an installed app will receive before producing either output."""
+    validate_repository(repository)
+    site_url(feed_url)
+    read_catalog(catalog)
+    owners = {entry.bundle_identifier: key for key, entry in registrations.items()}
+    for app in catalog["apps"]:
+        registration = registrations.get(app["id"])
+        bundle = app["bundleIdentifier"]
+        if (registration and registration.bundle_identifier != bundle) or owners.get(
+            bundle, app["id"]
+        ) != app["id"]:
+            raise ValueError(
+                "Catalog bundle identifier differs from its registered app"
+            )
+        for channel in app["channels"]:
+            validate_channel(app["id"], channel, repository, feed_url)
+
+    data = json.dumps(
+        catalog, ensure_ascii=False, allow_nan=False, separators=(",", ":")
+    ).encode()
+    # UpdateClient rejects a larger response before decoding any app.
+    if len(data) > 1_000_000:
+        raise ValueError("Update catalog exceeds the installed client's byte limit")
+    return data

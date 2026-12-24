@@ -1,6 +1,9 @@
 """Installation helpers for trusted commands that run before mise is installed."""
 
 from Tools.InstallerKit.Catalog.src.installer_catalog.installation import (
+    asset_url as asset_url,
+    build_order as build_order,
+    validate_repository as validate_repository,
     site_url as site_url,
     manifest_path as manifest_path,
     manifest_url as manifest_url,
