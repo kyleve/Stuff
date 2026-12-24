@@ -19,6 +19,7 @@ import { keepRight } from '../src/world/refuges.ts';
 import { bearing, distance, home, merges, mix, nearestRoad, nearPavement, offset, segments } from '../src/world/roads.ts';
 import { climbers, flagpole, fromSchool, goals, hoops, schoolLot, schoolSign } from '../src/world/schoolSite.ts';
 import { skyline } from '../src/world/skyline.ts';
+import { aerial, fromWorkshop, pumpSign, rails } from '../src/world/workshopSite.ts';
 import { drivingHeight, onWalkway, walkways } from '../src/world/walkways.ts';
 
 const bytes = await readFile(new URL('../public/elevation.bin', import.meta.url));
@@ -232,6 +233,23 @@ void test('the two church spires have solid towers and the parish drive reaches 
         }
     }
     assert.ok(blocked(parishSign) && !inParkingLot(parishSign));
+});
+
+void test('the two workshop gates cross lowered slabs on either side of the fenced grass', () => {
+    for (const x of [-9.48, 4.84]) {
+        for (let z = 7.91; z < 34; z += 0.5) {
+            const p = fromWorkshop(x, z);
+            assert.ok(!blocked(p) && (inParkingLot(p) || nearPavement(p)));
+            if (onWalkway(p)) assert.ok(elevation(p) - ground(p) < 0.05);
+        }
+    }
+    for (const item of [pumpSign, aerial, ...rails]) {
+        assert.ok(blocked(item) && !inParkingLot(item) && !onWalkway(item));
+    }
+    for (const [x, z] of [[-10.3, 3.95], [-16, 0], [-17.5, -5]]) {
+        const p = fromWorkshop(x, z);
+        assert.ok(!blocked(p) && inParkingLot(p));
+    }
 });
 
 void test('each visible culvert crosses a drive and disappears under both banks', () => {

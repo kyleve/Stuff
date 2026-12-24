@@ -67,7 +67,36 @@ export const trinityPlan = {
     porch: gable(wing(6.8, 8.31, -6.27, -3.79, 3.85), 3.03),
 };
 
+export const workshopPlan = {
+    shop: flat(wing(-8.72, 7.85, -3.22, 6.63, 3.36)),
+    rear: flat(wing(2.67, 5.49, -5.67, -3.22, 3.07)),
+};
+
+export const screenedPlan = {
+    main: gable(wing(-3.43, 2.53, -1.1, 6.99, 8.32), 5.22),
+    porch: wing(-3.43, 2.07, 6.99, 9.32, 3.49),
+    rear: gable(wing(-3.43, 1.34, -8.46, -1.1, 4.45), 3.02),
+};
+
+export const verandaPlan = {
+    main: wing(-5.21, 5.21, -2.1, 5.15, 8.3),
+    porch: wing(-5.21, 4.64, 5.15, 7.49, 3.86),
+    rear: wing(-3.73, 3.66, -6.47, -2.1, 4.8),
+};
+
+export const bayPlan = {
+    main: wing(-5.21, 4.21, -1.08, 5.86, 8.94),
+    bay: gable(wing(-5.21, -0.62, 5.86, 7.67, 8.37), 6.28),
+    windows: wing(-4.58, -1.37, 7.67, 8.35, 6.11),
+    porch: wing(-0.62, 4.21, 5.86, 7.56, 3.25),
+    rear: gable(wing(-5.21, 2.32, -7.48, -1.08, 4.74), 3.16),
+};
+
 export const floorPlans: Partial<Record<keyof typeof landmarks, Record<string, Wing>>> = {
+    workshop: workshopPlan,
+    screened: screenedPlan,
+    veranda: verandaPlan,
+    bay: bayPlan,
     church: unitedPlan,
     trinity: trinityPlan,
     lumber: lumberPlan,

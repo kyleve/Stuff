@@ -1,3 +1,4 @@
+import { shopYard, sideDrives } from './workshopSite.ts';
 import { schoolLot } from './schoolSite.ts';
 import { landmarks } from './footprints.ts';
 import { contains, offset, type Point } from './roads.ts';
@@ -141,7 +142,7 @@ const parishYard = apron(parish, 'Holy Trinity Anglican Church', [
 ], []);
 
 export const parkingLots: ParkingArea[] = [
-    storeLot, schoolLot, plazaLot, library, forecourt, lumber, { ...parishYard, gravel: true },
+    storeLot, schoolLot, plazaLot, library, forecourt, lumber, shopYard, ...sideDrives, { ...parishYard, gravel: true },
 ];
 
 export function lotAt(p: Point) {
